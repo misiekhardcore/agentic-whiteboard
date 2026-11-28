@@ -29,7 +29,11 @@ export async function resolveSessionActor(
 
   return {
     actor: { type: "user", userId, accountId: account.id },
-    person: { name: session.user.name, email: session.user.email },
+    person: {
+      name: session.user.name,
+      email: session.user.email,
+      emailVerified: session.user.emailVerified,
+    },
     account,
   };
 }

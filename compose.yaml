@@ -15,5 +15,14 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
 
+  # Supabase's local mail catcher. Identity mail (verification, resets,
+  # invitations) is delivered here when SMTP_HOST points at it; read it at
+  # http://localhost:9002.
+  mail:
+    image: inbucket/inbucket:3.0.3
+    ports:
+      - "127.0.0.1:2500:2500"
+      - "127.0.0.1:9002:9000"
+
 volumes:
   postgres-data:

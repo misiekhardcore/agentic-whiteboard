@@ -1,4 +1,4 @@
-import type { Actor, Caller } from "@v2/contracts";
+import type { Actor, Caller, Role } from "@v2/contracts";
 
 export const WORKSPACE_ACTIONS = ["workspace.read", "workspace.write"] as const;
 
@@ -9,7 +9,37 @@ export type WorkspaceResource = {
   archived: boolean;
 };
 
+/**
+ * The account-management operations the roles decide. They are one table with
+ * the workspace actions rather than a second policy: a person's click and an
+ * agent's proposal reach the same answer, and a new operation with no rule does
+ * not typecheck.
+ */
+export const ACCOUNT_ACTIONS = [
+  "member.invite",
+  "member.remove",
+  "member.changeRole",
+  "organization.rename",
+] as const;
+
+export type AccountAction = (typeof ACCOUNT_ACTIONS)[number];
+
+/**
+ * The row a capability authorizes: the acting person's membership, read fresh
+ * for this call, plus the member being acted on when the operation names one.
+ * A role here is never the session's copy, so a change takes effect on the next
+ * request rather than on the next sign-in.
+ */
+export type AccountResource = {
+  accountId: string;
+  role: Role;
+  targetUserId?: string;
+  targetRole?: Role;
+  assignedRole?: Role;
+};
+
 type Policy = (actor: Actor, resource: WorkspaceResource) => boolean;
+type AccountPolicy = (actor: Actor, resource: AccountResource) => boolean;
 
 /**
  * One table for both actors. A person's click and an agent's proposal differ in
@@ -27,9 +57,61 @@ const POLICY: Record<WorkspaceAction, Record<Caller, Policy>> = {
   },
 };
 
-export function can(actor: Actor, action: WorkspaceAction, resource: WorkspaceResource): boolean {
+function manager(role: Role): boolean {
+  return role === "owner" || role === "admin";
+}
+
+/**
+ * Owners and admins manage the account; a member does not. Nobody changes their
+ * own membership, an admin neither removes, re-roles nor creates an owner, and
+ * only an owner renames the account. The agent holds no seat, so every account
+ * action is false for it.
+ */
+const ACCOUNT_POLICY: Record<AccountAction, Record<Caller, AccountPolicy>> = {
+  "member.invite": {
+    human: (actor, resource) =>
+      actor.type === "user" &&
+      manager(resource.role) &&
+      (resource.assignedRole !== "owner" || resource.role === "owner"),
+    agent: () => false,
+  },
+  "member.remove": {
+    human: (actor, resource) =>
+      actor.type === "user" &&
+      manager(resource.role) &&
+      resource.targetUserId !== actor.userId &&
+      !(resource.targetRole === "owner" && resource.role !== "owner"),
+    agent: () => false,
+  },
+  "member.changeRole": {
+    human: (actor, resource) =>
+      actor.type === "user" &&
+      manager(resource.role) &&
+      resource.targetUserId !== actor.userId &&
+      !(resource.targetRole === "owner" && resource.role !== "owner") &&
+      (resource.assignedRole !== "owner" || resource.role === "owner"),
+    agent: () => false,
+  },
+  "organization.rename": {
+    human: (_actor, resource) => resource.role === "owner",
+    agent: () => false,
+  },
+};
+
+export function can(actor: Actor, action: WorkspaceAction, resource: WorkspaceResource): boolean;
+export function can(actor: Actor, action: AccountAction, resource: AccountResource): boolean;
+export function can(
+  actor: Actor,
+  action: WorkspaceAction | AccountAction,
+  resource: WorkspaceResource | AccountResource,
+): boolean {
   const caller: Caller = actor.type === "user" ? "human" : "agent";
-  return POLICY[action][caller](actor, resource);
+
+  if ((ACCOUNT_ACTIONS as readonly string[]).includes(action)) {
+    return ACCOUNT_POLICY[action as AccountAction][caller](actor, resource as AccountResource);
+  }
+
+  return POLICY[action as WorkspaceAction][caller](actor, resource as WorkspaceResource);
 }
 
 /**

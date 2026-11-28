@@ -47,5 +47,7 @@ export type {
   SaveResult,
   Snapshot,
 } from "./room-owner";
+export { isRole, ROLES } from "./roles";
+export type { Role } from "./roles";
 export { mintRoomToken, ROOM_TOKEN_TTL_SECONDS, verifyRoomToken } from "./room-token";
 export type { RoomAudience, RoomPermission, RoomTokenClaims } from "./room-token";

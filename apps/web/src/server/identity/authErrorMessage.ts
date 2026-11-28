@@ -13,6 +13,8 @@ const MESSAGES: Record<string, string> = {
   PASSWORD_TOO_SHORT: "Password must be at least 8 characters.",
   PASSWORD_TOO_LONG: "That password is too long.",
   INVALID_TOKEN: "That link is invalid or has expired. Request a new one.",
+  EMAIL_VERIFICATION_REQUIRED_BEFORE_ACCEPTING_OR_REJECTING_INVITATION:
+    "Verify your email address before accepting the invitation.",
 };
 
 export function authErrorMessage(code: string | undefined, fallback: string): string {

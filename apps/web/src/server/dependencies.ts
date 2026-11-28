@@ -1,8 +1,10 @@
 import { createWorkspaceStore } from "@v2/db";
 import type { WorkspaceStore } from "@v2/db";
 
+import { databaseHandle } from "./database";
 import { createDocRoomOwner } from "./doc-room-owner";
 import { resolveDocService } from "./doc-service";
+import { organizationGateway } from "./identity/organization-gateway";
 import type { AppDependencies } from "./workspace-view";
 
 let store: WorkspaceStore | null = null;
@@ -12,11 +14,14 @@ let cached: AppDependencies | null = null;
  * The ports a capability context needs. The actor is not here: it comes from
  * the request's session through `requireActor`, so a caller cannot choose the
  * tenant a capability acts in.
+ *
+ * The store reads over the process's one connection pool, so adding a reader
+ * never adds a pool.
  */
 export function getDependencies(): AppDependencies {
   if (cached !== null) return cached;
 
-  const workspaceStore = store ?? createWorkspaceStore(databaseUrl());
+  const workspaceStore = store ?? createWorkspaceStore(databaseHandle);
   store = workspaceStore;
 
   const workspaces = {
@@ -33,14 +38,12 @@ export function getDependencies(): AppDependencies {
     },
   };
 
-  cached = { workspaces, rooms: createDocRoomOwner(resolveDocService()) };
+  // The document paths never touch an organization; the headerless gateway
+  // answers their context and refuses a write it is asked for.
+  cached = {
+    workspaces,
+    rooms: createDocRoomOwner(resolveDocService()),
+    organizations: organizationGateway(),
+  };
   return cached;
-}
-
-function databaseUrl(): string {
-  const url = process.env.DATABASE_URL;
-  if (url === undefined || url.length === 0) {
-    throw new Error("DATABASE_URL is not set");
-  }
-  return url;
 }

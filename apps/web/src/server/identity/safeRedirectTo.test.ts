@@ -7,12 +7,20 @@ describe("safeRedirectTo", () => {
     expect(safeRedirectTo("/w/ws_1?tab=doc")).toBe("/w/ws_1?tab=doc");
   });
 
-  it.each(["https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)", ""])(
-    "refuses %s",
-    (value) => {
-      expect(safeRedirectTo(value)).toBeUndefined();
-    },
-  );
+  it.each([
+    "https://evil.example",
+    "//evil.example",
+    "/\\evil.example",
+    "javascript:alert(1)",
+    "",
+    // A browser drops the tab, so this would otherwise become "//evil.example".
+    "/\t/evil.example",
+    "/\n/evil.example",
+    "/\r\n/evil.example",
+    "/\u0000evil.example",
+  ])("refuses %j", (value) => {
+    expect(safeRedirectTo(value)).toBeUndefined();
+  });
 
   it("refuses a value that is not a string", () => {
     expect(safeRedirectTo(null)).toBeUndefined();

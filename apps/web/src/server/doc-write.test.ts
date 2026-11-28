@@ -1,4 +1,5 @@
 import type { CapabilityContext, WorkspaceRecord } from "@v2/capabilities";
+import { unusedOrganizations } from "@v2/capabilities/testing";
 import type { Actor, RoomOwnerPort } from "@v2/contracts";
 import { isDocProjection } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
@@ -32,6 +33,7 @@ function context(actor: Actor, record: WorkspaceRecord = workspace): CapabilityC
     actor,
     workspaces: { findById: (id) => Promise.resolve(id === record.id ? record : null) },
     rooms,
+    organizations: unusedOrganizations,
   };
 }
 

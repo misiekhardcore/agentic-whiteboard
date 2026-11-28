@@ -29,7 +29,8 @@ is a defect.
 | account          | The tenancy and paying scope a request acts in: an organization, or the person's own. Read from the session, never from a body, a form field or the model. | `apps/web` |
 | personal account | The account when no organization is active. Its id is the person's, and it holds the workspaces they created outside any organization.                     | `apps/web` |
 | active account   | The account the session is acting as. Switching it changes the session only; no row moves between accounts.                                                | `apps/web` |
-| invitation       | A pending offer to one email address to join an organization with a role. Accepting is the invited person's own act and happens once; a spent or expired invitation is refused. | `apps/web` |
+| invitation       | A pending offer to one email address to join an organization with a role. Accepting is the invited person's own act and happens once, and only with a verified address; a spent or expired invitation is refused. | `apps/web` |
+| verified address | An address the person proved they can read by following the link sent to it. Only a verified address can accept an invitation, because registering an address is not owning it. | `apps/web` |
 | identity token | A short-lived Ed25519-signed JWT minted by the auth service that names the person and the account they act in — never a role. `@v2/identity` verifies it against the published JWKS and turns it into the same `actor` a session produces, so a process without a session store can authorize a call. | `packages/identity` |
 
 ## Organizations
@@ -38,9 +39,10 @@ is a defect.
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------- |
 | organization      | The shared account: members, invitations, a slug and at most one subscription.                                     | `lib/organizations` |
 | member            | A person's membership in one organization, with a role.                                                            | `lib/organizations` |
-| role              | `owner`, `admin` or `member`. Owners and admins invite, remove, change roles and pay; nobody edits their own role. | `lib/organizations` |
+| role              | `owner`, `admin` or `member`. Owners and admins invite, remove, change roles and pay; only an owner grants the owner role or renames the account, and nobody edits their own role. | `packages/capabilities` |
 | invitation        | A time-limited offer to an email address to join with a role. The emailed link states a 48 hour expiry.            | `lib/organizations` |
-| organization slug | The unique, URL-safe name: lowercase letters, digits and single hyphens, at most 40 characters.                    | `lib/organizations` |
+| organization slug | The organization's opaque address in every URL: a UUID minted at creation, never derived from its name and never edited. | `apps/web` |
+| owned organization | An organization whose membership row for the person carries the `owner` role. A person may own one; a membership in somebody else's organization is not an owned organization and does not count towards the cap. | `apps/web` |
 | seat              | One member counted on a per-member plan; accepting an invitation or removing a member re-syncs the count.          | `lib/billing`       |
 
 ## Workspace

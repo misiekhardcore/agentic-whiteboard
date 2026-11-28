@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 
-import { createDatabase } from "./database";
+import { resolveDatabase } from "./database";
+import type { DatabaseSource } from "./database";
 import { invitation, member, organization, user } from "./schema";
 import type { InvitationRow } from "./schema";
 
@@ -22,9 +23,11 @@ export type IdentityStore = {
  * membership a session's active organization is checked against, and the
  * invitation the accept page renders. Row access only; the rules live in the
  * app.
+ *
+ * `close` ends the pool, including one the store was handed.
  */
-export function createIdentityStore(url: string): IdentityStore {
-  const { database, pool } = createDatabase(url);
+export function createIdentityStore(source: DatabaseSource): IdentityStore {
+  const { database, pool } = resolveDatabase(source);
 
   return {
     async isMember(organizationId, userId) {

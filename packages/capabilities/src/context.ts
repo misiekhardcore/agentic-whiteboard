@@ -1,4 +1,4 @@
-import type { Actor, RoomOwnerPort } from "@v2/contracts";
+import type { Actor, Role, RoomOwnerPort } from "@v2/contracts";
 
 /** The workspace fields authorization needs. The database row is mapped to this. */
 export type WorkspaceRecord = {
@@ -14,8 +14,75 @@ export type WorkspaceReader = {
   findById(id: string): Promise<WorkspaceRecord | null>;
 };
 
+/** A person's membership row, as the account actions authorize against it. */
+export type MembershipRecord = {
+  memberId: string;
+  organizationId: string;
+  userId: string;
+  role: Role;
+};
+
+/** A member with the person fields the members list shows. */
+export type MemberRecord = MembershipRecord & {
+  name: string;
+  email: string;
+};
+
+/** An organization the person belongs to, as the account list shows it. */
+export type AccountSummary = {
+  id: string;
+  name: string;
+  role: Role;
+  memberCount: number;
+};
+
+/** One live invitation, as the pending list shows it. */
+export type PendingInvitation = {
+  id: string;
+  email: string;
+  role: Role;
+  expiresAt: string;
+};
+
+/** What creating an organization is gated on, read fresh for the call. */
+export type OrganizationFacts = {
+  emailVerified: boolean;
+  /** Organizations this person owns. One is the cap; memberships do not count. */
+  ownedOrganizations: number;
+};
+
+/** The Organization section's whole read: the active account and the person's own. */
+export type OrganizationView = {
+  account: { id: string; name: string; personal: boolean };
+  /** The person's role in this account, or `null` for their personal account. */
+  role: Role | null;
+  facts: OrganizationFacts;
+  owned: AccountSummary[];
+  memberOf: AccountSummary[];
+  members: MemberRecord[];
+  invitations: PendingInvitation[];
+};
+
+/**
+ * The identity writes and reads the account capabilities need. The app
+ * implements it over better-auth and the identity store; the kernel holds no
+ * session, header or database client, so a capability can be tested with this
+ * port and nothing else.
+ */
+export type OrganizationGateway = {
+  facts(userId: string): Promise<OrganizationFacts | null>;
+  view(input: { userId: string; accountId: string }): Promise<OrganizationView | null>;
+  membership(input: { organizationId: string; userId: string }): Promise<MembershipRecord | null>;
+  member(input: { organizationId: string; memberId: string }): Promise<MemberRecord | null>;
+  create(input: { userId: string; name: string; slug: string }): Promise<void>;
+  invite(input: { organizationId: string; email: string; role: Role }): Promise<void>;
+  remove(input: { organizationId: string; memberId: string }): Promise<void>;
+  changeRole(input: { organizationId: string; memberId: string; role: Role }): Promise<void>;
+};
+
 export type CapabilityContext = {
   actor: Actor;
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
+  organizations: OrganizationGateway;
 };

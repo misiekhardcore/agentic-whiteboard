@@ -3,6 +3,8 @@ import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { unusedOrganizations } from "./testing";
+
 import { defineCapability, invoke, success } from "./index";
 import type { CapabilityContext } from "./index";
 
@@ -10,7 +12,12 @@ const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" }
 
 const context = (actor: Actor = person): CapabilityContext => {
   const workspaces = { findById: () => Promise.resolve(null) };
-  return { actor, workspaces, rooms: createInMemoryRoomOwner() };
+  return {
+    actor,
+    workspaces,
+    rooms: createInMemoryRoomOwner(),
+    organizations: unusedOrganizations,
+  };
 };
 
 const readLength = defineCapability({
