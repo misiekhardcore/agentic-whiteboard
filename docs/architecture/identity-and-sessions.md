@@ -55,10 +55,13 @@ A session that names an organization the person has left resolves to their
 personal account rather than to a tenant they can no longer reach, so a stale
 cookie cannot keep a removed member inside an organization.
 
-`apps/web/src/server/identity/routeTable.test.ts` walks `app/api/**/route.ts`
-and fails when a handler does not import `requireActor`. better-auth's own
-`/api/auth/[...all]` handler is the single, explicit exemption: it authenticates
-before a session exists.
+`apps/web/src/server/identity/routeTable.test.ts` walks every `route.ts` and
+`actions.ts` under `app/` — handlers and Server Actions alike — strips comments,
+and fails when a module never calls `requireActor()`. A comment that names the
+gate does not satisfy it. Three modules are exempt, each as an explicit review
+decision: better-auth's `/api/auth/[...all]` handler, the pre-auth actions
+(`(auth)/actions.ts`), and sign-out (`(app)/actions.ts`), which deletes whatever
+session the request carries and has no actor to require.
 
 ### 3. The account is the tenant, not a parameter
 
@@ -92,9 +95,14 @@ unknown address.
 Sign-in, sign-up and reset spend a sliding-window budget per address and per IP
 (`rateLimit.ts`). A refusal names the retry window, so the form fails visibly
 rather than silently, and a reset request answers the same whether or not the
-address exists. The limiter is process-local: a multi-instance deployment needs
-a shared store before this is a security control rather than a speed bump. That
-is recorded as a limitation, not hidden.
+address exists. The IP budget keys on the **last** hop of `x-forwarded-for`, the
+one the nearest proxy appended: the first entry is usually the client's own
+claim, and a client that could choose its key could choose a fresh budget. A
+deployment must therefore terminate at one proxy that appends or overwrites the
+header; several hops behind one another bucket everyone by the nearest one. The
+limiter itself is process-local: a multi-instance deployment needs a shared
+store before this is a security control rather than a speed bump. That is
+recorded as a limitation, not hidden.
 
 ### 6. The edge is optimistic; the layout is authoritative
 
@@ -110,14 +118,82 @@ scope.
 
 An invitation is a row that names one address and one role. The accept page
 shows the account, the role and the inviter before the decision. Accepting
-checks the pending status, the expiry and the invited address against the
-session's email — case-insensitively — and then lets better-auth write the
-member with the invited role and mark the invitation accepted. A replay finds no
-pending invitation and is refused without a write.
+checks the pending status, the expiry, the invited address against the session's
+email — case-insensitively — and that the address is **verified**, and then lets
+better-auth write the member with the invited role and mark the invitation
+accepted. A replay finds no pending invitation and is refused without a write.
+
+Verification is what makes the address the person's. Registering
+`someone@example.com` does not prove anyone can read it, so an unverified session
+could claim an invited seat with nothing but a leaked link. better-auth's
+organization plugin is configured with
+`requireEmailVerificationOnInvitation: true` as the same rule at the API, so a
+direct call cannot skip the page's check, and sign-up sends the verification
+link through the mail adapter. The accept page says what is missing before the
+button is shown, and the refusal is a sentence, not a 500.
+
+The schema also holds one pending invitation per organization and address
+(`lower(email)`, partial on `status = 'pending'`). better-auth already refuses a
+second invite for the same address; the index is what makes the rule true when
+two admins invite at once.
 
 Mail is an adapter: `sendIdentityMail` prints in development and refuses to log
-a reset token in production without a transport. Wiring SMTP replaces that
-function and nothing else.
+a reset token in production without a transport. Verification links and
+invitations leave through the same function. Wiring SMTP replaces that function
+and nothing else.
+
+## Member management
+
+An organization is managed through capabilities, not through a second policy
+path: `organization.create`, `organization.read`, `member.invite`,
+`member.remove` and `member.changeRole`. Their rules are cells in the one
+`can(actor, action, resource)` table (`packages/capabilities/src/can.ts`), next
+to the workspace actions, so a new account operation with no rule does not
+typecheck.
+
+A role belongs to a membership, not to a person. Every account capability
+authorizes against the membership row it loads for this call, never against a
+copy the session carried, so a role change is effective on the next request.
+The actor names only the account; `authorize` loads the rest.
+
+The kernel stays pure because the writes leave through `OrganizationGateway`:
+`apps/web/src/server/identity/organization-gateway.ts` implements it over
+better-auth and `OrganizationStore`, and it is the only side that holds the
+request's headers. A capability can therefore be tested with a fake gateway,
+and the same fake proves the role matrix without a database.
+
+### Creating one
+
+The slug is `crypto.randomUUID()`, not a name-derived string: an address that
+carries the organization's name leaks it into every URL and invites collisions
+between two organizations called "Orbit". Better Auth writes the creator's
+`member` row with the `owner` role and makes the new organization the session's
+active account; the capability wraps that call rather than repeating it. A slug
+collision is retried with a fresh UUID; any other provider refusal is one
+sentence.
+
+Two gates stand before the write, both read fresh: the address must be verified,
+and the person may own one organization. Memberships in organizations they do
+not own do not count — Better Auth's `organizationLimit` counts every
+membership, so the cap is a capability rule rather than a plugin counter.
+Creation spends its own sliding-window budget under the `create-organization`
+action key, per address and per IP, so it neither exhausts nor is exhausted by
+sign-in and sign-up.
+
+### The section
+
+`/settings/organization` is the Organization section of the settings shell. With
+a personal account active it renders the create card (disabled with a resend
+link when the address is unverified, replaced by the limit sentence at the cap)
+and the person's organizations; with an organization active it renders members,
+pending invitations and the invite form. The route is the same for both, so
+creating one re-renders it for the now-active organization instead of
+redirecting somewhere else.
+
+Removing a member is what the actor resolution already promises: their session
+may still name the organization, but `isMember` is false, so the next request
+resolves to their personal account and the document token path refuses their
+next refresh.
 
 ## The identity token
 
@@ -142,8 +218,8 @@ are checked when configured, with the deployment's own origin.
 
 ## Not in this slice
 
-- The account switcher, member management and per-role navigation. This slice
-  produces an actor and the membership an account switcher would later list.
+- The account switcher in the header and per-role navigation. This slice
+  produces the sections; #95 builds the switcher that lists the same memberships.
 - A shared rate-limit store and a real mail transport.
 - The agent's message path does not exist in v2 yet. When it lands, it posts
   through `requireActor()` like every other route; the route-table test will

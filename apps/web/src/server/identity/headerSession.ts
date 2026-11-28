@@ -15,6 +15,7 @@ export async function headerSession(headers: Headers): Promise<IdentitySession |
       id: session.user.id,
       name: session.user.name,
       email: session.user.email,
+      emailVerified: session.user.emailVerified,
     },
     session: {
       activeOrganizationId: session.session.activeOrganizationId ?? null,

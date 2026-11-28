@@ -1,10 +1,11 @@
 import { invoke, readWorkspace } from "@v2/capabilities";
-import type { WorkspaceReader } from "@v2/capabilities";
+import type { OrganizationGateway, WorkspaceReader } from "@v2/capabilities";
 import type { Actor, RefusalCode, RoomOwnerPort } from "@v2/contracts";
 
 export type AppDependencies = {
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
+  organizations: OrganizationGateway;
 };
 
 export type WorkspaceView =

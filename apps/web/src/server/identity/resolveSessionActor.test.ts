@@ -4,7 +4,7 @@ import { resolveSessionActor } from "./resolveSessionActor";
 import type { IdentityDeps, IdentitySession } from "./types";
 
 const session: IdentitySession = {
-  user: { id: "user-1", name: "Ada", email: "ada@example.com" },
+  user: { id: "user-1", name: "Ada", email: "ada@example.com", emailVerified: true },
   session: { activeOrganizationId: "org-1" },
 };
 
@@ -24,7 +24,7 @@ describe("resolveSessionActor", () => {
 
     expect(resolved).toEqual({
       actor: { type: "user", userId: "user-1", accountId: "org-1" },
-      person: { name: "Ada", email: "ada@example.com" },
+      person: { name: "Ada", email: "ada@example.com", emailVerified: true },
       account: { id: "org-1", organizationId: "org-1" },
     });
     expect(isMember).toHaveBeenCalledWith("org-1", "user-1");

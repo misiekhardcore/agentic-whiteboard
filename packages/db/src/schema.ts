@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   customType,
@@ -128,7 +129,15 @@ export const invitation = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("invitation_org_id_idx").on(table.organizationId)],
+  (table) => [
+    index("invitation_org_id_idx").on(table.organizationId),
+    // One live invitation per address per organization. better-auth refuses a
+    // second invite for the same address, but two admins inviting at once would
+    // otherwise race past that check and leave two pending rows for one seat.
+    uniqueIndex("invitation_pending_org_email_idx")
+      .on(table.organizationId, sql`lower(${table.email})`)
+      .where(sql`status = 'pending'`),
+  ],
 );
 
 /**

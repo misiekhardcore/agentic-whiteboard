@@ -9,6 +9,7 @@ export const routes = {
   signUp: "/sign-up",
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
+  organization: "/settings/organization",
   workspace: (id: string) => `/w/${encodeURIComponent(id)}`,
   invite: (id: string) => `/invite/${encodeURIComponent(id)}`,
 } as const;

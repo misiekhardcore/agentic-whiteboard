@@ -56,6 +56,11 @@ export async function signUpWith(
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL((url) => url.pathname === "/");
 
+  // A test cannot read mail, so it marks the address verified the way clicking
+  // the link would. Accepting an invitation requires that; the unit suite covers
+  // the unverified refusal.
+  await queryDb(`update "user" set email_verified = true where email = $1`, [email]);
+
   return { name, email, password: PASSWORD };
 }
 

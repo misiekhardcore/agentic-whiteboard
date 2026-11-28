@@ -53,6 +53,15 @@ export const auth = betterAuth({
       trustedProviders: ["github", "google"],
     },
   },
+  emailVerification: {
+    // An invited seat waits for a verified address, so the verification link has
+    // to be reachable. It leaves through the same identity mail adapter as
+    // resets and invitations: development prints it, a deployment without a
+    // transport says so instead of writing a token to a log.
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendIdentityMail({ to: user.email, subject: "Verify your email address", url });
+    },
+  },
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
@@ -64,6 +73,12 @@ export const auth = betterAuth({
   },
   plugins: [
     organization({
+      // The owner of an address proves it by clicking the verification link. An
+      // unverified address is one anybody can register, so accepting an
+      // invitation with one would let whoever holds the link claim the seat.
+      // The accept page refuses earlier with a sentence; this is the same rule
+      // at the API, so a direct call cannot skip it.
+      requireEmailVerificationOnInvitation: true,
       sendInvitationEmail: async ({ id, email, organization }) => {
         await sendIdentityMail({
           to: email,

@@ -72,6 +72,13 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[id]
                   {session.person.email}. Sign in with the invited address to accept.
                 </AlertDescription>
               </Alert>
+            ) : !session.person.emailVerified ? (
+              <Alert>
+                <AlertDescription>
+                  Verify {invitation.email} before accepting. The verification link is in that
+                  inbox.
+                </AlertDescription>
+              </Alert>
             ) : (
               <AcceptInvitationForm invitationId={invitation.id} />
             )}

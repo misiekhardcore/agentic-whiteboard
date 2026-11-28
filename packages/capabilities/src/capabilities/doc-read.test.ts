@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { docRead, invoke } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
+import { unusedOrganizations } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -54,6 +55,7 @@ function context(actor: Actor, rooms?: RoomOwnerPort): CapabilityContext {
           },
         ],
       }),
+    organizations: unusedOrganizations,
   };
 }
 

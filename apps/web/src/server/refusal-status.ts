@@ -9,7 +9,10 @@ export function statusOf(code: RefusalCode): number {
     case "not-found":
       return 404;
     case "read-only":
+    case "conflict":
       return 409;
+    case "forbidden":
+      return 403;
     case "unavailable":
       return 503;
     default:

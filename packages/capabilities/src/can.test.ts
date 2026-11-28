@@ -112,3 +112,67 @@ describe("can", () => {
     expect(can(actor, action, { accountId, archived })).toBe(allowed);
   });
 });
+
+describe("can: account management", () => {
+  const owner = person("org-1");
+  const admin = person("org-1");
+  const memberRole = { accountId: "org-1", role: "member" as const };
+
+  it("lets owners and admins invite, but not members", () => {
+    expect(can(owner, "member.invite", { ...memberRole, role: "owner" })).toBe(true);
+    expect(can(admin, "member.invite", { ...memberRole, role: "admin" })).toBe(true);
+    expect(can(admin, "member.invite", memberRole)).toBe(false);
+  });
+
+  it("only lets an owner grant the owner role", () => {
+    expect(
+      can(admin, "member.invite", { ...memberRole, role: "admin", assignedRole: "owner" }),
+    ).toBe(false);
+    expect(
+      can(owner, "member.invite", { ...memberRole, role: "owner", assignedRole: "owner" }),
+    ).toBe(true);
+  });
+
+  it("refuses removing or re-roling yourself", () => {
+    const self = { ...memberRole, role: "owner" as const, targetUserId: "user-1" };
+    expect(can(person("org-1"), "member.remove", { ...self, targetRole: "owner" })).toBe(false);
+    expect(
+      can(person("org-1"), "member.changeRole", {
+        ...self,
+        targetRole: "owner",
+        assignedRole: "admin",
+      }),
+    ).toBe(false);
+  });
+
+  it("refuses an admin removing an owner", () => {
+    expect(
+      can(admin, "member.remove", {
+        ...memberRole,
+        role: "admin",
+        targetUserId: "user-2",
+        targetRole: "owner",
+      }),
+    ).toBe(false);
+  });
+
+  it("reserves renaming the account to its owner", () => {
+    expect(can(owner, "organization.rename", { ...memberRole, role: "owner" })).toBe(true);
+    expect(can(admin, "organization.rename", memberRole)).toBe(false);
+  });
+
+  it("gives the agent no account-management power", () => {
+    expect(can(agent("org-1"), "member.invite", { ...memberRole, role: "owner" })).toBe(false);
+    expect(
+      can(agent("org-1"), "member.remove", {
+        ...memberRole,
+        role: "owner",
+        targetUserId: "user-2",
+        targetRole: "member",
+      }),
+    ).toBe(false);
+    expect(can(agent("org-1"), "organization.rename", { ...memberRole, role: "owner" })).toBe(
+      false,
+    );
+  });
+});

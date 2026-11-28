@@ -3,6 +3,11 @@ import { docConnection } from "./capabilities/doc-connection";
 import { docRead } from "./capabilities/doc-read";
 import { docReplace } from "./capabilities/doc-replace";
 import { docSave } from "./capabilities/doc-save";
+import { memberChangeRole } from "./capabilities/member-change-role";
+import { memberInvite } from "./capabilities/member-invite";
+import { memberRemove } from "./capabilities/member-remove";
+import { organizationCreate } from "./capabilities/organization-create";
+import { organizationRead } from "./capabilities/organization-read";
 import { readWorkspace } from "./capabilities/read-workspace";
 
 /**
@@ -16,6 +21,11 @@ export const capabilities = [
   docAppend,
   docReplace,
   docSave,
+  organizationRead,
+  organizationCreate,
+  memberInvite,
+  memberRemove,
+  memberChangeRole,
 ] as const;
 
 /** What the agent may call, in registry order. */

@@ -15,6 +15,7 @@ export type IdentitySession = {
     id: string;
     name: string;
     email: string;
+    emailVerified: boolean;
   };
   session: {
     activeOrganizationId?: string | null;
@@ -30,12 +31,18 @@ export type IdentityDeps = {
   isMember(organizationId: string, userId: string): Promise<boolean>;
 };
 
-/** A signed-in person, the account they act in, and the actor every capability takes. */
+/**
+ * A signed-in person, the account they act in, and the actor every capability
+ * takes. `emailVerified` travels with the person because accepting an
+ * invitation depends on it: an address nobody has proved they can read is not
+ * the invited person.
+ */
 export type SessionActor = {
   actor: UserActor;
   person: {
     name: string;
     email: string;
+    emailVerified: boolean;
   };
   account: Account;
 };

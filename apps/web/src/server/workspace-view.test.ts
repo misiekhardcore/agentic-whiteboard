@@ -1,3 +1,4 @@
+import { unusedOrganizations } from "@v2/capabilities/testing";
 import type { Actor, RoomOwnerPort } from "@v2/contracts";
 import { RoomOwnerError } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
@@ -34,6 +35,7 @@ const dependencies = (rooms?: RoomOwnerPort): AppDependencies => ({
         },
       ],
     }),
+  organizations: unusedOrganizations,
 });
 
 describe("loadWorkspaceView", () => {

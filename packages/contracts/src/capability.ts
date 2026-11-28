@@ -28,7 +28,13 @@ export type OutputSchema<Output> = {
  * model has to be able to read it and a person has to see it in the interface.
  */
 export type RefusalCode =
-  "not-found" | "invalid-input" | "not-a-caller" | "read-only" | "unavailable";
+  | "not-found"
+  | "invalid-input"
+  | "not-a-caller"
+  | "read-only"
+  | "forbidden"
+  | "conflict"
+  | "unavailable";
 
 export type Refusal = {
   ok: false;
