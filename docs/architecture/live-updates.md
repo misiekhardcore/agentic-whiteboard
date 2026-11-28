@@ -100,7 +100,7 @@ asserted to arrive on `app:org:<id>` so members who did not act are included.
 The same spec mints a token for a person outside the organization and requires
 their join of that topic to be refused, with a member's join as the control. The
 CI job `E2E (Realtime)` starts the same stack with
-`scripts/supabase-stack-env.mjs` and runs that suite, so the token route, both
+`scripts/db-up.ts` and runs that suite, so the token route, both
 branches of the policy, the channel names and the publish are all covered by a
 check.
 

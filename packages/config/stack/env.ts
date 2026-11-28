@@ -1,5 +1,3 @@
-/* global Buffer */
-
 import { createHmac, randomBytes } from "node:crypto";
 
 /**
@@ -9,9 +7,31 @@ import { createHmac, randomBytes } from "node:crypto";
  * Everything here is derived rather than copied: the two legacy API keys are
  * signed with the generated `JWT_SECRET`, the app's connection string is built
  * from the stack's database name and exposed port, and the browser-safe key is
- * a separate value from the server key. `pnpm db:up` runs the CLI in
- * `scripts/supabase-stack-env.mjs`, which is the only caller that touches disk.
+ * a separate value from the server key. `pnpm db:up` runs
+ * `scripts/supabase-stack-env.ts`, which is the only caller that touches disk.
  */
+
+export type EnvironmentEntry = [name: string, value: string];
+
+export type StackSecrets = {
+  jwtSecret: string;
+  anonymousKey: string;
+  serviceRoleKey: string;
+  realtimeEncKey: string;
+  secretKeyBase: string;
+  metaCryptoKey: string;
+  s3AccessKeyId: string;
+  s3AccessKeySecret: string;
+  dashboardPassword: string;
+};
+
+export type StackEnvironmentOptions = {
+  database: string;
+  password: string;
+  exposedPort: string;
+  gatewayPort: string;
+  secrets: StackSecrets;
+};
 
 /** 2100-01-01: a development key that outlives the checkout. */
 const FAR_FUTURE = 4_102_444_800;
@@ -26,7 +46,7 @@ const FAR_FUTURE = 4_102_444_800;
 const ISSUED_SLACK_SECONDS = 60;
 
 const APP_HEADER =
-  "# Stack values written by `pnpm db:up` (scripts/supabase-stack-env.mjs).\n" +
+  "# Stack values written by `pnpm db:up` (scripts/supabase-stack-env.ts).\n" +
   "# The stack itself lives in supabase/.env; edit it there.";
 
 /** Realtime refuses any other length for its encryption key. */
@@ -34,11 +54,11 @@ const REALTIME_ENC_KEY_BYTES = 8;
 /** Realtime refuses to boot with fewer than 64 characters. */
 const SECRET_KEY_BASE_BYTES = 48;
 
-function quote(value) {
+function quote(value: string): string {
   return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 }
 
-function keyOf(line) {
+function keyOf(line: string): string | undefined {
   const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
   return match?.[1];
 }
@@ -50,21 +70,17 @@ function keyOf(line) {
  *
  * Running it twice over its own output changes nothing, so `pnpm db:up` can
  * regenerate on every start without turning the file into a diff.
- *
- * @param {string} text
- * @param {Array<[string, string]>} entries
- * @returns {string}
  */
-export function mergeEnvironmentText(text, entries) {
+export function mergeEnvironmentText(text: string, entries: EnvironmentEntry[]): string {
   const lines = text.length === 0 ? [] : text.replace(/\n$/, "").split("\n");
   const pending = new Map(entries);
-  const written = [];
+  const written: string[] = [];
 
   for (const line of lines) {
     const name = keyOf(line);
 
     if (name !== undefined && pending.has(name)) {
-      written.push(`${name}=${quote(/** @type {string} */ (pending.get(name)))}`);
+      written.push(`${name}=${quote(pending.get(name) as string)}`);
       pending.delete(name);
     } else {
       written.push(line);
@@ -87,11 +103,8 @@ export function mergeEnvironmentText(text, entries) {
  *
  * Minted once, when the stack's env is created, and then kept, so `iat` stays
  * behind every later request and `exp` never arrives.
- *
- * @param {string} role
- * @param {string} jwtSecret
  */
-export function legacyApiKey(role, jwtSecret) {
+export function legacyApiKey(role: string, jwtSecret: string): string {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
   const payload = Buffer.from(
     JSON.stringify({
@@ -110,10 +123,10 @@ export function legacyApiKey(role, jwtSecret) {
 
 /**
  * A complete set of throwaway secrets. They are generated once, when
- * `supabase/.env` is created, and then left alone so the stack keeps
- * the keys it was initialised with.
+ * `supabase/.env` is created, and then left alone so the stack keeps the keys
+ * it was initialised with.
  */
-export function stackSecrets() {
+export function stackSecrets(): StackSecrets {
   const jwtSecret = randomBytes(48).toString("base64url");
 
   return {
@@ -130,7 +143,7 @@ export function stackSecrets() {
 }
 
 /** The shared secret as a JWKS, the form PostgREST and Storage verify against. */
-function symmetricJwks(jwtSecret) {
+function symmetricJwks(jwtSecret: string): string {
   return JSON.stringify({
     keys: [
       {
@@ -144,14 +157,17 @@ function symmetricJwks(jwtSecret) {
 }
 
 /**
- * The stack's own environment: what `supabase/.env` holds and every
- * service in the compose file reads. It is not the app's environment - the app
- * only ever learns the gateway URL and its keys, through `appEnvironment`.
- *
- * @param {{ database: string, password: string, exposedPort: string, gatewayPort: string, secrets: ReturnType<typeof stackSecrets> }} options
- * @returns {Array<[string, string]>}
+ * The stack's own environment: what `supabase/.env` holds and every service in
+ * the compose file reads. It is not the app's environment - the app only ever
+ * learns the gateway URL and its keys, through `appEnvironment`.
  */
-export function stackEnvironment({ database, password, exposedPort, gatewayPort, secrets }) {
+export function stackEnvironment({
+  database,
+  password,
+  exposedPort,
+  gatewayPort,
+  secrets,
+}: StackEnvironmentOptions): EnvironmentEntry[] {
   return [
     ["POSTGRES_HOST", "db"],
     ["POSTGRES_PORT", "5432"],
@@ -193,11 +209,8 @@ export function stackEnvironment({ database, password, exposedPort, gatewayPort,
  * The app values the workspace env file carries: one connection string, the
  * gateway URL, the two key generations (the server one never leaves the server)
  * and the storage and mail addresses the app needs.
- *
- * @param {Record<string, string>} stack the entries `stackEnvironment` returned
- * @returns {Array<[string, string]>}
  */
-export function appEnvironment(stack) {
+export function appEnvironment(stack: Record<string, string>): EnvironmentEntry[] {
   const gatewayUrl = `http://127.0.0.1:${stack.API_GW_HTTP_PORT}`;
 
   return [
@@ -206,10 +219,10 @@ export function appEnvironment(stack) {
       `postgresql://postgres:${stack.POSTGRES_PASSWORD}@127.0.0.1:${stack.POSTGRES_EXPOSED_PORT}/${stack.POSTGRES_DB}`,
     ],
     ["SUPABASE_URL", gatewayUrl],
-    ["SUPABASE_SERVICE_ROLE_KEY", stack.SERVICE_ROLE_KEY],
-    ["JWT_SECRET", stack.JWT_SECRET],
-    ["NEXT_PUBLIC_SUPABASE_URL", stack.SUPABASE_PUBLIC_URL],
-    ["NEXT_PUBLIC_SUPABASE_ANON_KEY", stack.ANON_KEY],
+    ["SUPABASE_SERVICE_ROLE_KEY", stack.SERVICE_ROLE_KEY as string],
+    ["JWT_SECRET", stack.JWT_SECRET as string],
+    ["NEXT_PUBLIC_SUPABASE_URL", stack.SUPABASE_PUBLIC_URL as string],
+    ["NEXT_PUBLIC_SUPABASE_ANON_KEY", stack.ANON_KEY as string],
     ["MEDIA_STORAGE_URL", gatewayUrl],
     ["MEDIA_BUCKET", "media"],
     ["SMTP_HOST", "127.0.0.1"],

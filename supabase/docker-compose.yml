@@ -367,7 +367,6 @@ services:
     container_name: supabase-mail
     image: inbucket/inbucket:3.0.3
     restart: unless-stopped
-    profiles: ["mail"]
     ports:
       - 127.0.0.1:2500:2500/tcp
       - 127.0.0.1:9002:9000/tcp

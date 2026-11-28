@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { loadEnvironment } from "../env/load.mjs";
+import { loadEnvironment } from "../env/load";
 
 const directories: string[] = [];
 

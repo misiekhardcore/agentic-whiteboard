@@ -113,7 +113,7 @@ connects to the document service on `:3003`; the agent's health is at
 
 [`supabase/`](supabase/README.md) holds the slim self-hosted
 Supabase: Postgres, PostgREST, Storage with imgproxy, Realtime, Studio and the
-Envoy gateway, plus the mail profile that receives identity mail at
+Envoy gateway, plus the mail catcher that receives identity mail at
 <http://localhost:9002>. It is the workspace's only database; the decision is
 recorded in
 [docs/architecture/self-hosted-stack.md](docs/architecture/self-hosted-stack.md).

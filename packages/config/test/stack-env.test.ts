@@ -8,7 +8,7 @@ import {
   mergeEnvironmentText,
   stackEnvironment,
   stackSecrets,
-} from "../stack/env.mjs";
+} from "../stack/env";
 
 const existing = [
   "# This machine's own copy.",

@@ -3,14 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./env": {
-      "types": "./env/load.d.mts",
-      "default": "./env/load.mjs"
-    },
-    "./stack": {
-      "types": "./stack/env.d.mts",
-      "default": "./stack/env.mjs"
-    },
+    "./env": "./env/load.ts",
+    "./stack": "./stack/env.ts",
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./eslint": "./eslint/base.mjs",
     "./vitest": {

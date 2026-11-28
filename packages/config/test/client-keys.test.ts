@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findServerKeyLeaks, isClientModule } from "../security/client-keys.mjs";
+import { findServerKeyLeaks, isClientModule } from "../security/client-keys";
 
 describe("isClientModule", () => {
   it("sees the directive under a leading comment", () => {

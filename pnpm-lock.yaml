@@ -175,9 +175,24 @@ importers:
 
   .:
     devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.10
+      '@v2/config':
+        specifier: workspace:*
+        version: link:packages/config
+      eslint:
+        specifier: ^10.15.0
+        version: 10.15.0(jiti@2.7.0)
       prettier:
         specifier: ^3.10.1
         version: 3.10.1
+      tsx:
+        specifier: ^4.20.6
+        version: 4.23.15
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
 
   apps/agent:
     devDependencies:

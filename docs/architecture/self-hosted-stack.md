@@ -23,10 +23,10 @@ only database.
 
 | Concern    | Decision                                                                                                              |
 | ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| Compose    | One file, `supabase/docker-compose.yml`: studio, api-gw, rest, realtime, storage, imgproxy, meta, db and the `mail` profile. The repository has no other compose file. |
+| Compose    | One file, `supabase/docker-compose.yml`: studio, api-gw, rest, realtime, storage, imgproxy, meta, db and the mail catcher. The repository has no other compose file. |
 | Entry      | The Envoy gateway on `:8000` is the only public entry point, and keeps both key generations, so nothing in the app has to know whether a key is opaque or a legacy HS256 JWT. |
 | Database   | One database, `agentic_whiteboard_v2`, on `127.0.0.1:54322`. `pnpm db:up` writes the app's single connection string into the workspace `.env`. |
-| Mail       | The stack's `mail` profile: SMTP on `:2500`, Inbucket at `:9002`. There is no second mail catcher.                    |
+| Mail       | The stack's mail catcher: SMTP on `:2500`, Inbucket at `:9002`. There is no second mail catcher.                    |
 | Config     | Stack secrets live only in the gitignored `supabase/.env`; the app values derived from them are merged into the workspace `.env` idempotently. |
 | Policies   | `utils/better-auth-rls.sql` and `utils/realtime-rls.sql` are applied by `pnpm db:policies`, after the app's migrations. |
 | Verification | `pnpm stack:check` proves REST, Storage and a private Realtime broadcast through the gateway, as a script rather than a manual check. |

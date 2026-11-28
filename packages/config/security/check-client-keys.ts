@@ -1,0 +1,99 @@
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
+
+import { findServerKeyLeaks } from "./client-keys";
+
+/**
+ * Fails a gate when a stack key would reach a browser.
+ *
+ * Source is checked before the build (client modules may not name a server-only
+ * variable), and the root `build` runs this again over `.next/static` with the
+ * real values from `.env`, so a key that leaked through some other path is
+ * caught before it is served.
+ *
+ *   tsx packages/config/security/check-client-keys.ts [--root <dir>]
+ */
+const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"];
+
+type SourceFile = { path: string; text: string };
+
+function workspaceRoot(start: string): string {
+  let directory = resolve(start);
+
+  while (true) {
+    if (existsSync(join(directory, "pnpm-workspace.yaml"))) return directory;
+
+    const parent = dirname(directory);
+    if (parent === directory) throw new Error(`no pnpm-workspace.yaml above ${start}`);
+    directory = parent;
+  }
+}
+
+function filesUnder(directory: string, extensions: string[]): string[] {
+  if (!existsSync(directory)) return [];
+
+  return readdirSync(directory).flatMap((name) => {
+    const path = join(directory, name);
+    if (statSync(path).isDirectory()) return filesUnder(path, extensions);
+
+    return extensions.some((extension) => name.endsWith(extension)) ? [path] : [];
+  });
+}
+
+function readAll(root: string, files: string[]): SourceFile[] {
+  return files.map((path) => ({ path: relative(root, path), text: readFileSync(path, "utf8") }));
+}
+
+export function run(argv: string[] = process.argv): number {
+  const rootArgument = argv.indexOf("--root");
+  const root = workspaceRoot(rootArgument === -1 ? process.cwd() : (argv[rootArgument + 1] ?? ""));
+  const app = join(root, "apps", "web");
+
+  const modules = readAll(
+    root,
+    filesUnder(join(app, "app"), SOURCE_EXTENSIONS).concat(
+      filesUnder(join(app, "src"), SOURCE_EXTENSIONS),
+    ),
+  );
+
+  // The built client bundle only exists after `next build`, which is when the
+  // second half of this check is worth running.
+  const bundleDirectory = join(app, ".next", "static");
+  const bundles = existsSync(bundleDirectory)
+    ? readAll(root, filesUnder(bundleDirectory, [".js", ".mjs", ".css", ".html", ".json"]))
+    : [];
+
+  const envPath = join(root, ".env");
+  const env: Record<string, string | undefined> = {
+    ...(existsSync(envPath) ? parseEnv(readFileSync(envPath, "utf8")) : {}),
+    ...process.env,
+  };
+  const secrets = [
+    env.SUPABASE_SERVICE_ROLE_KEY,
+    env.SERVICE_ROLE_KEY,
+    env.JWT_SECRET,
+    env.BETTER_AUTH_SECRET,
+  ].filter((secret): secret is string => typeof secret === "string" && secret.length > 0);
+
+  const leaks = findServerKeyLeaks({ modules, bundles, secrets });
+
+  if (leaks.length > 0) {
+    console.error("[security] a server-only stack key would reach the browser:");
+    for (const leak of leaks) console.error(`  - ${leak}`);
+    console.error("Keep it in server code; the browser uses NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+    return 1;
+  }
+
+  console.log(
+    `[security] no server key in ${modules.length} source files` +
+      (bundles.length > 0 ? ` or ${bundles.length} client bundle files` : ""),
+  );
+
+  return 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  process.exitCode = run();
+}

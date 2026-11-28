@@ -19,13 +19,26 @@
  */
 import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { parseEnv } from "node:util";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const envPath = join(root, ".env");
-const env = {
+import { repositoryRoot } from "./stack-env";
+
+type Frame = {
+  topic?: string;
+  event?: string;
+  ref?: string;
+  payload?: {
+    status?: string;
+    event?: string;
+    payload?: { marker?: string };
+  };
+};
+
+type Predicate = (frame: Frame) => boolean;
+
+const envPath = join(repositoryRoot, ".env");
+const env: Record<string, string | undefined> = {
   ...(existsSync(envPath) ? parseEnv(readFileSync(envPath, "utf8")) : {}),
   ...process.env,
 };
@@ -42,9 +55,10 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-const gatewayUrl = env.SUPABASE_URL.replace(/\/$/, "");
-const serverKey = env.SUPABASE_SERVICE_ROLE_KEY;
-const browserKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const gatewayUrl = (env.SUPABASE_URL as string).replace(/\/$/, "");
+const jwtSecret = env.JWT_SECRET as string;
+const serverKey = env.SUPABASE_SERVICE_ROLE_KEY as string;
+const browserKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string;
 
 const TIMEOUT_MS = 10_000;
 
@@ -53,14 +67,14 @@ const TIMEOUT_MS = 10_000;
  * turns it into the Authorization header downstream, so sending a Bearer line
  * of our own would only be a second, competing source of truth.
  */
-function stackHeaders(extra = {}) {
+function stackHeaders(extra: Record<string, string> = {}): Record<string, string> {
   return { apikey: serverKey, ...extra };
 }
 
-async function expectOk(name, path, init = {}) {
+async function expectOk(name: string, path: string, init: RequestInit = {}): Promise<string> {
   const response = await fetch(`${gatewayUrl}${path}`, {
     ...init,
-    headers: stackHeaders(init.headers),
+    headers: stackHeaders(init.headers as Record<string, string> | undefined),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const body = await response.text();
@@ -71,14 +85,14 @@ async function expectOk(name, path, init = {}) {
     );
   }
 
-  return { status: response.status, body };
+  return body;
 }
 
 /** An HS256 token the stack verifies, with the person as `sub`. */
-function signToken(claims) {
+function signToken(claims: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
-  const signature = createHmac("sha256", env.JWT_SECRET)
+  const signature = createHmac("sha256", jwtSecret)
     .update(`${header}.${payload}`)
     .digest("base64url");
 
@@ -86,12 +100,12 @@ function signToken(claims) {
 }
 
 /** Messages are queued, so one that arrives between awaits is not lost. */
-function messageQueue(socket) {
-  const pending = [];
-  const waiting = [];
+function messageQueue(socket: WebSocket) {
+  const pending: Frame[] = [];
+  const waiting: Array<{ predicate: Predicate; resolve: (frame: Frame) => void }> = [];
 
   socket.addEventListener("message", (event) => {
-    const message = JSON.parse(String(event.data));
+    const message = JSON.parse(String(event.data)) as Frame;
     const index = waiting.findIndex((waiter) => waiter.predicate(message));
 
     if (index === -1) {
@@ -100,13 +114,16 @@ function messageQueue(socket) {
     }
 
     const [waiter] = waiting.splice(index, 1);
-    waiter.resolve(message);
+    waiter?.resolve(message);
   });
 
   return {
-    next(predicate, description) {
+    next(predicate: Predicate, description: string): Promise<Frame> {
       const index = pending.findIndex(predicate);
-      if (index !== -1) return Promise.resolve(pending.splice(index, 1)[0]);
+      if (index !== -1) {
+        const [queued] = pending.splice(index, 1);
+        if (queued !== undefined) return Promise.resolve(queued);
+      }
 
       return new Promise((resolve, reject) => {
         const timer = setTimeout(
@@ -126,16 +143,18 @@ function messageQueue(socket) {
   };
 }
 
-async function restRoot() {
+async function restRoot(): Promise<void> {
   await expectOk("rest", "/rest/v1/");
 }
 
-async function appTables() {
+async function appTables(): Promise<void> {
   // The seeded demo workspace proves the migration and seed landed, and that
   // PostgREST serves the schema Studio shows.
-  const { body } = await expectOk("workspace table", "/rest/v1/workspace?select=id&limit=5");
-  const rows = JSON.parse(body);
-  const ids = Array.isArray(rows) ? rows.map((row) => row.id) : [];
+  const body = await expectOk("workspace table", "/rest/v1/workspace?select=id&limit=5");
+  const rows: unknown = JSON.parse(body);
+  const ids = Array.isArray(rows)
+    ? rows.map((row: { id?: string }) => row.id ?? "").filter((id) => id.length > 0)
+    : [];
 
   if (!ids.includes("ws_demo")) {
     throw new Error(
@@ -144,13 +163,13 @@ async function appTables() {
   }
 }
 
-async function storageBuckets() {
-  const { body } = await expectOk("storage", "/storage/v1/bucket");
-  const buckets = JSON.parse(body);
+async function storageBuckets(): Promise<void> {
+  const body = await expectOk("storage", "/storage/v1/bucket");
+  const buckets: unknown = JSON.parse(body);
   console.log(`[stack] storage lists ${Array.isArray(buckets) ? buckets.length : 0} bucket(s)`);
 }
 
-async function realtimeBroadcast() {
+async function realtimeBroadcast(): Promise<void> {
   const userId = "user_stack_check";
   // Realtime addresses a channel as `realtime:<topic>` on the socket and strips
   // that prefix before `realtime.topic()` hands the name to the policy, while
@@ -172,7 +191,7 @@ async function realtimeBroadcast() {
   const socket = new WebSocket(socketUrl);
 
   try {
-    await new Promise((resolve, reject) => {
+    await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(
         () => reject(new Error("the realtime websocket did not open")),
         TIMEOUT_MS,
@@ -203,7 +222,7 @@ async function realtimeBroadcast() {
     );
 
     const reply = await messages.next(
-      (message) => message.ref === "join" && message.event === "phx_reply",
+      (frame) => frame.ref === "join" && frame.event === "phx_reply",
       "the realtime join reply",
     );
 
@@ -225,10 +244,10 @@ async function realtimeBroadcast() {
     // A delivered broadcast is an outer `broadcast` frame carrying the event
     // and the payload the publisher sent -- the inner event, not the frame's.
     const delivered = await messages.next(
-      (message) =>
-        message.event === "broadcast" &&
-        message.payload?.event === event &&
-        message.payload?.payload?.marker === marker,
+      (frame) =>
+        frame.event === "broadcast" &&
+        frame.payload?.event === event &&
+        frame.payload?.payload?.marker === marker,
       `the "${event}" broadcast on ${topic}`,
     );
 
@@ -238,14 +257,14 @@ async function realtimeBroadcast() {
   }
 }
 
-const checks = [
+const checks: Array<[name: string, run: () => Promise<void>]> = [
   ["rest", restRoot],
   ["app tables over REST", appTables],
   ["storage", storageBuckets],
   ["realtime broadcast", realtimeBroadcast],
 ];
 
-const failures = [];
+const failures: string[] = [];
 
 for (const [name, run] of checks) {
   try {
@@ -265,7 +284,7 @@ if (failures.length > 0) {
   if (process.env.GITHUB_ACTIONS === "true") {
     for (const failure of failures) {
       console.log(
-        `::error file=scripts/stack-smoke.mjs,line=1,title=stack:check::${failure.replaceAll("\n", " ")}`,
+        `::error file=scripts/stack-smoke.ts,line=1,title=stack:check::${failure.replaceAll("\n", " ")}`,
       );
     }
   }
