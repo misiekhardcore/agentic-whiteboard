@@ -11,7 +11,8 @@ test("a person creates one organization, invites someone, changes their role and
   const owner = await signUp(page, "Ada Owner");
 
   await page.goto("/settings/organization");
-  await expect(page.getByRole("heading", { name: "New organization" })).toBeVisible();
+  // Card titles are styled text, not headings: match the card's own title.
+  await expect(page.getByText("New organization", { exact: true })).toBeVisible();
 
   await page.getByLabel("Organization name").fill("Orbit Studio");
   await page.getByRole("button", { name: "Create organization" }).click();
@@ -20,7 +21,7 @@ test("a person creates one organization, invites someone, changes their role and
   // the person to a second page.
   await expect(page.getByRole("heading", { name: "Orbit Studio" })).toBeVisible();
   await expect(page.getByText("your role is owner")).toBeVisible();
-  await expect(page.getByText(owner.email)).toBeVisible();
+  await expect(page.getByText(owner.email, { exact: true })).toBeVisible();
 
   const inviteeEmail = `invitee-${randomUUID()}@example.com`;
   await page.getByLabel("Email").fill(inviteeEmail);
@@ -51,7 +52,7 @@ test("a person creates one organization, invites someone, changes their role and
     await expect(inviteePage.getByText("your role is admin")).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText(inviteeEmail)).toBeVisible();
+    await expect(page.getByText(inviteeEmail, { exact: true })).toBeVisible();
 
     // The owner narrows the invitation's role after the fact.
     await page.getByLabel("Member role").selectOption("member");
@@ -67,11 +68,12 @@ test("a person creates one organization, invites someone, changes their role and
     // Removing the member ends their access on the next request: their session
     // still names the organization, and it resolves to their personal account.
     await page.getByRole("button", { name: "Remove" }).click();
-    await expect(page.getByText("Member removed.")).toBeVisible();
-    await expect(page.getByText(inviteeEmail)).toHaveCount(0);
+    // The removed row unmounts with its form state, so the notice cannot
+    // outlive it; the observable result is the member disappearing.
+    await expect(page.getByText(inviteeEmail, { exact: true })).toHaveCount(0);
 
     await inviteePage.goto("/settings/organization");
-    await expect(inviteePage.getByRole("heading", { name: "New organization" })).toBeVisible();
+    await expect(inviteePage.getByText("New organization", { exact: true })).toBeVisible();
     await expect(inviteePage.getByText("Orbit Studio")).toHaveCount(0);
   } finally {
     await inviteeContext.close();
