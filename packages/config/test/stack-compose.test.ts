@@ -1,0 +1,80 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
+
+/** Every compose file in the tree, ignoring dependencies and Git internals. */
+function composeFiles(directory: string): string[] {
+  return readdirSync(directory).flatMap((name) => {
+    if (name === "node_modules" || name === ".git" || name === ".next") return [];
+
+    const path = join(directory, name);
+    if (statSync(path).isDirectory()) return composeFiles(path);
+
+    return /^(docker-)?compose.*\.ya?ml$/.test(name) ? [relative(repositoryRoot, path)] : [];
+  });
+}
+
+/**
+ * The service names of a compose file: the two-space-indented keys under
+ * `services:`, up to the next top-level key (the `volumes:` block also has
+ * two-space children).
+ */
+function servicesOf(compose: string): string[] {
+  const lines = compose.split("\n");
+  const start = lines.findIndex((line) => line === "services:");
+  const body = lines.slice(start + 1);
+  const end = body.findIndex((line) => line.length > 0 && !line.startsWith(" "));
+
+  return (end === -1 ? body : body.slice(0, end))
+    .filter((line) => /^ {2}[a-z][a-z0-9-]*:\s*$/.test(line))
+    .map((line) => line.trim().replace(":", ""));
+}
+
+const stackCompose = readFileSync(
+  join(repositoryRoot, "supabase-project", "docker-compose.yml"),
+  "utf8",
+);
+
+describe("the repository's compose files", () => {
+  it("is the stack's file and nothing else, so no other file starts a database", () => {
+    expect(composeFiles(repositoryRoot)).toEqual(["supabase-project/docker-compose.yml"]);
+  });
+
+  it("starts every service the ticket names from that one file", () => {
+    expect(servicesOf(stackCompose).sort()).toEqual(
+      ["api-gw", "db", "imgproxy", "mail", "meta", "rest", "realtime", "storage", "studio"].sort(),
+    );
+  });
+
+  it("carries the stack minus the canvas service, which is v2's own room owner", () => {
+    expect(stackCompose).not.toMatch(/^\s+canvas:/m);
+    expect(stackCompose).not.toMatch(/canvas-rooms/);
+  });
+
+  it("runs one database, on the port the app's connection string names", () => {
+    expect(stackCompose.match(/^ {4}image: supabase\/postgres:/gm)).toHaveLength(1);
+    expect(stackCompose).toContain("127.0.0.1:${POSTGRES_EXPOSED_PORT:-54322}:5432/tcp");
+  });
+});
+
+describe("the one connection string", () => {
+  // Every place a default exists must name the stack's database on its port:
+  // a second default pointing anywhere else would be a second database.
+  const files = [
+    ".env.example",
+    "apps/web/playwright.config.ts",
+    "apps/web/e2e/support.ts",
+    "apps/web/src/server/database.ts",
+    "packages/db/drizzle.config.ts",
+  ];
+
+  it.each(files)("%s points at agentic_whiteboard_v2 on 54322", (path) => {
+    expect(readFileSync(join(repositoryRoot, path), "utf8")).toMatch(
+      /54322\/agentic_whiteboard_v2/,
+    );
+  });
+});

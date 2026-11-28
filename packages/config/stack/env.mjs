@@ -112,6 +112,20 @@ export function stackSecrets() {
   };
 }
 
+/** The shared secret as a JWKS, the form PostgREST and Storage verify against. */
+function symmetricJwks(jwtSecret) {
+  return JSON.stringify({
+    keys: [
+      {
+        kty: "oct",
+        kid: "legacy",
+        alg: "HS256",
+        k: Buffer.from(jwtSecret).toString("base64url"),
+      },
+    ],
+  });
+}
+
 /**
  * The stack's own environment: what `supabase-project/.env` holds and every
  * service in the compose file reads. It is not the app's environment - the app
@@ -129,6 +143,11 @@ export function stackEnvironment({ database, password, exposedPort, gatewayPort,
     ["POSTGRES_PASSWORD", password],
     ["JWT_EXPIRY", "3600"],
     ["JWT_SECRET", secrets.jwtSecret],
+    // Storage verifies tokens through `JWT_JWKS` and falls back to an empty key
+    // set when it is unset, which would reject every legacy key. Publishing the
+    // shared secret as a symmetric JWK is what lets REST and Storage accept the
+    // same tokens Realtime already accepts through `API_JWT_SECRET`.
+    ["JWT_JWKS", symmetricJwks(secrets.jwtSecret)],
     ["API_GW_HTTP_PORT", gatewayPort],
     ["SUPABASE_PUBLIC_URL", `http://localhost:${gatewayPort}`],
     ["DASHBOARD_USERNAME", "supabase"],

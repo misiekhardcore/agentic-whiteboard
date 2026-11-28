@@ -2,17 +2,20 @@
 /**
  * Checks the running stack answers on its one public entry point, the gateway.
  *
- * Three things are proven, and each is the thing a later slice depends on:
+ * Four things are proven, and each is the thing a later slice depends on:
  *
  *   1. REST answers a request made with the server key (`/rest/v1/`).
- *   2. Storage answers with the same key (`/storage/v1/bucket`).
- *   3. A broadcast posted with the server key reaches a socket that joined a
+ *   2. The app's tables are served, so Studio's table editor and `/rest/v1/`
+ *      are looking at the migrated schema (`/rest/v1/workspace`).
+ *   3. Storage answers with the same key (`/storage/v1/bucket`).
+ *   4. A broadcast posted with the server key reaches a socket that joined a
  *      private topic — the delivery path the live-updates design names, with the
  *      `realtime.messages` policy from `supabase-project/utils/realtime-rls.sql`
  *      deciding who may listen.
  *
- * It is a script rather than a manual check: `pnpm stack:check`. Run it after
- * `pnpm db:setup` (and `pnpm db:policies`) against a stack started by
+ * Every probe runs even when an earlier one failed, so one CI run reports every
+ * broken path instead of only the first. It is a script rather than a manual
+ * check: `pnpm stack:check`, after `pnpm db:setup` against a stack started by
  * `pnpm db:up`.
  */
 import { createHmac } from "node:crypto";
@@ -46,25 +49,30 @@ const browserKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 const TIMEOUT_MS = 10_000;
 
-function failure(message) {
-  return new Error(message);
+/**
+ * The stack's own README: send the key in the `apikey` header. The gateway
+ * turns it into the Authorization header downstream, so sending a Bearer line
+ * of our own would only be a second, competing source of truth.
+ */
+function stackHeaders(extra = {}) {
+  return { apikey: serverKey, ...extra };
 }
 
 async function expectOk(name, path, init = {}) {
   const response = await fetch(`${gatewayUrl}${path}`, {
     ...init,
-    headers: { apikey: serverKey, Authorization: `Bearer ${serverKey}`, ...init.headers },
+    headers: stackHeaders(init.headers),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const body = await response.text();
 
   if (!response.ok) {
-    throw failure(
-      `${name} answered ${response.status} ${response.statusText}: ${body.slice(0, 200)}`,
+    throw new Error(
+      `${name} answered ${response.status} ${response.statusText}: ${body.slice(0, 160)}`,
     );
   }
 
-  console.log(`[stack] ${name} ok (${response.status})`);
-  return body;
+  return { status: response.status, body };
 }
 
 /** An HS256 token the stack verifies, with the person as `sub`. */
@@ -103,7 +111,7 @@ function messageQueue(socket) {
 
       return new Promise((resolve, reject) => {
         const timer = setTimeout(
-          () => reject(failure(`timed out waiting for ${description}`)),
+          () => reject(new Error(`timed out waiting for ${description}`)),
           TIMEOUT_MS,
         );
 
@@ -117,6 +125,30 @@ function messageQueue(socket) {
       });
     },
   };
+}
+
+async function restRoot() {
+  await expectOk("rest", "/rest/v1/");
+}
+
+async function appTables() {
+  // The seeded demo workspace proves the migration and seed landed, and that
+  // PostgREST serves the schema Studio shows.
+  const { body } = await expectOk("workspace table", "/rest/v1/workspace?select=id&limit=5");
+  const rows = JSON.parse(body);
+  const ids = Array.isArray(rows) ? rows.map((row) => row.id) : [];
+
+  if (!ids.includes("ws_demo")) {
+    throw new Error(
+      `the workspace table answered but not with the seeded row (${ids.join(", ") || "none"}); run \`pnpm db:setup\``,
+    );
+  }
+}
+
+async function storageBuckets() {
+  const { body } = await expectOk("storage", "/storage/v1/bucket");
+  const buckets = JSON.parse(body);
+  console.log(`[stack] storage lists ${Array.isArray(buckets) ? buckets.length : 0} bucket(s)`);
 }
 
 async function realtimeBroadcast() {
@@ -138,7 +170,7 @@ async function realtimeBroadcast() {
   try {
     await new Promise((resolve, reject) => {
       const timer = setTimeout(
-        () => reject(failure("the realtime websocket did not open")),
+        () => reject(new Error("the realtime websocket did not open")),
         TIMEOUT_MS,
       );
       socket.addEventListener("open", () => {
@@ -147,7 +179,7 @@ async function realtimeBroadcast() {
       });
       socket.addEventListener("error", () => {
         clearTimeout(timer);
-        reject(failure(`could not connect to ${socketUrl}`));
+        reject(new Error(`could not connect to ${socketUrl}`));
       });
     });
 
@@ -172,7 +204,7 @@ async function realtimeBroadcast() {
     );
 
     if (reply.payload?.status !== "ok") {
-      throw failure(
+      throw new Error(
         `joining the private topic was refused: ${JSON.stringify(reply.payload)}. ` +
           "Apply the policy with `pnpm db:policies`.",
       );
@@ -182,6 +214,7 @@ async function realtimeBroadcast() {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ messages: [{ topic, event, payload, private: true }] }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
 
     const delivered = await messages.next(
@@ -190,21 +223,43 @@ async function realtimeBroadcast() {
     );
 
     if (delivered.payload?.keys?.[0] !== payload.keys[0]) {
-      throw failure(`the broadcast arrived with a different payload: ${JSON.stringify(delivered)}`);
+      throw new Error(
+        `the broadcast arrived with a different payload: ${JSON.stringify(delivered)}`,
+      );
     }
-
-    console.log(`[stack] realtime broadcast ok (${topic})`);
   } finally {
     socket.close();
   }
 }
 
-try {
-  await expectOk("rest", "/rest/v1/");
-  await expectOk("storage", "/storage/v1/bucket");
-  await realtimeBroadcast();
-  console.log("[stack] the gateway serves REST, Storage and Realtime");
-} catch (error) {
-  console.error(`[stack] ${error instanceof Error ? error.message : String(error)}`);
+const checks = [
+  ["rest", restRoot],
+  ["app tables over REST", appTables],
+  ["storage", storageBuckets],
+  ["realtime broadcast", realtimeBroadcast],
+];
+
+const failures = [];
+
+for (const [name, run] of checks) {
+  try {
+    await run();
+    console.log(`[stack] ${name} ok`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    failures.push(`${name}: ${message}`);
+    console.error(`[stack] ${name} failed: ${message}`);
+  }
+}
+
+if (failures.length > 0) {
+  // An annotation survives log truncation in the Actions UI and in the API,
+  // which is what makes a failing stack job diagnosable from outside.
+  if (process.env.GITHUB_ACTIONS === "true") {
+    for (const failure of failures) console.error(`::error title=stack:check::${failure}`);
+  }
+
   process.exitCode = 1;
+} else {
+  console.log("[stack] the gateway serves REST, the app's tables, Storage and Realtime");
 }

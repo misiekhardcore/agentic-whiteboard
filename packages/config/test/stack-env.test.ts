@@ -145,6 +145,26 @@ describe("stackEnvironment", () => {
     expect(stack.PGRST_DB_SCHEMAS).toBe("public");
     expect(stack.STUDIO_DEFAULT_PROJECT).toBe("agentic-whiteboard");
   });
+
+  it("publishes the shared secret as a JWKS, so Storage verifies the legacy keys too", () => {
+    const stack = Object.fromEntries(
+      stackEnvironment({
+        database: "agentic_whiteboard_v2",
+        password: "postgres",
+        exposedPort: "54322",
+        gatewayPort: "8000",
+        secrets,
+      }),
+    );
+    const jwks = JSON.parse(stack.JWT_JWKS ?? "") as { keys: Array<Record<string, string>> };
+    const oct = jwks.keys.find((key) => key.kty === "oct");
+
+    // Storage verifies through `JWT_JWKS`, and falls back to an empty key set
+    // when it is unset, so the legacy key has to be in there to be accepted.
+    expect(oct).toBeDefined();
+    expect(oct?.alg).toBe("HS256");
+    expect(oct?.k).toBe(Buffer.from(secrets.jwtSecret).toString("base64url"));
+  });
 });
 
 describe("appEnvironment", () => {

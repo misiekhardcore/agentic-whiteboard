@@ -131,9 +131,11 @@ services:
       PGRST_ADMIN_SERVER_HOST: localhost
 
       # PostgREST accepts a plain-text symmetric secret, a single JWK, or a JWKS.
-      # For Podman, use either PGRST_JWT_SECRET: ${JWT_SECRET} or
-      # PGRST_JWT_SECRET: ${JWT_JWKS}
-      PGRST_JWT_SECRET: ${JWT_JWKS:-${JWT_SECRET}}
+      # The legacy key generation is verified with the shared secret itself: the
+      # nested `${JWT_JWKS:-${JWT_SECRET}}` form this file carried from the
+      # upstream install is not expanded by Docker Compose, which handed
+      # PostgREST the literal text and rejected every legacy key.
+      PGRST_JWT_SECRET: ${JWT_SECRET}
 
       PGRST_DB_USE_LEGACY_GUCS: "false"
       PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY}

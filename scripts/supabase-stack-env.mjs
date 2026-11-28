@@ -49,6 +49,16 @@ const STACK_ENV_HEADER = [
   "# rely on, and needs a fresh cluster (`pnpm db:reset`).",
 ].join("\n");
 
+/**
+ * One line for the stack's env file. Compose reads a single-quoted value
+ * literally, which is what a JSON value such as `JWT_JWKS` needs: left bare it
+ * would keep the quotes and still parse as JSON, but a value with a space or a
+ * `#` would not survive at all.
+ */
+function stackEnvLine([name, value]) {
+  return /[\s{}#"']/.test(value) ? `${name}='${value}'` : `${name}=${value}`;
+}
+
 function writeStackEnvironment() {
   const entries = stackEnvironment({
     database: STACK_DATABASE,
@@ -58,10 +68,7 @@ function writeStackEnvironment() {
     secrets: stackSecrets(),
   });
 
-  writeFileSync(
-    stackEnvPath,
-    `${STACK_ENV_HEADER}\n${entries.map(([name, value]) => `${name}=${value}`).join("\n")}\n`,
-  );
+  writeFileSync(stackEnvPath, `${STACK_ENV_HEADER}\n${entries.map(stackEnvLine).join("\n")}\n`);
 
   console.log(`[stack] wrote ${stackEnvPath}`);
 }
