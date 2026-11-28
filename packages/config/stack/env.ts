@@ -98,8 +98,9 @@ export function mergeEnvironmentText(text: string, entries: EnvironmentEntry[]):
 }
 
 /**
- * A legacy HS256 key: the generation the stack still accepts beside its opaque
- * `sb_` keys. `role` is the Postgres role the gateway binds the request to.
+ * A legacy HS256 key: the generation this stack is configured with, since
+ * `pnpm db:up` mints no opaque `sb_` pair. `role` is the Postgres role the
+ * gateway binds the request to.
  *
  * Minted once, when the stack's env is created, and then kept, so `iat` stays
  * behind every later request and `exp` never arrives.

@@ -79,12 +79,15 @@ it refuses to start rather than booting with a known key.
 - Storage S3 protocol: `http://localhost:8000/storage/v1/s3`
 - Postgres: `postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:54322/agentic_whiteboard_v2`
 
-API requests take either key generation from `.env`, as the `apikey` header:
+API requests take a key from `.env` as the `apikey` header. There is one
+out of the box, and a second only if you add it:
 
+- legacy: `ANON_KEY` / `SERVICE_ROLE_KEY` (HS256 JWTs signed with `JWT_SECRET`).
+  This is the generation `pnpm db:up` generates, and the only one that exists
+  until you run the script below.
 - new: `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`, maps to the `anon` role)
-  and `SUPABASE_SECRET_KEY` (`sb_secret_…`, maps to `service_role`);
-- legacy: `ANON_KEY` / `SERVICE_ROLE_KEY` (HS256 JWTs), still accepted. This is
-  the generation `pnpm db:up` generates.
+  and `SUPABASE_SECRET_KEY` (`sb_secret_…`, maps to `service_role`), created by
+  `utils/add-new-auth-keys.sh --update-env`, opt-in.
 
 The gateway translates the opaque `sb_` keys into internal ES256 JWTs signed
 with the EC key in `JWT_KEYS`; PostgREST and Storage verify them with
@@ -166,7 +169,11 @@ app tables. GraphQL is not installed, hence `PGRST_DB_SCHEMAS=public`.
 
 ## API keys
 
-Both key generations live in `.env` and work simultaneously:
+`pnpm db:up` writes the legacy generation. The table lists what each key maps to
+once it exists; the `sb_` pair is absent from a fresh stack, which is also why
+the gateway's translation layer stays inert (`TRANSLATION_ENABLED` needs all four
+of `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY` and the two asymmetric
+JWTs). Both work simultaneously after the script runs:
 
 | Variable                   | Postgres role  | Use                                   |
 | -------------------------- | -------------- | ------------------------------------- |

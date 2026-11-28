@@ -24,7 +24,7 @@ only database.
 | Concern    | Decision                                                                                                              |
 | ---------- | --------------------------------------------------------------------------------------------------------------------- |
 | Compose    | One file, `supabase/docker-compose.yml`: studio, api-gw, rest, realtime, storage, imgproxy, meta, db and the mail catcher. The repository has no other compose file. |
-| Entry      | The Envoy gateway on `:8000` is the only public entry point, and keeps both key generations, so nothing in the app has to know whether a key is opaque or a legacy HS256 JWT. |
+| Entry      | The Envoy gateway on `:8000` is the only public entry point. It carries both key generations, and `pnpm db:up` generates the legacy HS256 pair: the opaque `sb_` keys are opt-in through the stack's `add-new-auth-keys.sh`, and Realtime verifies only the HS256 form regardless, so that is the generation the app uses. |
 | Database   | One database, `agentic_whiteboard_v2`, on `127.0.0.1:54322`. `pnpm db:up` writes the app's single connection string into the workspace `.env`. |
 | Mail       | The stack's mail catcher: SMTP on `:2500`, Inbucket at `:9002`. There is no second mail catcher.                    |
 | Config     | Stack secrets live only in the gitignored `supabase/.env`; the app values derived from them are merged into the workspace `.env` idempotently. |
