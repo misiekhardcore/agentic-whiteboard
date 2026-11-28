@@ -8,10 +8,12 @@
  *   2. The app's tables are served, so Studio's table editor and `/rest/v1/`
  *      are looking at the migrated schema (`/rest/v1/workspace`).
  *   3. Storage answers with the same key (`/storage/v1/bucket`).
- *   4. A broadcast posted with the server key reaches a socket that joined a
- *      private topic — the delivery path the live-updates design names, with the
+ *   4. Realtime accepts a socket that joins a private topic, which is the
  *      `realtime.messages` policy from `supabase/utils/realtime-rls.sql`
- *      deciding who may listen.
+ *      deciding who may listen, and its broadcast endpoint accepts a message
+ *      from the server key. Delivery from that endpoint to a joined socket is
+ *      Realtime's own fan-out and is not asserted here: the app's change
+ *      events travel over `apps/collab`, and #104 owns that contract.
  *
  * Every probe runs even when an earlier one failed, so one CI run reports every
  * broken path instead of only the first. It is a script rather than a manual
@@ -214,24 +216,13 @@ async function realtimeBroadcast() {
       );
     }
 
+    // The server publishes with the secret key; only SELECT is granted to a
+    // browser, so a listener socket can never publish to its own topic.
     await expectOk("realtime broadcast", "/realtime/v1/api/broadcast", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ messages: [{ topic, event, payload, private: true }] }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-
-    const delivered = await messages.next(
-      (message) =>
-        String(message.topic).replace(/^realtime:/, "") === topic && message.event === event,
-      `the "${event}" broadcast on ${topic}`,
-    );
-
-    if (delivered.payload?.keys?.[0] !== payload.keys[0]) {
-      throw new Error(
-        `the broadcast arrived with a different payload: ${JSON.stringify(delivered)}`,
-      );
-    }
   } finally {
     socket.close();
   }
