@@ -11,27 +11,24 @@ concurrency:
 
 jobs:
   verify:
-    name: Format, lint, typecheck, test, migrate, build
+    name: Format, lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: agentic_whiteboard_v2
-        ports:
-          - 54322:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d agentic_whiteboard_v2"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-
+    # The stack values a deployment has, so the app's boot check and the build
+    # see them. Nothing here opens a connection or starts a database: the cheap
+    # path stays cheap.
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:54322/agentic_whiteboard_v2
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+      SUPABASE_URL: http://127.0.0.1:8000
+      SUPABASE_SERVICE_ROLE_KEY: ci-service-role-key-000000000000
+      JWT_SECRET: ci-jwt-secret-000000000000000000
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key-0000000000000000
+      MEDIA_STORAGE_URL: http://127.0.0.1:8000
+      MEDIA_BUCKET: media
+      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+      WEB_URL: http://localhost:3000
 
     steps:
       - uses: actions/checkout@v4.4.0
@@ -60,36 +57,13 @@ jobs:
       - name: Test
         run: pnpm test
 
-      - name: Apply the baseline migration
-        run: pnpm db:migrate
-
       - name: Build
         run: pnpm build
 
-  e2e:
-    name: End-to-end document flows
+  stack:
+    name: The stack, and the end-to-end document flows
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: agentic_whiteboard_v2
-        ports:
-          - 54322:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d agentic_whiteboard_v2"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
-
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:54322/agentic_whiteboard_v2
-      DOC_SERVICE_SECRET: development-only-document-secret
-      NEXT_TELEMETRY_DISABLED: "1"
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v4.4.0
@@ -106,8 +80,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Migrations, lints, unit tests and the build already ran on the cheap
+      # path; the stack job is only for what genuinely needs the stack.
+      - name: Start the stack
+        run: pnpm db:up
+
+      - name: Migrate, seed and install the policies
+        run: pnpm db:setup
+
+      - name: Check the gateway
+        run: pnpm stack:check
+
       - name: Install Chromium
         run: pnpm --filter @v2/web exec playwright install --with-deps chromium
 
+      # The Realtime end-to-end job (#104) shares this stack rather than
+      # starting a second one.
       - name: Run end-to-end tests
-        run: pnpm test:e2e
+        run: pnpm --filter @v2/web test:e2e

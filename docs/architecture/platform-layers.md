@@ -283,6 +283,10 @@ relayed over SSE, is only better if Supabase leaves the stack, and it costs a
 fan-out relay and a new set of tests. Revisit trigger: self-hosted Postgres
 without the Supabase composition.
 
+The composition itself is part of the tree: `supabase-project/` is the
+workspace's only database, and `pnpm db:up` is the only command that starts one
+([self-hosted-stack](self-hosted-stack.md)).
+
 The `org_id`-and-RLS shape in the brief is the one thing to avoid: two
 authorization mechanisms over one dataset will disagree, and the disagreement
 will be found by a user rather than a test.

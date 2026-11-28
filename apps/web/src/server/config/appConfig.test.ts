@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+
+import { REQUIRED_VARIABLES, readAppConfig } from "./appConfig";
+
+const complete: Record<string, string> = {
+  DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2",
+  BETTER_AUTH_SECRET: "a-session-secret",
+  SUPABASE_URL: "http://127.0.0.1:8000",
+  SUPABASE_SERVICE_ROLE_KEY: "service-key",
+  NEXT_PUBLIC_SUPABASE_URL: "http://localhost:8000",
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+  JWT_SECRET: "jwt-secret",
+  MEDIA_BUCKET: "media",
+};
+
+describe("readAppConfig", () => {
+  it("names the one variable it cannot start without, not the first upload that fails", () => {
+    for (const name of REQUIRED_VARIABLES) {
+      const env = { ...complete };
+      delete env[name];
+
+      expect(() => readAppConfig(env)).toThrow(new RegExp(`${name}\\b`));
+    }
+  });
+
+  it("reports every missing variable at once, so one boot fixes them all", () => {
+    expect(() => readAppConfig({})).toThrow(
+      new RegExp(`DATABASE_URL[\\s\\S]*BETTER_AUTH_SECRET[\\s\\S]*SUPABASE_URL`),
+    );
+  });
+
+  it("treats a blank or whitespace value as absent", () => {
+    expect(() => readAppConfig({ ...complete, SUPABASE_URL: "   " })).toThrow(/SUPABASE_URL/);
+    expect(() => readAppConfig({ ...complete, JWT_SECRET: "" })).toThrow(/JWT_SECRET/);
+  });
+
+  it("returns the gateway, both keys and the storage address the app serves from", () => {
+    const config = readAppConfig(complete);
+
+    expect(config.databaseUrl).toBe(complete.DATABASE_URL);
+    expect(config.supabase.url).toBe("http://127.0.0.1:8000");
+    expect(config.supabase.serviceRoleKey).toBe("service-key");
+    expect(config.supabase.anonKey).toBe("anon-key");
+    expect(config.supabase.jwtSecret).toBe("jwt-secret");
+    expect(config.media.bucket).toBe("media");
+  });
+
+  it("points storage at the gateway unless a separate storage address is set", () => {
+    expect(readAppConfig(complete).media.storageUrl).toBe("http://127.0.0.1:8000");
+
+    expect(
+      readAppConfig({ ...complete, MEDIA_STORAGE_URL: "http://127.0.0.1:9999" }).media.storageUrl,
+    ).toBe("http://127.0.0.1:9999");
+  });
+
+  it("keeps the browser-safe key apart from the server key", () => {
+    const config = readAppConfig(complete);
+
+    expect(config.supabase.browserUrl).toBe("http://localhost:8000");
+    expect(config.supabase.browserKey).toBe("anon-key");
+    expect(config.supabase.browserKey).not.toBe(config.supabase.serviceRoleKey);
+  });
+});

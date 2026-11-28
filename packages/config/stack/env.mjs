@@ -1,0 +1,190 @@
+/* global Buffer */
+
+import { createHmac, randomBytes } from "node:crypto";
+
+/**
+ * The values a fresh self-hosted stack needs, and the app values derived from
+ * them.
+ *
+ * Everything here is derived rather than copied: the two legacy API keys are
+ * signed with the generated `JWT_SECRET`, the app's connection string is built
+ * from the stack's database name and exposed port, and the browser-safe key is
+ * a separate value from the server key. `pnpm db:up` runs the CLI in
+ * `scripts/supabase-stack-env.mjs`, which is the only caller that touches disk.
+ */
+
+/** 2100-01-01: a development key that outlives the checkout. */
+const FAR_FUTURE = 4_102_444_800;
+
+const APP_HEADER =
+  "# Stack values written by `pnpm db:up` (scripts/supabase-stack-env.mjs).\n" +
+  "# The stack itself lives in supabase-project/.env; edit it there.";
+
+/** Realtime refuses any other length for its encryption key. */
+const REALTIME_ENC_KEY_BYTES = 8;
+/** Realtime refuses to boot with fewer than 64 characters. */
+const SECRET_KEY_BASE_BYTES = 48;
+
+function quote(value) {
+  return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+}
+
+function keyOf(line) {
+  const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
+  return match?.[1];
+}
+
+/**
+ * Rewrites the values it is given and returns the file otherwise untouched:
+ * comments, blank lines and keys someone else owns survive verbatim, and a key
+ * that is already there is replaced in place rather than appended twice.
+ *
+ * Running it twice over its own output changes nothing, so `pnpm db:up` can
+ * regenerate on every start without turning the file into a diff.
+ *
+ * @param {string} text
+ * @param {Array<[string, string]>} entries
+ * @returns {string}
+ */
+export function mergeEnvironmentText(text, entries) {
+  const lines = text.length === 0 ? [] : text.replace(/\n$/, "").split("\n");
+  const pending = new Map(entries);
+  const written = [];
+
+  for (const line of lines) {
+    const name = keyOf(line);
+
+    if (name !== undefined && pending.has(name)) {
+      written.push(`${name}=${quote(/** @type {string} */ (pending.get(name)))}`);
+      pending.delete(name);
+    } else {
+      written.push(line);
+    }
+  }
+
+  if (pending.size > 0) {
+    if (written.length > 0 && written.at(-1) !== "") written.push("");
+    written.push(APP_HEADER);
+
+    for (const [name, value] of pending) written.push(`${name}=${quote(value)}`);
+  }
+
+  return `${written.join("\n")}\n`;
+}
+
+/**
+ * A legacy HS256 key: the generation the stack still accepts beside its opaque
+ * `sb_` keys. `role` is the Postgres role the gateway binds the request to.
+ *
+ * @param {string} role
+ * @param {string} jwtSecret
+ */
+export function legacyApiKey(role, jwtSecret) {
+  const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+  const payload = Buffer.from(
+    JSON.stringify({ role, iss: "supabase", iat: FAR_FUTURE, exp: FAR_FUTURE }),
+  ).toString("base64url");
+  const signature = createHmac("sha256", jwtSecret)
+    .update(`${header}.${payload}`)
+    .digest("base64url");
+
+  return `${header}.${payload}.${signature}`;
+}
+
+/**
+ * A complete set of throwaway secrets. They are generated once, when
+ * `supabase-project/.env` is created, and then left alone so the stack keeps
+ * the keys it was initialised with.
+ */
+export function stackSecrets() {
+  const jwtSecret = randomBytes(48).toString("base64url");
+
+  return {
+    jwtSecret,
+    anonymousKey: legacyApiKey("anon", jwtSecret),
+    serviceRoleKey: legacyApiKey("service_role", jwtSecret),
+    realtimeEncKey: randomBytes(REALTIME_ENC_KEY_BYTES).toString("hex"),
+    secretKeyBase: randomBytes(SECRET_KEY_BASE_BYTES).toString("base64url"),
+    metaCryptoKey: randomBytes(32).toString("base64url"),
+    s3AccessKeyId: randomBytes(10).toString("hex"),
+    s3AccessKeySecret: randomBytes(24).toString("base64url"),
+    dashboardPassword: randomBytes(18).toString("base64url"),
+  };
+}
+
+/**
+ * The stack's own environment: what `supabase-project/.env` holds and every
+ * service in the compose file reads. It is not the app's environment - the app
+ * only ever learns the gateway URL and its keys, through `appEnvironment`.
+ *
+ * @param {{ database: string, password: string, exposedPort: string, gatewayPort: string, secrets: ReturnType<typeof stackSecrets> }} options
+ * @returns {Array<[string, string]>}
+ */
+export function stackEnvironment({ database, password, exposedPort, gatewayPort, secrets }) {
+  return [
+    ["POSTGRES_HOST", "db"],
+    ["POSTGRES_PORT", "5432"],
+    ["POSTGRES_EXPOSED_PORT", exposedPort],
+    ["POSTGRES_DB", database],
+    ["POSTGRES_PASSWORD", password],
+    ["JWT_EXPIRY", "3600"],
+    ["JWT_SECRET", secrets.jwtSecret],
+    ["API_GW_HTTP_PORT", gatewayPort],
+    ["SUPABASE_PUBLIC_URL", `http://localhost:${gatewayPort}`],
+    ["DASHBOARD_USERNAME", "supabase"],
+    ["DASHBOARD_PASSWORD", secrets.dashboardPassword],
+    ["ANON_KEY", secrets.anonymousKey],
+    ["SERVICE_ROLE_KEY", secrets.serviceRoleKey],
+    ["PG_META_CRYPTO_KEY", secrets.metaCryptoKey],
+    // PostgREST serves one schema, and the app keeps every table in `public`.
+    ["PGRST_DB_SCHEMAS", "public"],
+    ["PGRST_DB_MAX_ROWS", "1000"],
+    ["PGRST_DB_EXTRA_SEARCH_PATH", "public"],
+    ["STUDIO_DEFAULT_ORGANIZATION", "Agentic Whiteboard"],
+    ["STUDIO_DEFAULT_PROJECT", "agentic-whiteboard"],
+    ["REALTIME_DB_ENC_KEY", secrets.realtimeEncKey],
+    ["SECRET_KEY_BASE", secrets.secretKeyBase],
+    ["GLOBAL_S3_BUCKET", "stub"],
+    ["STORAGE_TENANT_ID", "stub"],
+    ["REGION", "local"],
+    ["S3_PROTOCOL_ACCESS_KEY_ID", secrets.s3AccessKeyId],
+    ["S3_PROTOCOL_ACCESS_KEY_SECRET", secrets.s3AccessKeySecret],
+    ["IMGPROXY_AUTO_WEBP", "true"],
+  ];
+}
+
+/**
+ * The app values the workspace env file carries: one connection string, the
+ * gateway URL, the two key generations (the server one never leaves the server)
+ * and the storage and mail addresses the app needs.
+ *
+ * @param {Record<string, string>} stack the entries `stackEnvironment` returned
+ * @returns {Array<[string, string]>}
+ */
+export function appEnvironment(stack) {
+  const gatewayUrl = `http://127.0.0.1:${stack.API_GW_HTTP_PORT}`;
+
+  return [
+    [
+      "DATABASE_URL",
+      `postgresql://postgres:${stack.POSTGRES_PASSWORD}@127.0.0.1:${stack.POSTGRES_EXPOSED_PORT}/${stack.POSTGRES_DB}`,
+    ],
+    ["SUPABASE_URL", gatewayUrl],
+    ["SUPABASE_SERVICE_ROLE_KEY", stack.SERVICE_ROLE_KEY],
+    ["JWT_SECRET", stack.JWT_SECRET],
+    ["NEXT_PUBLIC_SUPABASE_URL", stack.SUPABASE_PUBLIC_URL],
+    ["NEXT_PUBLIC_SUPABASE_ANON_KEY", stack.ANON_KEY],
+    ["MEDIA_STORAGE_URL", gatewayUrl],
+    ["MEDIA_BUCKET", "media"],
+    ["SMTP_HOST", "127.0.0.1"],
+    ["SMTP_PORT", "2500"],
+    ["SMTP_FROM", "Agentic Whiteboard <no-reply@localhost>"],
+  ];
+}
+
+/** The port the stack publishes Postgres on; `pnpm db:up` waits on it. */
+export const STACK_POSTGRES_PORT = "54322";
+/** The port the gateway publishes everything else on. */
+export const STACK_GATEWAY_PORT = "8000";
+/** The one database the workspace knows about. */
+export const STACK_DATABASE = "agentic_whiteboard_v2";
