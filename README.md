@@ -84,7 +84,7 @@ pnpm db:setup          # migrations, demo workspaces and the RLS policies
 pnpm dev               # start the web app, agent and document service
 ```
 
-`pnpm db:up` starts the stack in `supabase-project/`: Postgres on `:54322`, and
+`pnpm db:up` starts the stack in `supabase/`: Postgres on `:54322`, and
 its Studio, REST, Storage and Realtime behind the gateway on `:8000`. Nothing
 else in the repository starts a database, and `DATABASE_URL` is the only
 connection string — the script derives it from the stack and merges it into
@@ -111,7 +111,7 @@ connects to the document service on `:3003`; the agent's health is at
 
 ## The stack
 
-[`supabase-project/`](supabase-project/README.md) holds the slim self-hosted
+[`supabase/`](supabase/README.md) holds the slim self-hosted
 Supabase: Postgres, PostgREST, Storage with imgproxy, Realtime, Studio and the
 Envoy gateway, plus the mail profile that receives identity mail at
 <http://localhost:9002>. It is the workspace's only database; the decision is
@@ -124,13 +124,13 @@ recorded in
 | `pnpm db:down`     | Stop the stack and drop its volumes                                        |
 | `pnpm db:reset`    | `db:down`, `db:up`, then migrate, seed and policies — after an init change |
 | `pnpm db:setup`    | Migrate, seed and install the RLS policies against the running stack       |
-| `pnpm db:policies` | Re-apply `supabase-project/utils/*.sql` after a migration                  |
+| `pnpm db:policies` | Re-apply `supabase/utils/*.sql` after a migration                          |
 | `pnpm stack:check` | Prove REST, Storage and a private Realtime broadcast through the gateway   |
 
 `volumes/db/*.sql` run only while initialising an empty data directory, so a
 change to them — or a cluster created by the previous `compose.yaml` — needs
 `pnpm db:reset`. That drops the database and the bucket, and
-[the stack's README](supabase-project/README.md) says so next to the command.
+[the stack's README](supabase/README.md) says so next to the command.
 
 ## Gates
 

@@ -6,7 +6,7 @@
 -- (agentic_whiteboard_v2), because the Postgres image only applies its own
 -- grants while initialising a fresh data directory.
 --
---   docker compose -f supabase-project/docker-compose.yml exec -T db \
+--   docker compose -f supabase/docker-compose.yml exec -T db \
 --     psql -U supabase_admin -d agentic_whiteboard_v2 < utils/app-db-grants.sql
 
 DO $$

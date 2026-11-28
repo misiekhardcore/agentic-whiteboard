@@ -7,7 +7,7 @@
  *   node scripts/supabase-stack-env.mjs --bootstrap  # stack env only (db:up)
  *   node scripts/supabase-stack-env.mjs --force      # replace the stack's keys
  *
- * `supabase-project/.env` holds the stack's secrets and is gitignored. It is
+ * `supabase/.env` holds the stack's secrets and is gitignored. It is
  * written once, because the stack keeps the keys its database was initialised
  * with; an existing file is only replaced with `--force`.
  *
@@ -37,7 +37,7 @@ import {
 } from "../packages/config/stack/env.mjs";
 
 const repositoryRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
-const stackEnvPath = join(repositoryRoot, "supabase-project", ".env");
+const stackEnvPath = join(repositoryRoot, "supabase", ".env");
 const workspaceEnvPath = join(repositoryRoot, ".env");
 const bootstrapOnly = process.argv.includes("--bootstrap");
 const force = process.argv.includes("--force");

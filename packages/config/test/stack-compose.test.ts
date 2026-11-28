@@ -34,14 +34,11 @@ function servicesOf(compose: string): string[] {
     .map((line) => line.trim().replace(":", ""));
 }
 
-const stackCompose = readFileSync(
-  join(repositoryRoot, "supabase-project", "docker-compose.yml"),
-  "utf8",
-);
+const stackCompose = readFileSync(join(repositoryRoot, "supabase", "docker-compose.yml"), "utf8");
 
 describe("the repository's compose files", () => {
   it("is the stack's file and nothing else, so no other file starts a database", () => {
-    expect(composeFiles(repositoryRoot)).toEqual(["supabase-project/docker-compose.yml"]);
+    expect(composeFiles(repositoryRoot)).toEqual(["supabase/docker-compose.yml"]);
   });
 
   it("starts every service the ticket names from that one file", () => {

@@ -191,7 +191,7 @@ sh utils/add-new-auth-keys.sh --update-env
 docker compose up -d --force-recreate api-gw rest storage
 ```
 
-The server key is a credential. It belongs in `supabase-project/.env` and the
+The server key is a credential. It belongs in `supabase/.env` and the
 server-side lines of the repository's `.env`, never in a client component or a
 browser bundle: `apps/web`'s build fails if one appears there
 (`packages/config/security/check-client-keys.mjs`).

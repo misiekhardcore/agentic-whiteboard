@@ -18,7 +18,7 @@ const FAR_FUTURE = 4_102_444_800;
 
 const APP_HEADER =
   "# Stack values written by `pnpm db:up` (scripts/supabase-stack-env.mjs).\n" +
-  "# The stack itself lives in supabase-project/.env; edit it there.";
+  "# The stack itself lives in supabase/.env; edit it there.";
 
 /** Realtime refuses any other length for its encryption key. */
 const REALTIME_ENC_KEY_BYTES = 8;
@@ -93,7 +93,7 @@ export function legacyApiKey(role, jwtSecret) {
 
 /**
  * A complete set of throwaway secrets. They are generated once, when
- * `supabase-project/.env` is created, and then left alone so the stack keeps
+ * `supabase/.env` is created, and then left alone so the stack keeps
  * the keys it was initialised with.
  */
 export function stackSecrets() {
@@ -127,7 +127,7 @@ function symmetricJwks(jwtSecret) {
 }
 
 /**
- * The stack's own environment: what `supabase-project/.env` holds and every
+ * The stack's own environment: what `supabase/.env` holds and every
  * service in the compose file reads. It is not the app's environment - the app
  * only ever learns the gateway URL and its keys, through `appEnvironment`.
  *

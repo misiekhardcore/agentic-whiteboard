@@ -18,16 +18,16 @@ services read existed only on v1's `main`.
 
 ## Decision
 
-The slim self-hosted stack lives in `supabase-project/` and is the workspace's
+The slim self-hosted stack lives in `supabase/` and is the workspace's
 only database.
 
 | Concern    | Decision                                                                                                              |
 | ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| Compose    | One file, `supabase-project/docker-compose.yml`: studio, api-gw, rest, realtime, storage, imgproxy, meta, db and the `mail` profile. The repository has no other compose file. |
+| Compose    | One file, `supabase/docker-compose.yml`: studio, api-gw, rest, realtime, storage, imgproxy, meta, db and the `mail` profile. The repository has no other compose file. |
 | Entry      | The Envoy gateway on `:8000` is the only public entry point, and keeps both key generations, so nothing in the app has to know whether a key is opaque or a legacy HS256 JWT. |
 | Database   | One database, `agentic_whiteboard_v2`, on `127.0.0.1:54322`. `pnpm db:up` writes the app's single connection string into the workspace `.env`. |
 | Mail       | The stack's `mail` profile: SMTP on `:2500`, Inbucket at `:9002`. There is no second mail catcher.                    |
-| Config     | Stack secrets live only in the gitignored `supabase-project/.env`; the app values derived from them are merged into the workspace `.env` idempotently. |
+| Config     | Stack secrets live only in the gitignored `supabase/.env`; the app values derived from them are merged into the workspace `.env` idempotently. |
 | Policies   | `utils/better-auth-rls.sql` and `utils/realtime-rls.sql` are applied by `pnpm db:policies`, after the app's migrations. |
 | Verification | `pnpm stack:check` proves REST, Storage and a private Realtime broadcast through the gateway, as a script rather than a manual check. |
 
@@ -43,7 +43,7 @@ table-driven membership question Realtime asks, so it cannot drift from `can()`.
 - A fresh clone needs Docker and one command (`pnpm db:up`) before `pnpm dev`.
 - `volumes/db/*.sql` run only while initialising an empty data directory, so a
   change to them is invisible on a cluster created earlier. `pnpm db:reset` is
-  the one-command recreation, and `supabase-project/README.md` says so next to
+  the one-command recreation, and `supabase/README.md` says so next to
   the instruction.
 - The stack is nine containers. CI keeps format, lint, typecheck, unit tests and
   the build on the cheap path, and gives the stack its own job for the suites

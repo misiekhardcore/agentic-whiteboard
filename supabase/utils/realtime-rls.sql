@@ -17,7 +17,7 @@
 -- row-level security flag belong to Realtime's own table, which only that role
 -- owns. `pnpm db:policies` runs this file against the running stack.
 --
---   docker compose -f supabase-project/docker-compose.yml exec -T db \
+--   docker compose -f supabase/docker-compose.yml exec -T db \
 --     psql -U supabase_admin -d agentic_whiteboard_v2 < utils/realtime-rls.sql
 
 -- Realtime runs its own migrations here on first boot and cannot create the

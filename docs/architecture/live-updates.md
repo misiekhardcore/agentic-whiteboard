@@ -51,7 +51,7 @@ the two topics this session may join — derived from the session, never from th
 request body.
 
 Realtime then asks `realtime.messages` whether the socket may subscribe. The
-policy in `supabase-project/utils/realtime-rls.sql` allows `SELECT` on a user
+policy in `supabase/utils/realtime-rls.sql` allows `SELECT` on a user
 topic whose id is the token's `sub`, and on an organization topic whose id the
 person is a member of:
 
@@ -135,7 +135,7 @@ still shows a person their own writes at once; only other tabs wait for focus.
 - A missed event is invisible until the next focus, navigation or reconnect. That
   is the accepted cost of not keeping a client copy of server data.
 - Operating the stack now includes Realtime: the container, its two secrets in
-  `supabase-project/.env`, the gateway routes, and `realtime-rls.sql` re-applied
+  `supabase/.env`, the gateway routes, and `realtime-rls.sql` re-applied
   after a database reset.
 - Delivery is checked separately from the publication: the default suite cannot
   fail when the socket stops working, so `pnpm test:e2e:realtime` and its CI job

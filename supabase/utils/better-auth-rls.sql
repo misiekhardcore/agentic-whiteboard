@@ -16,7 +16,7 @@
 -- Apply after the app's migrations have created the tables. `pnpm db:policies`
 -- runs this file against the running stack:
 --
---   docker compose -f supabase-project/docker-compose.yml exec -T db \
+--   docker compose -f supabase/docker-compose.yml exec -T db \
 --     psql -U postgres -d agentic_whiteboard_v2 < utils/better-auth-rls.sql
 
 ALTER TABLE public."user"         ENABLE ROW LEVEL SECURITY;

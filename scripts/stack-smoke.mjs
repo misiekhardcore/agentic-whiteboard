@@ -10,7 +10,7 @@
  *   3. Storage answers with the same key (`/storage/v1/bucket`).
  *   4. A broadcast posted with the server key reaches a socket that joined a
  *      private topic — the delivery path the live-updates design names, with the
- *      `realtime.messages` policy from `supabase-project/utils/realtime-rls.sql`
+ *      `realtime.messages` policy from `supabase/utils/realtime-rls.sql`
  *      deciding who may listen.
  *
  * Every probe runs even when an earlier one failed, so one CI run reports every
