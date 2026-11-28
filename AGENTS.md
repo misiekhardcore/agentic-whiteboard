@@ -49,9 +49,17 @@ pnpm typecheck     # tsc in every package (web runs next typegen first)
 pnpm test          # Vitest in every package
 pnpm build         # Next build and the agent bundle
 pnpm db:up         # Postgres via compose (:54322)
-pnpm db:setup      # migrate + seed the demo workspace
+pnpm db:setup      # migrate + seed the demo workspace, then the policies
+pnpm db:migrate    # migrations only; also db:seed, db:policies, db:generate
+pnpm test:e2e      # Playwright against the running stack
 pnpm dev           # web, agent and document service (run db:setup first)
 ```
+
+Every task also reaches one target from the root, so no `cd` and no
+`--filter`: `pnpm <task>:<target>` where the target is `web`, `agent`, `collab`,
+`db`, `config`, `contracts`, `capabilities` or `identity`. `dev`, `build` and
+`start` exist for the three apps; `test` exists for every package
+(`pnpm test:db`).
 
 ## Definition of done
 

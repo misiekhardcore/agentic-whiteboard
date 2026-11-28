@@ -144,6 +144,22 @@ orchestrator until a measured build-time trigger says otherwise. It needs the
 stack values in `.env` (`pnpm db:up` writes them), because the app checks them
 at boot, but not a running database.
 
+Every task also reaches a single target from the root, so nothing needs a `cd`
+or a remembered `--filter`:
+
+| Command                 | Does                                                   |
+| ----------------------- | ------------------------------------------------------ |
+| `pnpm dev:web`          | One app: `dev:web`, `dev:agent`, `dev:collab`          |
+| `pnpm build:web`        | One build: `build:web`, `build:agent`, `build:collab`  |
+| `pnpm start:web`        | One process, after a build                             |
+| `pnpm test:web`         | One package's unit tests (`test:db`, `test:config`, …) |
+| `pnpm test:e2e`         | The browser suite, migrating and seeding first         |
+| `pnpm test:e2e:install` | Playwright's Chromium, once per machine                |
+
+`packages/config/test/workspace-scripts.test.ts` holds the surface together: a
+root proxy that names a task its package does not define fails the unit suite, as
+does a package that stops defining `lint`, `typecheck` or `test`.
+
 ## End-to-end tests
 
 The browser suite starts the real document service and the Next dev server on
@@ -152,7 +168,7 @@ project directory. The stack must be up (`pnpm db:up`), and the root command
 applies the migrations, the seed and the policies before Playwright starts.
 
 ```bash
-pnpm --filter @v2/web exec playwright install chromium   # once per machine
+pnpm test:e2e:install   # once per machine
 pnpm test:e2e
 ```
 

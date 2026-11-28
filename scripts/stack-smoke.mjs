@@ -8,12 +8,9 @@
  *   2. The app's tables are served, so Studio's table editor and `/rest/v1/`
  *      are looking at the migrated schema (`/rest/v1/workspace`).
  *   3. Storage answers with the same key (`/storage/v1/bucket`).
- *   4. Realtime accepts a socket that joins a private topic, which is the
- *      `realtime.messages` policy from `supabase/utils/realtime-rls.sql`
- *      deciding who may listen, and its broadcast endpoint accepts a message
- *      from the server key. Delivery from that endpoint to a joined socket is
- *      Realtime's own fan-out and is not asserted here: the app's change
- *      events travel over `apps/collab`, and #104 owns that contract.
+ *   4. A broadcast posted with the server key reaches a socket joined on a
+ *      private topic, which is the `realtime.messages` policy from
+ *      `supabase/utils/realtime-rls.sql` deciding who may listen.
  *
  * Every probe runs even when an earlier one failed, so one CI run reports every
  * broken path instead of only the first. It is a script rather than a manual
@@ -161,7 +158,8 @@ async function realtimeBroadcast() {
   const topic = `app:user:${userId}`;
   const socketTopic = `realtime:${topic}`;
   const event = "changes";
-  const payload = { keys: ["workspace:stack-check"], at: new Date().toISOString() };
+  const marker = `stack-check:${Date.now()}`;
+  const payload = { keys: ["workspace:stack-check"], marker };
   const token = signToken({
     role: "authenticated",
     sub: userId,
@@ -223,6 +221,18 @@ async function realtimeBroadcast() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ messages: [{ topic, event, payload, private: true }] }),
     });
+
+    // A delivered broadcast is an outer `broadcast` frame carrying the event
+    // and the payload the publisher sent -- the inner event, not the frame's.
+    const delivered = await messages.next(
+      (message) =>
+        message.event === "broadcast" &&
+        message.payload?.event === event &&
+        message.payload?.payload?.marker === marker,
+      `the "${event}" broadcast on ${topic}`,
+    );
+
+    console.log(`[stack] realtime delivered ${JSON.stringify(delivered.payload?.payload)}`);
   } finally {
     socket.close();
   }
