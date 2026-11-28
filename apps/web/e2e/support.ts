@@ -54,7 +54,7 @@ export async function signUpWith(
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL((url) => url.pathname === "/");
+  await page.waitForURL((url) => url.pathname === "/workspaces");
 
   // A test cannot read mail, so it marks the address verified the way clicking
   // the link would. Accepting an invitation requires that; the unit suite covers
@@ -69,12 +69,12 @@ export async function signUpWith(
  * later slice, so the test joins that account directly and then makes it the
  * session's active account — the two facts a real invitation would produce.
  */
-export async function joinDemoAccount(email: string): Promise<void> {
+export async function joinDemoAccount(email: string, role = "owner"): Promise<void> {
   await queryDb(
     `insert into member (id, organization_id, user_id, role)
-       select $1, 'acct_demo', id, 'owner' from "user" where email = $2
+       select $1, 'acct_demo', id, $3 from "user" where email = $2
      on conflict (organization_id, user_id) do nothing`,
-    [randomUUID(), email],
+    [randomUUID(), email, role],
   );
 }
 

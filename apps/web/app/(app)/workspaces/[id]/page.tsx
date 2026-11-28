@@ -3,7 +3,7 @@ import { Badge } from "@konopskidev/ui/components/badge";
 import { Card } from "@konopskidev/ui/components/card";
 import { DEMO_ARCHIVED_WORKSPACE, DEMO_WORKSPACE } from "@v2/db/demo";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
@@ -20,17 +20,17 @@ export const dynamic = "force-dynamic";
 
 type ViewState = WorkspaceView | { state: "unavailable"; message: string };
 
-export default async function WorkspacePage(props: PageProps<"/w/[workspaceId]">) {
-  const { workspaceId } = await props.params;
+export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">) {
+  const { id } = await props.params;
 
   const session = await requireActor();
   // The layout answers this too; the page keeps the guarantee if it is ever
   // rendered on its own, and remembers the exact route for afterwards.
-  if (session === null) redirect(signInPath(routes.workspace(workspaceId)));
+  if (session === null) redirect(signInPath(routes.workspace(id)));
 
   const docService = resolveDocService();
 
-  const viewPromise = loadWorkspaceView(workspaceId, session.actor, getDependencies()).catch(
+  const viewPromise = loadWorkspaceView(id, session.actor, getDependencies()).catch(
     (): ViewState => ({ state: "unavailable", message: "The workspace could not be read." }),
   );
 
@@ -40,15 +40,22 @@ export default async function WorkspacePage(props: PageProps<"/w/[workspaceId]">
     probeDocService(docService),
   ]);
 
+  // A workspace that does not exist — or belongs to another account — is the
+  // not-found page, never a page that explains which of the two it was.
+  if (view.state === "refused" && view.code === "not-found") notFound();
+
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-5xl flex-col px-4 py-8 sm:px-6 lg:py-12">
+    <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12">
       {view.state === "ready" ? (
         <>
           <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
             <div className="flex flex-col gap-1.5">
-              <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
-                Workspace
-              </p>
+              <Link
+                href={routes.workspaces}
+                className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+              >
+                ← All workspaces
+              </Link>
               <h1 className="font-display text-h1">{view.title}</h1>
             </div>
 
@@ -71,7 +78,7 @@ export default async function WorkspacePage(props: PageProps<"/w/[workspaceId]">
             <section aria-label="Document">
               <Card className="doc-shell overflow-hidden p-0">
                 {docService !== null && docServiceUp ? (
-                  <DocEditor workspaceId={workspaceId} readOnly={view.readOnly} />
+                  <DocEditor workspaceId={id} readOnly={view.readOnly} />
                 ) : (
                   <DocNotice
                     title="The document is unavailable"
@@ -81,7 +88,7 @@ export default async function WorkspacePage(props: PageProps<"/w/[workspaceId]">
               </Card>
             </section>
 
-            {workspaceId === DEMO_WORKSPACE.id ? (
+            {id === DEMO_WORKSPACE.id ? (
               <p className="text-sm text-muted-foreground">
                 Read-only path:{" "}
                 <Link
@@ -98,12 +105,13 @@ export default async function WorkspacePage(props: PageProps<"/w/[workspaceId]">
       ) : (
         <>
           <header className="flex flex-col gap-1.5 border-b border-border pb-6">
-            <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
-              Workspace
-            </p>
-            <h1 className="font-display text-h1">
-              {view.state === "refused" && view.code === "not-found" ? "Not found" : "Unavailable"}
-            </h1>
+            <Link
+              href={routes.workspaces}
+              className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+            >
+              ← All workspaces
+            </Link>
+            <h1 className="font-display text-h1">Unavailable</h1>
           </header>
           <p className="pt-6 text-muted-foreground">{view.message}</p>
         </>
@@ -123,6 +131,6 @@ export default async function WorkspacePage(props: PageProps<"/w/[workspaceId]">
           {agent.status === "up" ? `up · ${agent.service}` : `down · ${agent.detail}`}
         </span>
       </footer>
-    </main>
+    </div>
   );
 }

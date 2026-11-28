@@ -1,8 +1,10 @@
+import { createWorkspace } from "./capabilities/create-workspace";
 import { docAppend } from "./capabilities/doc-append";
 import { docConnection } from "./capabilities/doc-connection";
 import { docRead } from "./capabilities/doc-read";
 import { docReplace } from "./capabilities/doc-replace";
 import { docSave } from "./capabilities/doc-save";
+import { listWorkspaces } from "./capabilities/list-workspaces";
 import { memberChangeRole } from "./capabilities/member-change-role";
 import { memberInvite } from "./capabilities/member-invite";
 import { memberRemove } from "./capabilities/member-remove";
@@ -15,7 +17,9 @@ import { readWorkspace } from "./capabilities/read-workspace";
  * exists; `callers` decides what the agent may reach.
  */
 export const capabilities = [
+  listWorkspaces,
   readWorkspace,
+  createWorkspace,
   docConnection,
   docRead,
   docAppend,

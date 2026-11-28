@@ -6,7 +6,7 @@ import { enterDemoWorkspace, joinDemoAccount, setActiveDemoAccount, signUp } fro
 const modifier = process.platform === "darwin" ? "Meta" : "Control";
 
 async function openDocument(page: Page, workspaceId: string) {
-  await page.goto(`/w/${workspaceId}`);
+  await page.goto(`/workspaces/${workspaceId}`);
   await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
 
   const editor = page.locator(".ProseMirror");
@@ -48,7 +48,7 @@ test("two tabs edit the same document and a reload restores it", async ({ contex
 
 test("an archived workspace is read-only in the editor and toolbar", async ({ page }) => {
   await enterDemoWorkspace(page);
-  await page.goto("/w/ws_demo_archived");
+  await page.goto("/workspaces/ws_demo_archived");
 
   await expect(
     page.getByRole("alert").filter({ hasText: "This workspace is archived" }),
@@ -80,7 +80,7 @@ test("a failed token request leaves the rest of the workspace usable", async ({ 
     }),
   );
 
-  await page.goto("/w/ws_demo");
+  await page.goto("/workspaces/ws_demo");
 
   await expect(page.getByRole("heading", { name: "Demo workspace" })).toBeVisible();
   await expect(page.getByTestId("doc-notice")).toContainText("The document is unavailable");

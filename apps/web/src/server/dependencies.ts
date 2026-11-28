@@ -36,14 +36,23 @@ export function getDependencies(): AppDependencies {
         archived: row.archivedAt !== null,
       };
     },
+
+    listForAccount: async (accountId: string, options: { includeArchived: boolean }) => {
+      const rows = await workspaceStore.listForAccount(accountId, options);
+      return rows.map((row) => ({ ...row, lastActivityAt: row.lastActivityAt.toISOString() }));
+    },
+
+    create: (input: { accountId: string; name: string; createdBy: string | null }) =>
+      workspaceStore.create(input),
   };
 
   // The document paths never touch an organization; the headerless gateway
   // answers their context and refuses a write it is asked for.
-  cached = {
+  const dependencies: AppDependencies = {
     workspaces,
     rooms: createDocRoomOwner(resolveDocService()),
     organizations: organizationGateway(),
   };
-  return cached;
+  cached = dependencies;
+  return dependencies;
 }

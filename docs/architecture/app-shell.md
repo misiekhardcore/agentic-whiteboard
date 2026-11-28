@@ -1,0 +1,64 @@
+# One shell, and the workspaces index
+
+Status: accepted
+Date: 2026-11-28
+
+## Context
+
+v2's signed-in root rendered a single demo document. There was no container, no
+navigation and no page that listed an account's workspaces; every surface hung
+off `/w/:id`, a URL a person had to already know. The parity ticket (#94) asks
+for the shell every other surface renders inside, and for the index that answers
+"what do I have".
+
+v2's workspace row carried only its name, document room and archive time, so the
+index had no stage, no preview text and no activity to show. The board (#87) is
+the same data in stage columns; the bell (#84), tasks (#84), billing (#96),
+profile and the account switcher (#95) and live delivery (#104) are separate
+slices. This slice must leave the seams each one mounts into without pretending
+to ship them.
+
+## Decisions
+
+| Area              | Decision                                                                                                                                            | Why                                                                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| One layout        | `app/(app)/layout.tsx` resolves the actor and mounts `AppShell`; no page renders a header, navigation or account                                     | A container each page opts into drifts; the shell is one edit and every new route inherits it.                                                   |
+| Account facts     | `resolveSessionActor` resolves the account's name and the person's role with one membership read; `SessionActor` carries both                        | The header states the account and the navigation needs the role; a second lookup per page would be a second answer.                              |
+| Navigation        | `navigationFor` builds the items and filters Members with `can(actor, "member.read", …)`                                                            | Hiding an item is presentation. The same rule is enforced by `organization.read`, so a direct request is refused by the capability.              |
+| Members rule      | `member.read` is true for owners and admins of a shared account, false for members; a personal account has no members section                       | A settings section with an empty member list and no operations is not a section.                                                                 |
+| Routes            | v1's table in `src/routes.ts`; `/workspaces`, `/workspaces/:id`, `/dashboard/settings`, `/dashboard/organization`; `/w/:id` deleted                  | One place builds a URL, so moving a route is one edit rather than a search for string fragments.                                                  |
+| Index read        | `workspace.list`: `effect: "read"`, callers `human` and `agent`, account from `authorize`, `changes` naming the `workspaces` dataset                  | The index is one capability, its account cannot be supplied by a caller, and #104 has the dataset to publish.                                    |
+| Ordering          | The capability sorts by `lastActivityAt`; the store does not decide                                                                                 | "Newest activity first" is the same rule the board will read; it is testable without SQL.                                                        |
+| Stage             | `workspace.status` stores `PLANNING`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`; the card labels it                                                          | The board's columns are the same value; archiving stays a separate lifecycle fact so an archived workspace keeps its stage.                       |
+| Preview           | `workspace.description` is the card's sentence and the second field search reads                                                                     | A workspace has one description; previewing document content would be a second copy owned by a room.                                             |
+| Activity          | Append-only `workspace_activity` rows (`workspace`, `actor`, `kind`, `created_at`); the index reads the newest row per workspace in one `DISTINCT ON` | "Last activity" and "who touched it" are facts of their own; creation writes its row in the create transaction, so a card cannot claim a change that did not commit. |
+| Surfaces          | The capability states surfaces from the workspace vocabulary; v2 currently answers `doc`                                                             | The canvas joins the same field when its slice creates one alongside the document; the card does not learn a new shape.                            |
+| Search            | Client-side over the page's rows, with a pure matcher that folds case, combining marks and non-decomposing letters (Polish `ł`, Nordic `ø`)          | Typing should not cost a request, and "café" must find "cafe"; the matcher is a unit, not a query the database has to reproduce.                  |
+| Missing and error | `notFound()` renders a workspace not-found page with a link to the index; `(app)/error.tsx` retries from inside the shell                           | A missing id is a page, not an exception, and retrying must not lose the session the shell already resolved.                                      |
+| Loading           | `workspaces/[id]/loading.tsx` renders the page's real frame                                                                                          | A skeleton of the thing that is arriving is orientation; a spinner on a blank screen is not.                                                      |
+| Keyboard          | A skip link first in the tab order, `main` as the focus target, a global `:focus-visible` ring, one tab stop per card                                | The shell is reachable without a pointer, and no overlay is open to trap focus.                                                                   |
+
+## Consequences
+
+- A new signed-in route is a page and a routes-table entry; it does not grow the
+  shell.
+- The navigation cannot show a link a role may not follow, and the capability
+  still refuses the URL if it is typed.
+- `workspace.status`, `workspace.description` and `workspace_activity` are the
+  board's and activity slice's starting point; neither has to invent a second
+  index or a second timestamp.
+- The index's newest-activity query is one extra statement per page, not one per
+  card.
+- Search is limited to the rows the page read; paging the index is a later
+  decision, not a hidden query parameter.
+
+## Deferred
+
+- Tasks, Activity (the page) and Billing navigation items and their routes:
+  #84, #87 and #96 own those surfaces, and the shell never links a page that
+  would 404.
+- The account switcher and the notification bell: the header exposes named slots
+  for #95 and #84.
+- Live refresh of the index: the capability declares its dataset; #104 owns the
+  publication and the socket.
+- A page at `/dashboard`: its own slice; `/` opens the index until then.

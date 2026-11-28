@@ -1,5 +1,5 @@
 import type { CapabilityContext, WorkspaceRecord } from "@v2/capabilities";
-import { unusedOrganizations } from "@v2/capabilities/testing";
+import { unusedOrganizations, unusedWorkspaces } from "@v2/capabilities/testing";
 import type { Actor } from "@v2/contracts";
 import { verifyRoomToken } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
@@ -27,7 +27,10 @@ const workspace: WorkspaceRecord = {
 function context(record: WorkspaceRecord = workspace): CapabilityContext {
   return {
     actor,
-    workspaces: { findById: (id) => Promise.resolve(id === record.id ? record : null) },
+    workspaces: {
+      ...unusedWorkspaces,
+      findById: (id) => Promise.resolve(id === record.id ? record : null),
+    },
     rooms: createInMemoryRoomOwner(),
     organizations: unusedOrganizations,
   };

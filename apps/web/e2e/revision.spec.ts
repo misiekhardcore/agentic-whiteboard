@@ -18,7 +18,7 @@ function numberOf(text: string, pattern: RegExp): number | null {
 
 test("typing bumps the revision live and Ctrl+S saves it", async ({ page }) => {
   await enterDemoWorkspace(page);
-  await page.goto("/w/ws_demo");
+  await page.goto("/workspaces/ws_demo");
   await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
 
   const body = editor(page);
@@ -54,7 +54,7 @@ test("typing bumps the revision live and Ctrl+S saves it", async ({ page }) => {
 
 test("a reload keeps the revision and the blocks it shows", async ({ page }) => {
   await enterDemoWorkspace(page);
-  await page.goto("/w/ws_demo");
+  await page.goto("/workspaces/ws_demo");
   await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
   await expect(editor(page)).toBeVisible();
 

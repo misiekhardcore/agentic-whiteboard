@@ -1,4 +1,4 @@
-import type { Actor, Role, RoomOwnerPort } from "@v2/contracts";
+import type { Actor, Role, RoomOwnerPort, WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
 
 /** The workspace fields authorization needs. The database row is mapped to this. */
 export type WorkspaceRecord = {
@@ -9,9 +9,42 @@ export type WorkspaceRecord = {
   archived: boolean;
 };
 
-/** A metadata port implemented by the app; the kernel never opens a connection. */
+/** One row of the workspaces index, as the card renders it. */
+export type WorkspaceSummaryRecord = {
+  id: string;
+  name: string;
+  description: string | null;
+  status: WorkspaceStatus;
+  surfaces: WorkspaceSurface[];
+  /** ISO timestamp: the newest activity, or the row's creation when none is recorded. */
+  lastActivityAt: string;
+  /** The person the newest activity names; `null` when it was the account itself. */
+  touchedBy: string | null;
+};
+
+/** The row a blank create inserts. */
+export type NewWorkspaceRecord = {
+  id: string;
+  name: string;
+  status: WorkspaceStatus;
+};
+
+/**
+ * The workspace metadata port implemented by the app; the kernel never opens a
+ * connection. It reads the single row an operation authorizes against, the
+ * account's index, and seeds the blank row a create owns.
+ */
 export type WorkspaceReader = {
   findById(id: string): Promise<WorkspaceRecord | null>;
+  listForAccount(
+    accountId: string,
+    options: { includeArchived: boolean },
+  ): Promise<WorkspaceSummaryRecord[]>;
+  create(input: {
+    accountId: string;
+    name: string;
+    createdBy: string | null;
+  }): Promise<NewWorkspaceRecord>;
 };
 
 /** A person's membership row, as the account actions authorize against it. */

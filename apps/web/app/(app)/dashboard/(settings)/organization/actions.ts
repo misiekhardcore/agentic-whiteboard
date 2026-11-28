@@ -33,7 +33,7 @@ export async function createOrganizationAction(
 ): Promise<AuthFormState> {
   const name = field(formData, "name");
   const session = await requireActor();
-  if (session === null) redirect(signInPath(routes.organization));
+  if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
   const result = await createOrganization({
     name,
@@ -43,7 +43,7 @@ export async function createOrganizationAction(
 
   if (!result.ok) return { ...stateOf(result), values: { name } };
 
-  revalidatePath(routes.organization);
+  revalidatePath(routes.dashboardOrganization);
   return stateOf(result);
 }
 
@@ -54,7 +54,7 @@ export async function inviteMemberAction(
   const email = field(formData, "email");
   const role = field(formData, "role");
   const session = await requireActor();
-  if (session === null) redirect(signInPath(routes.organization));
+  if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
   if (!isRole(role)) {
     return { error: "Choose a role.", values: { email } };
@@ -69,7 +69,7 @@ export async function inviteMemberAction(
 
   if (!result.ok) return { ...stateOf(result), values: { email } };
 
-  revalidatePath(routes.organization);
+  revalidatePath(routes.dashboardOrganization);
   return stateOf(result);
 }
 
@@ -79,14 +79,14 @@ export async function removeMemberAction(
 ): Promise<AuthFormState> {
   const memberId = field(formData, "memberId");
   const session = await requireActor();
-  if (session === null) redirect(signInPath(routes.organization));
+  if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
   if (memberId.length === 0) return { error: "That member could not be found." };
 
   const result = await removeMember({ memberId, session, headers: await headers() });
   if (!result.ok) return stateOf(result);
 
-  revalidatePath(routes.organization);
+  revalidatePath(routes.dashboardOrganization);
   return stateOf(result);
 }
 
@@ -97,7 +97,7 @@ export async function changeMemberRoleAction(
   const memberId = field(formData, "memberId");
   const role = field(formData, "role");
   const session = await requireActor();
-  if (session === null) redirect(signInPath(routes.organization));
+  if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
   if (memberId.length === 0) return { error: "That member could not be found." };
   if (!isRole(role)) return { error: "Choose a role." };
@@ -110,7 +110,7 @@ export async function changeMemberRoleAction(
   });
   if (!result.ok) return stateOf(result);
 
-  revalidatePath(routes.organization);
+  revalidatePath(routes.dashboardOrganization);
   return stateOf(result);
 }
 
@@ -120,14 +120,14 @@ export async function switchAccountAction(
 ): Promise<AuthFormState> {
   const organizationId = field(formData, "organizationId");
   const session = await requireActor();
-  if (session === null) redirect(signInPath(routes.organization));
+  if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
   if (organizationId.length === 0) return { error: "That account could not be found." };
 
   const result = await switchAccount({ organizationId, headers: await headers() });
   if (!result.ok) return stateOf(result);
 
-  revalidatePath(routes.organization);
+  revalidatePath(routes.dashboardOrganization);
   return stateOf(result);
 }
 
@@ -139,7 +139,7 @@ export async function resendVerificationAction(
   void _formData;
 
   const session = await requireActor();
-  if (session === null) redirect(signInPath(routes.organization));
+  if (session === null) redirect(signInPath(routes.dashboardOrganization));
   if (session.person.emailVerified) {
     return { error: "Your address is already verified." };
   }
