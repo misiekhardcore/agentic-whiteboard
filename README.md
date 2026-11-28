@@ -79,13 +79,19 @@ pnpm install
 cp .env.example .env   # the document service secret must match on both sides
 # `.env.local` and `.env.<NODE_ENV>` (plus their `.local` variants) are read too,
 # overriding `.env`; variables the environment already exports always win.
-pnpm db:up             # Postgres on :54322
+pnpm db:up             # Postgres on :54322 and the mail catcher on :2500/:9002
 pnpm db:setup          # apply the migrations, then seed the demo workspaces
 pnpm dev               # start the web app, agent and document service
 ```
 
 `pnpm dev` starts the three processes only; it does not touch the database. Run
 `pnpm db:setup` first, and again after a schema change.
+
+Identity mail (verification links, password resets and invitations) goes to the
+Supabase mail catcher from `pnpm db:up` when `SMTP_HOST`/`SMTP_PORT` name it —
+copy the block from `.env.example` into `.env.local`. Its inbox is at
+<http://localhost:9002>; without an SMTP host, development prints each link to
+the server log instead.
 
 Open <http://localhost:3000> — it redirects to the seeded workspace. The editor
 connects to the document service on `:3003`; the agent's health is at

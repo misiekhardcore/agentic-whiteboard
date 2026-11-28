@@ -54,6 +54,9 @@ export const auth = betterAuth({
     },
   },
   emailVerification: {
+    // Registration sends the link the same way v1 did; the settings section can
+    // ask for another one.
+    sendOnSignUp: true,
     // An invited seat waits for a verified address, so the verification link has
     // to be reachable. It leaves through the same identity mail adapter as
     // resets and invitations: development prints it, a deployment without a

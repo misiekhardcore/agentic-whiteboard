@@ -43,7 +43,14 @@ the request headers, asks better-auth for the session row, checks the named
 organization against the `member` table, and returns:
 
 ```ts
-{ actor: UserActor; person: { name; email }; account: Account }
+{
+  actor: UserActor;
+  person: {
+    name;
+    email;
+  }
+  account: Account;
+}
 ```
 
 or `null` when signed out. A page redirects; a route handler answers 401. It
@@ -137,10 +144,12 @@ The schema also holds one pending invitation per organization and address
 second invite for the same address; the index is what makes the rule true when
 two admins invite at once.
 
-Mail is an adapter: `sendIdentityMail` prints in development and refuses to log
-a reset token in production without a transport. Verification links and
-invitations leave through the same function. Wiring SMTP replaces that function
-and nothing else.
+Mail is an adapter: `sendIdentityMail` sends through the SMTP server named by
+`SMTP_HOST`/`SMTP_PORT` (the local Supabase mail catcher in development), and
+falls back to printing the link in development when no host is set. Production
+refuses to log a reset token without a transport. Verification links, resets
+and invitations leave through the same function, so a mail change touches one
+file.
 
 ## Member management
 
