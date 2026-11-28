@@ -19,6 +19,21 @@ function composeFiles(directory: string): string[] {
 }
 
 /**
+ * The named volumes a compose file declares: the two-space children of its
+ * top-level `volumes:` block.
+ */
+function volumesOf(compose: string): string[] {
+  const lines = compose.split("\n");
+  const start = lines.findIndex((line) => line === "volumes:");
+  if (start === -1) return [];
+
+  return lines
+    .slice(start + 1)
+    .filter((line) => /^ {2}[a-z][a-z0-9-]*:\s*$/.test(line))
+    .map((line) => line.trim().replace(":", ""));
+}
+
+/**
  * The service names of a compose file: the two-space-indented keys under
  * `services:`, up to the next top-level key (the `volumes:` block also has
  * two-space children).
@@ -55,6 +70,18 @@ describe("the repository's compose files", () => {
   it("runs one database, on the port the app's connection string names", () => {
     expect(stackCompose.match(/^ {4}image: supabase\/postgres:/gm)).toHaveLength(1);
     expect(stackCompose).toContain("127.0.0.1:${POSTGRES_EXPOSED_PORT:-54322}:5432/tcp");
+  });
+
+  it("keeps the cluster in a named volume, so `down -v` really drops it", () => {
+    // A host path (`./volumes/db/data`) survives `docker compose down -v`, which
+    // only removes named volumes: the database then outlives the command that
+    // promises to drop it, and the next `db:up` starts on yesterday's cluster -
+    // its `jwks` row still encrypted with the secret that generated it.
+    const source = /^\s+-\s+([^:\s]+):\/var\/lib\/postgresql\/data/m.exec(stackCompose)?.[1];
+
+    expect(source).toBeDefined();
+    expect(source).not.toMatch(/^[./]/);
+    expect(volumesOf(stackCompose)).toContain(source);
   });
 });
 

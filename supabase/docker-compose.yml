@@ -306,9 +306,9 @@ services:
 
   db:
     container_name: supabase-db
-    # The init scripts below run only on an empty `volumes/db/data`. An existing
-    # cluster keeps its schema as it was, so start from a fresh data directory
-    # after a change to them.
+    # The init scripts below run only on an empty data volume. An existing
+    # cluster keeps its schema as it was, so `pnpm db:down` (which drops the
+    # named volume) then `db:up` starts from a fresh one after a change to them.
     image: supabase/postgres:17.6.1.136
     restart: unless-stopped
     # Exposed on 54322 so it does not collide with other local Postgres containers.
@@ -324,8 +324,10 @@ services:
       - ./volumes/db/app-database-owner.sql:/docker-entrypoint-initdb.d/init-scripts/99-app-database-owner.sql:Z
       # Initialize the database settings with JWT_EXP
       - ./volumes/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:Z
-      # PGDATA directory is persisted between restarts
-      - ./volumes/db/data:/var/lib/postgresql/data:Z
+      # PGDATA directory is persisted between restarts, in a named volume: a bind
+      # mount would survive `docker compose down -v`, so `db:down` would leave
+      # yesterday's cluster - and its `jwks` row - behind for the next boot.
+      - db-data:/var/lib/postgresql/data:Z
       # Changes required for internal supabase data such as _analytics
       - ./volumes/db/_supabase.sql:/docker-entrypoint-initdb.d/migrations/97-_supabase.sql:Z
       # Use named volume to persist pgsodium decryption key between restarts
@@ -373,4 +375,5 @@ services:
 
 volumes:
   db-config:
+  db-data:
   storage-data:
