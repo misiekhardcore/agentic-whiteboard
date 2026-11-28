@@ -206,6 +206,17 @@ export function stackEnvironment({
 }
 
 /**
+ * The file the app values belong in: the one that wins. Next reads
+ * `.env.local` after `.env`, per variable, so a machine that keeps a personal
+ * copy - typically one copied from `.env.example`, with the stack keys blank -
+ * would shadow the generated values with empty strings if they were written to
+ * `.env`.
+ */
+export function appEnvFile(names: readonly string[]): ".env.local" | ".env" {
+  return names.includes(".env.local") ? ".env.local" : ".env";
+}
+
+/**
  * The app values the workspace env file carries: one connection string, the
  * gateway URL, the two key generations (the server one never leaves the server)
  * and the storage and mail addresses the app needs.

@@ -18,9 +18,8 @@
  * `pnpm db:up`.
  */
 import { createHmac } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { parseEnv } from "node:util";
+
+import { loadEnvironment } from "@v2/config/env";
 
 import { repositoryRoot } from "./stack-env";
 
@@ -37,11 +36,10 @@ type Frame = {
 
 type Predicate = (frame: Frame) => boolean;
 
-const envPath = join(repositoryRoot, ".env");
-const env: Record<string, string | undefined> = {
-  ...(existsSync(envPath) ? parseEnv(readFileSync(envPath, "utf8")) : {}),
-  ...process.env,
-};
+// The same layering the app uses, so a `.env.local` this machine keeps is read
+// here too instead of checking against values the app never sees.
+loadEnvironment(repositoryRoot);
+const env: Record<string, string | undefined> = process.env;
 
 const missing = [
   "SUPABASE_URL",

@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
 import {
+  appEnvFile,
   appEnvironment,
   legacyApiKey,
   mergeEnvironmentText,
@@ -173,6 +174,18 @@ describe("stackEnvironment", () => {
     expect(oct).toBeDefined();
     expect(oct?.alg).toBe("HS256");
     expect(oct?.k).toBe(Buffer.from(secrets.jwtSecret).toString("base64url"));
+  });
+});
+
+describe("appEnvFile", () => {
+  it("writes the values where they win, never into a file that overrides them", () => {
+    // Next reads `.env.local` after `.env`, per variable. A machine that keeps a
+    // personal copy - typically one copied from `.env.example`, stack keys
+    // blank - would otherwise shadow the generated values with empty strings.
+    expect(appEnvFile([".env", ".env.local"])).toBe(".env.local");
+    expect(appEnvFile([".env.local"])).toBe(".env.local");
+    expect(appEnvFile([".env"])).toBe(".env");
+    expect(appEnvFile([])).toBe(".env");
   });
 });
 

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,6 +9,7 @@ import {
   STACK_DATABASE,
   STACK_GATEWAY_PORT,
   STACK_POSTGRES_PORT,
+  appEnvFile,
   appEnvironment,
   mergeEnvironmentText,
   stackEnvironment,
@@ -100,7 +101,11 @@ export async function writeAppEnvironment(): Promise<void> {
     );
   }
 
-  const existing = existsSync(workspaceEnvPath) ? readFileSync(workspaceEnvPath, "utf8") : "";
+  // The values go where they win: a personal `.env.local` overrides `.env` per
+  // variable, so writing `.env` while one exists would leave the app reading
+  // whatever that file says (usually blanks copied from `.env.example`).
+  const target = join(repositoryRoot, appEnvFile(readdirSync(repositoryRoot)));
+  const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
   const existingValues = parseEnv(existing);
   const entries = appEnvironment(stack);
 
@@ -111,7 +116,7 @@ export async function writeAppEnvironment(): Promise<void> {
   }
 
   const merged = mergeEnvironmentText(existing, entries);
-  if (merged !== existing) writeFileSync(workspaceEnvPath, merged);
+  if (merged !== existing) writeFileSync(target, merged);
 
-  console.log(`[stack] wrote the app values into ${workspaceEnvPath}`);
+  console.log(`[stack] wrote the app values into ${target}`);
 }

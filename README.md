@@ -84,7 +84,10 @@ pnpm db:setup          # migrations, demo workspaces and the RLS policies
 pnpm dev               # start the web app, agent and document service
 ```
 
-`pnpm db:up` starts the stack in `supabase/`: Postgres on `:54322`, and
+`pnpm db:up` writes the app values into `.env`, or into `.env.local` when the
+machine keeps one — that file is read after `.env` per variable, so writing the
+other one would let a copy of `.env.example`, stack keys blank, shadow them. It
+starts the stack in `supabase/`: Postgres on `:54322`, and
 its Studio, REST, Storage and Realtime behind the gateway on `:8000`. Nothing
 else in the repository starts a database, and `DATABASE_URL` is the only
 connection string — the script derives it from the stack and merges it into

@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseEnv } from "node:util";
+
+import { loadEnvironment } from "../env/load";
 
 import { findServerKeyLeaks } from "./client-keys";
 
@@ -65,11 +66,10 @@ export function run(argv: string[] = process.argv): number {
     ? readAll(root, filesUnder(bundleDirectory, [".js", ".mjs", ".css", ".html", ".json"]))
     : [];
 
-  const envPath = join(root, ".env");
-  const env: Record<string, string | undefined> = {
-    ...(existsSync(envPath) ? parseEnv(readFileSync(envPath, "utf8")) : {}),
-    ...process.env,
-  };
+  // The same layering the app uses, so a `.env.local` holding the real values is
+  // checked instead of only `.env`.
+  loadEnvironment(root);
+  const env: Record<string, string | undefined> = process.env;
   const secrets = [
     env.SUPABASE_SERVICE_ROLE_KEY,
     env.SERVICE_ROLE_KEY,
