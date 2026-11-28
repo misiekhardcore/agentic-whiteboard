@@ -4,9 +4,8 @@
 # database, file storage, a dashboard, and Realtime for its change events.
 #
 # This compose file is the only thing in the repository that starts a database.
-# `pnpm db:up` bootstraps `.env` next to this file, starts the stack with the
-# `mail` profile, and writes the app values derived from it into the
-# repository's `.env`.
+# `pnpm db:up` bootstraps `.env` next to this file, starts every service, and
+# writes the app values derived from it into the repository's `.env`.
 #
 # Usage
 #   Start:          pnpm db:up        (docker compose up -d --wait)
@@ -57,11 +56,14 @@ services:
 
       SUPABASE_URL: http://api-gw:8000
       SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}
-      SUPABASE_ANON_KEY: ${ANON_KEY}
-      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY}
-      AUTH_JWT_SECRET: ${JWT_SECRET}
-      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY}
-      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
+      # The dashboard's own clients. The opaque pair is what a person copies,
+      # and the pre-signed ES256 pair is what it sends once the gateway has
+      # translated them.
+      SUPABASE_ANON_KEY: ${ANON_KEY_ASYMMETRIC:?run pnpm db:up}
+      SUPABASE_SERVICE_KEY: ${SERVICE_ROLE_KEY_ASYMMETRIC:?run pnpm db:up}
+      AUTH_JWT_SECRET: ${STUDIO_AUTH_JWT_SECRET:?run pnpm db:up}
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?run pnpm db:up}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?run pnpm db:up}
 
       SNIPPETS_MANAGEMENT_FOLDER: /app/snippets
     volumes:
@@ -96,12 +98,12 @@ services:
       - ./volumes/api/envoy/lds.template.yaml:/etc/envoy/lds.template.yaml:ro
       - ./volumes/api/envoy/docker-entrypoint.sh:/docker-entrypoint.sh:ro
     environment:
-      ANON_KEY: ${ANON_KEY}
-      SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
-      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:-}
-      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:-}
-      ANON_KEY_ASYMMETRIC: ${ANON_KEY_ASYMMETRIC:-}
-      SERVICE_ROLE_KEY_ASYMMETRIC: ${SERVICE_ROLE_KEY_ASYMMETRIC:-}
+      # Only the new generation: the opaque keys a client holds, and the ES256
+      # tokens the gateway hands downstream instead.
+      SUPABASE_PUBLISHABLE_KEY: ${SUPABASE_PUBLISHABLE_KEY:?run pnpm db:up}
+      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?run pnpm db:up}
+      ANON_KEY_ASYMMETRIC: ${ANON_KEY_ASYMMETRIC:?run pnpm db:up}
+      SERVICE_ROLE_KEY_ASYMMETRIC: ${SERVICE_ROLE_KEY_ASYMMETRIC:?run pnpm db:up}
       SUPABASE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}
       DASHBOARD_USERNAME: ${DASHBOARD_USERNAME}
       DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD}
@@ -130,12 +132,11 @@ services:
       PGRST_ADMIN_SERVER_PORT: 3001
       PGRST_ADMIN_SERVER_HOST: localhost
 
-      # PostgREST accepts a plain-text symmetric secret, a single JWK, or a JWKS.
-      # The legacy key generation is verified with the shared secret itself: the
-      # nested `${JWT_JWKS:-${JWT_SECRET}}` form this file carried from the
-      # upstream install is not expanded by Docker Compose, which handed
-      # PostgREST the literal text and rejected every legacy key.
-      PGRST_JWT_SECRET: ${JWT_SECRET}
+      # The JWKS is the only verification material: an ES256 token from the
+      # gateway verifies against the EC key, and there is no symmetric fallback
+      # that would accept an HS256 token. `:?` stops the boot with a named
+      # variable instead of handing PostgREST an empty key.
+      PGRST_JWT_SECRET: ${JWT_JWKS:?run pnpm db:up}
 
       PGRST_DB_USE_LEGACY_GUCS: "false"
       PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY}
@@ -157,7 +158,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "curl -sSfL --head -o /dev/null -H \"Authorization: Bearer ${ANON_KEY}\" http://localhost:4000/api/tenants/realtime-dev/health"
+          "curl -sSfL --head -o /dev/null -H \"Authorization: Bearer ${REALTIME_MANAGEMENT_TOKEN}\" http://localhost:4000/api/tenants/realtime-dev/health"
         ]
       timeout: 5s
       interval: 30s
@@ -175,15 +176,18 @@ services:
       # value fails here instead of booting with a guessable key.
       DB_ENC_KEY: ${REALTIME_DB_ENC_KEY:?must be 16 characters (openssl rand -hex 8)}
 
-      # Legacy symmetric HS256 key
-      API_JWT_SECRET: ${JWT_SECRET}
+      # The tenant's own secret. The self-host seed stores it, and the
+      # management API verifies an HS256 token against it - which is what the
+      # health check above and `db:up`'s tenant PATCH use. Internal only: no
+      # client is ever given this value or a token signed with it.
+      API_JWT_SECRET: ${REALTIME_API_SECRET:?run pnpm db:up}
 
-      # JWKS for token verification (EC public + legacy symmetric).
-      # For Podman, use: API_JWT_JWKS: ${JWT_JWKS}
-      #API_JWT_JWKS: ${JWT_JWKS:-{"keys":[]}}
+      # What socket tokens actually verify against: the EC public key. An ES256
+      # token from the app is accepted; an HS256 forgery has no key to match.
+      API_JWT_JWKS: ${JWT_JWKS:?run pnpm db:up}
 
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
-      METRICS_JWT_SECRET: ${JWT_SECRET}
+      METRICS_JWT_SECRET: ${REALTIME_METRICS_SECRET:?run pnpm db:up}
       # Erlang distribution cookie. Leave unset for single-node: the entrypoint
       # generates a random one on start. Set it (same value on every node) only
       # when running multiple Realtime nodes that must cluster together.
@@ -233,15 +237,18 @@ services:
       retries: 3
       start_period: 10s
     environment:
-      ANON_KEY: ${ANON_KEY}
-      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      # Storage calls PostgREST with these. Both are pre-signed ES256 JWTs, so
+      # PostgREST verifies them against the JWKS like any other caller.
+      ANON_KEY: ${ANON_KEY_ASYMMETRIC:?run pnpm db:up}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY_ASYMMETRIC:?run pnpm db:up}
       POSTGREST_URL: http://rest:3000
 
-      # Legacy symmetric HS256 key
-      AUTH_JWT_SECRET: ${JWT_SECRET}
+      # Internal to the container: it signs its URL tokens with this and keeps
+      # an HS256 fallback path. No client ever holds it.
+      AUTH_JWT_SECRET: ${STORAGE_JWT_SECRET:?run pnpm db:up}
 
-      # JWKS for token verification (EC public + legacy symmetric).
-      JWT_JWKS: ${JWT_JWKS:-{"keys":[]}}
+      # What it verifies tokens with: the EC public key only.
+      JWT_JWKS: ${JWT_JWKS:?run pnpm db:up}
 
       DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}
       STORAGE_PUBLIC_URL: ${SUPABASE_PUBLIC_URL}

@@ -72,6 +72,48 @@ describe("the repository's compose files", () => {
     expect(stackCompose).toContain("127.0.0.1:${POSTGRES_EXPOSED_PORT:-54322}:5432/tcp");
   });
 
+  it("carries no client-facing legacy key, in compose or in the gateway", () => {
+    // A complete replacement means the names are gone, not merely unused: an
+    // empty `${ANON_KEY}` still reaches the RBAC principals as `exact: ''`,
+    // where a request without an apikey header would match the admin policy on
+    // /pg/ and /rest/v1/.
+    const template = readFileSync(
+      join(repositoryRoot, "supabase", "volumes", "api", "envoy", "lds.template.yaml"),
+      "utf8",
+    );
+
+    for (const source of [stackCompose, template]) {
+      expect(source).not.toMatch(/\$\{ANON_KEY\}/);
+      expect(source).not.toMatch(/\$\{SERVICE_ROLE_KEY\}/);
+      expect(source).not.toMatch(/\$\{JWT_SECRET\}/);
+    }
+
+    expect(template).not.toMatch(/local (ANON_KEY|SERVICE_ROLE_KEY) =/);
+
+    // Storage still calls its own inputs ANON_KEY / SERVICE_KEY, but the values
+    // are the ES256 pair; what must not come back is a placeholder for a legacy
+    // value in the file an operator copies.
+    const example = readFileSync(join(repositoryRoot, ".env.example"), "utf8");
+    for (const name of [
+      "JWT_SECRET",
+      "SUPABASE_SERVICE_ROLE_KEY",
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    ]) {
+      expect(example).not.toMatch(new RegExp(`^${name}=`, "m"));
+    }
+  });
+
+  it("verifies only the EC key, and proves the old generation is refused", () => {
+    const smoke = readFileSync(join(repositoryRoot, "scripts", "stack-smoke.ts"), "utf8");
+    const stackEnv = readFileSync(join(repositoryRoot, "scripts", "stack-env.ts"), "utf8");
+
+    expect(smoke).toContain("signEs256");
+    expect(smoke).toMatch(/legacy/i);
+    // Realtime's management API and health check still take HS256, so the token
+    // they use is derived from the internal secret, never from a client key.
+    expect(stackEnv).toContain("REALTIME_MANAGEMENT_TOKEN");
+  });
+
   it("turns public channel access off on every db:up, where the seed cannot undo it", () => {
     // Private channels only hold while the tenant setting is off: with it on,
     // Realtime skips the `realtime.messages` policy and accepts any public join.

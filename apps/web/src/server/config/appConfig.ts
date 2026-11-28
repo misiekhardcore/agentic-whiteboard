@@ -13,10 +13,10 @@ export const REQUIRED_VARIABLES = [
   "DATABASE_URL",
   "BETTER_AUTH_SECRET",
   "SUPABASE_URL",
-  "SUPABASE_SERVICE_ROLE_KEY",
+  "SUPABASE_SECRET_KEY",
+  "SUPABASE_JWT_PRIVATE_KEY",
   "NEXT_PUBLIC_SUPABASE_URL",
-  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-  "JWT_SECRET",
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   "MEDIA_BUCKET",
 ] as const;
 
@@ -28,14 +28,14 @@ export type AppConfig = {
     /** The gateway, as the server dials it. */
     url: string;
     /** Server-side only: bypasses row-level security. */
-    serviceRoleKey: string;
+    secretKey: string;
     /** The key the app may hand to a browser. */
-    anonKey: string;
+    publishableKey: string;
     /** The gateway as a browser dials it. */
     browserUrl: string;
     browserKey: string;
-    /** Signs the Realtime token; shared with the stack, never with a browser. */
-    jwtSecret: string;
+    /** The EC private key the app signs Realtime tokens with; server-only. */
+    jwtPrivateKey: string;
   };
   media: { storageUrl: string; bucket: string };
 };
@@ -59,7 +59,7 @@ export function readAppConfig(env: Record<string, string | undefined> = process.
   // Non-empty by the check above; the fallback only lets the type say so.
   const read = (name: string): string => value(env, name) ?? "";
   const supabaseUrl = read("SUPABASE_URL");
-  const anonKey = read("NEXT_PUBLIC_SUPABASE_ANON_KEY");
+  const publishableKey = read("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
 
   return {
     databaseUrl: read("DATABASE_URL"),
@@ -67,11 +67,11 @@ export function readAppConfig(env: Record<string, string | undefined> = process.
     authSecret: read("BETTER_AUTH_SECRET"),
     supabase: {
       url: supabaseUrl,
-      serviceRoleKey: read("SUPABASE_SERVICE_ROLE_KEY"),
-      anonKey,
+      secretKey: read("SUPABASE_SECRET_KEY"),
+      publishableKey,
       browserUrl: read("NEXT_PUBLIC_SUPABASE_URL"),
-      browserKey: anonKey,
-      jwtSecret: read("JWT_SECRET"),
+      browserKey: publishableKey,
+      jwtPrivateKey: read("SUPABASE_JWT_PRIVATE_KEY"),
     },
     media: {
       storageUrl: value(env, "MEDIA_STORAGE_URL") ?? supabaseUrl,

@@ -14,10 +14,16 @@ export type ClientKeyInput = {
   secrets?: string[];
 };
 
-/** Variables a client module may not even name. */
+/**
+ * Variables a client module may not even name. The four legacy names stay on
+ * the list as a regression guard: they are gone from the stack, and a client
+ * module naming one means an old value crept back into the build.
+ */
 export const SERVER_ONLY_VARIABLES = [
   "DATABASE_URL",
   "BETTER_AUTH_SECRET",
+  "SUPABASE_SECRET_KEY",
+  "SUPABASE_JWT_PRIVATE_KEY",
   "JWT_SECRET",
   "SUPABASE_SERVICE_ROLE_KEY",
   "SERVICE_ROLE_KEY",
@@ -30,6 +36,7 @@ export const SERVER_ONLY_VARIABLES = [
 const CLIENT_DIRECTIVE = /^(?:\s*(?:\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)\s*)*["']use client["']/;
 
 const PASTED_KEY = /\bsb_secret_[A-Za-z0-9_-]{6,}/;
+const PASTED_PRIVATE_KEY = /"d"\s*:\s*"[A-Za-z0-9_-]{20,}"/;
 
 export function isClientModule(text: string): boolean {
   return CLIENT_DIRECTIVE.test(text);
@@ -54,6 +61,10 @@ export function findServerKeyLeaks({
 
     if (PASTED_KEY.test(module.text)) {
       leaks.push(`${module.path} is a client module with a secret key pasted into it`);
+    }
+
+    if (PASTED_PRIVATE_KEY.test(module.text)) {
+      leaks.push(`${module.path} is a client module with a JWT private key pasted into it`);
     }
   }
 

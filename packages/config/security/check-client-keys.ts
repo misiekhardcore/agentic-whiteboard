@@ -71,10 +71,13 @@ export function run(argv: string[] = process.argv): number {
   loadEnvironment(root);
   const env: Record<string, string | undefined> = process.env;
   const secrets = [
-    env.SUPABASE_SERVICE_ROLE_KEY,
-    env.SERVICE_ROLE_KEY,
-    env.JWT_SECRET,
+    env.SUPABASE_SECRET_KEY,
+    env.SUPABASE_JWT_PRIVATE_KEY,
     env.BETTER_AUTH_SECRET,
+    // Legacy values an old `.env` may still hold, so a stale secret that ships
+    // is reported rather than silently ignored.
+    env.SUPABASE_SERVICE_ROLE_KEY,
+    env.JWT_SECRET,
   ].filter((secret): secret is string => typeof secret === "string" && secret.length > 0);
 
   const leaks = findServerKeyLeaks({ modules, bundles, secrets });
@@ -82,7 +85,7 @@ export function run(argv: string[] = process.argv): number {
   if (leaks.length > 0) {
     console.error("[security] a server-only stack key would reach the browser:");
     for (const leak of leaks) console.error(`  - ${leak}`);
-    console.error("Keep it in server code; the browser uses NEXT_PUBLIC_SUPABASE_ANON_KEY.");
+    console.error("Keep it in server code; the browser uses NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.");
     return 1;
   }
 

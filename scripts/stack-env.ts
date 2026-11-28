@@ -6,11 +6,13 @@ import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 
 import {
+  LEGACY_APP_VARIABLES,
   STACK_DATABASE,
   STACK_GATEWAY_PORT,
   STACK_POSTGRES_PORT,
   appEnvFile,
   appEnvironment,
+  dropEnvironmentKeys,
   mergeEnvironmentText,
   stackEnvironment,
   stackSecrets,
@@ -106,7 +108,11 @@ export async function writeAppEnvironment(): Promise<void> {
   // whatever that file says (usually blanks copied from `.env.example`).
   const target = join(repositoryRoot, appEnvFile(readdirSync(repositoryRoot)));
   const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
-  const existingValues = parseEnv(existing);
+  // A key this generator stopped writing must not survive as a value that looks
+  // current: nothing reads the legacy names any more, and a leftover secret is
+  // one more credential to explain.
+  const kept = dropEnvironmentKeys(existing, LEGACY_APP_VARIABLES);
+  const existingValues = parseEnv(kept);
   const entries = appEnvironment(stack);
 
   // A session secret is the app's, not the stack's, so an existing value always
@@ -115,7 +121,7 @@ export async function writeAppEnvironment(): Promise<void> {
     entries.push(["BETTER_AUTH_SECRET", randomBytes(32).toString("base64")]);
   }
 
-  const merged = mergeEnvironmentText(existing, entries);
+  const merged = mergeEnvironmentText(kept, entries);
   if (merged !== existing) writeFileSync(target, merged);
 
   console.log(`[stack] wrote the app values into ${target}`);
@@ -135,16 +141,26 @@ const REALTIME_TENANT = "realtime-dev";
  * runs on every `db:up` - including the one `pnpm db:reset` performs.
  * `pnpm stack:check` then proves both halves: a private join is delivered, a
  * public one is refused with `PrivateOnly`.
+ *
+ * Realtime's management API verifies an HS256 token against the tenant's
+ * `API_JWT_SECRET`, so the request authenticates with the token `db:up` derived
+ * from that internal secret. The ES256 service key would be refused here.
  */
 export async function enforcePrivateChannels(): Promise<void> {
   const stack = parseEnv(readFileSync(stackEnvPath, "utf8")) as Record<string, string>;
   const values = new Map(appEnvironment(stack));
   const url = values.get("SUPABASE_URL")?.replace(/\/$/, "");
-  const key = values.get("SUPABASE_SERVICE_ROLE_KEY");
+  // The gateway only accepts the opaque keys as `apikey`, and Realtime only
+  // accepts an HS256 token as the bearer, so each header carries what its
+  // verifier expects. Sending the management token as `apikey` is a 401 at the
+  // gateway before Realtime ever sees it.
+  const apikey = values.get("SUPABASE_SECRET_KEY");
+  const token = stack.REALTIME_MANAGEMENT_TOKEN;
 
-  if (url === undefined || key === undefined) {
+  if (url === undefined || apikey === undefined || token === undefined) {
     throw new Error(
-      "the stack env has no SUPABASE_URL or service role key to configure Realtime with",
+      "the stack env has no SUPABASE_URL, SUPABASE_SECRET_KEY or REALTIME_MANAGEMENT_TOKEN " +
+        "to configure Realtime with",
     );
   }
 
@@ -156,7 +172,7 @@ export async function enforcePrivateChannels(): Promise<void> {
   for (let attempt = 0; attempt < 15; attempt += 1) {
     const response = await fetch(endpoint, {
       method: "PATCH",
-      headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+      headers: { apikey, authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: JSON.stringify({ tenant: { private_only: true } }),
       signal: AbortSignal.timeout(10_000),
     }).catch((error: unknown) => new Error(error instanceof Error ? error.message : String(error)));

@@ -2,7 +2,7 @@
 /**
  * Checks the running stack answers on its one public entry point, the gateway.
  *
- * Five things are proven, and each is the thing a later slice depends on:
+ * Six things are proven, and each is the thing a later slice depends on:
  *
  *   1. REST answers a request made with the server key (`/rest/v1/`).
  *   2. The app's tables are served, so Studio's table editor and `/rest/v1/`
@@ -15,15 +15,19 @@
  *      `PrivateOnly`: with public channel access on, Realtime skips that policy
  *      entirely, and the client that forgot `private: true` would quietly
  *      receive nothing instead of failing.
+ *   6. An HS256 token signed with a secret the stack does not know is refused by
+ *      REST, Storage and the Realtime socket. The stack has no symmetric key
+ *      left to verify one with, and this is what says so out loud.
  *
  * Every probe runs even when an earlier one failed, so one CI run reports every
  * broken path instead of only the first. It is a script rather than a manual
  * check: `pnpm stack:check`, after `pnpm db:setup` against a stack started by
  * `pnpm db:up`.
  */
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 
 import { loadEnvironment } from "@v2/config/env";
+import { type Jwk, signEs256 } from "@v2/config/stack";
 
 import { repositoryRoot } from "./stack-env";
 
@@ -48,20 +52,20 @@ const env: Record<string, string | undefined> = process.env;
 
 const missing = [
   "SUPABASE_URL",
-  "SUPABASE_SERVICE_ROLE_KEY",
-  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-  "JWT_SECRET",
+  "SUPABASE_SECRET_KEY",
+  "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+  "SUPABASE_JWT_PRIVATE_KEY",
 ].filter((name) => (env[name] ?? "").length === 0);
 
 if (missing.length > 0) {
-  console.error(`[stack] missing ${missing.join(", ")}; run \`pnpm db:env\` first`);
+  console.error(`[stack] missing ${missing.join(", ")}; run \`pnpm db:up\` first`);
   process.exit(1);
 }
 
 const gatewayUrl = (env.SUPABASE_URL as string).replace(/\/$/, "");
-const jwtSecret = env.JWT_SECRET as string;
-const serverKey = env.SUPABASE_SERVICE_ROLE_KEY as string;
-const browserKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY as string;
+const privateJwk = JSON.parse(env.SUPABASE_JWT_PRIVATE_KEY as string) as Jwk;
+const serverKey = env.SUPABASE_SECRET_KEY as string;
+const browserKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY as string;
 
 const TIMEOUT_MS = 10_000;
 
@@ -91,11 +95,16 @@ async function expectOk(name: string, path: string, init: RequestInit = {}): Pro
   return body;
 }
 
-/** An HS256 token the stack verifies, with the person as `sub`. */
+/** An ES256 token the stack verifies, with the person as `sub`. */
 function signToken(claims: Record<string, unknown>): string {
+  return signEs256(claims, privateJwk);
+}
+
+/** The generation the stack no longer has any key for. */
+function legacyToken(claims: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
-  const signature = createHmac("sha256", jwtSecret)
+  const signature = createHmac("sha256", randomBytes(32))
     .update(`${header}.${payload}`)
     .digest("base64url");
 
@@ -319,12 +328,78 @@ async function publicChannelRejected(): Promise<void> {
   }
 }
 
+/**
+ * The old generation is not "unused", it is unverifiable: `JWT_JWKS` carries one
+ * EC key and no `oct` entry, so an HS256 token has nothing to match. Signing one
+ * with a secret the stack has never seen is the cheapest way to prove it.
+ */
+async function legacyTokensRefused(): Promise<void> {
+  const token = legacyToken({
+    role: "service_role",
+    iss: "supabase",
+    exp: Math.floor(Date.now() / 1000) + 300,
+  });
+  const failures: string[] = [];
+
+  for (const [name, path] of [
+    ["rest", "/rest/v1/workspace?select=id&limit=1"],
+    ["storage", "/storage/v1/bucket"],
+  ] as const) {
+    const response = await fetch(`${gatewayUrl}${path}`, {
+      headers: { apikey: serverKey, authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    await response.text();
+
+    if (response.ok) failures.push(`${name} accepted an HS256 token`);
+  }
+
+  const socket = new WebSocket(socketUrl());
+
+  try {
+    await openSocket(socket, socketUrl());
+
+    const messages = messageQueue(socket);
+
+    socket.send(
+      JSON.stringify({
+        topic: "realtime:app:user:user_stack_check",
+        event: "phx_join",
+        payload: {
+          config: { broadcast: { self: false }, presence: { key: "" }, private: true },
+          access_token: token,
+        },
+        ref: "legacy-join",
+        join_ref: "legacy-join",
+      }),
+    );
+
+    const reply = await messages.next(
+      (frame) => frame.ref === "legacy-join" && frame.event === "phx_reply",
+      "the HS256 join reply",
+    );
+
+    if (reply.payload?.status === "ok") failures.push("realtime accepted an HS256 token");
+  } finally {
+    socket.close();
+  }
+
+  if (failures.length > 0) {
+    throw new Error(
+      `${failures.join("; ")}: a symmetric key is still in JWT_JWKS, or a service kept its HS256 fallback`,
+    );
+  }
+
+  console.log("[stack] rest, storage and realtime refused an HS256 token");
+}
+
 const checks: Array<[name: string, run: () => Promise<void>]> = [
   ["rest", restRoot],
   ["app tables over REST", appTables],
   ["storage", storageBuckets],
   ["realtime broadcast", realtimeBroadcast],
   ["realtime refuses public channels", publicChannelRejected],
+  ["legacy tokens", legacyTokensRefused],
 ];
 
 const failures: string[] = [];

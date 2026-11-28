@@ -21,10 +21,10 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
       SUPABASE_URL: http://127.0.0.1:8000
-      SUPABASE_SERVICE_ROLE_KEY: ci-service-role-key-000000000000
-      JWT_SECRET: ci-jwt-secret-000000000000000000
+      SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
+      SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
       NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key-0000000000000000
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
       MEDIA_STORAGE_URL: http://127.0.0.1:8000
       MEDIA_BUCKET: media
       BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef

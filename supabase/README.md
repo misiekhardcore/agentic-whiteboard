@@ -79,22 +79,9 @@ it refuses to start rather than booting with a known key.
 - Storage S3 protocol: `http://localhost:8000/storage/v1/s3`
 - Postgres: `postgresql://postgres:<POSTGRES_PASSWORD>@127.0.0.1:54322/agentic_whiteboard_v2`
 
-API requests take a key from `.env` as the `apikey` header. There is one
-out of the box, and a second only if you add it:
-
-- legacy: `ANON_KEY` / `SERVICE_ROLE_KEY` (HS256 JWTs signed with `JWT_SECRET`).
-  This is the generation `pnpm db:up` generates, and the only one that exists
-  until you run the script below.
-- new: `SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`, maps to the `anon` role)
-  and `SUPABASE_SECRET_KEY` (`sb_secret_…`, maps to `service_role`), created by
-  `utils/add-new-auth-keys.sh --update-env`, opt-in.
-
-The gateway translates the opaque `sb_` keys into internal ES256 JWTs signed
-with the EC key in `JWT_KEYS`; PostgREST and Storage verify them with
-`JWT_JWKS`, which also carries the legacy symmetric secret so old tokens keep
-working. `/rest/v1/` (the OpenAPI root) requires admin keys:
-`SUPABASE_SECRET_KEY` or `SERVICE_ROLE_KEY`; the public keys get `403` there,
-which is expected.
+API requests take a key from `.env` as the `apikey` header: the publishable one
+for anything a browser does, the secret one for server-side calls. Both are
+opaque `sb_` keys, and the section below says what the gateway does with them.
 
 Send keys in the `apikey` header. A bare `?apikey=` query parameter is only
 turned into the header and then re-translated, so PostgREST rejects it with
@@ -169,33 +156,48 @@ app tables. GraphQL is not installed, hence `PGRST_DB_SCHEMAS=public`.
 
 ## API keys
 
-`pnpm db:up` writes the legacy generation. The table lists what each key maps to
-once it exists; the `sb_` pair is absent from a fresh stack, which is also why
-the gateway's translation layer stays inert (`TRANSLATION_ENABLED` needs all four
-of `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY` and the two asymmetric
-JWTs). Both work simultaneously after the script runs:
+There is one generation, and every service verifies it: the EC P-256 public key
+in `JWT_JWKS`. Clients hold the opaque pair and nothing else.
 
-| Variable                   | Postgres role  | Use                                   |
-| -------------------------- | -------------- | ------------------------------------- |
-| `SUPABASE_PUBLISHABLE_KEY` | `anon`         | client-side, RLS-scoped               |
-| `SUPABASE_SECRET_KEY`      | `service_role` | server-side, bypasses RLS             |
-| `ANON_KEY`                 | `anon`         | legacy HS256 JWT, still valid         |
-| `SERVICE_ROLE_KEY`         | `service_role` | legacy HS256 JWT, still valid         |
+| Variable                   | Postgres role  | Use                       |
+| -------------------------- | -------------- | ------------------------- |
+| `SUPABASE_PUBLISHABLE_KEY` | `anon`         | client-side, RLS-scoped   |
+| `SUPABASE_SECRET_KEY`      | `service_role` | server-side, bypasses RLS |
 
-Realtime is the exception to the translated keys: it verifies only HS256 tokens
-against `JWT_SECRET` (`API_JWT_SECRET`), so it never sees the gateway's ES256
-tokens. The app therefore mints its own token per session and broadcasts with the
-legacy `SERVICE_ROLE_KEY`; the browser connects with the legacy `ANON_KEY`.
+The gateway matches those two `apikey` values and rewrites the request with the
+matching pre-signed ES256 JWT (`ANON_KEY_ASYMMETRIC` /
+`SERVICE_ROLE_KEY_ASYMMETRIC`), which is what PostgREST, Storage and Realtime
+verify against `JWT_JWKS`. It accepts that pre-signed pair directly too, because
+Studio's in-dashboard clients send it; no browser is ever given one. There is no `oct` entry and no shared secret, so an
+HS256 token has nothing to verify against: the old generation is unverifiable,
+not merely unused. `pnpm stack:check` proves that by sending one.
+
+`/rest/v1/` (the OpenAPI root) requires an admin key: `SUPABASE_SECRET_KEY` only;
+the publishable key gets `403` there, which is expected.
+
+Realtime verifies the same way. Its self-host seed writes `JWT_JWKS` onto the
+tenant (`API_JWT_JWKS`), so the app's per-session ES256 token verifies on the
+websocket and a broadcast sent with `SUPABASE_SECRET_KEY` arrives through the
+gateway. Its management API and container health check are the one place that
+still takes an HS256 token: `REALTIME_MANAGEMENT_TOKEN`, derived from the
+internal `REALTIME_API_SECRET`, which no client ever sees.
+
+Four internal secrets remain, each generated once and used only inside the
+stack: `REALTIME_API_SECRET` (the tenant's own secret and that management
+token), `REALTIME_METRICS_SECRET`, `STORAGE_JWT_SECRET` (its URL signing and
+HS256 fallback) and `STUDIO_AUTH_JWT_SECRET` (the dashboard refuses to boot
+without one). They are not API keys: no client holds one, and none appears in a
+JWKS.
 
 `pnpm db:up` generates `REALTIME_DB_ENC_KEY` (exactly 16 characters) and
 `SECRET_KEY_BASE` (at least 64) along with the rest, so neither can be missing.
 
-Regenerate the whole configuration (new EC pair, new `sb_` keys, new internal
-JWTs) and reload the services that consume it:
+Regenerating the configuration means a new EC pair, new opaque keys and new
+internal secrets, and the stack keeps the keys its cluster was initialised with.
+So recreate both together:
 
 ```sh
-sh utils/add-new-auth-keys.sh --update-env
-docker compose up -d --force-recreate api-gw rest storage
+pnpm db:reset
 ```
 
 The server key is a credential. It belongs in `supabase/.env` and the

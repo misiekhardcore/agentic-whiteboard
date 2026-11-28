@@ -6,10 +6,10 @@ const complete: Record<string, string> = {
   DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2",
   BETTER_AUTH_SECRET: "a-session-secret",
   SUPABASE_URL: "http://127.0.0.1:8000",
-  SUPABASE_SERVICE_ROLE_KEY: "service-key",
+  SUPABASE_SECRET_KEY: "sb_secret_server",
+  SUPABASE_JWT_PRIVATE_KEY: '{"kty":"EC","crv":"P-256","d":"private"}',
   NEXT_PUBLIC_SUPABASE_URL: "http://localhost:8000",
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
-  JWT_SECRET: "jwt-secret",
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_browser",
   MEDIA_BUCKET: "media",
 };
 
@@ -31,7 +31,9 @@ describe("readAppConfig", () => {
 
   it("treats a blank or whitespace value as absent", () => {
     expect(() => readAppConfig({ ...complete, SUPABASE_URL: "   " })).toThrow(/SUPABASE_URL/);
-    expect(() => readAppConfig({ ...complete, JWT_SECRET: "" })).toThrow(/JWT_SECRET/);
+    expect(() => readAppConfig({ ...complete, SUPABASE_JWT_PRIVATE_KEY: "" })).toThrow(
+      /SUPABASE_JWT_PRIVATE_KEY/,
+    );
   });
 
   it("returns the gateway, both keys and the storage address the app serves from", () => {
@@ -39,9 +41,9 @@ describe("readAppConfig", () => {
 
     expect(config.databaseUrl).toBe(complete.DATABASE_URL);
     expect(config.supabase.url).toBe("http://127.0.0.1:8000");
-    expect(config.supabase.serviceRoleKey).toBe("service-key");
-    expect(config.supabase.anonKey).toBe("anon-key");
-    expect(config.supabase.jwtSecret).toBe("jwt-secret");
+    expect(config.supabase.secretKey).toBe("sb_secret_server");
+    expect(config.supabase.publishableKey).toBe("sb_publishable_browser");
+    expect(config.supabase.jwtPrivateKey).toBe(complete.SUPABASE_JWT_PRIVATE_KEY);
     expect(config.media.bucket).toBe("media");
   });
 
@@ -57,7 +59,7 @@ describe("readAppConfig", () => {
     const config = readAppConfig(complete);
 
     expect(config.supabase.browserUrl).toBe("http://localhost:8000");
-    expect(config.supabase.browserKey).toBe("anon-key");
-    expect(config.supabase.browserKey).not.toBe(config.supabase.serviceRoleKey);
+    expect(config.supabase.browserKey).toBe("sb_publishable_browser");
+    expect(config.supabase.browserKey).not.toBe(config.supabase.secretKey);
   });
 });

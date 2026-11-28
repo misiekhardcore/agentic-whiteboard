@@ -24,7 +24,7 @@ only database.
 | Concern    | Decision                                                                                                              |
 | ---------- | --------------------------------------------------------------------------------------------------------------------- |
 | Compose    | One file, `supabase/docker-compose.yml`: studio, api-gw, rest, realtime, storage, imgproxy, meta, db and the mail catcher. The repository has no other compose file. |
-| Entry      | The Envoy gateway on `:8000` is the only public entry point. It carries both key generations, and `pnpm db:up` generates the legacy HS256 pair: the opaque `sb_` keys are opt-in through the stack's `add-new-auth-keys.sh`, and Realtime verifies only the HS256 form regardless, so that is the generation the app uses. |
+| Entry      | The Envoy gateway on `:8000` is the only public entry point. Clients hold the opaque `sb_` keys; the gateway matches them and rewrites the request with a pre-signed ES256 token, and every service verifies against the one EC public key in `JWT_JWKS`. There is no legacy key generation and no shared secret a client could hold. |
 | Database   | One database, `agentic_whiteboard_v2`, on `127.0.0.1:54322`. `pnpm db:up` writes the app's single connection string into the workspace `.env`. |
 | Mail       | The stack's mail catcher: SMTP on `:2500`, Inbucket at `:9002`. There is no second mail catcher.                    |
 | Config     | Stack secrets live only in the gitignored `supabase/.env`; the app values derived from them are merged into the workspace `.env` idempotently. |
@@ -34,8 +34,8 @@ only database.
 Two authorization mechanisms are deliberately kept apart. The stack's keys
 authorize REST, Storage and Realtime; Better Auth stays the only issuer for the
 app, and nothing in the app derives policy from a stack JWT. The one place they
-meet is the Realtime token #104 mints, signed with the stack's `JWT_SECRET` and
-carrying Better Auth's person as `sub`. `app_private.is_org_member` is the only
+meet is the Realtime token #104 mints, signed with the stack's EC private key
+(`SUPABASE_JWT_PRIVATE_KEY`) and carrying Better Auth's person as `sub`. `app_private.is_org_member` is the only
 table-driven membership question Realtime asks, so it cannot drift from `can()`.
 
 ## Consequences

@@ -114,10 +114,6 @@ resources:
                                       - header:
                                           name: apikey
                                           string_match:
-                                            exact: '${SERVICE_ROLE_KEY}'
-                                      - header:
-                                          name: apikey
-                                          string_match:
                                             exact: '${SERVICE_ROLE_KEY_ASYMMETRIC}'
 
                       - name: rest-v1-protected
@@ -428,8 +424,6 @@ resources:
                     '@type': >-
                       type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
                     inline_code: |
-                      local ANON_KEY = "${ANON_KEY}"
-                      local SERVICE_ROLE_KEY = "${SERVICE_ROLE_KEY}"
                       local SUPABASE_PUBLISHABLE_KEY = "${SUPABASE_PUBLISHABLE_KEY}"
                       local SUPABASE_SECRET_KEY = "${SUPABASE_SECRET_KEY}"
                       local ANON_KEY_ASYMMETRIC = "${ANON_KEY_ASYMMETRIC}"
@@ -459,19 +453,22 @@ resources:
                           return false
                         end
 
-                        if SERVICE_ROLE_KEY ~= "" and apikey == SERVICE_ROLE_KEY then
-                          return true
-                        end
-
-                        if ANON_KEY ~= "" and apikey == ANON_KEY then
-                          return true
-                        end
-
                         if TRANSLATION_ENABLED and apikey == SUPABASE_SECRET_KEY then
                           return true
                         end
 
                         if TRANSLATION_ENABLED and apikey == SUPABASE_PUBLISHABLE_KEY then
+                          return true
+                        end
+
+                        -- The tokens the gateway itself hands downstream. Studio's
+                        -- in-dashboard clients send them directly, and nothing else
+                        -- does: no browser is ever given one.
+                        if TRANSLATION_ENABLED and apikey == SERVICE_ROLE_KEY_ASYMMETRIC then
+                          return true
+                        end
+
+                        if TRANSLATION_ENABLED and apikey == ANON_KEY_ASYMMETRIC then
                           return true
                         end
 
@@ -840,10 +837,6 @@ resources:
                             - header:
                                 name: apikey
                                 string_match:
-                                  exact: '${SERVICE_ROLE_KEY}'
-                            - header:
-                                name: apikey
-                                string_match:
                                   exact: '${SERVICE_ROLE_KEY_ASYMMETRIC}'
                         apikey:
                           permissions:
@@ -854,14 +847,6 @@ resources:
                                 path:
                                   prefix: /graphql/v1
                           principals:
-                            - header:
-                                name: apikey
-                                string_match:
-                                  exact: '${SERVICE_ROLE_KEY}'
-                            - header:
-                                name: apikey
-                                string_match:
-                                  exact: '${ANON_KEY}'
                             - header:
                                 name: apikey
                                 string_match:
