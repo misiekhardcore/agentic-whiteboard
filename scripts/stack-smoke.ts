@@ -2,7 +2,7 @@
 /**
  * Checks the running stack answers on its one public entry point, the gateway.
  *
- * Four things are proven, and each is the thing a later slice depends on:
+ * Five things are proven, and each is the thing a later slice depends on:
  *
  *   1. REST answers a request made with the server key (`/rest/v1/`).
  *   2. The app's tables are served, so Studio's table editor and `/rest/v1/`
@@ -11,6 +11,10 @@
  *   4. A broadcast posted with the server key reaches a socket joined on a
  *      private topic, which is the `realtime.messages` policy from
  *      `supabase/utils/realtime-rls.sql` deciding who may listen.
+ *   5. A join that does not ask for a private channel is refused with
+ *      `PrivateOnly`: with public channel access on, Realtime skips that policy
+ *      entirely, and the client that forgot `private: true` would quietly
+ *      receive nothing instead of failing.
  *
  * Every probe runs even when an earlier one failed, so one CI run reports every
  * broken path instead of only the first. It is a script rather than a manual
@@ -31,6 +35,7 @@ type Frame = {
     status?: string;
     event?: string;
     payload?: { marker?: string };
+    response?: { reason?: string };
   };
 };
 
@@ -141,6 +146,30 @@ function messageQueue(socket: WebSocket) {
   };
 }
 
+async function openSocket(socket: WebSocket, url: string): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("the realtime websocket did not open")),
+      TIMEOUT_MS,
+    );
+    socket.addEventListener("open", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    socket.addEventListener("error", () => {
+      clearTimeout(timer);
+      reject(new Error(`could not connect to ${url}`));
+    });
+  });
+}
+
+function socketUrl(): string {
+  return (
+    `${gatewayUrl.replace(/^http/, "ws")}/realtime/v1/websocket` +
+    `?apikey=${encodeURIComponent(browserKey)}&vsn=1.0.0`
+  );
+}
+
 async function restRoot(): Promise<void> {
   await expectOk("rest", "/rest/v1/");
 }
@@ -183,26 +212,10 @@ async function realtimeBroadcast(): Promise<void> {
     exp: Math.floor(Date.now() / 1000) + 300,
   });
 
-  const socketUrl =
-    `${gatewayUrl.replace(/^http/, "ws")}/realtime/v1/websocket` +
-    `?apikey=${encodeURIComponent(browserKey)}&vsn=1.0.0`;
-  const socket = new WebSocket(socketUrl);
+  const socket = new WebSocket(socketUrl());
 
   try {
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error("the realtime websocket did not open")),
-        TIMEOUT_MS,
-      );
-      socket.addEventListener("open", () => {
-        clearTimeout(timer);
-        resolve();
-      });
-      socket.addEventListener("error", () => {
-        clearTimeout(timer);
-        reject(new Error(`could not connect to ${socketUrl}`));
-      });
-    });
+    await openSocket(socket, socketUrl());
 
     const messages = messageQueue(socket);
 
@@ -255,11 +268,63 @@ async function realtimeBroadcast(): Promise<void> {
   }
 }
 
+/**
+ * Public channel access is a tenant setting, not a policy: while it is on, no
+ * `realtime.messages` policy runs and anyone holding the anon key can join any
+ * topic. A client that forgets `private: true` has to fail loudly here.
+ */
+async function publicChannelRejected(): Promise<void> {
+  const socket = new WebSocket(socketUrl());
+
+  try {
+    await openSocket(socket, socketUrl());
+
+    const messages = messageQueue(socket);
+
+    socket.send(
+      JSON.stringify({
+        topic: "realtime:app:user:user_stack_check",
+        event: "phx_join",
+        // No `private: true` - the mistake this probe exists to catch.
+        payload: { config: { broadcast: { self: false }, presence: { key: "" } } },
+        ref: "public-join",
+        join_ref: "public-join",
+      }),
+    );
+
+    const reply = await messages.next(
+      (frame) => frame.ref === "public-join" && frame.event === "phx_reply",
+      "the public join reply",
+    );
+
+    if (reply.payload?.status === "ok") {
+      throw new Error(
+        "a public channel join was accepted: public channel access is on. " +
+          "Apply the tenant setting with `pnpm db:policies`.",
+      );
+    }
+
+    // Realtime sends the code with its explanation: "PrivateOnly: This project
+    // only allows private channels".
+    const reason = reply.payload?.response?.reason ?? "";
+    if (!reason.startsWith("PrivateOnly")) {
+      throw new Error(
+        `the public join was refused for another reason: ${JSON.stringify(reply.payload)}`,
+      );
+    }
+
+    console.log("[stack] realtime refused a public channel with PrivateOnly");
+  } finally {
+    socket.close();
+  }
+}
+
 const checks: Array<[name: string, run: () => Promise<void>]> = [
   ["rest", restRoot],
   ["app tables over REST", appTables],
   ["storage", storageBuckets],
   ["realtime broadcast", realtimeBroadcast],
+  ["realtime refuses public channels", publicChannelRejected],
 ];
 
 const failures: string[] = [];

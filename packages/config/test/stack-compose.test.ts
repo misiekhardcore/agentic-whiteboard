@@ -72,6 +72,19 @@ describe("the repository's compose files", () => {
     expect(stackCompose).toContain("127.0.0.1:${POSTGRES_EXPOSED_PORT:-54322}:5432/tcp");
   });
 
+  it("turns public channel access off on every db:up, where the seed cannot undo it", () => {
+    // Private channels only hold while the tenant setting is off: with it on,
+    // Realtime skips the `realtime.messages` policy and accepts any public join.
+    // It is tenant configuration rather than SQL - the self-host seed writes the
+    // permissive default on every boot - so `db:up` (and therefore `db:reset`)
+    // sets it through Realtime's API.
+    const dbUp = readFileSync(join(repositoryRoot, "scripts/db-up.ts"), "utf8");
+    const stackEnv = readFileSync(join(repositoryRoot, "scripts/stack-env.ts"), "utf8");
+
+    expect(dbUp).toContain("enforcePrivateChannels");
+    expect(stackEnv).toMatch(/private_only:\s*true/);
+  });
+
   it("keeps the cluster in a named volume, so `down -v` really drops it", () => {
     // A host path (`./volumes/db/data`) survives `docker compose down -v`, which
     // only removes named volumes: the database then outlives the command that

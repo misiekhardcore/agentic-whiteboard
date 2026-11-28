@@ -76,3 +76,16 @@ USING (
     )
   )
 );
+
+-- The setting the policy above depends on. Public channel access is on by
+-- default, and while it is on Realtime never consults `realtime.messages`: any
+-- client holding the anon key joins any topic, and a client that forgets
+-- `private: true` receives nothing without an error. Turned off, every join is
+-- authorised by the policy above, or refused with `PrivateOnly`.
+--
+-- It lives here because this is the seed path a reset runs (`pnpm db:reset` is
+-- `db:down`, `db:up`, `db:setup`, and `db:setup` ends with this file), and
+-- because Realtime's tenant table is in its own schema, which only
+-- supabase_admin owns. `pnpm stack:check` proves both halves: a private join is
+-- delivered, a public one is refused with `PrivateOnly`.
+UPDATE _realtime.tenants SET private_only = true WHERE external_id = 'realtime-dev';

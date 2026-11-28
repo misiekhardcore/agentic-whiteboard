@@ -11,7 +11,12 @@
  */
 import { spawnSync } from "node:child_process";
 
-import { composePath, ensureStackEnvironment, writeAppEnvironment } from "./stack-env";
+import {
+  composePath,
+  enforcePrivateChannels,
+  ensureStackEnvironment,
+  writeAppEnvironment,
+} from "./stack-env";
 
 ensureStackEnvironment({ force: process.argv.includes("--force") });
 
@@ -31,6 +36,9 @@ if (compose.status !== 0) {
 
 try {
   await writeAppEnvironment();
+  // Tenant configuration, and the reason it is here rather than in the policies:
+  // the seed restores the permissive default on every boot.
+  await enforcePrivateChannels();
 } catch (error) {
   console.error(`[stack] ${error instanceof Error ? error.message : String(error)}`);
   process.exit(1);

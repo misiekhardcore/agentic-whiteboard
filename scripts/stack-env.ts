@@ -120,3 +120,56 @@ export async function writeAppEnvironment(): Promise<void> {
 
   console.log(`[stack] wrote the app values into ${target}`);
 }
+
+/** The tenant `SEED_SELF_HOST` creates; `SELF_HOST_TENANT_NAME`'s default. */
+const REALTIME_TENANT = "realtime-dev";
+
+/**
+ * Turns public channel access off, which is what makes the `realtime.messages`
+ * policy from `supabase/utils/realtime-rls.sql` the only way in. The setting is
+ * Realtime tenant configuration, not SQL: the self-host seed writes the default
+ * (public allowed) on every boot, so a row poked into `_realtime.tenants`
+ * survives neither a restart nor the node's 30-second tenant cache.
+ *
+ * The API is the path that invalidates that cache, and it is idempotent, so this
+ * runs on every `db:up` - including the one `pnpm db:reset` performs.
+ * `pnpm stack:check` then proves both halves: a private join is delivered, a
+ * public one is refused with `PrivateOnly`.
+ */
+export async function enforcePrivateChannels(): Promise<void> {
+  const stack = parseEnv(readFileSync(stackEnvPath, "utf8")) as Record<string, string>;
+  const values = new Map(appEnvironment(stack));
+  const url = values.get("SUPABASE_URL")?.replace(/\/$/, "");
+  const key = values.get("SUPABASE_SERVICE_ROLE_KEY");
+
+  if (url === undefined || key === undefined) {
+    throw new Error(
+      "the stack env has no SUPABASE_URL or service role key to configure Realtime with",
+    );
+  }
+
+  const endpoint = `${url}/realtime/v1/api/tenants/${REALTIME_TENANT}`;
+  let last = "no answer";
+
+  // Realtime answers before its tenant is readable on a cold start, so the
+  // first attempts legitimately miss; `--wait` only covers container health.
+  for (let attempt = 0; attempt < 15; attempt += 1) {
+    const response = await fetch(endpoint, {
+      method: "PATCH",
+      headers: { apikey: key, authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({ tenant: { private_only: true } }),
+      signal: AbortSignal.timeout(10_000),
+    }).catch((error: unknown) => new Error(error instanceof Error ? error.message : String(error)));
+
+    if (response instanceof Response && response.ok) {
+      console.log("[stack] Realtime refuses public channels (private_only)");
+      return;
+    }
+
+    last =
+      response instanceof Response ? `${response.status} ${response.statusText}` : response.message;
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
+
+  throw new Error(`could not turn public channel access off: PATCH ${endpoint} answered ${last}`);
+}
