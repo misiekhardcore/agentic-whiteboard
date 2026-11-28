@@ -87,6 +87,15 @@ describe("legacyApiKey", () => {
     ).toBe(signature);
   });
 
+  it("is issued in the past, which the verifiers require", () => {
+    // PostgREST refuses a token whose `iat` is ahead of its clock with
+    // 401 PGRST303 "JWT issued at future". The stack mints its keys once and
+    // keeps them, so `iat` has to sit behind the moment they are minted.
+    const [, payload = ""] = legacyApiKey("anon", "a-shared-secret").split(".");
+
+    expect(decode(payload).iat).toBeLessThanOrEqual(Date.now() / 1000);
+  });
+
   it("signs different roles with different keys", () => {
     expect(legacyApiKey("anon", "shared")).not.toBe(legacyApiKey("service_role", "shared"));
   });

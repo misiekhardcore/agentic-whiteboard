@@ -16,6 +16,15 @@ import { createHmac, randomBytes } from "node:crypto";
 /** 2100-01-01: a development key that outlives the checkout. */
 const FAR_FUTURE = 4_102_444_800;
 
+/**
+ * How far behind its mint the key's `iat` sits. The verifiers accept a token
+ * issued at or before "now" and PostgREST refuses one issued later with 401
+ * `PGRST303 "JWT issued at future"`, so the claim has to be behind the clock of
+ * whatever container checks it. A minute of slack costs nothing on a
+ * development key that never expires.
+ */
+const ISSUED_SLACK_SECONDS = 60;
+
 const APP_HEADER =
   "# Stack values written by `pnpm db:up` (scripts/supabase-stack-env.mjs).\n" +
   "# The stack itself lives in supabase/.env; edit it there.";
@@ -76,13 +85,21 @@ export function mergeEnvironmentText(text, entries) {
  * A legacy HS256 key: the generation the stack still accepts beside its opaque
  * `sb_` keys. `role` is the Postgres role the gateway binds the request to.
  *
+ * Minted once, when the stack's env is created, and then kept, so `iat` stays
+ * behind every later request and `exp` never arrives.
+ *
  * @param {string} role
  * @param {string} jwtSecret
  */
 export function legacyApiKey(role, jwtSecret) {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
   const payload = Buffer.from(
-    JSON.stringify({ role, iss: "supabase", iat: FAR_FUTURE, exp: FAR_FUTURE }),
+    JSON.stringify({
+      role,
+      iss: "supabase",
+      iat: Math.floor(Date.now() / 1000) - ISSUED_SLACK_SECONDS,
+      exp: FAR_FUTURE,
+    }),
   ).toString("base64url");
   const signature = createHmac("sha256", jwtSecret)
     .update(`${header}.${payload}`)

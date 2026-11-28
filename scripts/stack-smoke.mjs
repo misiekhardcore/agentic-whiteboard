@@ -153,7 +153,11 @@ async function storageBuckets() {
 
 async function realtimeBroadcast() {
   const userId = "user_stack_check";
+  // Realtime addresses a channel as `realtime:<topic>` on the socket and strips
+  // that prefix before `realtime.topic()` hands the name to the policy, while
+  // the HTTP broadcast endpoint takes the bare topic. Both forms are needed.
   const topic = `app:user:${userId}`;
+  const socketTopic = `realtime:${topic}`;
   const event = "changes";
   const payload = { keys: ["workspace:stack-check"], at: new Date().toISOString() };
   const token = signToken({
@@ -187,7 +191,7 @@ async function realtimeBroadcast() {
 
     socket.send(
       JSON.stringify({
-        topic,
+        topic: socketTopic,
         event: "phx_join",
         payload: {
           config: { broadcast: { self: false }, presence: { key: "" }, private: true },
@@ -218,7 +222,8 @@ async function realtimeBroadcast() {
     });
 
     const delivered = await messages.next(
-      (message) => message.topic === topic && message.event === event,
+      (message) =>
+        String(message.topic).replace(/^realtime:/, "") === topic && message.event === event,
       `the "${event}" broadcast on ${topic}`,
     );
 
