@@ -1,6 +1,7 @@
 {
   "name": "agentic-whiteboard",
   "private": true,
+  "type": "module",
   "engines": {
     "node": ">=22"
   },
@@ -8,22 +9,50 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "pnpm -r lint",
-    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint && eslint scripts",
+    "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:e2e": "pnpm db:setup && pnpm --filter @v2/web test:e2e",
-    "build": "pnpm -r build",
+    "test:e2e:install": "pnpm --filter @v2/web exec playwright install chromium",
+    "build": "pnpm -r build && pnpm check:client-keys",
+    "check:client-keys": "tsx packages/config/security/check-client-keys.ts",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "dev": "pnpm -r --parallel --filter=@v2/web --filter=@v2/agent --filter=@v2/collab dev",
+    "dev:web": "pnpm --filter @v2/web dev",
+    "dev:agent": "pnpm --filter @v2/agent dev",
+    "dev:collab": "pnpm --filter @v2/collab dev",
     "start": "pnpm db:migrate && pnpm -r --parallel --filter=@v2/web --filter=@v2/agent --filter=@v2/collab start",
-    "db:up": "docker compose up -d --wait postgres",
-    "db:down": "docker compose down -v",
-    "db:generate": "pnpm --filter=@v2/db generate",
-    "db:setup": "pnpm db:migrate && pnpm db:seed",
-    "db:migrate": "pnpm --filter=@v2/db migrate",
-    "db:seed": "pnpm --filter=@v2/db seed"
+    "start:web": "pnpm --filter @v2/web start",
+    "start:agent": "pnpm --filter @v2/agent start",
+    "start:collab": "pnpm --filter @v2/collab start",
+    "build:web": "pnpm --filter @v2/web build",
+    "build:agent": "pnpm --filter @v2/agent build",
+    "build:collab": "pnpm --filter @v2/collab build",
+    "test:web": "pnpm --filter @v2/web test",
+    "test:agent": "pnpm --filter @v2/agent test",
+    "test:collab": "pnpm --filter @v2/collab test",
+    "test:capabilities": "pnpm --filter @v2/capabilities test",
+    "test:config": "pnpm --filter @v2/config test",
+    "test:contracts": "pnpm --filter @v2/contracts test",
+    "test:db": "pnpm --filter @v2/db test",
+    "test:identity": "pnpm --filter @v2/identity test",
+    "db:up": "tsx scripts/db-up.ts",
+    "db:down": "docker compose -f supabase/docker-compose.yml down -v",
+    "db:reset": "pnpm db:down && pnpm db:up && pnpm db:setup",
+    "db:env": "tsx scripts/supabase-stack-env.ts",
+    "db:policies": "docker compose -f supabase/docker-compose.yml exec -T db psql -U postgres -d agentic_whiteboard_v2 < supabase/utils/better-auth-rls.sql && docker compose -f supabase/docker-compose.yml exec -T db psql -U supabase_admin -d agentic_whiteboard_v2 < supabase/utils/realtime-rls.sql",
+    "stack:check": "tsx scripts/stack-smoke.ts",
+    "db:generate": "pnpm --filter @v2/db generate",
+    "db:setup": "pnpm db:migrate && pnpm db:seed && pnpm db:policies",
+    "db:migrate": "pnpm --filter @v2/db migrate",
+    "db:seed": "pnpm --filter @v2/db seed"
   },
   "devDependencies": {
-    "prettier": "^3.10.1"
+    "@types/node": "^26.6.6",
+    "@v2/config": "workspace:*",
+    "eslint": "^10.15.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.20.6",
+    "typescript": "^6.0.3"
   }
 }

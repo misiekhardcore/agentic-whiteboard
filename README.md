@@ -72,32 +72,68 @@ by `packages/config/test/workspace-boundaries.test.ts`, not by review.
 
 ## Running it
 
-Requirements: Node 22+, pnpm 12, and Docker for the local Postgres.
+Requirements: Node 22+, pnpm 12, and Docker for the self-hosted stack.
 
 ```bash
 pnpm install
-cp .env.example .env   # the document service secret must match on both sides
+cp .env.example .env   # `pnpm db:up` fills in the stack values and a session secret
 # `.env.local` and `.env.<NODE_ENV>` (plus their `.local` variants) are read too,
 # overriding `.env`; variables the environment already exports always win.
-pnpm db:up             # Postgres on :54322 and the mail catcher on :2500/:9002
-pnpm db:setup          # apply the migrations, then seed the demo workspaces
+pnpm db:up             # stack up: Postgres :54322, gateway :8000, mail :2500/:9002
+pnpm db:setup          # migrations, demo workspaces and the RLS policies
 pnpm dev               # start the web app, agent and document service
 ```
+
+`pnpm db:up` writes the app values into `.env`, or into `.env.local` when the
+machine keeps one — that file is read after `.env` per variable, so writing the
+other one would let a copy of `.env.example`, stack keys blank, shadow them. It
+starts the stack in `supabase/`: Postgres on `:54322`, and
+its Studio, REST, Storage and Realtime behind the gateway on `:8000`. Nothing
+else in the repository starts a database, and `DATABASE_URL` is the only
+connection string — the script derives it from the stack and merges it into
+`.env` without touching the lines it does not own. The app refuses to boot,
+naming the variable, when a stack value it needs is missing.
+
+`pnpm db:down` removes the containers and the volumes, so the next `db:up`
+initialises a fresh cluster; `pnpm db:reset` does that and then migrates, seeds
+and installs the policies in one command.
 
 `pnpm dev` starts the three processes only; it does not touch the database. Run
 `pnpm db:setup` first, and again after a schema change.
 
 Identity mail (verification links, password resets and invitations) goes to the
-Supabase mail catcher from `pnpm db:up` when `SMTP_HOST`/`SMTP_PORT` name it —
-copy the block from `.env.example` into `.env.local`. Its inbox is at
-<http://localhost:9002>; without an SMTP host, development prints each link to
-the server log instead.
+stack's mail catcher, which `pnpm db:up` starts and points `SMTP_HOST`/
+`SMTP_PORT` at; its inbox is at <http://localhost:9002>. Without an SMTP host,
+development prints each link to the server log instead.
 
 Open <http://localhost:3000> — it redirects to the seeded workspace. The editor
 connects to the document service on `:3003`; the agent's health is at
 <http://localhost:3002/health>.
 
 `pnpm start` runs the migration job, then the built apps, without the seed.
+
+## The stack
+
+[`supabase/`](supabase/README.md) holds the slim self-hosted
+Supabase: Postgres, PostgREST, Storage with imgproxy, Realtime, Studio and the
+Envoy gateway, plus the mail catcher that receives identity mail at
+<http://localhost:9002>. It is the workspace's only database; the decision is
+recorded in
+[docs/architecture/self-hosted-stack.md](docs/architecture/self-hosted-stack.md).
+
+| Command            | Does                                                                       |
+| ------------------ | -------------------------------------------------------------------------- |
+| `pnpm db:up`       | Bootstrap the stack's env, start every service, write the app values       |
+| `pnpm db:down`     | Stop the stack and drop its volumes                                        |
+| `pnpm db:reset`    | `db:down`, `db:up`, then migrate, seed and policies — after an init change |
+| `pnpm db:setup`    | Migrate, seed and install the RLS policies against the running stack       |
+| `pnpm db:policies` | Re-apply `supabase/utils/*.sql` after a migration                          |
+| `pnpm stack:check` | Prove REST, Storage and a private Realtime broadcast through the gateway   |
+
+`volumes/db/*.sql` run only while initialising an empty data directory, so a
+change to them — or a cluster created by the previous `compose.yaml` — needs
+`pnpm db:reset`. That drops the database and the bucket, and
+[the stack's README](supabase/README.md) says so next to the command.
 
 ## Gates
 
@@ -107,24 +143,42 @@ pnpm verify   # format:check, lint, typecheck, test, build
 
 `pnpm verify` is the one root command. Each gate fans out with `pnpm -r`, which
 already orders packages topologically; there is deliberately no build
-orchestrator until a measured build-time trigger says otherwise.
+orchestrator until a measured build-time trigger says otherwise. It needs the
+stack values in `.env` (`pnpm db:up` writes them), because the app checks them
+at boot, but not a running database.
+
+Every task also reaches a single target from the root, so nothing needs a `cd`
+or a remembered `--filter`:
+
+| Command                 | Does                                                   |
+| ----------------------- | ------------------------------------------------------ |
+| `pnpm dev:web`          | One app: `dev:web`, `dev:agent`, `dev:collab`          |
+| `pnpm build:web`        | One build: `build:web`, `build:agent`, `build:collab`  |
+| `pnpm start:web`        | One process, after a build                             |
+| `pnpm test:web`         | One package's unit tests (`test:db`, `test:config`, …) |
+| `pnpm test:e2e`         | The browser suite, migrating and seeding first         |
+| `pnpm test:e2e:install` | Playwright's Chromium, once per machine                |
+
+`packages/config/test/workspace-scripts.test.ts` holds the surface together: a
+root proxy that names a task its package does not define fails the unit suite, as
+does a package that stops defining `lint`, `typecheck` or `test`.
 
 ## End-to-end tests
 
 The browser suite starts the real document service and the Next dev server on
 `3100` and `3103`, so stop `pnpm dev` first; Next allows one dev server per
-project directory. Postgres must be running, and the root command applies the
-migrations and seed before Playwright starts.
+project directory. The stack must be up (`pnpm db:up`), and the root command
+applies the migrations, the seed and the policies before Playwright starts.
 
 ```bash
-pnpm --filter @v2/web exec playwright install chromium   # once per machine
+pnpm test:e2e:install   # once per machine
 pnpm test:e2e
 ```
 
 The specs cover two tabs syncing, a reload keeping the text, an archived
 workspace staying read-only, a failed token request leaving the rest of the
 workspace usable, and a server insert landing once, replaying, and surviving a
-reload. CI runs the same command against its own Postgres.
+reload. CI starts the stack in its own job and runs the same command against it.
 
 ## What is temporary in this slice
 

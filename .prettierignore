@@ -16,5 +16,6 @@ packages/db/drizzle
 # The architecture record is prose with its own wrapping
 docs
 
-# Vendored third-party documents
+# Vendored third-party documents and the local Supabase stack
 .agents
+supabase

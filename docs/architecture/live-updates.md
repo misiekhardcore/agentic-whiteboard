@@ -44,14 +44,14 @@ site map, and made every new page a change to the capabilities it reads.
 ### Why the token is minted here
 
 There is no GoTrue in this stack, so nothing issues a Realtime-compatible JWT.
-The route handler `GET /api/realtime/token` reads the session, and signs an HS256
-token with the stack's `JWT_SECRET` carrying Better Auth's user id as `sub` and
-`role: authenticated`. It returns the stack's URL, its anon key, the token and
-the two topics this session may join — derived from the session, never from the
-request body.
+The route handler `GET /api/realtime/token` reads the session, and signs an
+ES256 token with the stack's EC private key (`SUPABASE_JWT_PRIVATE_KEY`) carrying
+Better Auth's user id as `sub` and `role: authenticated`. It returns the stack's
+URL, its publishable key, the token and the two topics this session may join —
+derived from the session, never from the request body.
 
 Realtime then asks `realtime.messages` whether the socket may subscribe. The
-policy in `supabase-project/utils/realtime-rls.sql` allows `SELECT` on a user
+policy in `supabase/utils/realtime-rls.sql` allows `SELECT` on a user
 topic whose id is the token's `sub`, and on an organization topic whose id the
 person is a member of:
 
@@ -66,10 +66,9 @@ USING (
 ```
 
 No `INSERT` policy exists, so a browser cannot publish. The server broadcasts
-with the legacy service-role JWT, which Realtime accepts and which bypasses RLS.
-It has to be the legacy HS256 token and not the opaque `sb_secret_…` key: the
-gateway translates the opaque key into an ES256 token, and Realtime only verifies
-HS256 against `JWT_SECRET`.
+with the `sb_secret_…` key: the gateway translates it into an ES256
+`service_role` token, which Realtime verifies against the tenant's JWKS like any
+other token and which bypasses RLS.
 
 Membership is evaluated when a channel is joined, not on every message. Removing
 someone from an organization therefore leaves their already-open socket able to
@@ -100,7 +99,7 @@ asserted to arrive on `app:org:<id>` so members who did not act are included.
 The same spec mints a token for a person outside the organization and requires
 their join of that topic to be refused, with a member's join as the control. The
 CI job `E2E (Realtime)` starts the same stack with
-`scripts/supabase-stack-env.mjs` and runs that suite, so the token route, both
+`scripts/db-up.ts` and runs that suite, so the token route, both
 branches of the policy, the channel names and the publish are all covered by a
 check.
 
@@ -135,7 +134,7 @@ still shows a person their own writes at once; only other tabs wait for focus.
 - A missed event is invisible until the next focus, navigation or reconnect. That
   is the accepted cost of not keeping a client copy of server data.
 - Operating the stack now includes Realtime: the container, its two secrets in
-  `supabase-project/.env`, the gateway routes, and `realtime-rls.sql` re-applied
+  `supabase/.env`, the gateway routes, and `realtime-rls.sql` re-applied
   after a database reset.
 - Delivery is checked separately from the publication: the default suite cannot
   fail when the socket stops working, so `pnpm test:e2e:realtime` and its CI job

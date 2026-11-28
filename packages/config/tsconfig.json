@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["env", "eslint", "vitest", "test", "vitest.config.mts"]
+  "include": ["env", "eslint", "security", "stack", "test", "vitest", "vitest.config.mts"]
 }
