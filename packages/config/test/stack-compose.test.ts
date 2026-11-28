@@ -61,6 +61,30 @@ describe("the repository's compose files", () => {
   });
 });
 
+describe("the commands the README and CI promise", () => {
+  const rootPackage = JSON.parse(readFileSync(join(repositoryRoot, "package.json"), "utf8")) as {
+    scripts: Record<string, string>;
+  };
+  const workflow = readFileSync(join(repositoryRoot, ".github/workflows/ci.yml"), "utf8");
+
+  // The issue names the first three; the rest are the stack's table in the
+  // README. A missing one is a CI step that fails in under a second.
+  const promised = ["db:up", "db:down", "db:setup", "db:reset", "db:policies", "stack:check"];
+
+  it.each(promised)("package.json defines %s", (name) => {
+    expect(Object.keys(rootPackage.scripts)).toContain(name);
+  });
+
+  it("the CI workflow only calls scripts the root package defines", () => {
+    const called = [...workflow.matchAll(/pnpm (?!-)([\w.:-]+)/g)]
+      .map((match) => match[1] ?? "")
+      .filter((name) => name.includes(":"));
+
+    expect(called.length).toBeGreaterThan(0);
+    for (const name of called) expect(Object.keys(rootPackage.scripts)).toContain(name);
+  });
+});
+
 describe("the one connection string", () => {
   // Every place a default exists must name the stack's database on its port:
   // a second default pointing anywhere else would be a second database.

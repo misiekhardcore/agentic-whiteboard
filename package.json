@@ -21,6 +21,7 @@
     "db:reset": "pnpm db:down && pnpm db:up && pnpm db:setup",
     "db:env": "node scripts/supabase-stack-env.mjs",
     "db:policies": "docker compose -f supabase-project/docker-compose.yml exec -T db psql -U postgres -d agentic_whiteboard_v2 < supabase-project/utils/better-auth-rls.sql && docker compose -f supabase-project/docker-compose.yml exec -T db psql -U supabase_admin -d agentic_whiteboard_v2 < supabase-project/utils/realtime-rls.sql",
+    "stack:check": "node scripts/stack-smoke.mjs",
     "db:generate": "pnpm --filter=@v2/db generate",
     "db:setup": "pnpm db:migrate && pnpm db:seed && pnpm db:policies",
     "db:migrate": "pnpm --filter=@v2/db migrate",

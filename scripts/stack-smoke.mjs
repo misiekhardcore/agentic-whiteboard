@@ -253,10 +253,15 @@ for (const [name, run] of checks) {
 }
 
 if (failures.length > 0) {
-  // An annotation survives log truncation in the Actions UI and in the API,
-  // which is what makes a failing stack job diagnosable from outside.
+  // A file-anchored annotation survives log truncation in the Actions UI and
+  // in the API, which is what makes a failing stack job diagnosable from
+  // outside. Without `file`/`line` GitHub does not attach it to the check run.
   if (process.env.GITHUB_ACTIONS === "true") {
-    for (const failure of failures) console.error(`::error title=stack:check::${failure}`);
+    for (const failure of failures) {
+      console.log(
+        `::error file=scripts/stack-smoke.mjs,line=1,title=stack:check::${failure.replaceAll("\n", " ")}`,
+      );
+    }
   }
 
   process.exitCode = 1;
