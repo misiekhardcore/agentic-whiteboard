@@ -16,10 +16,11 @@ export type Navigation = {
 };
 
 /**
- * The navigation is a view of the same rule the Members capability enforces:
- * hiding an item is presentation, and a direct request is refused by
- * `organization.read`'s authorization. A personal account has no members
- * section, and a shared account shows it only to the roles that may manage it.
+ * The navigation is a view of the same rule the Organization capability
+ * enforces: hiding an item is presentation, and a direct request is refused by
+ * `organization.read`'s authorization. A personal account's section is where it
+ * starts or joins an organization, so it is always shown; a shared account's
+ * section lists its people, so only the roles that may manage it see it.
  *
  * New destinations are added when their surface exists; the shell never links a
  * page that would 404.
@@ -35,7 +36,11 @@ export function navigationFor({
 }): Navigation {
   const settings: NavigationItem[] = [{ href: routes.dashboardSettings, label: "General" }];
 
-  if (role !== null && can(actor, "member.read", { accountId, role })) {
+  if (role === null) {
+    // A personal account has no member list; the section is its organizations and
+    // the form that starts one.
+    settings.push({ href: routes.dashboardOrganization, label: "Organization" });
+  } else if (can(actor, "member.read", { accountId, role })) {
     settings.push({ href: routes.dashboardOrganization, label: "Members" });
   }
 

@@ -31,7 +31,7 @@ describe("navigationFor", () => {
     expect(settingsFor("member")).toEqual(["General"]);
   });
 
-  it("hides the Members section on a personal account, which has none", () => {
-    expect(settingsFor(null)).toEqual(["General"]);
+  it("names the Organization section on a personal account, which has no member list", () => {
+    expect(settingsFor(null)).toEqual(["General", "Organization"]);
   });
 });

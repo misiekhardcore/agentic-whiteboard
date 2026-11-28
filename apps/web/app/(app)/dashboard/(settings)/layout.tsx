@@ -9,8 +9,8 @@ import { NavLink } from "@/src/ui/navigation/NavLink";
 /**
  * The sections inside settings. The shell's header still owns Workspaces and
  * Settings; this is the settings navigation, and it reads the same `can` rule
- * the Members capability enforces so a hidden link and a refused route cannot
- * disagree.
+ * the Organization capability enforces so a hidden link and a refused route
+ * cannot disagree.
  */
 export default async function SettingsLayout({ children }: { children: ReactNode }) {
   const session = await requireActor();
