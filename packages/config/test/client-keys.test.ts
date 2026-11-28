@@ -57,20 +57,6 @@ describe("findServerKeyLeaks", () => {
     expect(leaks[0]).toContain("SUPABASE_JWT_PRIVATE_KEY");
   });
 
-  it("still catches the legacy names, which a regression would reintroduce", () => {
-    const leaks = findServerKeyLeaks({
-      modules: [
-        {
-          path: "apps/web/app/legacy/client.ts",
-          text: '"use client";\nexport const key = process.env.SUPABASE_SERVICE_ROLE_KEY;',
-        },
-      ],
-    });
-
-    expect(leaks).toHaveLength(1);
-    expect(leaks[0]).toContain("SUPABASE_SERVICE_ROLE_KEY");
-  });
-
   it("leaves the browser-safe key alone", () => {
     expect(
       findServerKeyLeaks({

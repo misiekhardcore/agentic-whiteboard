@@ -95,18 +95,6 @@ const SECRET_KEY_BASE_BYTES = 48;
 const INTERNAL_SECRET_BYTES = 32;
 
 /**
- * The app values `pnpm db:up` used to write, which nothing reads any more.
- * Dropping them keeps a regenerated `.env` from carrying a key that looks
- * current and is not.
- */
-export const LEGACY_APP_VARIABLES = [
-  "JWT_SECRET",
-  "SUPABASE_SERVICE_ROLE_KEY",
-  "SERVICE_ROLE_KEY",
-  "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-] as const;
-
-/**
  * A value for a `.env` line. `parseEnv` reads single quotes literally and does
  * not unescape `\"` inside double quotes, so a JSON value - the app's signing key
  * - has to be single-quoted or it comes back as invalid JSON.
@@ -155,17 +143,6 @@ export function mergeEnvironmentText(text: string, entries: EnvironmentEntry[]):
   }
 
   return `${written.join("\n")}\n`;
-}
-
-/** Removes the lines for the named keys, and leaves every other line as it was. */
-export function dropEnvironmentKeys(text: string, names: readonly string[]): string {
-  const drop = new Set(names);
-  const lines = text.split("\n").filter((line) => {
-    const name = keyOf(line);
-    return name === undefined || !drop.has(name);
-  });
-
-  return lines.join("\n");
 }
 
 /**

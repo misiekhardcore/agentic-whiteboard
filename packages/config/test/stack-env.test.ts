@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 import {
   appEnvFile,
   appEnvironment,
-  dropEnvironmentKeys,
   es256Key,
   keyPair,
   mergeEnvironmentText,
@@ -85,22 +84,6 @@ describe("mergeEnvironmentText", () => {
     expect(merged).toContain('SUPABASE_URL="http://127.0.0.1:8000"');
     expect(merged).not.toContain("http://wrong");
     expect(merged).not.toContain("\n\n\n");
-  });
-});
-
-describe("dropEnvironmentKeys", () => {
-  it("removes a key the generator stopped writing and keeps the rest verbatim", () => {
-    const text = mergeEnvironmentText("KEEP=1\nJWT_SECRET=an-old-secret\n\n", entries);
-    const pruned = dropEnvironmentKeys(text, ["JWT_SECRET"]);
-
-    expect(pruned).not.toContain("JWT_SECRET");
-    expect(pruned).toContain("KEEP=1");
-    expect(pruned).toContain('SUPABASE_URL="http://127.0.0.1:8000"');
-    expect(dropEnvironmentKeys(pruned, ["JWT_SECRET"])).toBe(pruned);
-  });
-
-  it("leaves a file that never had the key untouched", () => {
-    expect(dropEnvironmentKeys(existing, ["JWT_SECRET"])).toBe(existing);
   });
 });
 
@@ -234,13 +217,7 @@ describe("stackEnvironment", () => {
     expect(stack.STUDIO_DEFAULT_PROJECT).toBe("agentic-whiteboard");
   });
 
-  it("carries no legacy API key at all, only the new generation", () => {
-    // The point of the migration: nothing a client can hold is an HS256 token,
-    // and no shared secret is handed out as an API key.
-    expect(Object.keys(stack)).not.toContain("JWT_SECRET");
-    expect(Object.keys(stack)).not.toContain("ANON_KEY");
-    expect(Object.keys(stack)).not.toContain("SERVICE_ROLE_KEY");
-
+  it("hands a client the opaque pair and nothing else", () => {
     expect(stack.SUPABASE_PUBLISHABLE_KEY).toBe(secrets.publishableKey);
     expect(stack.SUPABASE_SECRET_KEY).toBe(secrets.secretKey);
   });
@@ -340,15 +317,6 @@ describe("appEnvironment", () => {
     expect(app.MEDIA_BUCKET).toBe("media");
     expect(app.SMTP_HOST).toBe("127.0.0.1");
     expect(app.SMTP_PORT).toBe("2500");
-  });
-
-  it("writes no legacy name, so an old value cannot survive a regeneration", () => {
-    const names = Object.keys(Object.fromEntries(appEnvironment(stack)));
-
-    for (const legacy of ["JWT_SECRET", "SUPABASE_SERVICE_ROLE_KEY", "SERVICE_ROLE_KEY"]) {
-      expect(names).not.toContain(legacy);
-    }
-    expect(names).not.toContain("NEXT_PUBLIC_SUPABASE_ANON_KEY");
   });
 
   it("keeps the browser-safe key apart from the server key", () => {

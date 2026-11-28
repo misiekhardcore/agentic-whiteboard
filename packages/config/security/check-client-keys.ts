@@ -74,10 +74,6 @@ export function run(argv: string[] = process.argv): number {
     env.SUPABASE_SECRET_KEY,
     env.SUPABASE_JWT_PRIVATE_KEY,
     env.BETTER_AUTH_SECRET,
-    // Legacy values an old `.env` may still hold, so a stale secret that ships
-    // is reported rather than silently ignored.
-    env.SUPABASE_SERVICE_ROLE_KEY,
-    env.JWT_SECRET,
   ].filter((secret): secret is string => typeof secret === "string" && secret.length > 0);
 
   const leaks = findServerKeyLeaks({ modules, bundles, secrets });

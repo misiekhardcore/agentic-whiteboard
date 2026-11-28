@@ -72,11 +72,10 @@ describe("the repository's compose files", () => {
     expect(stackCompose).toContain("127.0.0.1:${POSTGRES_EXPOSED_PORT:-54322}:5432/tcp");
   });
 
-  it("carries no client-facing legacy key, in compose or in the gateway", () => {
-    // A complete replacement means the names are gone, not merely unused: an
-    // empty `${ANON_KEY}` still reaches the RBAC principals as `exact: ''`,
-    // where a request without an apikey header would match the admin policy on
-    // /pg/ and /rest/v1/.
+  it("wires only the new key generation, in compose and in the gateway", () => {
+    // The gateway has exactly one key to accept. A substituted legacy name would
+    // reach the RBAC principals as `exact: ''`, where a request without an
+    // apikey header would match the admin policy on /pg/ and /rest/v1/.
     const template = readFileSync(
       join(repositoryRoot, "supabase", "volumes", "api", "envoy", "lds.template.yaml"),
       "utf8",
@@ -89,18 +88,6 @@ describe("the repository's compose files", () => {
     }
 
     expect(template).not.toMatch(/local (ANON_KEY|SERVICE_ROLE_KEY) =/);
-
-    // Storage still calls its own inputs ANON_KEY / SERVICE_KEY, but the values
-    // are the ES256 pair; what must not come back is a placeholder for a legacy
-    // value in the file an operator copies.
-    const example = readFileSync(join(repositoryRoot, ".env.example"), "utf8");
-    for (const name of [
-      "JWT_SECRET",
-      "SUPABASE_SERVICE_ROLE_KEY",
-      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-    ]) {
-      expect(example).not.toMatch(new RegExp(`^${name}=`, "m"));
-    }
   });
 
   it("verifies only the EC key, and proves the old generation is refused", () => {

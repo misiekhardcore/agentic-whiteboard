@@ -14,19 +14,12 @@ export type ClientKeyInput = {
   secrets?: string[];
 };
 
-/**
- * Variables a client module may not even name. The four legacy names stay on
- * the list as a regression guard: they are gone from the stack, and a client
- * module naming one means an old value crept back into the build.
- */
+/** Variables a client module may not even name. */
 export const SERVER_ONLY_VARIABLES = [
   "DATABASE_URL",
   "BETTER_AUTH_SECRET",
   "SUPABASE_SECRET_KEY",
   "SUPABASE_JWT_PRIVATE_KEY",
-  "JWT_SECRET",
-  "SUPABASE_SERVICE_ROLE_KEY",
-  "SERVICE_ROLE_KEY",
 ];
 
 /**

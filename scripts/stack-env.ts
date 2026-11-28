@@ -6,13 +6,11 @@ import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 
 import {
-  LEGACY_APP_VARIABLES,
   STACK_DATABASE,
   STACK_GATEWAY_PORT,
   STACK_POSTGRES_PORT,
   appEnvFile,
   appEnvironment,
-  dropEnvironmentKeys,
   mergeEnvironmentText,
   stackEnvironment,
   stackSecrets,
@@ -108,11 +106,7 @@ export async function writeAppEnvironment(): Promise<void> {
   // whatever that file says (usually blanks copied from `.env.example`).
   const target = join(repositoryRoot, appEnvFile(readdirSync(repositoryRoot)));
   const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
-  // A key this generator stopped writing must not survive as a value that looks
-  // current: nothing reads the legacy names any more, and a leftover secret is
-  // one more credential to explain.
-  const kept = dropEnvironmentKeys(existing, LEGACY_APP_VARIABLES);
-  const existingValues = parseEnv(kept);
+  const existingValues = parseEnv(existing);
   const entries = appEnvironment(stack);
 
   // A session secret is the app's, not the stack's, so an existing value always
@@ -121,7 +115,7 @@ export async function writeAppEnvironment(): Promise<void> {
     entries.push(["BETTER_AUTH_SECRET", randomBytes(32).toString("base64")]);
   }
 
-  const merged = mergeEnvironmentText(kept, entries);
+  const merged = mergeEnvironmentText(existing, entries);
   if (merged !== existing) writeFileSync(target, merged);
 
   console.log(`[stack] wrote the app values into ${target}`);

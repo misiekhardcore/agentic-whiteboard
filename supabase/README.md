@@ -169,8 +169,8 @@ matching pre-signed ES256 JWT (`ANON_KEY_ASYMMETRIC` /
 `SERVICE_ROLE_KEY_ASYMMETRIC`), which is what PostgREST, Storage and Realtime
 verify against `JWT_JWKS`. It accepts that pre-signed pair directly too, because
 Studio's in-dashboard clients send it; no browser is ever given one. There is no `oct` entry and no shared secret, so an
-HS256 token has nothing to verify against: the old generation is unverifiable,
-not merely unused. `pnpm stack:check` proves that by sending one.
+HS256 token has nothing to verify against. `pnpm stack:check` proves that by
+sending one.
 
 `/rest/v1/` (the OpenAPI root) requires an admin key: `SUPABASE_SECRET_KEY` only;
 the publishable key gets `403` there, which is expected.
