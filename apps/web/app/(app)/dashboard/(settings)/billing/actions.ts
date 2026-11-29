@@ -9,9 +9,8 @@ import { routes, signInPath } from "@/src/routes";
 import { openPortal, startCheckout } from "@/src/server/billing/mutations";
 import { requireActor } from "@/src/server/identity/actor";
 
+/** The state a form starts in; the client owns the value, because a `"use server"` file may export only async functions. */
 export type BillingFormState = { error: string | null };
-
-export const EMPTY_BILLING_FORM_STATE: BillingFormState = { error: null };
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
