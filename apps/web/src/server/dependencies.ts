@@ -1,6 +1,7 @@
 import { createWorkspaceStore } from "@v2/db";
 import type { WorkspaceStore } from "@v2/db";
 
+import { billingGateway } from "./billing/gateway";
 import { databaseHandle } from "./database";
 import { createDocRoomOwner } from "./doc-room-owner";
 import { resolveDocService } from "./doc-service";
@@ -52,6 +53,7 @@ export function getDependencies(): AppDependencies {
     workspaces,
     rooms: createDocRoomOwner(resolveDocService()),
     organizations: organizationGateway(),
+    billing: billingGateway(),
   };
   cached = dependencies;
   return dependencies;

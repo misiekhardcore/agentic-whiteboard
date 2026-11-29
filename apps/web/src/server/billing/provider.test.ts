@@ -1,0 +1,226 @@
+import { createHmac } from "node:crypto";
+
+import { describe, expect, it, vi } from "vitest";
+
+import { BillingProviderError, createStripeProvider } from "./provider";
+import type { StripeClient } from "./provider";
+
+const WEBHOOK_SECRET = "whsec_test";
+const PRICE_IDS = {
+  pro: "price_pro",
+  team: "price_team",
+  enterprise: "price_enterprise",
+};
+
+function signed(payload: string): string {
+  const timestamp = Math.floor(Date.now() / 1_000);
+  const signature = createHmac("sha256", WEBHOOK_SECRET)
+    .update(`${timestamp}.${payload}`)
+    .digest("hex");
+  return `t=${timestamp},v1=${signature}`;
+}
+
+function provider(client?: StripeClient) {
+  return createStripeProvider({
+    secretKey: "sk_test_dummy",
+    webhookSecret: WEBHOOK_SECRET,
+    priceIds: PRICE_IDS,
+    appOrigin: "https://app.example",
+    ...(client === undefined ? {} : { client }),
+  });
+}
+
+function subscriptionPayload(priceId = "price_team"): string {
+  return JSON.stringify({
+    id: "evt_1",
+    object: "event",
+    type: "customer.subscription.updated",
+    data: {
+      object: {
+        id: "sub_1",
+        object: "subscription",
+        customer: "cus_1",
+        status: "active",
+        cancel_at_period_end: false,
+        metadata: { ownerType: "organization", ownerId: "org-1" },
+        items: {
+          object: "list",
+          data: [
+            {
+              id: "si_1",
+              quantity: 3,
+              price: { id: priceId },
+              current_period_start: 1_764_547_200,
+              current_period_end: 1_767_139_200,
+            },
+          ],
+        },
+      },
+    },
+  });
+}
+
+describe("the Stripe provider", () => {
+  it("verifies the signature and normalizes a subscription into a plan, seats and a period", () => {
+    const payload = subscriptionPayload();
+
+    const event = provider().parseWebhook({ payload, signature: signed(payload) });
+
+    expect(event).toEqual({
+      id: "evt_1",
+      type: "subscription.changed",
+      providerType: "customer.subscription.updated",
+      owner: { ownerType: "organization", ownerId: "org-1" },
+      providerSubscriptionId: "sub_1",
+      providerCustomerId: "cus_1",
+      planId: "team",
+      status: "active",
+      seats: 3,
+      currentPeriodStart: new Date(1_764_547_200_000).toISOString(),
+      currentPeriodEnd: new Date(1_767_139_200_000).toISOString(),
+      cancelAtPeriodEnd: false,
+    });
+  });
+
+  it("rejects a payload whose signature does not match", () => {
+    const payload = subscriptionPayload();
+
+    expect(() => provider().parseWebhook({ payload, signature: "t=1,v1=deadbeef" })).toThrow(
+      BillingProviderError,
+    );
+
+    try {
+      provider().parseWebhook({ payload, signature: "t=1,v1=deadbeef" });
+    } catch (error) {
+      expect(error).toMatchObject({ code: "invalid-signature" });
+    }
+  });
+
+  it("ignores a subscription whose price is not in the catalog", () => {
+    const payload = subscriptionPayload("price_unknown");
+
+    const event = provider().parseWebhook({ payload, signature: signed(payload) });
+
+    expect(event).toMatchObject({ type: "ignored", providerType: "customer.subscription.updated" });
+  });
+
+  it("normalizes a paid invoice with its owner and hosted copy", () => {
+    const payload = JSON.stringify({
+      id: "evt_invoice",
+      object: "event",
+      type: "invoice.payment_succeeded",
+      data: {
+        object: {
+          id: "in_1",
+          object: "invoice",
+          customer: "cus_1",
+          currency: "usd",
+          status: "paid",
+          amount_paid: 15_000,
+          amount_due: 15_000,
+          period_start: 1_764_547_200,
+          period_end: 1_767_139_200,
+          hosted_invoice_url: "https://invoice.example/in_1",
+          parent: {
+            subscription_details: {
+              subscription: "sub_1",
+              metadata: { ownerType: "organization", ownerId: "org-1" },
+            },
+          },
+        },
+      },
+    });
+
+    const event = provider().parseWebhook({ payload, signature: signed(payload) });
+
+    expect(event).toMatchObject({
+      type: "invoice.paid",
+      owner: { ownerType: "organization", ownerId: "org-1" },
+      providerSubscriptionId: "sub_1",
+      providerCustomerId: "cus_1",
+      invoice: {
+        id: "in_1",
+        amountCents: 15_000,
+        currency: "usd",
+        status: "paid",
+        hostedUrl: "https://invoice.example/in_1",
+      },
+    });
+  });
+
+  it("opens checkout with the selected price and the seat count", async () => {
+    const create = vi.fn(() => Promise.resolve({ url: "https://checkout.example/cs_1" }));
+    const client = {
+      checkout: { sessions: { create } },
+      billingPortal: { sessions: { create: vi.fn() } },
+      webhooks: { constructEvent: vi.fn() },
+    } as unknown as StripeClient;
+
+    const result = await provider(client).checkout({
+      owner: { ownerType: "organization", ownerId: "org-1" },
+      plan: { id: "team", priceMonthlyCents: 5_000 } as never,
+      seats: 3,
+      customerId: "cus_1",
+    });
+
+    expect(result).toEqual({ url: "https://checkout.example/cs_1" });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mode: "subscription",
+        customer: "cus_1",
+        client_reference_id: "organization:org-1",
+        line_items: [{ price: "price_team", quantity: 3 }],
+        metadata: { ownerType: "organization", ownerId: "org-1" },
+        subscription_data: { metadata: { ownerType: "organization", ownerId: "org-1" } },
+      }),
+    );
+  });
+
+  it("refuses checkout for a plan with no configured price id", async () => {
+    const create = vi.fn();
+    const client = {
+      checkout: { sessions: { create } },
+      billingPortal: { sessions: { create: vi.fn() } },
+      webhooks: { constructEvent: vi.fn() },
+    } as unknown as StripeClient;
+    const unconfigured = createStripeProvider({
+      secretKey: "sk_test_dummy",
+      webhookSecret: WEBHOOK_SECRET,
+      priceIds: {},
+      appOrigin: "https://app.example",
+      client,
+    });
+
+    await expect(
+      unconfigured.checkout({
+        owner: { ownerType: "organization", ownerId: "org-1" },
+        plan: { id: "team", priceMonthlyCents: 5_000 } as never,
+        seats: 3,
+        customerId: null,
+      }),
+    ).rejects.toMatchObject({ code: "unconfigured" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("opens the portal for the customer and returns to billing", async () => {
+    const create = vi.fn(() => Promise.resolve({ url: "https://portal.example/bps_1" }));
+    const client = {
+      checkout: { sessions: { create: vi.fn() } },
+      billingPortal: { sessions: { create } },
+      webhooks: { constructEvent: vi.fn() },
+    } as unknown as StripeClient;
+
+    const result = await provider(client).portal({
+      owner: { ownerType: "organization", ownerId: "org-1" },
+      customerId: "cus_1",
+    });
+
+    expect(result).toEqual({ url: "https://portal.example/bps_1" });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customer: "cus_1",
+        return_url: "https://app.example/dashboard/billing",
+      }),
+    );
+  });
+});

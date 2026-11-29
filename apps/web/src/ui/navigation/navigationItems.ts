@@ -34,7 +34,13 @@ export function navigationFor({
   role: Role | null;
   accountId: string;
 }): Navigation {
-  const settings: NavigationItem[] = [{ href: routes.dashboardSettings, label: "General" }];
+  const settings: NavigationItem[] = [
+    { href: routes.dashboardSettings, label: "General" },
+    // Every account has a plan, so every role can see what it pays for; only
+    // an owner or admin is offered the controls, and the capability refuses a
+    // direct call.",
+    { href: routes.dashboardBilling, label: "Billing" },
+  ];
 
   if (role === null) {
     // A personal account has no member list; the section is its organizations and

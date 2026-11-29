@@ -1,3 +1,6 @@
+import { billingCheckout } from "./capabilities/billing-checkout";
+import { billingPortal } from "./capabilities/billing-portal";
+import { billingRead } from "./capabilities/billing-read";
 import { createWorkspace } from "./capabilities/create-workspace";
 import { docAppend } from "./capabilities/doc-append";
 import { docConnection } from "./capabilities/doc-connection";
@@ -17,6 +20,9 @@ import { readWorkspace } from "./capabilities/read-workspace";
  * exists; `callers` decides what the agent may reach.
  */
 export const capabilities = [
+  billingRead,
+  billingCheckout,
+  billingPortal,
   listWorkspaces,
   readWorkspace,
   createWorkspace,

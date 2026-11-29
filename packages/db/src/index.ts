@@ -1,3 +1,15 @@
+export { createBillingStore } from "./billing-store";
+export type {
+  BillingInvoiceRecord,
+  BillingOwnerRecord,
+  BillingOwnerRef,
+  BillingOwnerType,
+  BillingRecordsRow,
+  BillingStore,
+  BillingSubscriptionRecord,
+  EntitlementRecord,
+  NewEntitlement,
+} from "./billing-store";
 export { createDatabase } from "./database";
 export { createIdentityStore } from "./identity-store";
 export type { IdentityStore, InvitationDetails } from "./identity-store";

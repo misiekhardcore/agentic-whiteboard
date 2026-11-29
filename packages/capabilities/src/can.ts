@@ -26,6 +26,20 @@ export const ACCOUNT_ACTIONS = [
 export type AccountAction = (typeof ACCOUNT_ACTIONS)[number];
 
 /**
+ * Billing is its own fact: a member reads it, and only an owner or admin
+ * changes the plan. A personal account is managed by the person it is.
+ */
+export const BILLING_ACTIONS = ["billing.read", "billing.manage"] as const;
+
+export type BillingAction = (typeof BILLING_ACTIONS)[number];
+
+export type BillingResource = {
+  ownerType: "person" | "organization";
+  ownerId: string;
+  role: Role | null;
+};
+
+/**
  * The row a capability authorizes: the acting person's membership, read fresh
  * for this call, plus the member being acted on when the operation names one.
  * A role here is never the session's copy, so a change takes effect on the next
@@ -41,6 +55,7 @@ export type AccountResource = {
 
 type Policy = (actor: Actor, resource: WorkspaceResource) => boolean;
 type AccountPolicy = (actor: Actor, resource: AccountResource) => boolean;
+type BillingPolicy = (actor: Actor, resource: BillingResource) => boolean;
 
 /**
  * One table for both actors. A person's click and an agent's proposal differ in
@@ -103,14 +118,41 @@ const ACCOUNT_POLICY: Record<AccountAction, Record<Caller, AccountPolicy>> = {
   },
 };
 
+/**
+ * A personal account is its person's own, so the person answers for it. A
+ * shared account is the role's: every member reads billing, an owner or admin
+ * changes it, and the agent never does either.
+ */
+const BILLING_POLICY: Record<BillingAction, Record<Caller, BillingPolicy>> = {
+  "billing.read": {
+    human: (actor, resource) =>
+      resource.ownerType === "person"
+        ? actor.type === "user" && actor.userId === resource.ownerId
+        : resource.role !== null,
+    agent: () => false,
+  },
+  "billing.manage": {
+    human: (actor, resource) =>
+      resource.ownerType === "person"
+        ? actor.type === "user" && actor.userId === resource.ownerId
+        : resource.role !== null && manager(resource.role),
+    agent: () => false,
+  },
+};
+
 export function can(actor: Actor, action: WorkspaceAction, resource: WorkspaceResource): boolean;
 export function can(actor: Actor, action: AccountAction, resource: AccountResource): boolean;
+export function can(actor: Actor, action: BillingAction, resource: BillingResource): boolean;
 export function can(
   actor: Actor,
-  action: WorkspaceAction | AccountAction,
-  resource: WorkspaceResource | AccountResource,
+  action: WorkspaceAction | AccountAction | BillingAction,
+  resource: WorkspaceResource | AccountResource | BillingResource,
 ): boolean {
   const caller: Caller = actor.type === "user" ? "human" : "agent";
+
+  if ((BILLING_ACTIONS as readonly string[]).includes(action)) {
+    return BILLING_POLICY[action as BillingAction][caller](actor, resource as BillingResource);
+  }
 
   if ((ACCOUNT_ACTIONS as readonly string[]).includes(action)) {
     return ACCOUNT_POLICY[action as AccountAction][caller](actor, resource as AccountResource);

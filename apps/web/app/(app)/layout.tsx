@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { PaymentBanner } from "./_components/payment-banner";
+
 import { routes, signInPath } from "@/src/routes";
+import { loadBillingView } from "@/src/server/billing/view";
 import { requireActor } from "@/src/server/identity/actor";
 import { AppShell } from "@/src/ui/AppShell";
 
@@ -26,5 +29,17 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.home));
 
-  return <AppShell session={session}>{children}</AppShell>;
+  // A failed payment follows the account, not one page, so the shell reads it
+  // once and states it above whatever the page shows.
+  const billing = await loadBillingView(session);
+  const failure = billing?.paymentFailure ?? null;
+
+  return (
+    <AppShell
+      session={session}
+      banner={failure === null ? undefined : <PaymentBanner failure={failure} />}
+    >
+      {children}
+    </AppShell>
+  );
 }

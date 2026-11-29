@@ -1,0 +1,133 @@
+import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
+import { Badge } from "@konopskidev/ui/components/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@konopskidev/ui/components/card";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { ManageForm } from "./_components/plan-actions";
+import { PlanCard } from "./_components/plan-card";
+
+import { routes } from "@/src/routes";
+import { loadBillingView } from "@/src/server/billing/view";
+import { requireActor } from "@/src/server/identity/actor";
+import {
+  formatCredits,
+  formatCreditsPerMonth,
+  formatDay,
+  formatPrice,
+} from "@/src/ui/billing/formatPlan";
+
+export const metadata: Metadata = { title: "Billing" };
+export const dynamic = "force-dynamic";
+
+export default async function BillingPage() {
+  const session = await requireActor();
+  // The app layout already refused a signed-out visit; this narrows the type.
+  if (session === null) return null;
+
+  const view = await loadBillingView(session);
+  if (view === null) notFound();
+
+  const liveSubscription = view.subscription !== null && view.subscription.status !== "canceled";
+  const planEnds = view.subscription?.cancelAtPeriodEnd
+    ? `Your plan stays active until ${formatDay(view.subscription.currentPeriodEnd)}.`
+    : null;
+
+  return (
+    <>
+      <header className="flex flex-col gap-1">
+        <h1 className="font-display text-h2 font-semibold">Billing</h1>
+        <p className="text-sm text-muted-foreground">
+          What {view.account.name} pays for, and what every plan includes.
+        </p>
+      </header>
+
+      {view.canManage ? null : (
+        <Alert>
+          <AlertDescription>
+            Only owners and admins can change the plan. You can still see what this account pays
+            for.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <CardTitle>{view.plan.name} plan</CardTitle>
+              <CardDescription>{formatPrice(view.plan)}</CardDescription>
+            </div>
+            {view.subscription === null ? null : (
+              <Badge
+                variant={view.subscription.status === "past_due" ? "destructive" : "secondary"}
+              >
+                {view.subscription.status}
+              </Badge>
+            )}
+          </div>
+        </CardHeader>
+
+        <CardContent className="flex flex-col gap-4">
+          <dl className="grid gap-3 text-sm sm:grid-cols-3">
+            <div>
+              <dt className="text-muted-foreground">Seats</dt>
+              <dd className="font-medium">{view.seats}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Period ends</dt>
+              <dd className="font-medium">{view.periodEnd ? formatDay(view.periodEnd) : "—"}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Credits</dt>
+              <dd className="font-medium">
+                {formatCredits(view.credits.used)} of {formatCredits(view.credits.included)} used
+              </dd>
+            </div>
+          </dl>
+
+          <p className="text-sm text-muted-foreground">
+            {formatCreditsPerMonth(view.plan.creditsPerMonth)}
+          </p>
+
+          {planEnds === null ? null : <p className="text-sm">{planEnds}</p>}
+
+          <Link
+            href={routes.dashboardBillingInvoices}
+            className="text-sm font-medium underline underline-offset-4"
+          >
+            View invoices
+          </Link>
+        </CardContent>
+
+        {view.canManage && liveSubscription ? (
+          <CardFooter>
+            <ManageForm label="Manage card and cancellation" />
+          </CardFooter>
+        ) : null}
+      </Card>
+
+      <section aria-label="Available plans" className="flex flex-col gap-3">
+        <h2 className="font-display text-h3 font-semibold">Plans</h2>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {view.plans.map((card) => (
+            <PlanCard
+              key={card.plan.id}
+              card={card}
+              canManage={view.canManage}
+              liveSubscription={liveSubscription}
+            />
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}

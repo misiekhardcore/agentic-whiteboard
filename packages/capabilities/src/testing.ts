@@ -1,3 +1,4 @@
+import type { BillingGateway } from "./billing/types";
 import type { OrganizationGateway, WorkspaceReader } from "./context";
 
 /**
@@ -14,6 +15,18 @@ export const unusedOrganizations: OrganizationGateway = {
   invite: () => Promise.reject(new Error("organization.invite was not expected")),
   remove: () => Promise.reject(new Error("organization.remove was not expected")),
   changeRole: () => Promise.reject(new Error("organization.changeRole was not expected")),
+};
+
+/**
+ * A billing port that finds nothing and opens nothing. A test of a capability
+ * that never touches billing spreads this into its context.
+ */
+export const unusedBilling: BillingGateway = {
+  account: () => Promise.resolve(null),
+  records: () =>
+    Promise.resolve({ entitlement: null, subscription: null, paymentFailure: null, invoices: [] }),
+  checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
+  portal: () => Promise.reject(new Error("billing.portal was not expected")),
 };
 
 /**

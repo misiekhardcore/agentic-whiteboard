@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CapabilityContext, WorkspaceReader, WorkspaceSummaryRecord } from "../context";
 import { invoke, listWorkspaces } from "../index";
-import { unusedOrganizations, unusedWorkspaces } from "../testing";
+import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const agent: Actor = {
@@ -33,6 +33,7 @@ function context(actor: Actor, workspaces: Partial<WorkspaceReader> = {}): Capab
     workspaces: { ...unusedWorkspaces, ...workspaces },
     rooms: createInMemoryRoomOwner(),
     organizations: unusedOrganizations,
+    billing: unusedBilling,
   };
 }
 

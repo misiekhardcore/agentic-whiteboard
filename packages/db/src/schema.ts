@@ -3,7 +3,9 @@ import {
   boolean,
   customType,
   index,
+  integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -228,9 +230,87 @@ export const jwks = pgTable("jwks", {
   crv: text("crv"),
 });
 
+/**
+ * What one billing owner may use right now. The key is `(owner_type, owner_id)`,
+ * so a person's own plan and every organization's plan are independent rows;
+ * `owner_type` is `person` or `organization`. Only the webhook path writes it,
+ * and a trigger grants the free plan when a person or an organization is
+ * created.
+ */
+export const entitlement = pgTable(
+  "entitlement",
+  {
+    ownerType: text("owner_type").notNull(),
+    ownerId: text("owner_id").notNull(),
+    planId: text("plan_id").notNull(),
+    seats: integer("seats").notNull().default(1),
+    /** Credits consumed in the stored period; a new period starts again at zero. */
+    creditsUsed: integer("credits_used").notNull().default(0),
+    periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+    periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.ownerType, table.ownerId] })],
+);
+
+/**
+ * Our mirror of the provider's subscription, one row per billing owner. The
+ * provider's event id is the only writer; a checkout return proves nothing.
+ */
+export const billingSubscription = pgTable(
+  "billing_subscription",
+  {
+    ownerType: text("owner_type").notNull(),
+    ownerId: text("owner_id").notNull(),
+    provider: text("provider").notNull().default("stripe"),
+    providerCustomerId: text("provider_customer_id").notNull(),
+    providerSubscriptionId: text("provider_subscription_id").notNull().unique(),
+    planId: text("plan_id").notNull(),
+    status: text("status").notNull(),
+    seats: integer("seats").notNull().default(1),
+    currentPeriodStart: timestamp("current_period_start", { withTimezone: true }).notNull(),
+    currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }).notNull(),
+    cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
+    paymentFailedAmountCents: integer("payment_failed_amount_cents"),
+    paymentFailedCurrency: text("payment_failed_currency"),
+    paymentFailedAt: timestamp("payment_failed_at", { withTimezone: true }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.ownerType, table.ownerId] })],
+);
+
+/** One provider delivery already applied, keyed by the provider's event id. */
+export const billingEvent = pgTable("billing_event", {
+  eventId: text("event_id").primaryKey(),
+  type: text("type").notNull(),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** One billed period, with the provider's hosted copy of the invoice. */
+export const billingInvoice = pgTable(
+  "billing_invoice",
+  {
+    id: text("id").primaryKey(),
+    ownerType: text("owner_type").notNull(),
+    ownerId: text("owner_id").notNull(),
+    periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+    periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    currency: text("currency").notNull(),
+    status: text("status").notNull(),
+    hostedUrl: text("hosted_url").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("billing_invoice_owner_idx").on(table.ownerType, table.ownerId)],
+);
+
 export type WorkspaceRow = typeof workspace.$inferSelect;
 export type WorkspaceActivityRow = typeof workspaceActivity.$inferSelect;
 export type NewWorkspaceRow = typeof workspace.$inferInsert;
 export type MemberRow = typeof member.$inferSelect;
 export type InvitationRow = typeof invitation.$inferSelect;
 export type JwksRow = typeof jwks.$inferSelect;
+export type EntitlementRow = typeof entitlement.$inferSelect;
+export type BillingSubscriptionRow = typeof billingSubscription.$inferSelect;
+export type BillingInvoiceRow = typeof billingInvoice.$inferSelect;

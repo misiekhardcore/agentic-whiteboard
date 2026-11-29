@@ -11,7 +11,7 @@ import {
   organizationCreate,
   organizationRead,
 } from "../index";
-import { unusedWorkspaces } from "../testing";
+import { unusedBilling, unusedWorkspaces } from "../testing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -57,6 +57,7 @@ function context(actor: Actor, organizations: OrganizationGateway): CapabilityCo
     workspaces: unusedWorkspaces,
     rooms: createInMemoryRoomOwner(),
     organizations,
+    billing: unusedBilling,
   };
 }
 

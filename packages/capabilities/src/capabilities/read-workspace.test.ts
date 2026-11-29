@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { invoke, readWorkspace } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { unusedOrganizations, unusedWorkspaces } from "../testing";
+import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -36,6 +36,7 @@ const context = (actor: Actor, rooms?: RoomOwnerPort): CapabilityContext => ({
       ],
     }),
   organizations: unusedOrganizations,
+  billing: unusedBilling,
 });
 
 describe("workspace.read", () => {
