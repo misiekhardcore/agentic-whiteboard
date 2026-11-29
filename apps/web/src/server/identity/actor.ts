@@ -1,3 +1,4 @@
+import { isRole } from "@v2/contracts";
 import { headers } from "next/headers";
 import { cache } from "react";
 
@@ -23,6 +24,16 @@ export const requireActor = cache(async (): Promise<SessionActor | null> => {
 
   return resolveSessionActor(requestHeaders, {
     getSession: headerSession,
-    isMember: (organizationId, userId) => store.isMember(organizationId, userId),
+    membership: async (organizationId, userId) => {
+      const membership = await store.membership(organizationId, userId);
+      if (membership === null) return null;
+
+      // The schema stores a role as text; an unknown value is read as the
+      // least privileged role rather than trusted.
+      return {
+        role: isRole(membership.role) ? membership.role : "member",
+        organizationName: membership.organizationName,
+      };
+    },
   });
 });

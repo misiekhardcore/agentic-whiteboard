@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { can } from "../can";
 import type { OrganizationView } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
@@ -60,10 +61,22 @@ export const organizationRead = defineCapability<
   authorize: async (context) => {
     if (context.actor.type !== "user") return null;
 
-    return context.organizations.view({
+    const view = await context.organizations.view({
       userId: context.actor.userId,
       accountId: context.actor.accountId,
     });
+
+    if (view === null) return null;
+
+    // The personal account is managed by the person it is; a shared account's
+    // members section is a management surface, so the same rule the navigation
+    // reads decides whether the route exists for this actor at all.
+    if (view.account.personal) return view;
+
+    return view.role !== null &&
+      can(context.actor, "member.read", { accountId: view.account.id, role: view.role })
+      ? view
+      : null;
   },
   run: (_context, _input, view) => success({ view }),
 });

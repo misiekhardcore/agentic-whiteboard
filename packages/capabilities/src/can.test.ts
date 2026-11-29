@@ -161,6 +161,13 @@ describe("can: account management", () => {
     expect(can(admin, "organization.rename", memberRole)).toBe(false);
   });
 
+  it("lets only owners and admins open the members section", () => {
+    expect(can(owner, "member.read", { ...memberRole, role: "owner" })).toBe(true);
+    expect(can(admin, "member.read", { ...memberRole, role: "admin" })).toBe(true);
+    expect(can(admin, "member.read", memberRole)).toBe(false);
+    expect(can(agent("org-1"), "member.read", { ...memberRole, role: "owner" })).toBe(false);
+  });
+
   it("gives the agent no account-management power", () => {
     expect(can(agent("org-1"), "member.invite", { ...memberRole, role: "owner" })).toBe(false);
     expect(

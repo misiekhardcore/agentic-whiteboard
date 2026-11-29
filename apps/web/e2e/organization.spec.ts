@@ -10,7 +10,7 @@ test("a person creates one organization, invites someone, changes their role and
 }) => {
   const owner = await signUp(page, "Ada Owner");
 
-  await page.goto("/settings/organization");
+  await page.goto("/dashboard/organization");
   // Card titles are styled text, not headings: match the card's own title.
   await expect(page.getByText("New organization", { exact: true })).toBeVisible();
 
@@ -21,7 +21,8 @@ test("a person creates one organization, invites someone, changes their role and
   // the person to a second page.
   await expect(page.getByRole("heading", { name: "Orbit Studio" })).toBeVisible();
   await expect(page.getByText("your role is owner")).toBeVisible();
-  await expect(page.getByText(owner.email, { exact: true })).toBeVisible();
+  // The header also states the signed-in person; the member list is the main area.
+  await expect(page.locator("#main").getByText(owner.email, { exact: true })).toBeVisible();
 
   const inviteeEmail = `invitee-${randomUUID()}@example.com`;
   await page.getByLabel("Email").fill(inviteeEmail);
@@ -44,15 +45,15 @@ test("a person creates one organization, invites someone, changes their role and
     await signUpWith(inviteePage, { name: "Grace Member", email: inviteeEmail });
     await inviteePage.goto(`/invite/${invitationId}`);
     await inviteePage.getByRole("button", { name: "Accept invitation" }).click();
-    await inviteePage.waitForURL((url) => url.pathname === "/");
+    await inviteePage.waitForURL((url) => url.pathname === "/workspaces");
 
     // Accepting makes the organization the invited person's active account.
-    await inviteePage.goto("/settings/organization");
+    await inviteePage.goto("/dashboard/organization");
     await expect(inviteePage.getByRole("heading", { name: "Orbit Studio" })).toBeVisible();
     await expect(inviteePage.getByText("your role is admin")).toBeVisible();
 
     await page.reload();
-    await expect(page.getByText(inviteeEmail, { exact: true })).toBeVisible();
+    await expect(page.locator("#main").getByText(inviteeEmail, { exact: true })).toBeVisible();
 
     // The owner narrows the invitation's role after the fact.
     await page.getByLabel("Member role").selectOption("member");
@@ -70,9 +71,9 @@ test("a person creates one organization, invites someone, changes their role and
     await page.getByRole("button", { name: "Remove" }).click();
     // The removed row unmounts with its form state, so the notice cannot
     // outlive it; the observable result is the member disappearing.
-    await expect(page.getByText(inviteeEmail, { exact: true })).toHaveCount(0);
+    await expect(page.locator("#main").getByText(inviteeEmail, { exact: true })).toHaveCount(0);
 
-    await inviteePage.goto("/settings/organization");
+    await inviteePage.goto("/dashboard/organization");
     await expect(inviteePage.getByText("New organization", { exact: true })).toBeVisible();
     await expect(inviteePage.getByText("Orbit Studio")).toHaveCount(0);
   } finally {

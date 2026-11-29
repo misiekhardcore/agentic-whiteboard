@@ -61,7 +61,7 @@ export default defineConfig({
         },
         {
           command: `pnpm --filter @v2/web exec next dev --hostname 0.0.0.0 --port ${webPort}`,
-          url: `${baseURL}/w/ws_demo`,
+          url: `${baseURL}/sign-in`,
           env: serviceEnv,
           reuseExistingServer: false,
           timeout: 180_000,

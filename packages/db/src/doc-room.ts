@@ -48,6 +48,22 @@ export type DocRoomStores = {
 };
 
 /**
+ * Provisions the empty room a new document opens into. Both the room owner and
+ * workspace creation call this: creation is the moment the document exists, but
+ * it has no state until the room's first snapshot.
+ */
+export async function ensureDocRoom(
+  database: Pick<DocRoomDatabase, "execute">,
+  roomId: string,
+): Promise<void> {
+  await database.execute(sql`
+    insert into "doc_room" ("room_id")
+    values (${roomId})
+    on conflict ("room_id") do nothing
+  `);
+}
+
+/**
  * The durable document copy. Only the room owner writes it: a snapshot is
  * encoded Yjs state, never a document body a query updates. The base64
  * round-trip keeps the value text across both drivers, so a test database and
@@ -74,11 +90,7 @@ function createSnapshotStore(database: DocRoomDatabase): DocSnapshotStore {
     },
 
     async ensure(roomId) {
-      await database.execute(sql`
-        insert into "doc_room" ("room_id")
-        values (${roomId})
-        on conflict ("room_id") do nothing
-      `);
+      await ensureDocRoom(database, roomId);
     },
 
     async save(roomId, state) {

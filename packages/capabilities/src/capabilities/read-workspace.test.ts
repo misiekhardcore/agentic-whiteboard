@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { invoke, readWorkspace } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { unusedOrganizations } from "../testing";
+import { unusedOrganizations, unusedWorkspaces } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -21,6 +21,7 @@ const workspace: WorkspaceRecord = {
 const context = (actor: Actor, rooms?: RoomOwnerPort): CapabilityContext => ({
   actor,
   workspaces: {
+    ...unusedWorkspaces,
     findById: (id) => Promise.resolve(id === workspace.id ? workspace : null),
   },
   rooms:
@@ -66,7 +67,7 @@ describe("workspace.read", () => {
     const archived: WorkspaceRecord = { ...workspace, archived: true };
     const contextForArchived: CapabilityContext = {
       ...context(person),
-      workspaces: { findById: () => Promise.resolve(archived) },
+      workspaces: { ...unusedWorkspaces, findById: () => Promise.resolve(archived) },
     };
 
     const result = await invoke(readWorkspace, contextForArchived, { workspaceId: "ws-1" });

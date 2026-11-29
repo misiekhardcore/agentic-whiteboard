@@ -10,15 +10,17 @@ import {
   signUp,
 } from "./support";
 
-test("signing up lands in the new account and survives a reload", async ({ page }) => {
+test("signing up lands in the new account's index and survives a reload", async ({ page }) => {
   const person = await signUp(page);
 
-  await expect(page.getByText(`Hello, ${person.name}`)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Workspaces", exact: true })).toBeVisible();
   await expect(page.getByText(person.email)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No workspaces yet" })).toBeVisible();
 
   await page.reload();
 
   await expect(page.getByText(person.email)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Workspaces", exact: true })).toBeVisible();
 });
 
 test("a wrong password and an unknown address answer the same sentence", async ({ page }) => {
@@ -49,16 +51,16 @@ test("a signed-out workspace visit returns to that exact route after sign-in", a
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.waitForURL((url) => url.pathname === "/sign-in");
 
-  await page.goto("/w/ws_demo?from=e2e");
+  await page.goto("/workspaces/ws_demo?from=e2e");
   await page.waitForURL((url) => url.pathname === "/sign-in");
-  expect(new URL(page.url()).searchParams.get("redirectTo")).toBe("/w/ws_demo?from=e2e");
+  expect(new URL(page.url()).searchParams.get("redirectTo")).toBe("/workspaces/ws_demo?from=e2e");
 
   await page.getByLabel("Email").fill(person.email);
   await page.getByLabel("Password").fill(person.password);
   await page.getByRole("button", { name: "Sign in" }).click();
 
   await page.waitForURL(
-    (url) => url.pathname === "/w/ws_demo" && url.searchParams.get("from") === "e2e",
+    (url) => url.pathname === "/workspaces/ws_demo" && url.searchParams.get("from") === "e2e",
   );
 });
 
@@ -132,7 +134,7 @@ test("a reset link sets a new password and ends the sessions opened before it", 
     await resetPage.getByLabel("Email").fill(person.email);
     await resetPage.getByLabel("Password").fill(newPassword);
     await resetPage.getByRole("button", { name: "Sign in" }).click();
-    await resetPage.waitForURL((url) => url.pathname === "/");
+    await resetPage.waitForURL((url) => url.pathname === "/workspaces");
   } finally {
     await resetContext.close();
   }
@@ -148,12 +150,17 @@ test("a workspace in another account is not found and does not switch the accoun
 
   try {
     await signUp(outsiderPage, "Outsider");
-    await outsiderPage.goto("/w/ws_demo");
+    await outsiderPage.goto("/workspaces/ws_demo");
 
-    await expect(outsiderPage.getByRole("heading", { name: "Not found" })).toBeVisible();
+    await expect(
+      outsiderPage.getByRole("heading", { name: "That workspace could not be found" }),
+    ).toBeVisible();
     await outsiderPage.goto("/");
     // Still the outsider's own personal account; the link did not move them.
-    await expect(outsiderPage.getByText("personal account")).toBeVisible();
+    await expect(
+      outsiderPage.getByRole("heading", { name: "Workspaces", exact: true }),
+    ).toBeVisible();
+    await expect(outsiderPage.getByRole("heading", { name: "No workspaces yet" })).toBeVisible();
     expect(member.email).toContain("@example.com");
   } finally {
     await outsider.close();

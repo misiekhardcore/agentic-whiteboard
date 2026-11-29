@@ -1,4 +1,4 @@
-import type { OrganizationGateway } from "./context";
+import type { OrganizationGateway, WorkspaceReader } from "./context";
 
 /**
  * A gateway that answers nothing. Tests of capabilities that never touch an
@@ -14,4 +14,15 @@ export const unusedOrganizations: OrganizationGateway = {
   invite: () => Promise.reject(new Error("organization.invite was not expected")),
   remove: () => Promise.reject(new Error("organization.remove was not expected")),
   changeRole: () => Promise.reject(new Error("organization.changeRole was not expected")),
+};
+
+/**
+ * A workspace port that finds nothing and writes nothing. A test overlays the
+ * one method its capability uses, so a new method on the port never leaves a
+ * fake describing behaviour the test did not ask for.
+ */
+export const unusedWorkspaces: WorkspaceReader = {
+  findById: () => Promise.resolve(null),
+  listForAccount: () => Promise.resolve([]),
+  create: () => Promise.reject(new Error("workspace.create was not expected")),
 };

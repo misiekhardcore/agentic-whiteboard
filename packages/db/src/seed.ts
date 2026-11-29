@@ -3,8 +3,8 @@ import { fileURLToPath } from "node:url";
 import { loadEnvironment } from "@v2/config/env";
 
 import { createDatabase } from "./database";
-import { DEMO_WORKSPACES } from "./demo";
-import { docRoom, organization, workspace } from "./schema";
+import { DEMO_WORKSPACE_ACTIVITIES, DEMO_WORKSPACES } from "./demo";
+import { docRoom, organization, workspace, workspaceActivity } from "./schema";
 
 // See `migrate.ts`: the seed runs from the same root command and needs the
 // repository's environment files when the shell has not exported the settings.
@@ -26,6 +26,7 @@ try {
     .values({ id: "acct_demo", name: "Demo account", slug: "demo-account" })
     .onConflictDoNothing();
   await database.insert(workspace).values(DEMO_WORKSPACES).onConflictDoNothing();
+  await database.insert(workspaceActivity).values(DEMO_WORKSPACE_ACTIVITIES).onConflictDoNothing();
   await database
     .insert(docRoom)
     .values(DEMO_WORKSPACES.map((demo) => ({ roomId: demo.docRoomId })))

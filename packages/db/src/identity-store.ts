@@ -12,8 +12,11 @@ export type InvitationDetails = InvitationRow & {
 };
 
 export type IdentityStore = {
-  /** Whether this person is a member of this organization right now. */
-  isMember(organizationId: string, userId: string): Promise<boolean>;
+  /** This person's membership right now, with the name the shell states. */
+  membership(
+    organizationId: string,
+    userId: string,
+  ): Promise<{ role: string; organizationName: string } | null>;
   findInvitation(id: string): Promise<InvitationDetails | null>;
   close(): Promise<void>;
 };
@@ -30,14 +33,15 @@ export function createIdentityStore(source: DatabaseSource): IdentityStore {
   const { database, pool } = resolveDatabase(source);
 
   return {
-    async isMember(organizationId, userId) {
+    async membership(organizationId, userId) {
       const rows = await database
-        .select({ id: member.id })
+        .select({ role: member.role, organizationName: organization.name })
         .from(member)
+        .innerJoin(organization, eq(organization.id, member.organizationId))
         .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
         .limit(1);
 
-      return rows.length > 0;
+      return rows.at(0) ?? null;
     },
 
     async findInvitation(id) {

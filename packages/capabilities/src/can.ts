@@ -16,6 +16,7 @@ export type WorkspaceResource = {
  * not typecheck.
  */
 export const ACCOUNT_ACTIONS = [
+  "member.read",
   "member.invite",
   "member.remove",
   "member.changeRole",
@@ -68,6 +69,10 @@ function manager(role: Role): boolean {
  * action is false for it.
  */
 const ACCOUNT_POLICY: Record<AccountAction, Record<Caller, AccountPolicy>> = {
+  "member.read": {
+    human: (actor, resource) => actor.type === "user" && manager(resource.role),
+    agent: () => false,
+  },
   "member.invite": {
     human: (actor, resource) =>
       actor.type === "user" &&

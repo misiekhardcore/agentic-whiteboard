@@ -150,11 +150,39 @@ export const workspace = pgTable(
     id: text("id").primaryKey(),
     accountId: text("account_id").notNull(),
     name: text("name").notNull(),
+    /** The card's preview sentence and what the index searches besides the name. */
+    description: text("description"),
+    /** The stage; archiving is separate, so an archived row keeps its stage. */
+    status: text("status").notNull().default("PLANNING"),
     docRoomId: text("doc_room_id").notNull(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("workspace_account_id_idx").on(table.accountId)],
+);
+
+/**
+ * One recorded change to a workspace, append-only. The index reads the newest
+ * row per workspace as its "last activity"; lifecycle writes record the row in
+ * the same transaction as the change, so a card cannot claim an edit that never
+ * committed. Content writes join as their own kinds with the surfaces slice.
+ */
+export const workspaceActivity = pgTable(
+  "workspace_activity",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspace.id, { onDelete: "cascade" }),
+    /** The person; null when the row records the account rather than a person. */
+    actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }),
+    kind: text("kind").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("workspace_activity_workspace_created_idx").on(table.workspaceId, table.createdAt),
+  ],
 );
 
 /**
@@ -201,6 +229,7 @@ export const jwks = pgTable("jwks", {
 });
 
 export type WorkspaceRow = typeof workspace.$inferSelect;
+export type WorkspaceActivityRow = typeof workspaceActivity.$inferSelect;
 export type NewWorkspaceRow = typeof workspace.$inferInsert;
 export type MemberRow = typeof member.$inferSelect;
 export type InvitationRow = typeof invitation.$inferSelect;

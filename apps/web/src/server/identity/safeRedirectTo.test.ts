@@ -4,7 +4,7 @@ import { safeRedirectTo } from "./safeRedirectTo";
 
 describe("safeRedirectTo", () => {
   it("keeps a same-origin path, including its query string", () => {
-    expect(safeRedirectTo("/w/ws_1?tab=doc")).toBe("/w/ws_1?tab=doc");
+    expect(safeRedirectTo("/workspaces/ws_1?tab=doc")).toBe("/workspaces/ws_1?tab=doc");
   });
 
   it.each([

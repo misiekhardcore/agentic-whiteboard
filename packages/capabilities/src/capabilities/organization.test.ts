@@ -11,6 +11,7 @@ import {
   organizationCreate,
   organizationRead,
 } from "../index";
+import { unusedWorkspaces } from "../testing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -53,7 +54,7 @@ function gateway(overrides: Partial<OrganizationGateway> = {}): OrganizationGate
 function context(actor: Actor, organizations: OrganizationGateway): CapabilityContext {
   return {
     actor,
-    workspaces: { findById: () => Promise.resolve(null) },
+    workspaces: unusedWorkspaces,
     rooms: createInMemoryRoomOwner(),
     organizations,
   };
@@ -162,6 +163,41 @@ describe("organization.read", () => {
     );
 
     expect(result).toMatchObject({ ok: true, view });
+  });
+
+  function sharedView(role: "owner" | "admin" | "member") {
+    return {
+      account: { id: "org-1", name: "Demo account", personal: false },
+      role,
+      facts: { emailVerified: true, ownedOrganizations: 0 },
+      owned: [],
+      memberOf: [],
+      members: [],
+      invitations: [],
+    };
+  }
+
+  it("lets an owner and an admin open a shared account's members section", async () => {
+    for (const role of ["owner", "admin"] as const) {
+      const view = sharedView(role);
+      const result = await invoke(
+        organizationRead,
+        context(person, gateway({ view: () => Promise.resolve(view) })),
+        {},
+      );
+
+      expect(result).toMatchObject({ ok: true, view });
+    }
+  });
+
+  it("refuses a member of a shared account, so the section is policy and not hidden markup", async () => {
+    const result = await invoke(
+      organizationRead,
+      context(person, gateway({ view: () => Promise.resolve(sharedView("member")) })),
+      {},
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
   });
 });
 

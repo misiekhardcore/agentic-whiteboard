@@ -65,6 +65,18 @@ is a defect.
 | last activity    | A workspace's newest activity, counting the rows for its document and canvas. What a card shows.                                                                                                              | `lib/workspace` |
 | workspace card   | The one rendering of a workspace in a grid: name, description, creator, the timestamp its state shows, and an overflow menu of the operations that state allows. A board card leaves the stage to its column. | `lib/workspace` |
 
+## Shell and index (v2)
+
+| Term            | Definition                                                                                                                                                    | Owner                  |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| shell           | The one signed-in layout: the header, the primary navigation, the account and the person. Every signed-in page renders its content inside it and never restates it. | `apps/web`             |
+| navigation      | The shell's destinations plus the sections inside settings, filtered by the same `can()` rule the capabilities enforce.                                       | `apps/web`             |
+| workspaces index | `/workspaces`: every non-archived workspace of the active account, newest activity first, with its stage, surfaces and preview.                               | `apps/web`             |
+| stage           | Where a workspace's work stands, stored as `workspace.status`; labels are presentation.                                                                       | `packages/db`          |
+| preview         | The workspace's description, as the index card states it and the search reads besides the name.                                                                | `packages/db`          |
+| last activity   | The newest `workspace_activity` row of a workspace; the index falls back to the row's update time when none is recorded.                                       | `packages/capabilities` |
+| touched by      | The person the newest activity names, or nothing when the row records the account.                                                                            | `packages/capabilities` |
+
 ## Content surfaces
 
 | Term            | Definition                                                                                                                                              | Owner           |

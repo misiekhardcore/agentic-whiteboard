@@ -12,6 +12,7 @@ export type {
   Success,
 } from "./capability";
 export type { Change } from "./changes";
+export { CHANGE_KEYS } from "./changes";
 export {
   actorReference,
   BLOCK_ID_PATTERN,
@@ -50,4 +51,6 @@ export type {
 export { isRole, ROLES } from "./roles";
 export type { Role } from "./roles";
 export { mintRoomToken, ROOM_TOKEN_TTL_SECONDS, verifyRoomToken } from "./room-token";
+export { isWorkspaceStatus, WORKSPACE_STATUSES, WORKSPACE_SURFACES } from "./workspace";
+export type { WorkspaceStatus, WorkspaceSurface } from "./workspace";
 export type { RoomAudience, RoomPermission, RoomTokenClaims } from "./room-token";

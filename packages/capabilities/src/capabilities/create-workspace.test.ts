@@ -1,0 +1,94 @@
+import type { Actor } from "@v2/contracts";
+import { createInMemoryRoomOwner } from "@v2/contracts/testing";
+import { describe, expect, it, vi } from "vitest";
+
+import type { CapabilityContext, WorkspaceReader } from "../context";
+import { createWorkspace, invoke } from "../index";
+import { unusedOrganizations, unusedWorkspaces } from "../testing";
+
+const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const agent: Actor = {
+  type: "agent",
+  runId: "run-1",
+  accountId: "account-1",
+  requestedByUserId: "user-1",
+};
+
+const created = { id: "ws-new", name: "Untitled workspace", status: "PLANNING" as const };
+
+function context(actor: Actor, workspaces: Partial<WorkspaceReader> = {}): CapabilityContext {
+  return {
+    actor,
+    workspaces: {
+      ...unusedWorkspaces,
+      create: () => Promise.resolve(created),
+      ...workspaces,
+    },
+    rooms: createInMemoryRoomOwner(),
+    organizations: unusedOrganizations,
+  };
+}
+
+describe("workspace.create", () => {
+  it("creates a blank workspace in the actor's account, naming the person who asked", async () => {
+    const create = vi.fn(() => Promise.resolve(created));
+
+    const result = await invoke(createWorkspace, context(person, { create }), {});
+
+    expect(create).toHaveBeenCalledWith({
+      accountId: "account-1",
+      name: "Untitled workspace",
+      createdBy: "user-1",
+    });
+    expect(result).toEqual({ ok: true, workspace: created });
+  });
+
+  it("keeps the name the person gave, trimmed", async () => {
+    const create = vi.fn(() => Promise.resolve({ ...created, name: "Activation" }));
+
+    const result = await invoke(createWorkspace, context(person, { create }), {
+      name: "  Activation  ",
+    });
+
+    expect(create).toHaveBeenCalledWith({
+      accountId: "account-1",
+      name: "Activation",
+      createdBy: "user-1",
+    });
+    expect(result).toMatchObject({ ok: true, workspace: { name: "Activation" } });
+  });
+
+  it("falls back to the blank name when the name is only whitespace", async () => {
+    const create = vi.fn(() => Promise.resolve(created));
+
+    await invoke(createWorkspace, context(person, { create }), { name: "   " });
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ name: "Untitled workspace" }));
+  });
+
+  it("refuses a name longer than the limit before writing anything", async () => {
+    const create = vi.fn(() => Promise.resolve(created));
+
+    const result = await invoke(createWorkspace, context(person, { create }), {
+      name: "a".repeat(121),
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "invalid-input" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("is not available to the agent: its own creation path is the conversion run", async () => {
+    const create = vi.fn(() => Promise.resolve(created));
+
+    const result = await invoke(createWorkspace, context(agent, { create }), {});
+
+    expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("declares the dataset a caller must re-read after the write", () => {
+    expect(createWorkspace.changes?.({ workspace: created })).toEqual([
+      { key: "workspaces", scope: "account" },
+    ]);
+  });
+});

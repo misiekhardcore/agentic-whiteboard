@@ -19,6 +19,8 @@ vi.mock("@/src/server/identity/actor", () => ({
 vi.mock("@/src/server/dependencies", () => ({
   getDependencies: () => ({
     workspaces: {
+      listForAccount: () => Promise.resolve([]),
+      create: () => Promise.reject(new Error("create was not expected")),
       findById: (id: string) =>
         Promise.resolve(
           id === "ws-a"
@@ -52,7 +54,12 @@ function actorIn(accountId: string): SessionActor {
   return {
     actor: { type: "user", userId: "user-1", accountId },
     person: { name: "Ada", email: "ada@example.com", emailVerified: true },
-    account: { id: accountId, organizationId: accountId === "user-1" ? null : accountId },
+    account: {
+      id: accountId,
+      organizationId: accountId === "user-1" ? null : accountId,
+      name: accountId === "user-1" ? "Ada" : "Demo account",
+    },
+    role: accountId === "user-1" ? null : "owner",
   };
 }
 

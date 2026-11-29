@@ -1,4 +1,4 @@
-import { unusedOrganizations } from "@v2/capabilities/testing";
+import { unusedOrganizations, unusedWorkspaces } from "@v2/capabilities/testing";
 import type { Actor, RoomOwnerPort } from "@v2/contracts";
 import { RoomOwnerError } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
@@ -11,6 +11,7 @@ const actor: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 
 const dependencies = (rooms?: RoomOwnerPort): AppDependencies => ({
   workspaces: {
+    ...unusedWorkspaces,
     findById: (id) =>
       Promise.resolve(
         id === "ws-1"

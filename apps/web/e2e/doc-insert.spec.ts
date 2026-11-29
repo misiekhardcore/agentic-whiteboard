@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 
 import { joinDemoAccount, setActiveDemoAccount, signUp } from "./support";
 
-const WORKSPACE_PATH = "/w/ws_demo";
+const WORKSPACE_PATH = "/workspaces/ws_demo";
 const BLOCK_TEXT = "Inserted from template";
 
 function editor(page: Page) {
