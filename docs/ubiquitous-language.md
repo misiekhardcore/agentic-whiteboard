@@ -104,7 +104,7 @@ is a defect.
 | Term            | Definition                                                                                                                                                                                 | Owner         |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
 | plan            | A catalog entry: name, price, audience, features and limits. `team` is the name of a plan, never a second word for an organization.                                                        | `lib/billing` |
-| plan limit      | A counted number a plan allows, where unlimited is spelled `null`: workspaces, and agent prompts per month.                                                                                | `lib/billing` |
+| plan limit      | A counted number a plan allows, where unlimited is spelled `null`: workspaces, and monthly credits.                                                                                      | `@v2/contracts` |
 | plan capability | A feature a plan switches on: live collaboration, voice input, share links, PDF export.                                                                                                    | `lib/billing` |
 | entitlements    | What an account may do right now, resolved from its plan and subscription, and the free entitlements when there is no paid one.                                                            | `lib/billing` |
 | subscription    | Our mirror of one Stripe subscription, one row per billing owner. Active, trialing and past due grant the plan; a canceled one keeps its row.                                              | `lib/billing` |
@@ -112,6 +112,9 @@ is a defect.
 | usage window    | The period a count belongs to: a subscriber's Stripe period, otherwise the UTC calendar month.                                                                                             | `lib/billing` |
 | allowance       | The per-member prompt quota inside the paying account. It counts prompts created in the window, skips branched copies and still counts superseded ones; a refused request is not a prompt. | `lib/ai`      |
 | plan change     | Repricing the existing subscription instead of opening a second one, prorated onto the next invoice.                                                                                       | `lib/billing` |
+| plan catalog    | The one module of prices, included credits, limits, capabilities and their copy that plan cards, structured data and entitlements read.                                                     | `@v2/contracts` |
+| plan hand-off   | The chosen plan's id carried in `?plan=` from the landing page through sign-up to the signed-in destination, where billing resumes checkout.                                               | `lib/billing` |
+| landing page    | The public `/` a signed-out visitor reads: hero, how it works, the surfaces, plans, closing call to action and footer. A signed-in visit redirects to the workspace index instead.           | `apps/web`    |
 
 ## Agent thread
 

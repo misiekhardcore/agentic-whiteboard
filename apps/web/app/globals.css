@@ -2,6 +2,28 @@
 @import "@konopskidev/ui/styles.css";
 
 @layer base {
+  :root {
+    /* The AI gradient is the brand's one synthetic accent, used by the landing
+       page's headline. Light and dark values follow the tokens. */
+    --brand-ai-from: #e07d1d;
+    --brand-ai-to: #c02a8b;
+  }
+
+  .dark {
+    --brand-ai-from: #ffab4d;
+    --brand-ai-to: #ff6cc0;
+  }
+
+  html {
+    @apply scroll-smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
   }
@@ -46,4 +68,40 @@
   .doc-body li > p {
     @apply my-0;
   }
+}
+
+/* Topographic contours: the landing page's background identity, a nod to
+   mapping unknown territory. Opt-in per section, never over an editor. */
+@utility topo-bg {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 40% 50% at 50% 42%,
+      oklch(0.78 0.16 60),
+      oklch(0.74 0.16 55 / 0.55) 45%,
+      oklch(1 0 0 / 0.45) 75%
+    );
+    mask-image:
+      url("/textures/topo.svg"),
+      radial-gradient(ellipse 75% 70% at 50% 45%, black 30%, transparent 85%);
+    mask-size:
+      cover,
+      100% 100%;
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-composite: intersect;
+    opacity: 0.55;
+  }
+}
+
+/* The wordmark's gradient, reused on the one accented word of a headline. */
+@utility brand-gradient {
+  @apply bg-linear-to-r from-(--brand-ai-from) to-(--brand-ai-to) bg-clip-text text-transparent;
 }
