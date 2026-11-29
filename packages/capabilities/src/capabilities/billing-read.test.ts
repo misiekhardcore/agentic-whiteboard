@@ -1,0 +1,239 @@
+import type { Actor } from "@v2/contracts";
+import { createInMemoryRoomOwner } from "@v2/contracts/testing";
+import { describe, expect, it } from "vitest";
+
+import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
+import type { CapabilityContext } from "../context";
+import { billingRead, invoke } from "../index";
+import { unusedOrganizations, unusedWorkspaces } from "../testing";
+
+const inDays = (days: number): string =>
+  new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
+
+const person: Actor = { type: "user", userId: "user-1", accountId: "user-1" };
+const agent: Actor = {
+  type: "agent",
+  runId: "run-1",
+  accountId: "org-1",
+  requestedByUserId: "user-1",
+};
+
+const personalAccount: BillingAccount = {
+  owner: { ownerType: "person", ownerId: "user-1" },
+  name: "Ada",
+  personal: true,
+  role: null,
+  activeMembers: 1,
+};
+
+const memberAccount: BillingAccount = {
+  owner: { ownerType: "organization", ownerId: "org-1" },
+  name: "Demo account",
+  personal: false,
+  role: "member",
+  activeMembers: 3,
+};
+
+function emptyRecords(): BillingRecords {
+  return { entitlement: null, subscription: null, paymentFailure: null, invoices: [] };
+}
+
+function gateway(overrides: Partial<BillingGateway> = {}): BillingGateway {
+  return {
+    account: () => Promise.resolve(personalAccount),
+    records: () => Promise.resolve(emptyRecords()),
+    checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
+    portal: () => Promise.reject(new Error("billing.portal was not expected")),
+    ...overrides,
+  };
+}
+
+function context(actor: Actor, billing: BillingGateway): CapabilityContext {
+  return {
+    actor,
+    workspaces: unusedWorkspaces,
+    rooms: createInMemoryRoomOwner(),
+    organizations: unusedOrganizations,
+    billing,
+  };
+}
+
+describe("billing.read", () => {
+  it("puts a brand-new personal account on the free plan with the catalog credits", async () => {
+    const result = await invoke(billingRead, context(person, gateway()), {});
+
+    if (!result.ok) throw new Error("expected the read to succeed");
+    expect(result.view).toMatchObject({
+      account: { ownerType: "person", ownerId: "user-1", personal: true },
+      canManage: true,
+      plan: { id: "free", creditsPerMonth: 60 },
+      seats: 1,
+      credits: { included: 60, used: 0 },
+    });
+    expect(result.view.plans.map((card) => card.plan.id)).toEqual(["free", "pro"]);
+    expect(result.view.plans.find((card) => card.plan.id === "pro")?.difference).toEqual({
+      creditsPerMonth: 1440,
+      priceMonthlyCents: 2000,
+    });
+  });
+
+  it("shows a paid organization plan, its seats and its period end", async () => {
+    const periodEnd = inDays(12);
+    const record = gateway({
+      account: () => Promise.resolve({ ...memberAccount, role: "owner" }),
+      records: () =>
+        Promise.resolve({
+          entitlement: {
+            planId: "team",
+            seats: 4,
+            periodStart: inDays(-18),
+            periodEnd,
+            credits: { included: 1500, used: 210 },
+          },
+          subscription: {
+            provider: "stripe",
+            providerCustomerId: "cus_1",
+            providerSubscriptionId: "sub_1",
+            planId: "team",
+            status: "active",
+            seats: 4,
+            currentPeriodStart: inDays(-18),
+            currentPeriodEnd: periodEnd,
+            cancelAtPeriodEnd: false,
+          },
+          paymentFailure: null,
+          invoices: [],
+        }),
+    });
+
+    const result = await invoke(
+      billingRead,
+      context({ ...person, accountId: "org-1" }, record),
+      {},
+    );
+
+    if (!result.ok) throw new Error("expected the read to succeed");
+    expect(result.view).toMatchObject({
+      canManage: true,
+      plan: { id: "team" },
+      seats: 4,
+      periodEnd,
+      credits: { included: 1500, used: 210 },
+      subscription: { status: "active", cancelAtPeriodEnd: false, currentPeriodEnd: periodEnd },
+    });
+    expect(result.view.plans.map((card) => card.plan.id)).toEqual(["free", "team", "enterprise"]);
+  });
+
+  it("keeps the plan usable until the period end after a cancellation", async () => {
+    const periodEnd = inDays(9);
+    const record = gateway({
+      account: () => Promise.resolve({ ...memberAccount, role: "admin" }),
+      records: () =>
+        Promise.resolve({
+          ...emptyRecords(),
+          entitlement: {
+            planId: "enterprise",
+            seats: 3,
+            periodStart: inDays(-21),
+            periodEnd,
+            credits: { included: 6000, used: 100 },
+          },
+          subscription: {
+            provider: "stripe",
+            providerCustomerId: "cus_1",
+            providerSubscriptionId: "sub_1",
+            planId: "enterprise",
+            status: "canceled",
+            seats: 3,
+            currentPeriodStart: inDays(-21),
+            currentPeriodEnd: periodEnd,
+            cancelAtPeriodEnd: true,
+          },
+        }),
+    });
+
+    const result = await invoke(
+      billingRead,
+      context({ ...person, accountId: "org-1" }, record),
+      {},
+    );
+
+    if (!result.ok) throw new Error("expected the read to succeed");
+    expect(result.view.plan.id).toBe("enterprise");
+    expect(result.view.periodEnd).toBe(periodEnd);
+  });
+
+  it("drops back to the free plan once the paid period has ended", async () => {
+    const record = gateway({
+      records: () =>
+        Promise.resolve({
+          ...emptyRecords(),
+          entitlement: {
+            planId: "pro",
+            seats: 1,
+            periodStart: inDays(-40),
+            periodEnd: inDays(-1),
+            credits: { included: 1500, used: 1500 },
+          },
+        }),
+    });
+
+    const result = await invoke(billingRead, context(person, record), {});
+
+    if (!result.ok) throw new Error("expected the read to succeed");
+    expect(result.view.plan.id).toBe("free");
+    expect(result.view.credits).toEqual({ included: 60, used: 0 });
+  });
+
+  it("shows a failed payment with its amount and date", async () => {
+    const failedAt = inDays(-2);
+    const record = gateway({
+      account: () => Promise.resolve(memberAccount),
+      records: () =>
+        Promise.resolve({
+          ...emptyRecords(),
+          paymentFailure: { amountCents: 15000, currency: "usd", failedAt },
+        }),
+    });
+
+    const result = await invoke(
+      billingRead,
+      context({ ...person, accountId: "org-1" }, record),
+      {},
+    );
+
+    if (!result.ok) throw new Error("expected the read to succeed");
+    expect(result.view.paymentFailure).toEqual({ amountCents: 15000, currency: "usd", failedAt });
+  });
+
+  it("is read-only for a member: the view refuses changes but still shows the plan", async () => {
+    const result = await invoke(
+      billingRead,
+      context(
+        { ...person, accountId: "org-1" },
+        gateway({ account: () => Promise.resolve(memberAccount) }),
+      ),
+      {},
+    );
+
+    if (!result.ok) throw new Error("expected the read to succeed");
+    expect(result.view.canManage).toBe(false);
+    expect(result.view.plan.id).toBe("free");
+  });
+
+  it("does not find an account the person does not belong to", async () => {
+    const result = await invoke(
+      billingRead,
+      context({ ...person, accountId: "org-1" }, gateway({ account: () => Promise.resolve(null) })),
+      {},
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+
+  it("is not available to the agent", async () => {
+    const result = await invoke(billingRead, context(agent, gateway()), {});
+
+    expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
+  });
+});

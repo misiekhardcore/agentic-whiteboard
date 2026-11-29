@@ -1,6 +1,57 @@
 export { AccountActionError, accountRefusal } from "./account-error";
-export { ACCOUNT_ACTIONS, can, WORKSPACE_ACTIONS, workspaceReadOnly } from "./can";
-export type { AccountAction, AccountResource, WorkspaceAction, WorkspaceResource } from "./can";
+export { creditsInEffect, planInEffect, seatsInEffect } from "./billing/access";
+export { applyBillingEvent } from "./billing/apply-event";
+export type {
+  BillingEvent,
+  BillingEventResult,
+  BillingLedger,
+  IgnoredBillingEvent,
+  InvoiceFailedEvent,
+  InvoicePaidEvent,
+  SubscriptionChangedEvent,
+  SubscriptionEndedEvent,
+} from "./billing/events";
+export {
+  DEFAULT_PLAN_ID,
+  defaultPlan,
+  PLAN_IDS,
+  PLANS,
+  planById,
+  planDifference,
+  plansFor,
+} from "./billing/plans";
+export type { Plan, PlanAudience, PlanDifference, PlanId } from "./billing/plans";
+export { resolveSeats } from "./billing/seats";
+export type { SeatDecision } from "./billing/seats";
+export { customerOf, subscriptionIsLive } from "./billing/subscription";
+export type {
+  BillingAccount,
+  BillingGateway,
+  BillingOwner,
+  BillingPlanCard,
+  BillingRecords,
+  BillingView,
+  CheckoutRequest,
+  Entitlement,
+  Invoice,
+  OwnerType,
+  PaymentFailure,
+  PortalRequest,
+  Subscription,
+  SubscriptionStatus,
+} from "./billing/types";
+export { ACCOUNT_ACTIONS, BILLING_ACTIONS, can, WORKSPACE_ACTIONS, workspaceReadOnly } from "./can";
+export type {
+  AccountAction,
+  AccountResource,
+  BillingAction,
+  BillingResource,
+  WorkspaceAction,
+  WorkspaceResource,
+} from "./can";
+export { billingCheckout } from "./capabilities/billing-checkout";
+export { billingPortal } from "./capabilities/billing-portal";
+export { billingRead } from "./capabilities/billing-read";
 export {
   createWorkspace,
   DEFAULT_WORKSPACE_NAME,

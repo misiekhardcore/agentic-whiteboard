@@ -25,6 +25,9 @@ const SELF_AUTHENTICATED = [
   // Signing out deletes whatever session the request carries. There is no
   // actor to require, and a signed-out visitor has nothing to lose.
   "(app)/actions.ts",
+  // The billing provider's webhook. It has no session: Stripe signs the
+  // payload, and the adapter refuses anything whose signature does not match.
+  "api/billing/webhook/route.ts",
 ];
 
 /** Every module that answers a request: a route handler or a Server Action. */

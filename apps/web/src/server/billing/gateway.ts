@@ -1,0 +1,165 @@
+import { AccountActionError, DEFAULT_PLAN_ID, PLAN_IDS, planById } from "@v2/capabilities";
+import type {
+  BillingGateway,
+  BillingRecords,
+  Entitlement,
+  Invoice,
+  PaymentFailure,
+  PlanId,
+  Subscription,
+  SubscriptionStatus,
+} from "@v2/capabilities";
+import { isRole } from "@v2/contracts";
+import type { Role } from "@v2/contracts";
+import type {
+  BillingOwnerRef,
+  BillingRecordsRow,
+  BillingSubscriptionRecord,
+  EntitlementRecord,
+} from "@v2/db";
+
+import { BillingProviderError } from "./provider";
+import { billingProvider } from "./provider-instance";
+import { billingStore } from "./store";
+
+const SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = [
+  "active",
+  "trialing",
+  "past_due",
+  "canceled",
+  "incomplete",
+  "unpaid",
+];
+
+function planIdOf(value: string): PlanId {
+  return (PLAN_IDS as readonly string[]).includes(value) ? (value as PlanId) : DEFAULT_PLAN_ID;
+}
+
+function statusOf(value: string): SubscriptionStatus {
+  return (SUBSCRIPTION_STATUSES as readonly string[]).includes(value)
+    ? (value as SubscriptionStatus)
+    : "incomplete";
+}
+
+function roleOf(value: string | null): Role | null {
+  if (value === null) return null;
+  return isRole(value) ? value : "member";
+}
+
+function entitlementOf(row: EntitlementRecord | null): Entitlement | null {
+  if (row === null) return null;
+
+  return {
+    planId: planIdOf(row.planId),
+    seats: row.seats,
+    periodStart: row.periodStart.toISOString(),
+    periodEnd: row.periodEnd.toISOString(),
+    credits: {
+      included: planById(row.planId)?.creditsPerMonth ?? 0,
+      used: row.creditsUsed,
+    },
+  };
+}
+
+function subscriptionOf(row: BillingSubscriptionRecord | null): Subscription | null {
+  if (row === null) return null;
+
+  return {
+    provider: "stripe",
+    providerCustomerId: row.providerCustomerId,
+    providerSubscriptionId: row.providerSubscriptionId,
+    planId: planIdOf(row.planId),
+    status: statusOf(row.status),
+    seats: row.seats,
+    currentPeriodStart: row.currentPeriodStart.toISOString(),
+    currentPeriodEnd: row.currentPeriodEnd.toISOString(),
+    cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+  };
+}
+
+function paymentFailureOf(row: BillingSubscriptionRecord | null): PaymentFailure | null {
+  if (
+    row === null ||
+    row.paymentFailedAmountCents === null ||
+    row.paymentFailedCurrency === null ||
+    row.paymentFailedAt === null
+  ) {
+    return null;
+  }
+
+  return {
+    amountCents: row.paymentFailedAmountCents,
+    currency: row.paymentFailedCurrency,
+    failedAt: row.paymentFailedAt.toISOString(),
+  };
+}
+
+function recordsOf(row: BillingRecordsRow): BillingRecords {
+  const invoices: Invoice[] = row.invoices.map((invoice) => ({
+    id: invoice.id,
+    periodStart: invoice.periodStart.toISOString(),
+    periodEnd: invoice.periodEnd.toISOString(),
+    amountCents: invoice.amountCents,
+    currency: invoice.currency,
+    status: invoice.status,
+    hostedUrl: invoice.hostedUrl,
+  }));
+
+  return {
+    entitlement: entitlementOf(row.entitlement),
+    subscription: subscriptionOf(row.subscription),
+    paymentFailure: paymentFailureOf(row.subscription),
+    invoices,
+  };
+}
+
+function providerRefusal(error: unknown): AccountActionError {
+  if (error instanceof BillingProviderError) {
+    return new AccountActionError("unavailable", error.message);
+  }
+
+  console.error("[billing] provider call failed:", error instanceof Error ? error.message : error);
+  return new AccountActionError("unavailable", "Billing is unavailable right now. Try again.");
+}
+
+/**
+ * The billing port over Postgres and Stripe. The kernel holds neither, so the
+ * entitlement rules, seat arithmetic and period boundaries are testable with a
+ * fake port.
+ */
+export function billingGateway(): BillingGateway {
+  return {
+    async account({ userId, accountId }) {
+      const row = await billingStore().account({ userId, accountId });
+      if (row === null) return null;
+
+      return {
+        owner: { ownerType: row.ownerType, ownerId: row.ownerId },
+        name: row.name,
+        personal: row.personal,
+        role: roleOf(row.role),
+        activeMembers: row.activeMembers,
+      };
+    },
+
+    async records(owner: BillingOwnerRef) {
+      return recordsOf(await billingStore().records(owner));
+    },
+
+    async checkout(input) {
+      try {
+        return await billingProvider().checkout(input);
+      } catch (error) {
+        throw providerRefusal(error);
+      }
+    },
+
+    async portal(input) {
+      try {
+        return await billingProvider().portal(input);
+      } catch (error) {
+        throw providerRefusal(error);
+      }
+    },
+  };
+}

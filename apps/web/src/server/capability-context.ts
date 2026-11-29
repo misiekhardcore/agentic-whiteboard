@@ -17,5 +17,6 @@ export function capabilityContext(session: SessionActor, headers?: Headers): Cap
     workspaces: dependencies.workspaces,
     rooms: dependencies.rooms,
     organizations: organizationGateway(headers),
+    billing: dependencies.billing,
   };
 }

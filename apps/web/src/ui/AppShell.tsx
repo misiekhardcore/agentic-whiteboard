@@ -11,7 +11,16 @@ import type { SessionActor } from "@/src/server/identity/types";
  * is the first thing in the tab order, `main` owns the one content landmark,
  * and the focus ring comes from the global `:focus-visible` rule.
  */
-export function AppShell({ session, children }: { session: SessionActor; children: ReactNode }) {
+export function AppShell({
+  session,
+  banner,
+  children,
+}: {
+  session: SessionActor;
+  /** A page-independent notice, such as a failed payment, rendered under the header. */
+  banner?: ReactNode;
+  children: ReactNode;
+}) {
   const navigation = navigationFor({
     actor: session.actor,
     role: session.role,
@@ -27,6 +36,7 @@ export function AppShell({ session, children }: { session: SessionActor; childre
         Skip to content
       </a>
       <Header session={session} navigation={navigation} />
+      {banner}
       <main id="main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
         {children}
       </main>

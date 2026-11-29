@@ -23,15 +23,15 @@ describe("navigationFor", () => {
   });
 
   it("shows the Members section to owners and admins", () => {
-    expect(settingsFor("owner")).toEqual(["General", "Members"]);
-    expect(settingsFor("admin")).toEqual(["General", "Members"]);
+    expect(settingsFor("owner")).toEqual(["General", "Billing", "Members"]);
+    expect(settingsFor("admin")).toEqual(["General", "Billing", "Members"]);
   });
 
-  it("hides the Members section from a member", () => {
-    expect(settingsFor("member")).toEqual(["General"]);
+  it("hides the Members section from a member but keeps Billing visible", () => {
+    expect(settingsFor("member")).toEqual(["General", "Billing"]);
   });
 
   it("names the Organization section on a personal account, which has no member list", () => {
-    expect(settingsFor(null)).toEqual(["General", "Organization"]);
+    expect(settingsFor(null)).toEqual(["General", "Billing", "Organization"]);
   });
 });

@@ -1,5 +1,7 @@
 import type { Actor, Role, RoomOwnerPort, WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
 
+import type { BillingGateway } from "./billing/types";
+
 /** The workspace fields authorization needs. The database row is mapped to this. */
 export type WorkspaceRecord = {
   id: string;
@@ -118,4 +120,5 @@ export type CapabilityContext = {
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
   organizations: OrganizationGateway;
+  billing: BillingGateway;
 };
