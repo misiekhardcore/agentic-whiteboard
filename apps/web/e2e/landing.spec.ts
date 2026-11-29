@@ -20,7 +20,7 @@ test("choosing a plan carries it through sign-up", async ({ page }) => {
 
   await page.waitForURL((url) => url.pathname === "/sign-up");
   const redirectTo = new URL(page.url()).searchParams.get("redirectTo");
-  expect(redirectTo).toBe("/workspaces?plan=team");
+  expect(redirectTo).toBe("/dashboard/billing?plan=team");
 });
 
 test("a signed-in visit to the root opens the workspaces index", async ({ page }) => {

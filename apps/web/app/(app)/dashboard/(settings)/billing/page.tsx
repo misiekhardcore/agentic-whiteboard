@@ -15,6 +15,7 @@ import { notFound } from "next/navigation";
 import { ManageForm } from "./_components/plan-actions";
 import { PlanCard } from "./_components/plan-card";
 
+import { requestedPlan } from "@/src/billing/plan-choice";
 import { routes } from "@/src/routes";
 import { loadBillingView } from "@/src/server/billing/view";
 import { requireActor } from "@/src/server/identity/actor";
@@ -28,13 +29,20 @@ import {
 export const metadata: Metadata = { title: "Billing" };
 export const dynamic = "force-dynamic";
 
-export default async function BillingPage() {
+export default async function BillingPage({ searchParams }: PageProps<"/dashboard/billing">) {
+  const chosen = requestedPlan((await searchParams).plan);
+
   const session = await requireActor();
   // The app layout already refused a signed-out visit; this narrows the type.
   if (session === null) return null;
 
   const view = await loadBillingView(session);
   if (view === null) notFound();
+
+  // A plan chosen on the landing page arrives in `?plan=`; the card it names is
+  // marked and opens checkout, so the hand-off ends on the right plan.
+  const chosenCard =
+    chosen === undefined ? undefined : view.plans.find((card) => card.plan.id === chosen.id);
 
   const liveSubscription = view.subscription !== null && view.subscription.status !== "canceled";
   const planEnds = view.subscription?.cancelAtPeriodEnd
@@ -117,6 +125,14 @@ export default async function BillingPage() {
 
       <section aria-label="Available plans" className="flex flex-col gap-3">
         <h2 className="font-display text-h3 font-semibold">Plans</h2>
+        {chosenCard === undefined || chosenCard.current ? null : (
+          <Alert>
+            <AlertDescription>
+              You chose the {chosenCard.plan.name} plan. Open its checkout below to finish; this
+              account stays on {view.plan.name} until the payment is confirmed.
+            </AlertDescription>
+          </Alert>
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           {view.plans.map((card) => (
             <PlanCard
@@ -124,6 +140,7 @@ export default async function BillingPage() {
               card={card}
               canManage={view.canManage}
               liveSubscription={liveSubscription}
+              requested={card.plan.id === chosenCard?.plan.id}
             />
           ))}
         </div>

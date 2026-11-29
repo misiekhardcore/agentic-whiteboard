@@ -1,6 +1,7 @@
 /**
  * Pricing section copy. Which plans each tab shows and every number on a card
- * come from `@v2/contracts`; nothing in this module is a price.
+ * come from the billing catalog in `@v2/capabilities`; nothing in this module
+ * is a price.
  */
 export const pricing = {
   id: "pricing",

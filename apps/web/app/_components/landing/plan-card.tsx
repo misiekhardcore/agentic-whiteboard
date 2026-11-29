@@ -1,13 +1,6 @@
 import { Badge } from "@konopskidev/ui/components/badge";
 import { Button } from "@konopskidev/ui/components/button";
-import {
-  formatPlanPeriod,
-  formatPlanPrice,
-  isPaidPlan,
-  planCredits,
-  type Plan,
-  planWorkspaces,
-} from "@v2/contracts";
+import type { Plan } from "@v2/capabilities";
 import { Check } from "lucide-react";
 import Link from "next/link";
 
@@ -15,12 +8,13 @@ import { cn } from "./cn";
 
 import { planSignUpPath } from "@/src/billing/plan-choice";
 import { signUpPath } from "@/src/routes";
+import { formatCreditsPerMonth, formatPrice } from "@/src/ui/billing/formatPlan";
 
 /**
- * One plan: its price, the credits it includes and what it allows. Every
- * number and every sentence comes from the catalog module, so a price change
- * never touches this card. The landing grid and the future billing page render
- * the same card, so the two surfaces cannot drift.
+ * One plan: its price, the credits it includes, its seats and its features.
+ * Every number and every feature comes from the billing catalog, so a price
+ * change never touches this card. Choosing a paid plan carries its id through
+ * sign-up to the Billing section that opens its checkout.
  */
 export function PlanCard({
   plan,
@@ -31,7 +25,7 @@ export function PlanCard({
   featured?: boolean;
   className?: string;
 }) {
-  const paid = isPaidPlan(plan);
+  const paid = plan.priceMonthlyCents > 0;
   const cta = paid
     ? { label: `Choose ${plan.name}`, href: planSignUpPath(plan) }
     : { label: "Start for free", href: signUpPath() };
@@ -51,23 +45,25 @@ export function PlanCard({
       )}
 
       <h3 className="font-display text-h3 font-semibold">{plan.name}</h3>
-      <p className="mt-1.5 font-serif text-sm text-pretty text-muted-foreground">{plan.summary}</p>
 
       <p className="mt-6 flex items-baseline gap-1.5 border-t pt-6">
         <span className="font-display text-h2 font-semibold text-foreground">
-          {formatPlanPrice(plan)}
+          {formatPrice(plan)}
         </span>
-        <span className="text-xs font-medium text-muted-foreground">{formatPlanPeriod(plan)}</span>
       </p>
 
       <dl className="mt-4 flex flex-col gap-1 text-sm">
         <div className="flex items-baseline justify-between gap-3">
           <dt className="text-muted-foreground">Credits</dt>
-          <dd className="text-right font-medium">{planCredits(plan)}</dd>
+          <dd className="text-right font-medium">{formatCreditsPerMonth(plan.creditsPerMonth)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-3">
-          <dt className="text-muted-foreground">Workspaces</dt>
-          <dd className="text-right font-medium">{planWorkspaces(plan)}</dd>
+          <dt className="text-muted-foreground">Seats</dt>
+          <dd className="text-right font-medium">
+            {plan.perSeat
+              ? "Billed per seat"
+              : `${plan.seatsIncluded} ${plan.seatsIncluded === 1 ? "seat" : "seats"} included`}
+          </dd>
         </div>
       </dl>
 

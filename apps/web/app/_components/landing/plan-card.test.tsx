@@ -1,10 +1,12 @@
-import { formatPlanPrice, planCredits, plans, planWorkspaces, type Plan } from "@v2/contracts";
+import { PLANS, type Plan } from "@v2/capabilities";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { PlanCard } from "./plan-card";
 
-const PLAN_CARDS = Object.values(plans);
+import { formatCreditsPerMonth, formatPrice } from "@/src/ui/billing/formatPlan";
+
+const PLAN_CARDS = PLANS;
 
 function textOf(plan: Plan): string {
   return renderToStaticMarkup(<PlanCard plan={plan} />)
@@ -18,22 +20,22 @@ function textOf(plan: Plan): string {
  * hard-coded price in the markup fails here.
  */
 function catalogNumbers(plan: Plan): Set<string> {
-  return new Set(
-    [plan.priceUsd, plan.limits.creditsPerMonth, plan.limits.workspaces]
-      .filter((value): value is number => value !== null)
-      .map((value) => value.toLocaleString("en-US")),
-  );
+  const derived = `${formatPrice(plan)} ${formatCreditsPerMonth(plan.creditsPerMonth)} ${plan.seatsIncluded}`;
+  return new Set(derived.match(/\d[\d,]*/g) ?? []);
 }
 
 describe("a plan card", () => {
-  it("prints the price, the credits and the workspace allowance from the catalog", () => {
+  it("prints the price, the credits and the features from the catalog", () => {
     for (const plan of PLAN_CARDS) {
       const text = textOf(plan);
 
-      expect(text, `${plan.name} price`).toContain(formatPlanPrice(plan));
-      expect(text, `${plan.name} credits`).toContain(planCredits(plan));
-      expect(text, `${plan.name} workspaces`).toContain(planWorkspaces(plan));
       expect(text, `${plan.name} name`).toContain(plan.name);
+      expect(text, `${plan.name} price`).toContain(formatPrice(plan));
+      expect(text, `${plan.name} credits`).toContain(formatCreditsPerMonth(plan.creditsPerMonth));
+
+      for (const feature of plan.features) {
+        expect(text, `${plan.name} feature`).toContain(feature);
+      }
     }
   });
 
