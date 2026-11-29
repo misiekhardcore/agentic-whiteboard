@@ -78,7 +78,10 @@ test("signing out deletes the session row, so an old cookie is unauthenticated",
   const replayPage = await replayed.newPage();
 
   try {
-    await replayPage.goto("/");
+    // `/` is the public landing page now, so the stale cookie has to be tried
+    // against a protected route: the session row is gone, so the app sends it
+    // to sign-in instead of opening the workspace index.
+    await replayPage.goto("/workspaces");
     await replayPage.waitForURL((url) => url.pathname === "/sign-in");
   } finally {
     await replayed.close();
@@ -124,7 +127,8 @@ test("a reset link sets a new password and ends the sessions opened before it", 
     const replayed = await browser.newContext({ storageState: oldCookie });
     const replayPage = await replayed.newPage();
     try {
-      await replayPage.goto("/");
+      // The old cookie must not open a protected page after the reset.
+      await replayPage.goto("/workspaces");
       await replayPage.waitForURL((url) => url.pathname === "/sign-in");
     } finally {
       await replayed.close();

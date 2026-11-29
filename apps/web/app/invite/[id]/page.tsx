@@ -17,7 +17,10 @@ import { routes, signInPath, signUpPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadInvitation } from "@/src/server/identity/invitations";
 
-export const metadata: Metadata = { title: "Team invitation" };
+export const metadata: Metadata = {
+  title: "Team invitation",
+  robots: { index: false, follow: false },
+};
 export const dynamic = "force-dynamic";
 
 export default async function InvitationPage({ params }: PageProps<"/invite/[id]">) {

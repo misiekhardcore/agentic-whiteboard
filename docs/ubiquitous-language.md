@@ -101,20 +101,22 @@ is a defect.
 
 ## Billing and plans
 
-| Term            | Definition                                                                                                                                                                                                                                                                          | Owner                  |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| plan            | A catalog entry: name, audience, price, included credits, seats and features. `team` is the name of a plan, never a second word for an organization.                                                                                                                                | `packages/capabilities` |
-| plan catalog    | The one module where every plan's price, credits, seats and feature list live. The billing page, the checkout call and the entitlement rules read it; a page that writes one of its numbers is a defect.                                                                          | `packages/capabilities` |
-| plan limit      | A counted number a plan allows, where unlimited is spelled `null`: workspaces, and agent credits per month.                                                                                                                                                                        | `packages/capabilities` |
-| plan capability | A feature a plan switches on: live collaboration, voice input, share links, PDF export.                                                                                                                                                                                             | `packages/capabilities` |
-| entitlement     | What one billing owner may use right now: its plan, seats, period and credit usage. One row keyed by `(owner_type, owner_id)`; a paid one applies until its period end and only a verified webhook writes it.                                                                       | `packages/capabilities` |
-| default plan    | The free plan granted to a person or an organization the moment it is created, by `grant_default_plan`; the backfill gives the same plan to the rows that predate it.                                                                                                                | `packages/db`           |
-| subscription    | Our mirror of one Stripe subscription, one row per billing owner. Active, trialing and past due grant the plan; a cancelled one keeps the period already paid for and its row.                                                                                                      | `packages/db`           |
-| billing owner   | Who pays: a person or an organization, by that owner's id. A person's own plan and each organization's plan are independent rows.                                                                                                                                                   | `packages/capabilities` |
-| seat            | One person a plan is bought for. A checkout counts the account's active members and refuses fewer, naming the number.                                                                                                                                                              | `packages/capabilities` |
-| usage window    | The period a count belongs to: a subscriber's provider period, otherwise the UTC calendar month.                                                                                                                                                                                   | `packages/capabilities` |
-| allowance       | The per-member prompt quota inside the paying account. It counts prompts created in the window, skips branched copies and still counts superseded ones; a refused request is not a prompt.                                                                                         | `lib/ai`                |
-| plan change     | Repricing the existing subscription instead of opening a second one, prorated onto the next invoice. In this slice a live subscription is changed through the provider's portal, not a second checkout.                                                                             | `packages/capabilities` |
+| Term            | Definition                                                                                                                                                                                 | Owner         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
+| plan            | A catalog entry: name, audience, price, included credits, seats and features. `team` is the name of a plan, never a second word for an organization. | `packages/capabilities` |
+| plan catalog    | The module of plan facts a surface reads instead of copying a number. The public landing page reads `@v2/contracts`; the Billing section and the entitlement rules read the catalog in `packages/capabilities`. | `@v2/contracts`, `packages/capabilities` |
+| plan limit      | A counted number a plan allows, where unlimited is spelled `null`: workspaces, and agent credits per month. | `@v2/contracts` |
+| plan capability | A feature a plan switches on: live collaboration, voice input, share links, PDF export. | `@v2/contracts` |
+| entitlement     | What one billing owner may use right now: its plan, seats, period and credit usage. One row keyed by `(owner_type, owner_id)`; a paid one applies until its period end and only a verified webhook writes it. | `packages/capabilities` |
+| default plan    | The free plan granted to a person or an organization the moment it is created, by `grant_default_plan`; the backfill gives the same plan to the rows that predate it. | `packages/db` |
+| subscription    | Our mirror of one Stripe subscription, one row per billing owner. Active, trialing and past due grant the plan; a cancelled one keeps the period already paid for and its row. | `packages/db` |
+| billing owner   | Who pays: a person or an organization, by that owner's id. A person's own plan and each organization's plan are independent rows. | `packages/capabilities` |
+| seat            | One person a plan is bought for. A checkout counts the account's active members and refuses fewer, naming the number. | `packages/capabilities` |
+| usage window    | The period a count belongs to: a subscriber's provider period, otherwise the UTC calendar month. | `packages/capabilities` |
+| allowance       | The per-member prompt quota inside the paying account. It counts prompts created in the window, skips branched copies and still counts superseded ones; a refused request is not a prompt. | `lib/ai` |
+| plan change     | Repricing the existing subscription instead of opening a second one, prorated onto the next invoice. In this slice a live subscription is changed through the provider's portal, not a second checkout. | `packages/capabilities` |
+| plan hand-off   | The chosen plan's id carried in `?plan=` from the landing page through sign-up to the signed-in destination. | `apps/web` |
+| landing page    | The public `/` a signed-out visitor reads: hero, how it works, the surfaces, plans, closing call to action and footer. A signed-in visit redirects to the workspace index instead. | `apps/web` |
 
 ## Agent thread
 
@@ -168,12 +170,8 @@ is a defect.
 - **Archive, restore, delete.** Archive is reversible and frees the plan slot.
   Restore undoes it. Delete is permanent, and only possible after archiving.
 - **Plan, subscription, entitlements.** The plan is catalog data, the
-  subscription is mirrored Stripe state, and the entitlement is what the
+  subscription is mirrored Stripe state, and the entitlements are what the
   account may do once both resolve.
-- **Checkout return, webhook grant.** Returning from checkout is a redirect and
-  grants nothing; only a verified provider event writes an entitlement. A
-  duplicated event is refused by its id, so a period or a credit grant is never
-  counted twice.
 - **Status, stage.** One value: coded and stored as `status`, labelled "stage"
   in the interface, where each value is a board column.
 - **Stage move, workspace edit, activity.** A stage move is one kind of activity,

@@ -17,7 +17,8 @@ const AUTH_PAGES: readonly string[] = [routes.signIn, routes.signUp];
  * session itself and redirects once when it is real.
  *
  * A protected visit remembers the exact path and query, and sign-in returns
- * there afterwards.
+ * there afterwards. `/` is deliberately outside the matcher: it answers with
+ * the landing page when signed out, so the edge gate has nothing to redirect.
  */
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -31,5 +32,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/workspaces/:path*", "/dashboard/:path*"],
+  matcher: ["/workspaces/:path*", "/dashboard/:path*"],
 };

@@ -1,8 +1,15 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { routes } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
+
+/** Crawlable so the directive is read, but never a search result. */
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+  alternates: { canonical: null },
+};
 
 /**
  * The signed-out shell. It holds no actor of its own; it only checks whether
