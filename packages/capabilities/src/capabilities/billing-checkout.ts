@@ -28,6 +28,10 @@ export const billingCheckout = defineCapability<
   description: "Open the provider's checkout for a paid plan and the account's seat count.",
   effect: "write",
   callers: ["human"],
+  tool: {
+    kind: "not-a-tool",
+    reason: "Buying a plan is a person's own act; the agent never opens a checkout.",
+  },
   input: z.object({
     planId: z.enum(PLAN_IDS),
     seats: z.number().int().positive().max(10_000).optional(),

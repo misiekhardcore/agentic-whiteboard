@@ -22,6 +22,10 @@ export const billingPortal = defineCapability<
   description: "Open the provider's billing portal for the active account's subscription.",
   effect: "write",
   callers: ["human"],
+  tool: {
+    kind: "not-a-tool",
+    reason: "Managing a subscription is a person's own act; the agent never opens the portal.",
+  },
   input: z.object({}),
   output: z.object({ url: z.string().url() }),
   authorize: async (context) => {

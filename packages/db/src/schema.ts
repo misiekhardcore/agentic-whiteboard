@@ -4,6 +4,7 @@ import {
   customType,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -305,7 +306,63 @@ export const billingInvoice = pgTable(
   (table) => [index("billing_invoice_owner_idx").on(table.ownerType, table.ownerId)],
 );
 
+/**
+ * One accepted turn's identity and terminal state. The transcript is not here:
+ * it lives in the checkpoint below, so there is one copy of the conversation.
+ * `(conversation_id, message_id)` makes a resend the same turn, and the partial
+ * unique index refuses a second simply-running turn in one conversation.
+ */
+export const agentRun = pgTable(
+  "agent_run",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id").notNull(),
+    messageId: text("message_id").notNull(),
+    workspaceId: text("workspace_id").references(() => workspace.id, { onDelete: "cascade" }),
+    accountId: text("account_id").notNull(),
+    requestedByUserId: text("requested_by_user_id").notNull(),
+    status: text("status").notNull().default("running"),
+    abortReason: text("abort_reason"),
+    /** The process that owns the run; null once the run is terminal. */
+    leaseHolder: text("lease_holder"),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("agent_run_conversation_message_idx").on(table.conversationId, table.messageId),
+    uniqueIndex("agent_run_running_conversation_idx")
+      .on(table.conversationId)
+      .where(sql`status = 'running'`),
+    index("agent_run_conversation_created_idx").on(table.conversationId, table.createdAt),
+    index("agent_run_lease_expires_at_idx").on(table.leaseExpiresAt),
+  ],
+);
+
+/**
+ * The graph's state after one node: the conversation so far and the step it
+ * reached. The transcript is served from here, never from a second message
+ * table, so a reload and a restarted process render the same thread.
+ */
+export const agentCheckpoint = pgTable(
+  "agent_checkpoint",
+  {
+    conversationId: text("conversation_id").notNull(),
+    checkpointId: text("checkpoint_id").notNull(),
+    parentId: text("parent_id"),
+    step: integer("step").notNull(),
+    state: jsonb("state").$type<unknown>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.conversationId, table.checkpointId] }),
+    index("agent_checkpoint_conversation_step_idx").on(table.conversationId, table.step),
+  ],
+);
+
 export type WorkspaceRow = typeof workspace.$inferSelect;
+export type AgentRunRow = typeof agentRun.$inferSelect;
+export type AgentCheckpointRow = typeof agentCheckpoint.$inferSelect;
 export type WorkspaceActivityRow = typeof workspaceActivity.$inferSelect;
 export type NewWorkspaceRow = typeof workspace.$inferInsert;
 export type MemberRow = typeof member.$inferSelect;

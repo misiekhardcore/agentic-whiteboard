@@ -24,6 +24,11 @@ export const readWorkspace = defineCapability<
   description: "Read a workspace's name, document revision and read-only state.",
   effect: "read",
   callers: ["human", "agent"],
+  tool: {
+    kind: "not-a-tool",
+    reason:
+      "The run already carries the workspace it acts in; doc.read is the one projected read tool.",
+  },
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({
     title: z.string(),
