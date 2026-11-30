@@ -39,6 +39,11 @@ This record covers #97. It is the only surface in the epic that needs no actor.
   to mark the card whose checkout finishes the purchase.
 - Adding a public page is a routes-table entry, data module and section; the
   signed-in shell is untouched.
+- Accessibility is checked rather than reviewed: `palette.test.ts` reads the
+  shipped design tokens and fails on any text/token pair below the WCAG AA
+  ratio in either theme, and `landing-keyboard.spec.ts` walks the real tab
+  order, asserting a visible focus indicator on every control and the plan
+  tabs' arrow-key switching.
 
 ## Deferred
 
@@ -46,5 +51,3 @@ This record covers #97. It is the only surface in the epic that needs no actor.
 - Legal pages: privacy and terms have no copy or route yet.
 - A real canvas surface in the showcase (#77); the mock is markup of the
   intended surface and is replaced when the canvas ships.
-- A contrast and keyboard audit beyond the shared tokens, focus ring, landmarks,
-  skip-free single-page tab order and the plan tabs' own keyboard support.
