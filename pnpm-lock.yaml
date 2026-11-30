@@ -195,6 +195,16 @@ importers:
         version: 6.0.3
 
   apps/agent:
+    dependencies:
+      '@v2/capabilities':
+        specifier: workspace:*
+        version: link:../../packages/capabilities
+      '@v2/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
+      '@v2/db':
+        specifier: workspace:*
+        version: link:../../packages/db
     devDependencies:
       '@types/node':
         specifier: ^26.6.6

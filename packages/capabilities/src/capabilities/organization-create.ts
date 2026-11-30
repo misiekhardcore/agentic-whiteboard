@@ -30,6 +30,10 @@ export const organizationCreate = defineCapability<
   description: "Create an organization owned by the signed-in person, with a generated slug.",
   effect: "write",
   callers: ["human"],
+  tool: {
+    kind: "not-a-tool",
+    reason: "Account management is a person's own surface; the agent holds no seat.",
+  },
   input: z.object({
     name: z.string().max(ORGANIZATION_NAME_MAX, `Use at most ${ORGANIZATION_NAME_MAX} characters.`),
   }),

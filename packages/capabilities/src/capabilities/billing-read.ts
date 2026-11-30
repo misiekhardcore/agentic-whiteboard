@@ -84,6 +84,10 @@ export const billingRead = defineCapability<
     "Read the active account's plan, seats, period end, credits, invoices and available plans.",
   effect: "read",
   callers: ["human"],
+  tool: {
+    kind: "not-a-tool",
+    reason: "Billing is the account's own surface; the agent is given no billing tool.",
+  },
   input: z.object({}),
   output: z.object({ view: viewSchema }),
   authorize: async (context) => {

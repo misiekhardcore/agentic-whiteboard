@@ -135,6 +135,20 @@ is a defect.
 | rewind             | An edited or re-sent prompt that replaces the branch point and everything after it. The new prompt is counted; the replaced turns are superseded.                                                                                                                                                             | `lib/ai` |
 | branch             | A new conversation holding a copy of another's live turns through a chosen reply. Copies are history: they are skipped by the allowance, and only a finished turn can be branched.                                                                                                                            | `lib/ai` |
 
+## Agent service (v2)
+
+| Term            | Definition                                                                                                                                                                                                                                        | Owner                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| agent run       | One accepted turn's row: its identity, requester, account, workspace, lease and terminal state. It never carries the transcript.                                                                                                                  | `apps/agent` + `packages/db` |
+| turn            | One posted message, keyed by its message identity. Posting the same identity again is the same turn, and a second live turn in one conversation is refused.                                                                                      | `apps/web`            |
+| checkpoint      | The graph's state after one node: the conversation so far and the step reached. It is the only copy of the transcript, so history is served from it.                                                                                              | `apps/agent`          |
+| run lease       | The exclusive claim one process holds on a run, with an expiry renewed by a heartbeat. An expired lease is the only way another process may take the run over.                                                                                    | `apps/agent`          |
+| interrupted     | The terminal state the reaper writes when a run's lease expired: the process died, the conversation did not.                                                                                                                                    | `packages/db`         |
+| stopped         | The terminal state a person writes by stopping the run. It is not an abort: authority was not lost.                                                                                                                                               | `apps/agent`          |
+| aborted         | The terminal state when the requester or their membership is gone. It records the reason, stops at the next model or capability call, and writes nothing afterwards.                                                                              | `packages/capabilities` |
+| tool projection | How a capability appears to the model: either a tool with a model-facing name and description, or a reason it is not one. A capability that declares neither fails the registry test.                                                              | `packages/capabilities` |
+| agent panel     | The chat column beside the document. It holds no second copy of the thread; every mount reads the checkpoint and paints the live stream.                                                                                                          | `apps/web`            |
+
 ## Live updates
 
 | Term           | Definition                                                                                                                                                                             | Owner              |
