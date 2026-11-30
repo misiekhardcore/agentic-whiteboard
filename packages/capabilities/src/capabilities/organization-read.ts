@@ -56,10 +56,6 @@ export const organizationRead = defineCapability<
     "Read the active account's Organization section: role, members, pending invitations and the person's organizations.",
   effect: "read",
   callers: ["human"],
-  tool: {
-    kind: "not-a-tool",
-    reason: "Account management is a person's own surface; the agent holds no seat.",
-  },
   input: z.object({}),
   output: z.object({ view: viewSchema }),
   authorize: async (context) => {

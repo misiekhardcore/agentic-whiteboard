@@ -21,10 +21,6 @@ export const memberInvite = defineCapability<
   description: "Invite an email address to the active organization with a role.",
   effect: "write",
   callers: ["human"],
-  tool: {
-    kind: "not-a-tool",
-    reason: "Account management is a person's own surface; the agent holds no seat.",
-  },
   input: z.object({
     email: z.string().trim().min(3).max(320),
     role: z.enum(["owner", "admin", "member"]),
