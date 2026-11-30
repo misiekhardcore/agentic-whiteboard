@@ -26,7 +26,6 @@ const readLength = defineCapability({
   description: "Reads the length of a string it was authorized for.",
   effect: "read",
   callers: ["human"],
-  tool: { kind: "not-a-tool", reason: "A test fixture." },
   input: z.object({ value: z.string() }),
   output: z.object({ length: z.number() }),
   authorize: (_ctx, input) => ({ value: input.value }),
@@ -53,7 +52,6 @@ describe("invoke", () => {
       description: "Only runs when its row is found.",
       effect: "read",
       callers: ["human"],
-      tool: { kind: "not-a-tool", reason: "A test fixture." },
       input: z.object({}),
       output: z.object({ ok: z.boolean() }),
       authorize: () => null,
@@ -76,7 +74,6 @@ describe("invoke", () => {
       description: "Only the agent may call this.",
       effect: "read",
       callers: ["agent"],
-      tool: { kind: "not-a-tool", reason: "A test fixture." },
       input: z.object({}),
       output: z.object({ ok: z.boolean() }),
       run: () => {

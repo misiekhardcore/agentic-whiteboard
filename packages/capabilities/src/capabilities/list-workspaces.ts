@@ -36,11 +36,6 @@ export const listWorkspaces = defineCapability<
     "List the workspaces of the person's active account, newest activity first, with each workspace's stage, surfaces, preview and who touched it most recently. Archived workspaces are left out unless `includeArchived` is true.",
   effect: "read",
   callers: ["human", "agent"],
-  tool: {
-    kind: "not-a-tool",
-    reason:
-      "A run is scoped to one workspace; listing the account's board is not a run operation yet.",
-  },
   input: z.object({ includeArchived: z.boolean().optional() }),
   output: z.object({ workspaces: z.array(summarySchema) }),
   authorize: (context) => {

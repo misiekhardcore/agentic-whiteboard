@@ -50,13 +50,7 @@ the agent status and the rest of the page render, and only the document area
 reports itself as unavailable.
 
 The workspace also reports the agent service's health. The agent process answers
-`/health`, and beside the editor it opens a conversation: a question is answered
-from the document through `doc.read`, shown as a tool call, and the thread is
-served from the agent's checkpoint after a reload, a process restart or in a
-fresh browser. A run row holds the turn's identity, lease and terminal state; a
-lease that expires reads as interrupted and the next message resumes from the
-last checkpoint. See
-[docs/architecture/agent-service.md](docs/architecture/agent-service.md).
+`/health` and nothing else in this slice.
 
 ## Layout
 
@@ -68,7 +62,7 @@ last checkpoint. See
 | `packages/config`       | The shared TypeScript base, ESLint preset and Vitest preset.                                                                                    |
 | `apps/web`              | Next.js routes, the adapters that implement the kernel's ports, the token route and the document editor.                                        |
 | `apps/collab`           | The document room owner: Hocuspocus, token verification, the room lease and debounced snapshots.                                                |
-| `apps/agent`            | The agent service: the reason/act graph, its checkpoints, the lease and the one read tool it exposes.                                           |
+| `apps/agent`            | The agent service. This slice ships its health endpoint only.                                                                                   |
 
 Content only ever moves through a room owner. Metadata lives in Postgres.
 `packages/capabilities` imports no framework, no database client and no app;

@@ -31,11 +31,6 @@ export const createWorkspace = defineCapability<
     "Create a blank workspace in the person's active account with the given name, or the default name when none is given.",
   effect: "write",
   callers: ["human"],
-  tool: {
-    kind: "not-a-tool",
-    reason:
-      "Creating work stays a person's decision in this slice; the agent is given no workspace write.",
-  },
   input: z.object({ name: z.string().trim().max(WORKSPACE_NAME_MAX).optional() }),
   output: z.object({
     workspace: z.object({

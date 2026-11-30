@@ -206,27 +206,6 @@ describe("the workspace skeleton", () => {
     }
   });
 
-  it("keeps the model provider inside the agent service", async () => {
-    const packages = await loadPackages();
-
-    for (const pkg of packages) {
-      if (pkg.name === "@v2/agent" || pkg.name === "@v2/config") continue;
-
-      for (const file of await listFiles(pkg.directory)) {
-        if (!SOURCE_EXTENSIONS.some((extension) => file.endsWith(extension))) continue;
-        const source = await readText(file);
-
-        expect(source.includes("AGENT_MODEL_"), `${relative(repoRoot, file)} names the model`).toBe(
-          false,
-        );
-        expect(
-          source.includes("/chat/completions"),
-          `${relative(repoRoot, file)} speaks the provider dialect`,
-        ).toBe(false);
-      }
-    }
-  });
-
   it("keeps the contracts package free of runtime dependencies", async () => {
     const contracts = (await loadPackages()).find((pkg) => pkg.name === "@v2/contracts");
     if (contracts === undefined) throw new Error("The contracts package is missing");

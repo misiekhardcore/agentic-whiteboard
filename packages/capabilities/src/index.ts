@@ -84,7 +84,7 @@ export type {
   WorkspaceSummaryRecord,
 } from "./context";
 export { defineCapability } from "./define";
-export type { AppCapability, ToolProjection } from "./define";
+export type { AppCapability } from "./define";
 export { invoke } from "./invoke";
 export { agentCapabilities, capabilities } from "./registry";
 export { refusal, success } from "./result";

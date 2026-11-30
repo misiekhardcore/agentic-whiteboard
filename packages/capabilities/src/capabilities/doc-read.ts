@@ -63,12 +63,6 @@ export const docRead = defineCapability<
     "Read a workspace document's outline, a range of blocks, or blocks matching a search.",
   effect: "read",
   callers: ["human", "agent"],
-  tool: {
-    kind: "tool",
-    name: "doc.read",
-    description:
-      "Read the workspace document: its outline, a range of blocks, or blocks matching a search.",
-  },
   input: z.object({ workspaceId: z.string().min(1), view: viewSchema }),
   output: z.object({ revision: z.string(), blocks: z.array(blockSchema) }),
   authorize: async (context, input) => {
