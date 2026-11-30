@@ -16,9 +16,11 @@ const webServer = (Array.isArray(base.webServer) ? base.webServer : [])
   .filter((server) => !server.command.includes("broadcast-sink"))
   .map((server) => {
     // The app posts to the real gateway here, not to a sink that is absent.
-    const env = { ...server.env };
-    delete env.REALTIME_BROADCAST_URL;
-    return { ...server, env };
+    // An empty value rather than a deleted one: Playwright merges the parent's
+    // `process.env` under this object, and the base config has already set the
+    // sink's address there. Only an explicit empty value reaches the child, and
+    // `readAppConfig` treats empty as unset, so it falls back to `SUPABASE_URL`.
+    return { ...server, env: { ...server.env, REALTIME_BROADCAST_URL: "" } };
   });
 
 export default defineConfig({
