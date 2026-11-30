@@ -92,9 +92,7 @@ describe("workspace.list", () => {
     expect(listForAccount).toHaveBeenCalledWith("account-1", { includeArchived: false });
   });
 
-  it("declares the dataset a caller must re-read after a change", () => {
-    expect(listWorkspaces.changes?.({ workspaces: [] })).toEqual([
-      { key: "workspaces", scope: "account" },
-    ]);
+  it("declares no change of its own: publishing belongs to the write", () => {
+    expect(listWorkspaces.changes).toBeUndefined();
   });
 });

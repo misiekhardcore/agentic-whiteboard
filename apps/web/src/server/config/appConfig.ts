@@ -36,6 +36,12 @@ export type AppConfig = {
     browserKey: string;
     /** The EC private key the app signs Realtime tokens with; server-only. */
     jwtPrivateKey: string;
+    /**
+     * Where the server posts change broadcasts. It is the gateway unless a
+     * deployment or the e2e run points it elsewhere; the browser still dials
+     * `browserUrl`.
+     */
+    realtimeUrl: string;
   };
   media: { storageUrl: string; bucket: string };
 };
@@ -72,6 +78,7 @@ export function readAppConfig(env: Record<string, string | undefined> = process.
       browserUrl: read("NEXT_PUBLIC_SUPABASE_URL"),
       browserKey: publishableKey,
       jwtPrivateKey: read("SUPABASE_JWT_PRIVATE_KEY"),
+      realtimeUrl: value(env, "REALTIME_BROADCAST_URL") ?? supabaseUrl,
     },
     media: {
       storageUrl: value(env, "MEDIA_STORAGE_URL") ?? supabaseUrl,

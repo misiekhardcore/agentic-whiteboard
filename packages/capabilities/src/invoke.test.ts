@@ -1,6 +1,6 @@
 import type { Actor } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "./testing";
@@ -86,5 +86,96 @@ describe("invoke", () => {
 
     expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
     expect(ran).toBe(false);
+  });
+});
+
+const writer = defineCapability({
+  name: "test.write",
+  description: "Writes and declares the datasets the write changed.",
+  effect: "write",
+  callers: ["human"],
+  input: z.object({}),
+  output: z.object({ saved: z.boolean() }),
+  run: () => success({ saved: true }),
+  changes: () => [
+    { key: "workspaces", scope: "account" },
+    { key: "organization", scope: "person" },
+    { key: "workspaces", scope: "account" },
+  ],
+});
+
+describe("invoke and the changes a call declared", () => {
+  it("publishes exactly the declared keys once, after the handler, tagged with the caller", async () => {
+    const published: unknown[] = [];
+
+    const result = await invoke(
+      writer,
+      { ...context(), publishChanges: (batches) => published.push(batches) },
+      {},
+    );
+
+    expect(result).toEqual({ ok: true, saved: true });
+    expect(published).toEqual([
+      [
+        { topic: "app:org:account-1", keys: ["workspaces"] },
+        { topic: "app:user:user-1", keys: ["organization"] },
+      ],
+    ]);
+  });
+
+  it("publishes nothing when the handler refused", async () => {
+    const refusing = defineCapability({
+      name: "test.refusing-write",
+      description: "Declares a change but answers a refusal.",
+      effect: "write",
+      callers: ["human"],
+      input: z.object({}),
+      output: z.object({ saved: z.boolean() }),
+      run: () => ({ ok: false, code: "forbidden", error: "Not this time." }) as const,
+      changes: () => [{ key: "workspaces", scope: "account" }],
+    });
+    const publishChanges = vi.fn();
+
+    const result = await invoke(refusing, { ...context(), publishChanges }, {});
+
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    expect(publishChanges).not.toHaveBeenCalled();
+  });
+
+  it("publishes nothing from a read, even when it names a dataset", async () => {
+    const read = defineCapability({
+      name: "test.read-with-keys",
+      description: "A read that names a dataset anyway.",
+      effect: "read",
+      callers: ["human"],
+      input: z.object({}),
+      output: z.object({ saved: z.boolean() }),
+      run: () => success({ saved: false }),
+      changes: () => [{ key: "workspaces", scope: "account" }],
+    });
+    const publishChanges = vi.fn();
+
+    await invoke(read, { ...context(), publishChanges }, {});
+
+    expect(publishChanges).not.toHaveBeenCalled();
+  });
+
+  it("does not fail a committed write when the publisher throws", async () => {
+    const result = await invoke(
+      writer,
+      {
+        ...context(),
+        publishChanges: () => {
+          throw new Error("the scheduler refused the context");
+        },
+      },
+      {},
+    );
+
+    expect(result).toEqual({ ok: true, saved: true });
+  });
+
+  it("runs without a publisher, as a seed script or a test harness does", async () => {
+    await expect(invoke(writer, context(), {})).resolves.toEqual({ ok: true, saved: true });
   });
 });

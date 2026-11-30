@@ -156,6 +156,17 @@ is a defect.
 | room token | A short-lived claim minted by the app naming the actor, room, account and permission. The room owner verifies it and re-checks membership at apply time, because a run outlives a membership.                                                                                                             | `apps/web`             |
 | room lease | The exclusive claim an instance of a room owner holds on one room, with an expiry. A second instance refuses the room and names the holder; an expired lease is the only way to take it over.                                                                                                             | `apps/collab`          |
 
+## Live changes
+
+| Term        | Definition                                                                                                                                                                                            | Owner                   |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| change      | The declared fact that a dataset a page shows differs after a successful write. It is a key and a scope, never a row, so it can be late but cannot be wrong.                                           | `packages/contracts`    |
+| change key  | The dataset a page names and re-reads: `workspaces`, `organization`, or one workspace's own `workspace:<id>`. Not a route.                                                                             | `packages/contracts`    |
+| change scope| `person` or `account`. It decides the topic; the publisher never chooses one from a body, a query or a header.                                                                                         | `packages/contracts`    |
+| topic       | The private Realtime channel a change is published on: `app:user:<personId>` or `app:org:<accountId>`. A personal account's topic is the person's.                                                      | `apps/web`              |
+| publication | Handing a write's changes to the gateway. It is scheduled after the response, at most once, and its failure is logged rather than raised.                                                              | `apps/web`              |
+| delivery    | Realtime handing a publication to a joined socket. It can fail, so every reaction re-reads through the app's own authorization.                                                                        | `apps/web`              |
+
 ## Distinctions that carry rules
 
 - **Person, account, organization.** A person is a human. An account is the

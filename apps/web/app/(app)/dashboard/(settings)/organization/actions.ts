@@ -1,7 +1,7 @@
 "use server";
 
 import { isRole } from "@v2/contracts";
-import { revalidatePath } from "next/cache";
+import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -43,7 +43,9 @@ export async function createOrganizationAction(
 
   if (!result.ok) return { ...stateOf(result), values: { name } };
 
-  revalidatePath(routes.dashboardOrganization);
+  // The caller's own route re-reads from the action's response; the other tabs
+  // and members are reached by the capability's broadcast, not by a path.
+  refresh();
   return stateOf(result);
 }
 
@@ -69,7 +71,7 @@ export async function inviteMemberAction(
 
   if (!result.ok) return { ...stateOf(result), values: { email } };
 
-  revalidatePath(routes.dashboardOrganization);
+  refresh();
   return stateOf(result);
 }
 
@@ -86,7 +88,7 @@ export async function removeMemberAction(
   const result = await removeMember({ memberId, session, headers: await headers() });
   if (!result.ok) return stateOf(result);
 
-  revalidatePath(routes.dashboardOrganization);
+  refresh();
   return stateOf(result);
 }
 
@@ -110,7 +112,7 @@ export async function changeMemberRoleAction(
   });
   if (!result.ok) return stateOf(result);
 
-  revalidatePath(routes.dashboardOrganization);
+  refresh();
   return stateOf(result);
 }
 
@@ -127,7 +129,7 @@ export async function switchAccountAction(
   const result = await switchAccount({ organizationId, headers: await headers() });
   if (!result.ok) return stateOf(result);
 
-  revalidatePath(routes.dashboardOrganization);
+  refresh();
   return stateOf(result);
 }
 

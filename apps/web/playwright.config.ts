@@ -9,7 +9,9 @@ loadEnvironment(fileURLToPath(new URL("../../", import.meta.url)));
 
 const webPort = process.env.E2E_WEB_PORT ?? "3100";
 const docPort = process.env.E2E_DOC_PORT ?? "3103";
+const sinkPort = process.env.E2E_BROADCAST_SINK_PORT ?? "3300";
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${webPort}`;
+const sinkUrl = `http://127.0.0.1:${sinkPort}`;
 const databaseUrl =
   process.env.DATABASE_URL ??
   "postgresql://postgres:postgres@localhost:54322/agentic_whiteboard_v2";
@@ -29,7 +31,14 @@ const serviceEnv = {
   BETTER_AUTH_SECRET:
     process.env.BETTER_AUTH_SECRET ?? "e2e-only-better-auth-secret-0123456789abcdef",
   WEB_URL: baseURL,
+  // The publication sink stands in for the gateway's broadcast endpoint, so a
+  // capability that stops publishing fails here without a stack. The specs read
+  // the same address, which is why it is exported rather than only set on the
+  // web server.
+  REALTIME_BROADCAST_URL: process.env.REALTIME_BROADCAST_URL ?? sinkUrl,
 };
+
+process.env.REALTIME_BROADCAST_URL ??= sinkUrl;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -52,6 +61,13 @@ export default defineConfig({
   webServer: skipWebServer
     ? undefined
     : [
+        {
+          command: "node ../../scripts/broadcast-sink.mjs",
+          url: `${sinkUrl}/health`,
+          env: { BROADCAST_SINK_PORT: sinkPort },
+          reuseExistingServer: false,
+          timeout: 30_000,
+        },
         {
           command: "pnpm --filter @v2/collab exec tsx src/index.ts",
           url: `http://127.0.0.1:${docPort}/health`,

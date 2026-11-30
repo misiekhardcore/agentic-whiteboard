@@ -9,7 +9,8 @@
     "lint": "next typegen && eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:realtime": "playwright test --config playwright.realtime.config.ts"
   },
   "dependencies": {
     "@hocuspocus/provider": "^4.9.0",

@@ -1,4 +1,4 @@
-import { callerOf } from "@v2/contracts";
+import { callerOf, changesByTopic } from "@v2/contracts";
 import type { Result } from "@v2/contracts";
 
 import type { CapabilityContext } from "./context";
@@ -45,5 +45,22 @@ export async function invoke<Input, Output extends object, Resource>(
 
   // The payload is parsed, not cast: a handler returning the wrong shape is a
   // bug and must fail loudly instead of handing a caller a malformed result.
-  return { ok: true, ...capability.output.parse(output) };
+  const result = { ok: true as const, ...capability.output.parse(output) };
+
+  // A refusal returned above publishes nothing, and a read declares nothing:
+  // only a committed write names the datasets it changed. Publication is
+  // scheduled after the handler and never awaited, so a slow gateway can delay
+  // a result but cannot fail it.
+  if (capability.effect === "write" && capability.changes !== undefined) {
+    const batches = changesByTopic(capability.changes(result), context.actor);
+    if (batches.length > 0 && context.publishChanges !== undefined) {
+      try {
+        context.publishChanges(batches);
+      } catch {
+        // The publisher logs its own failure; a committed write is not one.
+      }
+    }
+  }
+
+  return result;
 }

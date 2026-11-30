@@ -11,8 +11,14 @@ export type {
   SafeParseResult,
   Success,
 } from "./capability";
-export type { Change } from "./changes";
-export { CHANGE_KEYS } from "./changes";
+export type { Change, ChangeBatch } from "./changes";
+export {
+  ACCOUNT_TOPIC_PREFIX,
+  CHANGE_KEYS,
+  changesByTopic,
+  PERSON_TOPIC_PREFIX,
+  topicForChange,
+} from "./changes";
 export {
   actorReference,
   BLOCK_ID_PATTERN,
