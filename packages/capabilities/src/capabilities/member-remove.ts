@@ -1,3 +1,4 @@
+import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { accountRefusal } from "../account-error";
@@ -71,4 +72,5 @@ export const memberRemove = defineCapability<
 
     return success({ removed: true });
   },
+  changes: () => [{ key: CHANGE_KEYS.organization, scope: "account" }],
 });

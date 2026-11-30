@@ -1,4 +1,4 @@
-import { CHANGE_KEYS, WORKSPACE_STATUSES, WORKSPACE_SURFACES } from "@v2/contracts";
+import { WORKSPACE_STATUSES, WORKSPACE_SURFACES } from "@v2/contracts";
 import { z } from "zod";
 
 import { can } from "../can";
@@ -23,8 +23,8 @@ const summarySchema = z.object({
  *
  * Ordering is a domain rule, not a property of a query: the newest activity
  * first, so the index and the board cannot disagree about what "recent" means.
- * The capability declares the dataset it reads so the live-update slice has one
- * fact to publish when a workspace changes.
+ * A read declares no change: publishing belongs to the write that changed the
+ * dataset, and a page render must not broadcast.
  */
 export const listWorkspaces = defineCapability<
   { includeArchived?: boolean },
@@ -51,7 +51,6 @@ export const listWorkspaces = defineCapability<
 
     return success({ workspaces: newestActivityFirst(workspaces) });
   },
-  changes: () => [{ key: CHANGE_KEYS.workspaces, scope: "account" }],
 });
 
 function newestActivityFirst(workspaces: WorkspaceSummaryRecord[]): WorkspaceSummaryRecord[] {

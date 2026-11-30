@@ -1,3 +1,4 @@
+import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { accountRefusal } from "../account-error";
@@ -66,4 +67,5 @@ export const memberInvite = defineCapability<
 
     return success({ invited: true });
   },
+  changes: () => [{ key: CHANGE_KEYS.organization, scope: "account" }],
 });

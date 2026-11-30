@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit && pnpm -r typecheck",
     "test": "pnpm -r test",
     "test:e2e": "pnpm db:setup && pnpm --filter @v2/web test:e2e",
+    "test:e2e:realtime": "pnpm --filter @v2/web test:e2e:realtime",
     "test:e2e:install": "pnpm --filter @v2/web exec playwright install chromium",
     "build": "pnpm -r build && pnpm check:client-keys",
     "check:client-keys": "tsx packages/config/security/check-client-keys.ts",

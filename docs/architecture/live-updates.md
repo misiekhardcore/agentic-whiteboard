@@ -36,7 +36,7 @@ site map, and made every new page a change to the capabilities it reads.
 | Delivery    | At most once, best effort, 2 s timeout, logged and swallowed                                                                                                                            | Freshness is the only thing at stake. A failed broadcast must never fail the write that already committed.                                                                       |
 | Same tab    | `action()` calls `refresh()` from `next/cache` after a successful call that declared changes; the prompt route announces its keys in `x-data-change-keys` and the composer applies them | The browser that acted already has a request in flight, so it does not wait for a socket. `refresh()` needs no path, which is what keeps the kernel from knowing the site map.   |
 | Client      | `ChangesProvider` routes keys to the components that named them (`RefreshOnChanges`, `useDataChanges`); `useChangeChannels` owns the socket                                             | One component per job: the registry is page knowledge, the socket is transport. The default reaction is `router.refresh()`, so there is no second client-side copy of the data.  |
-| Route gate  | `followsLiveChanges(pathname)` decides whether the page asks at all: only `/dashboard` and `/workspaces` (including a workspace) do                                                     | The marketing page, the auth utilities and an invitation can render for a visitor with no session, so asking there could only answer 401 - a console error on every public page. |
+| Route gate  | `followsLiveChanges(pathname)` decides whether the page asks at all: `/workspaces`, `/workspaces/:id` and `/dashboard/organization` do, and `/dashboard` joins when that page exists | The marketing page, the auth utilities and an invitation can render for a visitor with no session, so asking there could only answer 401 - a console error on every public page. |
 | Lifecycle   | The token is renewed every 25 minutes, a failed join is retried three times, and each channel tracks its own first join                                                                 | A token and a membership both expire while a socket stays open, and one topic recovering must not refresh for the other topic's initial subscription.                            |
 | Fallback    | `window.focus` and a re-subscribe both refresh the route                                                                                                                                | A socket reconnects, a laptop sleeps, a tab is backgrounded. Re-reading on those edges is what makes a missed event cost freshness instead of correctness.                       |
 | Security    | Private channels, `realtime.messages` RLS, a token minted per session                                                                                                                   | Realtime verifies the token and asks Postgres which topics the socket may read. The browser is told the topics; it never chooses them.                                           |
@@ -107,7 +107,7 @@ check.
 
 1. A capability returns `{ ok: true, … }`. `invoke` maps `changes(output)` into
    `Change` values with the caller as the actor.
-2. `groupChanges` picks a topic per scope: a person change always goes to the
+2. `changesByTopic` picks a topic per scope: a person change always goes to the
    person; an account change goes to the organization when one is active and to
    the person's own topic otherwise. Keys are deduplicated per topic.
 3. `broadcastChanges` posts one batch to `/realtime/v1/api/broadcast` through the
@@ -115,6 +115,14 @@ check.
 4. Realtime checks the topic policy and delivers to every socket subscribed.
 5. `ChangesProvider` dispatches the keys to the handlers registered for them; a
    handler is `router.refresh()` unless a component supplied its own.
+
+Steps 1 and 2 live in the kernel and the contracts: `invoke` calls
+`changesByTopic` with the actor, then hands the batches to the context's
+`publishChanges` port. The app's port schedules the broadcast with `after()`, so
+the write has already committed before the gateway is asked; a context built
+outside a request (a seed, a migration, a test harness) has no scheduler, logs
+once and still succeeds. A read declares no change, so a page render publishes
+nothing.
 
 The tab that made the request does not depend on step 4. A server action's
 response refreshes its own route, and a prompt's response carries the same keys

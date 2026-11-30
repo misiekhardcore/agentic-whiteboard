@@ -94,7 +94,39 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @v2/web exec playwright install --with-deps chromium
 
-      # The Realtime end-to-end job (#104) shares this stack rather than
-      # starting a second one.
       - name: Run end-to-end tests
         run: pnpm --filter @v2/web test:e2e
+
+  realtime:
+    name: E2E (Realtime)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4.4.0
+
+      - uses: pnpm/action-setup@v4.3.0
+        with:
+          version: 12.21.0
+
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Delivery needs the real gateway and the realtime.messages policy, so the
+      # suite is its own job against the same stack the end-to-end job starts.
+      - name: Start the stack
+        run: pnpm db:up
+
+      - name: Migrate, seed and install the policies
+        run: pnpm db:setup
+
+      - name: Install Chromium
+        run: pnpm --filter @v2/web exec playwright install --with-deps chromium
+
+      - name: Run the realtime delivery suite
+        run: pnpm test:e2e:realtime

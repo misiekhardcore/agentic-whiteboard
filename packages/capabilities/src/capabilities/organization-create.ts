@@ -1,3 +1,4 @@
+import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { accountRefusal, AccountActionError } from "../account-error";
@@ -83,4 +84,7 @@ export const organizationCreate = defineCapability<
 
     return accountRefusal(lastError);
   },
+  // The person sees a new owned organization and a new active account; no other
+  // member exists yet, so this is their own topic rather than the account's.
+  changes: () => [{ key: CHANGE_KEYS.organization, scope: "person" }],
 });

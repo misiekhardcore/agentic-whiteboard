@@ -72,6 +72,7 @@ export { readWorkspace } from "./capabilities/read-workspace";
 export type {
   AccountSummary,
   CapabilityContext,
+  ChangesPublisher,
   MemberRecord,
   MembershipRecord,
   OrganizationFacts,

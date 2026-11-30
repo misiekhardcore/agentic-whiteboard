@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "@konopskidev/ui/components/card";
 import type { AccountSummary, OrganizationView } from "@v2/capabilities";
+import { CHANGE_KEYS } from "@v2/contracts";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -19,6 +20,7 @@ import { ChangeRoleForm, RemoveMemberForm } from "./_components/member-controls"
 
 import { requireActor } from "@/src/server/identity/actor";
 import { loadOrganizationView } from "@/src/server/identity/organizations";
+import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 
 export const metadata: Metadata = { title: "Organization" };
 export const dynamic = "force-dynamic";
@@ -31,14 +33,21 @@ export default async function OrganizationSettingsPage() {
   const view = await loadOrganizationView(session, await headers());
   if (view === null) notFound();
 
-  return view.account.personal ? (
-    <PersonalAccountSection view={view} />
-  ) : (
-    <SharedAccountSection
-      view={view}
-      personUserId={session.actor.userId}
-      personEmail={session.person.email}
-    />
+  return (
+    <>
+      {/* Members and invitations are the organization dataset; a broadcast
+          re-reads this route for every member, not only the one who acted. */}
+      <RefreshOnChanges keys={[CHANGE_KEYS.organization]} />
+      {view.account.personal ? (
+        <PersonalAccountSection view={view} />
+      ) : (
+        <SharedAccountSection
+          view={view}
+          personUserId={session.actor.userId}
+          personEmail={session.person.email}
+        />
+      )}
+    </>
   );
 }
 

@@ -1,4 +1,11 @@
-import type { Actor, Role, RoomOwnerPort, WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
+import type {
+  Actor,
+  ChangeBatch,
+  Role,
+  RoomOwnerPort,
+  WorkspaceStatus,
+  WorkspaceSurface,
+} from "@v2/contracts";
 
 import type { BillingGateway } from "./billing/types";
 
@@ -115,10 +122,23 @@ export type OrganizationGateway = {
   changeRole(input: { organizationId: string; memberId: string; role: Role }): Promise<void>;
 };
 
+/**
+ * The transport seam publication goes through. The app schedules it and posts
+ * to the gateway; the kernel only hands over the batches it derived.
+ */
+export type ChangesPublisher = (batches: readonly ChangeBatch[]) => void;
+
 export type CapabilityContext = {
   actor: Actor;
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
   organizations: OrganizationGateway;
   billing: BillingGateway;
+  /**
+   * Where a successful write's declared changes go. It is a port for the same
+   * reason the others are: the kernel owns the rule, the app owns the transport.
+   * A context built outside a request (a seed, a migration, a test harness)
+   * leaves it out, and the call still succeeds.
+   */
+  publishChanges?: ChangesPublisher;
 };

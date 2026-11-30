@@ -8,6 +8,7 @@ import { routes, signInPath } from "@/src/routes";
 import { loadBillingView } from "@/src/server/billing/view";
 import { requireActor } from "@/src/server/identity/actor";
 import { AppShell } from "@/src/ui/AppShell";
+import { ChangesSurface } from "@/src/ui/changes/ChangesSurface";
 
 /**
  * Signed-in routes are not search results. The group layout carries the
@@ -39,7 +40,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       session={session}
       banner={failure === null ? undefined : <PaymentBanner failure={failure} />}
     >
-      {children}
+      <ChangesSurface>{children}</ChangesSurface>
     </AppShell>
   );
 }
