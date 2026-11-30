@@ -54,7 +54,13 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
 
 function writeEvent(response: ServerResponse, event: AgentUiEvent): void {
   if (response.writableEnded || response.destroyed) return;
-  response.write(`data: ${JSON.stringify(event)}\n\n`);
+
+  try {
+    response.write(`data: ${JSON.stringify(event)}\n\n`);
+  } catch {
+    // The person closed the tab. The run continues and checkpoints its work;
+    // the socket was never the thing that kept it alive.
+  }
 }
 
 async function readJson(request: IncomingMessage): Promise<unknown> {
@@ -186,6 +192,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       connection: "keep-alive",
     });
     response.flushHeaders();
+    response.on("error", () => undefined);
 
     const heartbeat = setInterval(() => {
       void deps.store

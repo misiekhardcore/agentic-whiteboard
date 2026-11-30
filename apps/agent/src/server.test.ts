@@ -195,6 +195,42 @@ describe("the agent service's turn endpoint", () => {
     expect(history).toMatchObject({ status: "aborted", abortReason: "membership-removed" });
   });
 
+  it("keeps running when the browser's stream goes away", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun());
+    const slow: ModelPort = {
+      async *stream() {
+        yield { type: "text-delta", delta: "Still " } satisfies ModelEvent;
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        yield { type: "text-delta", delta: "working." } satisfies ModelEvent;
+        yield { type: "done" } satisfies ModelEvent;
+      },
+    };
+    const url = await serve({ store: memory.store, model: slow, tools: docTool() });
+
+    const response = await fetch(`${url}/turns`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ runId: "run-1", text: "Keep going." }),
+    });
+    expect(response.status).toBe(200);
+
+    // The tab closes; the run does not.
+    await response.body?.cancel().catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    const history = (await (await fetch(`${url}/threads/conversation-1`)).json()) as {
+      status: string;
+      messages: { parts: { type: string; text?: string }[] }[];
+    };
+
+    expect(history.status).toBe("idle");
+    expect(history.messages.at(-1)?.parts).toContainEqual({
+      type: "text",
+      text: "Still working.",
+    });
+  });
+
   it("stops a run where it is when the person asks", async () => {
     const memory = memoryAgentStore();
     memory.addRun(aRun());
