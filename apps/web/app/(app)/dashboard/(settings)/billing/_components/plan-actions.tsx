@@ -9,8 +9,8 @@ import type { BillingFormState } from "../actions";
 
 const EMPTY_FORM_STATE: BillingFormState = { error: null };
 
-/** Opens checkout for one plan. The button says Upgrade because the plan is not current. */
-export function UpgradeForm({ planId }: { planId: string }) {
+/** Opens checkout for one plan. The button says Upgrade unless the person already chose this plan. */
+export function UpgradeForm({ planId, label = "Upgrade" }: { planId: string; label?: string }) {
   const [state, formAction, pending] = useActionState(checkoutAction, EMPTY_FORM_STATE);
 
   return (
@@ -18,7 +18,7 @@ export function UpgradeForm({ planId }: { planId: string }) {
       <input type="hidden" name="planId" value={planId} />
       <Button type="submit" disabled={pending} className="self-start">
         {pending ? <Spinner /> : null}
-        {pending ? "Opening checkout…" : "Upgrade"}
+        {pending ? "Opening checkout…" : label}
       </Button>
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">

@@ -26,13 +26,20 @@ export function PlanCard({
   card,
   canManage,
   liveSubscription,
+  requested = false,
 }: {
   card: BillingPlanCard;
   canManage: boolean;
   liveSubscription: boolean;
+  /** The plan chosen on the landing page, waiting for its checkout. */
+  requested?: boolean;
 }) {
   return (
-    <Card className="flex flex-col">
+    <Card
+      className={
+        requested ? "flex flex-col border-primary/40 ring-1 ring-primary/15" : "flex flex-col"
+      }
+    >
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
           <CardTitle>{card.plan.name}</CardTitle>
@@ -59,7 +66,10 @@ export function PlanCard({
             liveSubscription ? (
               <ManageForm label={card.plan.priceMonthlyCents === 0 ? "Manage" : "Change plan"} />
             ) : (
-              <UpgradeForm planId={card.plan.id} />
+              <UpgradeForm
+                planId={card.plan.id}
+                label={requested ? `Continue with ${card.plan.name}` : "Upgrade"}
+              />
             )
           ) : null}
         </CardFooter>

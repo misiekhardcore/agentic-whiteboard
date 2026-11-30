@@ -5,7 +5,7 @@
   :root {
     /* The AI gradient is the brand's one synthetic accent, used by the landing
        page's headline. Light and dark values follow the tokens. */
-    --brand-ai-from: #e07d1d;
+    --brand-ai-from: #d4700f;
     --brand-ai-to: #c02a8b;
   }
 
@@ -26,13 +26,6 @@
 
   body {
     @apply bg-background text-foreground antialiased;
-  }
-
-  /* One visible focus ring for every interactive element, including the skip
-     link and the links inside cards. Components may opt out of the outline for
-     their own ring, but not out of having one. */
-  :focus-visible {
-    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
   }
 }
 
@@ -99,6 +92,21 @@
     mask-composite: intersect;
     opacity: 0.55;
   }
+}
+
+/*
+ * One visible focus ring for every interactive element, including the skip link,
+ * the links inside cards and the plan tabs' panel.
+ *
+ * Deliberately unlayered and an outline rather than a ring: a component utility
+ * (`outline-none` on a panel, a `shadow-*` on a raised button) lives in the
+ * utilities layer and would otherwise win, which left several controls with no
+ * visible focus at all. Unlayered rules beat every layer, and an outline is not
+ * a box-shadow a component can replace.
+ */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 /* The wordmark's gradient, reused on the one accented word of a headline. */

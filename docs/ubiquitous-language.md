@@ -104,9 +104,8 @@ is a defect.
 | Term            | Definition                                                                                                                                                                                 | Owner         |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
 | plan            | A catalog entry: name, audience, price, included credits, seats and features. `team` is the name of a plan, never a second word for an organization. | `packages/capabilities` |
-| plan catalog    | The module of plan facts a surface reads instead of copying a number. The public landing page reads `@v2/contracts`; the Billing section and the entitlement rules read the catalog in `packages/capabilities`. | `@v2/contracts`, `packages/capabilities` |
-| plan limit      | A counted number a plan allows, where unlimited is spelled `null`: workspaces, and agent credits per month. | `@v2/contracts` |
-| plan capability | A feature a plan switches on: live collaboration, voice input, share links, PDF export. | `@v2/contracts` |
+| plan catalog    | The module of plan facts a surface reads instead of copying a number: `packages/capabilities/src/billing/plans.ts`, read by the landing page, the Billing section, checkout and the entitlement rules. | `packages/capabilities` |
+| plan limit      | A counted number a plan allows: the seats it includes, and agent credits per month. | `packages/capabilities` |
 | entitlement     | What one billing owner may use right now: its plan, seats, period and credit usage. One row keyed by `(owner_type, owner_id)`; a paid one applies until its period end and only a verified webhook writes it. | `packages/capabilities` |
 | default plan    | The free plan granted to a person or an organization the moment it is created, by `grant_default_plan`; the backfill gives the same plan to the rows that predate it. | `packages/db` |
 | subscription    | Our mirror of one Stripe subscription, one row per billing owner. Active, trialing and past due grant the plan; a cancelled one keeps the period already paid for and its row. | `packages/db` |
@@ -115,7 +114,7 @@ is a defect.
 | usage window    | The period a count belongs to: a subscriber's provider period, otherwise the UTC calendar month. | `packages/capabilities` |
 | allowance       | The per-member prompt quota inside the paying account. It counts prompts created in the window, skips branched copies and still counts superseded ones; a refused request is not a prompt. | `lib/ai` |
 | plan change     | Repricing the existing subscription instead of opening a second one, prorated onto the next invoice. In this slice a live subscription is changed through the provider's portal, not a second checkout. | `packages/capabilities` |
-| plan hand-off   | The chosen plan's id carried in `?plan=` from the landing page through sign-up to the signed-in destination. | `apps/web` |
+| plan hand-off   | The chosen plan's id carried in `?plan=` from the landing page through sign-up to the Billing section, which marks that plan's card and opens its checkout. | `apps/web` |
 | landing page    | The public `/` a signed-out visitor reads: hero, how it works, the surfaces, plans, closing call to action and footer. A signed-in visit redirects to the workspace index instead. | `apps/web` |
 
 ## Agent thread

@@ -1,4 +1,4 @@
-import { BILLING_CURRENCY, plans } from "@v2/contracts";
+import { defaultPlan } from "@v2/capabilities";
 
 import { BRAND_DESCRIPTION, BRAND_NAME, BRAND_PUBLISHER, publicSiteUrl } from "@/src/brand";
 
@@ -11,6 +11,7 @@ import { BRAND_DESCRIPTION, BRAND_NAME, BRAND_PUBLISHER, publicSiteUrl } from "@
 export function StructuredData() {
   const origin = publicSiteUrl();
   const url = new URL("/", origin).toString();
+  const entryPrice = defaultPlan();
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -37,8 +38,8 @@ export function StructuredData() {
         description: BRAND_DESCRIPTION,
         offers: {
           "@type": "Offer",
-          price: plans.free.priceUsd,
-          priceCurrency: BILLING_CURRENCY,
+          price: entryPrice.priceMonthlyCents / 100,
+          priceCurrency: entryPrice.currency,
         },
       },
     ],

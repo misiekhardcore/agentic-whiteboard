@@ -48,29 +48,6 @@ export type {
   SaveResult,
   Snapshot,
 } from "./room-owner";
-export {
-  BILLING_CURRENCY,
-  formatPlanPeriod,
-  formatPlanPrice,
-  getPlan,
-  isPaidPlan,
-  isPlanId,
-  limitLabels,
-  planCredits,
-  planServesAudience,
-  planWorkspaces,
-  plans,
-  plansForAudience,
-} from "./plans";
-export type {
-  BillingAudience,
-  BillingCurrency,
-  BillingOwnerType,
-  Plan,
-  PlanCapabilities,
-  PlanId,
-  PlanLimits,
-} from "./plans";
 export { isRole, ROLES } from "./roles";
 export type { Role } from "./roles";
 export { mintRoomToken, ROOM_TOKEN_TTL_SECONDS, verifyRoomToken } from "./room-token";
