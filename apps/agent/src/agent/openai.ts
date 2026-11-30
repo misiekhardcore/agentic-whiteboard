@@ -6,6 +6,12 @@ export type OpenAiConfig = {
   apiKey?: string;
 };
 
+export type GroqConfig = {
+  baseUrl?: string;
+  model: string;
+  apiKey?: string;
+};
+
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 type ProviderToolCall = {
@@ -207,25 +213,67 @@ export function createOpenAiModel(config: OpenAiConfig, fetchImpl: FetchLike = f
   };
 }
 
+/** Groq serves the same dialect at its own endpoint. */
+export const GROQ_BASE_URL = "https://api.groq.com/openai/v1";
+
+/**
+ * Groq speaks the OpenAI-compatible dialect, so it reuses the one client and
+ * only supplies its own endpoint and a Groq model name.
+ */
+export function createGroqModel(
+  config: GroqConfig & { baseUrl?: string },
+  fetchImpl: FetchLike = fetch,
+): ModelPort {
+  return createOpenAiModel(
+    {
+      baseUrl: config.baseUrl ?? GROQ_BASE_URL,
+      model: config.model,
+      ...(config.apiKey === undefined ? {} : { apiKey: config.apiKey }),
+    },
+    fetchImpl,
+  );
+}
+
 export type ModelEnvironment = {
   AGENT_MODEL_BASE_URL?: string;
   AGENT_MODEL_API_KEY?: string;
   AGENT_MODEL_NAME?: string;
+  GROQ_API_KEY?: string;
+  GROQ_MODEL_NAME?: string;
+  GROQ_BASE_URL?: string;
 };
+
+function nonEmpty(value: string | undefined): string | null {
+  return value === undefined || value.length === 0 ? null : value;
+}
 
 /**
  * The model is configured by the service, never by the web app. A deployment
  * without it is a supported state: the panel says so and no run executes.
+ *
+ * An explicit `AGENT_MODEL_*` endpoint wins; otherwise a `GROQ_API_KEY` and a
+ * Groq model name run the agent on Groq's hosted endpoint.
  */
 export function modelFromEnvironment(env: ModelEnvironment = process.env): ModelPort | null {
-  const baseUrl = env.AGENT_MODEL_BASE_URL;
-  const model = env.AGENT_MODEL_NAME;
-  if (baseUrl === undefined || baseUrl.length === 0) return null;
-  if (model === undefined || model.length === 0) return null;
+  const baseUrl = nonEmpty(env.AGENT_MODEL_BASE_URL);
+  const model = nonEmpty(env.AGENT_MODEL_NAME);
+  if (baseUrl !== null && model !== null) {
+    return createOpenAiModel({
+      baseUrl,
+      model,
+      ...(nonEmpty(env.AGENT_MODEL_API_KEY) === null ? {} : { apiKey: env.AGENT_MODEL_API_KEY }),
+    });
+  }
 
-  return createOpenAiModel({
-    baseUrl,
-    model,
-    ...(env.AGENT_MODEL_API_KEY === undefined ? {} : { apiKey: env.AGENT_MODEL_API_KEY }),
-  });
+  const groqKey = nonEmpty(env.GROQ_API_KEY);
+  const groqModel = nonEmpty(env.GROQ_MODEL_NAME);
+  if (groqKey !== null && groqModel !== null) {
+    return createGroqModel({
+      model: groqModel,
+      apiKey: groqKey,
+      ...(nonEmpty(env.GROQ_BASE_URL) === null ? {} : { baseUrl: env.GROQ_BASE_URL }),
+    });
+  }
+
+  return null;
 }

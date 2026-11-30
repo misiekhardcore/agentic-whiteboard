@@ -1,7 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ChatMessage, ModelEvent } from "./graph";
-import { createOpenAiModel, toProviderMessages } from "./openai";
+import {
+  createGroqModel,
+  createOpenAiModel,
+  modelFromEnvironment,
+  toProviderMessages,
+} from "./openai";
 
 describe("the provider dialect", () => {
   it("maps the checkpoint's messages onto chat completions without losing tool results", () => {
@@ -93,5 +98,77 @@ describe("the provider dialect", () => {
     const stream = model.stream({ messages: [], tools: [] });
 
     await expect(stream[Symbol.asyncIterator]().next()).rejects.toThrow("500");
+  });
+});
+
+describe("the model configuration", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("reports a deployment with no model configured as a supported state", () => {
+    expect(modelFromEnvironment({})).toBeNull();
+  });
+
+  it("sends the Groq key and model name through the OpenAI-compatible request", async () => {
+    let seen: RequestInit | undefined;
+    const fetchImpl = (_url: string, init: RequestInit) => {
+      seen = init;
+      return Promise.resolve(new Response("no", { status: 500 }));
+    };
+
+    const model = createGroqModel(
+      { model: "llama-3.3-70b-versatile", apiKey: "gsk-key" },
+      fetchImpl,
+    );
+
+    await expect(
+      model.stream({ messages: [], tools: [] })[Symbol.asyncIterator]().next(),
+    ).rejects.toThrow("500");
+
+    const headers = seen?.headers as Record<string, string>;
+    const body = JSON.parse(seen?.body as string) as { model: string };
+    expect(headers.authorization).toBe("Bearer gsk-key");
+    expect(body.model).toBe("llama-3.3-70b-versatile");
+  });
+
+  it("runs the agent on Groq's endpoint when only a Groq key and model are set", async () => {
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      requests.push(url);
+      return Promise.resolve(new Response("no", { status: 500 }));
+    });
+
+    const model = modelFromEnvironment({
+      GROQ_API_KEY: "gsk-key",
+      GROQ_MODEL_NAME: "llama-3.3-70b-versatile",
+    });
+    expect(model).not.toBeNull();
+
+    await expect(
+      model!.stream({ messages: [], tools: [] })[Symbol.asyncIterator]().next(),
+    ).rejects.toThrow("500");
+    expect(requests).toEqual(["https://api.groq.com/openai/v1/chat/completions"]);
+  });
+
+  it("prefers an explicit OpenAI-compatible endpoint over Groq", async () => {
+    const requests: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      requests.push(url);
+      return Promise.resolve(new Response("no", { status: 500 }));
+    });
+
+    const model = modelFromEnvironment({
+      AGENT_MODEL_BASE_URL: "https://model.test/v1",
+      AGENT_MODEL_NAME: "test-model",
+      AGENT_MODEL_API_KEY: "key",
+      GROQ_API_KEY: "gsk-key",
+      GROQ_MODEL_NAME: "llama-3.3-70b-versatile",
+    });
+
+    await expect(
+      model!.stream({ messages: [], tools: [] })[Symbol.asyncIterator]().next(),
+    ).rejects.toThrow("500");
+    expect(requests).toEqual(["https://model.test/v1/chat/completions"]);
   });
 });
