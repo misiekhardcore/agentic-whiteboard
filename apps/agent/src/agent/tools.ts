@@ -5,18 +5,15 @@ import type { AgentActor, RoomOwnerPort } from "@v2/contracts";
 
 import type { AgentRunContext, ToolCall, ToolExecution, ToolPort, ToolSchema } from "./graph";
 
+/** A capability the registry projects as a tool, narrowed to its projection. */
+type ProjectedCapability = (typeof agentCapabilities)[number] & {
+  tool: { kind: "tool"; name: string; description: string };
+};
+
 /** The capabilities the registry projects as tools, in registry order. */
 export const projectedCapabilities = agentCapabilities.filter(
-  (capability) => capability.tool.kind === "tool",
+  (capability): capability is ProjectedCapability => capability.tool?.kind === "tool",
 );
-
-function toolNameOf(capability: (typeof projectedCapabilities)[number]): string | null {
-  return capability.tool.kind === "tool" ? capability.tool.name : null;
-}
-
-function descriptionOf(capability: (typeof projectedCapabilities)[number]): string {
-  return capability.tool.kind === "tool" ? capability.tool.description : capability.description;
-}
 
 function actorFor(run: AgentRunContext): AgentActor {
   return {
@@ -46,23 +43,16 @@ export function createAgentTools(ports: {
 
   return {
     schemas(): ToolSchema[] {
-      return projectedCapabilities.flatMap((capability) => {
-        const name = toolNameOf(capability);
-        if (name === null) return [];
-
-        return [
-          {
-            name,
-            description: descriptionOf(capability),
-            parameters: capability.parameters ?? { type: "object" },
-          },
-        ];
-      });
+      return projectedCapabilities.map((capability) => ({
+        name: capability.tool.name,
+        description: capability.tool.description,
+        parameters: capability.parameters ?? { type: "object" },
+      }));
     },
 
     async execute(call: ToolCall, run: AgentRunContext): Promise<ToolExecution> {
       const capability = projectedCapabilities.find(
-        (candidate) => toolNameOf(candidate) === call.name,
+        (candidate) => candidate.tool.name === call.name,
       );
 
       if (capability === undefined) {

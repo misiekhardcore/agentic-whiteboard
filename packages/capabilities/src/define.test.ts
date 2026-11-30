@@ -10,7 +10,7 @@ const shape = {
 };
 
 describe("defineCapability's tool projection", () => {
-  it("derives 'not a tool' for a capability only people may call", () => {
+  it("leaves a capability only people may call without a projection", () => {
     const capability = defineCapability({
       ...shape,
       name: "test.people-only",
@@ -19,9 +19,23 @@ describe("defineCapability's tool projection", () => {
       callers: ["human"],
     });
 
+    expect(capability.tool).toBeUndefined();
+    expect(capability.parameters).toBeNull();
+  });
+
+  it("keeps the reason a capability the agent may call is withheld", () => {
+    const capability = defineCapability({
+      ...shape,
+      name: "test.withheld",
+      description: "A capability the agent may call, but not during reasoning.",
+      effect: "write",
+      callers: ["human", "agent"],
+      tool: { kind: "not-a-tool", reason: "Collected and gated by the approval path." },
+    });
+
     expect(capability.tool).toEqual({
       kind: "not-a-tool",
-      reason: "People only: the agent is not a caller.",
+      reason: "Collected and gated by the approval path.",
     });
     expect(capability.parameters).toBeNull();
   });

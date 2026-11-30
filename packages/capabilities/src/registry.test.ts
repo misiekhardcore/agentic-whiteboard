@@ -3,11 +3,16 @@ import { describe, expect, it } from "vitest";
 import { agentCapabilities, capabilities } from "./registry";
 
 describe("the capability registry's tool projection", () => {
-  it("gives every capability a projection", () => {
+  it("declares a projection exactly for the capabilities the agent may call", () => {
     for (const capability of capabilities) {
       const projection = capability.tool;
 
-      expect(projection, capability.name).toBeDefined();
+      if (projection === undefined) {
+        expect(capability.callers, capability.name).not.toContain("agent");
+        continue;
+      }
+
+      expect(capability.callers, capability.name).toContain("agent");
 
       if (projection.kind === "not-a-tool") {
         expect(projection.reason.trim().length, capability.name).toBeGreaterThan(0);
@@ -19,16 +24,8 @@ describe("the capability registry's tool projection", () => {
     }
   });
 
-  it("never projects a tool the agent may not call", () => {
-    for (const capability of capabilities) {
-      if (capability.tool.kind !== "tool") continue;
-
-      expect(capability.callers, capability.name).toContain("agent");
-    }
-  });
-
   it("exposes one read capability as the agent's first tool", () => {
-    const tools = capabilities.filter((capability) => capability.tool.kind === "tool");
+    const tools = capabilities.filter((capability) => capability.tool?.kind === "tool");
 
     expect(tools.map((capability) => capability.name)).toEqual(["doc.read"]);
 
