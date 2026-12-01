@@ -17,9 +17,7 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
   Output,
   Resource
 > & {
-  /** Absent when only people may call it; the agent has no catalog entry to hide. */
   tool?: ToolProjection;
-  /** The model-facing JSON schema; `null` when the capability is not a tool. */
   parameters: Record<string, unknown> | null;
 };
 

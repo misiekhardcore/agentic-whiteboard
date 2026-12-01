@@ -4,7 +4,6 @@ import { unusedBilling, unusedOrganizations } from "@v2/capabilities/testing";
 import type { AgentActor, Result, RoomOwnerPort } from "@v2/contracts";
 import type { z } from "zod";
 
-/** What the service knows about the turn it is running, from its row. */
 export type AgentRunContext = {
   runId: string;
   conversationId: string;
@@ -16,7 +15,6 @@ export type AgentRunContext = {
 
 export type ToolCall = { id: string; name: string; args: unknown };
 
-/** One tool the model may ask for, with the schema the registry derived. */
 export type ToolDefinition = {
   name: string;
   description: string;
@@ -34,7 +32,6 @@ export type ToolCatalog = {
 /** A capability the registry projects as a tool, narrowed to its projection. */
 type ProjectedCapability = (typeof agentCapabilities)[number] & { tool: { kind: "tool" } };
 
-/** The capabilities the registry projects as tools, in registry order. */
 export const projectedCapabilities = agentCapabilities.filter(
   (capability): capability is ProjectedCapability => capability.tool?.kind === "tool",
 );
@@ -99,7 +96,6 @@ export function createToolCatalog(ports: {
   };
 }
 
-/** A workspace reader over the run's own metadata store. */
 export function agentWorkspaces(findById: WorkspaceReader["findById"]): WorkspaceReader {
   return {
     findById,

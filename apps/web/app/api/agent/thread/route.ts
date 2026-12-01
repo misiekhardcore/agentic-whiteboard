@@ -2,8 +2,8 @@ import { loadThread } from "@/src/server/agent-runs";
 import { requireActor } from "@/src/server/identity/actor";
 
 /**
- * The thread as the checkpoint has it. A reload, a restarted agent process and
- * a fresh browser all read this same body.
+ * A reload, a restarted agent process and a fresh browser all read this same
+ * body, because the checkpoint is the transcript.
  */
 export async function GET(request: Request): Promise<Response> {
   const session = await requireActor();

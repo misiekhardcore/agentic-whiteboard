@@ -78,7 +78,6 @@ export async function openTurn(input: {
     : { state: "existing", runId: opened.run.id, status: opened.run.status };
 }
 
-/** Verifies the workspace is the person's before the app asks the service anything. */
 async function readableWorkspace(session: SessionActor, workspaceId: string): Promise<boolean> {
   const workspace = await invoke(
     readWorkspace,

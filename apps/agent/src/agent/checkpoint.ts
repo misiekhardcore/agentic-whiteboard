@@ -1,10 +1,8 @@
 import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
 
 /**
- * The graph's transcript lives in the checkpointer's own schema. This is the
- * only module in the agent service that constructs its pool; the boundary suite
- * allows exactly this file. The schema itself is created by the migration
- * pipeline in `@v2/db`, never at service boot.
+ * This is the only module in the agent service that constructs a pool; the
+ * boundary suite allows exactly this file.
  */
 export const CHECKPOINT_SCHEMA = "langgraph_checkpoint";
 

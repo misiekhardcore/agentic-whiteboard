@@ -7,7 +7,6 @@ import { resolveDatabase } from "./database";
 import { agentRun, member, user, workspace } from "./schema";
 import type { AgentRunRow } from "./schema";
 
-/** The slice of a Drizzle database the agent's run rows need. */
 export type AgentDatabase = NodePgDatabase<Record<string, never>>;
 
 export type AgentRun = {
@@ -73,10 +72,8 @@ export type AgentStore = {
     reason?: string | null;
     now: Date;
   }): Promise<boolean>;
-  /** Sums one model call's usage onto the row. */
   addUsage(runId: string, usage: Usage, now: Date): Promise<void>;
   reapExpired(now: Date, graceSeconds?: number): Promise<AgentRun[]>;
-  /** True while the run is still the live one, false once a person stopped it. */
   isRunning(runId: string): Promise<boolean>;
   findWorkspace(id: string): Promise<{
     id: string;
@@ -306,7 +303,6 @@ export function agentStores(database: AgentDatabase): AgentStores {
   };
 }
 
-/** Builds the run-row store from a shared handle or a database URL. */
 export function createAgentStore(source: DatabaseSource): AgentStores {
   const { database, pool } = resolveDatabase(source);
   const owned = typeof source === "string";

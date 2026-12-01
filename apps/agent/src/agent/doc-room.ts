@@ -26,7 +26,6 @@ function httpOriginOf(wsUrl: string): string {
   return wsUrl.replace(/^ws/, "http").replace(/\/+$/, "");
 }
 
-/** The room owner's address, from the service's own environment. */
 export function docServiceFromEnvironment(
   env: DocServiceEnvironment = process.env,
 ): DocService | null {
@@ -72,9 +71,8 @@ async function errorFrom(
 }
 
 /**
- * The agent's client for the document room owner. Content only ever moves
- * through this port; the agent never speaks Yjs. The write doors exist so the
- * port is the same one a person's call uses.
+ * Content only ever moves through this port: the agent never speaks Yjs, and a
+ * write takes the same door a person's call does.
  */
 export function createDocRoomOwner(
   service: DocService | null,

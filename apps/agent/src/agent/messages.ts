@@ -26,9 +26,8 @@ function idOf(message: BaseMessage, fallback: string): string {
 }
 
 /**
- * The one converter between the checkpoint's LangChain messages and the AI
- * SDK messages the panel renders. A tool call and its result are parts of one
- * assistant message, so the panel never sees a tool role.
+ * A tool call and its result are parts of one assistant message, so the panel
+ * never sees a tool role.
  */
 export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   const results = new Map<string, ToolMessage>();
@@ -86,7 +85,6 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   return rendered;
 }
 
-/** A model message list cleared of anything that would not reach the model. */
 export function modelView(messages: readonly BaseMessage[], budget = 24_000): BaseMessage[] {
   const kept: BaseMessage[] = [];
   let total = 0;

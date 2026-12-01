@@ -26,7 +26,6 @@ export function isAgentRunStatus(value: unknown): value is AgentRunStatus {
  * speak the same type the panel renders and no custom event protocol exists.
  */
 export type AgentThread = {
-  /** The newest run in this conversation, so the panel can stop it. */
   runId: string | null;
   messages: UIMessage[];
   status: AgentRunStatus;

@@ -20,7 +20,6 @@ export type AgentOutcome = {
   reason?: string;
 };
 
-/** The durable half of the run: whether the person may still act. */
 export type AuthorityVerdict =
   { ok: true } | { ok: false; status: "stopped" | "aborted"; reason: string };
 
@@ -68,13 +67,6 @@ function toolCallsOf(message: BaseMessage | undefined) {
   return isAIMessage(message) ? (message.tool_calls ?? []) : [];
 }
 
-/**
- * The explicit graph. `reason` checks authority, closes dangling tool calls,
- * builds the model's view of the thread and makes one model call with the
- * registry's tools bound. `tools` checks authority again, then executes each
- * call through the kernel. The conditional edge returns to `reason` while tool
- * calls remain and ends otherwise.
- */
 export function createAgentGraph(dependencies: AgentGraphDependencies) {
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
@@ -174,10 +166,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
     .compile({ checkpointer: dependencies.checkpointer });
 }
 
-/**
- * Runs one turn of the graph with the person's message as its only input. The
- * transcript is the checkpointed graph state; nothing else stores it.
- */
+/** The person's text is the turn's only input; the transcript is the checkpoint. */
 export async function runAgentTurn(
   dependencies: AgentGraphDependencies,
   text: string,
@@ -218,7 +207,6 @@ export async function runAgentTurn(
   return outcome ?? { status: "idle" };
 }
 
-/** The conversation's newest checkpoint, shaped for the panel. */
 export async function readCheckpoint(dependencies: AgentGraphDependencies): Promise<BaseMessage[]> {
   const graph = createAgentGraph(dependencies);
   const snapshot = await graph.getState({

@@ -16,9 +16,6 @@ if (url === undefined || url.length === 0) {
 }
 
 await migrateDatabase(url);
-
-// The graph's transcript lives in the checkpointer's own schema; one pipeline
-// still owns every change to the database.
 await setupCheckpointSchema(url);
 
 console.log("[db] migrations applied");

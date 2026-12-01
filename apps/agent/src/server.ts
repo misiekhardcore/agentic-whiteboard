@@ -19,11 +19,8 @@ import type { AgentRunContext, ToolCatalog } from "./agent/tools";
 
 export const HEALTH_PATH = "/health";
 
-/** How long a run's lease survives without a heartbeat. */
 const LEASE_SECONDS = 30;
-/** How often a live run renews its lease. */
 const HEARTBEAT_INTERVAL_MS = 10_000;
-/** How often any process retires runs whose lease expired. */
 const REAP_INTERVAL_MS = 30_000;
 
 export type AgentServerOptions = {
@@ -91,9 +88,9 @@ function contextOf(run: AgentRun): AgentRunContext {
 }
 
 /**
- * The agent service. The model and its dialect live behind this boundary; the
- * web app only proxies the AI SDK UI message stream. The run row, not the
- * request body, says who the run acts for.
+ * The model and its dialect live behind this boundary; the web app only proxies
+ * the AI SDK UI message stream. The run row, not the request body, says who the
+ * run acts for.
  */
 export function createAgentServer(options: AgentServerOptions = {}): Server {
   let resolved: Resolved | null = null;
