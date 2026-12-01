@@ -1,9 +1,28 @@
 "use client";
 
 import { useChat } from "@ai-sdk/react";
+import { ChatError } from "@konopskidev/ui/components/ai/chat-error";
+import { PromptInput } from "@konopskidev/ui/components/ai/prompt-input";
+import { Response } from "@konopskidev/ui/components/ai/response";
+import { Tool } from "@konopskidev/ui/components/ai/tool";
+import type { ToolPart } from "@konopskidev/ui/components/ai/tool";
+import { TypingIndicator } from "@konopskidev/ui/components/ai/typing-indicator";
+import { Bubble, BubbleContent } from "@konopskidev/ui/components/bubble";
+import { Button } from "@konopskidev/ui/components/button";
 import { Card } from "@konopskidev/ui/components/card";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@konopskidev/ui/components/empty";
+import { Message, MessageContent, MessageGroup } from "@konopskidev/ui/components/message";
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@konopskidev/ui/components/message-scroller";
+import { Spinner } from "@konopskidev/ui/components/spinner";
 import type { AgentThread } from "@v2/contracts";
-import { DefaultChatTransport, getToolName } from "ai";
+import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -12,6 +31,13 @@ function textOf(message: UIMessage): string {
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("");
+}
+
+/** Whether the message already shows something, so the wait indicator stays quiet. */
+function hasContent(message: UIMessage | undefined): boolean {
+  if (message === undefined) return false;
+
+  return message.parts.some((part) => part.type !== "step-start");
 }
 
 type RunState = Pick<AgentThread, "runId" | "status" | "abortReason">;
@@ -62,44 +88,40 @@ function statusLine(state: RunState, streaming: boolean): string {
   }
 }
 
-function toolLabel(part: UIMessage["parts"][number]): string {
-  const name = getToolName(part as never);
-  const output = (part as { output?: unknown }).output;
-
-  if (name === "doc.read") {
-    return output === undefined ? "reading the document…" : "read the document";
-  }
-
-  return output === undefined ? `calling ${name}…` : `called ${name}`;
+/** The library types its row against the SDK's tool unions; this picks them out. */
+function isToolPart(part: UIMessage["parts"][number]): part is ToolPart {
+  return part.type === "dynamic-tool" || part.type.startsWith("tool-");
 }
 
-function Message({ message }: { message: UIMessage }) {
+function MessageView({ message }: { message: UIMessage }) {
   const mine = message.role === "user";
 
   return (
-    <div className={mine ? "flex justify-end" : "flex flex-col gap-1"}>
-      {message.parts.map((part, index) =>
-        part.type.startsWith("tool-") || part.type === "dynamic-tool" ? (
-          <p
-            key={`${part.type}-${index}`}
-            className="w-fit rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"
-          >
-            {toolLabel(part)}
-          </p>
-        ) : part.type === "text" ? (
-          <p
-            key={index}
-            className={
-              mine
-                ? "max-w-[85%] whitespace-pre-wrap rounded-lg bg-foreground px-3 py-2 text-sm text-background"
-                : "whitespace-pre-wrap text-sm"
+    <Message align={mine ? "end" : "start"}>
+      <MessageContent>
+        <MessageGroup>
+          {message.parts.map((part, index) => {
+            if (part.type === "text") {
+              return mine ? (
+                <Bubble key={index}>
+                  <BubbleContent>{part.text}</BubbleContent>
+                </Bubble>
+              ) : (
+                <Response key={index} part={part} />
+              );
             }
-          >
-            {part.text}
-          </p>
-        ) : null,
-      )}
-    </div>
+
+            // The design system reads the SDK's own tool parts, so the row keeps
+            // every state the stream can deliver without a second protocol here.
+            if (isToolPart(part)) {
+              return <Tool key={index} part={part} />;
+            }
+
+            return null;
+          })}
+        </MessageGroup>
+      </MessageContent>
+    </Message>
   );
 }
 
@@ -135,6 +157,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
   const [run, setRun] = useState<RunState>(NO_RUN);
   const [loading, setLoading] = useState(true);
   const [threadError, setThreadError] = useState<string | null>(null);
+  const [composerNotice, setComposerNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const sent = useRef(false);
 
@@ -196,14 +219,21 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
     });
   }, [setMessages, streaming, workspaceId]);
 
-  async function send(): Promise<void> {
-    const text = draft.trim();
-    if (text.length === 0 || streaming) return;
+  async function send(submission: { text: string; files: readonly File[] }): Promise<void> {
+    if (submission.text.length === 0 || streaming) return;
+
+    // A turn carries text only, so an attachment is refused instead of being
+    // dropped on the way to the agent.
+    if (submission.files.length > 0) {
+      setComposerNotice("Attachments are not supported yet. Send the text on its own.");
+      return;
+    }
 
     setDraft("");
+    setComposerNotice(null);
     setThreadError(null);
     sent.current = true;
-    await sendMessage({ text, messageId: crypto.randomUUID() });
+    await sendMessage({ text: submission.text, messageId: crypto.randomUUID() });
   }
 
   async function stopRun(): Promise<void> {
@@ -218,87 +248,78 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
   }
 
   return (
-    <Card className="flex h-full min-h-[26rem] flex-col overflow-hidden p-0">
+    <Card className="flex h-full flex-col overflow-hidden p-0">
       <header className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
         <div>
           <p className="text-sm font-medium">Agent</p>
           <p className="text-xs text-muted-foreground">{statusLine(run, streaming)}</p>
         </div>
-        {streaming || run.status === "running" ? (
-          <button
-            type="button"
-            onClick={() => void stopRun()}
-            className="rounded-md border border-border px-2 py-1 text-xs font-medium"
-          >
+        {/* The composer's own stop button covers this tab; this one covers a run
+            another tab or a reload left live on the server. */}
+        {run.status === "running" && !streaming ? (
+          <Button variant="outline" size="xs" onClick={() => void stopRun()}>
             Stop
-          </button>
+          </Button>
         ) : null}
       </header>
 
-      <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4" aria-live="polite">
-        {loading ? (
-          <p className="text-sm text-muted-foreground">Loading the conversation…</p>
-        ) : null}
-        {!loading && messages.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Ask the agent to read this workspace&apos;s document.
-          </p>
-        ) : null}
-        {messages.map((message) => (
-          <Message key={message.id} message={message} />
-        ))}
-        {threadError === null ? null : (
-          <p role="alert" className="text-sm text-destructive">
-            {threadError}
-          </p>
-        )}
-        {error === undefined ? null : (
-          <p role="alert" className="text-sm text-destructive">
-            {error.message}
-          </p>
-        )}
-      </div>
+      <MessageScrollerProvider>
+        <MessageScroller>
+          <MessageScrollerViewport aria-label="Conversation">
+            <MessageScrollerContent className="gap-4 px-4 py-4">
+              {loading ? (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Spinner />
+                  Loading the conversation…
+                </p>
+              ) : null}
 
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send();
-        }}
-        className="border-t border-border px-3 py-3"
-      >
-        <label htmlFor="agent-message" className="sr-only">
-          Message the agent
-        </label>
-        <textarea
-          id="agent-message"
+              {!loading && messages.length === 0 ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>Nothing asked yet</EmptyTitle>
+                    <EmptyDescription>
+                      Ask the agent to read this workspace&apos;s document.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : null}
+
+              {messages.map((message) => (
+                <MessageScrollerItem key={message.id} messageId={message.id}>
+                  <MessageView message={message} />
+                </MessageScrollerItem>
+              ))}
+
+              <TypingIndicator status={status} hasContent={hasContent(messages.at(-1))} />
+
+              {composerNotice === null ? null : <ChatError error={composerNotice} />}
+
+              {threadError === null ? null : (
+                <ChatError error={threadError} onRetry={() => void load()} />
+              )}
+
+              {error === undefined ? null : <ChatError error={error} />}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <MessageScrollerButton />
+        </MessageScroller>
+      </MessageScrollerProvider>
+
+      <div className="border-t border-border p-3">
+        <PromptInput
           value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              void send();
-            }
+          onValueChange={setDraft}
+          onSubmit={(submission) => void send(submission)}
+          onStop={() => void stopRun()}
+          status={status}
+          labels={{
+            message: "Message the agent",
+            send: "Send",
+            stop: "Stop the run",
           }}
-          rows={3}
-          disabled={streaming}
-          placeholder={streaming ? "The agent is working…" : "Ask about this document"}
-          className="w-full resize-none rounded-md border border-border bg-background px-3 py-2 text-sm disabled:opacity-60"
         />
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <span className="text-xs text-muted-foreground">
-            {streaming
-              ? "Waiting for this run to finish."
-              : "Enter sends, Shift+Enter adds a line."}
-          </span>
-          <button
-            type="submit"
-            disabled={streaming || draft.trim().length === 0}
-            className="rounded-md bg-foreground px-3 py-1.5 text-xs font-medium text-background disabled:opacity-50"
-          >
-            Send
-          </button>
-        </div>
-      </form>
+      </div>
     </Card>
   );
 }

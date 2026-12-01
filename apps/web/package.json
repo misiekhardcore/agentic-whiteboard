@@ -15,7 +15,8 @@
   "dependencies": {
     "@ai-sdk/react": "^4.0.189",
     "@hocuspocus/provider": "^4.9.0",
-    "@konopskidev/ui": "~0.7.0",
+    "@konopskidev/ui": "^0.11.0",
+    "@shadcn/react": "^0.3.1",
     "@tiptap/core": "^3.35.0",
     "@tiptap/extension-collaboration": "^3.35.0",
     "@tiptap/react": "^3.35.0",
@@ -30,6 +31,8 @@
     "nodemailer": "^10.6.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "stripe": "^23.2.0",
     "yjs": "^13.6.33"
   },

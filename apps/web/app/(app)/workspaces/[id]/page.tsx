@@ -104,9 +104,13 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
               ) : null}
             </div>
 
+            {/* A chat needs a box of its own: on a phone it takes most of the
+                viewport so the composer stays within reach, and on a wide screen
+                it sticks at the page's own 3rem padding and fills what is left
+                of the viewport, so it never runs past the content box. */}
             <aside
               aria-label="Agent"
-              className="min-h-[26rem] lg:sticky lg:top-6 lg:h-[calc(100vh-9rem)]"
+              className="flex h-[60dvh] min-h-0 flex-col lg:sticky lg:top-12 lg:h-[calc(100dvh-6rem)]"
             >
               <AgentPanel workspaceId={id} />
             </aside>
