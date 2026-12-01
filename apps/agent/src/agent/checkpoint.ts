@@ -6,13 +6,11 @@ import { PostgresSaver } from "@langchain/langgraph-checkpoint-postgres";
  */
 export const CHECKPOINT_SCHEMA = "langgraph_checkpoint";
 
-const LOCAL_DATABASE_URL = "postgresql://postgres:postgres@localhost:54322/agentic_whiteboard_v2";
-
 export function databaseUrlFromEnvironment(
   env: Record<string, string | undefined> = process.env,
-): string {
+): string | undefined {
   const url = env.DATABASE_URL;
-  return url === undefined || url.length === 0 ? LOCAL_DATABASE_URL : url;
+  return url === undefined || url.length === 0 ? undefined : url;
 }
 
 export function createPostgresCheckpointer(url: string): PostgresSaver {

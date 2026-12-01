@@ -26,9 +26,6 @@ const REAP_INTERVAL_MS = 30_000;
 // so a reap with no window would retire the very turn the request just brought.
 const REAP_GRACE_SECONDS = 60;
 
-/** Internal bearer token for authenticated server endpoints. Set via env.AGENT_BEARER_TOKEN. */
-const BEARER_TOKEN = process.env.AGENT_BEARER_TOKEN;
-
 export type AgentServerOptions = {
   store?: AgentStores;
   model?: BaseChatModel | null;
@@ -38,7 +35,6 @@ export type AgentServerOptions = {
   newId?: () => string;
   heartbeatIntervalMs?: number;
   reapIntervalMs?: number;
-  reapGraceSeconds?: number;
   leaseSeconds?: number;
 };
 
@@ -105,8 +101,14 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
   function dependencies(): Resolved {
     if (resolved !== null) return resolved;
 
-    const databaseUrl = databaseUrlFromEnvironment();
-    const store = options.store ?? createAgentStore(databaseUrl);
+    let databaseUrl: string | undefined;
+    if (options.store === undefined) {
+      databaseUrl = databaseUrlFromEnvironment();
+      if (databaseUrl === undefined || databaseUrl.length === 0) {
+        throw new Error("DATABASE_URL is not set. Set it to a PostgreSQL connection string.");
+      }
+    }
+    const store = options.store ?? createAgentStore(databaseUrl as string);
     const catalog =
       options.catalog ??
       createToolCatalog({
@@ -118,10 +120,19 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       store,
       model: options.model !== undefined ? options.model : modelFromEnvironment(),
       catalog,
-      checkpointer: options.checkpointer ?? createPostgresCheckpointer(databaseUrl),
+      checkpointer:
+        options.checkpointer ??
+        (options.store === undefined ? createPostgresCheckpointer(databaseUrl!) : null),
       now: options.now ?? (() => new Date()),
       newId: options.newId ?? (() => crypto.randomUUID()),
     };
+
+    // Any process may retire a run whose lease expired; a rolling deploy leaves
+    // rows behind that an in-process registry could never notice.
+    const reaper = setInterval(() => {
+      void resolved?.store.reapExpired(resolved.now(), REAP_GRACE_SECONDS).catch(() => undefined);
+    }, options.reapIntervalMs ?? REAP_INTERVAL_MS);
+    reaper.unref();
 
     return resolved;
   }
@@ -140,6 +151,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     }
 
     const deps = dependencies();
+    await deps.store.reapExpired(deps.now(), REAP_GRACE_SECONDS);
 
     const run = await deps.store.getRun(body.runId);
     if (run === null) {
@@ -200,7 +212,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       },
     };
 
-    let heartbeatFailures = 0;
     const heartbeat = setInterval(() => {
       void (async () => {
         const alive = await deps.store.heartbeat({
@@ -211,22 +222,8 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         });
         // The person's stop is written by whichever process received it; this
         // heartbeat is what cancels the in-flight model call within one tick.
-        if (!alive) {
-          controller.abort();
-          return;
-        }
-        heartbeatFailures = 0;
-      })().catch(() => {
-        heartbeatFailures++;
-        // Abort after 3 consecutive heartbeat failures, or at the lease deadline
-        if (
-          heartbeatFailures >= 3 ||
-          deps.now().getTime() - run.createdAt.getTime() >=
-            (options.leaseSeconds ?? LEASE_SECONDS) * 1000
-        ) {
-          controller.abort();
-        }
-      });
+        if (!alive) controller.abort();
+      })().catch(() => undefined);
     }, options.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
     heartbeat.unref();
 
@@ -270,12 +267,10 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           }
 
           await close({ status: "failed", reason: "service-error" });
-          // Log the underlying error for operators, but send a generic
-          // message to the browser so internals are not exposed.
-          console.error("agent run failed", error);
           writer.write({
             type: "error",
-            errorText: "The run failed before it finished.",
+            errorText:
+              error instanceof Error ? error.message : "The run failed before it finished.",
           });
         } finally {
           clearInterval(heartbeat);
@@ -336,14 +331,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     sendJson(response, 200, { status: run.status });
   }
 
-  function authorized(request: IncomingMessage): boolean {
-    if (BEARER_TOKEN === undefined || BEARER_TOKEN.length === 0) return true;
-    const header = request.headers.authorization;
-    if (typeof header !== "string" || !header.startsWith("Bearer ")) return false;
-    return header.slice("Bearer ".length) === BEARER_TOKEN;
-  }
-
-  const server = createServer((request, response) => {
+  return createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://agent.local");
     const thread = /^\/threads\/([^/]+)$/.exec(url.pathname);
     const stop = /^\/runs\/([^/]+)\/stop$/.exec(url.pathname);
@@ -358,37 +346,18 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         return;
       }
 
-      if (!authorized(request)) {
-        sendJson(response, 401, { error: "Unauthorized." });
-        return;
-      }
-
       if (request.method === "POST" && url.pathname === "/turns") {
         await startTurn(request, response);
         return;
       }
 
       if (request.method === "GET" && thread !== null) {
-        let conversationId: string;
-        try {
-          conversationId = decodeURIComponent(thread[1] ?? "");
-        } catch {
-          sendJson(response, 400, { error: "Invalid conversation id." });
-          return;
-        }
-        await readThread(response, conversationId);
+        await readThread(response, decodeURIComponent(thread[1] ?? ""));
         return;
       }
 
       if (request.method === "POST" && stop !== null) {
-        let runId: string;
-        try {
-          runId = decodeURIComponent(stop[1] ?? "");
-        } catch {
-          sendJson(response, 400, { error: "Invalid run id." });
-          return;
-        }
-        await stopRun(response, runId);
+        await stopRun(response, decodeURIComponent(stop[1] ?? ""));
         return;
       }
 
@@ -403,18 +372,4 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       sendJson(response, 500, { error: "The agent service failed." });
     });
   });
-
-  // Start the reaper at listen time, not on the first request.
-  server.on("listening", () => {
-    const deps = dependencies();
-    const reapIntervalMs = options.reapIntervalMs ?? REAP_INTERVAL_MS;
-    const reapGraceSeconds = options.reapGraceSeconds ?? REAP_GRACE_SECONDS;
-    const reap = setInterval(() => {
-      void deps.store.reapExpired(deps.now(), reapGraceSeconds).catch(() => undefined);
-    }, reapIntervalMs);
-    reap.unref();
-    console.log("[agent] reaper started");
-  });
-
-  return server;
 }

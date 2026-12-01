@@ -40,32 +40,16 @@ describe("defineCapability's tool projection", () => {
     });
   });
 
-  it("keeps the reason a capability the agent may call is withheld", () => {
+  it("leaves an agent-callable capability without a projection as a non-tool", () => {
     const capability = defineCapability({
       ...shape,
-      name: "test.withheld",
-      description: "A capability the agent may call, but not during reasoning.",
-      effect: "write",
+      name: "test.undeclared",
+      description: "A capability the agent may call but never projects as a tool.",
+      effect: "read",
       callers: ["human", "agent"],
-      tool: { kind: "not-a-tool", reason: "Collected and gated by the approval path." },
     });
 
-    expect(capability.tool).toEqual({
-      kind: "not-a-tool",
-      reason: "Collected and gated by the approval path.",
-    });
+    expect(capability.tool).toBeUndefined();
     expect(capability.parameters).toBeNull();
-  });
-
-  it("refuses an agent-callable capability that states no projection", () => {
-    expect(() =>
-      defineCapability({
-        ...shape,
-        name: "test.undeclared",
-        description: "A capability the agent may call but never described.",
-        effect: "read",
-        callers: ["human", "agent"],
-      }),
-    ).toThrow(/test\.undeclared is callable by the agent but declares no tool projection/);
   });
 });

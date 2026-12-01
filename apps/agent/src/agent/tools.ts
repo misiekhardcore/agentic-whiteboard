@@ -1,6 +1,5 @@
 import { agentCapabilities, invoke, modelInputOf } from "@v2/capabilities";
 import type { AppCapability, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
-import { unusedBilling, unusedOrganizations } from "@v2/capabilities/testing";
 import type { AgentActor, Result, RoomOwnerPort } from "@v2/contracts";
 import type { z } from "zod";
 
@@ -73,8 +72,28 @@ export function createToolCatalog(ports: {
     actor: actorFor(run),
     workspaces: ports.workspaces,
     rooms: ports.rooms,
-    organizations: unusedOrganizations,
-    billing: unusedBilling,
+    organizations: {
+      facts: () => Promise.resolve(null),
+      view: () => Promise.resolve(null),
+      membership: () => Promise.resolve(null),
+      member: () => Promise.resolve(null),
+      create: () => Promise.reject(new Error("organization.create was not expected")),
+      invite: () => Promise.reject(new Error("organization.invite was not expected")),
+      remove: () => Promise.reject(new Error("organization.remove was not expected")),
+      changeRole: () => Promise.reject(new Error("organization.changeRole was not expected")),
+    },
+    billing: {
+      account: () => Promise.resolve(null),
+      records: () =>
+        Promise.resolve({
+          entitlement: null,
+          subscription: null,
+          paymentFailure: null,
+          invoices: [],
+        }),
+      checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
+      portal: () => Promise.reject(new Error("billing.portal was not expected")),
+    },
   });
 
   return {
@@ -116,7 +135,17 @@ export function createToolCatalog(ports: {
 export function agentWorkspaces(findById: WorkspaceReader["findById"]): WorkspaceReader {
   return {
     findById,
-    listForAccount: () => Promise.reject(new Error("The agent does not list accounts.")),
-    create: () => Promise.reject(new Error("The agent does not create workspaces in this slice.")),
+    listForAccount: () =>
+      Promise.reject(
+        new Error(
+          "The agent does not list accounts. This slice does not implement account listing.",
+        ),
+      ),
+    create: () =>
+      Promise.reject(
+        new Error(
+          "The agent does not create workspaces in this slice. This slice does not implement workspace creation.",
+        ),
+      ),
   };
 }

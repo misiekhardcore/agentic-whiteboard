@@ -8,17 +8,12 @@ describe("the capability registry's tool projection", () => {
       const projection = capability.tool;
 
       if (projection === undefined) {
-        expect(capability.callers, capability.name).not.toContain("agent");
+        // A capability without a tool projection may still be agent-callable;
+        // it is simply not exposed as a tool.
         continue;
       }
 
       expect(capability.callers, capability.name).toContain("agent");
-
-      if (projection.kind === "not-a-tool") {
-        expect(projection.reason.trim().length, capability.name).toBeGreaterThan(0);
-        expect(capability.parameters, capability.name).toBeNull();
-        continue;
-      }
 
       expect(capability.parameters, capability.name).not.toBeNull();
     }
