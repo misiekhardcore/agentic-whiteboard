@@ -33,6 +33,20 @@ export {
   planDocBatch,
   readDocContentOp,
 } from "./doc-content";
+
+export {
+  actorReference as canvasActorReference,
+  CANVAS_ID_PATTERN,
+  CANVAS_META_FIELD,
+  CANVAS_REVISION_FIELD,
+  IDEMPOTENCY_KEY_PATTERN as CANVAS_IDEMPOTENCY_KEY_PATTERN,
+  isActor as isCanvasActor,
+  isCanvasProjection,
+  normalizeCanvasEdgeWrite,
+  normalizeCanvasNodeWrite,
+  planCanvasBatch,
+  readCanvasContentOp,
+} from "./canvas-content";
 export type {
   AppendBlockOp,
   DocBlock,
@@ -43,6 +57,21 @@ export type {
   DocProjection,
   ReplaceBlockOp,
 } from "./doc-content";
+
+export type {
+  AddEdgeOp,
+  AddNodeOp,
+  CanvasContentOp,
+  CanvasEdge,
+  CanvasEdgeWrite,
+  CanvasNode,
+  CanvasNodeKind,
+  CanvasNodeWrite,
+  CanvasPlanStep,
+  CanvasProjection,
+  ReplaceEdgeOp,
+  ReplaceNodeOp,
+} from "./canvas-content";
 export type { JsonValue } from "./json";
 export { RoomOwnerError } from "./room-owner";
 export type {
