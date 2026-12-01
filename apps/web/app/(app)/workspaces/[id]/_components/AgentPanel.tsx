@@ -2,6 +2,8 @@
 
 import { useChat } from "@ai-sdk/react";
 import { ChatError } from "@konopskidev/ui/components/ai/chat-error";
+import { MessageActions } from "@konopskidev/ui/components/ai/message-actions";
+import type { MessageActionsProps } from "@konopskidev/ui/components/ai/message-actions";
 import { PromptInput } from "@konopskidev/ui/components/ai/prompt-input";
 import { Reasoning } from "@konopskidev/ui/components/ai/reasoning";
 import { Response } from "@konopskidev/ui/components/ai/response";
@@ -12,7 +14,12 @@ import { Bubble, BubbleContent } from "@konopskidev/ui/components/bubble";
 import { Button } from "@konopskidev/ui/components/button";
 import { Card } from "@konopskidev/ui/components/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@konopskidev/ui/components/empty";
-import { Message, MessageContent, MessageGroup } from "@konopskidev/ui/components/message";
+import {
+  Message,
+  MessageContent,
+  MessageFooter,
+  MessageGroup,
+} from "@konopskidev/ui/components/message";
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -27,7 +34,7 @@ import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { answerShowsContent } from "./agent-transcript";
+import { actionTextOf, answerShowsContent } from "./agent-transcript";
 
 function textOf(message: UIMessage): string {
   return message.parts
@@ -89,8 +96,27 @@ function isToolPart(part: UIMessage["parts"][number]): part is ToolPart {
   return part.type === "dynamic-tool" || part.type.startsWith("tool-");
 }
 
+/** The browser's clipboard writes it; the row reports its own confirmation. */
+async function copyMessage(value: string): Promise<void> {
+  await navigator.clipboard.writeText(value);
+}
+
+/**
+ * The row's props intersect its string callback with React's clipboard
+ * handler of the same name, so no single signature satisfies the declaration;
+ * the component calls this with the message text, never with an event.
+ */
+const copyAction = copyMessage as unknown as MessageActionsProps["onCopy"];
+
+/** A second press replaces the reading instead of queueing behind the first. */
+function readAloud(value: string): void {
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(new SpeechSynthesisUtterance(value));
+}
+
 function MessageView({ message }: { message: UIMessage }) {
   const mine = message.role === "user";
+  const actionText = actionTextOf(message);
 
   return (
     <Message align={mine ? "end" : "start"}>
@@ -122,6 +148,19 @@ function MessageView({ message }: { message: UIMessage }) {
             return null;
           })}
         </MessageGroup>
+
+        {/* Copy and read aloud are the actions this panel can answer without
+            state: the rest of the row needs votes and re-runs the app does not
+            keep, and an unwired action is absent rather than dead. */}
+        {actionText.length === 0 ? null : (
+          <MessageFooter>
+            <MessageActions
+              copyValue={actionText}
+              onCopy={copyAction}
+              onReadAloud={mine ? undefined : () => readAloud(actionText)}
+            />
+          </MessageFooter>
+        )}
       </MessageContent>
     </Message>
   );
