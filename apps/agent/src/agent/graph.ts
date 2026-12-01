@@ -12,7 +12,7 @@ import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { AgentRunStatus } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
-import { cancelledToolResults, modelView } from "./messages";
+import { cancelledToolResults, trimMessages } from "./messages";
 import { reasoningTextOf } from "./reasoning";
 import type { AgentRunContext, ToolCatalog } from "./tools";
 
@@ -129,18 +129,17 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
       return { outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome };
     }
 
-    const repairs = cancelledToolResults(state.messages);
-    const history = [...state.messages, ...repairs];
-
+    // Cancelled tool repairs were applied to the checkpoint before this turn
+    // started, so the model only sees the current turn's input here.
     const response = await boundModel.invoke(
-      [new SystemMessage(SYSTEM_PROMPT), ...modelView(history)],
+      [new SystemMessage(SYSTEM_PROMPT), ...trimMessages(state.messages)],
       { signal },
     );
 
     const usage = usageOf(response);
     if (usage !== null) dependencies.onUsage?.(usage);
 
-    return { messages: [...repairs, response] };
+    return { messages: [response] };
   }
 
   async function tools(state: typeof AgentState.State) {
@@ -223,8 +222,20 @@ export async function runAgentTurn(
     recursionLimit: dependencies.recursionLimit ?? 12,
   };
 
+  // Repair cancelled tool calls before the turn starts, so the provider sees
+  // them in the correct order and reloaded history shows the cancelled results.
+  const priorSnapshot = await graph.getState(config);
+  const currentMessages = (priorSnapshot.values as { messages?: BaseMessage[] }).messages ?? [];
+  const repairs = cancelledToolResults(currentMessages);
+  if (repairs.length > 0) {
+    await graph.updateState(config, { messages: repairs });
+  }
+
   const stream = await graph.stream(
-    { messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })] },
+    {
+      messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
+      outcome: null,
+    },
     { ...config, signal: dependencies.signal, streamMode: "messages" },
   );
 

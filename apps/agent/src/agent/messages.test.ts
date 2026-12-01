@@ -1,7 +1,7 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { describe, expect, it } from "vitest";
 
-import { cancelledToolResults, modelView, toUiMessages } from "./messages";
+import { cancelledToolResults, trimMessages, toUiMessages } from "./messages";
 
 describe("the checkpoint-to-UI converter", () => {
   it("renders a tool call and its result as parts of one assistant message", () => {
@@ -95,7 +95,7 @@ describe("the model's view", () => {
       new HumanMessage("newest"),
     ];
 
-    expect(modelView(messages, 150).map((message) => message.content)).toEqual([
+    expect(trimMessages(messages, 150).map((message) => message.content)).toEqual([
       "b".repeat(100),
       "newest",
     ]);
@@ -112,7 +112,7 @@ describe("the model's view", () => {
       new HumanMessage("newest"),
     ];
 
-    expect(modelView(messages, 10).map((message) => message.getType())).toEqual(["human"]);
+    expect(trimMessages(messages, 10).map((message) => message.getType())).toEqual(["human"]);
   });
 });
 

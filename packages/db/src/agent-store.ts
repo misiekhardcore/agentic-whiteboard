@@ -228,6 +228,10 @@ export function agentStores(database: AgentDatabase): AgentStores {
 
     async reapExpired(now, graceSeconds = 0) {
       const cutoff = new Date(now.getTime() - graceSeconds * 1_000);
+      // A run that has not yet claimed a lease (freshly opened) gets at
+      // least one lease TTL (30s) of grace before being reaped, so the
+      // reaper does not retire the turn it just opened.
+      const noLeaseCutoff = new Date(now.getTime() - Math.max(graceSeconds, 30) * 1_000);
 
       const reaped = await database
         .update(agentRun)
@@ -243,7 +247,7 @@ export function agentStores(database: AgentDatabase): AgentStores {
             eq(agentRun.status, "running"),
             or(
               lt(agentRun.leaseExpiresAt, cutoff),
-              and(isNull(agentRun.leaseExpiresAt), lt(agentRun.createdAt, cutoff)),
+              and(isNull(agentRun.leaseExpiresAt), lt(agentRun.createdAt, noLeaseCutoff)),
             ),
           ),
         )

@@ -12,6 +12,24 @@ function textOf(message: BaseMessage): string {
   return message.content.map((part) => (part.type === "text" ? part.text : "")).join("");
 }
 
+/** Trim messages to a budget, always starting with a human message. */
+export function trimMessages(messages: readonly BaseMessage[], budget = 24_000): BaseMessage[] {
+  // Count tokens from the end, keeping messages that fit.
+  let total = 0;
+  const kept: BaseMessage[] = [];
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    if (message === undefined) continue;
+    const tokens = textOf(message).length;
+    if (kept.length > 0 && total + tokens > budget) break;
+    total += tokens;
+    kept.unshift(message);
+  }
+  // Ensure the view starts with a human message (not a tool result that was trimmed).
+  while (kept.length > 0 && isToolMessage(kept[0])) kept.shift();
+  return kept;
+}
+
 function parseToolOutput(content: unknown): unknown {
   if (typeof content !== "string") return content;
 
@@ -66,11 +84,20 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
       const callId = call.id ?? "";
       const result = results.get(callId);
 
+      // Map cancelled/error tool results to output-error state so the UI
+      // renders them distinctly from successful tool outputs.
+      const outputState =
+        result === undefined
+          ? "input-available"
+          : result.status === "error"
+            ? "output-error"
+            : "output-available";
+
       parts.push({
         type: `tool-${call.name}`,
         toolCallId: callId,
         toolName: call.name,
-        state: result === undefined ? "input-available" : "output-available",
+        state: outputState,
         input: call.args,
         ...(result === undefined ? {} : { output: parseToolOutput(result.content) }),
       } as UiPart);
@@ -92,25 +119,6 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   }
 
   return rendered;
-}
-
-export function modelView(messages: readonly BaseMessage[], budget = 24_000): BaseMessage[] {
-  const kept: BaseMessage[] = [];
-  let total = 0;
-
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (message === undefined) continue;
-
-    total += textOf(message).length;
-    if (kept.length > 0 && total > budget) break;
-    kept.unshift(message);
-  }
-
-  // Never start the view with a tool result whose call was trimmed away.
-  while (kept.length > 0 && isToolMessage(kept[0])) kept.shift();
-
-  return kept;
 }
 
 /**

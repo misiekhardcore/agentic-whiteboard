@@ -145,7 +145,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     }
 
     const deps = dependencies();
-    await deps.store.reapExpired(deps.now(), REAP_GRACE_SECONDS);
 
     const run = await deps.store.getRun(body.runId);
     if (run === null) {
@@ -261,10 +260,12 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           }
 
           await close({ status: "failed", reason: "service-error" });
+          // Log the underlying error for operators, but send a generic
+          // message to the browser so internals are not exposed.
+          console.error("agent run failed", error);
           writer.write({
             type: "error",
-            errorText:
-              error instanceof Error ? error.message : "The run failed before it finished.",
+            errorText: "The run failed before it finished.",
           });
         } finally {
           clearInterval(heartbeat);
