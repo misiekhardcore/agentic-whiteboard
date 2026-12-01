@@ -156,6 +156,22 @@ describe("the agent graph", () => {
     expect(usages).toEqual([{ inputTokens: 12, outputTokens: 5 }]);
   });
 
+  it("records the usage a streamed response reports in its provider metadata", async () => {
+    // LangGraph streams the model call, so the provider answers with a chunk
+    // aggregate: its counts are in `response_metadata`, not `usage_metadata`.
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "Hello.",
+        response_metadata: { usage: { input_tokens: 21, output_tokens: 7, total_tokens: 28 } },
+      }),
+    ]);
+    const usages: { inputTokens: number; outputTokens: number }[] = [];
+
+    await runAgentTurn(dependencies(model, { onUsage: (usage) => usages.push(usage) }), "Hi.");
+
+    expect(usages).toEqual([{ inputTokens: 21, outputTokens: 7 }]);
+  });
+
   it("carries the thread's history from the checkpoint into the next turn", async () => {
     const checkpointer = new MemorySaver();
     const first = dependencies(new ScriptedChatModel([new AIMessage("A product brief.")]), {

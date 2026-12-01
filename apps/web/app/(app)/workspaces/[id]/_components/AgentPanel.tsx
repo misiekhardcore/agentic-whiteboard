@@ -233,7 +233,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
     setComposerNotice(null);
     setThreadError(null);
     sent.current = true;
-    await sendMessage({ text: submission.text, messageId: crypto.randomUUID() });
+    await sendMessage({ text: submission.text });
   }
 
   async function stopRun(): Promise<void> {

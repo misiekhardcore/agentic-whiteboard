@@ -62,6 +62,56 @@ const SYSTEM_PROMPT = [
   "You never write to the document in this version: propose nothing as done.",
 ].join(" ");
 
+type ReportedUsage = {
+  input_tokens?: number;
+  output_tokens?: number;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  promptTokens?: number;
+  completionTokens?: number;
+};
+
+/**
+ * LangGraph streams the model call, so a provider answers with a chunk
+ * aggregate whose counts sit in `response_metadata`; a non-streaming call puts
+ * the same numbers in `usage_metadata`. Both are read here, or the run row's
+ * token usage stays zero for any provider that streams.
+ */
+function usageOf(message: BaseMessage): Usage | null {
+  const usageMetadata = isAIMessage(message) ? message.usage_metadata : undefined;
+
+  if (usageMetadata !== undefined) {
+    return {
+      inputTokens: usageMetadata.input_tokens,
+      outputTokens: usageMetadata.output_tokens,
+    };
+  }
+
+  const metadata = message.response_metadata as {
+    usage?: ReportedUsage;
+    tokenUsage?: ReportedUsage;
+  };
+  const reported = metadata.tokenUsage ?? metadata.usage;
+  if (reported === undefined) return null;
+
+  const inputTokens =
+    reported.input_tokens ??
+    reported.prompt_tokens ??
+    reported.inputTokens ??
+    reported.promptTokens;
+  const outputTokens =
+    reported.output_tokens ??
+    reported.completion_tokens ??
+    reported.outputTokens ??
+    reported.completionTokens;
+
+  if (typeof inputTokens !== "number" || typeof outputTokens !== "number") return null;
+
+  return { inputTokens, outputTokens };
+}
+
 function toolCallsOf(message: BaseMessage | undefined) {
   if (message === undefined) return [];
   return isAIMessage(message) ? (message.tool_calls ?? []) : [];
@@ -86,13 +136,8 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
       { signal },
     );
 
-    const usage = response.usage_metadata;
-    if (usage !== undefined) {
-      dependencies.onUsage?.({
-        inputTokens: usage.input_tokens,
-        outputTokens: usage.output_tokens,
-      });
-    }
+    const usage = usageOf(response);
+    if (usage !== null) dependencies.onUsage?.(usage);
 
     return { messages: [...repairs, response] };
   }

@@ -1,4 +1,4 @@
-import { agentCapabilities, invoke } from "@v2/capabilities";
+import { agentCapabilities, invoke, modelInputOf } from "@v2/capabilities";
 import type { AppCapability, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
 import { unusedBilling, unusedOrganizations } from "@v2/capabilities/testing";
 import type { AgentActor, Result, RoomOwnerPort } from "@v2/contracts";
@@ -30,11 +30,26 @@ export type ToolCatalog = {
 };
 
 /** A capability the registry projects as a tool, narrowed to its projection. */
-type ProjectedCapability = (typeof agentCapabilities)[number] & { tool: { kind: "tool" } };
+type ProjectedCapability = (typeof agentCapabilities)[number] & {
+  tool: { kind: "tool"; runSupplies?: readonly string[] };
+};
 
 export const projectedCapabilities = agentCapabilities.filter(
   (capability): capability is ProjectedCapability => capability.tool?.kind === "tool",
 );
+
+function runValuesOf(
+  capability: ProjectedCapability,
+  run: AgentRunContext,
+): Record<string, unknown> {
+  const values: Record<string, unknown> = {};
+
+  for (const field of capability.tool.runSupplies ?? []) {
+    if (field in run) values[field] = (run as unknown as Record<string, unknown>)[field];
+  }
+
+  return values;
+}
 
 function actorFor(run: AgentRunContext): AgentActor {
   return {
@@ -67,7 +82,7 @@ export function createToolCatalog(ports: {
       return projectedCapabilities.map((capability) => ({
         name: capability.name,
         description: capability.description,
-        schema: capability.input as unknown as z.ZodType,
+        schema: modelInputOf(capability),
       }));
     },
 
@@ -88,7 +103,9 @@ export function createToolCatalog(ports: {
       const result = await invoke(
         capability as AppCapability<unknown, Record<string, unknown>, unknown>,
         contextFor(run),
-        call.args,
+        // The run names the workspace; a model argument can only override a
+        // field the capability did not hand it.
+        { ...(call.args as Record<string, unknown>), ...runValuesOf(capability, run) },
       );
 
       return { ok: result.ok, output: result };

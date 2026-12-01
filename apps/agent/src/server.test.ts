@@ -3,6 +3,7 @@ import type { BaseMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
 import type { AgentThread } from "@v2/contracts";
+import type { AgentStores } from "@v2/db";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createAgentServer } from "./server";
@@ -97,6 +98,59 @@ describe("the agent service's turn surface", () => {
       type: "text",
       text: "Hello from the document.",
     });
+  });
+
+  it("runs the turn the web just opened", async () => {
+    // Postgres reaps an unclaimed run whose `createdAt` is already past the
+    // cutoff, so the service's own reap has to leave the turn it just received
+    // a window to be claimed. The in-memory fake only reaps a run that held a
+    // lease, which is why this store mirrors the stricter SQL rule.
+    const memory = memoryAgentStore();
+    const opened = new Date();
+    memory.addRun(aRun({ createdAt: opened, updatedAt: opened }));
+
+    const store: AgentStores = {
+      ...memory.store,
+      reapExpired: (now, graceSeconds = 0) => {
+        const cutoff = now.getTime() - graceSeconds * 1_000;
+        const due = [...memory.runs.values()].filter(
+          (run) =>
+            run.status === "running" &&
+            (run.leaseExpiresAt === null
+              ? run.createdAt.getTime() < cutoff
+              : run.leaseExpiresAt.getTime() < cutoff),
+        );
+
+        for (const run of due) {
+          memory.runs.set(run.id, {
+            ...run,
+            status: "interrupted",
+            abortReason: "lease-expired",
+          });
+        }
+
+        return Promise.resolve(due);
+      },
+    };
+
+    const { model, checkpointer } = scripted([new AIMessage("Read it.")]);
+
+    const result = await withServer(
+      { store, model, checkpointer, heartbeatIntervalMs: 60_000 },
+      async (url) => {
+        const response = await fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "What does it say?" }),
+        });
+
+        return { status: response.status, body: await response.text() };
+      },
+    );
+
+    expect(result.status).toBe(200);
+    expect(result.body).toContain("Read it.");
+    expect(memory.runs.get("run-1")).toMatchObject({ status: "idle" });
   });
 
   it("has no second copy of the transcript: a new process reads the checkpoint", async () => {

@@ -9,7 +9,13 @@ import type { CapabilityContext } from "./context";
  * capability only people may call declares nothing: its `callers` already say
  * the model cannot reach it.
  */
-export type ToolProjection = { kind: "tool" } | { kind: "not-a-tool"; reason: string };
+export type ToolProjection =
+  | {
+      kind: "tool";
+      /** Input fields the run fills in, so they are not the model's to guess. */
+      runSupplies?: readonly string[];
+    }
+  | { kind: "not-a-tool"; reason: string };
 
 export type AppCapability<Input, Output extends object, Resource> = Capability<
   CapabilityContext,
@@ -26,6 +32,27 @@ export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
   AppCapability<Input, Output, Resource>,
   "parameters"
 >;
+
+/**
+ * The input the model fills in. A field the run supplies — the workspace the
+ * turn was opened for — never reaches the schema the model is bound to, so it
+ * cannot answer with an id it had to invent.
+ */
+export function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): z.ZodType {
+  const supplied = capability.tool?.kind === "tool" ? (capability.tool.runSupplies ?? []) : [];
+  if (supplied.length === 0) return capability.input as z.ZodType;
+
+  // A capability projected as a tool validates an object; the fields it names
+  // as run-supplied are taken from the caller's own schema slice.
+  const shape = (capability.input as z.ZodObject<z.ZodRawShape>).shape;
+  const kept: Record<string, (typeof shape)[string]> = {};
+
+  for (const [field, fieldSchema] of Object.entries(shape)) {
+    if (!supplied.includes(field)) kept[field] = fieldSchema;
+  }
+
+  return z.object(kept);
+}
 
 /**
  * Identity at runtime, plus the one derived fact a tool needs. The JSON schema
@@ -46,7 +73,6 @@ export function defineCapability<Input, Output extends object, Resource = undefi
 
   return {
     ...capability,
-    parameters:
-      capability.tool?.kind === "tool" ? z.toJSONSchema(capability.input as z.ZodType) : null,
+    parameters: capability.tool?.kind === "tool" ? z.toJSONSchema(modelInputOf(capability)) : null,
   };
 }

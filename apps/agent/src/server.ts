@@ -22,6 +22,9 @@ export const HEALTH_PATH = "/health";
 const LEASE_SECONDS = 30;
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const REAP_INTERVAL_MS = 30_000;
+// A run the web app has opened carries no lease until this service claims it,
+// so a reap with no window would retire the very turn the request just brought.
+const REAP_GRACE_SECONDS = 60;
 
 export type AgentServerOptions = {
   store?: AgentStores;
@@ -121,7 +124,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     // Any process may retire a run whose lease expired; a rolling deploy leaves
     // rows behind that an in-process registry could never notice.
     const reaper = setInterval(() => {
-      void resolved?.store.reapExpired(resolved.now()).catch(() => undefined);
+      void resolved?.store.reapExpired(resolved.now(), REAP_GRACE_SECONDS).catch(() => undefined);
     }, options.reapIntervalMs ?? REAP_INTERVAL_MS);
     reaper.unref();
 
@@ -142,7 +145,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     }
 
     const deps = dependencies();
-    await deps.store.reapExpired(deps.now());
+    await deps.store.reapExpired(deps.now(), REAP_GRACE_SECONDS);
 
     const run = await deps.store.getRun(body.runId);
     if (run === null) {
