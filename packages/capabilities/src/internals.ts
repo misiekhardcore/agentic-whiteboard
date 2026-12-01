@@ -1,3 +1,5 @@
+import type { Actor, UserActor } from "@v2/contracts";
+
 type Issue = {
   path?: readonly unknown[];
   message?: unknown;
@@ -23,4 +25,16 @@ export function inputFieldErrors(error: unknown): Record<string, string> {
   }
 
   return fieldErrors;
+}
+
+/**
+ * The person a human-only capability acts for. The caller list is what keeps
+ * the agent out — `invoke` refuses it before `authorize` runs, and the account
+ * and billing operations are refused again by the policy table — so a handler
+ * reads the person here instead of repeating a refusal it cannot act on. This
+ * assertion is the type system catching up with `callers: ["human"]`, not a
+ * second decision about who may call.
+ */
+export function personOf(actor: Actor): UserActor {
+  return actor as UserActor;
 }

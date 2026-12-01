@@ -7,6 +7,7 @@ import { customerOf, subscriptionIsLive } from "../billing/subscription";
 import type { BillingAccount } from "../billing/types";
 import { can } from "../can";
 import { defineCapability } from "../define";
+import { personOf } from "../internals";
 import { refusal, success } from "../result";
 
 /**
@@ -34,11 +35,11 @@ export const billingCheckout = defineCapability<
   }),
   output: z.object({ url: z.string().url() }),
   authorize: async (context) => {
-    if (context.actor.type !== "user") return null;
+    const person = personOf(context.actor);
 
     return context.billing.account({
-      userId: context.actor.userId,
-      accountId: context.actor.accountId,
+      userId: person.userId,
+      accountId: person.accountId,
     });
   },
   run: async (context, input, account) => {

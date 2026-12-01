@@ -5,6 +5,7 @@ import { PLAN_IDS, planDifference, plansFor } from "../billing/plans";
 import type { BillingAccount, BillingView } from "../billing/types";
 import { can } from "../can";
 import { defineCapability } from "../define";
+import { personOf } from "../internals";
 import { refusal, success } from "../result";
 
 const planSchema = z.object({
@@ -87,11 +88,11 @@ export const billingRead = defineCapability<
   input: z.object({}),
   output: z.object({ view: viewSchema }),
   authorize: async (context) => {
-    if (context.actor.type !== "user") return null;
+    const person = personOf(context.actor);
 
     return context.billing.account({
-      userId: context.actor.userId,
-      accountId: context.actor.accountId,
+      userId: person.userId,
+      accountId: person.accountId,
     });
   },
   run: async (context, _input, account) => {

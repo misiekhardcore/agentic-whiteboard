@@ -5,6 +5,7 @@ import { accountRefusal } from "../account-error";
 import { can } from "../can";
 import type { MemberRecord, MembershipRecord } from "../context";
 import { defineCapability } from "../define";
+import { personOf } from "../internals";
 import { refusal, success } from "../result";
 
 export type MemberActionResource = {
@@ -30,11 +31,11 @@ export const memberRemove = defineCapability<
   input: z.object({ memberId: z.string().min(1) }),
   output: z.object({ removed: z.literal(true) }),
   authorize: async (context, input) => {
-    if (context.actor.type !== "user") return null;
+    const person = personOf(context.actor);
 
     const membership = await context.organizations.membership({
-      organizationId: context.actor.accountId,
-      userId: context.actor.userId,
+      organizationId: person.accountId,
+      userId: person.userId,
     });
     if (membership === null) return null;
 
