@@ -264,46 +264,50 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
       </header>
 
       <MessageScrollerProvider>
-        <MessageScroller>
-          <MessageScrollerViewport aria-label="Conversation">
-            <MessageScrollerContent className="gap-4 px-4 py-4">
-              {loading ? (
-                <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Spinner />
-                  Loading the conversation…
-                </p>
-              ) : null}
+        {/* The scroller fills its parent, so the card's spare height has to be
+            this box's, or the composer would be pushed out of the card. */}
+        <div className="min-h-0 flex-1">
+          <MessageScroller>
+            <MessageScrollerViewport aria-label="Conversation">
+              <MessageScrollerContent className="gap-4 px-4 py-4">
+                {loading ? (
+                  <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Spinner />
+                    Loading the conversation…
+                  </p>
+                ) : null}
 
-              {!loading && messages.length === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>Nothing asked yet</EmptyTitle>
-                    <EmptyDescription>
-                      Ask the agent to read this workspace&apos;s document.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : null}
+                {!loading && messages.length === 0 ? (
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>Nothing asked yet</EmptyTitle>
+                      <EmptyDescription>
+                        Ask the agent to read this workspace&apos;s document.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                ) : null}
 
-              {messages.map((message) => (
-                <MessageScrollerItem key={message.id} messageId={message.id}>
-                  <MessageView message={message} />
-                </MessageScrollerItem>
-              ))}
+                {messages.map((message) => (
+                  <MessageScrollerItem key={message.id} messageId={message.id}>
+                    <MessageView message={message} />
+                  </MessageScrollerItem>
+                ))}
 
-              <TypingIndicator status={status} hasContent={hasContent(messages.at(-1))} />
+                <TypingIndicator status={status} hasContent={hasContent(messages.at(-1))} />
 
-              {composerNotice === null ? null : <ChatError error={composerNotice} />}
+                {composerNotice === null ? null : <ChatError error={composerNotice} />}
 
-              {threadError === null ? null : (
-                <ChatError error={threadError} onRetry={() => void load()} />
-              )}
+                {threadError === null ? null : (
+                  <ChatError error={threadError} onRetry={() => void load()} />
+                )}
 
-              {error === undefined ? null : <ChatError error={error} />}
-            </MessageScrollerContent>
-          </MessageScrollerViewport>
-          <MessageScrollerButton />
-        </MessageScroller>
+                {error === undefined ? null : <ChatError error={error} />}
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton />
+          </MessageScroller>
+        </div>
       </MessageScrollerProvider>
 
       <div className="border-t border-border p-3">
