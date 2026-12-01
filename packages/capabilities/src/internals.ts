@@ -33,5 +33,8 @@ export function inputFieldErrors(error: unknown): Record<string, string> {
  * catching up with the caller list, not a second decision about who may call.
  */
 export function personOf(actor: Actor): UserActor {
-  return actor as UserActor;
+  if (actor.type !== "user") {
+    throw new Error(`personOf can only be called with a human actor, got ${actor.type}`);
+  }
+  return actor;
 }
