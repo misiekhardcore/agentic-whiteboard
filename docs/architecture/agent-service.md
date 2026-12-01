@@ -1,0 +1,170 @@
+# The agent service: a LangGraph graph, a run row and an AI SDK edge
+
+Status: accepted · Date: 2026-11-30 · Supersedes: *The agent service: a graph, a checkpoint and a lease*
+
+## Context
+
+The previous record gave the agent a conversation with a hand-written graph,
+hand-written checkpoint tables, a hand-parsed OpenAI-compatible stream and a
+custom UI event protocol. Each piece was justified slice by slice: the loop is
+two nodes and one edge. The next slices change that arithmetic. Approvals need a
+run that pauses and resumes. Memory needs context trimming and a store that
+outlives a thread. RAG needs retrieval and background indexing. LangGraph and
+LangChain core already ship the building blocks for all of these, and every one
+of them would otherwise sit on top of code we would own and maintain.
+
+The four questions of the previous record still stand and keep their answers:
+where the transcript lives, which process may advance a run, how the person's
+authority is rechecked while the run works, and how the browser streams and
+replays a conversation without seeing a model-provider type. What changes is how
+much of each answer is our code.
+
+The agent is reached only through the web app. The browser calls
+`/api/agent/turns`; the app authenticates the session, records the run row and
+proxies the stream. The agent trusts the run row, never the posted message, for
+who the run acts for.
+
+## What changes
+
+| Concern | Previous record | This record |
+| --- | --- | --- |
+| Loop | Hand-written reason and act functions | LangGraph.js `StateGraph` |
+| Checkpoints | `agent_checkpoint` table in `packages/db` | LangGraph Postgres checkpointer in its own schema |
+| Messages and model client | Internal `ChatMessage` dialect, `openai.ts` SSE parser | `@langchain/core` messages, `ChatOpenAI` or `ChatGroq` |
+| Stream to the browser | `AgentUiEvent` protocol and a pure reducer | AI SDK UI message stream consumed by `useChat` |
+| Run row, lease, authority recheck, tool projection | As written | Kept, with the changes below |
+
+## Decisions
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Run row | `agent_run` in `packages/db`, keyed by `(conversation_id, message_id)`. It carries requester, account, workspace, lease, token usage and terminal status; never the transcript. | A resend is the same turn. A graph framework gives us state, not a control plane, so this row stays ours. |
+| Concurrency | Partial unique index on `(conversation_id) WHERE status = 'running'`. | One conversation runs one turn. A second open answers `busy` from the schema, not from a read-then-write race. |
+| Graph | A `StateGraph` over message state plus an `outcome` field. `reason` checks authority, repairs dangling tool calls, builds the model's view of the thread and makes one model call with tools bound. `tools` checks authority before each call, then executes it through `invoke`. A conditional edge returns to `reason` while tool calls remain and otherwise ends. `recursionLimit` replaces the hand-counted step budget. | The loop shape is unchanged, but pausing, resuming, streaming modes and recursion limits are the library's. Approvals in the next slice add an `interrupt()` in `tools`, not a new engine. |
+| Transcript | LangGraph Postgres checkpointer with `thread_id = conversation_id`. The transcript is the checkpointed message state. | History is the graph's own state, so there is still no second message table. A reload, a restart and a new browser read the newest checkpoint. |
+| Context trimming | Trimming and summarization are applied to the model's view of the thread inside `reason`, never written back to state. | The checkpoint keeps the complete transcript, so rendering history from it stays correct once memory lands. |
+| Dangling tool calls | Before every model call, any assistant tool call without a tool result gets a cancelled tool result appended. | A stop, an abort or a crash between a model call and its tools otherwise leaves a call with no result, which providers reject on the next turn. |
+| Lease | `lease_holder` and `lease_expires_at` on the row, a ten-second heartbeat, a thirty-second TTL, any process may reap an expired lease and record `interrupted`. Kept for this slice; revisit when the job queue arrives (see Direction). | Liveness is a database fact and a rolling deploy needs no in-process registry. A queue may later own retries, in which case the reaper shrinks. |
+| Stop | `POST /runs/:id/stop` writes `stopped`. The run's heartbeat re-reads the row and aborts an `AbortController` whose signal is passed to the model call and the graph stream; the guard also reads the row between steps. | The terminal state is on the row, not on the socket. In-flight model calls are cancelled within one heartbeat, whichever process received the stop. |
+| Authority | Before every model call and inside every capability call, the service re-reads the requester and their membership. On failure the graph routes to its end with `outcome` set to `aborted` and a reason; the wrapper around the graph writes the row. | A run outlives a membership. Either fact disappearing aborts the run where it is and nothing is written afterwards. A read aborts under the same check as a write. |
+| Tool projection | A capability people alone may call declares nothing; one the agent may call declares a tool projection or a reason it is not a tool, and `defineCapability` refuses to build it without one. The tool catalog builds LangChain tool definitions from the registry's Zod input, minus the fields the run supplies — `doc.read`'s workspace comes from the run row, so the model never has to invent an id. | A new operation cannot silently become invisible to the model or silently become a tool, and the schema is the one `invoke` validates. `doc.read` is the one tool in this slice. |
+| Tool execution | Every call goes through `invoke` with the run's agent actor. | The agent reaches the same kernel a person's click uses. |
+| Model boundary | LangChain provider packages are imported only under `apps/agent`. The service uses `ChatOpenAI` pointed at `AGENT_MODEL_BASE_URL`, or `ChatGroq` when Groq is preferred, with `AGENT_MODEL_NAME` and `AGENT_MODEL_API_KEY` (or `GROQ_API_KEY` and `GROQ_MODEL_NAME`). The workspace boundary test is narrowed to: no model-provider package or client outside `apps/agent`. | No provider type or client reaches the web app, and a new OpenAI-compatible provider is configuration rather than code. |
+| Usage | Each model response's token counts — `usage_metadata`, or the streamed provider metadata LangGraph's message mode produces — are summed onto the run row. Nothing enforces a quota in this slice. | The quota ledger and reserve-and-settle need real token counts, and they are cheapest to capture from the first run. |
+| Streaming edge | The agent service emits the AI SDK UI message stream; the web app proxies it and renders it with `useChat`. The `AgentUiEvent` protocol and its reducer are removed from `@v2/contracts`. | The panel gets tool-part rendering, steps and stream resumption from the library instead of reimplementing them. |
+| Reasoning | The provider's thinking — `additional_kwargs.reasoning_content`, a `reasoning` content block, or nothing at all — streams as the SDK's reasoning parts ahead of the answer and is carried into the UI messages by the same checkpoint converter. A model that sends none sends no part. | The thinking is part of the turn a person may want to read, and it travels on the one wire the panel already consumes instead of a second protocol. The checkpoint stays the only copy, so a reload shows the same reasoning. |
+| History | `GET /threads/:conversationId` maps the newest checkpoint to UI messages through one converter and takes the status from the run row. | One read serves reload, restart and a fresh browser. A tool call and its result are parts of one assistant message, so the panel never sees a tool role. |
+| Conversation | Per person per workspace, named by the app as `workspace:<id>:user:<id>`. | A teammate opening the same workspace gets their own thread, and the browser cannot choose which conversation it reads. |
+| Web proxy | `/api/agent/turns`, `/api/agent/thread` and `/api/agent/runs/:id/stop` authenticate, verify the workspace and proxy. Only the server knows the agent's address. | The agent's URL is not a browser fact, the actor comes from the session, and stopping is checked against the run row the person owns. |
+
+### Why the DDL rule changes
+
+The previous record kept the checkpoint tables in `packages/db` because the
+workspace boundary suite makes that package the only place allowed to contain
+DDL or name a database client. That rule is about product data, and the
+checkpointer is not product data. Owning its tables meant owning a clone of what
+the library already provides, and the record's own justification (the loop is
+small) does not survive approvals, memory and RAG.
+
+The rule is amended, not dropped:
+
+- `packages/db` still owns every table of the product schema, including `agent_run`.
+- A third-party library that manages its own schema may do so in a dedicated
+  schema. The checkpointer, and later the long-term memory store, are the only
+  such libraries.
+- The checkpointer's setup runs as a step of the migration pipeline, not at
+  service boot, so there is still one place that changes the database.
+- One module in `apps/agent` may construct the database pool the checkpointer
+  needs, and the boundary suite allows that file by name and nothing else in the
+  app.
+- The `agent_checkpoint` table is dropped. This assumes v2 holds no production
+  threads worth carrying over.
+
+The owner-per-fact rule is unchanged: the agent service is the only writer of
+checkpoints and no other module reads the transcript.
+
+## Flow
+
+1. The panel posts `{ workspaceId, messageId, text }` to `/api/agent/turns`.
+2. The app resolves the session, authorizes `workspace.read`, and opens the run
+   row with the conversation derived from the workspace and the person. A
+   resend answers the existing run; a second live turn in the conversation
+   answers `409`.
+3. The app posts `{ runId, text }` to the agent and returns its stream.
+4. The agent loads the run row, claims the lease, starts the heartbeat and
+   streams the graph with `thread_id` set to the conversation and the abort
+   signal attached. The user message is checkpointed before the first model
+   call.
+5. `reason` checks authority, closes any dangling tool call, calls the model and
+   saves the assistant message. `tools` checks authority, executes each call
+   through `invoke` and saves the result. The edge returns to `reason` while
+   calls remain.
+6. The wrapper writes the terminal status (`idle`, `stopped`, `aborted` or
+   `failed`) to the run row, releases the lease and the stream ends.
+7. The panel reconciles by re-reading the thread from the checkpoint. A second
+   browser, a reload or a restarted agent process renders the same messages.
+
+## Failure modes
+
+| Failure | Handling |
+| --- | --- |
+| Process killed mid-run | The lease expires, the reaper records `interrupted`, and the next turn continues from the last checkpoint. Dangling tool calls are closed as cancelled first. The interrupted turn is not retried automatically. |
+| Stop pressed during a model call | The heartbeat sees `stopped`, aborts the signal and the call is cancelled. The wrapper records `stopped`. |
+| Tool throws instead of returning a result | The `tools` node catches it, records a failed tool result and lets the model react. An error outside the nodes is caught by the wrapper, which records `failed`. |
+| Crash between a tool's side effect and its checkpoint | The tool can run again on resume. Harmless for `doc.read`; every write capability must be idempotent before writes ship. |
+| Membership removed mid-run | Caught at the next model call or capability call. `outcome` is `aborted` with the membership reason and nothing is written afterwards. |
+| Model not configured | The run is marked `failed` with `model-not-configured` and the app answers `503`. |
+
+## Consequences
+
+- The transcript has one copy and one reader. Deleting a workspace cascades its
+  runs; its checkpoints are history the service can prune by thread.
+- The web app holds no model-provider package, no stream parser and no chat
+  event protocol: it proxies bytes and hands them to `useChat`.
+- A read tool aborts under the same authority check as a write would.
+- The composer disables while the conversation's run is live; a request from
+  anywhere else is refused with `409`.
+- Two libraries now manage their own state in the database (the checkpointer,
+  later the memory store). Both live in dedicated schemas and migrate through
+  the one pipeline.
+
+## Direction: memory and RAG
+
+None of this ships in this slice, but the decisions above are made with it in
+mind.
+
+- **Short-term memory** is the checkpoint, with trimming applied to the model's
+  view only. If the visible thread ever has to differ from the transcript, UI
+  messages are persisted separately in a new record.
+- **Long-term memory** uses the LangGraph store with namespaces scoped by
+  account and person, in a dedicated schema. Memory writes are capabilities, so
+  they go through `invoke` and the authority check. People can view and delete
+  their memories.
+- **Retrieval** is an agent tool, a search capability in the registry, so it is
+  checked by the same kernel. Chunks carry account and document identity and the
+  query filters by what the actor can read. Returned document ids are rechecked
+  with `can()` before they reach the model.
+- **The chunk table** belongs to `packages/db` because it holds access metadata,
+  with a vector column. LangChain's text splitters and embeddings interface are
+  used; its chain abstractions are not.
+- **Indexing** runs from persisted document snapshots in the background, and
+  deletions, membership changes and moves between accounts must update the
+  index. This needs a job queue with retries. When it lands, decide whether it
+  also takes over run resumption and shrinks the reaper.
+- Retrieved text and tool results are untrusted input to the model. Nothing lets
+  one turn into a write.
+
+## Deferred
+
+- Writes: proposals, approvals and the commit path belong to the next slice.
+  Approval pauses use LangGraph's `interrupt()` in `tools`, and write
+  capabilities must be idempotent before then. An aborted run has nothing to
+  withdraw yet, and there is no reservation to settle.
+- Quota enforcement: reserve and settle against a usage ledger. This slice only
+  records token usage.
+- Conversation titles, read-aloud and voice input. They were one-shot v1
+  surfaces and are not present in the v2 tree; when they land they stay one-shot
+  calls and do not become runs.
+- Replaying a live stream into a second tab. Reconnect reads the checkpoint and
+  the run's status; it does not resume the socket.
+- Automatic retry of an interrupted turn.

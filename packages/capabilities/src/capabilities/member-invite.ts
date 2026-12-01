@@ -5,6 +5,7 @@ import { accountRefusal } from "../account-error";
 import { can } from "../can";
 import type { MembershipRecord } from "../context";
 import { defineCapability } from "../define";
+import { personOf } from "../internals";
 import { refusal, success } from "../result";
 
 /**
@@ -28,10 +29,10 @@ export const memberInvite = defineCapability<
   }),
   output: z.object({ invited: z.literal(true) }),
   authorize: async (context) => {
-    if (context.actor.type !== "user") return null;
+    const person = personOf(context.actor);
     return context.organizations.membership({
-      organizationId: context.actor.accountId,
-      userId: context.actor.userId,
+      organizationId: person.accountId,
+      userId: person.userId,
     });
   },
   run: async (context, input, membership) => {

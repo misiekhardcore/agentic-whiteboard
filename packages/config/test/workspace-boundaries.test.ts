@@ -31,6 +31,40 @@ const DB_CLIENTS = [
 
 const FRAMEWORKS = ["next", "react", "react-dom", "@v2/db", "@v2/web", "@v2/agent"];
 
+/**
+ * Model providers and their dialects live in the agent service only. The AI
+ * SDK's UI types (`ai`, `@ai-sdk/react`) are UI types, not provider clients, so
+ * the web app may use them.
+ */
+const MODEL_PROVIDERS = [
+  "openai",
+  "groq-sdk",
+  "@anthropic-ai/sdk",
+  "@google/generative-ai",
+  "cohere-ai",
+  "@langchain/core",
+  "@langchain/openai",
+  "@langchain/groq",
+  "@langchain/anthropic",
+  "@langchain/google-genai",
+  "@langchain/langgraph",
+];
+
+/**
+ * The checkpointer manages its own schema, so its pool is the one database
+ * client allowed outside `packages/db` — and only this module may build it.
+ */
+const CHECKPOINTER = "@langchain/langgraph-checkpoint-postgres";
+const CHECKPOINTER_POOL_MODULE = "apps/agent/src/agent/checkpoint.ts";
+
+/** v2 has no agent message store: the checkpoint is the transcript. */
+const RETIRED_AGENT_STORES = [
+  "agent_checkpoint",
+  "agent_conversation",
+  "agent_prompt",
+  "agent_message",
+];
+
 const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mts", ".cts"];
 const SQL_STATEMENT = /\b(create|alter|drop)\s+(table|schema|index|extension|sequence|view)\b/i;
 const IMPORT_SPECIFIER =
@@ -202,6 +236,74 @@ describe("the workspace skeleton", () => {
 
         const source = await readText(file);
         expect(SQL_STATEMENT.test(source), `${relative(repoRoot, file)} contains DDL`).toBe(false);
+      }
+    }
+  });
+
+  it("keeps every model provider inside the agent service", async () => {
+    const packages = await loadPackages();
+
+    for (const pkg of packages) {
+      if (pkg.name === "@v2/agent") continue;
+
+      const declared = [
+        ...Object.keys(pkg.manifest.dependencies ?? {}),
+        ...Object.keys(pkg.manifest.devDependencies ?? {}),
+      ];
+      expect(
+        declared.filter((name) => matchesPackage(name, MODEL_PROVIDERS)),
+        pkg.name,
+      ).toEqual([]);
+
+      for (const file of await listFiles(pkg.directory)) {
+        if (!SOURCE_EXTENSIONS.some((extension) => file.endsWith(extension))) continue;
+        const source = await readText(file);
+
+        for (const specifier of importsIn(source)) {
+          expect(
+            matchesPackage(specifier, MODEL_PROVIDERS),
+            `${relative(repoRoot, file)} imports the model provider ${specifier}`,
+          ).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("lets exactly one agent module construct the checkpointer's pool", async () => {
+    const packages = await loadPackages();
+
+    for (const pkg of packages) {
+      if (pkg.name === "@v2/db") continue;
+
+      for (const file of await listFiles(pkg.directory)) {
+        if (!SOURCE_EXTENSIONS.some((extension) => file.endsWith(extension))) continue;
+        const source = await readText(file);
+
+        if (!importsIn(source).some((specifier) => matchesPackage(specifier, [CHECKPOINTER]))) {
+          continue;
+        }
+
+        expect(relative(repoRoot, file)).toBe(CHECKPOINTER_POOL_MODULE);
+      }
+    }
+  });
+
+  it("has no second agent message store", async () => {
+    const packages = await loadPackages();
+
+    for (const pkg of packages) {
+      for (const file of await listFiles(pkg.directory)) {
+        if (!SOURCE_EXTENSIONS.some((extension) => file.endsWith(extension))) continue;
+        // This suite names the retired stores to forbid them.
+        if (file.endsWith("workspace-boundaries.test.ts")) continue;
+        const source = await readText(file);
+
+        for (const retired of RETIRED_AGENT_STORES) {
+          expect(
+            source.includes(retired),
+            `${relative(repoRoot, file)} still names ${retired}`,
+          ).toBe(false);
+        }
       }
     }
   });

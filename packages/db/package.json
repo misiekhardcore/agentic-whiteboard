@@ -16,6 +16,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@langchain/langgraph-checkpoint-postgres": "^1.1.4",
     "@v2/contracts": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "pg": "^8.23.1"

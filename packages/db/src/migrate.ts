@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { loadEnvironment } from "@v2/config/env";
 
+import { setupCheckpointSchema } from "./checkpoint-migration";
 import { migrateDatabase } from "./migrations";
 
 // The repository keeps its environment files at its root, so this script loads
@@ -15,5 +16,6 @@ if (url === undefined || url.length === 0) {
 }
 
 await migrateDatabase(url);
+await setupCheckpointSchema(url);
 
 console.log("[db] migrations applied");

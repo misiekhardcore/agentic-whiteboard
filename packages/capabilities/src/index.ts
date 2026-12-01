@@ -84,7 +84,7 @@ export type {
   WorkspaceRecord,
   WorkspaceSummaryRecord,
 } from "./context";
-export { defineCapability } from "./define";
+export { defineCapability, modelInputOf } from "./define";
 export type { AppCapability } from "./define";
 export { invoke } from "./invoke";
 export { agentCapabilities, capabilities } from "./registry";

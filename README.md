@@ -49,8 +49,19 @@ A deployment without the document service is supported: the workspace header,
 the agent status and the rest of the page render, and only the document area
 reports itself as unavailable.
 
-The workspace also reports the agent service's health. The agent process answers
-`/health` and nothing else in this slice.
+The workspace also reports the agent service's health, and a chat panel beside
+the document talks to it. A turn is one posted message keyed by its identity;
+the agent runs a LangGraph `reason`/`tools` graph with `doc.read` as its one
+tool, and the conversation is the LangGraph checkpoint with
+`thread_id = <workspace>:<person>`. The panel renders the AI SDK UI message
+stream with `useChat`, so a reload, a restarted agent process and a fresh
+browser all read the same thread from the checkpoint. The run row records who
+asked, the lease, the token usage and the terminal state (`idle`, `stopped`,
+`aborted`, `failed` or the reaper's `interrupted`). Configure the model with
+`AGENT_MODEL_NAME` and `AGENT_MODEL_API_KEY` plus an optional
+`AGENT_MODEL_BASE_URL`, or with `GROQ_API_KEY` and `GROQ_MODEL_NAME`; without a
+model the panel says so instead of spinning. The record is
+[agent-service](docs/architecture/agent-service.md).
 
 ## Layout
 
@@ -62,7 +73,7 @@ The workspace also reports the agent service's health. The agent process answers
 | `packages/config`       | The shared TypeScript base, ESLint preset and Vitest preset.                                                                                    |
 | `apps/web`              | Next.js routes, the adapters that implement the kernel's ports, the token route and the document editor.                                        |
 | `apps/collab`           | The document room owner: Hocuspocus, token verification, the room lease and debounced snapshots.                                                |
-| `apps/agent`            | The agent service. This slice ships its health endpoint only.                                                                                   |
+| `apps/agent`            | The agent service: the LangGraph graph, the tool catalog, the run wrapper and the AI SDK stream.                                                |
 
 Content only ever moves through a room owner. Metadata lives in Postgres.
 `packages/capabilities` imports no framework, no database client and no app;

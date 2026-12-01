@@ -1,3 +1,5 @@
+import type { Actor, UserActor } from "@v2/contracts";
+
 type Issue = {
   path?: readonly unknown[];
   message?: unknown;
@@ -23,4 +25,16 @@ export function inputFieldErrors(error: unknown): Record<string, string> {
   }
 
   return fieldErrors;
+}
+
+/**
+ * The person a human-only capability acts for. `callers: ["human"]` keeps the
+ * agent out — `invoke` refuses it before `authorize` — so this is the type
+ * catching up with the caller list, not a second decision about who may call.
+ */
+export function personOf(actor: Actor): UserActor {
+  if (actor.type !== "user") {
+    throw new Error(`personOf can only be called with a human actor, got ${actor.type}`);
+  }
+  return actor;
 }
