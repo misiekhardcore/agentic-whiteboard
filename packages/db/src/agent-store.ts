@@ -103,6 +103,29 @@ export function agentStores(database: AgentDatabase): AgentStores {
 
   return {
     async openRun(input, now) {
+      // Reap expired runs first so new turns don't get blocked by stale rows.
+      const graceSeconds = 60;
+      const cutoff = new Date(now.getTime() - graceSeconds * 1_000);
+      const noLeaseCutoff = new Date(now.getTime() - Math.max(graceSeconds, 30) * 1_000);
+      void database
+        .update(agentRun)
+        .set({
+          status: "interrupted",
+          abortReason: "lease-expired",
+          leaseHolder: null,
+          leaseExpiresAt: null,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(agentRun.status, "running"),
+            or(
+              lt(agentRun.leaseExpiresAt, cutoff),
+              and(isNull(agentRun.leaseExpiresAt), lt(agentRun.createdAt, noLeaseCutoff)),
+            ),
+          ),
+        )
+        .catch(() => undefined);
       const inserted = await database
         .insert(agentRun)
         .values({ ...input, createdAt: now, updatedAt: now })

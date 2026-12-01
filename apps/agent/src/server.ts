@@ -26,6 +26,9 @@ const REAP_INTERVAL_MS = 30_000;
 // so a reap with no window would retire the very turn the request just brought.
 const REAP_GRACE_SECONDS = 60;
 
+/** Internal bearer token for authenticated server endpoints. Set via env.AGENT_BEARER_TOKEN. */
+const BEARER_TOKEN = process.env.AGENT_BEARER_TOKEN;
+
 export type AgentServerOptions = {
   store?: AgentStores;
   model?: BaseChatModel | null;
@@ -35,6 +38,7 @@ export type AgentServerOptions = {
   newId?: () => string;
   heartbeatIntervalMs?: number;
   reapIntervalMs?: number;
+  reapGraceSeconds?: number;
   leaseSeconds?: number;
 };
 
@@ -114,19 +118,10 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       store,
       model: options.model !== undefined ? options.model : modelFromEnvironment(),
       catalog,
-      checkpointer:
-        options.checkpointer ??
-        (options.store === undefined ? createPostgresCheckpointer(databaseUrl) : null),
+      checkpointer: options.checkpointer ?? createPostgresCheckpointer(databaseUrl),
       now: options.now ?? (() => new Date()),
       newId: options.newId ?? (() => crypto.randomUUID()),
     };
-
-    // Any process may retire a run whose lease expired; a rolling deploy leaves
-    // rows behind that an in-process registry could never notice.
-    const reaper = setInterval(() => {
-      void resolved?.store.reapExpired(resolved.now(), REAP_GRACE_SECONDS).catch(() => undefined);
-    }, options.reapIntervalMs ?? REAP_INTERVAL_MS);
-    reaper.unref();
 
     return resolved;
   }
@@ -205,6 +200,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       },
     };
 
+    let heartbeatFailures = 0;
     const heartbeat = setInterval(() => {
       void (async () => {
         const alive = await deps.store.heartbeat({
@@ -215,8 +211,22 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         });
         // The person's stop is written by whichever process received it; this
         // heartbeat is what cancels the in-flight model call within one tick.
-        if (!alive) controller.abort();
-      })().catch(() => undefined);
+        if (!alive) {
+          controller.abort();
+          return;
+        }
+        heartbeatFailures = 0;
+      })().catch(() => {
+        heartbeatFailures++;
+        // Abort after 3 consecutive heartbeat failures, or at the lease deadline
+        if (
+          heartbeatFailures >= 3 ||
+          deps.now().getTime() - run.createdAt.getTime() >=
+            (options.leaseSeconds ?? LEASE_SECONDS) * 1000
+        ) {
+          controller.abort();
+        }
+      });
     }, options.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
     heartbeat.unref();
 
@@ -326,7 +336,14 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     sendJson(response, 200, { status: run.status });
   }
 
-  return createServer((request, response) => {
+  function authorized(request: IncomingMessage): boolean {
+    if (BEARER_TOKEN === undefined || BEARER_TOKEN.length === 0) return true;
+    const header = request.headers.authorization;
+    if (typeof header !== "string" || !header.startsWith("Bearer ")) return false;
+    return header.slice("Bearer ".length) === BEARER_TOKEN;
+  }
+
+  const server = createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://agent.local");
     const thread = /^\/threads\/([^/]+)$/.exec(url.pathname);
     const stop = /^\/runs\/([^/]+)\/stop$/.exec(url.pathname);
@@ -341,18 +358,37 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         return;
       }
 
+      if (!authorized(request)) {
+        sendJson(response, 401, { error: "Unauthorized." });
+        return;
+      }
+
       if (request.method === "POST" && url.pathname === "/turns") {
         await startTurn(request, response);
         return;
       }
 
       if (request.method === "GET" && thread !== null) {
-        await readThread(response, decodeURIComponent(thread[1] ?? ""));
+        let conversationId: string;
+        try {
+          conversationId = decodeURIComponent(thread[1] ?? "");
+        } catch {
+          sendJson(response, 400, { error: "Invalid conversation id." });
+          return;
+        }
+        await readThread(response, conversationId);
         return;
       }
 
       if (request.method === "POST" && stop !== null) {
-        await stopRun(response, decodeURIComponent(stop[1] ?? ""));
+        let runId: string;
+        try {
+          runId = decodeURIComponent(stop[1] ?? "");
+        } catch {
+          sendJson(response, 400, { error: "Invalid run id." });
+          return;
+        }
+        await stopRun(response, runId);
         return;
       }
 
@@ -367,4 +403,18 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       sendJson(response, 500, { error: "The agent service failed." });
     });
   });
+
+  // Start the reaper at listen time, not on the first request.
+  server.on("listening", () => {
+    const deps = dependencies();
+    const reapIntervalMs = options.reapIntervalMs ?? REAP_INTERVAL_MS;
+    const reapGraceSeconds = options.reapGraceSeconds ?? REAP_GRACE_SECONDS;
+    const reap = setInterval(() => {
+      void deps.store.reapExpired(deps.now(), reapGraceSeconds).catch(() => undefined);
+    }, reapIntervalMs);
+    reap.unref();
+    console.log("[agent] reaper started");
+  });
+
+  return server;
 }

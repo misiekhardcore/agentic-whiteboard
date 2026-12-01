@@ -252,29 +252,39 @@ export async function runAgentTurn(
     reasoningId = null;
   }
 
-  for await (const chunk of stream) {
-    const [message] = chunk as [BaseMessageChunk | undefined, unknown];
-    if (message === undefined || !isAIMessageChunk(message)) continue;
+  try {
+    for await (const chunk of stream) {
+      const [message] = chunk as [BaseMessageChunk | undefined, unknown];
+      if (message === undefined || !isAIMessageChunk(message)) continue;
 
-    const reasoning = reasoningTextOf(message);
-    if (reasoning.length > 0) {
-      if (reasoningId === null) {
-        reasoningId = newId();
-        dependencies.emit?.({ type: "reasoning-start", id: reasoningId });
+      const reasoning = reasoningTextOf(message);
+      if (reasoning.length > 0) {
+        if (reasoningId === null) {
+          reasoningId = newId();
+          dependencies.emit?.({ type: "reasoning-start", id: reasoningId });
+        }
+        dependencies.emit?.({ type: "reasoning-delta", id: reasoningId, delta: reasoning });
       }
-      dependencies.emit?.({ type: "reasoning-delta", id: reasoningId, delta: reasoning });
-    }
 
-    const content = typeof message.content === "string" ? message.content : "";
-    if (content.length > 0) {
+      const content = typeof message.content === "string" ? message.content : "";
+      if (content.length > 0) {
+        endReasoning();
+
+        if (textId === null) {
+          textId = newId();
+          dependencies.emit?.({ type: "text-start", id: textId });
+        }
+        dependencies.emit?.({ type: "text-delta", id: textId, delta: content });
+      }
+    }
+  } catch (error) {
+    // Catch the recursion limit error and record step-budget-exhausted.
+    if (error instanceof Error && /recursion/i.test(error.message)) {
       endReasoning();
-
-      if (textId === null) {
-        textId = newId();
-        dependencies.emit?.({ type: "text-start", id: textId });
-      }
-      dependencies.emit?.({ type: "text-delta", id: textId, delta: content });
+      if (textId !== null) dependencies.emit?.({ type: "text-end", id: textId });
+      return { status: "failed", reason: "step-budget-exhausted" };
     }
+    throw error;
   }
 
   endReasoning();

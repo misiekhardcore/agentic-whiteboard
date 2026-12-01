@@ -9,7 +9,7 @@ import { databaseHandle } from "./database";
 import { getDependencies } from "./dependencies";
 import type { SessionActor } from "./identity/types";
 
-const DEFAULT_AGENT_URL = "http://127.0.0.1:3002";
+const DEFAULT_AGENT_URL = process.env.AGENT_URL_DEFAULT ?? "http://127.0.0.1:3002";
 
 let store: AgentStores | null = null;
 
