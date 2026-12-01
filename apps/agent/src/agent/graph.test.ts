@@ -1,0 +1,327 @@
+import { AIMessage, HumanMessage, isToolMessage } from "@langchain/core/messages";
+import { MemorySaver } from "@langchain/langgraph";
+import type { UIMessageChunk } from "ai";
+import { describe, expect, it } from "vitest";
+
+import { ScriptedChatModel } from "../test-support/scripted-model";
+
+import { readCheckpoint, runAgentTurn } from "./graph";
+import type { AgentGraphDependencies, AuthorityVerdict } from "./graph";
+import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools";
+
+const run: AgentRunContext = {
+  runId: "run-1",
+  conversationId: "conversation-1",
+  messageId: "message-1",
+  workspaceId: "ws-1",
+  accountId: "account-1",
+  requestedByUserId: "user-ada",
+};
+
+function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", blocks: [] } }) {
+  const executed: { call: ToolCall; run: AgentRunContext }[] = [];
+
+  const port: ToolCatalog = {
+    definitions: () => [
+      {
+        name: "doc.read",
+        description: "Read the document.",
+        schema: { safeParse: () => ({ success: false }) } as never,
+      },
+    ],
+    execute: (call, context) => {
+      executed.push({ call, run: context });
+      return Promise.resolve(result);
+    },
+  };
+
+  return { port, executed };
+}
+
+function scriptedAuthority() {
+  let verdict: AuthorityVerdict = { ok: true };
+  let checks = 0;
+
+  return {
+    authority: {
+      check: () => {
+        checks += 1;
+        return Promise.resolve(verdict);
+      },
+    },
+    refuse(answer: AuthorityVerdict) {
+      verdict = answer;
+    },
+    checks: () => checks,
+  };
+}
+
+function dependencies(
+  model: ScriptedChatModel,
+  overrides: Partial<AgentGraphDependencies> = {},
+): AgentGraphDependencies & { emitted: UIMessageChunk[] } {
+  const emitted: UIMessageChunk[] = [];
+
+  return {
+    model,
+    catalog: catalog().port,
+    authority: scriptedAuthority().authority,
+    checkpointer: new MemorySaver(),
+    run,
+    emit: (chunk) => emitted.push(chunk),
+    newId: (() => {
+      let index = 0;
+      return () => `id-${(index += 1)}`;
+    })(),
+    ...overrides,
+    emitted,
+  };
+}
+
+describe("the agent graph", () => {
+  it("answers from the document, with the read shown as a tool call", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          {
+            id: "call-1",
+            name: "doc.read",
+            args: { workspaceId: "ws-1", view: { kind: "outline" } },
+          },
+        ],
+      }),
+      new AIMessage("The document says hello."),
+    ]);
+    const { port, executed } = catalog({
+      ok: true,
+      output: {
+        revision: "rev-1",
+        blocks: [{ id: "block-1", kind: "paragraph", level: null, text: "Hello" }],
+      },
+    });
+    const deps = dependencies(model, { catalog: port });
+
+    const outcome = await runAgentTurn(deps, "What does the document say?");
+
+    expect(outcome).toEqual({ status: "idle" });
+    expect(model.calls).toHaveLength(2);
+    expect(model.toolsBound[0]).toEqual(["doc.read"]);
+    expect(executed).toEqual([
+      {
+        call: {
+          id: "call-1",
+          name: "doc.read",
+          args: { workspaceId: "ws-1", view: { kind: "outline" } },
+        },
+        run,
+      },
+    ]);
+
+    expect(deps.emitted).toContainEqual({
+      type: "tool-input-available",
+      toolCallId: "call-1",
+      toolName: "doc.read",
+      input: { workspaceId: "ws-1", view: { kind: "outline" } },
+    });
+    expect(deps.emitted).toContainEqual({
+      type: "tool-output-available",
+      toolCallId: "call-1",
+      output: {
+        revision: "rev-1",
+        blocks: [{ id: "block-1", kind: "paragraph", level: null, text: "Hello" }],
+      },
+    });
+    expect(deps.emitted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "text-delta", delta: "The document says hello." }),
+      ]),
+    );
+
+    const transcript = await readCheckpoint(deps);
+    expect(transcript.map((message) => message.getType())).toEqual(["human", "ai", "tool", "ai"]);
+  });
+
+  it("records the token usage of every model call", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "Hello.",
+        usage_metadata: { input_tokens: 12, output_tokens: 5, total_tokens: 17 },
+      }),
+    ]);
+    const usages: { inputTokens: number; outputTokens: number }[] = [];
+
+    await runAgentTurn(dependencies(model, { onUsage: (usage) => usages.push(usage) }), "Hi.");
+
+    expect(usages).toEqual([{ inputTokens: 12, outputTokens: 5 }]);
+  });
+
+  it("carries the thread's history from the checkpoint into the next turn", async () => {
+    const checkpointer = new MemorySaver();
+    const first = dependencies(new ScriptedChatModel([new AIMessage("A product brief.")]), {
+      checkpointer,
+    });
+
+    await runAgentTurn(first, "What is this?");
+
+    const second = new ScriptedChatModel([new AIMessage("It is still a product brief.")]);
+    await runAgentTurn(dependencies(second, { checkpointer }), "And now?");
+
+    expect(second.calls[0]?.messages.map((message) => message.getType())).toEqual([
+      "system",
+      "human",
+      "ai",
+      "human",
+    ]);
+    expect(second.calls[0]?.messages.at(-1)).toBeInstanceOf(HumanMessage);
+  });
+
+  it("aborts at the next model call when the person can no longer act", async () => {
+    const model = new ScriptedChatModel([new AIMessage("Never reached.")]);
+    const authority = scriptedAuthority();
+    authority.refuse({ ok: false, status: "aborted", reason: "membership-removed" });
+
+    const outcome = await runAgentTurn(
+      dependencies(model, { authority: authority.authority }),
+      "Read the document.",
+    );
+
+    expect(outcome).toEqual({ status: "aborted", reason: "membership-removed" });
+    expect(model.calls).toHaveLength(0);
+  });
+
+  it("aborts a read-only tool under the same check, before it runs", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          {
+            id: "call-1",
+            name: "doc.read",
+            args: { workspaceId: "ws-1", view: { kind: "outline" } },
+          },
+        ],
+      }),
+      new AIMessage("Unused."),
+    ]);
+    const { port, executed } = catalog();
+    const authority = scriptedAuthority();
+    let checks = 0;
+    const authorityPort = {
+      check: () => {
+        checks += 1;
+        return Promise.resolve<AuthorityVerdict>(
+          checks === 1
+            ? { ok: true }
+            : { ok: false, status: "aborted", reason: "membership-removed" },
+        );
+      },
+    };
+
+    const outcome = await runAgentTurn(
+      dependencies(model, { catalog: port, authority: authorityPort }),
+      "Read the document.",
+    );
+
+    expect(authority.checks()).toBe(0);
+    expect(outcome).toEqual({ status: "aborted", reason: "membership-removed" });
+    expect(executed).toHaveLength(0);
+  });
+
+  it("stops where it is when the person stops the run", async () => {
+    const model = new ScriptedChatModel([new AIMessage("Unused.")]);
+    const authority = scriptedAuthority();
+    authority.refuse({ ok: false, status: "stopped", reason: "stopped-by-person" });
+
+    const outcome = await runAgentTurn(
+      dependencies(model, { authority: authority.authority }),
+      "Answer slowly.",
+    );
+
+    expect(outcome).toEqual({ status: "stopped", reason: "stopped-by-person" });
+    expect(model.calls).toHaveLength(0);
+  });
+
+  it("closes a tool call left without a result before the next model call", async () => {
+    const checkpointer = new MemorySaver();
+    // A run that ended between the model call and its tools: the assistant tool
+    // call was checkpointed, its result never was.
+    let checks = 0;
+    const crashing = dependencies(
+      new ScriptedChatModel([
+        new AIMessage({
+          content: "",
+          tool_calls: [
+            {
+              id: "call-orphan",
+              name: "doc.read",
+              args: { workspaceId: "ws-1", view: { kind: "outline" } },
+            },
+          ],
+        }),
+      ]),
+      {
+        checkpointer,
+        authority: {
+          check: () => {
+            checks += 1;
+            return Promise.resolve<AuthorityVerdict>(
+              checks === 1
+                ? { ok: true }
+                : { ok: false, status: "aborted", reason: "membership-removed" },
+            );
+          },
+        },
+      },
+    );
+    await runAgentTurn(crashing, "Read the document.");
+
+    const next = new ScriptedChatModel([new AIMessage("Here it is.")]);
+    await runAgentTurn(dependencies(next, { checkpointer }), "Try again.");
+
+    const shown = next.calls[0]?.messages ?? [];
+    const cancelled = shown.find(isToolMessage);
+
+    expect(cancelled?.content).toContain("cancelled");
+    expect(cancelled?.tool_call_id).toBe("call-orphan");
+  });
+
+  it("cancels an in-flight model call through the run's abort signal", async () => {
+    const controller = new AbortController();
+    const model = new ScriptedChatModel([new AIMessage("Never reached.")]);
+    controller.abort();
+
+    await expect(
+      runAgentTurn(dependencies(model, { signal: controller.signal }), "Answer."),
+    ).rejects.toThrow();
+  });
+
+  it("keeps the complete transcript while trimming only the model's view", async () => {
+    const checkpointer = new MemorySaver();
+    const long = "x".repeat(20_000);
+    const first = dependencies(new ScriptedChatModel([new AIMessage(long), new AIMessage(long)]), {
+      checkpointer,
+    });
+
+    await runAgentTurn(first, "First.");
+    await runAgentTurn(
+      dependencies(new ScriptedChatModel([new AIMessage("Ok.")]), { checkpointer }),
+      "Second.",
+    );
+
+    const second = new ScriptedChatModel([new AIMessage("Third.")]);
+    await runAgentTurn(dependencies(second, { checkpointer }), "Third.");
+
+    // The model's view is bounded; the checkpoint still holds every message.
+    expect((await readCheckpoint(dependencies(second, { checkpointer }))).length).toBeGreaterThan(
+      3,
+    );
+    const shown = second.calls[0]?.messages ?? [];
+    const length = shown.reduce(
+      (total, message) =>
+        total + (typeof message.content === "string" ? message.content.length : 0),
+      0,
+    );
+    expect(length).toBeLessThan(30_000);
+  });
+});

@@ -1,4 +1,6 @@
 export { callerOf } from "./actor";
+export { AGENT_RUN_STATUSES, isAgentRunStatus } from "./agent";
+export type { AgentRunStatus, AgentThread } from "./agent";
 export type { Actor, AgentActor, Caller, UserActor } from "./actor";
 export type {
   Capability,

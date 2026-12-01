@@ -1,0 +1,321 @@
+import type { AgentRunStatus } from "@v2/contracts";
+import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
+import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+
+import type { DatabaseSource } from "./database";
+import { resolveDatabase } from "./database";
+import { agentRun, member, user, workspace } from "./schema";
+import type { AgentRunRow } from "./schema";
+
+/** The slice of a Drizzle database the agent's run rows need. */
+export type AgentDatabase = NodePgDatabase<Record<string, never>>;
+
+export type AgentRun = {
+  id: string;
+  conversationId: string;
+  messageId: string;
+  workspaceId: string | null;
+  accountId: string;
+  requestedByUserId: string;
+  status: AgentRunStatus;
+  abortReason: string | null;
+  leaseHolder: string | null;
+  leaseExpiresAt: Date | null;
+  inputTokens: number;
+  outputTokens: number;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type NewRun = {
+  id: string;
+  conversationId: string;
+  messageId: string;
+  workspaceId: string | null;
+  accountId: string;
+  requestedByUserId: string;
+};
+
+export type Usage = { inputTokens: number; outputTokens: number };
+
+/**
+ * Opening a turn answers one of three things: this message opened the run, the
+ * same message was already posted (a resend), or another turn in this
+ * conversation is still running. The partial unique index makes the third
+ * answer a fact of the schema rather than a read-then-write race.
+ */
+export type OpenRunResult =
+  { state: "opened"; run: AgentRun } | { state: "existing"; run: AgentRun } | { state: "busy" };
+
+export type AgentStore = {
+  openRun(input: NewRun, now: Date): Promise<OpenRunResult>;
+  getRun(id: string): Promise<AgentRun | null>;
+  latestRun(conversationId: string): Promise<AgentRun | null>;
+  latestRunForConversation(conversationId: string, accountId: string): Promise<AgentRun | null>;
+  runsIn(conversationId: string): Promise<AgentRun[]>;
+  claimLease(input: {
+    runId: string;
+    holder: string;
+    now: Date;
+    ttlSeconds: number;
+  }): Promise<boolean>;
+  heartbeat(input: {
+    runId: string;
+    holder: string;
+    now: Date;
+    ttlSeconds: number;
+  }): Promise<boolean>;
+  releaseLease(runId: string, holder: string): Promise<void>;
+  /** Writes the terminal state only while the run is still `running`. */
+  finishRun(input: {
+    runId: string;
+    status: Exclude<AgentRunStatus, "running">;
+    reason?: string | null;
+    now: Date;
+  }): Promise<boolean>;
+  /** Sums one model call's usage onto the row. */
+  addUsage(runId: string, usage: Usage, now: Date): Promise<void>;
+  reapExpired(now: Date, graceSeconds?: number): Promise<AgentRun[]>;
+  /** True while the run is still the live one, false once a person stopped it. */
+  isRunning(runId: string): Promise<boolean>;
+  findWorkspace(id: string): Promise<{
+    id: string;
+    name: string;
+    accountId: string;
+    docRoomId: string;
+    archived: boolean;
+  } | null>;
+  /** The person's row still exists and they still belong to the account. */
+  actorStillValid(input: { userId: string; accountId: string }): Promise<boolean>;
+};
+
+export type AgentStores = AgentStore & {
+  close(): Promise<void>;
+};
+
+function asRun(row: AgentRunRow): AgentRun {
+  return { ...row, status: row.status as AgentRunStatus };
+}
+
+/**
+ * Row access only. The graph, the lease and the authority rules live in the
+ * agent service; this store owns the statements that make them durable.
+ */
+export function agentStores(database: AgentDatabase): AgentStores {
+  const expiryOf = (now: Date, ttlSeconds: number) => new Date(now.getTime() + ttlSeconds * 1_000);
+
+  return {
+    async openRun(input, now) {
+      const inserted = await database
+        .insert(agentRun)
+        .values({ ...input, createdAt: now, updatedAt: now })
+        .onConflictDoNothing()
+        .returning();
+
+      const opened = inserted.at(0);
+      if (opened !== undefined) return { state: "opened", run: asRun(opened) };
+
+      const existing = await database
+        .select()
+        .from(agentRun)
+        .where(
+          and(
+            eq(agentRun.conversationId, input.conversationId),
+            eq(agentRun.messageId, input.messageId),
+          ),
+        )
+        .limit(1);
+
+      const run = existing.at(0);
+      return run === undefined ? { state: "busy" } : { state: "existing", run: asRun(run) };
+    },
+
+    async getRun(id) {
+      const rows = await database.select().from(agentRun).where(eq(agentRun.id, id)).limit(1);
+      const row = rows.at(0);
+      return row === undefined ? null : asRun(row);
+    },
+
+    async latestRun(conversationId) {
+      const rows = await database
+        .select()
+        .from(agentRun)
+        .where(eq(agentRun.conversationId, conversationId))
+        .orderBy(desc(agentRun.createdAt))
+        .limit(1);
+      const row = rows.at(0);
+      return row === undefined ? null : asRun(row);
+    },
+
+    async latestRunForConversation(conversationId, accountId) {
+      const rows = await database
+        .select()
+        .from(agentRun)
+        .where(and(eq(agentRun.conversationId, conversationId), eq(agentRun.accountId, accountId)))
+        .orderBy(desc(agentRun.createdAt))
+        .limit(1);
+      const row = rows.at(0);
+      return row === undefined ? null : asRun(row);
+    },
+
+    async runsIn(conversationId) {
+      const rows = await database
+        .select()
+        .from(agentRun)
+        .where(eq(agentRun.conversationId, conversationId))
+        .orderBy(agentRun.createdAt);
+      return rows.map(asRun);
+    },
+
+    async claimLease({ runId, holder, now, ttlSeconds }) {
+      const updated = await database
+        .update(agentRun)
+        .set({ leaseHolder: holder, leaseExpiresAt: expiryOf(now, ttlSeconds), updatedAt: now })
+        .where(
+          and(
+            eq(agentRun.id, runId),
+            eq(agentRun.status, "running"),
+            or(isNull(agentRun.leaseHolder), lt(agentRun.leaseExpiresAt, now)),
+          ),
+        )
+        .returning({ id: agentRun.id });
+
+      return updated.length > 0;
+    },
+
+    async heartbeat({ runId, holder, now, ttlSeconds }) {
+      const updated = await database
+        .update(agentRun)
+        .set({ leaseExpiresAt: expiryOf(now, ttlSeconds), updatedAt: now })
+        .where(
+          and(
+            eq(agentRun.id, runId),
+            eq(agentRun.status, "running"),
+            eq(agentRun.leaseHolder, holder),
+          ),
+        )
+        .returning({ id: agentRun.id });
+
+      return updated.length > 0;
+    },
+
+    async releaseLease(runId, holder) {
+      await database
+        .update(agentRun)
+        .set({ leaseHolder: null, leaseExpiresAt: null })
+        .where(and(eq(agentRun.id, runId), eq(agentRun.leaseHolder, holder)));
+    },
+
+    async finishRun({ runId, status, reason = null, now }) {
+      // The terminal state is written once: a stop that arrived first is not
+      // overwritten by the wrapper that observed the cancellation.
+      const updated = await database
+        .update(agentRun)
+        .set({ status, abortReason: reason, updatedAt: now })
+        .where(and(eq(agentRun.id, runId), eq(agentRun.status, "running")))
+        .returning({ id: agentRun.id });
+
+      return updated.length > 0;
+    },
+
+    async addUsage(runId, usage, now) {
+      await database
+        .update(agentRun)
+        .set({
+          inputTokens: sql`${agentRun.inputTokens} + ${usage.inputTokens}`,
+          outputTokens: sql`${agentRun.outputTokens} + ${usage.outputTokens}`,
+          updatedAt: now,
+        })
+        .where(eq(agentRun.id, runId));
+    },
+
+    async reapExpired(now, graceSeconds = 0) {
+      const cutoff = new Date(now.getTime() - graceSeconds * 1_000);
+
+      const reaped = await database
+        .update(agentRun)
+        .set({
+          status: "interrupted",
+          abortReason: "lease-expired",
+          leaseHolder: null,
+          leaseExpiresAt: null,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(agentRun.status, "running"),
+            or(
+              lt(agentRun.leaseExpiresAt, cutoff),
+              and(isNull(agentRun.leaseExpiresAt), lt(agentRun.createdAt, cutoff)),
+            ),
+          ),
+        )
+        .returning();
+
+      return reaped.map(asRun);
+    },
+
+    async isRunning(runId) {
+      const rows = await database
+        .select({ status: agentRun.status })
+        .from(agentRun)
+        .where(eq(agentRun.id, runId))
+        .limit(1);
+      return rows.at(0)?.status === "running";
+    },
+
+    async findWorkspace(id) {
+      const rows = await database
+        .select({
+          id: workspace.id,
+          name: workspace.name,
+          accountId: workspace.accountId,
+          docRoomId: workspace.docRoomId,
+          archivedAt: workspace.archivedAt,
+        })
+        .from(workspace)
+        .where(eq(workspace.id, id))
+        .limit(1);
+
+      const row = rows.at(0);
+      return row === undefined
+        ? null
+        : {
+            id: row.id,
+            name: row.name,
+            accountId: row.accountId,
+            docRoomId: row.docRoomId,
+            archived: row.archivedAt !== null,
+          };
+    },
+
+    async actorStillValid({ userId, accountId }) {
+      const rows = await database
+        .select({ id: member.id })
+        .from(member)
+        .innerJoin(user, eq(user.id, member.userId))
+        .where(and(eq(member.userId, userId), eq(member.organizationId, accountId)))
+        .limit(1);
+
+      return rows.length > 0;
+    },
+
+    async close() {
+      // A store built from a shared handle never closes the caller's pool.
+    },
+  };
+}
+
+/** Builds the run-row store from a shared handle or a database URL. */
+export function createAgentStore(source: DatabaseSource): AgentStores {
+  const { database, pool } = resolveDatabase(source);
+  const owned = typeof source === "string";
+  const store = agentStores(database);
+
+  return {
+    ...store,
+    close: async () => {
+      if (owned) await pool.end();
+    },
+  };
+}

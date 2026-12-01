@@ -13,6 +13,7 @@
     "test:e2e:realtime": "playwright test --config playwright.realtime.config.ts"
   },
   "dependencies": {
+    "@ai-sdk/react": "^4.0.189",
     "@hocuspocus/provider": "^4.9.0",
     "@konopskidev/ui": "~0.7.0",
     "@tiptap/core": "^3.35.0",
@@ -22,6 +23,7 @@
     "@v2/capabilities": "workspace:*",
     "@v2/contracts": "workspace:*",
     "@v2/db": "workspace:*",
+    "ai": "^7.0.184",
     "better-auth": "^1.7.28",
     "lucide-react": "^1.81.0",
     "next": "16.4.6",

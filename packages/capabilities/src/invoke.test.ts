@@ -74,6 +74,7 @@ describe("invoke", () => {
       description: "Only the agent may call this.",
       effect: "read",
       callers: ["agent"],
+      tool: { kind: "not-a-tool", reason: "This fixture is about the caller check only." },
       input: z.object({}),
       output: z.object({ ok: z.boolean() }),
       run: () => {

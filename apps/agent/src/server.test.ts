@@ -1,0 +1,281 @@
+import { AIMessage } from "@langchain/core/messages";
+import type { BaseMessage } from "@langchain/core/messages";
+import type { ChatResult } from "@langchain/core/outputs";
+import { MemorySaver } from "@langchain/langgraph";
+import type { AgentThread } from "@v2/contracts";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { createAgentServer } from "./server";
+import type { AgentServerOptions } from "./server";
+import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
+import { ScriptedChatModel } from "./test-support/scripted-model";
+
+const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    servers.splice(0).map(
+      (server) =>
+        new Promise<void>((resolve) => {
+          server.close(() => resolve());
+        }),
+    ),
+  );
+});
+
+async function withServer<T>(
+  options: AgentServerOptions,
+  run: (url: string) => Promise<T>,
+): Promise<T> {
+  const server = createAgentServer(options);
+  servers.push(server);
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("The test server did not bind a TCP port");
+  }
+
+  return run(`http://127.0.0.1:${address.port}`);
+}
+
+function scripted(replies: AIMessage[]) {
+  const model = new ScriptedChatModel(replies);
+  const checkpointer = new MemorySaver();
+
+  return { model, checkpointer };
+}
+
+describe("the agent service's turn surface", () => {
+  it("answers its health check and has no other surface", async () => {
+    const health = await withServer({}, (url) => fetch(`${url}/health`));
+    expect(health.status).toBe(200);
+    await expect(health.json()).resolves.toMatchObject({ status: "ok", service: "agent" });
+
+    const missing = await withServer({}, (url) => fetch(`${url}/`));
+    expect(missing.status).toBe(404);
+  });
+
+  it("streams the AI SDK UI message stream and closes the run idle", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+    const { model, checkpointer } = scripted([new AIMessage("Hello from the document.")]);
+
+    const result = await withServer(
+      { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
+      async (url) => {
+        const response = await fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "What does it say?" }),
+        });
+
+        const body = await response.text();
+        const thread = await fetch(`${url}/threads/conversation-1`).then(
+          (threadResponse) => threadResponse.json() as Promise<AgentThread>,
+        );
+
+        return { status: response.status, body, thread };
+      },
+    );
+
+    expect(result.status).toBe(200);
+    expect(result.body).toContain('"type":"text-start"');
+    expect(result.body).toContain('"type":"text-delta"');
+    expect(result.body).toContain("Hello from the document.");
+
+    expect(memory.runs.get("run-1")).toMatchObject({ status: "idle", leaseHolder: null });
+    expect(result.thread).toMatchObject({
+      runId: "run-1",
+      status: "idle",
+      abortReason: null,
+    });
+    expect(result.thread.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
+    expect(result.thread.messages.at(-1)?.parts).toContainEqual({
+      type: "text",
+      text: "Hello from the document.",
+    });
+  });
+
+  it("has no second copy of the transcript: a new process reads the checkpoint", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+    const { model, checkpointer } = scripted([new AIMessage("Remembered.")]);
+    const shared = { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 };
+
+    await withServer(shared, async (url) => {
+      await fetch(`${url}/turns`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ runId: "run-1", text: "Remember this." }),
+      }).then((response) => response.text());
+    });
+
+    // A restarted process shares only the database (here, the checkpointer).
+    const thread = await withServer(
+      {
+        store: memory.store,
+        model: new ScriptedChatModel([]),
+        checkpointer,
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        const response = await fetch(`${url}/threads/conversation-1`);
+        return response.json() as Promise<AgentThread>;
+      },
+    );
+
+    expect(thread.messages).toHaveLength(2);
+  });
+
+  it("answers a resend of a finished run with its terminal state", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+    const { model, checkpointer } = scripted([new AIMessage("Done.")]);
+
+    const status = await withServer(
+      { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
+      async (url) => {
+        await fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Go." }),
+        }).then((response) => response.text());
+
+        const resend = await fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Go." }),
+        });
+
+        return { status: resend.status, body: await resend.json() };
+      },
+    );
+
+    expect(status).toEqual({ status: 409, body: { status: "idle" } });
+  });
+
+  it("stops a run and cancels the in-flight model call within one heartbeat", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+
+    class HangingModel extends ScriptedChatModel {
+      override async _generate(
+        messages: BaseMessage[],
+        options?: { signal?: AbortSignal },
+      ): Promise<ChatResult> {
+        this.calls.push({ messages, signal: options?.signal });
+
+        return new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener("abort", () => {
+            reject(new DOMException("The model call was cancelled.", "AbortError"));
+          });
+        });
+      }
+    }
+
+    const hanging = new HangingModel([]);
+
+    const result = await withServer(
+      {
+        store: memory.store,
+        model: hanging,
+        checkpointer: new MemorySaver(),
+        heartbeatIntervalMs: 20,
+      },
+      async (url) => {
+        const stream = fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Answer slowly." }),
+        });
+
+        // Wait until the process has claimed the lease, then stop it.
+        while (memory.runs.get("run-1")?.leaseHolder === null) {
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+
+        const stopped = await fetch(`${url}/runs/run-1/stop`, { method: "POST" });
+        expect(stopped.status).toBe(200);
+
+        await (await stream).text();
+
+        return (await stopped.json()) as { status: string };
+      },
+    );
+
+    expect(result.status).toBe("stopped");
+    expect(memory.runs.get("run-1")).toMatchObject({
+      status: "stopped",
+      abortReason: "stopped-by-person",
+    });
+    expect(hanging.calls).toHaveLength(1);
+  });
+
+  it("aborts a run when the person loses their membership", async () => {
+    const memory = memoryAgentStore({ member: false });
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+    const { model, checkpointer } = scripted([new AIMessage("Never reached.")]);
+
+    await withServer(
+      { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
+      async (url) => {
+        await fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Read it." }),
+        }).then((response) => response.text());
+      },
+    );
+
+    expect(memory.runs.get("run-1")).toMatchObject({
+      status: "aborted",
+      abortReason: "membership-removed",
+    });
+    expect(model.calls).toHaveLength(0);
+  });
+
+  it("fails the run readably when no model is configured", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+
+    const result = await withServer(
+      { store: memory.store, model: null, checkpointer: new MemorySaver() },
+      async (url) => {
+        const response = await fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Go." }),
+        });
+
+        return { status: response.status, body: await response.json() };
+      },
+    );
+
+    expect(result.status).toBe(503);
+    expect(memory.runs.get("run-1")).toMatchObject({
+      status: "failed",
+      abortReason: "model-not-configured",
+    });
+  });
+
+  it("answers a missing run and an unknown stop with 404", async () => {
+    const memory = memoryAgentStore();
+    const { model, checkpointer } = scripted([]);
+
+    const result = await withServer({ store: memory.store, model, checkpointer }, async (url) => {
+      const turn = await fetch(`${url}/turns`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ runId: "run-missing", text: "Go." }),
+      });
+      const stop = await fetch(`${url}/runs/run-missing/stop`, { method: "POST" });
+
+      return { turn: turn.status, stop: stop.status };
+    });
+
+    expect(result).toEqual({ turn: 404, stop: 404 });
+  });
+});

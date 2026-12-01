@@ -18,5 +18,18 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "@langchain/core": "^1.5.1",
+    "@langchain/groq": "^1.3.2",
+    "@langchain/langgraph": "^1.7.5",
+    "@langchain/langgraph-checkpoint": "^1.2.3",
+    "@langchain/langgraph-checkpoint-postgres": "^1.1.4",
+    "@langchain/openai": "^1.8.5",
+    "@v2/capabilities": "workspace:*",
+    "@v2/contracts": "workspace:*",
+    "@v2/db": "workspace:*",
+    "ai": "^7.0.184",
+    "zod": "^4.6.7"
   }
 }

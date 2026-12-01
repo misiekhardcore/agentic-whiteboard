@@ -5,6 +5,7 @@ import { DEMO_ARCHIVED_WORKSPACE, DEMO_WORKSPACE } from "@v2/db/demo";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { AgentPanel } from "./_components/AgentPanel";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
 
@@ -64,42 +65,51 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
             ) : null}
           </header>
 
-          <div className="flex flex-1 flex-col gap-5 pt-6">
-            {view.readOnly ? (
-              <Alert variant="destructive" className="banner">
-                <AlertTitle>This workspace is archived</AlertTitle>
-                <AlertDescription>
-                  The document stays readable, but the room refuses every write until the workspace
-                  is restored.
-                </AlertDescription>
-              </Alert>
-            ) : null}
+          <div className="grid flex-1 gap-5 pt-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div className="flex flex-col gap-5">
+              {view.readOnly ? (
+                <Alert variant="destructive" className="banner">
+                  <AlertTitle>This workspace is archived</AlertTitle>
+                  <AlertDescription>
+                    The document stays readable, but the room refuses every write until the
+                    workspace is restored.
+                  </AlertDescription>
+                </Alert>
+              ) : null}
 
-            <section aria-label="Document">
-              <Card className="doc-shell overflow-hidden p-0">
-                {docService !== null && docServiceUp ? (
-                  <DocEditor workspaceId={id} readOnly={view.readOnly} />
-                ) : (
-                  <DocNotice
-                    title="The document is unavailable"
-                    description="This deployment has no document service running. Everything else in this workspace still works."
-                  />
-                )}
-              </Card>
-            </section>
+              <section aria-label="Document">
+                <Card className="doc-shell overflow-hidden p-0">
+                  {docService !== null && docServiceUp ? (
+                    <DocEditor workspaceId={id} readOnly={view.readOnly} />
+                  ) : (
+                    <DocNotice
+                      title="The document is unavailable"
+                      description="This deployment has no document service running. Everything else in this workspace still works."
+                    />
+                  )}
+                </Card>
+              </section>
 
-            {id === DEMO_WORKSPACE.id ? (
-              <p className="text-sm text-muted-foreground">
-                Read-only path:{" "}
-                <Link
-                  href={routes.workspace(DEMO_ARCHIVED_WORKSPACE.id)}
-                  className="font-medium text-foreground underline underline-offset-4"
-                >
-                  open an archived workspace
-                </Link>
-                .
-              </p>
-            ) : null}
+              {id === DEMO_WORKSPACE.id ? (
+                <p className="text-sm text-muted-foreground">
+                  Read-only path:{" "}
+                  <Link
+                    href={routes.workspace(DEMO_ARCHIVED_WORKSPACE.id)}
+                    className="font-medium text-foreground underline underline-offset-4"
+                  >
+                    open an archived workspace
+                  </Link>
+                  .
+                </p>
+              ) : null}
+            </div>
+
+            <aside
+              aria-label="Agent"
+              className="min-h-[26rem] lg:sticky lg:top-6 lg:h-[calc(100vh-9rem)]"
+            >
+              <AgentPanel workspaceId={id} />
+            </aside>
           </div>
         </>
       ) : (

@@ -314,3 +314,43 @@ export type JwksRow = typeof jwks.$inferSelect;
 export type EntitlementRow = typeof entitlement.$inferSelect;
 export type BillingSubscriptionRow = typeof billingSubscription.$inferSelect;
 export type BillingInvoiceRow = typeof billingInvoice.$inferSelect;
+
+/**
+ * One turn of an agent conversation. The row is the control plane: it names the
+ * person the run acts for, the account and workspace it is scoped to, the lease
+ * that says which process may advance it, its token usage and its terminal
+ * state. The transcript is never here — the LangGraph checkpointer owns it.
+ *
+ * `(conversation_id, message_id)` is unique because a resend is the same turn.
+ * The partial unique index on a running conversation makes "one live turn per
+ * conversation" a fact of the schema rather than a read-then-write race.
+ */
+export const agentRun = pgTable(
+  "agent_run",
+  {
+    id: text("id").primaryKey(),
+    conversationId: text("conversation_id").notNull(),
+    messageId: text("message_id").notNull(),
+    workspaceId: text("workspace_id").references(() => workspace.id, { onDelete: "cascade" }),
+    accountId: text("account_id").notNull(),
+    requestedByUserId: text("requested_by_user_id").notNull(),
+    status: text("status").notNull().default("running"),
+    abortReason: text("abort_reason"),
+    leaseHolder: text("lease_holder"),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("agent_run_conversation_message_idx").on(table.conversationId, table.messageId),
+    uniqueIndex("agent_run_running_conversation_idx")
+      .on(table.conversationId)
+      .where(sql`status = 'running'`),
+    index("agent_run_conversation_created_idx").on(table.conversationId, table.createdAt),
+    index("agent_run_lease_expires_at_idx").on(table.leaseExpiresAt),
+  ],
+);
+
+export type AgentRunRow = typeof agentRun.$inferSelect;

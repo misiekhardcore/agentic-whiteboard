@@ -167,6 +167,18 @@ is a defect.
 | publication | Handing a write's changes to the gateway. It is scheduled after the response, at most once, and its failure is logged rather than raised.                                                              | `apps/web`              |
 | delivery    | Realtime handing a publication to a joined socket. It can fail, so every reaction re-reads through the app's own authorization.                                                                        | `apps/web`              |
 
+## Agent runs
+
+| Term             | Definition                                                                                                                                                       | Owner                      |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| run              | One turn of an agent conversation: a `agent_run` row keyed by `(conversation_id, message_id)`. It owns who asked, the lease, token usage and the terminal status. | `packages/db`              |
+| conversation     | The transcript's identity: `workspace:<workspaceId>:user:<userId>`, chosen by the app. It is the LangGraph `thread_id`, never a row of its own.                    | `apps/web`                 |
+| checkpoint       | The LangGraph state that holds the transcript, in the checkpointer's own schema. One copy, written only by the agent service.                                    | `apps/agent`               |
+| lease            | The `(lease_holder, lease_expires_at)` pair that says which process may advance a run. Liveness is a database fact, so a rolling deploy needs no registry.       | `packages/db`              |
+| interrupted      | The reaper's terminal status for a run whose lease expired. It is distinct from `stopped` (a person) and `aborted` (authority was lost).                        | `packages/db`              |
+| tool projection  | A capability's declaration that it is a tool the agent may call, or the reason it is withheld. An agent-callable capability without one is a build failure.      | `packages/capabilities`    |
+| model view       | The trimmed slice of the transcript sent to the model. It never replaces the checkpoint, so history keeps every message.                                          | `apps/agent`               |
+
 ## Distinctions that carry rules
 
 - **Person, account, organization.** A person is a human. An account is the
