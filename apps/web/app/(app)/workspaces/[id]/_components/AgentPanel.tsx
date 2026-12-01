@@ -26,18 +26,13 @@ import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { answerShowsContent } from "./agent-transcript";
+
 function textOf(message: UIMessage): string {
   return message.parts
     .filter((part) => part.type === "text")
     .map((part) => part.text)
     .join("");
-}
-
-/** Whether the message already shows something, so the wait indicator stays quiet. */
-function hasContent(message: UIMessage | undefined): boolean {
-  if (message === undefined) return false;
-
-  return message.parts.some((part) => part.type !== "step-start");
 }
 
 type RunState = Pick<AgentThread, "runId" | "status" | "abortReason">;
@@ -294,7 +289,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
                   </MessageScrollerItem>
                 ))}
 
-                <TypingIndicator status={status} hasContent={hasContent(messages.at(-1))} />
+                <TypingIndicator status={status} hasContent={answerShowsContent(messages)} />
 
                 {composerNotice === null ? null : <ChatError error={composerNotice} />}
 
