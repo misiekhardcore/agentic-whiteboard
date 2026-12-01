@@ -44,6 +44,33 @@ describe("the checkpoint-to-UI converter", () => {
     ]);
   });
 
+  it("keeps the model's thinking ahead of its answer", () => {
+    const messages = [
+      new HumanMessage({ id: "m-1", content: "What does it say?" }),
+      new AIMessage({
+        id: "m-2",
+        content: "It says hello.",
+        additional_kwargs: { reasoning_content: "Read the document first." },
+      }),
+    ];
+
+    expect(toUiMessages(messages)).toEqual([
+      {
+        id: "m-1",
+        role: "user",
+        parts: [{ type: "text", text: "What does it say?" }],
+      },
+      {
+        id: "m-2",
+        role: "assistant",
+        parts: [
+          { type: "reasoning", text: "Read the document first.", state: "done" },
+          { type: "text", text: "It says hello." },
+        ],
+      },
+    ]);
+  });
+
   it("shows a call without a result as still waiting for one", () => {
     const messages = [
       new AIMessage({

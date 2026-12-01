@@ -13,6 +13,7 @@ import type { AgentRunStatus } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
 import { cancelledToolResults, modelView } from "./messages";
+import { reasoningTextOf } from "./reasoning";
 import type { AgentRunContext, ToolCatalog } from "./tools";
 
 export type AgentOutcome = {
@@ -228,14 +229,35 @@ export async function runAgentTurn(
   );
 
   let textId: string | null = null;
+  let reasoningId: string | null = null;
   const newId = dependencies.newId ?? (() => crypto.randomUUID());
+
+  // A reasoning part closes when the answer it precedes begins, so each model
+  // call paints its thinking above its own text, in the order it produced them.
+  function endReasoning(): void {
+    if (reasoningId === null) return;
+
+    dependencies.emit?.({ type: "reasoning-end", id: reasoningId });
+    reasoningId = null;
+  }
 
   for await (const chunk of stream) {
     const [message] = chunk as [BaseMessageChunk | undefined, unknown];
     if (message === undefined || !isAIMessageChunk(message)) continue;
 
+    const reasoning = reasoningTextOf(message);
+    if (reasoning.length > 0) {
+      if (reasoningId === null) {
+        reasoningId = newId();
+        dependencies.emit?.({ type: "reasoning-start", id: reasoningId });
+      }
+      dependencies.emit?.({ type: "reasoning-delta", id: reasoningId, delta: reasoning });
+    }
+
     const content = typeof message.content === "string" ? message.content : "";
     if (content.length > 0) {
+      endReasoning();
+
       if (textId === null) {
         textId = newId();
         dependencies.emit?.({ type: "text-start", id: textId });
@@ -244,6 +266,7 @@ export async function runAgentTurn(
     }
   }
 
+  endReasoning();
   if (textId !== null) dependencies.emit?.({ type: "text-end", id: textId });
 
   const snapshot = await graph.getState(config);

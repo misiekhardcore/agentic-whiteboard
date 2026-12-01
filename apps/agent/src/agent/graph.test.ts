@@ -142,6 +142,35 @@ describe("the agent graph", () => {
     expect(transcript.map((message) => message.getType())).toEqual(["human", "ai", "tool", "ai"]);
   });
 
+  it("streams the model's thinking before the answer it produces", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "The document says hello.",
+        additional_kwargs: { reasoning_content: "I should read the document." },
+      }),
+    ]);
+    const deps = dependencies(model);
+
+    await runAgentTurn(deps, "What does the document say?");
+
+    expect(deps.emitted).toEqual([
+      { type: "reasoning-start", id: "id-1" },
+      { type: "reasoning-delta", id: "id-1", delta: "I should read the document." },
+      { type: "reasoning-end", id: "id-1" },
+      { type: "text-start", id: "id-2" },
+      { type: "text-delta", id: "id-2", delta: "The document says hello." },
+      { type: "text-end", id: "id-2" },
+    ]);
+  });
+
+  it("sends no reasoning parts for a model that sends none", async () => {
+    const deps = dependencies(new ScriptedChatModel([new AIMessage("Hello.")]));
+
+    await runAgentTurn(deps, "Hi.");
+
+    expect(deps.emitted.filter((chunk) => chunk.type.startsWith("reasoning"))).toEqual([]);
+  });
+
   it("records the token usage of every model call", async () => {
     const model = new ScriptedChatModel([
       new AIMessage({

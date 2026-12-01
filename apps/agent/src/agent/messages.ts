@@ -2,6 +2,8 @@ import { ToolMessage, isAIMessage, isHumanMessage, isToolMessage } from "@langch
 import type { BaseMessage } from "@langchain/core/messages";
 import type { UIDataTypes, UIMessage, UIMessagePart, UITools } from "ai";
 
+import { reasoningTextOf } from "./reasoning";
+
 type UiPart = UIMessagePart<UIDataTypes, UITools>;
 
 function textOf(message: BaseMessage): string {
@@ -52,6 +54,13 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
     if (!isAIMessage(message)) continue;
 
     const parts: UiPart[] = [];
+
+    // The checkpoint keeps the model's thinking beside its answer, so a reload
+    // shows the same reasoning the stream painted.
+    const reasoning = reasoningTextOf(message);
+    if (reasoning.length > 0) {
+      parts.push({ type: "reasoning", text: reasoning, state: "done" });
+    }
 
     for (const call of message.tool_calls ?? []) {
       const callId = call.id ?? "";

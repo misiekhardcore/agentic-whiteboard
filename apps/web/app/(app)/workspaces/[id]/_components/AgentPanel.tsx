@@ -3,6 +3,7 @@
 import { useChat } from "@ai-sdk/react";
 import { ChatError } from "@konopskidev/ui/components/ai/chat-error";
 import { PromptInput } from "@konopskidev/ui/components/ai/prompt-input";
+import { Reasoning } from "@konopskidev/ui/components/ai/reasoning";
 import { Response } from "@konopskidev/ui/components/ai/response";
 import { Tool } from "@konopskidev/ui/components/ai/tool";
 import type { ToolPart } from "@konopskidev/ui/components/ai/tool";
@@ -104,6 +105,12 @@ function MessageView({ message }: { message: UIMessage }) {
               ) : (
                 <Response key={index} part={part} />
               );
+            }
+
+            // A model that thinks before answering streams reasoning first; one
+            // that does not sends no reasoning part at all.
+            if (part.type === "reasoning") {
+              return <Reasoning key={index} part={part} />;
             }
 
             // The design system reads the SDK's own tool parts, so the row keeps
