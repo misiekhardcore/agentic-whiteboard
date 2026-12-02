@@ -41,14 +41,14 @@ writes to it.
 
 ## 0. Axioms
 
-| #   | Axiom                                                                          | What follows from it                                                                                             |
-| --- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| A1  | Content syncs through a CRDT; Postgres stores snapshots, not the live document | The only way to read or write content is the room owner. No SQL UPDATE against a document's body, ever.          |
-| A2  | Metadata is relational: comments, tasks, runs, proposals, audit, credits       | These need constraints, joins and transactions, and they must be queryable without loading a document.           |
-| A3  | One capability layer, one `can(actor, action, resource)`, for both actors      | A person's action and an agent's proposal differ in _who answers_, not in what runs.                             |
-| A4  | The model proposes; the server commits                                         | Model output is data. No tool has an `execute` that writes. Every write is gated, and every write is idempotent. |
-| A5  | The browser is never trusted with policy                                       | Tokens carry claims minted server-side; the room owner re-checks at apply time, not just at connect time.        |
-| A6  | One owner per fact                                                             | The checkpoint owns the transcript, the ledger owns money, the room owns content. A second copy is a defect.     |
+| #   | Axiom                                                                          | What follows from it                                                                                                                           |
+| --- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1  | Content syncs through a CRDT; Postgres stores snapshots, not the live document | The only way to read or write content is the room owner. No SQL UPDATE against a document's body, ever.                                        |
+| A2  | Metadata is relational: comments, tasks, runs, proposals, audit, credits       | These need constraints, joins and transactions, and they must be queryable without loading a document.                                         |
+| A3  | One capability layer, one `can(actor, action, resource)`, for both actors      | A person's action and an agent's proposal differ in _who answers_, not in what runs.                                                           |
+| A4  | The model proposes; the server commits                                         | Model output is data. No tool has an `execute` that writes. Every write is idempotent, and a write that destroys something parks for approval. |
+| A5  | The browser is never trusted with policy                                       | Tokens carry claims minted server-side; the room owner re-checks at apply time, not just at connect time.                                      |
+| A6  | One owner per fact                                                             | The checkpoint owns the transcript, the ledger owns money, the room owns content. A second copy is a defect.                                   |
 
 ## 1. Topology
 
@@ -218,10 +218,14 @@ export type RoomOwnerPort = {
 };
 ```
 
-**`effect` decides the approval path, not a "risk" flag.** `read` runs during
-reasoning. `write` is collected, gated, optionally approved, then committed. A
-capability that writes content and one that writes a database row use the same
-path; only the port behind `run` differs.
+**The declaration decides the approval path, not a "risk" flag.** `read` runs
+during reasoning. `write` is collected and committed; a capability that declares
+itself `destructive` — archive, delete — or `always` — a revert, which is
+reversible but undoes a decision a person already approved — parks at `approve`
+first. The gate is a property of the capability, written beside `callers`, so
+"does this need a person" is answered once and tested as a policy table instead
+of guessed per call. A capability that writes content and one that writes a
+database row use the same path; only the port behind `run` differs.
 
 **Idempotency is declared, not remembered.** A Postgres write relies on a unique
 index over `(runId, opKey)`. A content write is harder: Yjs and tldraw ops are
@@ -297,10 +301,12 @@ LangGraph.js in its own process, checkpointer in its own schema. Detail lives in
   `UIMessageChunk` through `toUIMessageStream` and owns the one
   `BaseMessage[] → UIMessage[]` mapper behind its history endpoint. The web app
   stays on the AI SDK and never sees a LangChain type.
-- **Every write is gated; only reads are automatic.** "Risky edits" is not a
-  policy anyone can test. A write parks at `approve` with a proposal row — diff,
-  target, op ids — and the decision resumes with the _resuming_ person's actor, so
-  an approval cannot transfer authority.
+- **Only the writes that remove or undo something are gated.** "Risky edits" is
+  not a policy anyone can test, and gating every write teaches people to click
+  through the card without reading it. A capability declares `destructive`
+  (archive, permanent delete) or `always` (a revert), and only those park at
+  `approve` with a proposal row — diff, target, op ids. The decision resumes with
+  the _resuming_ person's actor, so an approval cannot transfer authority.
 - **Stop and budget are enforced inside the graph**, between supersteps, against a
   lease flag; credits are reserved in Postgres by the app before the run starts
   and settled after. The service reports usage; it does not own the ledger.
@@ -316,7 +322,8 @@ Next.js, `useChat`, Tiptap, tldraw. Three rules:
 - **The chat surface reads history from the agent service**, not from a checkpoint
   and not from a second copy of messages. `/api/agent/*` authenticates, then
   proxies and streams; a disconnect closes the run's lease rather than orphaning
-  it.
+  it. The thread row in Postgres owns identity — owner, scope, title, archived —
+  and the checkpoint owns the messages.
 - **Attribution survives a reload.** Yjs origins are in-memory, so
   `Y.UndoManager` can only revert what this tab did this session. Store the
   attribution in the content: `meta.agentRunId` on tldraw shapes and an
@@ -325,6 +332,12 @@ Next.js, `useChat`, Tiptap, tldraw. Three rules:
   need their inverse op in the journal while the run is open.
 - **Approvals are a panel, not a tool.** A parked proposal renders from its
   Postgres row, so a reload shows the same decision.
+- **A share link is a snapshot, not a session.** Minting one publishes a single
+  document or canvas at an unguessable address: no account, no chat, no
+  proposals, no run logs and no membership. The canvas is flattened to an image,
+  the document is read-only, and it is revoked, not left readable, when the
+  workspace is archived or deleted, so a link never becomes a second live room to
+  authorize and never outlives the work it publishes.
 
 ### L8 — Infra
 
@@ -339,8 +352,8 @@ backups are restore-tested.
 Epic, out of scope for this cut. Invariants: every capability call and every
 agent superstep writes a ledger row, so tracing is a query rather than a vendor;
 an injection suite runs document content through the graph and asserts that no
-write commits without an approval; usage is metered per run and per account, and
-the hard stop is tested.
+gated write commits without an approval; usage is metered per run and per account,
+and the hard stop is tested.
 
 ## 3. The write path
 
@@ -358,8 +371,10 @@ sequenceDiagram
     G->>R: snapshot
     R-->>M: tool result
   else effect = write
-    G->>A: proposal row (diff, target, op ids)
-    A-->>G: resume(approve or deny, actor from the resuming session)
+    opt capability declares destructive or always
+      G->>A: proposal row (diff, target, op ids)
+      A-->>G: resume(approve or deny, actor from the resuming session)
+    end
     G->>C: invoke(capability)
     C->>R: apply(ops, idempotencyKey)
     R-->>C: revision
@@ -376,17 +391,17 @@ a task assignment except the port.
 
 v1 is reference material, so this table is the whole migration:
 
-| v1                                                                                                       | v2                                                                                                         |
-| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `lib/capabilities` kernel (`define`, `invoke`, `registry`, `presentation`, `changes`)                    | **carried** into `packages/capabilities`; adds `effect`, keeps `callers` and `authorize` returning the row |
-| `lib/collab/contracts` (`ActorRef`, `WorkspaceGateway`, realtime events)                                 | **carried** into `packages/contracts`; `WorkspaceGateway` becomes `RoomOwnerPort`                          |
-| `canvas-service/*`, `lib/canvas/*` (#53)                                                                 | **carried**, as the reference room owner; gains the internal `apply` endpoint                              |
-| [live-updates](live-updates.md) change keys + Supabase Realtime                                          | **carried** unchanged in shape                                                                             |
-| `lib/billing` rules and entitlements, `lib/identity`, `lib/organizations`, `lib/media`                   | **carried**; ports and pure rules survive, adapters re-point at the new app                                |
-| `lib/ai/runtime` (`ToolLoopAgent`), `lib/ai/thread/*` (except composer and read-aloud), `lib/ai/tools/*` | **deleted**; replaced by `apps/agent`                                                                      |
-| `agentPrompt`, `agentConversation`, `agentMessage` tables                                                | **deleted**; checkpoints own the transcript, new `run`/`proposal`/`usage` rows own identity and money      |
-| `lib/ai/providers`                                                                                       | **deleted** as a module; model configuration moves into `apps/agent`                                       |
-| one Next app with `lib/*` folders                                                                        | **replaced** by workspaces; the kernel outlives the app that hosted it                                     |
+| v1                                                                                                       | v2                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `lib/capabilities` kernel (`define`, `invoke`, `registry`, `presentation`, `changes`)                    | **carried** into `packages/capabilities`; adds `effect` and the gate declaration, keeps `callers` and `authorize` returning the row |
+| `lib/collab/contracts` (`ActorRef`, `WorkspaceGateway`, realtime events)                                 | **carried** into `packages/contracts`; `WorkspaceGateway` becomes `RoomOwnerPort`                                                   |
+| `canvas-service/*`, `lib/canvas/*` (#53)                                                                 | **carried**, as the reference room owner; gains the internal `apply` endpoint                                                       |
+| [live-updates](live-updates.md) change keys + Supabase Realtime                                          | **carried** unchanged in shape                                                                                                      |
+| `lib/billing` rules and entitlements, `lib/identity`, `lib/organizations`, `lib/media`                   | **carried**; ports and pure rules survive, adapters re-point at the new app                                                         |
+| `lib/ai/runtime` (`ToolLoopAgent`), `lib/ai/thread/*` (except composer and read-aloud), `lib/ai/tools/*` | **deleted**; replaced by `apps/agent`                                                                                               |
+| `agentPrompt`, `agentConversation`, `agentMessage` tables                                                | **deleted**; checkpoints own the transcript, new `run`/`proposal`/`usage` rows own identity and money                               |
+| `lib/ai/providers`                                                                                       | **deleted** as a module; model configuration moves into `apps/agent`                                                                |
+| one Next app with `lib/*` folders                                                                        | **replaced** by workspaces; the kernel outlives the app that hosted it                                                              |
 
 No shims, no dual writes, no "match the old behaviour". If a v1 module is not in
 the first column of this table, it is reference, not a port.
@@ -405,7 +420,7 @@ writes and idempotency are not, and they decide the shape of the agent's tools.
 | 5   | `apps/web`: chat panel, both editors, proposal UI, attribution                          | the loop a person actually uses                            |
 | 6   | Accounts, invites, roles, run tokens                                                    | tenancy over a working product, not before it              |
 | 7   | Comments (anchors), tasks, notifications, audit                                         | metadata without a second copy of content                  |
-| 8   | Dashboard conversion agent, board, billing and credits                                  | parity with v1                                             |
+| 8   | The agent conversation, board, billing and credits, share links and PDF export          | parity with v1                                             |
 
 Metering at slice 4 is a stub: the graph enforces a step budget, and the ledger is
 added at slice 8, because a hard stop needs the account model from slice 6.
@@ -417,8 +432,8 @@ layer nobody asked for.
 
 ## 6. Deferred
 
-- Per-document sharing, share links, and any agent history in a share link.
+- Any agent history, proposal or run log inside a share link.
 - MCP exposure of the capability registry.
 - Presence polish beyond awareness, and agent cursors that follow the run.
-- A queryable action log beyond what the ledger already records.
+- Exporting or streaming the activity rows beyond the page itself (CSV, webhooks); the page, its filters and its revert land with the activity row.
 - Multi-region, horizontal scaling of the room owners, and the L8/L9 epics.

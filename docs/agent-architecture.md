@@ -1,13 +1,14 @@
 # Agentic layer on LangGraph — architecture & spec
 
-**Status:** proposed · **Date:** 2026-11-26 · **Scope:** every agent surface — the dashboard conversion agent, boards, docs and canvas
+**Status:** proposed · **Date:** 2026-11-26 · **Scope:** every agent surface — the agent conversation, boards, docs and canvas
 
 > **Layer 6 detail.** This document is the agent service of the v2 platform in
 > [platform-layers](architecture/platform-layers.md). Two rows below are superseded
 > for that service: the model call is LangChain's `ChatOpenAI` inside `apps/agent`
-> with the `@ai-sdk/langchain` adapter at the edge, and `approve` gates every write
-> rather than a declared subset. Everything else — the capability kernel, checkpoint
-> ownership, leases, commit mechanics and credit reservation — stands.
+> with the `@ai-sdk/langchain` adapter at the edge, and `approve` gates the writes a
+> capability declares `destructive` or `always` rather than every write. Everything
+> else — the capability kernel, checkpoint ownership, leases, commit mechanics and
+> credit reservation — stands.
 
 The agent performs every operation a member can perform — on a board, its doc, its canvas, and the dashboard account itself — through the same code path the UI uses, with the same permissions, and never with a side effect the model can trigger by itself.
 
@@ -17,7 +18,7 @@ This is the design of record for that layer. It is written as a **target archite
 
 | Question              | Decision                                                                                                                                                                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Migration scope       | **Everything agent-related moves to LangGraph**, including the dashboard conversion agent. One runtime, one graph family, one checkpoint store — not a second agent system beside the old one                                                     |
+| Migration scope       | **Everything agent-related moves to LangGraph**, including the conversation that turns a prompt into a workspace. One runtime, one graph family, one checkpoint store — not a second agent system beside the old one                              |
 | Shape of the change   | **Rewrite, don't adapt.** The legacy loop, thread store and thread tables are deleted in the same change that introduces the graph. A shim that reproduces old behaviour is a defect, not a migration step                                        |
 | Schema                | Pre-production, so the agent tables are **replaced by one migration**: no backfill, no `legacy-*` rows, no dual-write window, no compatibility views                                                                                              |
 | Owner of conversation | **LangGraph checkpoints own the transcript.** Product tables own identity, money, approvals and audit. There is exactly one copy of a message, and it is the checkpoint's                                                                         |
@@ -41,7 +42,7 @@ This is the design of record for that layer. It is written as a **target archite
 **Goals**
 
 - One operation layer that both the UI and the agent call, so the agent's powers and a member's powers cannot drift apart.
-- One agent runtime: the dashboard conversion agent and the board/doc/canvas specialists are subgraphs of one graph family, sharing the capability kernel, the budget, the approval gate and the transport.
+- One agent runtime: the agent conversation and the board/doc/canvas specialists are subgraphs of one graph family, sharing the capability kernel, the budget, the approval gate and the transport.
 - A durable thread that survives a process restart because the state, not a re-posted browser transcript, is what the model reads.
 - Model output is data, never a call: the model asks for a capability, a node validates it, and only `invoke()` — re-authorizing with the acting person's actor — writes.
 - An approval mechanism where the pending decision is server-side state, tied to one thread and one proposal.
@@ -322,7 +323,7 @@ export const boardAgent = new StateGraph({ state: SpecialistState, context: RunC
 - Handoffs use `Command({ goto, update })` from `dispatch`, which is the documented use of `Command` — route and update in one step — rather than spreading the decision across conditional edges and a mutable state field.
 - Interrupts inside a subgraph share the parent's checkpointer and are addressed by the parent thread plus `checkpoint_ns`; the resume always targets the parent `thread_id`.
 
-The dashboard conversion agent is a specialist, not a service, for a concrete reason: it already shares every dependency — registry, actor, allowance, proposal, thread — and the only thing that made it look separate was that it was wired straight into the dashboard route.
+The agent conversation is a specialist, not a service, for a concrete reason: it already shares every dependency — registry, actor, allowance, proposal, thread — and the only thing that made it look separate was that it was wired straight into the dashboard route.
 
 ### 7.5 The reasoning step
 
