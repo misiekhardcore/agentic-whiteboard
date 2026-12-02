@@ -19,15 +19,24 @@ describe("the capability registry's tool projection", () => {
     }
   });
 
-  it("exposes one read capability as the agent's first tool", () => {
+  it("exposes the document and canvas operations as the agent's tools", () => {
     const tools = capabilities.filter((capability) => capability.tool?.kind === "tool");
 
-    expect(tools.map((capability) => capability.name)).toEqual(["doc.read"]);
+    expect(tools.map((capability) => capability.name)).toEqual([
+      "doc.read",
+      "canvas.read",
+      "canvas.create-shapes",
+      "canvas.update-shapes",
+      "canvas.delete-shapes",
+    ]);
 
     for (const tool of tools) {
-      expect(tool.effect).toBe("read");
+      expect(tool.tool).toEqual({ kind: "tool", runSupplies: ["workspaceId"] });
       expect(tool.callers).toContain("agent");
       expect(agentCapabilities).toContain(tool);
     }
+
+    const reads = tools.filter((tool) => tool.effect === "read");
+    expect(reads.map((tool) => tool.name)).toEqual(["doc.read", "canvas.read"]);
   });
 });

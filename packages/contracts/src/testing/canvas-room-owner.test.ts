@@ -1,44 +1,41 @@
+import { createCanvasShape } from "../canvas-content";
 import { describeCanvasRoomOwnerContract } from "../conformance/canvas-room-owner";
-import type { CanvasProjection, ContentOp, RoomRef } from "../index";
+import type { CanvasContent, ContentOp, RoomRef } from "../index";
 
 import { createInMemoryCanvasRoomOwner } from "./canvas-room-owner";
 
 const room: RoomRef = { kind: "canvas", id: "canvas-1", accountId: "account-1" };
+const actor = "user:user-1";
 
-const seedNode = {
-  id: "node-1",
-  kind: "shape",
-  x: 0,
-  y: 0,
-  text: "Start",
-  updatedBy: null,
-};
-
-const seed: CanvasProjection = { nodes: [seedNode], edges: [] };
+const seeded = createCanvasShape({ id: "card-1", type: "geo" }, "user:seed");
+const seed: CanvasContent = { shapes: [seeded] };
 
 const applyOps: ContentOp[] = [
   {
-    kind: "add-node",
+    kind: "create-shapes",
+    payload: { shapes: [createCanvasShape({ id: "card-2", type: "text", x: 240 }, actor)] },
+  },
+  { kind: "update-shapes", payload: { shapes: [{ id: seeded.id, x: 40 }] } },
+];
+
+const repeatedShapeOps: ContentOp[] = [
+  {
+    kind: "update-shapes",
     payload: {
-      node: { id: "node-2", kind: "shape", x: 10, y: 10, text: "End" },
+      shapes: [
+        { id: seeded.id, x: 1 },
+        { id: seeded.id, x: 2 },
+      ],
     },
   },
 ];
 
 const invalidOps: ContentOp[] = [
   {
-    kind: "add-node",
-    payload: {
-      node: { id: "node-3", kind: "shape", x: 20, y: 20, text: "Must not land" },
-    },
+    kind: "create-shapes",
+    payload: { shapes: [createCanvasShape({ id: "card-3", type: "geo" }, actor)] },
   },
-  {
-    kind: "replace-node",
-    payload: {
-      nodeId: "node-missing",
-      node: { id: "node-missing", kind: "shape", x: 0, y: 0, text: null },
-    },
-  },
+  { kind: "update-shapes", payload: { shapes: [{ id: "shape:missing", x: 0 }] } },
 ];
 
 describeCanvasRoomOwnerContract("the in-memory canvas room owner", () => ({
@@ -49,19 +46,7 @@ describeCanvasRoomOwnerContract("the in-memory canvas room owner", () => ({
   actor: { type: "user", userId: "user-1", accountId: "account-1" },
   seedContent: seed,
   applyOps,
-  appliedContent: {
-    nodes: [
-      seedNode,
-      {
-        id: "node-2",
-        kind: "shape",
-        x: 10,
-        y: 10,
-        text: "End",
-        updatedBy: "user:user-1",
-      },
-    ],
-    edges: [],
-  },
+  appliedShapeIds: [seeded.id, "shape:card-2"],
+  repeatedShapeOps,
   invalidOps,
 }));

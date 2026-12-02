@@ -1,28 +1,28 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { NodeSqliteWrapper, SQLiteSyncStorage, TLSocketRoom } from "@tldraw/sync-core";
-import { createShapeId, createTLSchema, PageRecordType, toRichText } from "@tldraw/tlschema";
-import type {
-  TLArrowShape,
-  TLArrowShapeProps,
-  TLGeoShape,
-  TLGeoShapeProps,
-} from "@tldraw/tlschema";
-import { actorReference, isCanvasProjection, planCanvasBatch, RoomOwnerError } from "@v2/contracts";
+import { createShapeId, createTLSchema } from "@tldraw/tlschema";
+import type { TLShape } from "@tldraw/tlschema";
+import {
+  actorReference,
+  applyCanvasUpdate,
+  canvasShapeName,
+  isCanvasContent,
+  planCanvasBatch,
+  RoomOwnerError,
+  sortCanvasShapes,
+} from "@v2/contracts";
 import type {
   ApplyInput,
   ApplyResult,
-  CanvasEdge,
-  CanvasNode,
-  CanvasProjection,
+  CanvasContent,
+  CanvasShape,
   RoomRef,
   SaveResult,
   Snapshot,
 } from "@v2/contracts";
 
 export type CanvasRoomState = {
-  nodes: CanvasNode[];
-  edges: CanvasEdge[];
   revision: number;
   applied: Record<string, number>;
   revoked: boolean;
@@ -41,24 +41,65 @@ export type CanvasRoom = {
 
 const DOCUMENT_ID = "document:document";
 const META_FIELD = "canvas";
-const CANVAS_PAGE_ID = PageRecordType.createId("page");
-// Any valid fractional index works: the server never reorders shapes and the
-// board's own ordering is by geometry rather than this key.
-const SHAPE_INDEX = "a1" as TLGeoShape["index"];
 
 export type TldrawCanvasRoomOptions = {
   room: TLSocketRoom;
   roomId: string;
   accountId: string;
-  /** Content a fresh room starts from; absent means an empty diagram. */
-  initialContent?: CanvasProjection;
+  /** Content a fresh room starts from; absent means an empty board. */
+  initialContent?: CanvasContent;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /**
- * A canvas room owner whose content lives in tldraw's own records. The
- * projection is kept on the document record so a snapshot is one read, and
- * nodes and edges are mirrored as shapes so a live board shows a server edit
- * the moment the transaction commits.
+ * The tldraw record a shape becomes. The id and the index are tldraw's own
+ * identity types, so the store validates the record against its schema before
+ * it commits — a shape whose props tldraw would refuse never lands.
+ */
+function toRecord(shape: CanvasShape): TLShape {
+  return {
+    ...shape,
+    id: createShapeId(canvasShapeName(shape.id)),
+    index: shape.index,
+    parentId: shape.parentId,
+  } as unknown as TLShape;
+}
+
+function fromRecord(record: unknown): CanvasShape | null {
+  if (!isRecord(record) || record.typeName !== "shape") return null;
+  if (
+    typeof record.id !== "string" ||
+    typeof record.type !== "string" ||
+    typeof record.x !== "number" ||
+    typeof record.y !== "number"
+  ) {
+    return null;
+  }
+
+  return {
+    id: record.id,
+    typeName: "shape",
+    type: record.type,
+    x: record.x,
+    y: record.y,
+    rotation: typeof record.rotation === "number" ? record.rotation : 0,
+    index: typeof record.index === "string" ? record.index : "a1",
+    parentId: typeof record.parentId === "string" ? record.parentId : "page:page",
+    isLocked: record.isLocked === true,
+    opacity: typeof record.opacity === "number" ? record.opacity : 1,
+    meta: isRecord(record.meta) ? (record.meta as CanvasShape["meta"]) : {},
+    props: isRecord(record.props) ? (record.props as CanvasShape["props"]) : {},
+  };
+}
+
+/**
+ * A canvas room owner whose content is the shapes in tldraw's own store. There
+ * is no second copy of the board: a snapshot reads the records, and an apply
+ * writes shape records through `room.updateStore`, so tldraw broadcasts the
+ * committed diff to the boards already open on the room.
  */
 export class TldrawCanvasRoom {
   readonly reference: RoomRef;
@@ -67,28 +108,22 @@ export class TldrawCanvasRoom {
   constructor(options: TldrawCanvasRoomOptions) {
     this.room = options.room;
     this.reference = { kind: "canvas", id: options.roomId, accountId: options.accountId };
-    this.seed(options.initialContent ?? { nodes: [], edges: [] });
+    this.seed(options.initialContent ?? { shapes: [] });
   }
 
-  private seed(content: CanvasProjection): void {
+  private seed(content: CanvasContent): void {
     if (this.readState() !== null) return;
 
     this.room.storage.transaction((txn) => {
       const document = txn.get(DOCUMENT_ID) as Record<string, unknown> | undefined;
       if (document === undefined) return;
 
-      const state: CanvasRoomState = {
-        nodes: content.nodes,
-        edges: content.edges,
-        revision: 1,
-        applied: {},
-        revoked: false,
-      };
-
+      const state: CanvasRoomState = { revision: 1, applied: {}, revoked: false };
       txn.set(DOCUMENT_ID, {
         ...document,
         meta: { ...(document.meta as Record<string, unknown>), [META_FIELD]: state },
       } as never);
+      for (const shape of content.shapes) txn.set(shape.id, toRecord(shape));
     });
   }
 
@@ -112,12 +147,28 @@ export class TldrawCanvasRoom {
     return state;
   }
 
+  /** The board as it is in the store: every shape on the room's page. */
+  shapes(): CanvasShape[] {
+    const shapes: CanvasShape[] = [];
+    for (const entry of this.room.getCurrentSnapshot().documents) {
+      const shape = fromRecord(entry.state);
+      if (shape !== null) shapes.push(shape);
+    }
+    return sortCanvasShapes(shapes);
+  }
+
   snapshot(): Promise<Snapshot> {
     const state = this.requireState();
+    const content: CanvasContent = { shapes: this.shapes() };
+
+    if (!isCanvasContent(content)) {
+      throw new RoomOwnerError("room-not-found", "That canvas room holds no readable shapes.");
+    }
+
     return Promise.resolve({
       room: this.reference,
       revision: `rev-${state.revision}`,
-      content: { nodes: state.nodes, edges: state.edges },
+      content,
     });
   }
 
@@ -133,23 +184,57 @@ export class TldrawCanvasRoom {
       return { revision: `rev-${replayed}`, applied: 0 };
     }
 
-    const projection: CanvasProjection = { nodes: state.nodes, edges: state.edges };
-    const plan = planCanvasBatch(projection, input.ops);
+    const content: CanvasContent = { shapes: this.shapes() };
     const writtenBy = actorReference(input.actor);
-    const next = applyPlan(state, plan, writtenBy, input.idempotencyKey);
+    const plan = planCanvasBatch(content, input.ops, writtenBy);
 
-    await this.room.updateStore((store) => {
-      const document = store.get(DOCUMENT_ID) as Record<string, unknown> | null;
-      if (document !== null) {
-        store.put({
-          ...document,
-          meta: { ...(document.meta as Record<string, unknown>), [META_FIELD]: next },
-        } as never);
-      }
+    if (plan.length === 0) {
+      return { revision: `rev-${state.revision}`, applied: 0 };
+    }
 
-      for (const node of next.nodes) store.put(nodeShape(node));
-      for (const edge of next.edges) store.put(edgeShape(edge, next.nodes));
-    });
+    const next: CanvasRoomState = {
+      revision: state.revision + 1,
+      applied: { ...state.applied, [input.idempotencyKey]: state.revision + 1 },
+      revoked: false,
+    };
+
+    try {
+      await this.room.updateStore((store) => {
+        const byId = new Map(content.shapes.map((shape) => [shape.id, shape]));
+
+        for (const step of plan) {
+          if (step.kind === "create-shape") {
+            store.put(toRecord(step.shape));
+            continue;
+          }
+
+          if (step.kind === "delete-shape") {
+            store.delete(step.shapeId);
+            continue;
+          }
+
+          const current = byId.get(step.update.id);
+          if (current === undefined) {
+            throw new RoomOwnerError("invalid-ops", `Shape ${step.update.id} does not exist`);
+          }
+          store.put(toRecord(applyCanvasUpdate(current, step.update, writtenBy)));
+        }
+
+        const document = store.get(DOCUMENT_ID) as Record<string, unknown> | null;
+        if (document !== null) {
+          store.put({
+            ...document,
+            meta: { ...(document.meta as Record<string, unknown>), [META_FIELD]: next },
+          } as never);
+        }
+      });
+    } catch (error) {
+      if (error instanceof RoomOwnerError) throw error;
+      throw new RoomOwnerError(
+        "invalid-ops",
+        error instanceof Error ? error.message : "That batch does not fit the canvas.",
+      );
+    }
 
     return { revision: `rev-${next.revision}`, applied: plan.length };
   }
@@ -186,162 +271,13 @@ function normalizeState(value: unknown): CanvasRoomState | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
 
   const raw = value as Record<string, unknown>;
-  const content = { nodes: raw.nodes, edges: raw.edges };
-  if (!isCanvasProjection(content)) return null;
-
   return {
-    nodes: content.nodes,
-    edges: content.edges,
     revision: typeof raw.revision === "number" ? raw.revision : 1,
     applied:
       typeof raw.applied === "object" && raw.applied !== null
         ? (raw.applied as Record<string, number>)
         : {},
     revoked: raw.revoked === true,
-  };
-}
-
-function applyPlan(
-  state: CanvasRoomState,
-  plan: ReturnType<typeof planCanvasBatch>,
-  writtenBy: string,
-  idempotencyKey: string,
-): CanvasRoomState {
-  const nodes = structuredClone(state.nodes);
-  const edges = structuredClone(state.edges);
-
-  for (const step of plan) {
-    if (step.kind === "add-node") {
-      nodes.push({
-        id: step.node.id,
-        kind: step.node.kind,
-        x: step.node.x,
-        y: step.node.y,
-        text: step.node.text,
-        updatedBy: writtenBy,
-      });
-    } else if (step.kind === "replace-node") {
-      const index = nodes.findIndex((node) => node.id === step.nodeId);
-      if (index === -1) {
-        throw new RoomOwnerError("invalid-ops", `Node ${step.nodeId} does not exist`);
-      }
-      nodes[index] = {
-        id: step.node.id,
-        kind: step.node.kind,
-        x: step.node.x,
-        y: step.node.y,
-        text: step.node.text,
-        updatedBy: writtenBy,
-      };
-    } else if (step.kind === "add-edge") {
-      edges.push({
-        id: step.edge.id,
-        from: step.edge.from,
-        to: step.edge.to,
-        updatedBy: writtenBy,
-      });
-    } else {
-      const index = edges.findIndex((edge) => edge.id === step.edgeId);
-      if (index === -1) {
-        throw new RoomOwnerError("invalid-ops", `Edge ${step.edgeId} does not exist`);
-      }
-      edges[index] = {
-        id: step.edge.id,
-        from: step.edge.from,
-        to: step.edge.to,
-        updatedBy: writtenBy,
-      };
-    }
-  }
-
-  return {
-    nodes,
-    edges,
-    revision: state.revision + 1,
-    applied: { ...state.applied, [idempotencyKey]: state.revision + 1 },
-    revoked: false,
-  };
-}
-
-/**
- * The tldraw record a server-written node becomes. The props are typed by
- * tldraw's own `TLGeoShapeProps`, so a prop tldraw does not have, or a value it
- * would refuse, fails to compile instead of reaching the store.
- */
-function nodeShape(node: CanvasNode): TLGeoShape {
-  const props: TLGeoShapeProps = {
-    geo: "rectangle",
-    dash: "draw",
-    url: "",
-    w: node.kind === "text" ? Math.max(120, (node.text?.length ?? 0) * 8) : 160,
-    h: 80,
-    growY: 0,
-    scale: 1,
-    flipX: false,
-    flipY: false,
-    labelColor: "black",
-    color: "black",
-    fill: "none",
-    size: "m",
-    font: "draw",
-    align: "middle",
-    verticalAlign: "middle",
-    richText: toRichText(node.text ?? ""),
-  };
-
-  return {
-    id: createShapeId(node.id),
-    typeName: "shape",
-    type: "geo",
-    x: node.x,
-    y: node.y,
-    rotation: 0,
-    index: SHAPE_INDEX,
-    parentId: CANVAS_PAGE_ID,
-    isLocked: false,
-    opacity: 1,
-    meta: { canvasNodeId: node.id, canvasKind: node.kind },
-    props,
-  };
-}
-
-/** The arrow record a server-written edge becomes, typed by `TLArrowShapeProps`. */
-function edgeShape(edge: CanvasEdge, nodes: readonly CanvasNode[]): TLArrowShape {
-  const from = nodes.find((node) => node.id === edge.from);
-  const to = nodes.find((node) => node.id === edge.to);
-
-  const props: TLArrowShapeProps = {
-    kind: "arc",
-    labelColor: "black",
-    color: "black",
-    fill: "none",
-    dash: "draw",
-    size: "m",
-    arrowheadStart: "none",
-    arrowheadEnd: "arrow",
-    font: "draw",
-    start: { x: 0, y: 0 },
-    end: { x: (to?.x ?? 0) - (from?.x ?? 0), y: (to?.y ?? 0) - (from?.y ?? 0) },
-    bend: 0,
-    richText: toRichText(""),
-    labelPosition: 0.5,
-    scale: 1,
-    elbowMidPoint: 0.5,
-  };
-
-  return {
-    id: createShapeId(edge.id),
-    typeName: "shape",
-    type: "arrow",
-    x: from?.x ?? 0,
-    y: from?.y ?? 0,
-    rotation: 0,
-    index: SHAPE_INDEX,
-    parentId: CANVAS_PAGE_ID,
-    isLocked: false,
-    opacity: 1,
-    meta: { canvasEdgeId: edge.id, canvasFrom: edge.from, canvasTo: edge.to },
-    props,
   };
 }
 
@@ -354,7 +290,7 @@ export function createCanvasRoom({
   db: DatabaseSync;
   roomId: string;
   accountId: string;
-  initialContent?: CanvasProjection;
+  initialContent?: CanvasContent;
 }): CanvasRoom {
   const storage = new SQLiteSyncStorage({ sql: new NodeSqliteWrapper(db) });
   const room = new TLSocketRoom({ storage, schema: createTLSchema() });

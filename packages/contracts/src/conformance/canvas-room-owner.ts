@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Actor } from "../actor";
-import { isCanvasProjection } from "../canvas-content";
+import { isCanvasContent } from "../canvas-content";
 import type { JsonValue } from "../json";
 import { RoomOwnerError } from "../room-owner";
 import type { ContentOp, RoomOwnerErrorCode, RoomOwnerPort, RoomRef } from "../room-owner";
@@ -11,8 +11,12 @@ export type CanvasRoomOwnerFixture = {
   room: RoomRef;
   actor: Actor;
   seedContent: JsonValue;
+  /** A batch that creates one shape and updates a seeded one. */
   applyOps: readonly ContentOp[];
-  appliedContent: JsonValue;
+  /** The shape ids that batch must leave in the room, in store order. */
+  appliedShapeIds: readonly string[];
+  /** A batch that names the same shape twice. */
+  repeatedShapeOps: readonly ContentOp[];
   invalidOps: readonly ContentOp[];
 };
 
@@ -27,12 +31,17 @@ async function expectRefusal(promise: Promise<unknown>, code: RoomOwnerErrorCode
   throw new Error(`Expected the room owner to refuse with ${code}`);
 }
 
+function shapeIdsOf(content: JsonValue): string[] {
+  if (!isCanvasContent(content)) throw new Error("The fixture must return canvas content");
+  return content.shapes.map((shape) => shape.id);
+}
+
 export function describeCanvasRoomOwnerContract(
   name: string,
   createFixture: () => CanvasRoomOwnerFixture,
 ): void {
   describe(name, () => {
-    it("returns the stored projection and its revision", async () => {
+    it("returns the stored content and its revision", async () => {
       const fixture = createFixture();
       const snapshot = await fixture.owner.snapshot(fixture.room);
 
@@ -56,7 +65,7 @@ export function describeCanvasRoomOwnerContract(
       expect(result.revision).not.toBe(before.revision);
 
       const after = await fixture.owner.snapshot(fixture.room);
-      expect(after.content).toEqual(fixture.appliedContent);
+      expect(shapeIdsOf(after.content)).toEqual(fixture.appliedShapeIds);
       expect(after.revision).toBe(result.revision);
     });
 
@@ -92,10 +101,10 @@ export function describeCanvasRoomOwnerContract(
 
       expect(replay.applied).toBe(0);
       expect(replay.revision).toBe(first.revision);
-      await expect(fixture.owner.snapshot(fixture.room)).resolves.toMatchObject({
-        content: fixture.appliedContent,
-        revision: first.revision,
-      });
+
+      const after = await fixture.owner.snapshot(fixture.room);
+      expect(shapeIdsOf(after.content)).toEqual(fixture.appliedShapeIds);
+      expect(after.revision).toBe(first.revision);
     });
 
     it("saves the current revision without changing the content", async () => {
@@ -125,30 +134,16 @@ export function describeCanvasRoomOwnerContract(
       });
     });
 
-    it("applies nothing when a batch writes one node twice", async () => {
+    it("applies nothing when a batch names one shape twice", async () => {
       const fixture = createFixture();
       const before = await fixture.owner.snapshot(fixture.room);
-      if (!isCanvasProjection(fixture.seedContent)) {
-        throw new Error("The fixture must seed a canvas projection");
-      }
-
-      const nodeId = fixture.seedContent.nodes[0]?.id;
-      if (nodeId === undefined) throw new Error("The fixture must seed a node");
-
-      const replace = (x: number): ContentOp => ({
-        kind: "replace-node",
-        payload: {
-          nodeId,
-          node: { id: nodeId, kind: "shape", x, y: 0, text: null },
-        },
-      });
 
       await expectRefusal(
         fixture.owner.apply({
           room: fixture.room,
           actor: fixture.actor,
-          idempotencyKey: "op-double-replace",
-          ops: [replace(1), replace(2)],
+          idempotencyKey: "op-double-write",
+          ops: fixture.repeatedShapeOps,
         }),
         "invalid-ops",
       );

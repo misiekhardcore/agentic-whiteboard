@@ -36,14 +36,24 @@ export {
 } from "./doc-content";
 
 export {
+  applyCanvasPlan,
+  applyCanvasUpdate,
   CANVAS_ID_PATTERN,
   CANVAS_META_FIELD,
+  CANVAS_PAGE_ID,
   CANVAS_REVISION_FIELD,
-  isCanvasProjection,
-  normalizeCanvasEdgeWrite,
-  normalizeCanvasNodeWrite,
+  CANVAS_SHAPE_ID_PREFIX,
+  CANVAS_SHAPE_INDEX,
+  CANVAS_SHAPE_TYPES,
+  CANVAS_WRITTEN_BY_FIELD,
+  canvasShapeId,
+  canvasShapeName,
+  createCanvasShape,
+  isCanvasContent,
+  isCanvasShape,
   planCanvasBatch,
   readCanvasContentOp,
+  sortCanvasShapes,
 } from "./canvas-content";
 export type {
   AppendBlockOp,
@@ -57,18 +67,16 @@ export type {
 } from "./doc-content";
 
 export type {
-  AddEdgeOp,
-  AddNodeOp,
+  CanvasContent,
   CanvasContentOp,
-  CanvasEdge,
-  CanvasEdgeWrite,
-  CanvasNode,
-  CanvasNodeKind,
-  CanvasNodeWrite,
   CanvasPlanStep,
-  CanvasProjection,
-  ReplaceEdgeOp,
-  ReplaceNodeOp,
+  CanvasShape,
+  CanvasShapeType,
+  CanvasShapeUpdate,
+  CanvasShapeWrite,
+  CreateShapesOp,
+  DeleteShapesOp,
+  UpdateShapesOp,
 } from "./canvas-content";
 export { IDEMPOTENCY_KEY_PATTERN as CANVAS_IDEMPOTENCY_KEY_PATTERN } from "./doc-content";
 export type { JsonValue } from "./json";

@@ -1,6 +1,10 @@
 import { billingCheckout } from "./capabilities/billing-checkout";
 import { billingPortal } from "./capabilities/billing-portal";
 import { billingRead } from "./capabilities/billing-read";
+import { canvasCreateShapes } from "./capabilities/canvas-create-shapes";
+import { canvasDeleteShapes } from "./capabilities/canvas-delete-shapes";
+import { canvasRead } from "./capabilities/canvas-read";
+import { canvasUpdateShapes } from "./capabilities/canvas-update-shapes";
 import { createWorkspace } from "./capabilities/create-workspace";
 import { docAppend } from "./capabilities/doc-append";
 import { docConnection } from "./capabilities/doc-connection";
@@ -31,6 +35,10 @@ export const capabilities = [
   docAppend,
   docReplace,
   docSave,
+  canvasRead,
+  canvasCreateShapes,
+  canvasUpdateShapes,
+  canvasDeleteShapes,
   organizationRead,
   organizationCreate,
   memberInvite,

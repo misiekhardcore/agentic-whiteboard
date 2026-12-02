@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import { createCanvasShape } from "@v2/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 
@@ -92,8 +93,8 @@ describe("the canvas sync service", () => {
   it("applies a batch once and shows it in the snapshot", async () => {
     const ops = [
       {
-        kind: "add-node",
-        payload: { node: { id: "node-1", kind: "shape", x: 0, y: 0, text: "Start" } },
+        kind: "create-shapes",
+        payload: { shapes: [createCanvasShape({ id: "card-1", type: "geo" }, "user:user-1")] },
       },
     ];
 
@@ -114,8 +115,8 @@ describe("the canvas sync service", () => {
     expect(await replay.json()).toEqual({ revision: 2, applied: 0 });
 
     const snapshot = await fetch(`${baseUrl}/snapshot/room-apply`, { headers: authorization });
-    const body = (await snapshot.json()) as { content: { nodes: { id: string }[] } };
-    expect(body.content.nodes.map((node) => node.id)).toEqual(["node-1"]);
+    const body = (await snapshot.json()) as { content: { shapes: { id: string }[] } };
+    expect(body.content.shapes.map((shape) => shape.id)).toEqual(["shape:card-1"]);
   });
 
   it("applies nothing when a batch contains an invalid operation", async () => {
@@ -126,10 +127,12 @@ describe("the canvas sync service", () => {
       headers: authorization,
       body: applyBody("op-invalid", [
         {
-          kind: "add-node",
-          payload: { node: { id: "valid-node", kind: "shape", x: 0, y: 0, text: null } },
+          kind: "create-shapes",
+          payload: {
+            shapes: [createCanvasShape({ id: "valid-card", type: "geo" }, "user:user-1")],
+          },
         },
-        { kind: "add-node", payload: { node: { id: "bad id!" } } },
+        { kind: "create-shapes", payload: { shapes: [{ id: "bad id!" }] } },
       ]),
     });
     expect(response.status).toBe(400);
@@ -144,8 +147,8 @@ describe("the canvas sync service", () => {
       headers: authorization,
       body: applyBody("op-before-revoke", [
         {
-          kind: "add-node",
-          payload: { node: { id: "node-1", kind: "shape", x: 0, y: 0, text: null } },
+          kind: "create-shapes",
+          payload: { shapes: [createCanvasShape({ id: "card-1", type: "geo" }, "user:user-1")] },
         },
       ]),
     });
@@ -162,16 +165,16 @@ describe("the canvas sync service", () => {
       headers: authorization,
       body: applyBody("op-after-revoke", [
         {
-          kind: "add-node",
-          payload: { node: { id: "node-2", kind: "shape", x: 0, y: 0, text: null } },
+          kind: "create-shapes",
+          payload: { shapes: [createCanvasShape({ id: "card-2", type: "geo" }, "user:user-1")] },
         },
       ]),
     });
     expect(refused.status).toBe(409);
 
     const snapshot = await fetch(`${baseUrl}/snapshot/room-revoke`, { headers: authorization });
-    const body = (await snapshot.json()) as { content: { nodes: { id: string }[] } };
-    expect(body.content.nodes.map((node) => node.id)).toEqual(["node-1"]);
+    const body = (await snapshot.json()) as { content: { shapes: { id: string }[] } };
+    expect(body.content.shapes.map((shape) => shape.id)).toEqual(["shape:card-1"]);
   });
 
   it("refuses a room another instance holds, naming the holder", async () => {

@@ -25,6 +25,7 @@
     "@v2/capabilities": "workspace:*",
     "@v2/contracts": "workspace:*",
     "@v2/db": "workspace:*",
+    "@v2/room-client": "workspace:*",
     "ai": "^7.0.184",
     "better-auth": "^1.7.28",
     "lucide-react": "^1.81.0",

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { TLSyncClient } from "@tldraw/sync-core";
+import { createCanvasShape } from "@v2/contracts";
 import { atom, createTLStore, createTLSchema } from "tldraw";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
@@ -137,7 +138,7 @@ describe("a canvas board that is already open", () => {
 
     await loaded;
     expect(syncError).toBeNull();
-    expect(store.get("shape:node-1" as never)).toBeUndefined();
+    expect(store.get("shape:card-1" as never)).toBeUndefined();
 
     const applied = await fetch(`${baseUrl}/apply/${roomId}`, {
       method: "POST",
@@ -147,16 +148,24 @@ describe("a canvas board that is already open", () => {
         idempotencyKey: "op-live-shape",
         ops: [
           {
-            kind: "add-node",
+            kind: "create-shapes",
             payload: {
-              node: { id: "node-1", kind: "shape", x: 120, y: 80, text: "From the server" },
+              shapes: [
+                createCanvasShape({ id: "card-1", type: "geo", x: 120, y: 80 }, "user:user-1"),
+                createCanvasShape({ id: "card-2", type: "geo", x: 400, y: 80 }, "user:user-1"),
+                createCanvasShape(
+                  {
+                    id: "arrow-1",
+                    type: "arrow",
+                    x: 120,
+                    y: 80,
+                    props: { end: { x: 280, y: 0 } },
+                  },
+                  "user:user-1",
+                ),
+              ],
             },
           },
-          {
-            kind: "add-node",
-            payload: { node: { id: "node-2", kind: "shape", x: 400, y: 80, text: "Next" } },
-          },
-          { kind: "add-edge", payload: { edge: { id: "edge-1", from: "node-1", to: "node-2" } } },
         ],
       }),
     });
@@ -167,15 +176,15 @@ describe("a canvas board that is already open", () => {
     // connection this board already holds.
     await vi.waitFor(
       () => {
-        expect(store.get("shape:node-1" as never)).toBeDefined();
-        expect(store.get("shape:node-2" as never)).toBeDefined();
-        expect(store.get("shape:edge-1" as never)).toBeDefined();
+        expect(store.get("shape:card-1" as never)).toBeDefined();
+        expect(store.get("shape:card-2" as never)).toBeDefined();
+        expect(store.get("shape:arrow-1" as never)).toBeDefined();
       },
       { timeout: 5_000, interval: 50 },
     );
 
-    const edge = store.get("shape:edge-1" as never) as { type: string } | undefined;
-    expect(edge?.type).toBe("arrow");
+    const arrow = store.get("shape:arrow-1" as never) as { type: string } | undefined;
+    expect(arrow?.type).toBe("arrow");
     expect(syncError).toBeNull();
 
     client.close();

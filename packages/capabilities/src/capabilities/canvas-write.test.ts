@@ -1,0 +1,149 @@
+import { createCanvasShape } from "@v2/contracts";
+import type { Actor, CanvasContent, RoomOwnerPort } from "@v2/contracts";
+import { createInMemoryCanvasRoomOwner } from "@v2/contracts/testing";
+import { describe, expect, it } from "vitest";
+
+import type { CapabilityContext, WorkspaceRecord } from "../context";
+import { invoke } from "../invoke";
+import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "../testing";
+
+import { canvasCreateShapes } from "./canvas-create-shapes";
+import { canvasDeleteShapes } from "./canvas-delete-shapes";
+import { canvasRead } from "./canvas-read";
+import { canvasUpdateShapes } from "./canvas-update-shapes";
+
+const actor: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+
+const workspace: WorkspaceRecord = {
+  id: "workspace-1",
+  name: "Launch board",
+  accountId: "account-1",
+  docRoomId: "doc-1",
+  archived: false,
+};
+
+const seeded = createCanvasShape({ id: "card-1", type: "geo", x: 0, y: 0 }, "user:seed");
+const seed: CanvasContent = { shapes: [seeded] };
+
+function context(options: { archived?: boolean; rooms?: RoomOwnerPort } = {}): CapabilityContext {
+  const rooms =
+    options.rooms ??
+    createInMemoryCanvasRoomOwner({
+      rooms: [
+        {
+          room: { kind: "canvas", id: workspace.id, accountId: workspace.accountId },
+          content: seed,
+        },
+      ],
+    });
+
+  return {
+    actor,
+    workspaces: {
+      ...unusedWorkspaces,
+      findById: () =>
+        Promise.resolve({ ...workspace, archived: options.archived === true ? true : false }),
+    },
+    rooms,
+    organizations: unusedOrganizations,
+    billing: unusedBilling,
+  };
+}
+
+function shapeIdsOf(result: unknown): string[] {
+  const output = result as { shapes: { id: string }[] };
+  return output.shapes.map((shape) => shape.id);
+}
+
+describe("the canvas capabilities", () => {
+  it("reads the shapes the room holds", async () => {
+    const result = await invoke(canvasRead, context(), { workspaceId: workspace.id });
+
+    expect(result.ok).toBe(true);
+    expect(shapeIdsOf(result)).toEqual([seeded.id]);
+  });
+
+  it("creates tldraw shapes and attributes them to the caller", async () => {
+    const contextWithRooms = context();
+
+    const created = await invoke(canvasCreateShapes, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-create",
+      shapes: [{ id: "card-2", type: "text", x: 240, props: { richText: null } }],
+    });
+
+    expect(created).toMatchObject({
+      ok: true,
+      applied: 1,
+      shapeIds: ["shape:card-2"],
+    });
+
+    const read = await invoke(canvasRead, contextWithRooms, { workspaceId: workspace.id });
+    expect(shapeIdsOf(read)).toEqual(["shape:card-1", "shape:card-2"]);
+
+    const written = (read as { shapes: { meta: Record<string, unknown> }[] }).shapes[1];
+    expect(written?.meta.canvasWrittenBy).toBe("user:user-1");
+  });
+
+  it("updates a shape by id", async () => {
+    const contextWithRooms = context();
+
+    const updated = await invoke(canvasUpdateShapes, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-update",
+      shapes: [{ id: "card-1", x: 320, props: { color: "blue" } }],
+    });
+
+    expect(updated).toMatchObject({ ok: true, applied: 1, shapeIds: ["shape:card-1"] });
+
+    const read = await invoke(canvasRead, contextWithRooms, { workspaceId: workspace.id });
+    const shape = (read as { shapes: { x: number; props: Record<string, unknown> }[] }).shapes[0];
+    expect(shape?.x).toBe(320);
+    expect(shape?.props.color).toBe("blue");
+  });
+
+  it("deletes a shape by id", async () => {
+    const contextWithRooms = context();
+
+    const deleted = await invoke(canvasDeleteShapes, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-delete",
+      ids: ["card-1"],
+    });
+
+    expect(deleted).toMatchObject({ ok: true, applied: 1, shapeIds: ["shape:card-1"] });
+
+    const read = await invoke(canvasRead, contextWithRooms, { workspaceId: workspace.id });
+    expect(shapeIdsOf(read)).toEqual([]);
+  });
+
+  it("refuses a write on an archived workspace", async () => {
+    const result = await invoke(canvasCreateShapes, context({ archived: true }), {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-archived",
+      shapes: [{ id: "card-2", type: "geo" }],
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "read-only" });
+  });
+
+  it("refuses an update of a shape that is not on the board", async () => {
+    const result = await invoke(canvasUpdateShapes, context(), {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-missing",
+      shapes: [{ id: "card-9", x: 10 }],
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "invalid-input" });
+  });
+
+  it("does not write a shape whose id is already on the board", async () => {
+    const result = await invoke(canvasCreateShapes, context(), {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-duplicate",
+      shapes: [{ id: "card-1", type: "geo" }],
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "invalid-input" });
+  });
+});

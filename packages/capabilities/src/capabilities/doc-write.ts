@@ -2,7 +2,7 @@ import { BLOCK_ID_PATTERN, IDEMPOTENCY_KEY_PATTERN, RoomOwnerError } from "@v2/c
 import type { ContentOp, DocBlockWrite, Refusal, Result } from "@v2/contracts";
 import { z } from "zod";
 
-import { can, workspaceReadOnly } from "../can";
+import { workspaceReadOnly } from "../can";
 import type { CapabilityContext, WorkspaceRecord } from "../context";
 import { refusal, success } from "../result";
 
@@ -32,16 +32,6 @@ export type DocWriteOutcome = { revision: string; applied: number; blockId: stri
  */
 export function blockIdFor(idempotencyKey: string): string {
   return `block_${idempotencyKey}`;
-}
-
-/** The one authorization rule every document write uses. */
-export async function authorizeDocWrite(
-  context: CapabilityContext,
-  workspaceId: string,
-): Promise<WorkspaceRecord | null> {
-  const workspace = await context.workspaces.findById(workspaceId);
-  if (workspace === null) return null;
-  return can(context.actor, "workspace.write", workspace) ? workspace : null;
 }
 
 /**

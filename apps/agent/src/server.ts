@@ -6,11 +6,11 @@ import type { AgentRunStatus, AgentThread } from "@v2/contracts";
 import { createAgentStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
 import { readJson as readJsonBody, sendJson as sendJsonResponse } from "@v2/http";
+import { createRoomClient, serviceFromEnvironment } from "@v2/room-client";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
 
 import { createPostgresCheckpointer, databaseUrlFromEnvironment } from "./agent/checkpoint";
-import { createDocRoomOwner, docServiceFromEnvironment } from "./agent/doc-room";
 import { readCheckpoint, runAgentTurn } from "./agent/graph";
 import type { AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
 import { toUiMessages } from "./agent/messages";
@@ -100,7 +100,18 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       options.catalog ??
       createToolCatalog({
         workspaces: agentWorkspaces((id) => store.findWorkspace(id)),
-        rooms: createDocRoomOwner(docServiceFromEnvironment()),
+        rooms: createRoomClient({
+          doc: serviceFromEnvironment(process.env, {
+            url: "DOC_SERVICE_URL",
+            internalUrl: "DOC_SERVICE_INTERNAL_URL",
+            secret: "DOC_SERVICE_SECRET",
+          }),
+          canvas: serviceFromEnvironment(process.env, {
+            url: "CANVAS_SERVICE_URL",
+            internalUrl: "CANVAS_SERVICE_INTERNAL_URL",
+            secret: "CANVAS_SERVICE_SECRET",
+          }),
+        }),
       });
 
     resolved = {

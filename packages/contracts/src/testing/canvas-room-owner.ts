@@ -1,12 +1,16 @@
 import { actorReference as canvasActorReference } from "../actor";
-import { isCanvasProjection, planCanvasBatch } from "../canvas-content";
-import type { CanvasProjection } from "../canvas-content";
+import {
+  applyCanvasPlan,
+  isCanvasContent,
+  planCanvasBatch,
+  sortCanvasShapes,
+} from "../canvas-content";
+import type { CanvasContent } from "../canvas-content";
 import type { JsonValue } from "../json";
 import { RoomOwnerError } from "../room-owner";
 import type {
   ApplyInput,
   ApplyResult,
-  ContentOp,
   RoomOwnerPort,
   RoomRef,
   SaveResult,
@@ -21,7 +25,7 @@ export type SeedCanvasRoom = {
 
 type StoredRoom = {
   room: RoomRef;
-  content: JsonValue;
+  content: CanvasContent;
   revision: string;
   revoked: boolean;
   applied: Map<string, ApplyResult>;
@@ -34,66 +38,10 @@ function nextRevision(revision: string): string {
   return match === null ? `${revision}+1` : `rev-${Number(match[1]) + 1}`;
 }
 
-function projectionOf(content: JsonValue): CanvasProjection {
-  return isCanvasProjection(content) ? structuredClone(content) : { nodes: [], edges: [] };
-}
-
-function projectOps(
-  content: CanvasProjection,
-  ops: readonly ContentOp[],
-  writtenBy: string,
-): CanvasProjection {
-  const draft = structuredClone(content);
-
-  for (const step of planCanvasBatch(draft, ops)) {
-    if (step.kind === "add-node") {
-      draft.nodes.push({
-        id: step.node.id,
-        kind: step.node.kind,
-        x: step.node.x,
-        y: step.node.y,
-        text: step.node.text,
-        updatedBy: writtenBy,
-      });
-      continue;
-    }
-    if (step.kind === "replace-node") {
-      const index = draft.nodes.findIndex((node) => node.id === step.nodeId);
-      if (index === -1) {
-        throw new RoomOwnerError("invalid-ops", `Node ${step.nodeId} does not exist`);
-      }
-      draft.nodes[index] = {
-        id: step.node.id,
-        kind: step.node.kind,
-        x: step.node.x,
-        y: step.node.y,
-        text: step.node.text,
-        updatedBy: writtenBy,
-      };
-      continue;
-    }
-    if (step.kind === "add-edge") {
-      draft.edges.push({
-        id: step.edge.id,
-        from: step.edge.from,
-        to: step.edge.to,
-        updatedBy: writtenBy,
-      });
-      continue;
-    }
-    const index = draft.edges.findIndex((edge) => edge.id === step.edgeId);
-    if (index === -1) {
-      throw new RoomOwnerError("invalid-ops", `Edge ${step.edgeId} does not exist`);
-    }
-    draft.edges[index] = {
-      id: step.edge.id,
-      from: step.edge.from,
-      to: step.edge.to,
-      updatedBy: writtenBy,
-    };
-  }
-
-  return draft;
+function contentOf(content: JsonValue): CanvasContent {
+  return isCanvasContent(content)
+    ? { shapes: sortCanvasShapes(structuredClone(content.shapes)) }
+    : { shapes: [] };
 }
 
 function settled<Value>(run: () => Value): Promise<Value> {
@@ -104,6 +52,11 @@ function settled<Value>(run: () => Value): Promise<Value> {
   }
 }
 
+/**
+ * The in-memory canvas owner. It plans and applies the same batch the tldraw
+ * owner does, through the same shared plan, so the conformance suite pins the
+ * behaviour of both implementations with one fixture.
+ */
 export function createInMemoryCanvasRoomOwner(
   options: { rooms?: readonly SeedCanvasRoom[] } = {},
 ): RoomOwnerPort {
@@ -112,7 +65,7 @@ export function createInMemoryCanvasRoomOwner(
   for (const seed of options.rooms ?? []) {
     rooms.set(roomKey(seed.room), {
       room: seed.room,
-      content: structuredClone(seed.content),
+      content: contentOf(seed.content),
       revision: seed.revision ?? "rev-1",
       revoked: false,
       applied: new Map(),
@@ -134,7 +87,7 @@ export function createInMemoryCanvasRoomOwner(
         return {
           room: stored.room,
           revision: stored.revision,
-          content: structuredClone(stored.content),
+          content: { shapes: sortCanvasShapes(structuredClone(stored.content.shapes)) },
         };
       });
     },
@@ -156,17 +109,14 @@ export function createInMemoryCanvasRoomOwner(
           return { revision: stored.revision, applied: 0 };
         }
 
-        const nextContent = projectOps(
-          projectionOf(stored.content),
-          input.ops,
-          canvasActorReference(input.actor),
-        );
+        const writtenBy = canvasActorReference(input.actor);
+        const steps = planCanvasBatch(stored.content, input.ops, writtenBy);
         const revision = nextRevision(stored.revision);
 
-        stored.content = nextContent;
+        stored.content = applyCanvasPlan(stored.content, steps, writtenBy);
         stored.revision = revision;
 
-        const result: ApplyResult = { revision, applied: input.ops.length };
+        const result: ApplyResult = { revision, applied: steps.length };
         stored.applied.set(input.idempotencyKey, result);
         return result;
       });

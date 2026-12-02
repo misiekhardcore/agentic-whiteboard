@@ -38,6 +38,7 @@
     "test:db": "pnpm --filter @v2/db test",
     "test:http": "pnpm --filter @v2/http test",
     "test:identity": "pnpm --filter @v2/identity test",
+    "test:room-client": "pnpm --filter @v2/room-client test",
     "db:up": "tsx scripts/db-up.ts",
     "db:down": "docker compose -f supabase/docker-compose.yml down -v",
     "db:reset": "pnpm db:down && pnpm db:up && pnpm db:setup",

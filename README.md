@@ -65,16 +65,17 @@ model the panel says so instead of spinning. The record is
 
 ## Layout
 
-| Path                    | Owns                                                                                                                                            |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/contracts`    | The actor, capability, change and room token types, `RoomOwnerPort`, and the port's conformance suite.                                          |
-| `packages/capabilities` | `define`, `invoke`, the registry, `can()`, and the `workspace.read`, `doc.connection`, `doc.read`, `doc.append` and `doc.replace` capabilities. |
-| `packages/http`         | The JSON answer and body, the room route patterns and the room-owner refusal every service door shares.                                         |
-| `packages/db`           | Drizzle schema, the Postgres client, the migrations, the document snapshot and room lease stores.                                               |
-| `packages/config`       | The shared TypeScript base, ESLint preset and Vitest preset.                                                                                    |
-| `apps/web`              | Next.js routes, the adapters that implement the kernel's ports, the token route and the document editor.                                        |
-| `apps/collab`           | The document room owner: Hocuspocus, token verification, the room lease and debounced snapshots.                                                |
-| `apps/agent`            | The agent service: the LangGraph graph, the tool catalog, the run wrapper and the AI SDK stream.                                                |
+| Path                    | Owns                                                                                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/contracts`    | The actor, capability, change and room token types, `RoomOwnerPort`, and the port's conformance suite.                                            |
+| `packages/capabilities` | `define`, `invoke`, the registry, `can()`, and the `workspace.read`, document and canvas capabilities.                                            |
+| `packages/http`         | The JSON answer and body, the room route patterns and the room-owner refusal every service door shares.                                           |
+| `packages/room-client`  | The app's and the agent's `RoomOwnerPort`: the room's kind chooses the document or the canvas service, one set of doors and error codes for both. |
+| `packages/db`           | Drizzle schema, the Postgres client, the migrations, the document snapshot and room lease stores.                                                 |
+| `packages/config`       | The shared TypeScript base, ESLint preset and Vitest preset.                                                                                      |
+| `apps/web`              | Next.js routes, the adapters that implement the kernel's ports, the token route and the document editor.                                          |
+| `apps/collab`           | The room owners: Hocuspocus for documents, tldraw sync for canvases, token verification, the room lease and debounced snapshots.                  |
+| `apps/agent`            | The agent service: the LangGraph graph, the tool catalog, the run wrapper and the AI SDK stream.                                                  |
 
 Content only ever moves through a room owner. Metadata lives in Postgres.
 `packages/capabilities` imports no framework, no database client and no app;
