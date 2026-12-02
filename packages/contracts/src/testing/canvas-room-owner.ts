@@ -1,8 +1,5 @@
-import {
-  actorReference as canvasActorReference,
-  isCanvasProjection,
-  planCanvasBatch,
-} from "../canvas-content";
+import { actorReference as canvasActorReference } from "../actor";
+import { isCanvasProjection, planCanvasBatch } from "../canvas-content";
 import type { CanvasProjection } from "../canvas-content";
 import type { JsonValue } from "../json";
 import { RoomOwnerError } from "../room-owner";

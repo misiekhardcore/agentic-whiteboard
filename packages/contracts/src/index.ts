@@ -1,4 +1,7 @@
-export { callerOf } from "./actor";
+export { actorReference, callerOf, isActor } from "./actor";
+export { actorReference as canvasActorReference, isActor as isCanvasActor } from "./actor";
+export { readApplyRequest } from "./apply-request";
+export type { ApplyRequest } from "./apply-request";
 export { AGENT_RUN_STATUSES, isAgentRunStatus } from "./agent";
 export type { AgentRunStatus, AgentThread } from "./agent";
 export type { Actor, AgentActor, Caller, UserActor } from "./actor";
@@ -22,12 +25,10 @@ export {
   topicForChange,
 } from "./changes";
 export {
-  actorReference,
   BLOCK_ID_PATTERN,
   DOC_META_FIELD,
   DOC_REVISION_FIELD,
   IDEMPOTENCY_KEY_PATTERN,
-  isActor,
   isDocProjection,
   normalizeDocBlockWrite,
   planDocBatch,
@@ -35,12 +36,9 @@ export {
 } from "./doc-content";
 
 export {
-  actorReference as canvasActorReference,
   CANVAS_ID_PATTERN,
   CANVAS_META_FIELD,
   CANVAS_REVISION_FIELD,
-  IDEMPOTENCY_KEY_PATTERN as CANVAS_IDEMPOTENCY_KEY_PATTERN,
-  isActor as isCanvasActor,
   isCanvasProjection,
   normalizeCanvasEdgeWrite,
   normalizeCanvasNodeWrite,
@@ -72,6 +70,7 @@ export type {
   ReplaceEdgeOp,
   ReplaceNodeOp,
 } from "./canvas-content";
+export { IDEMPOTENCY_KEY_PATTERN as CANVAS_IDEMPOTENCY_KEY_PATTERN } from "./doc-content";
 export type { JsonValue } from "./json";
 export { RoomOwnerError } from "./room-owner";
 export type {

@@ -36,6 +36,7 @@
     "test:config": "pnpm --filter @v2/config test",
     "test:contracts": "pnpm --filter @v2/contracts test",
     "test:db": "pnpm --filter @v2/db test",
+    "test:http": "pnpm --filter @v2/http test",
     "test:identity": "pnpm --filter @v2/identity test",
     "db:up": "tsx scripts/db-up.ts",
     "db:down": "docker compose -f supabase/docker-compose.yml down -v",

@@ -1,7 +1,13 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { NodeSqliteWrapper, SQLiteSyncStorage, TLSocketRoom } from "@tldraw/sync-core";
-import { createTLSchema, toRichText } from "@tldraw/tlschema";
+import { createShapeId, createTLSchema, PageRecordType, toRichText } from "@tldraw/tlschema";
+import type {
+  TLArrowShape,
+  TLArrowShapeProps,
+  TLGeoShape,
+  TLGeoShapeProps,
+} from "@tldraw/tlschema";
 import { actorReference, isCanvasProjection, planCanvasBatch, RoomOwnerError } from "@v2/contracts";
 import type {
   ApplyInput,
@@ -35,9 +41,10 @@ export type CanvasRoom = {
 
 const DOCUMENT_ID = "document:document";
 const META_FIELD = "canvas";
+const CANVAS_PAGE_ID = PageRecordType.createId("page");
 // Any valid fractional index works: the server never reorders shapes and the
 // board's own ordering is by geometry rather than this key.
-const SHAPE_INDEX = "a1";
+const SHAPE_INDEX = "a1" as TLGeoShape["index"];
 
 export type TldrawCanvasRoomOptions = {
   room: TLSocketRoom;
@@ -140,8 +147,8 @@ export class TldrawCanvasRoom {
         } as never);
       }
 
-      for (const node of next.nodes) store.put(nodeShape(node) as never);
-      for (const edge of next.edges) store.put(edgeShape(edge, next.nodes) as never);
+      for (const node of next.nodes) store.put(nodeShape(node));
+      for (const edge of next.edges) store.put(edgeShape(edge, next.nodes));
     });
 
     return { revision: `rev-${next.revision}`, applied: plan.length };
@@ -256,75 +263,85 @@ function applyPlan(
   };
 }
 
-function nodeShape(node: CanvasNode) {
+/**
+ * The tldraw record a server-written node becomes. The props are typed by
+ * tldraw's own `TLGeoShapeProps`, so a prop tldraw does not have, or a value it
+ * would refuse, fails to compile instead of reaching the store.
+ */
+function nodeShape(node: CanvasNode): TLGeoShape {
+  const props: TLGeoShapeProps = {
+    geo: "rectangle",
+    dash: "draw",
+    url: "",
+    w: node.kind === "text" ? Math.max(120, (node.text?.length ?? 0) * 8) : 160,
+    h: 80,
+    growY: 0,
+    scale: 1,
+    flipX: false,
+    flipY: false,
+    labelColor: "black",
+    color: "black",
+    fill: "none",
+    size: "m",
+    font: "draw",
+    align: "middle",
+    verticalAlign: "middle",
+    richText: toRichText(node.text ?? ""),
+  };
+
   return {
-    id: `shape:${node.id}`,
+    id: createShapeId(node.id),
     typeName: "shape",
     type: "geo",
     x: node.x,
     y: node.y,
     rotation: 0,
     index: SHAPE_INDEX,
-    parentId: "page:page",
+    parentId: CANVAS_PAGE_ID,
     isLocked: false,
     opacity: 1,
     meta: { canvasNodeId: node.id, canvasKind: node.kind },
-    props: {
-      geo: node.kind === "text" ? "rectangle" : "rectangle",
-      dash: "draw",
-      url: "",
-      w: node.kind === "text" ? Math.max(120, (node.text?.length ?? 0) * 8) : 160,
-      h: 80,
-      growY: 0,
-      scale: 1,
-      flipX: false,
-      flipY: false,
-      labelColor: "black",
-      color: "black",
-      fill: "none",
-      size: "m",
-      font: "draw",
-      align: "middle",
-      verticalAlign: "middle",
-      richText: toRichText(node.text ?? ""),
-    },
+    props,
   };
 }
 
-function edgeShape(edge: CanvasEdge, nodes: readonly CanvasNode[]) {
+/** The arrow record a server-written edge becomes, typed by `TLArrowShapeProps`. */
+function edgeShape(edge: CanvasEdge, nodes: readonly CanvasNode[]): TLArrowShape {
   const from = nodes.find((node) => node.id === edge.from);
   const to = nodes.find((node) => node.id === edge.to);
 
+  const props: TLArrowShapeProps = {
+    kind: "arc",
+    labelColor: "black",
+    color: "black",
+    fill: "none",
+    dash: "draw",
+    size: "m",
+    arrowheadStart: "none",
+    arrowheadEnd: "arrow",
+    font: "draw",
+    start: { x: 0, y: 0 },
+    end: { x: (to?.x ?? 0) - (from?.x ?? 0), y: (to?.y ?? 0) - (from?.y ?? 0) },
+    bend: 0,
+    richText: toRichText(""),
+    labelPosition: 0.5,
+    scale: 1,
+    elbowMidPoint: 0.5,
+  };
+
   return {
-    id: `shape:${edge.id}`,
+    id: createShapeId(edge.id),
     typeName: "shape",
     type: "arrow",
     x: from?.x ?? 0,
     y: from?.y ?? 0,
     rotation: 0,
     index: SHAPE_INDEX,
-    parentId: "page:page",
+    parentId: CANVAS_PAGE_ID,
     isLocked: false,
     opacity: 1,
     meta: { canvasEdgeId: edge.id, canvasFrom: edge.from, canvasTo: edge.to },
-    props: {
-      kind: "arc",
-      labelColor: "black",
-      color: "black",
-      fill: "none",
-      dash: "draw",
-      size: "m",
-      arrowheadStart: "none",
-      arrowheadEnd: "arrow",
-      font: "draw",
-      start: { x: 0, y: 0 },
-      end: { x: (to?.x ?? 0) - (from?.x ?? 0), y: (to?.y ?? 0) - (from?.y ?? 0) },
-      bend: 0,
-      richText: toRichText(""),
-      labelPosition: 0.5,
-      scale: 1,
-      elbowMidPoint: 0.5,
-    },
+    props,
   };
 }
 

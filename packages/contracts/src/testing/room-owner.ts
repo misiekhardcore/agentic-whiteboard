@@ -1,4 +1,5 @@
-import { actorReference, isDocProjection, planDocBatch } from "../doc-content";
+import { actorReference } from "../actor";
+import { isDocProjection, planDocBatch } from "../doc-content";
 import type { DocProjection } from "../doc-content";
 import type { JsonValue } from "../json";
 import { RoomOwnerError } from "../room-owner";

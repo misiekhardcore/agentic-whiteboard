@@ -69,6 +69,7 @@ model the panel says so instead of spinning. The record is
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/contracts`    | The actor, capability, change and room token types, `RoomOwnerPort`, and the port's conformance suite.                                          |
 | `packages/capabilities` | `define`, `invoke`, the registry, `can()`, and the `workspace.read`, `doc.connection`, `doc.read`, `doc.append` and `doc.replace` capabilities. |
+| `packages/http`         | The JSON answer and body, the room route patterns and the room-owner refusal every service door shares.                                         |
 | `packages/db`           | Drizzle schema, the Postgres client, the migrations, the document snapshot and room lease stores.                                               |
 | `packages/config`       | The shared TypeScript base, ESLint preset and Vitest preset.                                                                                    |
 | `apps/web`              | Next.js routes, the adapters that implement the kernel's ports, the token route and the document editor.                                        |

@@ -6,12 +6,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
 import {
-  isActor,
-  RoomOwnerError,
+  readApplyRequest,
   verifyRoomToken,
   mintRoomToken as mintRoomTokenOriginal,
 } from "@v2/contracts";
-import type { Actor, ContentOp, RoomOwnerErrorCode } from "@v2/contracts";
 import {
   claimCanvasLease,
   clearExpiredCanvasLeases,
@@ -19,6 +17,7 @@ import {
   findCanvasLeaseHolder,
   releaseCanvasLease,
 } from "@v2/db/canvas-lease";
+import { readJson, ROOM_ROUTES, sendJson, sendRoomOwnerError } from "@v2/http";
 import { WebSocketServer } from "ws";
 
 import { createCanvasRoom } from "./canvas-owner";
@@ -41,12 +40,6 @@ export type CanvasSyncOptions = {
 const DEFAULT_DATA_DIR = join(import.meta.dirname, "sync-data");
 const DEFAULT_SECRET = "canvas-sync-development-secret";
 const DEFAULT_LEASE_SECONDS = 30;
-const MAX_BODY_BYTES = 256 * 1024;
-
-const SNAPSHOT_PATH = /^\/snapshot\/([A-Za-z0-9_-]{1,128})$/;
-const APPLY_PATH = /^\/apply\/([A-Za-z0-9_-]{1,128})$/;
-const SAVE_PATH = /^\/save\/([A-Za-z0-9_-]{1,128})$/;
-const REVOKE_PATH = /^\/revoke\/([A-Za-z0-9_-]{1,128})$/;
 
 type RoomEntry = CanvasRoom & {
   roomId: string;
@@ -141,7 +134,7 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
       return;
     }
 
-    const snapshotMatch = request.method === "GET" ? SNAPSHOT_PATH.exec(path) : null;
+    const snapshotMatch = request.method === "GET" ? ROOM_ROUTES.snapshot.exec(path) : null;
     if (snapshotMatch?.[1] !== undefined) {
       try {
         const entry = getRoom(snapshotMatch[1], "");
@@ -151,12 +144,12 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
           content: snapshot.content,
         });
       } catch (error) {
-        sendOwnerError(response, error);
+        sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
       }
       return;
     }
 
-    const applyMatch = request.method === "POST" ? APPLY_PATH.exec(path) : null;
+    const applyMatch = request.method === "POST" ? ROOM_ROUTES.apply.exec(path) : null;
     if (applyMatch?.[1] !== undefined) {
       const roomId = applyMatch[1];
       let raw: unknown;
@@ -167,7 +160,7 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
         return;
       }
 
-      const input = parseApply(raw);
+      const input = readApplyRequest(raw);
       if (input === null) {
         sendJson(response, 400, { error: "That apply request is malformed.", code: "invalid-ops" });
         return;
@@ -188,31 +181,31 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
           applied: result.applied,
         });
       } catch (error) {
-        sendOwnerError(response, error);
+        sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
       }
       return;
     }
 
-    const saveMatch = request.method === "POST" ? SAVE_PATH.exec(path) : null;
+    const saveMatch = request.method === "POST" ? ROOM_ROUTES.save.exec(path) : null;
     if (saveMatch?.[1] !== undefined) {
       try {
         const entry = getRoom(saveMatch[1], "");
         const saved = await serialize(saveMatch[1], () => entry.owner.save());
         sendJson(response, 200, { revision: revisionNumber(saved.revision) });
       } catch (error) {
-        sendOwnerError(response, error);
+        sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
       }
       return;
     }
 
-    const revokeMatch = request.method === "POST" ? REVOKE_PATH.exec(path) : null;
+    const revokeMatch = request.method === "POST" ? ROOM_ROUTES.revoke.exec(path) : null;
     if (revokeMatch?.[1] !== undefined) {
       try {
         const entry = getRoom(revokeMatch[1], "");
         await serialize(revokeMatch[1], () => entry.owner.revoke());
         sendJson(response, 204, null);
       } catch (error) {
-        sendOwnerError(response, error);
+        sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
       }
       return;
     }
@@ -324,70 +317,7 @@ export function acquireLease(
   claimCanvasLease(db, roomId, holder, now + leaseSeconds * 1000);
 }
 
-function sendJson(response: ServerResponse, status: number, body: unknown): void {
-  const payload = body === null ? "" : JSON.stringify(body);
-  response.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "content-length": Buffer.byteLength(payload),
-  });
-  response.end(payload);
-}
-
-async function readJson(request: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
-    size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new Error("The request body is too large.");
-    chunks.push(buffer);
-  }
-  if (size === 0) return null;
-  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
-}
-
-function parseApply(
-  value: unknown,
-): { actor: Actor; idempotencyKey: string; ops: readonly ContentOp[] } | null {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-
-  const raw = value as Record<string, unknown>;
-  if (!isActor(raw.actor)) return null;
-  if (typeof raw.idempotencyKey !== "string" || raw.idempotencyKey.length === 0) return null;
-  if (!Array.isArray(raw.ops)) return null;
-
-  return {
-    actor: raw.actor,
-    idempotencyKey: raw.idempotencyKey,
-    ops: raw.ops as ContentOp[],
-  };
-}
-
 function revisionNumber(revision: string): number {
   const match = /^rev-(\d+)$/.exec(revision);
   return match === null ? 0 : Number(match[1]);
-}
-
-function sendOwnerError(response: ServerResponse, error: unknown): void {
-  if (error instanceof RoomOwnerError) {
-    sendJson(response, statusOf(error.code), { error: error.message, code: error.code });
-    return;
-  }
-  sendJson(response, 409, {
-    error: error instanceof Error ? error.message : "The canvas room is held elsewhere.",
-    code: "apply-refused",
-  });
-}
-
-function statusOf(code: RoomOwnerErrorCode): number {
-  switch (code) {
-    case "invalid-ops":
-      return 400;
-    case "room-not-found":
-      return 404;
-    case "room-revoked":
-      return 409;
-    case "apply-refused":
-      return 409;
-  }
 }

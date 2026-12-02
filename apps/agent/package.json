@@ -29,6 +29,7 @@
     "@v2/capabilities": "workspace:*",
     "@v2/contracts": "workspace:*",
     "@v2/db": "workspace:*",
+    "@v2/http": "workspace:*",
     "ai": "^7.0.184",
     "zod": "^4.6.7"
   }

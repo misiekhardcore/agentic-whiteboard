@@ -5,6 +5,7 @@ import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import type { AgentRunStatus, AgentThread } from "@v2/contracts";
 import { createAgentStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
+import { readJson as readJsonBody, sendJson as sendJsonResponse } from "@v2/http";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
 
@@ -47,29 +48,15 @@ type Resolved = {
   newId: () => string;
 };
 
+/** A run's answers are private to it, so every one is `no-store`. */
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
-  const payload = JSON.stringify(body);
-  response.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "content-length": Buffer.byteLength(payload),
-    "cache-control": "no-store",
-  });
-  response.end(payload);
+  sendJsonResponse(response, status, body, { "cache-control": "no-store" });
 }
 
+/** A malformed or oversized turn body is a refusal the route reports, not a throw. */
 async function readJson(request: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-
-  for await (const chunk of request) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
-    size += buffer.byteLength;
-    if (size > 64 * 1024) return null;
-    chunks.push(buffer);
-  }
-
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+    return await readJsonBody(request, 64 * 1024);
   } catch {
     return null;
   }
