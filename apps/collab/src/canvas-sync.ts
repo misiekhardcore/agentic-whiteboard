@@ -93,6 +93,29 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
   }
 
   /** Two applies to one room must not read the same revision and overwrite each other. */
+  async function withRoom(
+    roomId: string,
+    accountId: string,
+    response: ServerResponse,
+    run: (entry: RoomEntry) => Promise<void>,
+  ): Promise<void> {
+    let entry: RoomEntry;
+    try {
+      entry = getRoom(roomId, accountId);
+    } catch (error) {
+      sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
+      return;
+    }
+
+    try {
+      await serialize(roomId, () => run(entry));
+    } catch (error) {
+      if (!response.writableEnded) {
+        sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
+      }
+    }
+  }
+
   function serialize<T>(roomId: string, task: () => Promise<T>): Promise<T> {
     const previous = writeQueues.get(roomId) ?? Promise.resolve();
     const next = previous.then(task, task);
@@ -136,16 +159,14 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
 
     const snapshotMatch = request.method === "GET" ? ROOM_ROUTES.snapshot.exec(path) : null;
     if (snapshotMatch?.[1] !== undefined) {
-      try {
-        const entry = getRoom(snapshotMatch[1], "");
-        const snapshot = await serialize(snapshotMatch[1], () => entry.owner.snapshot());
+      const roomId = snapshotMatch[1];
+      await withRoom(roomId, "", response, async (entry) => {
+        const snapshot = await entry.owner.snapshot();
         sendJson(response, 200, {
           revision: revisionNumber(snapshot.revision),
           content: snapshot.content,
         });
-      } catch (error) {
-        sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
-      }
+      });
       return;
     }
 
@@ -166,47 +187,38 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
         return;
       }
 
-      try {
-        const entry = getRoom(roomId, input.actor.accountId);
-        const result = await serialize(roomId, () =>
-          entry.owner.apply({
-            room: entry.owner.reference,
-            actor: input.actor,
-            idempotencyKey: input.idempotencyKey,
-            ops: input.ops,
-          }),
-        );
+      await withRoom(roomId, input.actor.accountId, response, async (entry) => {
+        const result = await entry.owner.apply({
+          room: entry.owner.reference,
+          actor: input.actor,
+          idempotencyKey: input.idempotencyKey,
+          ops: input.ops,
+        });
         sendJson(response, 200, {
           revision: revisionNumber(result.revision),
           applied: result.applied,
         });
-      } catch (error) {
-        sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
-      }
+      });
       return;
     }
 
     const saveMatch = request.method === "POST" ? ROOM_ROUTES.save.exec(path) : null;
     if (saveMatch?.[1] !== undefined) {
-      try {
-        const entry = getRoom(saveMatch[1], "");
-        const saved = await serialize(saveMatch[1], () => entry.owner.save());
+      const saveRoomId = saveMatch[1];
+      await withRoom(saveRoomId, "", response, async (entry) => {
+        const saved = await entry.owner.save();
         sendJson(response, 200, { revision: revisionNumber(saved.revision) });
-      } catch (error) {
-        sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
-      }
+      });
       return;
     }
 
     const revokeMatch = request.method === "POST" ? ROOM_ROUTES.revoke.exec(path) : null;
     if (revokeMatch?.[1] !== undefined) {
-      try {
-        const entry = getRoom(revokeMatch[1], "");
-        await serialize(revokeMatch[1], () => entry.owner.revoke());
+      const revokeRoomId = revokeMatch[1];
+      await withRoom(revokeRoomId, "", response, async (entry) => {
+        await entry.owner.revoke();
         sendJson(response, 204, null);
-      } catch (error) {
-        sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
-      }
+      });
       return;
     }
 

@@ -101,6 +101,12 @@ function fromRecord(record: unknown): CanvasShape | null {
  * writes shape records through `room.updateStore`, so tldraw broadcasts the
  * committed diff to the boards already open on the room.
  */
+type CanvasStore = {
+  get(id: string): unknown;
+  put(record: unknown): void;
+  delete(id: string): void;
+};
+
 export class TldrawCanvasRoom {
   readonly reference: RoomRef;
   private readonly room: TLSocketRoom;
@@ -127,7 +133,7 @@ export class TldrawCanvasRoom {
     });
   }
 
-  private readState(): CanvasRoomState | null {
+  readState(): CanvasRoomState | null {
     const snapshot = this.room.getCurrentSnapshot();
     const document = snapshot.documents.find((entry) => entry.state.id === DOCUMENT_ID);
     if (document === undefined) return null;
@@ -139,7 +145,7 @@ export class TldrawCanvasRoom {
     return normalizeState(raw);
   }
 
-  private requireState(): CanvasRoomState {
+  requireState(): CanvasRoomState {
     const state = this.readState();
     if (state === null) {
       throw new RoomOwnerError("room-not-found", "That canvas room has no content.");
@@ -155,6 +161,57 @@ export class TldrawCanvasRoom {
       if (shape !== null) shapes.push(shape);
     }
     return sortCanvasShapes(shapes);
+  }
+
+  /** The board as content, so callers do not rebuild the projection themselves. */
+  content(): CanvasContent {
+    return { shapes: this.shapes() };
+  }
+
+  /** The current revision/lease state, or null when the room has no state yet. */
+  state(): CanvasRoomState | null {
+    return this.readState();
+  }
+
+  /** Run one transaction against the store and persist the resulting state. */
+  async transact(
+    mutate: (store: CanvasStore, state: CanvasRoomState) => CanvasRoomState | void,
+  ): Promise<CanvasRoomState> {
+    let next: CanvasRoomState | undefined;
+    await this.room.updateStore((store) => {
+      const canvasStore = store as unknown as CanvasStore;
+      const document = canvasStore.get(DOCUMENT_ID) as Record<string, unknown> | null;
+      if (document === null) {
+        throw new RoomOwnerError("room-not-found", "That canvas room has no content.");
+      }
+      const state = normalizeState(
+        (document.meta as Record<string, unknown> | undefined)?.[META_FIELD],
+      );
+      if (state === null) {
+        throw new RoomOwnerError("room-not-found", "That canvas room has no content.");
+      }
+      const result = mutate(canvasStore, state);
+      const finalState = result ?? state;
+      canvasStore.put({
+        ...document,
+        meta: { ...(document.meta as Record<string, unknown>), [META_FIELD]: finalState },
+      });
+      next = finalState;
+    });
+    if (next === undefined) {
+      throw new RoomOwnerError("room-not-found", "That canvas room has no content.");
+    }
+    return next;
+  }
+
+  /** Write the room state onto the document record without changing shapes. */
+  private writeState(store: CanvasStore, state: CanvasRoomState): void {
+    const document = store.get(DOCUMENT_ID) as Record<string, unknown> | null;
+    if (document === null) return;
+    store.put({
+      ...document,
+      meta: { ...(document.meta as Record<string, unknown>), [META_FIELD]: state },
+    });
   }
 
   snapshot(): Promise<Snapshot> {
@@ -199,7 +256,7 @@ export class TldrawCanvasRoom {
     };
 
     try {
-      await this.room.updateStore((store) => {
+      await this.transact((store) => {
         const byId = new Map(content.shapes.map((shape) => [shape.id, shape]));
 
         for (const step of plan) {
@@ -220,13 +277,7 @@ export class TldrawCanvasRoom {
           store.put(toRecord(applyCanvasUpdate(current, step.update, writtenBy)));
         }
 
-        const document = store.get(DOCUMENT_ID) as Record<string, unknown> | null;
-        if (document !== null) {
-          store.put({
-            ...document,
-            meta: { ...(document.meta as Record<string, unknown>), [META_FIELD]: next },
-          } as never);
-        }
+        return next;
       });
     } catch (error) {
       if (error instanceof RoomOwnerError) throw error;
@@ -248,18 +299,7 @@ export class TldrawCanvasRoom {
     const state = this.requireState();
     if (state.revoked) return;
 
-    await this.room.updateStore((store) => {
-      const document = store.get(DOCUMENT_ID) as Record<string, unknown> | null;
-      if (document === null) return;
-
-      store.put({
-        ...document,
-        meta: {
-          ...(document.meta as Record<string, unknown>),
-          [META_FIELD]: { ...state, revoked: true },
-        },
-      } as never);
-    });
+    await this.transact((_store, current) => ({ ...current, revoked: true }));
   }
 
   close(): void {
