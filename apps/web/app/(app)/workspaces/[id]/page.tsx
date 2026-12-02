@@ -6,11 +6,13 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { AgentPanel } from "./_components/AgentPanel";
+import { CanvasBoard } from "./_components/CanvasBoard";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
 
 import { routes, signInPath } from "@/src/routes";
 import { readAgentHealth } from "@/src/server/agent-health";
+import { probeCanvasService, resolveCanvasService } from "@/src/server/canvas-service";
 import { getDependencies } from "@/src/server/dependencies";
 import { probeDocService, resolveDocService } from "@/src/server/doc-service";
 import { requireActor } from "@/src/server/identity/actor";
@@ -30,15 +32,17 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
   if (session === null) redirect(signInPath(routes.workspace(id)));
 
   const docService = resolveDocService();
+  const canvasService = resolveCanvasService();
 
   const viewPromise = loadWorkspaceView(id, session.actor, getDependencies()).catch(
     (): ViewState => ({ state: "unavailable", message: "The workspace could not be read." }),
   );
 
-  const [view, agent, docServiceUp] = await Promise.all([
+  const [view, agent, docServiceUp, canvasServiceUp] = await Promise.all([
     viewPromise,
     readAgentHealth(),
     probeDocService(docService),
+    probeCanvasService(canvasService),
   ]);
 
   // A workspace that does not exist — or belongs to another account — is the
@@ -85,6 +89,19 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                     <DocNotice
                       title="The document is unavailable"
                       description="This deployment has no document service running. Everything else in this workspace still works."
+                    />
+                  )}
+                </Card>
+              </section>
+
+              <section aria-label="Canvas">
+                <Card className="doc-shell overflow-hidden p-0">
+                  {canvasService !== null && canvasServiceUp ? (
+                    <CanvasBoard workspaceId={id} />
+                  ) : (
+                    <DocNotice
+                      title="The canvas is unavailable"
+                      description="This deployment has no canvas service running. Everything else in this workspace still works."
                     />
                   )}
                 </Card>

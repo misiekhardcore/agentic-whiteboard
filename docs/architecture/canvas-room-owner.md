@@ -12,6 +12,9 @@ socket, room, snapshots and revoke-on-archive into v2 unchanged, and gains the
 half of the room-owner contract it was missing: a service-authenticated apply
 plus a snapshot read.
 
+Since PR #124 the canvas room owner is backed by **tldraw sync + SQLite** (see `apps/collab/src/canvas-sync.ts`) running in a separate Node process, instead of the earlier JSON HTTP service. The new service uses `@tldraw/sync-core`'s `NodeSqliteWrapper` + `SQLiteSyncStorage` + `TLSocketRoom`, with `verifyRoomToken` audience `"canvas"`, and `mintRoomToken` for bearer tokens. The SQLite storage lives in per‑room files under a configurable data directory, giving persistence and concurrency handling across restarts. The web client fetches a short‑lived token from `/api/workspaces/:id/canvas/token` and connects via `ws` to `/connect/:roomId?token=…` using `@tldraw/sync` `useSync` and `tldraw`'s `Tldraw`.
+
+
 ## Decisions
 
 | Area        | Decision                                                                                                                                  | Why                                                                                                                                                  |

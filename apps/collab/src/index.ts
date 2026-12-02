@@ -3,7 +3,8 @@ import { fileURLToPath } from "node:url";
 import { loadEnvironment } from "@v2/config/env";
 import { createDocRoom } from "@v2/db/doc-room";
 
-import { resolveDocServiceConfig } from "./config";
+import { createCanvasSyncService } from "./canvas-sync";
+import { resolveCanvasServiceConfig, resolveDocServiceConfig } from "./config";
 import { createDocService } from "./service";
 
 // The process reads the repository's environment files itself: nothing in this
@@ -27,6 +28,14 @@ const service = createDocService({
 const port = await service.listen(config.port);
 console.info(`[doc] document service ${config.instanceId} listening on :${port}`);
 
+const canvasConfig = resolveCanvasServiceConfig();
+const canvasService = createCanvasSyncService({
+  dataDir: canvasConfig.dataDir,
+  secret: canvasConfig.secret,
+});
+const canvasPort = await canvasService.listen(canvasConfig.port);
+console.info(`[canvas] canvas service listening on :${canvasPort}`);
+
 let stopping = false;
 
 async function shutdown(signal: string): Promise<void> {
@@ -34,7 +43,7 @@ async function shutdown(signal: string): Promise<void> {
   stopping = true;
 
   console.info(`[doc] ${signal} received, flushing rooms`);
-  await service.destroy();
+  await Promise.all([service.destroy(), canvasService.destroy()]);
   await stores.close();
   process.exit(0);
 }
