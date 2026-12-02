@@ -41,14 +41,14 @@ writes to it.
 
 ## 0. Axioms
 
-| #   | Axiom                                                                          | What follows from it                                                                                             |
-| --- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| A1  | Content syncs through a CRDT; Postgres stores snapshots, not the live document | The only way to read or write content is the room owner. No SQL UPDATE against a document's body, ever.          |
-| A2  | Metadata is relational: comments, tasks, runs, proposals, audit, credits       | These need constraints, joins and transactions, and they must be queryable without loading a document.           |
-| A3  | One capability layer, one `can(actor, action, resource)`, for both actors      | A person's action and an agent's proposal differ in _who answers_, not in what runs.                             |
+| #   | Axiom                                                                          | What follows from it                                                                                                                           |
+| --- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| A1  | Content syncs through a CRDT; Postgres stores snapshots, not the live document | The only way to read or write content is the room owner. No SQL UPDATE against a document's body, ever.                                        |
+| A2  | Metadata is relational: comments, tasks, runs, proposals, audit, credits       | These need constraints, joins and transactions, and they must be queryable without loading a document.                                         |
+| A3  | One capability layer, one `can(actor, action, resource)`, for both actors      | A person's action and an agent's proposal differ in _who answers_, not in what runs.                                                           |
 | A4  | The model proposes; the server commits                                         | Model output is data. No tool has an `execute` that writes. Every write is idempotent, and a write that destroys something parks for approval. |
-| A5  | The browser is never trusted with policy                                       | Tokens carry claims minted server-side; the room owner re-checks at apply time, not just at connect time.        |
-| A6  | One owner per fact                                                             | The checkpoint owns the transcript, the ledger owns money, the room owns content. A second copy is a defect.     |
+| A5  | The browser is never trusted with policy                                       | Tokens carry claims minted server-side; the room owner re-checks at apply time, not just at connect time.                                      |
+| A6  | One owner per fact                                                             | The checkpoint owns the transcript, the ledger owns money, the room owns content. A second copy is a defect.                                   |
 
 ## 1. Topology
 
@@ -391,17 +391,17 @@ a task assignment except the port.
 
 v1 is reference material, so this table is the whole migration:
 
-| v1                                                                                                       | v2                                                                                                         |
-| -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| v1                                                                                                       | v2                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `lib/capabilities` kernel (`define`, `invoke`, `registry`, `presentation`, `changes`)                    | **carried** into `packages/capabilities`; adds `effect` and the gate declaration, keeps `callers` and `authorize` returning the row |
-| `lib/collab/contracts` (`ActorRef`, `WorkspaceGateway`, realtime events)                                 | **carried** into `packages/contracts`; `WorkspaceGateway` becomes `RoomOwnerPort`                          |
-| `canvas-service/*`, `lib/canvas/*` (#53)                                                                 | **carried**, as the reference room owner; gains the internal `apply` endpoint                              |
-| [live-updates](live-updates.md) change keys + Supabase Realtime                                          | **carried** unchanged in shape                                                                             |
-| `lib/billing` rules and entitlements, `lib/identity`, `lib/organizations`, `lib/media`                   | **carried**; ports and pure rules survive, adapters re-point at the new app                                |
-| `lib/ai/runtime` (`ToolLoopAgent`), `lib/ai/thread/*` (except composer and read-aloud), `lib/ai/tools/*` | **deleted**; replaced by `apps/agent`                                                                      |
-| `agentPrompt`, `agentConversation`, `agentMessage` tables                                                | **deleted**; checkpoints own the transcript, new `run`/`proposal`/`usage` rows own identity and money      |
-| `lib/ai/providers`                                                                                       | **deleted** as a module; model configuration moves into `apps/agent`                                       |
-| one Next app with `lib/*` folders                                                                        | **replaced** by workspaces; the kernel outlives the app that hosted it                                     |
+| `lib/collab/contracts` (`ActorRef`, `WorkspaceGateway`, realtime events)                                 | **carried** into `packages/contracts`; `WorkspaceGateway` becomes `RoomOwnerPort`                                                   |
+| `canvas-service/*`, `lib/canvas/*` (#53)                                                                 | **carried**, as the reference room owner; gains the internal `apply` endpoint                                                       |
+| [live-updates](live-updates.md) change keys + Supabase Realtime                                          | **carried** unchanged in shape                                                                                                      |
+| `lib/billing` rules and entitlements, `lib/identity`, `lib/organizations`, `lib/media`                   | **carried**; ports and pure rules survive, adapters re-point at the new app                                                         |
+| `lib/ai/runtime` (`ToolLoopAgent`), `lib/ai/thread/*` (except composer and read-aloud), `lib/ai/tools/*` | **deleted**; replaced by `apps/agent`                                                                                               |
+| `agentPrompt`, `agentConversation`, `agentMessage` tables                                                | **deleted**; checkpoints own the transcript, new `run`/`proposal`/`usage` rows own identity and money                               |
+| `lib/ai/providers`                                                                                       | **deleted** as a module; model configuration moves into `apps/agent`                                                                |
+| one Next app with `lib/*` folders                                                                        | **replaced** by workspaces; the kernel outlives the app that hosted it                                                              |
 
 No shims, no dual writes, no "match the old behaviour". If a v1 module is not in
 the first column of this table, it is reference, not a port.
