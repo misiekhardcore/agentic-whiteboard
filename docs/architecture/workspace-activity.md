@@ -5,9 +5,10 @@ Date: 2026-11-21
 
 > **Superseded in v2.** The table described here is replaced by the activity row
 > in [platform-layers](platform-layers.md) and #85: content-free hashes instead of
-> jsonb details, `REVERTED` as a kind, a delete row, rows that outlive their
-> workspace, and a thirty-day retained update that makes a change revertible. Kept
-> as the v1 record.
+> jsonb details, the change's own kind plus a revert marker instead of a `REVERTED`
+> kind, a delete row, rows that outlive their workspace, and the last hundred
+> changes per surface, retained with no time limit, that make a change revertible.
+> Kept as the v1 record.
 
 ## Context
 

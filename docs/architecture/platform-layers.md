@@ -335,8 +335,9 @@ Next.js, `useChat`, Tiptap, tldraw. Three rules:
 - **A share link is a snapshot, not a session.** Minting one publishes a single
   document or canvas at an unguessable address: no account, no chat, no
   proposals, no run logs and no membership. The canvas is flattened to an image,
-  the document is read-only, and PDF export prints the same page, so a link never
-  becomes a second live room to authorize and never carries agent history.
+  the document is read-only, and it is revoked, not left readable, when the
+  workspace is archived or deleted, so a link never becomes a second live room to
+  authorize and never outlives the work it publishes.
 
 ### L8 — Infra
 
