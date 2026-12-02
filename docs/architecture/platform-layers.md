@@ -420,7 +420,7 @@ writes and idempotency are not, and they decide the shape of the agent's tools.
 | 5   | `apps/web`: chat panel, both editors, proposal UI, attribution                          | the loop a person actually uses                            |
 | 6   | Accounts, invites, roles, run tokens                                                    | tenancy over a working product, not before it              |
 | 7   | Comments (anchors), tasks, notifications, audit                                         | metadata without a second copy of content                  |
-| 8   | Dashboard conversion agent, board, billing and credits, share links and PDF export      | parity with v1                                             |
+| 8   | The agent conversation, board, billing and credits, share links and PDF export          | parity with v1                                             |
 
 Metering at slice 4 is a stub: the graph enforces a step budget, and the ledger is
 added at slice 8, because a hard stop needs the account model from slice 6.
