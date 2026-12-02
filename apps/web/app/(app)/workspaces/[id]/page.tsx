@@ -97,7 +97,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
               <section aria-label="Canvas">
                 <Card className="doc-shell overflow-hidden p-0">
                   {canvasService !== null && canvasServiceUp ? (
-                    <CanvasBoard workspaceId={id} />
+                    <CanvasBoard workspaceId={id} readOnly={view.readOnly} />
                   ) : (
                     <DocNotice
                       title="The canvas is unavailable"

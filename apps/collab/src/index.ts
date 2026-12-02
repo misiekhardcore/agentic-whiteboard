@@ -32,6 +32,8 @@ const canvasConfig = resolveCanvasServiceConfig();
 const canvasService = createCanvasSyncService({
   dataDir: canvasConfig.dataDir,
   secret: canvasConfig.secret,
+  instanceId: canvasConfig.instanceId,
+  leaseSeconds: canvasConfig.leaseSeconds,
 });
 const canvasPort = await canvasService.listen(canvasConfig.port);
 console.info(`[canvas] canvas service listening on :${canvasPort}`);

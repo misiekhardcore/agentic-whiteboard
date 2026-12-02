@@ -29,12 +29,18 @@ export type CanvasServiceConfig = {
   secret: string;
   /** Where the per-room SQLite files live. */
   dataDir: string;
+  /** The name other instances see when this one holds a room. */
+  instanceId: string;
+  /** How long a room lease stays live without a renewal. */
+  leaseSeconds: number;
 };
 
 export type CanvasServiceEnvironment = {
   CANVAS_PORT?: string;
   CANVAS_SERVICE_SECRET?: string;
   CANVAS_SYNC_DATA_DIR?: string;
+  CANVAS_INSTANCE_ID?: string;
+  CANVAS_LEASE_SECONDS?: string;
 };
 
 const DEFAULT_PORT = 3003;
@@ -94,6 +100,15 @@ export function resolveCanvasServiceConfig(
     port: positiveInteger(env.CANVAS_PORT, DEFAULT_CANVAS_PORT, "CANVAS_PORT"),
     secret,
     dataDir: env.CANVAS_SYNC_DATA_DIR ?? join(process.cwd(), ".canvas-sync"),
+    instanceId:
+      env.CANVAS_INSTANCE_ID !== undefined && env.CANVAS_INSTANCE_ID.length > 0
+        ? env.CANVAS_INSTANCE_ID
+        : `${hostname()}:${process.pid}`,
+    leaseSeconds: positiveInteger(
+      env.CANVAS_LEASE_SECONDS,
+      DEFAULT_LEASE_SECONDS,
+      "CANVAS_LEASE_SECONDS",
+    ),
   };
 }
 

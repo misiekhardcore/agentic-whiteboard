@@ -24,7 +24,7 @@ const assets: TLAssetStore = {
  * connection token is asked for on every (re)connect, so a stale token never
  * travels and archiving revokes the live session.
  */
-export function CanvasBoard({ workspaceId }: { workspaceId: string }) {
+export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; readOnly: boolean }) {
   const connect = useCallback(async () => {
     const response = await fetch(
       `/api/workspaces/${encodeURIComponent(workspaceId)}/canvas/token`,
@@ -40,5 +40,15 @@ export function CanvasBoard({ workspaceId }: { workspaceId: string }) {
 
   const store = useSync({ uri: connect, assets });
 
-  return <Tldraw store={store} />;
+  return (
+    // tldraw fills its parent, so the parent owns the height.
+    <div className="relative h-[70dvh] min-h-[24rem] w-full">
+      <Tldraw
+        store={store}
+        onMount={(editor) => {
+          editor.updateInstanceState({ isReadonly: readOnly });
+        }}
+      />
+    </div>
+  );
 }

@@ -20,3 +20,5 @@ next-env.d.ts
 .vercel
 /sync-data/
 .canvas-sync/
+
+.canvas-e2e/

@@ -9,6 +9,7 @@ loadEnvironment(fileURLToPath(new URL("../../", import.meta.url)));
 
 const webPort = process.env.E2E_WEB_PORT ?? "3100";
 const docPort = process.env.E2E_DOC_PORT ?? "3103";
+const canvasPort = process.env.E2E_CANVAS_PORT ?? "3104";
 const sinkPort = process.env.E2E_BROADCAST_SINK_PORT ?? "3300";
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${webPort}`;
 const sinkUrl = `http://127.0.0.1:${sinkPort}`;
@@ -16,6 +17,7 @@ const databaseUrl =
   process.env.DATABASE_URL ??
   "postgresql://postgres:postgres@localhost:54322/agentic_whiteboard_v2";
 const documentSecret = process.env.DOC_SERVICE_SECRET ?? "development-only-document-secret";
+const canvasSecret = process.env.CANVAS_SERVICE_SECRET ?? "development-only-canvas-secret";
 // Sandboxes without Playwright's system libraries can point at any Chromium.
 const chromiumExecutable = process.env.E2E_CHROMIUM_EXECUTABLE;
 const skipWebServer = Boolean(process.env.E2E_SKIP_WEB_SERVER);
@@ -26,6 +28,11 @@ const serviceEnv = {
   DOC_SERVICE_URL: `ws://127.0.0.1:${docPort}`,
   DOC_SERVICE_INTERNAL_URL: `http://127.0.0.1:${docPort}`,
   DOC_PORT: docPort,
+  CANVAS_PORT: canvasPort,
+  CANVAS_SERVICE_SECRET: canvasSecret,
+  CANVAS_SERVICE_URL: `ws://127.0.0.1:${canvasPort}`,
+  CANVAS_SERVICE_INTERNAL_URL: `http://127.0.0.1:${canvasPort}`,
+  CANVAS_SYNC_DATA_DIR: process.env.CANVAS_SYNC_DATA_DIR ?? ".canvas-e2e",
   // The e2e run signs up and signs in for real, so it needs the same auth
   // settings a deployment does; the value is a throwaway local secret.
   BETTER_AUTH_SECRET:
