@@ -55,5 +55,7 @@ mishears a workspace name should not be able to erase one.
 
 - A retention window or trash for deleted workspaces.
 - Bulk archive or delete.
-- Audit trail for who deleted a workspace.
-- Share links as a narrower capability than membership.
+- Audit trail for who deleted a workspace. **Closed in v2:** the delete writes its
+  own activity row and the rows outlive the workspace (#85, #87).
+- Share links as a narrower capability than membership. **In v2:** built as
+  #127 from the same capability kernel, not deferred.
