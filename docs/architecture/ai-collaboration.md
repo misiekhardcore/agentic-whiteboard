@@ -162,17 +162,18 @@ rewrite document history; an explicit "undo this prompt" feature is future work.
   workspace and actor on every mutation. The network path is internal only.
 - The agent inherits the requester's permissions. It cannot invite members,
   change billing or cross tenant boundaries. Archiving and permanent deletion
-  are proposed by the agent only through an approval-gated capability, and the
-  person's signed answer is what runs them; deletion is still only possible for
-  an archived workspace ([capabilities](capabilities.md),
-  [workspace-lifecycle](workspace-lifecycle.md)).
+  are agent capabilities gated by `approval: "always"` and `destructive`, and the
+  person's signed answer is what runs them; deletion is not conditioned on an
+  archived workspace, because the confirmation names the workspace instead
+  ([capabilities](capabilities.md), [workspace-lifecycle](workspace-lifecycle.md)).
 - Supabase Realtime private channels will use short-lived app-minted JWTs with
   `sub`, `role: "authenticated"` and `exp`. Better Auth ids are text, not UUIDs,
   so RLS must read `auth.jwt()->>'sub'`; `auth.uid()` would fail. Channel access
   is decided by RLS on `realtime.messages` through a `security definer`
   membership function.
-- Share-link tokens are deferred. When added they must be a distinct,
-  narrower capability, not a full member session.
+- Share links are human-only (#127). A token is a narrower capability than
+  membership — `share` on the workspace, not a member session — and the agent
+  explains the Share section instead of minting one.
 
 ## Failure modes
 
