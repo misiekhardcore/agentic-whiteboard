@@ -51,7 +51,6 @@ const SHAPE_DEFAULTS = {
     font: "draw",
     align: "middle",
     verticalAlign: "middle",
-    richText: { type: "doc", content: [{ type: "paragraph" }] },
   },
   arrow: {
     kind: "arc",
@@ -66,7 +65,6 @@ const SHAPE_DEFAULTS = {
     end: { x: 200, y: 0 },
     arrowheadStart: "none",
     arrowheadEnd: "arrow",
-    richText: { type: "doc", content: [{ type: "paragraph" }] },
     labelPosition: 0.5,
     font: "draw",
     scale: 1,
@@ -79,11 +77,9 @@ const SHAPE_DEFAULTS = {
     textAlign: "start",
     autoSize: true,
     scale: 1,
-    richText: { type: "doc", content: [{ type: "paragraph" }] },
   },
   note: {
     color: "black",
-    richText: { type: "doc", content: [{ type: "paragraph" }] },
     size: "m",
     font: "draw",
     align: "middle",
@@ -95,13 +91,12 @@ const SHAPE_DEFAULTS = {
     scale: 1,
     textLastEditedBy: null,
   },
-  line: { color: "black", dash: "draw", size: "m", spline: "line", points: {}, scale: 1 },
+  line: { color: "black", dash: "draw", size: "m", spline: "line", scale: 1 },
   draw: {
     color: "black",
     fill: "none",
     dash: "draw",
     size: "m",
-    segments: [],
     isComplete: true,
     isClosed: false,
     scale: 1,
@@ -172,66 +167,68 @@ function shapeRecord(
   };
 }
 
+/** The intent's own props over the type's defaults; a field it omits keeps its default. */
+function propsWith(
+  base: Record<string, JsonValue>,
+  named: Record<string, JsonValue | undefined>,
+): Record<string, JsonValue> {
+  const props = { ...base };
+  for (const [key, value] of Object.entries(named)) {
+    if (value !== undefined) props[key] = value;
+  }
+  return props;
+}
+
 function propsOf(shape: FocusedShape): Record<string, JsonValue> {
   switch (shape.type) {
-    case "geo": {
-      const base = SHAPE_DEFAULTS.geo;
-      return {
-        ...base,
-        w: shape.w ?? base.w,
-        h: shape.h ?? base.h,
-        geo: shape.geo ?? base.geo,
-        color: shape.color ?? base.color,
-        richText: richTextOf(shape.text),
-      };
-    }
-    case "text": {
-      const base = SHAPE_DEFAULTS.text;
-      return {
-        ...base,
-        w: shape.w ?? base.w,
-        color: shape.color ?? base.color,
-        richText: richTextOf(shape.text),
-      };
-    }
-    case "note": {
-      const base = SHAPE_DEFAULTS.note;
-      return {
-        ...base,
-        color: shape.color ?? base.color,
-        richText: richTextOf(shape.text),
-      };
-    }
-    case "arrow": {
-      const base = SHAPE_DEFAULTS.arrow;
+    case "geo":
+      return propsWith(
+        { ...SHAPE_DEFAULTS.geo, richText: richTextOf(shape.text) },
+        {
+          w: shape.w,
+          h: shape.h,
+          geo: shape.geo,
+          color: shape.color,
+        },
+      );
+    case "text":
+      return propsWith(
+        { ...SHAPE_DEFAULTS.text, richText: richTextOf(shape.text) },
+        {
+          w: shape.w,
+          color: shape.color,
+        },
+      );
+    case "note":
+      return propsWith(
+        { ...SHAPE_DEFAULTS.note, richText: richTextOf(shape.text) },
+        {
+          color: shape.color,
+        },
+      );
+    case "arrow":
       // A bound arrow is repositioned by its binding; a zero-length body would
       // still be an invalid record, so it keeps a drawable default until then.
-      return {
-        ...base,
-        color: shape.color ?? base.color,
-        start: shape.start ?? base.start,
-        end: shape.end ?? base.end,
-        richText: richTextOf(shape.text),
-      };
-    }
-    case "line": {
-      const base = SHAPE_DEFAULTS.line;
-      return {
-        ...base,
-        color: shape.color ?? base.color,
+      return propsWith(
+        { ...SHAPE_DEFAULTS.arrow, richText: richTextOf(shape.text) },
+        {
+          color: shape.color,
+          start: shape.start,
+          end: shape.end,
+        },
+      );
+    case "line":
+      return propsWith(SHAPE_DEFAULTS.line, {
+        color: shape.color,
         points: Object.fromEntries(
           (shape.points ?? []).map((point, index) => [String(index), point]),
         ),
-      };
-    }
-    case "draw": {
-      const base = SHAPE_DEFAULTS.draw;
-      return {
-        ...base,
-        color: shape.color ?? base.color,
+      });
+    case "draw":
+      return propsWith(SHAPE_DEFAULTS.draw, {
+        color: shape.color,
         segments: shape.segments ?? [],
-      };
-    }
+      });
   }
 }
 
@@ -390,7 +387,11 @@ function layoutRecords(
 
   switch (payload.kind) {
     case "move":
-      return withPositions(selected, moveShapes(selected, { dx: payload.dx, dy: payload.dy }), meta);
+      return withPositions(
+        selected,
+        moveShapes(selected, { dx: payload.dx, dy: payload.dy }),
+        meta,
+      );
     case "place":
       return withPositions(selected, placeShapes(selected, { x: payload.x, y: payload.y }), meta);
     case "align":
