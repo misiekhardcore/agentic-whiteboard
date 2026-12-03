@@ -500,17 +500,17 @@ export function planCanvasBatch(
       for (const binding of parsed.payload.bindings) {
         requireShape(binding.fromId, "arrow");
         requireShape(binding.toId, "target");
-        if (
-          bindingById.has(binding.id) ||
-          deletedBindings.has(binding.id) ||
-          boundTerminals.has(bindingTerminalKey(binding))
-        ) {
+        const terminal = bindingTerminalKey(binding);
+        // A binding the batch deleted frees its record id as well as its end,
+        // so the same batch may spend that id on the arrow's new target.
+        const released = deletedBindings.has(binding.id);
+        if (boundTerminals.has(terminal) || (bindingById.has(binding.id) && !released)) {
           throw new RoomOwnerError(
             "invalid-ops",
             `Arrow ${binding.fromId} is already bound at its ${bindingTerminalOf(binding) ?? "end"}`,
           );
         }
-        boundTerminals.add(bindingTerminalKey(binding));
+        boundTerminals.add(terminal);
         bindingById.set(binding.id, binding);
         steps.push({
           kind: "create-binding",
@@ -549,6 +549,9 @@ export function planCanvasBatch(
         if (deletedBindings.has(binding.id)) continue;
         if (binding.fromId !== shapeId && binding.toId !== shapeId) continue;
         deletedBindings.add(binding.id);
+        // The end this binding held is free again once the cascade removes it,
+        // so the same batch may bind that end to a shape it created.
+        boundTerminals.delete(bindingTerminalKey(binding));
         steps.push({ kind: "delete-binding", bindingId: binding.id });
       }
       deleted.add(shapeId);

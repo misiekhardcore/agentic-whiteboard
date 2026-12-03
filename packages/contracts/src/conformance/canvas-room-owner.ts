@@ -23,6 +23,12 @@ export type CanvasRoomOwnerFixture = {
   bindOps: readonly ContentOp[];
   /** The binding ids that batch must leave in the room. */
   appliedBindingIds: readonly string[];
+  /**
+   * A batch that deletes the shape an arrow end is bound to and spends that
+   * end on a shape the same batch creates, so the end is released by the
+   * cascade delete rather than staying taken until a second apply.
+   */
+  rebindOps: readonly ContentOp[];
   /** A batch that names the same shape twice. */
   repeatedShapeOps: readonly ContentOp[];
   invalidOps: readonly ContentOp[];
@@ -113,6 +119,33 @@ export function describeCanvasRoomOwnerContract(
           isPrecise: false,
           snap: "none",
         },
+      });
+    });
+
+    it("rebinds an arrow end in the batch that deletes the shape it was on", async () => {
+      const fixture = createFixture();
+
+      await fixture.owner.apply({
+        room: fixture.room,
+        actor: fixture.actor,
+        idempotencyKey: "op-bind",
+        ops: fixture.bindOps,
+      });
+
+      await fixture.owner.apply({
+        room: fixture.room,
+        actor: fixture.actor,
+        idempotencyKey: "op-rebind",
+        ops: fixture.rebindOps,
+      });
+
+      const after = await fixture.owner.snapshot(fixture.room);
+      expect(shapeIdsOf(after.content)).toEqual(["shape:arrow-1", "shape:card-2"]);
+      expect(bindingIdsOf(after.content)).toEqual(["binding:arrow-1-end"]);
+      expect(contentOf(after.content).bindings[0]).toMatchObject({
+        id: "binding:arrow-1-end",
+        fromId: "shape:arrow-1",
+        toId: "shape:card-2",
       });
     });
 

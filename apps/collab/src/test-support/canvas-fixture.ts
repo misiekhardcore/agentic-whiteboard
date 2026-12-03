@@ -7,6 +7,7 @@ export type CanvasFixture = {
   appliedShapeIds: string[];
   bindOps: ContentOp[];
   appliedBindingIds: string[];
+  rebindOps: ContentOp[];
   repeatedShapeOps: ContentOp[];
   invalidOps: ContentOp[];
 };
@@ -52,6 +53,19 @@ export function canvasFixture(): CanvasFixture {
       },
     ],
     appliedBindingIds: ["binding:arrow-1-end"],
+    rebindOps: [
+      {
+        kind: "create-shapes",
+        payload: { shapes: [createCanvasShape({ id: "card-2", type: "geo", x: 320 }, actor)] },
+      },
+      { kind: "delete-shapes", payload: { shapeIds: ["shape:card-1"] } },
+      {
+        kind: "create-bindings",
+        payload: {
+          bindings: [createCanvasArrowBinding({ fromId: "arrow-1", toId: "card-2" })],
+        },
+      },
+    ],
     repeatedShapeOps: [
       {
         kind: "update-shapes",

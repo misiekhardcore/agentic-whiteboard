@@ -65,6 +65,7 @@ function createFixture(): CanvasRoomOwnerFixture {
     appliedShapeIds: fixture.appliedShapeIds,
     bindOps: fixture.bindOps,
     appliedBindingIds: fixture.appliedBindingIds,
+    rebindOps: fixture.rebindOps,
     repeatedShapeOps: fixture.repeatedShapeOps,
     invalidOps: fixture.invalidOps,
   };

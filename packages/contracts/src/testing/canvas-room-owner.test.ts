@@ -31,6 +31,18 @@ const bindOps: ContentOp[] = [
   },
 ];
 
+const rebindOps: ContentOp[] = [
+  {
+    kind: "create-shapes",
+    payload: { shapes: [createCanvasShape({ id: "card-2", type: "geo", x: 320 }, actor)] },
+  },
+  { kind: "delete-shapes", payload: { shapeIds: ["shape:card-1"] } },
+  {
+    kind: "create-bindings",
+    payload: { bindings: [createCanvasArrowBinding({ fromId: "arrow-1", toId: "card-2" })] },
+  },
+];
+
 const repeatedShapeOps: ContentOp[] = [
   {
     kind: "update-shapes",
@@ -62,6 +74,7 @@ describeCanvasRoomOwnerContract("the in-memory canvas room owner", () => ({
   appliedShapeIds: [seeded.id, "shape:card-2"],
   bindOps,
   appliedBindingIds: ["binding:arrow-1-end"],
+  rebindOps,
   repeatedShapeOps,
   invalidOps,
 }));

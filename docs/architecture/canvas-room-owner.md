@@ -64,7 +64,9 @@ of `create-shapes`, `update-shapes` and `delete-shapes` operations:
   it changes.
 - `delete-shapes` carries the ids to remove. A binding cannot outlive the shape
   it attaches to, so deleting a shape plans a `delete-binding` step for every
-  binding that names it.
+  binding that names it, and releases the arrow end that binding held: a single
+  batch can delete a shape and bind that arrow end to a shape the same batch
+  created, rather than needing a second apply.
 
 The door does not re-read membership: the app's `authorize` step already
 answered it, and the service credential is the room's proof that this is the app
