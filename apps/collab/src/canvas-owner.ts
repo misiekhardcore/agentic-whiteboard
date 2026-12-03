@@ -84,11 +84,6 @@ function toBindingRecord(binding: CanvasBinding): TLBinding {
   } as unknown as TLBinding;
 }
 
-function fromBindingRecord(record: unknown): CanvasBinding | null {
-  if (!isCanvasBinding(record)) return null;
-  return record;
-}
-
 function fromRecord(record: unknown): CanvasShape | null {
   if (!isRecord(record) || record.typeName !== "shape") return null;
   if (
@@ -191,8 +186,7 @@ export class TldrawCanvasRoom {
   bindings(): CanvasBinding[] {
     const bindings: CanvasBinding[] = [];
     for (const entry of this.room.getCurrentSnapshot().documents) {
-      const binding = fromBindingRecord(entry.state);
-      if (binding !== null) bindings.push(binding);
+      if (isCanvasBinding(entry.state)) bindings.push(entry.state);
     }
     return sortCanvasBindings(bindings);
   }

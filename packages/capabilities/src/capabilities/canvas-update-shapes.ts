@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
+import { success } from "../result";
 
 import { updateShapeSchema, writeCanvas } from "./canvas-write";
 import type { CanvasWriteOutcome } from "./canvas-write";
@@ -19,7 +20,7 @@ export const canvasUpdateShapes = defineCapability<
     idempotencyKey: string;
     shapes: z.infer<typeof updateShapeSchema>[];
   },
-  CanvasWriteOutcome,
+  CanvasWriteOutcome & { shapeIds: string[] },
   WorkspaceRecord
 >({
   name: "canvas.update-shapes",
@@ -39,13 +40,20 @@ export const canvasUpdateShapes = defineCapability<
     shapeIds: z.array(z.string()),
   }),
   authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
-  run: (context, input, workspace) => {
+  run: async (context, input, workspace) => {
     const shapes = input.shapes.map((shape) => ({ ...shape, id: canvasShapeId(shape.id) }));
 
-    return writeCanvas(context, workspace, {
+    const result = await writeCanvas(context, workspace, {
       idempotencyKey: input.idempotencyKey,
       ops: [{ kind: "update-shapes", payload: { shapes } }],
-      recordIds: shapes.map((shape) => shape.id),
+    });
+
+    if (!result.ok) return result;
+
+    return success({
+      revision: result.revision,
+      applied: result.applied,
+      shapeIds: shapes.map((shape) => shape.id),
     });
   },
 });

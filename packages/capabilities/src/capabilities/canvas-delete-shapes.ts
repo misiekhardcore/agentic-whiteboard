@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
+import { success } from "../result";
 
 import { writeCanvas } from "./canvas-write";
 import type { CanvasWriteOutcome } from "./canvas-write";
@@ -15,7 +16,7 @@ import { authorizeWorkspaceWrite } from "./workspace-write";
  */
 export const canvasDeleteShapes = defineCapability<
   { workspaceId: string; idempotencyKey: string; ids: string[] },
-  CanvasWriteOutcome,
+  CanvasWriteOutcome & { shapeIds: string[] },
   WorkspaceRecord
 >({
   name: "canvas.delete-shapes",
@@ -35,13 +36,16 @@ export const canvasDeleteShapes = defineCapability<
     shapeIds: z.array(z.string()),
   }),
   authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
-  run: (context, input, workspace) => {
+  run: async (context, input, workspace) => {
     const shapeIds = input.ids.map(canvasShapeId);
 
-    return writeCanvas(context, workspace, {
+    const result = await writeCanvas(context, workspace, {
       idempotencyKey: input.idempotencyKey,
       ops: [{ kind: "delete-shapes", payload: { shapeIds } }],
-      recordIds: shapeIds,
     });
+
+    if (!result.ok) return result;
+
+    return success({ revision: result.revision, applied: result.applied, shapeIds });
   },
 });

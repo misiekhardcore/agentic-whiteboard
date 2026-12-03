@@ -45,7 +45,7 @@ export const updateShapeSchema = z.object({
   meta: shapeJsonSchema.optional(),
 });
 
-export type CanvasWriteOutcome = { revision: string; applied: number; shapeIds: string[] };
+export type CanvasWriteOutcome = { revision: string; applied: number };
 
 /**
  * The canvas room is named for its workspace, which is the room the browser's
@@ -57,13 +57,14 @@ export function canvasRoomFor(workspace: WorkspaceRecord) {
 
 /**
  * The one canvas write path: the lifecycle refusal, the room reference, the
- * apply call and the refusal mapping live here, so a new shape operation cannot
- * forget one of them.
+ * apply call and the refusal mapping live here, so a new canvas operation cannot
+ * forget one of them. It reports the revision and how many records landed; the
+ * caller knows the ids it named.
  */
 export async function writeCanvas(
   context: CapabilityContext,
   workspace: WorkspaceRecord,
-  input: { idempotencyKey: string; ops: ContentOp[]; recordIds: string[] },
+  input: { idempotencyKey: string; ops: ContentOp[] },
 ): Promise<Result<CanvasWriteOutcome>> {
   if (workspaceReadOnly(workspace)) {
     return refusal("read-only", "This workspace is archived and the canvas refuses writes.");
@@ -77,11 +78,7 @@ export async function writeCanvas(
       ops: input.ops,
     });
 
-    return success({
-      revision: result.revision,
-      applied: result.applied,
-      shapeIds: input.recordIds,
-    });
+    return success({ revision: result.revision, applied: result.applied });
   } catch (error) {
     return canvasRefusal(error);
   }

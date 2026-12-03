@@ -6,6 +6,7 @@ import { defineCapability } from "../define";
 import { success } from "../result";
 
 import { createBindingSchema, writeCanvas } from "./canvas-write";
+import type { CanvasWriteOutcome } from "./canvas-write";
 import { idempotencyKeySchema } from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
@@ -21,7 +22,7 @@ export const canvasCreateBindings = defineCapability<
     idempotencyKey: string;
     bindings: z.infer<typeof createBindingSchema>[];
   },
-  { revision: string; applied: number; bindingIds: string[] },
+  CanvasWriteOutcome & { bindingIds: string[] },
   WorkspaceRecord
 >({
   name: "canvas.create-bindings",
@@ -47,7 +48,6 @@ export const canvasCreateBindings = defineCapability<
     const result = await writeCanvas(context, workspace, {
       idempotencyKey: input.idempotencyKey,
       ops: [{ kind: "create-bindings", payload: { bindings } }],
-      recordIds: bindings.map((binding) => binding.id),
     });
 
     if (!result.ok) return result;
@@ -55,7 +55,7 @@ export const canvasCreateBindings = defineCapability<
     return success({
       revision: result.revision,
       applied: result.applied,
-      bindingIds: result.shapeIds,
+      bindingIds: bindings.map((binding) => binding.id),
     });
   },
 });
