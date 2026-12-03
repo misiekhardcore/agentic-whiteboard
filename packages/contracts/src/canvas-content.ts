@@ -1,4 +1,4 @@
-import { CANVAS_SHAPE_DEFAULT_PROPS } from "./canvas-shape-defaults";
+import { CANVAS_BINDING_DEFAULT_PROPS, CANVAS_SHAPE_DEFAULT_PROPS } from "./canvas-shape-defaults";
 import type { JsonValue } from "./json";
 import { RoomOwnerError } from "./room-owner";
 import type { ContentOp } from "./room-owner";
@@ -16,6 +16,9 @@ export const CANVAS_WRITTEN_BY_FIELD = "canvasWrittenBy";
 /** A tldraw shape id is its name with this prefix. */
 export const CANVAS_SHAPE_ID_PREFIX = "shape:";
 
+/** A tldraw binding id is its name with this prefix. */
+export const CANVAS_BINDING_ID_PREFIX = "binding:";
+
 /** tldraw's default page, which is the only page a canvas room holds. */
 export const CANVAS_PAGE_ID = "page:page";
 
@@ -25,6 +28,17 @@ export const CANVAS_SHAPE_INDEX = "a1";
 /** The shape types a server batch may create, because tldraw's defaults are complete. */
 export const CANVAS_SHAPE_TYPES = ["geo", "arrow", "text", "note", "frame"] as const;
 export type CanvasShapeType = (typeof CANVAS_SHAPE_TYPES)[number];
+
+/** The shape type an arrow binding's `fromId` names. */
+export const CANVAS_ARROW_SHAPE_TYPE = "arrow";
+
+/** The binding types a server batch may create, because tldraw's defaults are complete. */
+export const CANVAS_BINDING_TYPES = [CANVAS_ARROW_SHAPE_TYPE] as const;
+export type CanvasBindingType = (typeof CANVAS_BINDING_TYPES)[number];
+
+/** An arrow has two ends, and each end attaches to at most one shape. */
+export const CANVAS_BINDING_TERMINALS = ["start", "end"] as const;
+export type CanvasBindingTerminal = (typeof CANVAS_BINDING_TERMINALS)[number];
 
 /** An identity a URL, a shape id or an operation may carry. */
 export const CANVAS_ID_PATTERN = /^[A-Za-z0-9_-]{1,120}$/;
@@ -53,8 +67,30 @@ export type CanvasShape = {
   props: Record<string, JsonValue>;
 };
 
-/** The room's content: every shape on its one page. */
-export type CanvasContent = { shapes: CanvasShape[] };
+/**
+ * A tldraw binding record, as it travels over JSON: one end of one arrow
+ * attached to one shape. The binding is the fact that keeps the arrow on the
+ * shape when the shape moves, so it is a record of its own, not a shape prop.
+ */
+export type CanvasBinding = {
+  /** `binding:<id>`, tldraw's binding identity. */
+  id: string;
+  typeName: "binding";
+  /** A tldraw binding type; the server creates `arrow` bindings. */
+  type: CanvasBindingType;
+  /** The arrow shape. */
+  fromId: string;
+  /** The shape the arrow terminal attaches to. */
+  toId: string;
+  meta: Record<string, JsonValue>;
+  props: Record<string, JsonValue>;
+};
+
+/**
+ * The room's content: every shape on its one page, and the bindings that attach
+ * shapes to each other. A board with no bindings may leave the list out.
+ */
+export type CanvasContent = { shapes: CanvasShape[]; bindings?: CanvasBinding[] };
 
 /**
  * The board's order: tldraw's fractional index is the z-order a board draws in,
@@ -69,6 +105,16 @@ export function sortCanvasShapes(shapes: readonly CanvasShape[]): CanvasShape[] 
   );
 }
 
+/** The bindings the content holds, whether or not its owner wrote the list out. */
+export function canvasBindings(content: CanvasContent): CanvasBinding[] {
+  return content.bindings ?? [];
+}
+
+/** Bindings have no z-order, so their id is the order a snapshot lists them in. */
+export function sortCanvasBindings(bindings: readonly CanvasBinding[]): CanvasBinding[] {
+  return [...bindings].sort((left, right) => left.id.localeCompare(right.id));
+}
+
 /** The fields a caller decides when it creates a shape; the owner fills the rest. */
 export type CanvasShapeWrite = {
   id: string;
@@ -76,6 +122,19 @@ export type CanvasShapeWrite = {
   x?: number;
   y?: number;
   props?: Record<string, JsonValue>;
+  meta?: Record<string, JsonValue>;
+};
+
+/** What a caller decides when it binds an arrow: which end, to which shape. */
+export type CanvasArrowBindingWrite = {
+  /** The arrow's name, with or without tldraw's `shape:` prefix. */
+  fromId: string;
+  /** The target shape's name, with or without tldraw's `shape:` prefix. */
+  toId: string;
+  /** The arrow end that attaches; tldraw's own default is the arrow's end. */
+  terminal?: CanvasBindingTerminal;
+  /** The point on the target, as 0–1 fractions of its box; tldraw's default is its centre. */
+  normalizedAnchor?: { x: number; y: number };
   meta?: Record<string, JsonValue>;
 };
 
@@ -101,18 +160,25 @@ export type UpdateShapesOp = {
   payload: { shapes: CanvasShapeUpdate[] };
 };
 
+export type CreateBindingsOp = {
+  kind: "create-bindings";
+  payload: { bindings: CanvasBinding[] };
+};
+
 export type DeleteShapesOp = {
   kind: "delete-shapes";
   payload: { shapeIds: string[] };
 };
 
-export type CanvasContentOp = CreateShapesOp | UpdateShapesOp | DeleteShapesOp;
+export type CanvasContentOp = CreateShapesOp | CreateBindingsOp | UpdateShapesOp | DeleteShapesOp;
 
 /** One record write a batch commits, in the order the batch names it. */
 export type CanvasPlanStep =
   | { kind: "create-shape"; shape: CanvasShape }
+  | { kind: "create-binding"; binding: CanvasBinding }
   | { kind: "update-shape"; update: CanvasShapeUpdate }
-  | { kind: "delete-shape"; shapeId: string };
+  | { kind: "delete-shape"; shapeId: string }
+  | { kind: "delete-binding"; bindingId: string };
 
 /**
  * tldraw's own defaults for the shapes a server creates, generated from its
@@ -122,6 +188,11 @@ export type CanvasPlanStep =
  */
 const DEFAULT_PROPS = CANVAS_SHAPE_DEFAULT_PROPS as Record<
   CanvasShapeType,
+  Record<string, JsonValue>
+>;
+
+const DEFAULT_BINDING_PROPS = CANVAS_BINDING_DEFAULT_PROPS as Record<
+  CanvasBindingType,
   Record<string, JsonValue>
 >;
 
@@ -162,6 +233,26 @@ function isShapeId(value: unknown): value is string {
   );
 }
 
+function isBindingId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.startsWith(CANVAS_BINDING_ID_PREFIX) &&
+    CANVAS_ID_PATTERN.test(value.slice(CANVAS_BINDING_ID_PREFIX.length))
+  );
+}
+
+/** The binding's tldraw id: the arrow's name and the end it attaches. */
+export function canvasBindingId(fromId: string, terminal: CanvasBindingTerminal): string {
+  return `${CANVAS_BINDING_ID_PREFIX}${canvasShapeName(fromId)}-${terminal}`;
+}
+
+/** The name of a binding, without tldraw's prefix. */
+export function canvasBindingName(bindingId: string): string {
+  return bindingId.startsWith(CANVAS_BINDING_ID_PREFIX)
+    ? bindingId.slice(CANVAS_BINDING_ID_PREFIX.length)
+    : bindingId;
+}
+
 export function isCanvasShape(value: unknown): value is CanvasShape {
   if (!isRecord(value)) return false;
 
@@ -184,9 +275,29 @@ export function isCanvasShape(value: unknown): value is CanvasShape {
   );
 }
 
+export function isCanvasBinding(value: unknown): value is CanvasBinding {
+  if (!isRecord(value)) return false;
+
+  return (
+    isBindingId(value.id) &&
+    value.typeName === "binding" &&
+    CANVAS_BINDING_TYPES.includes(value.type as CanvasBindingType) &&
+    isShapeId(value.fromId) &&
+    isShapeId(value.toId) &&
+    value.fromId !== value.toId &&
+    isRecord(value.meta) &&
+    isRecord(value.props) &&
+    CANVAS_BINDING_TERMINALS.includes(value.props.terminal as CanvasBindingTerminal)
+  );
+}
+
 export function isCanvasContent(value: unknown): value is CanvasContent {
   return (
-    isRecord(value) && Array.isArray(value.shapes) && value.shapes.every((s) => isCanvasShape(s))
+    isRecord(value) &&
+    Array.isArray(value.shapes) &&
+    value.shapes.every((s) => isCanvasShape(s)) &&
+    (value.bindings === undefined ||
+      (Array.isArray(value.bindings) && value.bindings.every((b) => isCanvasBinding(b))))
   );
 }
 
@@ -209,6 +320,29 @@ export function createCanvasShape(write: CanvasShapeWrite, writtenBy: string): C
     opacity: 1,
     meta: withWriter(write.meta, writtenBy),
     props: { ...DEFAULT_PROPS[write.type], ...write.props },
+  };
+}
+
+/**
+ * The full tldraw record a bind writes: tldraw's binding defaults, the arrow end
+ * the caller chose and the point on the target. The binding is what makes the
+ * arrow follow the shape; without it the arrow is just two floating points.
+ */
+export function createCanvasArrowBinding(write: CanvasArrowBindingWrite): CanvasBinding {
+  const terminal = write.terminal ?? "end";
+
+  return {
+    id: canvasBindingId(write.fromId, terminal),
+    typeName: "binding",
+    type: CANVAS_ARROW_SHAPE_TYPE,
+    fromId: canvasShapeId(write.fromId),
+    toId: canvasShapeId(write.toId),
+    meta: write.meta ?? {},
+    props: {
+      ...DEFAULT_BINDING_PROPS[CANVAS_ARROW_SHAPE_TYPE],
+      terminal,
+      ...(write.normalizedAnchor === undefined ? {} : { normalizedAnchor: write.normalizedAnchor }),
+    },
   };
 }
 
@@ -265,6 +399,14 @@ export function readCanvasContentOp(value: ContentOp): CanvasContentOp | null {
     return { kind: "create-shapes", payload: { shapes } };
   }
 
+  if (value.kind === "create-bindings") {
+    const { bindings } = value.payload;
+    if (!Array.isArray(bindings) || !bindings.every((binding) => isCanvasBinding(binding))) {
+      return null;
+    }
+    return { kind: "create-bindings", payload: { bindings } };
+  }
+
   if (value.kind === "update-shapes") {
     const { shapes } = value.payload;
     if (!Array.isArray(shapes)) return null;
@@ -286,11 +428,26 @@ export function readCanvasContentOp(value: ContentOp): CanvasContentOp | null {
   return null;
 }
 
+/** The arrow end a binding names, or null when the record does not name one. */
+function bindingTerminalOf(binding: CanvasBinding): CanvasBindingTerminal | null {
+  const terminal = binding.props.terminal;
+  return CANVAS_BINDING_TERMINALS.includes(terminal as CanvasBindingTerminal)
+    ? (terminal as CanvasBindingTerminal)
+    : null;
+}
+
+/** An arrow's end, as the key that says whether it is already attached. */
+function bindingTerminalKey(binding: CanvasBinding): string {
+  return `${binding.fromId}|${bindingTerminalOf(binding) ?? "none"}`;
+}
+
 /**
  * Checks the whole batch against the shapes the room holds before any record is
  * written, so a second invalid operation leaves the first unapplied. A shape is
  * created, updated or deleted at most once per batch, and only a shape that
- * already exists can be updated or deleted.
+ * already exists can be updated or deleted. A binding names an arrow that is on
+ * the board (or created earlier in the batch) and a shape to attach it to, and
+ * an arrow end is attached once.
  */
 export function planCanvasBatch(
   content: CanvasContent,
@@ -299,9 +456,28 @@ export function planCanvasBatch(
 ): CanvasPlanStep[] {
   const steps: CanvasPlanStep[] = [];
   const existing = new Set(content.shapes.map((shape) => shape.id));
+  const shapeTypes = new Map(content.shapes.map((shape) => [shape.id, shape.type]));
   const created = new Set<string>();
   const updated = new Set<string>();
   const deleted = new Set<string>();
+
+  const bindingById = new Map(canvasBindings(content).map((binding) => [binding.id, binding]));
+  const deletedBindings = new Set<string>();
+  const boundTerminals = new Set(
+    canvasBindings(content).map((binding) => bindingTerminalKey(binding)),
+  );
+
+  function requireShape(shapeId: string, role: "arrow" | "target"): void {
+    if (deleted.has(shapeId)) {
+      throw new RoomOwnerError("invalid-ops", `Shape ${shapeId} is deleted in this batch`);
+    }
+    if (!existing.has(shapeId) && !created.has(shapeId)) {
+      throw new RoomOwnerError("invalid-ops", `Shape ${shapeId} does not exist`);
+    }
+    if (role === "arrow" && shapeTypes.get(shapeId) !== CANVAS_ARROW_SHAPE_TYPE) {
+      throw new RoomOwnerError("invalid-ops", `Shape ${shapeId} is not an arrow`);
+    }
+  }
 
   for (const op of ops) {
     const parsed = readCanvasContentOp(op);
@@ -318,9 +494,34 @@ export function planCanvasBatch(
           throw new RoomOwnerError("invalid-ops", `Shape ${shape.id} already exists`);
         }
         created.add(shape.id);
+        shapeTypes.set(shape.id, shape.type);
         steps.push({
           kind: "create-shape",
           shape: { ...shape, meta: withWriter(shape.meta, writtenBy) },
+        });
+      }
+      continue;
+    }
+
+    if (parsed.kind === "create-bindings") {
+      for (const binding of parsed.payload.bindings) {
+        requireShape(binding.fromId, "arrow");
+        requireShape(binding.toId, "target");
+        if (
+          bindingById.has(binding.id) ||
+          deletedBindings.has(binding.id) ||
+          boundTerminals.has(bindingTerminalKey(binding))
+        ) {
+          throw new RoomOwnerError(
+            "invalid-ops",
+            `Arrow ${binding.fromId} is already bound at its ${bindingTerminalOf(binding) ?? "end"}`,
+          );
+        }
+        boundTerminals.add(bindingTerminalKey(binding));
+        bindingById.set(binding.id, binding);
+        steps.push({
+          kind: "create-binding",
+          binding: { ...binding, meta: withWriter(binding.meta, writtenBy) },
         });
       }
       continue;
@@ -350,6 +551,13 @@ export function planCanvasBatch(
       if (deleted.has(shapeId) || updated.has(shapeId)) {
         throw new RoomOwnerError("invalid-ops", `Shape ${shapeId} is written twice`);
       }
+      // A binding cannot outlive the shape it attaches to, so it goes first.
+      for (const binding of bindingById.values()) {
+        if (deletedBindings.has(binding.id)) continue;
+        if (binding.fromId !== shapeId && binding.toId !== shapeId) continue;
+        deletedBindings.add(binding.id);
+        steps.push({ kind: "delete-binding", bindingId: binding.id });
+      }
       deleted.add(shapeId);
       steps.push({ kind: "delete-shape", shapeId });
     }
@@ -365,10 +573,25 @@ export function applyCanvasPlan(
   writtenBy: string,
 ): CanvasContent {
   const shapes = content.shapes.map((shape) => ({ ...shape }));
+  const bindings = canvasBindings(content).map((binding) => ({ ...binding }));
 
   for (const step of steps) {
     if (step.kind === "create-shape") {
       shapes.push({ ...step.shape });
+      continue;
+    }
+
+    if (step.kind === "create-binding") {
+      bindings.push({ ...step.binding });
+      continue;
+    }
+
+    if (step.kind === "delete-binding") {
+      const index = bindings.findIndex((binding) => binding.id === step.bindingId);
+      if (index === -1) {
+        throw new RoomOwnerError("invalid-ops", `Binding ${step.bindingId} does not exist`);
+      }
+      bindings.splice(index, 1);
       continue;
     }
 
@@ -389,5 +612,5 @@ export function applyCanvasPlan(
     shapes[index] = applyCanvasUpdate(current, step.update, writtenBy);
   }
 
-  return { shapes };
+  return { shapes, bindings };
 }

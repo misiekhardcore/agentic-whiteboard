@@ -26,6 +26,7 @@ describe("the capability registry's tool projection", () => {
       "doc.read",
       "canvas.read",
       "canvas.create-shapes",
+      "canvas.create-bindings",
       "canvas.update-shapes",
       "canvas.delete-shapes",
     ]);

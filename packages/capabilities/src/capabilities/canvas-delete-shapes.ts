@@ -41,7 +41,7 @@ export const canvasDeleteShapes = defineCapability<
     return writeCanvas(context, workspace, {
       idempotencyKey: input.idempotencyKey,
       ops: [{ kind: "delete-shapes", payload: { shapeIds } }],
-      shapeIds,
+      recordIds: shapeIds,
     });
   },
 });

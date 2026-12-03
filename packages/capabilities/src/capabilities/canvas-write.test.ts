@@ -7,6 +7,7 @@ import type { CapabilityContext, WorkspaceRecord } from "../context";
 import { invoke } from "../invoke";
 import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "../testing";
 
+import { canvasCreateBindings } from "./canvas-create-bindings";
 import { canvasCreateShapes } from "./canvas-create-shapes";
 import { canvasDeleteShapes } from "./canvas-delete-shapes";
 import { canvasRead } from "./canvas-read";
@@ -126,6 +127,112 @@ describe("the canvas capabilities", () => {
 
     expect(frame?.type).toBe("frame");
     expect(frame?.props).toMatchObject({ w: 320, h: 180 });
+  });
+
+  it("binds an arrow's end to a shape and reads the binding back", async () => {
+    const contextWithRooms = context();
+
+    await invoke(canvasCreateShapes, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-create-arrow",
+      shapes: [
+        { id: "arrow-1", type: "arrow", x: 0, y: 0 },
+        { id: "card-2", type: "geo", x: 320 },
+      ],
+    });
+
+    const bound = await invoke(canvasCreateBindings, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-bind",
+      bindings: [{ fromId: "arrow-1", toId: "card-2" }],
+    });
+
+    expect(bound).toMatchObject({
+      ok: true,
+      applied: 1,
+      bindingIds: ["binding:arrow-1-end"],
+    });
+
+    const read = await invoke(canvasRead, contextWithRooms, { workspaceId: workspace.id });
+    const bindings = (read as { bindings: { id: string; props: Record<string, unknown> }[] })
+      .bindings;
+
+    expect(bindings).toHaveLength(1);
+    expect(bindings[0]).toMatchObject({
+      id: "binding:arrow-1-end",
+      typeName: "binding",
+      type: "arrow",
+      fromId: "shape:arrow-1",
+      toId: "shape:card-2",
+      props: { terminal: "end", normalizedAnchor: { x: 0.5, y: 0.5 } },
+    });
+  });
+
+  it("binds an arrow to a shape the same batch creates", async () => {
+    const contextWithRooms = context();
+
+    const bound = await invoke(canvasCreateBindings, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-bind-unknown",
+      bindings: [{ fromId: "arrow-9", toId: "card-1", terminal: "start" }],
+    });
+
+    expect(bound).toMatchObject({ ok: false, code: "invalid-input" });
+  });
+
+  it("refuses a second binding on the same arrow end", async () => {
+    const contextWithRooms = context();
+
+    await invoke(canvasCreateShapes, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-create-arrow",
+      shapes: [
+        { id: "arrow-1", type: "arrow" },
+        { id: "card-2", type: "geo", x: 320 },
+      ],
+    });
+
+    const first = await invoke(canvasCreateBindings, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-bind",
+      bindings: [{ fromId: "arrow-1", toId: "card-2" }],
+    });
+    expect(first).toMatchObject({ ok: true, applied: 1 });
+
+    const second = await invoke(canvasCreateBindings, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-rebind",
+      bindings: [{ fromId: "arrow-1", toId: "card-1" }],
+    });
+    expect(second).toMatchObject({ ok: false, code: "invalid-input" });
+  });
+
+  it("removes the binding when the shape it attaches to is deleted", async () => {
+    const contextWithRooms = context();
+
+    await invoke(canvasCreateShapes, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-create-arrow",
+      shapes: [
+        { id: "arrow-1", type: "arrow" },
+        { id: "card-2", type: "geo", x: 320 },
+      ],
+    });
+    await invoke(canvasCreateBindings, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-bind",
+      bindings: [{ fromId: "arrow-1", toId: "card-2" }],
+    });
+
+    const deleted = await invoke(canvasDeleteShapes, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-delete-target",
+      ids: ["card-2"],
+    });
+    expect(deleted).toMatchObject({ ok: true, applied: 2 });
+
+    const read = await invoke(canvasRead, contextWithRooms, { workspaceId: workspace.id });
+    expect((read as { bindings: unknown[] }).bindings).toEqual([]);
   });
 
   it("updates a shape by id", async () => {

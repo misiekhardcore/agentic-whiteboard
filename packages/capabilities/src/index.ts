@@ -52,6 +52,7 @@ export type {
 export { billingCheckout } from "./capabilities/billing-checkout";
 export { billingPortal } from "./capabilities/billing-portal";
 export { billingRead } from "./capabilities/billing-read";
+export { canvasCreateBindings } from "./capabilities/canvas-create-bindings";
 export { canvasCreateShapes } from "./capabilities/canvas-create-shapes";
 export { canvasDeleteShapes } from "./capabilities/canvas-delete-shapes";
 export { canvasRead } from "./capabilities/canvas-read";

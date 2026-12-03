@@ -1,5 +1,11 @@
-import { isCanvasContent, sortCanvasShapes } from "@v2/contracts";
-import type { CanvasShape, Snapshot } from "@v2/contracts";
+import {
+  CANVAS_BINDING_TYPES,
+  canvasBindings,
+  isCanvasContent,
+  sortCanvasBindings,
+  sortCanvasShapes,
+} from "@v2/contracts";
+import type { CanvasBinding, CanvasShape, Snapshot } from "@v2/contracts";
 import { z } from "zod";
 
 import { can } from "../can";
@@ -25,22 +31,39 @@ export const canvasShapeSchema = z.object({
   props: z.record(z.string(), z.json()),
 });
 
+/** A tldraw binding record as it travels back to a caller. */
+export const canvasBindingSchema = z.object({
+  id: z.string(),
+  typeName: z.literal("binding"),
+  type: z.enum(CANVAS_BINDING_TYPES),
+  fromId: z.string(),
+  toId: z.string(),
+  meta: z.record(z.string(), z.json()),
+  props: z.record(z.string(), z.json()),
+});
+
 /**
- * The canvas read: the shapes the room holds, in the board's z-order. Content
- * comes from the room owner behind the port, never from a second copy.
+ * The canvas read: the shapes the room holds, in the board's z-order, and the
+ * bindings that attach them. Content comes from the room owner behind the port,
+ * never from a second copy.
  */
 export const canvasRead = defineCapability<
   { workspaceId: string },
-  { revision: string; shapes: CanvasShape[] },
+  { revision: string; shapes: CanvasShape[]; bindings: CanvasBinding[] },
   WorkspaceRecord
 >({
   name: "canvas.read",
-  description: "Read a workspace canvas as its tldraw shapes, in board order.",
+  description:
+    "Read a workspace canvas as its tldraw shapes, in board order, with the arrow bindings that attach them.",
   effect: "read",
   callers: ["human", "agent"],
   tool: { kind: "tool", runSupplies: ["workspaceId"] },
   input: z.object({ workspaceId: z.string().min(1) }),
-  output: z.object({ revision: z.string(), shapes: z.array(canvasShapeSchema) }),
+  output: z.object({
+    revision: z.string(),
+    shapes: z.array(canvasShapeSchema),
+    bindings: z.array(canvasBindingSchema),
+  }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
@@ -61,6 +84,7 @@ export const canvasRead = defineCapability<
     return success({
       revision: snapshot.revision,
       shapes: sortCanvasShapes(snapshot.content.shapes),
+      bindings: sortCanvasBindings(canvasBindings(snapshot.content)),
     });
   },
 });

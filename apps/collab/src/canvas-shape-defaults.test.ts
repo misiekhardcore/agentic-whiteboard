@@ -1,8 +1,13 @@
-import { CANVAS_SHAPE_DEFAULT_PROPS, CANVAS_SHAPE_TYPES } from "@v2/contracts";
-import { defaultShapeUtils } from "tldraw";
+import {
+  CANVAS_BINDING_DEFAULT_PROPS,
+  CANVAS_BINDING_TYPES,
+  CANVAS_SHAPE_DEFAULT_PROPS,
+  CANVAS_SHAPE_TYPES,
+} from "@v2/contracts";
+import { defaultBindingUtils, defaultShapeUtils } from "tldraw";
 import { describe, expect, it } from "vitest";
 
-type ShapeUtilConstructor = new (editor: null) => {
+type UtilConstructor = new (editor: null) => {
   getDefaultProps(): Record<string, unknown>;
 };
 
@@ -12,8 +17,20 @@ describe("the generated canvas shape defaults", () => {
       const ShapeUtil = defaultShapeUtils.find((util) => util.type === type);
       expect(ShapeUtil, `tldraw has no default shape util for ${type}`).toBeDefined();
 
-      const util = new (ShapeUtil as unknown as ShapeUtilConstructor)(null);
+      const util = new (ShapeUtil as unknown as UtilConstructor)(null);
       expect(CANVAS_SHAPE_DEFAULT_PROPS[type]).toEqual(util.getDefaultProps());
+    }
+  });
+
+  it("match tldraw's own binding utils", () => {
+    expect(defaultBindingUtils.map((util) => util.type).sort()).toEqual([...CANVAS_BINDING_TYPES]);
+
+    for (const type of CANVAS_BINDING_TYPES) {
+      const BindingUtil = defaultBindingUtils.find((util) => util.type === type);
+      expect(BindingUtil, `tldraw has no default binding util for ${type}`).toBeDefined();
+
+      const util = new (BindingUtil as unknown as UtilConstructor)(null);
+      expect(CANVAS_BINDING_DEFAULT_PROPS[type]).toEqual(util.getDefaultProps());
     }
   });
 });

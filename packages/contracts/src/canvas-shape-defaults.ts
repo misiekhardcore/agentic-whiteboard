@@ -106,3 +106,16 @@ export const CANVAS_SHAPE_DEFAULT_PROPS = {
     color: "black",
   },
 } as const satisfies Record<string, Record<string, JsonValue>>;
+
+/** tldraw's default props for the bindings a server batch may create. */
+export const CANVAS_BINDING_DEFAULT_PROPS = {
+  arrow: {
+    isPrecise: false,
+    isExact: false,
+    normalizedAnchor: {
+      x: 0.5,
+      y: 0.5,
+    },
+    snap: "none",
+  },
+} as const satisfies Record<string, Record<string, JsonValue>>;

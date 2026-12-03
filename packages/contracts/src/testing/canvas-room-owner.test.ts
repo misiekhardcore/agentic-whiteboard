@@ -1,4 +1,4 @@
-import { createCanvasShape } from "../canvas-content";
+import { createCanvasArrowBinding, createCanvasShape } from "../canvas-content";
 import { describeCanvasRoomOwnerContract } from "../conformance/canvas-room-owner";
 import type { CanvasContent, ContentOp, RoomRef } from "../index";
 
@@ -8,7 +8,7 @@ const room: RoomRef = { kind: "canvas", id: "canvas-1", accountId: "account-1" }
 const actor = "user:user-1";
 
 const seeded = createCanvasShape({ id: "card-1", type: "geo" }, "user:seed");
-const seed: CanvasContent = { shapes: [seeded] };
+const seed: CanvasContent = { shapes: [seeded], bindings: [] };
 
 const applyOps: ContentOp[] = [
   {
@@ -16,6 +16,19 @@ const applyOps: ContentOp[] = [
     payload: { shapes: [createCanvasShape({ id: "card-2", type: "text", x: 240 }, actor)] },
   },
   { kind: "update-shapes", payload: { shapes: [{ id: seeded.id, x: 40 }] } },
+];
+
+const bindOps: ContentOp[] = [
+  {
+    kind: "create-shapes",
+    payload: {
+      shapes: [createCanvasShape({ id: "arrow-1", type: "arrow", x: 0, y: 0 }, actor)],
+    },
+  },
+  {
+    kind: "create-bindings",
+    payload: { bindings: [createCanvasArrowBinding({ fromId: "arrow-1", toId: "card-1" })] },
+  },
 ];
 
 const repeatedShapeOps: ContentOp[] = [
@@ -47,6 +60,8 @@ describeCanvasRoomOwnerContract("the in-memory canvas room owner", () => ({
   seedContent: seed,
   applyOps,
   appliedShapeIds: [seeded.id, "shape:card-2"],
+  bindOps,
+  appliedBindingIds: ["binding:arrow-1-end"],
   repeatedShapeOps,
   invalidOps,
 }));

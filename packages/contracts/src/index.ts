@@ -35,10 +35,14 @@ export {
   readDocContentOp,
 } from "./doc-content";
 
-export { CANVAS_SHAPE_DEFAULT_PROPS } from "./canvas-shape-defaults";
+export { CANVAS_BINDING_DEFAULT_PROPS, CANVAS_SHAPE_DEFAULT_PROPS } from "./canvas-shape-defaults";
 export {
   applyCanvasPlan,
   applyCanvasUpdate,
+  CANVAS_ARROW_SHAPE_TYPE,
+  CANVAS_BINDING_ID_PREFIX,
+  CANVAS_BINDING_TERMINALS,
+  CANVAS_BINDING_TYPES,
   CANVAS_ID_PATTERN,
   CANVAS_META_FIELD,
   CANVAS_PAGE_ID,
@@ -47,13 +51,19 @@ export {
   CANVAS_SHAPE_INDEX,
   CANVAS_SHAPE_TYPES,
   CANVAS_WRITTEN_BY_FIELD,
+  canvasBindingId,
+  canvasBindingName,
+  canvasBindings,
   canvasShapeId,
   canvasShapeName,
+  createCanvasArrowBinding,
   createCanvasShape,
+  isCanvasBinding,
   isCanvasContent,
   isCanvasShape,
   planCanvasBatch,
   readCanvasContentOp,
+  sortCanvasBindings,
   sortCanvasShapes,
 } from "./canvas-content";
 export type {
@@ -68,6 +78,10 @@ export type {
 } from "./doc-content";
 
 export type {
+  CanvasArrowBindingWrite,
+  CanvasBinding,
+  CanvasBindingTerminal,
+  CanvasBindingType,
   CanvasContent,
   CanvasContentOp,
   CanvasPlanStep,
@@ -75,6 +89,7 @@ export type {
   CanvasShapeType,
   CanvasShapeUpdate,
   CanvasShapeWrite,
+  CreateBindingsOp,
   CreateShapesOp,
   DeleteShapesOp,
   UpdateShapesOp,

@@ -1,10 +1,12 @@
-import { createCanvasShape } from "@v2/contracts";
+import { createCanvasArrowBinding, createCanvasShape } from "@v2/contracts";
 import type { CanvasContent, ContentOp } from "@v2/contracts";
 
 export type CanvasFixture = {
   seedContent: CanvasContent;
   applyOps: ContentOp[];
   appliedShapeIds: string[];
+  bindOps: ContentOp[];
+  appliedBindingIds: string[];
   repeatedShapeOps: ContentOp[];
   invalidOps: ContentOp[];
 };
@@ -20,7 +22,7 @@ export function canvasFixture(): CanvasFixture {
   const seeded = createCanvasShape({ id: "card-1", type: "geo" }, "user:seed");
 
   return {
-    seedContent: { shapes: [seeded] },
+    seedContent: { shapes: [seeded], bindings: [] },
     applyOps: [
       {
         kind: "create-shapes",
@@ -37,6 +39,19 @@ export function canvasFixture(): CanvasFixture {
       { kind: "update-shapes", payload: { shapes: [{ id: seeded.id, x: 40 }] } },
     ],
     appliedShapeIds: [seeded.id, "shape:card-2", "shape:note-1"],
+    bindOps: [
+      {
+        kind: "create-shapes",
+        payload: { shapes: [createCanvasShape({ id: "arrow-1", type: "arrow" }, actor)] },
+      },
+      {
+        kind: "create-bindings",
+        payload: {
+          bindings: [createCanvasArrowBinding({ fromId: "arrow-1", toId: "card-1" })],
+        },
+      },
+    ],
+    appliedBindingIds: ["binding:arrow-1-end"],
     repeatedShapeOps: [
       {
         kind: "update-shapes",

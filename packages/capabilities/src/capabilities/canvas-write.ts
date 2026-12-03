@@ -1,4 +1,9 @@
-import { CANVAS_ID_PATTERN, CANVAS_SHAPE_TYPES, RoomOwnerError } from "@v2/contracts";
+import {
+  CANVAS_BINDING_TERMINALS,
+  CANVAS_ID_PATTERN,
+  CANVAS_SHAPE_TYPES,
+  RoomOwnerError,
+} from "@v2/contracts";
 import type { ContentOp, Refusal, Result } from "@v2/contracts";
 import { z } from "zod";
 
@@ -16,6 +21,15 @@ export const createShapeSchema = z.object({
   x: z.number().optional(),
   y: z.number().optional(),
   props: shapeJsonSchema.optional(),
+  meta: shapeJsonSchema.optional(),
+});
+
+/** An arrow end attaching to a shape; the owner derives the binding's identity. */
+export const createBindingSchema = z.object({
+  fromId: z.string().regex(CANVAS_ID_PATTERN),
+  toId: z.string().regex(CANVAS_ID_PATTERN),
+  terminal: z.enum(CANVAS_BINDING_TERMINALS).optional(),
+  normalizedAnchor: z.object({ x: z.number(), y: z.number() }).optional(),
   meta: shapeJsonSchema.optional(),
 });
 
@@ -49,7 +63,7 @@ export function canvasRoomFor(workspace: WorkspaceRecord) {
 export async function writeCanvas(
   context: CapabilityContext,
   workspace: WorkspaceRecord,
-  input: { idempotencyKey: string; ops: ContentOp[]; shapeIds: string[] },
+  input: { idempotencyKey: string; ops: ContentOp[]; recordIds: string[] },
 ): Promise<Result<CanvasWriteOutcome>> {
   if (workspaceReadOnly(workspace)) {
     return refusal("read-only", "This workspace is archived and the canvas refuses writes.");
@@ -66,7 +80,7 @@ export async function writeCanvas(
     return success({
       revision: result.revision,
       applied: result.applied,
-      shapeIds: input.shapeIds,
+      shapeIds: input.recordIds,
     });
   } catch (error) {
     return canvasRefusal(error);

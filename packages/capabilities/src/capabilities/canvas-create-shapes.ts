@@ -25,7 +25,7 @@ export const canvasCreateShapes = defineCapability<
 >({
   name: "canvas.create-shapes",
   description:
-    "Create tldraw shapes on a workspace canvas. Each shape has an id, a type (geo, arrow, text, note or frame), a position and tldraw props; a retry with the same request key applies nothing.",
+    "Create tldraw shapes on a workspace canvas. Each shape has an id, a type (geo, arrow, text, note or frame), a position and tldraw props; a retry with the same request key applies nothing. Use canvas.create-bindings to attach an arrow to a shape.",
   effect: "write",
   callers: ["human", "agent"],
   tool: { kind: "tool", runSupplies: ["workspaceId"] },
@@ -47,7 +47,7 @@ export const canvasCreateShapes = defineCapability<
     return writeCanvas(context, workspace, {
       idempotencyKey: input.idempotencyKey,
       ops: [{ kind: "create-shapes", payload: { shapes } }],
-      shapeIds: shapes.map((shape) => shape.id),
+      recordIds: shapes.map((shape) => shape.id),
     });
   },
 });

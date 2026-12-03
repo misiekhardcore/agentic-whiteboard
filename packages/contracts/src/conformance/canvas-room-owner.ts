@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { Actor } from "../actor";
-import { isCanvasContent } from "../canvas-content";
+import { createCanvasArrowBinding, isCanvasContent } from "../canvas-content";
+import type { CanvasContent } from "../canvas-content";
 import type { JsonValue } from "../json";
 import { RoomOwnerError } from "../room-owner";
 import type { ContentOp, RoomOwnerErrorCode, RoomOwnerPort, RoomRef } from "../room-owner";
@@ -15,6 +16,13 @@ export type CanvasRoomOwnerFixture = {
   applyOps: readonly ContentOp[];
   /** The shape ids that batch must leave in the room, in store order. */
   appliedShapeIds: readonly string[];
+  /**
+   * A batch that creates an arrow and binds its end to the seeded shape, so
+   * the arrow attaches to the board instead of floating over it.
+   */
+  bindOps: readonly ContentOp[];
+  /** The binding ids that batch must leave in the room. */
+  appliedBindingIds: readonly string[];
   /** A batch that names the same shape twice. */
   repeatedShapeOps: readonly ContentOp[];
   invalidOps: readonly ContentOp[];
@@ -31,9 +39,17 @@ async function expectRefusal(promise: Promise<unknown>, code: RoomOwnerErrorCode
   throw new Error(`Expected the room owner to refuse with ${code}`);
 }
 
-function shapeIdsOf(content: JsonValue): string[] {
+function contentOf(content: JsonValue): CanvasContent {
   if (!isCanvasContent(content)) throw new Error("The fixture must return canvas content");
-  return content.shapes.map((shape) => shape.id);
+  return content;
+}
+
+function shapeIdsOf(content: JsonValue): string[] {
+  return contentOf(content).shapes.map((shape) => shape.id);
+}
+
+function bindingIdsOf(content: JsonValue): string[] {
+  return (contentOf(content).bindings ?? []).map((binding) => binding.id);
 }
 
 export function describeCanvasRoomOwnerContract(
@@ -67,6 +83,85 @@ export function describeCanvasRoomOwnerContract(
       const after = await fixture.owner.snapshot(fixture.room);
       expect(shapeIdsOf(after.content)).toEqual(fixture.appliedShapeIds);
       expect(after.revision).toBe(result.revision);
+    });
+
+    it("binds an arrow to a shape so the arrow attaches to it", async () => {
+      const fixture = createFixture();
+
+      const applied = await fixture.owner.apply({
+        room: fixture.room,
+        actor: fixture.actor,
+        idempotencyKey: "op-bind",
+        ops: fixture.bindOps,
+      });
+
+      expect(applied.applied).toBe(fixture.bindOps.length);
+
+      const after = await fixture.owner.snapshot(fixture.room);
+      expect(bindingIdsOf(after.content)).toEqual(fixture.appliedBindingIds);
+
+      const binding = (contentOf(after.content).bindings ?? [])[0];
+      expect(binding).toMatchObject({
+        typeName: "binding",
+        type: "arrow",
+        fromId: "shape:arrow-1",
+        toId: "shape:card-1",
+        props: {
+          terminal: "end",
+          normalizedAnchor: { x: 0.5, y: 0.5 },
+          isExact: false,
+          isPrecise: false,
+          snap: "none",
+        },
+      });
+    });
+
+    it("removes the bindings of a shape it deletes", async () => {
+      const fixture = createFixture();
+
+      await fixture.owner.apply({
+        room: fixture.room,
+        actor: fixture.actor,
+        idempotencyKey: "op-bind",
+        ops: fixture.bindOps,
+      });
+
+      await fixture.owner.apply({
+        room: fixture.room,
+        actor: fixture.actor,
+        idempotencyKey: "op-delete-target",
+        ops: [{ kind: "delete-shapes", payload: { shapeIds: ["shape:card-1"] } }],
+      });
+
+      const after = await fixture.owner.snapshot(fixture.room);
+      expect(bindingIdsOf(after.content)).toEqual([]);
+    });
+
+    it("refuses a binding whose arrow is not on the board", async () => {
+      const fixture = createFixture();
+      const before = await fixture.owner.snapshot(fixture.room);
+
+      await expectRefusal(
+        fixture.owner.apply({
+          room: fixture.room,
+          actor: fixture.actor,
+          idempotencyKey: "op-bind-missing",
+          ops: [
+            {
+              kind: "create-bindings",
+              payload: {
+                bindings: [createCanvasArrowBinding({ fromId: "arrow-missing", toId: "card-1" })],
+              },
+            },
+          ],
+        }),
+        "invalid-ops",
+      );
+
+      await expect(fixture.owner.snapshot(fixture.room)).resolves.toMatchObject({
+        content: before.content,
+        revision: before.revision,
+      });
     });
 
     it("records the actor that wrote the shape", async () => {

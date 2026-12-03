@@ -1,8 +1,10 @@
 import { actorReference as canvasActorReference } from "../actor";
 import {
   applyCanvasPlan,
+  canvasBindings,
   isCanvasContent,
   planCanvasBatch,
+  sortCanvasBindings,
   sortCanvasShapes,
 } from "../canvas-content";
 import type { CanvasContent } from "../canvas-content";
@@ -40,8 +42,11 @@ function nextRevision(revision: string): string {
 
 function contentOf(content: JsonValue): CanvasContent {
   return isCanvasContent(content)
-    ? { shapes: sortCanvasShapes(structuredClone(content.shapes)) }
-    : { shapes: [] };
+    ? {
+        shapes: sortCanvasShapes(structuredClone(content.shapes)),
+        bindings: sortCanvasBindings(structuredClone(canvasBindings(content))),
+      }
+    : { shapes: [], bindings: [] };
 }
 
 function settled<Value>(run: () => Value): Promise<Value> {
@@ -87,7 +92,10 @@ export function createInMemoryCanvasRoomOwner(
         return {
           room: stored.room,
           revision: stored.revision,
-          content: { shapes: sortCanvasShapes(structuredClone(stored.content.shapes)) },
+          content: {
+            shapes: sortCanvasShapes(structuredClone(stored.content.shapes)),
+            bindings: sortCanvasBindings(structuredClone(canvasBindings(stored.content))),
+          },
         };
       });
     },

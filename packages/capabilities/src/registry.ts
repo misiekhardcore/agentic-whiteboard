@@ -1,6 +1,7 @@
 import { billingCheckout } from "./capabilities/billing-checkout";
 import { billingPortal } from "./capabilities/billing-portal";
 import { billingRead } from "./capabilities/billing-read";
+import { canvasCreateBindings } from "./capabilities/canvas-create-bindings";
 import { canvasCreateShapes } from "./capabilities/canvas-create-shapes";
 import { canvasDeleteShapes } from "./capabilities/canvas-delete-shapes";
 import { canvasRead } from "./capabilities/canvas-read";
@@ -37,6 +38,7 @@ export const capabilities = [
   docSave,
   canvasRead,
   canvasCreateShapes,
+  canvasCreateBindings,
   canvasUpdateShapes,
   canvasDeleteShapes,
   organizationRead,

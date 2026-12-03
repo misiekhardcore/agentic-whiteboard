@@ -1,20 +1,25 @@
 import type { DatabaseSync } from "node:sqlite";
 
 import { NodeSqliteWrapper, SQLiteSyncStorage, TLSocketRoom } from "@tldraw/sync-core";
-import { createShapeId, createTLSchema } from "@tldraw/tlschema";
-import type { TLShape } from "@tldraw/tlschema";
+import { createBindingId, createShapeId, createTLSchema } from "@tldraw/tlschema";
+import type { TLBinding, TLShape } from "@tldraw/tlschema";
 import {
   actorReference,
   applyCanvasUpdate,
+  canvasBindingName,
+  canvasBindings,
   canvasShapeName,
+  isCanvasBinding,
   isCanvasContent,
   planCanvasBatch,
   RoomOwnerError,
+  sortCanvasBindings,
   sortCanvasShapes,
 } from "@v2/contracts";
 import type {
   ApplyInput,
   ApplyResult,
+  CanvasBinding,
   CanvasContent,
   CanvasShape,
   RoomRef,
@@ -66,6 +71,22 @@ function toRecord(shape: CanvasShape): TLShape {
     index: shape.index,
     parentId: shape.parentId,
   } as unknown as TLShape;
+}
+
+/**
+ * The tldraw record a binding becomes. Bindings carry their own identity, so a
+ * binding written by the server is the same record a person's arrow creates.
+ */
+function toBindingRecord(binding: CanvasBinding): TLBinding {
+  return {
+    ...binding,
+    id: createBindingId(canvasBindingName(binding.id)),
+  } as unknown as TLBinding;
+}
+
+function fromBindingRecord(record: unknown): CanvasBinding | null {
+  if (!isCanvasBinding(record)) return null;
+  return record;
 }
 
 function fromRecord(record: unknown): CanvasShape | null {
@@ -130,6 +151,9 @@ export class TldrawCanvasRoom {
         meta: { ...(document.meta as Record<string, unknown>), [META_FIELD]: state },
       } as never);
       for (const shape of content.shapes) txn.set(shape.id, toRecord(shape));
+      for (const binding of canvasBindings(content)) {
+        txn.set(binding.id, toBindingRecord(binding));
+      }
     });
   }
 
@@ -163,9 +187,19 @@ export class TldrawCanvasRoom {
     return sortCanvasShapes(shapes);
   }
 
+  /** The bindings in the store: the arrow ends attached to their shapes. */
+  bindings(): CanvasBinding[] {
+    const bindings: CanvasBinding[] = [];
+    for (const entry of this.room.getCurrentSnapshot().documents) {
+      const binding = fromBindingRecord(entry.state);
+      if (binding !== null) bindings.push(binding);
+    }
+    return sortCanvasBindings(bindings);
+  }
+
   /** The board as content, so callers do not rebuild the projection themselves. */
   content(): CanvasContent {
-    return { shapes: this.shapes() };
+    return { shapes: this.shapes(), bindings: this.bindings() };
   }
 
   /** The current revision/lease state, or null when the room has no state yet. */
@@ -216,7 +250,7 @@ export class TldrawCanvasRoom {
 
   snapshot(): Promise<Snapshot> {
     const state = this.requireState();
-    const content: CanvasContent = { shapes: this.shapes() };
+    const content = this.content();
 
     if (!isCanvasContent(content)) {
       throw new RoomOwnerError("room-not-found", "That canvas room holds no readable shapes.");
@@ -241,7 +275,7 @@ export class TldrawCanvasRoom {
       return { revision: `rev-${replayed}`, applied: 0 };
     }
 
-    const content: CanvasContent = { shapes: this.shapes() };
+    const content = this.content();
     const writtenBy = actorReference(input.actor);
     const plan = planCanvasBatch(content, input.ops, writtenBy);
 
@@ -262,6 +296,16 @@ export class TldrawCanvasRoom {
         for (const step of plan) {
           if (step.kind === "create-shape") {
             store.put(toRecord(step.shape));
+            continue;
+          }
+
+          if (step.kind === "create-binding") {
+            store.put(toBindingRecord(step.binding));
+            continue;
+          }
+
+          if (step.kind === "delete-binding") {
+            store.delete(step.bindingId);
             continue;
           }
 

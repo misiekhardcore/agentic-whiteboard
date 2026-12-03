@@ -45,7 +45,7 @@ export const canvasUpdateShapes = defineCapability<
     return writeCanvas(context, workspace, {
       idempotencyKey: input.idempotencyKey,
       ops: [{ kind: "update-shapes", payload: { shapes } }],
-      shapeIds: shapes.map((shape) => shape.id),
+      recordIds: shapes.map((shape) => shape.id),
     });
   },
 });

@@ -37,6 +37,7 @@ workspace is not found), and connects over `ws` to
 | Identity    | A shape's id comes from the operation, so a replay collides with the shape that already exists rather than adding one             | The canvas equivalent of recording applied keys inside the document.                                                                      |
 | Idempotency | The request key and the revision it produced are recorded on the document's canvas state, so a replay applies nothing             | tldraw diffs are not idempotent.                                                                                                          |
 | Safety      | Granular shape edits are allowed: a batch names shape identities, and an invalid operation writes nothing                         | Derived identities plus the idempotency key keep replays and partial failures safe.                                                       |
+| Bindings    | An arrow attaches through tldraw's own `TLArrowBinding` record, created by `create-bindings`; its id is the arrow and the end  | The binding is the fact that makes the arrow follow a shape. A shape prop would be a second copy of it, and tldraw would not read it.      |
 
 ## Apply contract
 
@@ -51,9 +52,19 @@ of `create-shapes`, `update-shapes` and `delete-shapes` operations:
   are generated from tldraw's own shape utils by
   `apps/collab/scripts/generate-canvas-shape-defaults.ts`, and the collab suite
   fails if the generated map drifts from tldraw.
+- `create-bindings` carries complete `TLArrowBinding` records built by
+  `createCanvasArrowBinding`, so an arrow's start or end attaches to a shape and
+  the arrow follows it when the shape moves. The binding's id is derived from the
+  arrow and the end (`binding:<arrow>-<start|end>`), so rebinding an end collides
+  with the binding that already exists rather than stacking a second one. The
+  arrow must be on the board (or created earlier in the same batch), the target
+  must exist, and one arrow end is attached once. The binding's default props
+  come from tldraw's binding util, generated beside the shape defaults.
 - `update-shapes` carries tldraw shape partials: an existing id and the fields
   it changes.
-- `delete-shapes` carries the ids to remove.
+- `delete-shapes` carries the ids to remove. A binding cannot outlive the shape
+  it attaches to, so deleting a shape plans a `delete-binding` step for every
+  binding that names it.
 
 The door does not re-read membership: the app's `authorize` step already
 answered it, and the service credential is the room's proof that this is the app
@@ -70,8 +81,8 @@ revision the first request produced.
 
 ## Capabilities
 
-`canvas.read`, `canvas.create-shapes`, `canvas.update-shapes` and
-`canvas.delete-shapes` are kernel capabilities. They authorize through
+`canvas.read`, `canvas.create-shapes`, `canvas.create-bindings`,
+`canvas.update-shapes` and `canvas.delete-shapes` are kernel capabilities. They authorize through
 `workspace.read` and `workspace.write`, refuse an archived workspace as
 read-only, and reach the room through `RoomOwnerPort`, whose `kind: "canvas"`
 room id is the workspace id — the same room the browser's token names.
@@ -79,7 +90,7 @@ room id is the workspace id — the same room the browser's token names.
 The app and the agent share one client, `@v2/room-client`: the room's kind
 chooses the document or the canvas service, and the doors and refusal codes are
 the same on both. The agent's tool catalog is the registry's tool projection, so
-the four canvas capabilities appear as its tools without a second list.
+the five canvas capabilities appear as its tools without a second list.
 
 ## Identity derivation
 
