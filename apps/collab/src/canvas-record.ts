@@ -388,18 +388,22 @@ function layoutRecords(
     }));
   }
 
-  const positions =
-    payload.kind === "move"
-      ? moveShapes(selected, { dx: payload.dx, dy: payload.dy })
-      : payload.kind === "place"
-        ? placeShapes(selected, { x: payload.x, y: payload.y })
-        : payload.kind === "align"
-          ? alignShapes(selected, { edge: payload.edge })
-          : payload.kind === "stack"
-            ? stackShapes(selected, { direction: payload.direction, gap: payload.gap })
-            : distributeShapes(selected, { axis: payload.axis });
-
-  return withPositions(selected, positions, meta);
+  switch (payload.kind) {
+    case "move":
+      return withPositions(selected, moveShapes(selected, { dx: payload.dx, dy: payload.dy }), meta);
+    case "place":
+      return withPositions(selected, placeShapes(selected, { x: payload.x, y: payload.y }), meta);
+    case "align":
+      return withPositions(selected, alignShapes(selected, { edge: payload.edge }), meta);
+    case "stack":
+      return withPositions(
+        selected,
+        stackShapes(selected, { direction: payload.direction, gap: payload.gap }),
+        meta,
+      );
+    case "distribute":
+      return withPositions(selected, distributeShapes(selected, { axis: payload.axis }), meta);
+  }
 }
 
 function deleteRecords(
