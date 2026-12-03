@@ -85,6 +85,15 @@ is a defect.
 | document        | The workspace's text surface. Its Yjs state is authoritative and the stored content is that state's projection.                                         | `lib/collab`    |
 | canvas          | The workspace's shapes surface.                                                                                                                         | `lib/collab`    |
 | arrow binding   | A tldraw record that attaches one arrow end to a shape, so the arrow follows the shape instead of floating over it. Its id is the arrow and the end.       | `lib/collab`    |
+| intent          | What a model or a person asks a canvas to do, in focused shapes rather than tldraw records: one verb and its payload. The room turns it into records.          | `packages/contracts` |
+| verb            | One canvas operation: `create`, `update`, `delete`, `read`, `label`, `move`, `place`, `align`, `stack` or `distribute`. One verb per call, one transaction.    | `packages/capabilities` |
+| action          | The records one verb writes, named by the replay key: the shapes and bindings to put, the ids to remove. The unit a board applies and acks.                    | `apps/collab`   |
+| records         | The full tldraw shape and binding records a verb produces, built by the room with every prop and `meta` filled. The browser applies them; it never builds them. | `apps/collab`   |
+| applied         | The revision an action produced and the room recorded, so a retry applies nothing.                                                                               | `packages/db`   |
+| acked           | The open board's confirmation that it applied an action at a given revision. A missing ack is reported, never assumed.                                          | `apps/web`      |
+| presence        | How many boards are connected to a canvas room, counted from the canvas service's own sockets. It chooses who applies; it is not a people list.                 | `apps/collab`   |
+| canvas board    | One open tldraw client connected to a canvas room. Distinct from the workspace board above, which is the stage columns on `/workspaces`.                        | `apps/web`      |
+| plan            | Removed. A canvas call is one verb, not a batch validated ahead of writing; do not reintroduce a planner.                                                         | —               |
 | snapshot        | A read-only view of a live surface: workspace, surface, revision marker, content. Never raw Yjs bytes.                                                  | `lib/collab`    |
 | mutation        | One semantic intent such as adding a shape, applied in a single Yjs transaction. Never a whole-document replacement, so concurrent human edits survive. | `lib/collab`    |
 | block           | One top-level unit of a document, addressed by a stable identity that survives edits above and below it. Operations name a block id, never an offset. | `apps/collab`   |
@@ -203,6 +212,12 @@ is a defect.
 - **Board, latest list, archive.** The board shows non-archived workspaces by
   stage and position. The latest list shows the newest workspaces and surfaces.
   The archive shows what was removed from both.
+- **Intent, action, records.** An intent is what the model asked for, in
+  focused shapes. An action is the records one verb writes. Records are the
+  full tldraw values the board applies. The room is the only place an intent
+  becomes records.
+- **Board, canvas board.** The board is the stage columns on `/workspaces`. A
+  canvas board is one open tldraw client connected to a canvas room.
 - **Change, broadcast, refresh.** A change is the declared fact that a dataset
   differs. A broadcast is its delivery, which may be missed. A refresh is the
   page reading the data again, which is what makes the change visible.

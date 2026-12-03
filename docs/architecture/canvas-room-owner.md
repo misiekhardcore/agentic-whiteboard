@@ -1,111 +1,80 @@
 # The canvas room owner
 
 Status: accepted
-Date: 2026-12-02
+Date: 2026-12-03
 
 ## Context
 
-A workspace's canvas has to behave like a canvas: a person draws on it, a
-server-side edit appears on the open board without a reload, and a person can
-keep dragging while it happens. The canvas service from PR #53 carries its
-socket, room, snapshots and revoke-on-archive into v2 unchanged, and gains the
-half of the room-owner contract it was missing: a service-authenticated apply
-plus a snapshot read.
+A workspace's canvas has to behave like a canvas: a person draws on it, an
+agent's edit appears on the open board without a reload, and a person can keep
+dragging while it happens — and undo what the agent did. The canvas room is
+tldraw sync + SQLite in `apps/collab`: one `TLSocketRoom` per workspace, one
+SQLite file per room, reached over `ws` with a short-lived room token.
 
-Since PR #124 the canvas room owner is backed by **tldraw sync + SQLite** (see
-`apps/collab/src/canvas-sync.ts` and `apps/collab/src/canvas-owner.ts`) in a
-separate Node process. The service uses `@tldraw/sync-core`'s
-`NodeSqliteWrapper` + `SQLiteSyncStorage` + `TLSocketRoom`, verifies
-`verifyRoomToken` with audience `"canvas"`, and mints bearer tokens with
-`mintRoomToken`. Each room is a SQLite file under the configured data
-directory, so the room survives a restart. The browser fetches a short-lived
-token from `/api/workspaces/:id/canvas/token`, which authorizes through
-`readWorkspace` (so an archived workspace is read-only and another account's
-workspace is not found), and connects over `ws` to
-`/connect/:roomId?token=…` with `@tldraw/sync` `useSync` and `Tldraw`.
+PR #124 introduced the room but split the work between two vocabularies: the
+model sent tldraw records, a planner validated a batch, generated defaults
+completed them, and an in-memory fake pretended to be a room. This record is the
+rewrite: one vocabulary (tldraw's), records built in the collab app, and the
+open board applying the agent's actions.
 
 ## Decisions
 
-| Area        | Decision                                                                                                                         | Why                                                                                                                                       |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Engine      | tldraw v5 in the browser, one room per canvas in `apps/collab`                                                                   | The engine owns its own document model; re-encoding it into Yjs would mean a second implementation of its semantics.                      |
-| Authority   | One room per canvas, in a separate long-running process                                                                          | Concurrent edits need one owner that orders them.                                                                                         |
-| Durability  | Each room is a SQLite file written by `SQLiteSyncStorage`; the room's content is the shape records themselves                    | The sync adapter owns the records and the clock, so there is no second copy in Postgres and no projection to keep in step.                |
-| Lease       | The room's SQLite file holds `canvas_room_lease` (`room_id`, `holder`, `expires_at`); acquiring expires stale rows and upserts one claim | A second instance refuses the room and names the holder, and the claim is visible to every process opening the same file.               |
-| Apply       | `POST /apply/:roomId` accepts `{ actor, idempotencyKey, ops }` behind the service credential and writes through `room.updateStore` | A server must be able to write without impersonating a socket; tldraw broadcasts the committed transaction to open boards.               |
-| Verbs       | The operations are tldraw's editor verbs — `create-shapes`, `update-shapes`, `delete-shapes` — not a canvas-shaped vocabulary | A server write is the same kind of transaction as a draw, so the room has one model instead of a mapping between two.                     |
-| Identity    | A shape's id comes from the operation, so a replay collides with the shape that already exists rather than adding one             | The canvas equivalent of recording applied keys inside the document.                                                                      |
-| Idempotency | The request key and the revision it produced are recorded on the document's canvas state, so a replay applies nothing             | tldraw diffs are not idempotent.                                                                                                          |
-| Safety      | Granular shape edits are allowed: a batch names shape identities, and an invalid operation writes nothing                         | Derived identities plus the idempotency key keep replays and partial failures safe.                                                       |
-| Bindings    | An arrow attaches through tldraw's own `TLArrowBinding` record, created by `create-bindings`; its id is the arrow and the end  | The binding is the fact that makes the arrow follow a shape. A shape prop would be a second copy of it, and tldraw would not read it.      |
+| Area | Decision | Why |
+| --- | --- | --- |
+| Vocabulary | The model sends **focused shapes** and one verb per call: `create`, `update`, `delete`, `read`, `label`, `move`, `place`, `align`, `stack`, `distribute`. | One intent per action, the same words a person uses, and no batch planner. |
+| Records | The collab app builds the full `ShapeRecord` / `BindingRecord` from an intent, with hand-written `SHAPE_DEFAULTS`. | The browser must never build defaults or geometry; there is one record builder, validated by a real tldraw store. |
+| Bindings | An arrow carries `fromId` / `toId`; the builder writes the binding records. There is no binding verb. | The binding is a fact of the arrow, not a second edit a model has to remember. |
+| Defaults | A hand-written map beside the applier, not a generated file. | A generator and its drift test were a second copy of tldraw's schema with no reader. |
+| Duplicate id | A create whose id is already on the board refuses with `duplicate-id`; nothing is rewritten. | The model picks another id; a silent rename would make the tool result a lie. |
+| Bookkeeping | `canvas_room_state` in the room's SQLite file holds the revision, the applied actions and the revoked flag, beside `canvas_room_lease`. | The room file is the room; Postgres holds workspace metadata, not content. |
+| Attribution | `meta.canvasWrittenBy` and `meta.agentAction` travel on every record the agent writes. | A person can see and undo what the agent touched. |
+| Applier | `apply` takes a mode. `server` writes through `room.updateStore`; `client` writes nothing and returns the records. `auto` chooses by presence. | A headless run still draws; an open board applies the edit and keeps the undo stack. |
+| Presence | The canvas service counts its own WebSocket connections per room and reports `{ boards }`. | No presence service, no second transport, no new table. |
+| Ack | The board acks the revision it produced after the tool result hands it the records. The result reports `appliedOnBoard: false` until that ack; it never guesses. | The result is true about what has happened, and the ack advances the room's stored revision. |
+| Replay key | Derived from `(runId, tool-call id)` in `apps/agent`; never in a model-facing schema. | The model cannot invent or reuse a key, and a retried call applies once. |
+| Tests | A real `TLSocketRoom` over a temp SQLite file; the in-memory fake and the canvas conformance suite are gone. | A fake owner only tested the fake. |
 
-## Apply contract
+## Who applies an action
 
-A capability never imports the canvas engine. It sends
-`{ actor, idempotencyKey, ops }` to `POST /apply/:roomId`, where `ops` is a batch
-of `create-shapes`, `update-shapes` and `delete-shapes` operations:
+```
+agent calls canvas.create
+  → capability authorizes, sends one verb to the canvas service
+  → service: boards === 0 → apply records, bump revision   → { mode: "server" }
+             boards  > 0 → return records unapplied         → { mode: "client", action }
+  → browser: CanvasActions hands them to the board
+  → tool result carries { mode: "client", appliedOnBoard: false, records }
+  → board: editor.run(() => store.put(records)), then POST /api/…/canvas/ack
+  → the ack advances the stored revision; a later read sees the edit
+```
 
-- `create-shapes` carries complete shape records built by
-  `createCanvasShape` in `packages/contracts`, so the fake owner and the tldraw
-  owner agree on the defaults for a `geo`, `arrow`, `text`, `note` or `frame`
-  shape and on `meta.canvasWrittenBy`, which attributes the write. The defaults
-  are generated from tldraw's own shape utils by
-  `apps/collab/scripts/generate-canvas-shape-defaults.ts`, and the collab suite
-  fails if the generated map drifts from tldraw.
-- `create-bindings` carries complete `TLArrowBinding` records built by
-  `createCanvasArrowBinding`, so an arrow's start or end attaches to a shape and
-  the arrow follows it when the shape moves. The binding's id is derived from the
-  arrow and the end (`binding:<arrow>-<start|end>`), so rebinding an end collides
-  with the binding that already exists rather than stacking a second one. The
-  arrow must be on the board (or created earlier in the same batch), the target
-  must exist, and one arrow end is attached once. The binding's default props
-  come from tldraw's binding util, generated beside the shape defaults.
-- `update-shapes` carries tldraw shape partials: an existing id and the fields
-  it changes.
-- `delete-shapes` carries the ids to remove. A binding cannot outlive the shape
-  it attaches to, so deleting a shape plans a `delete-binding` step for every
-  binding that names it, and releases the arrow end that binding held: a single
-  batch can delete a shape and bind that arrow end to a shape the same batch
-  created, rather than needing a second apply.
+A person's write always uses `server`: the browser already writes through
+tldraw sync, and the capability is not on that path.
 
-The door does not re-read membership: the app's `authorize` step already
-answered it, and the service credential is the room's proof that this is the app
-speaking. A request key is one string.
+The records are absolute — full records with explicit ids — so two tabs
+applying the same action converge, and an action applied twice lands in the
+same place. Undo removes an agent's shape because the board applied it inside
+its own editor transaction.
 
-The shared plan in `packages/contracts` validates the whole batch against the
-content the room holds before any record is written, so a second invalid
-operation leaves the first unapplied, and a shape named twice in one batch is
-refused rather than applied twice. The owner then writes the matching records in
-one `room.updateStore` transaction. Because tldraw commits the transaction
-through its storage, every connected board receives the diff immediately and
-the person can keep drawing. A replay applies zero operations and returns the
-revision the first request produced.
+## What is lost, and what happens without a board
 
-## Capabilities
+Presence is read at apply time, so a tab open when the call arrives gets the
+records. The records reach that tab only with the tool result, which is why the
+capability cannot wait for an ack: it hands them over, says
+`appliedOnBoard: false`, and the board applies and acks afterwards. If the tab
+closes after the handover the edit is lost; the next read shows the board's
+real state, so the loss surfaces as a fact rather than a claim. No tool call
+blocks on the board's round trip, and nothing is retried behind the person's
+undo stack.
 
-`canvas.read`, `canvas.create-shapes`, `canvas.create-bindings`,
-`canvas.update-shapes` and `canvas.delete-shapes` are kernel capabilities. They authorize through
-`workspace.read` and `workspace.write`, refuse an archived workspace as
-read-only, and reach the room through `RoomOwnerPort`, whose `kind: "canvas"`
-room id is the workspace id — the same room the browser's token names.
+## Capabilities and the port
 
-The app and the agent share one client, `@v2/room-client`: the room's kind
-chooses the document or the canvas service, and the doors and refusal codes are
-the same on both. The agent's tool catalog is the registry's tool projection, so
-the five canvas capabilities appear as its tools without a second list.
+The ten verbs live in `packages/capabilities`, one module per verb, all
+`callers: ["human", "agent"]`, each one `apply` per call. They reach the room
+through `RoomOwnerPort`, whose canvas door is the workspace id — the same room
+the browser's token names. The workspace and the replay key come from the run,
+never from the model.
 
-## Identity derivation
-
-A server-created shape keeps the id the operation names, stored as
-`shape:<id>`. A replay therefore collides with the shape that already exists
-instead of drawing a duplicate, and an update or delete of a shape that is not
-on the board refuses the batch. The room records the request key beside the
-revision; a retried apply returns the recorded revision with `applied: 0`.
-
-## Safety decision
-
-Granular edits are safe: operations name shape identities rather than offsets,
-an invalid batch writes nothing, and an archived room refuses every apply while
-keeping its content readable. The toolset is not restricted to whole-diagram
-replacement; derived identities plus the idempotency key keep replays and
-partial failures safe.
+`packages/contracts` owns the wire model (`canvas.ts`), the focused intents and
+the pure geometry (`canvas-intent.ts`); the collab applier owns the records;
+`packages/db` owns the room's SQL bookkeeping. Geometry exists once: the browser
+applies coordinates, it never computes them.
