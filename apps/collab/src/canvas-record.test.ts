@@ -118,7 +118,7 @@ describe("building a create action", () => {
           meta,
         ),
       ),
-    ).toEqual({ code: "duplicate-id", name: "RoomOwnerError" });
+    ).toEqual({ code: "invalid-input", name: "RoomOwnerError" });
   });
 
   it("refuses an id already on the board", () => {
@@ -130,7 +130,7 @@ describe("building a create action", () => {
           meta,
         ),
       ),
-    ).toEqual({ code: "duplicate-id", name: "RoomOwnerError" });
+    ).toEqual({ code: "invalid-input", name: "RoomOwnerError" });
   });
 
   it("binds an arrow's named ends when it is created", () => {
@@ -182,7 +182,7 @@ describe("building an update action", () => {
       refusal(() =>
         buildCanvasAction(empty, { kind: "update", shapes: [{ id: "shape:missing", x: 1 }] }, meta),
       ),
-    ).toEqual({ code: "invalid-ops", name: "RoomOwnerError" });
+    ).toEqual({ code: "invalid-input", name: "RoomOwnerError" });
   });
 });
 
@@ -237,7 +237,7 @@ describe("building the layout verbs", () => {
 
   it("refuses a verb it does not know", () => {
     expect(refusal(() => buildCanvasAction(empty, { kind: "resize" } as never, meta))).toEqual({
-      code: "invalid-ops",
+      code: "invalid-input",
       name: "RoomOwnerError",
     });
   });

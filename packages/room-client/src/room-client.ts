@@ -21,8 +21,6 @@ export type RoomClientOptions = {
   fetchImpl?: FetchLike;
 };
 
-type Door = "snapshot" | "apply" | "save" | "revoke";
-
 type ApplyBody = {
   revision?: unknown;
   applied?: unknown;
@@ -31,10 +29,20 @@ type ApplyBody = {
   expectedRevision?: unknown;
 };
 
+type DoorInit = { method?: "GET" | "POST"; body?: unknown };
+
 const SERVICE_NAMES = { doc: "document", canvas: "canvas" } as const;
 
-function roomUrl(service: RoomService, door: Door, room: RoomRef): string {
-  return `${service.httpUrl}/${door}/${encodeURIComponent(room.id)}`;
+const ROOM_OWNER_ERROR_CODES: readonly RoomOwnerErrorCode[] = [
+  "invalid-input",
+  "not-found",
+  "read-only",
+  "conflict",
+  "unavailable",
+];
+
+function isRoomOwnerErrorCode(value: unknown): value is RoomOwnerErrorCode {
+  return ROOM_OWNER_ERROR_CODES.some((code) => code === value);
 }
 
 async function errorFrom(
@@ -46,14 +54,7 @@ async function errorFrom(
 
   try {
     const body = (await response.json()) as { code?: unknown };
-    if (
-      body.code === "invalid-ops" ||
-      body.code === "room-not-found" ||
-      body.code === "room-revoked" ||
-      body.code === "apply-refused"
-    ) {
-      code = body.code;
-    }
+    if (isRoomOwnerErrorCode(body.code)) code = body.code;
   } catch {
     // A non-JSON refusal is still a refusal; the status is enough to report it.
   }
@@ -79,13 +80,13 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
 
   function serviceFor(room: RoomRef): RoomService {
     if (room.kind !== "doc" && room.kind !== "canvas") {
-      throw new RoomOwnerError("room-not-found", "That room has no owner.");
+      throw new RoomOwnerError("not-found", "That room has no owner.");
     }
 
     const service = options[room.kind];
     if (service === null) {
       throw new RoomOwnerError(
-        "room-not-found",
+        "not-found",
         `The ${SERVICE_NAMES[room.kind]} service is not configured.`,
       );
     }
@@ -93,19 +94,43 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     return service;
   }
 
+  /**
+   * One door on the room's own service: its address, the credential, the body
+   * and the refusal are the same everywhere, so a door cannot forget one.
+   */
+  async function door(
+    service: RoomService,
+    room: RoomRef,
+    name: string,
+    fallback: RoomOwnerErrorCode,
+    init: DoorInit = {},
+  ): Promise<Response> {
+    const response = await fetchImpl(`${service.httpUrl}/${name}/${encodeURIComponent(room.id)}`, {
+      method: init.method ?? "GET",
+      headers: {
+        authorization: `Bearer ${service.secret}`,
+        ...(init.body === undefined ? {} : { "content-type": "application/json" }),
+      },
+      ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+      cache: "no-store",
+    });
+
+    if (!response.ok) throw await errorFrom(response, fallback, SERVICE_NAMES[room.kind]);
+
+    return response;
+  }
+
+  async function bodyOf<Shape>(response: Response): Promise<Shape> {
+    return (await response.json()) as Shape;
+  }
+
   return {
     async snapshot(room: RoomRef): Promise<Snapshot> {
       const service = serviceFor(room);
-      const response = await fetchImpl(roomUrl(service, "snapshot", room), {
-        headers: { authorization: `Bearer ${service.secret}` },
-        cache: "no-store",
-      });
+      const body = await bodyOf<{ revision?: unknown; content?: unknown }>(
+        await door(service, room, "snapshot", "not-found"),
+      );
 
-      if (!response.ok) {
-        throw await errorFrom(response, "room-not-found", SERVICE_NAMES[room.kind]);
-      }
-
-      const body = (await response.json()) as { revision?: unknown; content?: unknown };
       const revision = readNumber(body.revision);
       if (revision === null) throw new Error("The room service returned no revision.");
 
@@ -123,26 +148,18 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
 
     async apply(input: ApplyInput): Promise<ApplyResult> {
       const service = serviceFor(input.room);
-      const response = await fetchImpl(roomUrl(service, "apply", input.room), {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${service.secret}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          actor: input.actor,
-          idempotencyKey: input.idempotencyKey,
-          ops: input.ops,
-          mode: input.mode ?? "auto",
+      const body = await bodyOf<ApplyBody>(
+        await door(service, input.room, "apply", "unavailable", {
+          method: "POST",
+          body: {
+            actor: input.actor,
+            idempotencyKey: input.idempotencyKey,
+            ops: input.ops,
+            mode: input.mode ?? "auto",
+          },
         }),
-        cache: "no-store",
-      });
+      );
 
-      if (!response.ok) {
-        throw await errorFrom(response, "apply-refused", SERVICE_NAMES[input.room.kind]);
-      }
-
-      const body = (await response.json()) as ApplyBody;
       const revision = readNumber(body.revision);
       const applied = readNumber(body.applied);
       if (revision === null || applied === null) {
@@ -150,31 +167,23 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
       }
 
       const mode = body.mode === "client" ? "client" : "server";
+      const expectedRevision = readNumber(body.expectedRevision);
 
       return {
         revision: `rev-${revision}`,
         applied,
         mode,
         ...(body.action === undefined ? {} : { action: body.action as ApplyResult["action"] }),
-        ...(readNumber(body.expectedRevision) === null
-          ? {}
-          : { expectedRevision: readNumber(body.expectedRevision) as number }),
+        ...(expectedRevision === null ? {} : { expectedRevision }),
       };
     },
 
     async save(room: RoomRef): Promise<SaveResult> {
       const service = serviceFor(room);
-      const response = await fetchImpl(roomUrl(service, "save", room), {
-        method: "POST",
-        headers: { authorization: `Bearer ${service.secret}` },
-        cache: "no-store",
-      });
+      const body = await bodyOf<{ revision?: unknown }>(
+        await door(service, room, "save", "unavailable", { method: "POST" }),
+      );
 
-      if (!response.ok) {
-        throw await errorFrom(response, "apply-refused", SERVICE_NAMES[room.kind]);
-      }
-
-      const body = (await response.json()) as { revision?: unknown };
       const revision = readNumber(body.revision);
       if (revision === null) throw new Error("The room service returned no revision.");
 
@@ -185,56 +194,28 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
       // A room whose service was never configured has no live sessions to close.
       if (options[room.kind] === null) return;
 
-      const service = serviceFor(room);
-      const response = await fetchImpl(roomUrl(service, "revoke", room), {
-        method: "POST",
-        headers: { authorization: `Bearer ${service.secret}` },
-        cache: "no-store",
-      });
-
-      if (!response.ok) {
-        throw await errorFrom(response, "apply-refused", SERVICE_NAMES[room.kind]);
-      }
+      await door(serviceFor(room), room, "revoke", "unavailable", { method: "POST" });
     },
 
     async presence(room: RoomRef): Promise<{ boards: number }> {
       // A document room has no board to count; only the canvas asks.
       if (room.kind === "doc") return { boards: 0 };
 
-      const service = serviceFor(room);
-      const response = await fetchImpl(
-        `${service.httpUrl}/presence/${encodeURIComponent(room.id)}`,
-        {
-          headers: { authorization: `Bearer ${service.secret}` },
-          cache: "no-store",
-        },
+      const body = await bodyOf<{ boards?: unknown }>(
+        await door(serviceFor(room), room, "presence", "not-found"),
       );
 
-      if (!response.ok) {
-        throw await errorFrom(response, "room-not-found", SERVICE_NAMES[room.kind]);
-      }
-
-      const body = (await response.json()) as { boards?: unknown };
       return { boards: readNumber(body.boards) ?? 0 };
     },
 
     async ack(room: RoomRef, input: { actionId: string; revision: number }): Promise<AckResult> {
-      const service = serviceFor(room);
-      const response = await fetchImpl(`${service.httpUrl}/ack/${encodeURIComponent(room.id)}`, {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${service.secret}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(input),
-        cache: "no-store",
-      });
+      const body = await bodyOf<{ applied?: unknown; revision?: unknown }>(
+        await door(serviceFor(room), room, "ack", "conflict", {
+          method: "POST",
+          body: input,
+        }),
+      );
 
-      if (!response.ok) {
-        throw await errorFrom(response, "stale-action", SERVICE_NAMES[room.kind]);
-      }
-
-      const body = (await response.json()) as { applied?: unknown; revision?: unknown };
       return { applied: body.applied === true, revision: readNumber(body.revision) ?? 0 };
     },
   };

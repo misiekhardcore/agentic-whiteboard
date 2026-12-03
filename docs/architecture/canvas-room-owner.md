@@ -25,7 +25,7 @@ open board applying the agent's actions.
 | Records | The collab app builds the full `ShapeRecord` / `BindingRecord` from an intent, with hand-written `SHAPE_DEFAULTS`. | The browser must never build defaults or geometry; there is one record builder, validated by a real tldraw store. |
 | Bindings | An arrow carries `fromId` / `toId`; the builder writes the binding records. There is no binding verb. | The binding is a fact of the arrow, not a second edit a model has to remember. |
 | Defaults | A hand-written map beside the applier, not a generated file. | A generator and its drift test were a second copy of tldraw's schema with no reader. |
-| Duplicate id | A create whose id is already on the board refuses with `duplicate-id`; nothing is rewritten. | The model picks another id; a silent rename would make the tool result a lie. |
+| Duplicate id | A create whose id is already on the board refuses with `invalid-input`; nothing is rewritten. | The model picks another id; a silent rename would make the tool result a lie. |
 | Bookkeeping | `canvas_room_state` in the room's SQLite file holds the revision, the applied actions and the revoked flag, beside `canvas_room_lease`. | The room file is the room; Postgres holds workspace metadata, not content. |
 | Attribution | `meta.canvasWrittenBy` and `meta.agentAction` travel on every record the agent writes. | A person can see and undo what the agent touched. |
 | Applier | `apply` takes a mode. `server` writes through `room.updateStore`; `client` writes nothing and returns the records. `auto` chooses by presence. | A headless run still draws; an open board applies the edit and keeps the undo stack. |

@@ -162,8 +162,8 @@ describe("the canvas sync service", () => {
       headers: authorization,
       body: applyBody("op-duplicate-2", [createCard("card-1")]),
     });
-    expect(duplicate.status).toBe(409);
-    expect(await duplicate.json()).toMatchObject({ code: "duplicate-id" });
+    expect(duplicate.status).toBe(400);
+    expect(await duplicate.json()).toMatchObject({ code: "invalid-input" });
   });
 
   it("refuses apply after revoke but keeps the content readable", async () => {
@@ -265,7 +265,7 @@ describe("the canvas sync service", () => {
       body: JSON.stringify({ actionId: "op-client", revision: 3 }),
     });
     expect(stale.status).toBe(409);
-    expect(await stale.json()).toMatchObject({ code: "stale-action" });
+    expect(await stale.json()).toMatchObject({ code: "conflict" });
 
     await closeSocket(board);
   });

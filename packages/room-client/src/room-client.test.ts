@@ -170,7 +170,7 @@ describe("createRoomClient", () => {
   });
 
   it("reports a service refusal with the code it was given", async () => {
-    stubFetch(() => Response.json({ error: "bad batch", code: "invalid-ops" }, { status: 400 }));
+    stubFetch(() => Response.json({ error: "bad batch", code: "invalid-input" }, { status: 400 }));
 
     await expect(
       client().apply({
@@ -179,7 +179,7 @@ describe("createRoomClient", () => {
         idempotencyKey: "op-1",
         ops: [appendOp],
       }),
-    ).rejects.toMatchObject({ code: "invalid-ops" } satisfies Partial<RoomOwnerError>);
+    ).rejects.toMatchObject({ code: "invalid-input" } satisfies Partial<RoomOwnerError>);
   });
 
   it("refuses a room whose service is not configured, and revokes nothing", async () => {
@@ -187,7 +187,7 @@ describe("createRoomClient", () => {
     const unconfigured = client({ canvas: false });
 
     await expect(unconfigured.snapshot(canvasRoom)).rejects.toMatchObject({
-      code: "room-not-found",
+      code: "not-found",
     });
     await expect(unconfigured.revoke(canvasRoom)).resolves.toBeUndefined();
     expect(calls).toEqual([]);

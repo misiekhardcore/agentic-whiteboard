@@ -1,4 +1,3 @@
-import { RoomOwnerError } from "@v2/contracts";
 import type {
   CanvasAction,
   CanvasBinding,
@@ -6,7 +5,6 @@ import type {
   CanvasVerbPayload,
   ContentOp,
   InputSchema,
-  Refusal,
   Result,
   RoomRef,
 } from "@v2/contracts";
@@ -15,7 +13,7 @@ import { z } from "zod";
 import { workspaceReadOnly } from "../can";
 import type { CapabilityContext, WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
-import { refusal, success } from "../result";
+import { refusal, roomRefusal, success } from "../result";
 
 import { idempotencyKeySchema } from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
@@ -212,27 +210,8 @@ export async function applyCanvasVerb(
       mode: "server",
     });
   } catch (error) {
-    return canvasRefusal(error);
+    return roomRefusal(error, "canvas");
   }
-}
-
-/** A write the canvas room refused is a value the caller can read and retry. */
-export function canvasRefusal(error: unknown): Refusal {
-  if (error instanceof RoomOwnerError) {
-    switch (error.code) {
-      case "invalid-ops":
-      case "duplicate-id":
-        return refusal("invalid-input", error.message);
-      case "room-revoked":
-        return refusal("read-only", "This workspace is archived and the canvas refuses writes.");
-      case "room-not-found":
-      case "stale-action":
-      case "apply-refused":
-        return refusal("unavailable", "The canvas is unavailable right now.");
-    }
-  }
-
-  return refusal("unavailable", "The canvas could not be written right now.");
 }
 
 type VerbKind = CanvasVerbPayload["kind"];

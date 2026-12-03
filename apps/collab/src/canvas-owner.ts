@@ -155,7 +155,7 @@ export class TldrawCanvasRoom {
     const state = readCanvasRoomState(this.db, this.roomId);
 
     if (state.revoked) {
-      throw new RoomOwnerError("room-revoked", "This canvas room was revoked.");
+      throw new RoomOwnerError("read-only", "This canvas room was revoked.");
     }
 
     if ((state.applied[input.idempotencyKey] ?? 0) > 0) {
@@ -174,7 +174,7 @@ export class TldrawCanvasRoom {
         ? ({ ...op.payload, kind: op.kind } as CanvasVerbPayload)
         : null;
     if (payload === null) {
-      throw new RoomOwnerError("invalid-ops", "That canvas action has no payload.");
+      throw new RoomOwnerError("invalid-input", "That canvas action has no payload.");
     }
 
     const writtenBy = actorReference(input.actor);
@@ -207,7 +207,7 @@ export class TldrawCanvasRoom {
     } catch (error) {
       if (error instanceof RoomOwnerError) throw error;
       throw new RoomOwnerError(
-        "invalid-ops",
+        "invalid-input",
         error instanceof Error ? error.message : "That action does not fit the canvas.",
       );
     }
@@ -231,7 +231,7 @@ export class TldrawCanvasRoom {
     const state = readCanvasRoomState(this.db, this.roomId);
 
     if (state.applied[actionId] !== 0 || revision !== state.revision + 1) {
-      throw new RoomOwnerError("stale-action", "That action is not waiting for this board.");
+      throw new RoomOwnerError("conflict", "That action is not waiting for this board.");
     }
 
     const next = state.revision + 1;

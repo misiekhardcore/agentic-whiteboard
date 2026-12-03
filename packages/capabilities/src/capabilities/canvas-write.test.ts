@@ -37,7 +37,7 @@ describe("applying a canvas verb", () => {
   it("maps a duplicate shape id to an invalid input a caller can fix", async () => {
     const canvas = createCanvasPort({
       apply: () => {
-        throw new RoomOwnerError("duplicate-id", "Shape shape:card-1 already exists");
+        throw new RoomOwnerError("invalid-input", "Shape shape:card-1 already exists");
       },
     });
 

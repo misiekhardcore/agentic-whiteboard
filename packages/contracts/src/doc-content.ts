@@ -129,7 +129,7 @@ export function planDocBatch(projection: DocProjection, ops: readonly ContentOp[
     const parsed = readDocContentOp(op);
     if (parsed === null) {
       throw new RoomOwnerError(
-        "invalid-ops",
+        "invalid-input",
         "The batch contains an operation this room cannot apply",
       );
     }
@@ -137,7 +137,7 @@ export function planDocBatch(projection: DocProjection, ops: readonly ContentOp[
     if (parsed.kind === "append-block") {
       const { block } = parsed.payload;
       if (knownIds.has(block.id)) {
-        throw new RoomOwnerError("invalid-ops", `Block ${block.id} already exists`);
+        throw new RoomOwnerError("invalid-input", `Block ${block.id} already exists`);
       }
 
       knownIds.add(block.id);
@@ -147,10 +147,10 @@ export function planDocBatch(projection: DocProjection, ops: readonly ContentOp[
 
     const { blockId, block } = parsed.payload;
     if (!existingIds.has(blockId)) {
-      throw new RoomOwnerError("invalid-ops", `Block ${blockId} does not exist`);
+      throw new RoomOwnerError("invalid-input", `Block ${blockId} does not exist`);
     }
     if (replacedIds.has(blockId)) {
-      throw new RoomOwnerError("invalid-ops", `Block ${blockId} is written twice`);
+      throw new RoomOwnerError("invalid-input", `Block ${blockId} is written twice`);
     }
 
     replacedIds.add(blockId);

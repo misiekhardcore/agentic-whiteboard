@@ -13,12 +13,12 @@ let baseUrl: string;
 beforeAll(async () => {
   server = createServer((request, response) => {
     if (request.url === "/missing") {
-      sendRoomOwnerError(response, new RoomOwnerError("room-not-found", "Nothing here."));
+      sendRoomOwnerError(response, new RoomOwnerError("not-found", "Nothing here."));
       return;
     }
 
     if (request.url === "/invalid") {
-      sendRoomOwnerError(response, new RoomOwnerError("invalid-ops", "That batch is invalid."));
+      sendRoomOwnerError(response, new RoomOwnerError("invalid-input", "That batch is invalid."));
       return;
     }
 
@@ -42,17 +42,17 @@ afterAll(async () => {
 
 describe("the shared room refusal", () => {
   it("maps every owner code to its status", () => {
-    expect(statusForRoomOwnerError("invalid-ops")).toBe(400);
-    expect(statusForRoomOwnerError("room-not-found")).toBe(404);
-    expect(statusForRoomOwnerError("room-revoked")).toBe(409);
-    expect(statusForRoomOwnerError("apply-refused")).toBe(409);
+    expect(statusForRoomOwnerError("invalid-input")).toBe(400);
+    expect(statusForRoomOwnerError("not-found")).toBe(404);
+    expect(statusForRoomOwnerError("read-only")).toBe(409);
+    expect(statusForRoomOwnerError("unavailable")).toBe(409);
   });
 
   it("answers a missing room with 404 and its code", async () => {
     const response = await fetch(`${baseUrl}/missing`);
 
     expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({ error: "Nothing here.", code: "room-not-found" });
+    expect(await response.json()).toEqual({ error: "Nothing here.", code: "not-found" });
   });
 
   it("answers an invalid batch with 400 and its code", async () => {
@@ -61,7 +61,7 @@ describe("the shared room refusal", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
       error: "That batch is invalid.",
-      code: "invalid-ops",
+      code: "invalid-input",
     });
   });
 
@@ -71,7 +71,7 @@ describe("the shared room refusal", () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({
       error: "The canvas room is held by instance-b",
-      code: "apply-refused",
+      code: "unavailable",
     });
   });
 });

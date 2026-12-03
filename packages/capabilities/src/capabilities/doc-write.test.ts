@@ -123,10 +123,10 @@ describe("doc.append", () => {
   it("refuses an archived workspace before the room is asked to write", async () => {
     let applied = false;
     const guarded: RoomOwnerPort = {
-      snapshot: () => Promise.reject(new RoomOwnerError("room-not-found", "No room")),
+      snapshot: () => Promise.reject(new RoomOwnerError("not-found", "No room")),
       apply: () => {
         applied = true;
-        return Promise.reject(new RoomOwnerError("apply-refused", "Must not run"));
+        return Promise.reject(new RoomOwnerError("unavailable", "Must not run"));
       },
       save: () => Promise.resolve({ revision: "rev-1" }),
       revoke: () => Promise.resolve(),
@@ -145,10 +145,10 @@ describe("doc.append", () => {
   it("refuses someone who cannot read the document before anything is applied", async () => {
     let applied = false;
     const guarded: RoomOwnerPort = {
-      snapshot: () => Promise.reject(new RoomOwnerError("room-not-found", "No room")),
+      snapshot: () => Promise.reject(new RoomOwnerError("not-found", "No room")),
       apply: () => {
         applied = true;
-        return Promise.reject(new RoomOwnerError("apply-refused", "Must not run"));
+        return Promise.reject(new RoomOwnerError("unavailable", "Must not run"));
       },
       save: () => Promise.resolve({ revision: "rev-1" }),
       revoke: () => Promise.resolve(),
@@ -261,10 +261,10 @@ describe("doc.replace", () => {
   it("refuses an archived workspace before the room is asked to write", async () => {
     let applied = false;
     const guarded: RoomOwnerPort = {
-      snapshot: () => Promise.reject(new RoomOwnerError("room-not-found", "No room")),
+      snapshot: () => Promise.reject(new RoomOwnerError("not-found", "No room")),
       apply: () => {
         applied = true;
-        return Promise.reject(new RoomOwnerError("apply-refused", "Must not run"));
+        return Promise.reject(new RoomOwnerError("unavailable", "Must not run"));
       },
       save: () => Promise.resolve({ revision: "rev-1" }),
       revoke: () => Promise.resolve(),
@@ -288,10 +288,10 @@ describe("doc.replace", () => {
   it("refuses someone who cannot write the document before anything is applied", async () => {
     let applied = false;
     const guarded: RoomOwnerPort = {
-      snapshot: () => Promise.reject(new RoomOwnerError("room-not-found", "No room")),
+      snapshot: () => Promise.reject(new RoomOwnerError("not-found", "No room")),
       apply: () => {
         applied = true;
-        return Promise.reject(new RoomOwnerError("apply-refused", "Must not run"));
+        return Promise.reject(new RoomOwnerError("unavailable", "Must not run"));
       },
       save: () => Promise.resolve({ revision: "rev-1" }),
       revoke: () => Promise.resolve(),

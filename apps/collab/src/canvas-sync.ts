@@ -201,13 +201,16 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
       try {
         raw = await readJson(request);
       } catch {
-        sendJson(response, 400, { error: "Expected a JSON apply request.", code: "invalid-ops" });
+        sendJson(response, 400, { error: "Expected a JSON apply request.", code: "invalid-input" });
         return;
       }
 
       const input = readApplyRequest(raw);
       if (input === null) {
-        sendJson(response, 400, { error: "That apply request is malformed.", code: "invalid-ops" });
+        sendJson(response, 400, {
+          error: "That apply request is malformed.",
+          code: "invalid-input",
+        });
         return;
       }
 
@@ -241,12 +244,12 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
       try {
         raw = await readJson(request);
       } catch {
-        sendJson(response, 400, { error: "Expected a JSON ack.", code: "invalid-ops" });
+        sendJson(response, 400, { error: "Expected a JSON ack.", code: "invalid-input" });
         return;
       }
 
       if (!isRecord(raw) || typeof raw.actionId !== "string" || typeof raw.revision !== "number") {
-        sendJson(response, 400, { error: "That ack is malformed.", code: "invalid-ops" });
+        sendJson(response, 400, { error: "That ack is malformed.", code: "invalid-input" });
         return;
       }
 

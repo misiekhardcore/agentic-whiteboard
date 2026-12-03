@@ -246,7 +246,7 @@ async function handleRequest({
     if (!stored.exists) {
       sendJson(response, 404, {
         error: "That document room does not exist.",
-        code: "room-not-found",
+        code: "not-found",
       });
       return;
     }
@@ -273,13 +273,13 @@ async function handleRequest({
     try {
       raw = await readJson(request);
     } catch {
-      sendJson(response, 400, { error: "Expected a JSON apply request.", code: "invalid-ops" });
+      sendJson(response, 400, { error: "Expected a JSON apply request.", code: "invalid-input" });
       return;
     }
 
     const body = readApplyRequest(raw);
     if (body === null) {
-      sendJson(response, 400, { error: "That apply request is malformed.", code: "invalid-ops" });
+      sendJson(response, 400, { error: "That apply request is malformed.", code: "invalid-input" });
       return;
     }
 
@@ -287,7 +287,7 @@ async function handleRequest({
     if (!stored.exists) {
       sendJson(response, 404, {
         error: "That document room does not exist.",
-        code: "room-not-found",
+        code: "not-found",
       });
       return;
     }
@@ -333,7 +333,7 @@ async function handleRequest({
     if (!stored.exists) {
       sendJson(response, 404, {
         error: "That document room does not exist.",
-        code: "room-not-found",
+        code: "not-found",
       });
       return;
     }
@@ -361,7 +361,7 @@ async function handleRequest({
     if (!stored.exists) {
       sendJson(response, 404, {
         error: "That document room does not exist.",
-        code: "room-not-found",
+        code: "not-found",
       });
       return;
     }
@@ -409,7 +409,7 @@ async function withRoom(
   } catch (error) {
     sendJson(response, 409, {
       error: error instanceof Error ? error.message : "That document room is held elsewhere.",
-      code: "apply-refused",
+      code: "unavailable",
     });
     return;
   }
@@ -418,7 +418,7 @@ async function withRoom(
     await opened.disconnect();
     sendJson(response, 409, {
       error: "That document room is no longer available.",
-      code: "apply-refused",
+      code: "unavailable",
     });
     return;
   }

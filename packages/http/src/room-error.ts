@@ -8,20 +8,19 @@ import { sendJson } from "./json";
 /** The status a room owner's refusal code stands for. */
 export function statusForRoomOwnerError(code: RoomOwnerErrorCode): number {
   switch (code) {
-    case "invalid-ops":
+    case "invalid-input":
       return 400;
-    case "room-not-found":
+    case "not-found":
       return 404;
-    case "room-revoked":
-    case "duplicate-id":
-    case "stale-action":
-    case "apply-refused":
+    case "read-only":
+    case "conflict":
+    case "unavailable":
       return 409;
   }
 }
 
 /**
- * Answers with the room owner's refusal, or with a `409 apply-refused` for an
+ * Answers with the room owner's refusal, or with a `409 unavailable` for an
  * error the owner did not classify — a room held elsewhere, typically.
  */
 export function sendRoomOwnerError(
@@ -39,6 +38,6 @@ export function sendRoomOwnerError(
 
   sendJson(response, 409, {
     error: error instanceof Error ? error.message : fallbackMessage,
-    code: "apply-refused",
+    code: "unavailable",
   });
 }

@@ -178,7 +178,7 @@ function applyStep(fragment: Y.XmlFragment, step: DocPlanStep, writtenBy: string
   const { blockId, block } = step;
   const target = findBlockElement(fragment, blockId);
   if (target === null) {
-    throw new RoomOwnerError("invalid-ops", `Block ${blockId} disappeared while applying`);
+    throw new RoomOwnerError("invalid-input", `Block ${blockId} disappeared while applying`);
   }
 
   if (target.nodeName === block.kind) {
@@ -198,7 +198,7 @@ function applyStep(fragment: Y.XmlFragment, step: DocPlanStep, writtenBy: string
   // rename an XmlElement in place.
   const index = fragment.toArray().indexOf(target);
   if (index === -1) {
-    throw new RoomOwnerError("invalid-ops", `Block ${blockId} disappeared while applying`);
+    throw new RoomOwnerError("invalid-input", `Block ${blockId} disappeared while applying`);
   }
 
   fragment.delete(index, 1);
@@ -215,7 +215,7 @@ export function applyDocOps(
   input: { actor: Actor; idempotencyKey: string; ops: readonly ContentOp[] },
 ): ApplyOutcome {
   if (isRevoked(doc)) {
-    throw new RoomOwnerError("room-revoked", "This document room was revoked");
+    throw new RoomOwnerError("read-only", "This document room was revoked");
   }
 
   const appliedOps = doc.getMap<number>(DOC_APPLIED_OPS);

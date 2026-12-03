@@ -155,7 +155,7 @@ export function describeRoomOwnerContract(
           idempotencyKey: "op-double-replace",
           ops: [replace("First write"), replace("Second write")],
         }),
-        "invalid-ops",
+        "invalid-input",
       );
 
       await expect(fixture.owner.snapshot(fixture.room)).resolves.toMatchObject({
@@ -175,7 +175,7 @@ export function describeRoomOwnerContract(
           idempotencyKey: "op-invalid",
           ops: fixture.invalidOps,
         }),
-        "invalid-ops",
+        "invalid-input",
       );
 
       await expect(fixture.owner.snapshot(fixture.room)).resolves.toMatchObject({
@@ -195,7 +195,7 @@ export function describeRoomOwnerContract(
           idempotencyKey: "op-after-revoke",
           ops: fixture.applyOps,
         }),
-        "room-revoked",
+        "read-only",
       );
 
       await expect(fixture.owner.snapshot(fixture.room)).resolves.toMatchObject({
@@ -207,7 +207,7 @@ export function describeRoomOwnerContract(
       const fixture = createFixture();
       const missing: RoomRef = { ...fixture.room, id: `${fixture.room.id}-missing` };
 
-      await expectRefusal(fixture.owner.snapshot(missing), "room-not-found");
+      await expectRefusal(fixture.owner.snapshot(missing), "not-found");
       await expectRefusal(
         fixture.owner.apply({
           room: missing,
@@ -215,7 +215,7 @@ export function describeRoomOwnerContract(
           idempotencyKey: "op-missing",
           ops: fixture.applyOps,
         }),
-        "room-not-found",
+        "not-found",
       );
     });
   });

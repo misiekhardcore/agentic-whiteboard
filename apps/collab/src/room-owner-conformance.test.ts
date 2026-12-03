@@ -68,15 +68,15 @@ function seedState(): Uint8Array {
 }
 
 async function errorFor(response: Response): Promise<RoomOwnerError> {
-  let code: RoomOwnerErrorCode = "apply-refused";
+  let code: RoomOwnerErrorCode = "unavailable";
 
   try {
     const body = (await response.json()) as { code?: unknown };
     if (
-      body.code === "invalid-ops" ||
-      body.code === "room-not-found" ||
-      body.code === "room-revoked" ||
-      body.code === "apply-refused"
+      body.code === "invalid-input" ||
+      body.code === "not-found" ||
+      body.code === "read-only" ||
+      body.code === "unavailable"
     ) {
       code = body.code;
     }

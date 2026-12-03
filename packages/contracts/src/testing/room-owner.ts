@@ -60,7 +60,7 @@ function projectOps(
 
     const index = draft.blocks.findIndex((block) => block.id === step.blockId);
     if (index === -1) {
-      throw new RoomOwnerError("invalid-ops", `Block ${step.blockId} does not exist`);
+      throw new RoomOwnerError("invalid-input", `Block ${step.blockId} does not exist`);
     }
 
     draft.blocks[index] = { ...step.block, updatedBy: writtenBy };
@@ -101,7 +101,7 @@ export function createInMemoryRoomOwner(
   function requireRoom(room: RoomRef): StoredRoom {
     const stored = rooms.get(roomKey(room));
     if (stored === undefined) {
-      throw new RoomOwnerError("room-not-found", `No room ${roomKey(room)} is held`);
+      throw new RoomOwnerError("not-found", `No room ${roomKey(room)} is held`);
     }
     return stored;
   }
@@ -123,7 +123,7 @@ export function createInMemoryRoomOwner(
         const stored = requireRoom(input.room);
 
         if (stored.revoked) {
-          throw new RoomOwnerError("room-revoked", `Room ${roomKey(input.room)} was revoked`);
+          throw new RoomOwnerError("read-only", `Room ${roomKey(input.room)} was revoked`);
         }
 
         const replay = stored.applied.get(input.idempotencyKey);
@@ -167,7 +167,7 @@ export function createInMemoryRoomOwner(
 
     ack(): Promise<{ applied: boolean; revision: number }> {
       return Promise.reject(
-        new RoomOwnerError("stale-action", "A document room does not ack canvas actions."),
+        new RoomOwnerError("conflict", "A document room does not ack canvas actions."),
       );
     },
   };

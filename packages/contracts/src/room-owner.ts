@@ -1,5 +1,6 @@
 import type { Actor } from "./actor";
 import type { CanvasAction } from "./canvas";
+import type { RefusalCode } from "./capability";
 import type { JsonValue } from "./json";
 
 export type RoomKind = "doc" | "canvas";
@@ -80,13 +81,14 @@ export type RoomOwnerPort = {
   ack?(room: RoomRef, input: { actionId: string; revision: number }): Promise<AckResult>;
 };
 
-export type RoomOwnerErrorCode =
-  | "room-not-found"
-  | "room-revoked"
-  | "invalid-ops"
-  | "duplicate-id"
-  | "stale-action"
-  | "apply-refused";
+/**
+ * A room owner refuses in the same words a capability does, so a refusal keeps
+ * its code from the room all the way to the model and the interface.
+ */
+export type RoomOwnerErrorCode = Extract<
+  RefusalCode,
+  "not-found" | "invalid-input" | "read-only" | "conflict" | "unavailable"
+>;
 
 export class RoomOwnerError extends Error {
   readonly code: RoomOwnerErrorCode;

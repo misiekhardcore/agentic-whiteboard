@@ -267,11 +267,11 @@ function createRecords(
     // The model may name the record with tldraw's prefix or without it; the
     // name is what has to be usable, never the prefix itself.
     if (shape.id !== undefined && !CANVAS_ID_PATTERN.test(canvasShapeName(shape.id))) {
-      throw new RoomOwnerError("invalid-ops", `Shape id ${shape.id} is not usable`);
+      throw new RoomOwnerError("invalid-input", `Shape id ${shape.id} is not usable`);
     }
     const id = shape.id === undefined ? mintedId(meta, index) : canvasShapeId(shape.id);
     if (existing.has(id) || named.has(id)) {
-      throw new RoomOwnerError("duplicate-id", `Shape ${id} already exists`);
+      throw new RoomOwnerError("invalid-input", `Shape ${id} already exists`);
     }
     named.add(id);
 
@@ -295,7 +295,7 @@ function createRecords(
       if (target === undefined) continue;
       const targetId = canvasShapeId(target);
       if (!existing.has(targetId) && !named.has(targetId)) {
-        throw new RoomOwnerError("invalid-ops", `Shape ${targetId} does not exist`);
+        throw new RoomOwnerError("invalid-input", `Shape ${targetId} does not exist`);
       }
       bindings.push(
         bindingRecord(canvasShapeName(record.id), canvasShapeName(targetId), terminal, meta),
@@ -313,11 +313,11 @@ function selectShapes(content: CanvasContent, ids: readonly string[]): CanvasSha
 
   for (const id of ids) {
     if (!CANVAS_ID_PATTERN.test(canvasShapeName(id))) {
-      throw new RoomOwnerError("invalid-ops", `Shape id ${id} is not usable`);
+      throw new RoomOwnerError("invalid-input", `Shape id ${id} is not usable`);
     }
     const shape = byId.get(canvasShapeId(id));
     if (shape === undefined) {
-      throw new RoomOwnerError("invalid-ops", `Shape ${canvasShapeId(id)} does not exist`);
+      throw new RoomOwnerError("invalid-input", `Shape ${canvasShapeId(id)} does not exist`);
     }
     if (seen.has(shape.id)) continue;
     seen.add(shape.id);
@@ -425,7 +425,7 @@ export function buildCanvasAction(
   meta: BuildMeta,
 ): CanvasAction {
   if (!isRecord(payload)) {
-    throw new RoomOwnerError("invalid-ops", "That canvas action is malformed.");
+    throw new RoomOwnerError("invalid-input", "That canvas action is malformed.");
   }
 
   const base: CanvasAction = { actionId: meta.actionId, shapes: [], bindings: [], remove: [] };
@@ -451,6 +451,6 @@ export function buildCanvasAction(
     case "distribute":
       return { ...base, shapes: layoutRecords(content, payload, meta) };
     default:
-      throw new RoomOwnerError("invalid-ops", "That canvas verb is not supported.");
+      throw new RoomOwnerError("invalid-input", "That canvas verb is not supported.");
   }
 }

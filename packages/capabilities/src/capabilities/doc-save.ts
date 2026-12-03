@@ -3,9 +3,8 @@ import { z } from "zod";
 import { workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
-import { refusal, success } from "../result";
+import { refusal, roomRefusal, success } from "../result";
 
-import { roomRefusal } from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
 /**
@@ -40,7 +39,7 @@ export const docSave = defineCapability<
 
       return success({ revision: saved.revision });
     } catch (error) {
-      return roomRefusal(error);
+      return roomRefusal(error, "document");
     }
   },
 });
