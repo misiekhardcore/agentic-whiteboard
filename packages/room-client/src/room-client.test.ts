@@ -1,5 +1,5 @@
-import { createCanvasShape, RoomOwnerError } from "@v2/contracts";
-import type { ContentOp, RoomRef } from "@v2/contracts";
+import { RoomOwnerError } from "@v2/contracts";
+import type { CanvasShape, ContentOp, RoomRef } from "@v2/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createRoomClient } from "./room-client";
@@ -18,7 +18,20 @@ const appendOp: ContentOp = {
   },
 };
 
-const shape = createCanvasShape({ id: "card-1", type: "geo" }, "user:seed");
+const shape: CanvasShape = {
+  id: "shape:card-1",
+  typeName: "shape",
+  type: "geo",
+  x: 0,
+  y: 0,
+  rotation: 0,
+  index: "a1",
+  parentId: "page:page",
+  isLocked: false,
+  opacity: 1,
+  meta: { canvasWrittenBy: "user:seed" },
+  props: { w: 100, h: 100 },
+};
 
 const originalFetch = globalThis.fetch;
 
@@ -109,11 +122,43 @@ describe("createRoomClient", () => {
       ops: [appendOp],
     });
 
-    expect(result).toEqual({ revision: "rev-5", applied: 1 });
+    expect(result).toEqual({ revision: "rev-5", applied: 1, mode: "server" });
     expect(calls[0]?.url).toBe("http://doc:3003/apply/doc-1");
     expect(JSON.parse(calls[0]?.init?.body as string)).toMatchObject({
       idempotencyKey: "op-1",
       ops: [appendOp],
+      mode: "auto",
+    });
+  });
+
+  it("reads presence, acks and checks an action through the canvas room", async () => {
+    const bodies = [
+      Response.json({ boards: 2 }),
+      Response.json({ ok: true, applied: true, revision: 3 }),
+      Response.json({ applied: true, revision: 3 }),
+    ];
+    let index = 0;
+    const { calls } = stubFetch(() => bodies[index++] ?? Response.json({}));
+    const port = client();
+
+    await expect(port.presence(canvasRoom)).resolves.toEqual({ boards: 2 });
+    await expect(port.ack(canvasRoom, { actionId: "op-1", revision: 3 })).resolves.toEqual({
+      applied: true,
+      revision: 3,
+    });
+    await expect(port.actionState(canvasRoom, "op-1")).resolves.toEqual({
+      applied: true,
+      revision: 3,
+    });
+
+    expect(calls.map((call) => call.url)).toEqual([
+      "http://canvas:3004/presence/workspace-1",
+      "http://canvas:3004/ack/workspace-1",
+      "http://canvas:3004/actions/workspace-1/op-1",
+    ]);
+    expect(JSON.parse(calls[1]?.init?.body as string)).toEqual({
+      actionId: "op-1",
+      revision: 3,
     });
   });
 

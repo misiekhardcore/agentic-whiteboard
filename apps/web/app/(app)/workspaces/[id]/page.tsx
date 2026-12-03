@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { AgentPanel } from "./_components/AgentPanel";
+import { CanvasActions } from "./_components/CanvasActions";
 import { CanvasBoard } from "./_components/CanvasBoard";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
@@ -69,69 +70,71 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
             ) : null}
           </header>
 
-          <div className="grid flex-1 gap-5 pt-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="flex flex-col gap-5">
-              {view.readOnly ? (
-                <Alert variant="destructive" className="banner">
-                  <AlertTitle>This workspace is archived</AlertTitle>
-                  <AlertDescription>
-                    The document stays readable, but the room refuses every write until the
-                    workspace is restored.
-                  </AlertDescription>
-                </Alert>
-              ) : null}
+          <CanvasActions workspaceId={id}>
+            <div className="grid flex-1 gap-5 pt-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+              <div className="flex flex-col gap-5">
+                {view.readOnly ? (
+                  <Alert variant="destructive" className="banner">
+                    <AlertTitle>This workspace is archived</AlertTitle>
+                    <AlertDescription>
+                      The document stays readable, but the room refuses every write until the
+                      workspace is restored.
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
 
-              <section aria-label="Document">
-                <Card className="doc-shell overflow-hidden p-0">
-                  {docService !== null && docServiceUp ? (
-                    <DocEditor workspaceId={id} readOnly={view.readOnly} />
-                  ) : (
-                    <DocNotice
-                      title="The document is unavailable"
-                      description="This deployment has no document service running. Everything else in this workspace still works."
-                    />
-                  )}
-                </Card>
-              </section>
+                <section aria-label="Document">
+                  <Card className="doc-shell overflow-hidden p-0">
+                    {docService !== null && docServiceUp ? (
+                      <DocEditor workspaceId={id} readOnly={view.readOnly} />
+                    ) : (
+                      <DocNotice
+                        title="The document is unavailable"
+                        description="This deployment has no document service running. Everything else in this workspace still works."
+                      />
+                    )}
+                  </Card>
+                </section>
 
-              <section aria-label="Canvas">
-                <Card className="doc-shell overflow-hidden p-0">
-                  {canvasService !== null && canvasServiceUp ? (
-                    <CanvasBoard workspaceId={id} readOnly={view.readOnly} />
-                  ) : (
-                    <DocNotice
-                      title="The canvas is unavailable"
-                      description="This deployment has no canvas service running. Everything else in this workspace still works."
-                    />
-                  )}
-                </Card>
-              </section>
+                <section aria-label="Canvas">
+                  <Card className="doc-shell overflow-hidden p-0">
+                    {canvasService !== null && canvasServiceUp ? (
+                      <CanvasBoard workspaceId={id} readOnly={view.readOnly} />
+                    ) : (
+                      <DocNotice
+                        title="The canvas is unavailable"
+                        description="This deployment has no canvas service running. Everything else in this workspace still works."
+                      />
+                    )}
+                  </Card>
+                </section>
 
-              {id === DEMO_WORKSPACE.id ? (
-                <p className="text-sm text-muted-foreground">
-                  Read-only path:{" "}
-                  <Link
-                    href={routes.workspace(DEMO_ARCHIVED_WORKSPACE.id)}
-                    className="font-medium text-foreground underline underline-offset-4"
-                  >
-                    open an archived workspace
-                  </Link>
-                  .
-                </p>
-              ) : null}
-            </div>
+                {id === DEMO_WORKSPACE.id ? (
+                  <p className="text-sm text-muted-foreground">
+                    Read-only path:{" "}
+                    <Link
+                      href={routes.workspace(DEMO_ARCHIVED_WORKSPACE.id)}
+                      className="font-medium text-foreground underline underline-offset-4"
+                    >
+                      open an archived workspace
+                    </Link>
+                    .
+                  </p>
+                ) : null}
+              </div>
 
-            {/* A chat needs a box of its own: on a phone it takes most of the
+              {/* A chat needs a box of its own: on a phone it takes most of the
                 viewport so the composer stays within reach, and on a wide screen
                 it sticks at the page's own 3rem padding and fills what is left
                 of the viewport, so it never runs past the content box. */}
-            <aside
-              aria-label="Agent"
-              className="flex h-[60dvh] min-h-0 flex-col lg:sticky lg:top-12 lg:h-[calc(100dvh-6rem)]"
-            >
-              <AgentPanel workspaceId={id} />
-            </aside>
-          </div>
+              <aside
+                aria-label="Agent"
+                className="flex h-[60dvh] min-h-0 flex-col lg:sticky lg:top-12 lg:h-[calc(100dvh-6rem)]"
+              >
+                <AgentPanel workspaceId={id} />
+              </aside>
+            </div>
+          </CanvasActions>
         </>
       ) : (
         <>

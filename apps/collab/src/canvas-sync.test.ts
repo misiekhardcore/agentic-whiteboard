@@ -2,7 +2,6 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { createCanvasShape } from "@v2/contracts";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 
@@ -27,12 +26,53 @@ afterAll(async () => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-function applyBody(idempotencyKey: string, ops: unknown[]) {
+function applyBody(
+  idempotencyKey: string,
+  ops: unknown[],
+  options: { mode?: string; actor?: unknown } = {},
+) {
   return JSON.stringify({
-    actor: { type: "user", userId: "user-1", accountId: "account-1" },
+    actor: options.actor ?? { type: "user", userId: "user-1", accountId: "account-1" },
     idempotencyKey,
     ops,
+    ...(options.mode === undefined ? {} : { mode: options.mode }),
   });
+}
+
+const createCard = (id: string) => ({
+  kind: "create",
+  payload: { shapes: [{ type: "geo", id }] },
+});
+
+async function openBoard(roomId: string, userId = "user-1"): Promise<WebSocket> {
+  const token = service.mintRoomToken({
+    audience: "canvas",
+    userId,
+    roomId,
+    accountId: "account-1",
+    permission: "write",
+    readOnly: false,
+  });
+  const socket = new WebSocket(
+    `${baseUrl.replace(/^http/, "ws")}/connect/${roomId}?token=${encodeURIComponent(token)}`,
+  );
+  await new Promise<void>((resolve, reject) => {
+    socket.once("open", () => resolve());
+    socket.once("error", reject);
+  });
+  return socket;
+}
+
+async function closeSocket(socket: WebSocket): Promise<void> {
+  const closed = new Promise<void>((resolve) => socket.once("close", () => resolve()));
+  socket.close();
+  await closed;
+}
+
+async function presenceOf(roomId: string): Promise<number> {
+  const response = await fetch(`${baseUrl}/presence/${roomId}`, { headers: authorization });
+  const body = (await response.json()) as { boards: number };
+  return body.boards;
 }
 
 describe("the canvas sync service", () => {
@@ -55,27 +95,10 @@ describe("the canvas sync service", () => {
   });
 
   it("admits a socket with a canvas token for its room", async () => {
-    const roomId = "room-token-room";
-    const token = service.mintRoomToken({
-      audience: "canvas",
-      userId: "user-1",
-      roomId,
-      accountId: "account-1",
-      permission: "write",
-      readOnly: false,
-    });
-    const socket = new WebSocket(
-      `${baseUrl.replace(/^http/, "ws")}/connect/${roomId}?token=${encodeURIComponent(token)}`,
-    );
+    const socket = await openBoard("room-token-room");
 
-    const opened = await new Promise<boolean>((resolve) => {
-      socket.on("open", () => resolve(true));
-      socket.on("close", () => resolve(false));
-      socket.on("error", () => resolve(false));
-    });
-
-    expect(opened).toBe(true);
-    socket.close();
+    expect(socket.readyState).toBe(WebSocket.OPEN);
+    await closeSocket(socket);
   });
 
   it("refuses snapshot and apply without the service credential", async () => {
@@ -90,50 +113,35 @@ describe("the canvas sync service", () => {
     expect(apply.status).toBe(401);
   });
 
-  it("applies a batch once and shows it in the snapshot", async () => {
-    const ops = [
-      {
-        kind: "create-shapes",
-        payload: { shapes: [createCanvasShape({ id: "card-1", type: "geo" }, "user:user-1")] },
-      },
-    ];
-
-    const first = await fetch(`${baseUrl}/apply/room-apply`, {
+  it("applies one verb once and shows it in the snapshot", async () => {
+    const response = await fetch(`${baseUrl}/apply/room-apply`, {
       method: "POST",
       headers: authorization,
-      body: applyBody("op-apply", ops),
+      body: applyBody("op-apply", [createCard("card-1")]),
     });
-    expect(first.status).toBe(200);
-    expect(await first.json()).toEqual({ revision: 2, applied: 1 });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ revision: 2, applied: 1, mode: "server" });
 
     const replay = await fetch(`${baseUrl}/apply/room-apply`, {
       method: "POST",
       headers: authorization,
-      body: applyBody("op-apply", ops),
+      body: applyBody("op-apply", [createCard("card-1")]),
     });
     expect(replay.status).toBe(200);
-    expect(await replay.json()).toEqual({ revision: 2, applied: 0 });
+    expect(await replay.json()).toEqual({ revision: 2, applied: 0, mode: "server" });
 
     const snapshot = await fetch(`${baseUrl}/snapshot/room-apply`, { headers: authorization });
     const body = (await snapshot.json()) as { content: { shapes: { id: string }[] } };
     expect(body.content.shapes.map((shape) => shape.id)).toEqual(["shape:card-1"]);
   });
 
-  it("applies nothing when a batch contains an invalid operation", async () => {
+  it("applies nothing when a verb is not one this canvas knows", async () => {
     const before = await fetch(`${baseUrl}/snapshot/room-invalid`, { headers: authorization });
 
     const response = await fetch(`${baseUrl}/apply/room-invalid`, {
       method: "POST",
       headers: authorization,
-      body: applyBody("op-invalid", [
-        {
-          kind: "create-shapes",
-          payload: {
-            shapes: [createCanvasShape({ id: "valid-card", type: "geo" }, "user:user-1")],
-          },
-        },
-        { kind: "create-shapes", payload: { shapes: [{ id: "bad id!" }] } },
-      ]),
+      body: applyBody("op-invalid", [{ kind: "add-node", payload: {} }]),
     });
     expect(response.status).toBe(400);
 
@@ -141,16 +149,28 @@ describe("the canvas sync service", () => {
     expect(await after.json()).toEqual(await before.json());
   });
 
+  it("refuses a duplicate id rather than rewriting the shape", async () => {
+    const response = await fetch(`${baseUrl}/apply/room-duplicate`, {
+      method: "POST",
+      headers: authorization,
+      body: applyBody("op-duplicate", [createCard("card-1")]),
+    });
+    expect(response.status).toBe(200);
+
+    const duplicate = await fetch(`${baseUrl}/apply/room-duplicate`, {
+      method: "POST",
+      headers: authorization,
+      body: applyBody("op-duplicate-2", [createCard("card-1")]),
+    });
+    expect(duplicate.status).toBe(409);
+    expect(await duplicate.json()).toMatchObject({ code: "duplicate-id" });
+  });
+
   it("refuses apply after revoke but keeps the content readable", async () => {
     const apply = await fetch(`${baseUrl}/apply/room-revoke`, {
       method: "POST",
       headers: authorization,
-      body: applyBody("op-before-revoke", [
-        {
-          kind: "create-shapes",
-          payload: { shapes: [createCanvasShape({ id: "card-1", type: "geo" }, "user:user-1")] },
-        },
-      ]),
+      body: applyBody("op-before-revoke", [createCard("card-1")]),
     });
     expect(apply.status).toBe(200);
 
@@ -163,18 +183,118 @@ describe("the canvas sync service", () => {
     const refused = await fetch(`${baseUrl}/apply/room-revoke`, {
       method: "POST",
       headers: authorization,
-      body: applyBody("op-after-revoke", [
-        {
-          kind: "create-shapes",
-          payload: { shapes: [createCanvasShape({ id: "card-2", type: "geo" }, "user:user-1")] },
-        },
-      ]),
+      body: applyBody("op-after-revoke", [createCard("card-2")]),
     });
     expect(refused.status).toBe(409);
 
     const snapshot = await fetch(`${baseUrl}/snapshot/room-revoke`, { headers: authorization });
     const body = (await snapshot.json()) as { content: { shapes: { id: string }[] } };
     expect(body.content.shapes.map((shape) => shape.id)).toEqual(["shape:card-1"]);
+  });
+
+  it("counts the boards connected to a room from its own sockets", async () => {
+    const roomId = "room-presence";
+    const first = await openBoard(roomId);
+    const second = await openBoard(roomId);
+
+    expect(await presenceOf(roomId)).toBe(2);
+
+    await closeSocket(second);
+    expect(await presenceOf(roomId)).toBe(1);
+
+    await closeSocket(first);
+    expect(await presenceOf(roomId)).toBe(0);
+  });
+
+  it("hands the records to an open board and waits for its ack", async () => {
+    const roomId = "room-client";
+    const board = await openBoard(roomId);
+
+    const response = await fetch(`${baseUrl}/apply/${roomId}`, {
+      method: "POST",
+      headers: authorization,
+      body: applyBody("op-client", [createCard("card-1")], {
+        mode: "client",
+        actor: {
+          type: "agent",
+          runId: "run-1",
+          accountId: "account-1",
+          requestedByUserId: "user-1",
+        },
+      }),
+    });
+    expect(response.status).toBe(200);
+
+    const body = (await response.json()) as {
+      revision: number;
+      applied: number;
+      mode: string;
+      expectedRevision: number;
+      action: {
+        actionId: string;
+        shapes: { id: string; meta: Record<string, unknown> }[];
+        bindings: unknown[];
+        remove: unknown[];
+      };
+    };
+
+    expect(body).toMatchObject({
+      revision: 1,
+      applied: 0,
+      mode: "client",
+      expectedRevision: 1,
+      action: { actionId: "op-client", bindings: [], remove: [] },
+    });
+    expect(body.action.shapes).toHaveLength(1);
+    expect(body.action.shapes[0]).toMatchObject({
+      id: "shape:card-1",
+      meta: { canvasWrittenBy: "agent:run-1", agentAction: "op-client" },
+    });
+
+    const waiting = await fetch(`${baseUrl}/actions/${roomId}/op-client`, {
+      headers: authorization,
+    });
+    expect(await waiting.json()).toEqual({ applied: false, revision: 1 });
+
+    const acked = await fetch(`${baseUrl}/ack/${roomId}`, {
+      method: "POST",
+      headers: authorization,
+      body: JSON.stringify({ actionId: "op-client", revision: 2 }),
+    });
+    expect(acked.status).toBe(200);
+    expect(await acked.json()).toEqual({ ok: true, applied: true, revision: 2 });
+
+    const applied = await fetch(`${baseUrl}/actions/${roomId}/op-client`, {
+      headers: authorization,
+    });
+    expect(await applied.json()).toEqual({ applied: true, revision: 2 });
+
+    const stale = await fetch(`${baseUrl}/ack/${roomId}`, {
+      method: "POST",
+      headers: authorization,
+      body: JSON.stringify({ actionId: "op-client", revision: 3 }),
+    });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({ code: "stale-action" });
+
+    await closeSocket(board);
+  });
+
+  it("applies on the server when no board is connected", async () => {
+    const response = await fetch(`${baseUrl}/apply/room-headless`, {
+      method: "POST",
+      headers: authorization,
+      body: applyBody("op-headless", [createCard("card-1")], {
+        actor: {
+          type: "agent",
+          runId: "run-1",
+          accountId: "account-1",
+          requestedByUserId: "user-1",
+        },
+      }),
+    });
+
+    expect(await response.json()).toMatchObject({ mode: "server", applied: 1 });
   });
 
   it("refuses a room another instance holds, naming the holder", async () => {

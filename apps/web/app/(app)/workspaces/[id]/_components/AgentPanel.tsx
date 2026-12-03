@@ -35,6 +35,8 @@ import type { UIMessage } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { actionTextOf, answerShowsContent } from "./agent-transcript";
+import { useCanvasActions } from "./CanvasActions";
+import type { CanvasActionRecords } from "./CanvasActions";
 
 function textOf(message: UIMessage): string {
   return message.parts
@@ -94,6 +96,20 @@ function statusLine(state: RunState, streaming: boolean): string {
 /** The library types its row against the SDK's tool unions; this picks them out. */
 function isToolPart(part: UIMessage["parts"][number]): part is ToolPart {
   return part.type === "dynamic-tool" || part.type.startsWith("tool-");
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** The records a canvas tool result carries, or null when it carries none. */
+function recordsOf(value: unknown): CanvasActionRecords | null {
+  if (!isRecord(value)) return null;
+  const { shapes, bindings, remove } = value;
+  if (!Array.isArray(shapes) || !Array.isArray(bindings) || !Array.isArray(remove)) return null;
+  if (!remove.every((id) => typeof id === "string")) return null;
+
+  return { shapes, bindings, remove };
 }
 
 /** The browser's clipboard writes it; the row reports its own confirmation. */
@@ -201,8 +217,38 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
   const [composerNotice, setComposerNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const sent = useRef(false);
+  const { publish } = useCanvasActions();
+  const published = useRef(new Set<string>());
 
   const streaming = status === "submitted" || status === "streaming";
+
+  // Only parts that arrive during a stream are published: a thread loaded from
+  // the checkpoint must not replay its whole history onto the board.
+  useEffect(() => {
+    if (!streaming) return;
+
+    for (const message of messages) {
+      for (const part of message.parts) {
+        if (!isToolPart(part)) continue;
+        if (!part.type.startsWith("tool-canvas-")) continue;
+        if (part.state !== "output-available") continue;
+
+        const output = part.output;
+        if (!isRecord(output) || output.mode !== "client") continue;
+
+        const records = recordsOf(output.records);
+        if (records === null) continue;
+        if (published.current.has(part.toolCallId)) continue;
+
+        published.current.add(part.toolCallId);
+        publish({
+          id: part.toolCallId,
+          records,
+          revision: typeof output.ackRevision === "number" ? output.ackRevision : undefined,
+        });
+      }
+    }
+  }, [messages, publish, streaming]);
 
   const load = useCallback(async () => {
     const thread = await fetchThread(workspaceId);

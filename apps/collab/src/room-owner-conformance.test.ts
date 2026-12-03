@@ -114,7 +114,7 @@ function serviceOwner(): RoomOwnerPort {
       if (!response.ok) throw await errorFor(response);
 
       const body = (await response.json()) as { revision: number; applied: number };
-      return { revision: `rev-${body.revision}`, applied: body.applied };
+      return { revision: `rev-${body.revision}`, applied: body.applied, mode: "server" };
     },
 
     async save(reference: RoomRef): Promise<{ revision: string }> {

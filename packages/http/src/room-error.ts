@@ -13,7 +13,8 @@ export function statusForRoomOwnerError(code: RoomOwnerErrorCode): number {
     case "room-not-found":
       return 404;
     case "room-revoked":
-      return 409;
+    case "duplicate-id":
+    case "stale-action":
     case "apply-refused":
       return 409;
   }

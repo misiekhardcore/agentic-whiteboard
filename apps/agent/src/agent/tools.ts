@@ -22,6 +22,14 @@ export type ToolDefinition = {
 
 export type ToolResult = { ok: boolean; output: unknown };
 
+/**
+ * The replay key is the run's and the call's, never the model's. It is stable
+ * across a retry of the same call, so the room applies the action once.
+ */
+export function idempotencyKeyFor(runId: string, callId: string): string {
+  return `${runId}-${callId}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80);
+}
+
 /** Tools are executed through the capability kernel, never directly. */
 export type ToolCatalog = {
   definitions(): ToolDefinition[];
@@ -119,12 +127,19 @@ export function createToolCatalog(ports: {
         };
       }
 
+      // The run names the workspace and stamps the replay key; a model
+      // argument can only override a field the capability did not hand it.
+      const supplied = capability.tool?.runSupplies ?? [];
       const result = await invoke(
         capability as AppCapability<unknown, Record<string, unknown>, unknown>,
         contextFor(run),
-        // The run names the workspace; a model argument can only override a
-        // field the capability did not hand it.
-        { ...(call.args as Record<string, unknown>), ...runValuesOf(capability, run) },
+        {
+          ...(call.args as Record<string, unknown>),
+          ...runValuesOf(capability, run),
+          ...(supplied.includes("idempotencyKey")
+            ? { idempotencyKey: idempotencyKeyFor(run.runId, call.id) }
+            : {}),
+        },
       );
 
       return { ok: result.ok, output: result };

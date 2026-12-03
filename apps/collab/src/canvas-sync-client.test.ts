@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { TLSyncClient } from "@tldraw/sync-core";
-import { createCanvasArrowBinding, createCanvasShape } from "@v2/contracts";
 import { atom, createTLStore, createTLSchema } from "tldraw";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
@@ -148,36 +147,29 @@ describe("a canvas board that is already open", () => {
         idempotencyKey: "op-live-shape",
         ops: [
           {
-            kind: "create-shapes",
+            kind: "create",
             payload: {
               shapes: [
-                createCanvasShape({ id: "card-1", type: "geo", x: 120, y: 80 }, "user:user-1"),
-                createCanvasShape({ id: "card-2", type: "geo", x: 400, y: 80 }, "user:user-1"),
-                createCanvasShape({ id: "note-1", type: "note", x: 600, y: 80 }, "user:user-1"),
-                createCanvasShape(
-                  {
-                    id: "arrow-1",
-                    type: "arrow",
-                    x: 120,
-                    y: 80,
-                    props: { end: { x: 280, y: 0 } },
-                  },
-                  "user:user-1",
-                ),
+                { type: "geo", id: "card-1", x: 120, y: 80 },
+                { type: "geo", id: "card-2", x: 400, y: 80 },
+                { type: "note", id: "note-1", x: 600, y: 80, text: "Remember" },
+                {
+                  type: "arrow",
+                  id: "arrow-1",
+                  x: 120,
+                  y: 80,
+                  fromId: "card-1",
+                  toId: "card-2",
+                },
               ],
-            },
-          },
-          {
-            kind: "create-bindings",
-            payload: {
-              bindings: [createCanvasArrowBinding({ fromId: "arrow-1", toId: "card-2" })],
             },
           },
         ],
       }),
     });
     expect(applied.status).toBe(200);
-    expect(await applied.json()).toEqual({ revision: 2, applied: 5 });
+    // Four shapes and the arrow's two bindings: one record per attached end.
+    expect(await applied.json()).toMatchObject({ revision: 2, applied: 6, mode: "server" });
 
     // No reload, no new socket, no snapshot request: the diff arrives on the
     // connection this board already holds.
@@ -194,8 +186,6 @@ describe("a canvas board that is already open", () => {
     const arrow = store.get("shape:arrow-1" as never) as { type: string } | undefined;
     expect(arrow?.type).toBe("arrow");
 
-    // The binding is a record on the same store the board draws from, so the
-    // arrow it names follows the shape it attaches to.
     const binding = store.get("binding:arrow-1-end" as never) as
       { typeName: string; fromId: string; toId: string; props: { terminal: string } } | undefined;
     expect(binding).toMatchObject({
