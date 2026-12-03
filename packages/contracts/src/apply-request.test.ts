@@ -16,7 +16,23 @@ describe("reading an apply request", () => {
       actor,
       idempotencyKey: "op-1",
       ops: [{ kind: "append-block", payload: {} }],
+      mode: "auto",
     });
+  });
+
+  it("reads the apply mode the service decides by", () => {
+    expect(
+      readApplyRequest({
+        actor,
+        idempotencyKey: "op-1",
+        mode: "client",
+        ops: [],
+      })?.mode,
+    ).toBe("client");
+
+    expect(
+      readApplyRequest({ actor, idempotencyKey: "op-1", mode: "sideways", ops: [] }),
+    ).toBeNull();
   });
 
   it("refuses a body that is not an object", () => {

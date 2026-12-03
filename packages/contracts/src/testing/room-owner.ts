@@ -128,11 +128,11 @@ export function createInMemoryRoomOwner(
 
         const replay = stored.applied.get(input.idempotencyKey);
         if (replay !== undefined) {
-          return { revision: replay.revision, applied: 0 };
+          return { revision: replay.revision, applied: 0, mode: "server" };
         }
 
         if (input.ops.length === 0) {
-          return { revision: stored.revision, applied: 0 };
+          return { revision: stored.revision, applied: 0, mode: "server" };
         }
 
         const nextContent = projectOps(
@@ -145,7 +145,7 @@ export function createInMemoryRoomOwner(
         stored.content = nextContent;
         stored.revision = revision;
 
-        const result: ApplyResult = { revision, applied: input.ops.length };
+        const result: ApplyResult = { revision, applied: input.ops.length, mode: "server" };
         stored.applied.set(input.idempotencyKey, result);
         return result;
       });
@@ -159,6 +159,22 @@ export function createInMemoryRoomOwner(
       return settled(() => {
         requireRoom(room).revoked = true;
       });
+    },
+
+    presence(): Promise<{ boards: number }> {
+      return Promise.resolve({ boards: 0 });
+    },
+
+    ack(): Promise<{ applied: boolean; revision: number }> {
+      return Promise.reject(
+        new RoomOwnerError("stale-action", "A document room does not ack canvas actions."),
+      );
+    },
+
+    actionState(): Promise<{ applied: boolean; revision: number }> {
+      return Promise.reject(
+        new RoomOwnerError("stale-action", "A document room has no canvas action."),
+      );
     },
   };
 }

@@ -24,15 +24,26 @@ describe("the capability registry's tool projection", () => {
 
     expect(tools.map((capability) => capability.name)).toEqual([
       "doc.read",
+      "doc.append",
+      "doc.replace",
       "canvas.read",
-      "canvas.create-shapes",
-      "canvas.create-bindings",
-      "canvas.update-shapes",
-      "canvas.delete-shapes",
+      "canvas.create",
+      "canvas.update",
+      "canvas.delete",
+      "canvas.label",
+      "canvas.move",
+      "canvas.place",
+      "canvas.align",
+      "canvas.stack",
+      "canvas.distribute",
     ]);
 
     for (const tool of tools) {
-      expect(tool.tool).toEqual({ kind: "tool", runSupplies: ["workspaceId"] });
+      expect(tool.tool?.runSupplies, tool.name).toContain("workspaceId");
+      if (tool.effect === "write") {
+        // The run stamps the replay key; the model never sees the field.
+        expect(tool.tool?.runSupplies, tool.name).toContain("idempotencyKey");
+      }
       expect(tool.callers).toContain("agent");
       expect(agentCapabilities).toContain(tool);
     }

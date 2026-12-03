@@ -25,6 +25,7 @@ export const docReplace = defineCapability<
   description: "Replace one block in a workspace document by its identity, exactly once per key.",
   effect: "write",
   callers: ["human", "agent"],
+  tool: { kind: "tool", runSupplies: ["workspaceId", "idempotencyKey"] },
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,
