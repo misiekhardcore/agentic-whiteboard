@@ -22,8 +22,8 @@ import { authorizeWorkspaceWrite } from "./workspace-write";
 /** An id a model may name: tldraw's prefix is optional, the name is not. */
 export const shapeIdSchema = z.string().regex(/^(shape:)?[A-Za-z0-9_-]{1,120}$/);
 
-export const shapeIdsSchema = z.array(shapeIdSchema).min(1).max(200);
-export const shapeJsonSchema = z.record(z.string(), z.json());
+const shapeIdsSchema = z.array(shapeIdSchema).min(1).max(200);
+const shapeJsonSchema = z.record(z.string(), z.json());
 
 const pointSchema = z.object({ x: z.number().finite(), y: z.number().finite() });
 
@@ -98,7 +98,7 @@ export const focusedShapeSchema = z.discriminatedUnion("type", [
   }),
 ]);
 
-export const shapeUpdateSchema = z.object({
+const shapeUpdateSchema = z.object({
   id: shapeIdSchema,
   x: z.number().finite().optional(),
   y: z.number().finite().optional(),
@@ -108,7 +108,7 @@ export const shapeUpdateSchema = z.object({
   props: shapeJsonSchema.optional(),
 });
 
-export const ALIGN_EDGES = [
+const ALIGN_EDGES = [
   "left",
   "right",
   "top",
@@ -117,11 +117,11 @@ export const ALIGN_EDGES = [
   "center-vertical",
 ] as const;
 
-export const STACK_DIRECTIONS = ["row", "column"] as const;
-export const DISTRIBUTE_AXES = ["horizontal", "vertical"] as const;
+const STACK_DIRECTIONS = ["row", "column"] as const;
+const DISTRIBUTE_AXES = ["horizontal", "vertical"] as const;
 
 /** The records an open board applies, as the tool result carries them. */
-export type CanvasRecords = Pick<CanvasAction, "shapes" | "bindings" | "remove">;
+type CanvasRecords = Pick<CanvasAction, "shapes" | "bindings" | "remove">;
 
 export const canvasVerbOutputSchema = z.object({
   revision: z.string(),
@@ -165,7 +165,7 @@ export function canvasRoomFor(workspace: WorkspaceRecord): RoomRef {
  * apply call and the refusal mapping live here, so a verb cannot forget one of
  * them.
  */
-export async function applyCanvasVerb(
+async function applyCanvasVerb(
   context: CapabilityContext,
   workspace: WorkspaceRecord,
   input: { idempotencyKey: string; payload: CanvasVerbPayload },
