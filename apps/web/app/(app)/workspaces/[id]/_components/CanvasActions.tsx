@@ -3,25 +3,12 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
-/** The records one agent action carries: put these, remove those. */
-export type CanvasActionRecords = {
-  shapes: unknown[];
-  bindings: unknown[];
-  remove: string[];
-};
-
-export type CanvasAction = {
-  /** The agent's tool call; also the room's replay key. */
-  id: string;
-  records: CanvasActionRecords;
-  /** The revision the ack must name, when the action came from the room. */
-  revision?: number;
-};
+import type { CanvasHandover } from "./canvas-handover";
 
 type CanvasActionsValue = {
   /** Actions published by the panel, in the order they arrived. */
-  actions: CanvasAction[];
-  publish: (action: CanvasAction) => void;
+  actions: CanvasHandover[];
+  publish: (action: CanvasHandover) => void;
   ack: (actionId: string, revision?: number) => void;
 };
 
@@ -39,9 +26,9 @@ export function CanvasActions({
   workspaceId: string;
   children: ReactNode;
 }) {
-  const [actions, setActions] = useState<CanvasAction[]>([]);
+  const [actions, setActions] = useState<CanvasHandover[]>([]);
 
-  const publish = useCallback((action: CanvasAction) => {
+  const publish = useCallback((action: CanvasHandover) => {
     setActions((current) =>
       current.some((candidate) => candidate.id === action.id) ? current : [...current, action],
     );
