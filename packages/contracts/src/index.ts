@@ -25,15 +25,10 @@ export {
 } from "./changes";
 export {
   CANVAS_AGENT_ACTION_FIELD,
-  CANVAS_ARROW_SHAPE_TYPE,
-  CANVAS_BINDING_ID_PREFIX,
-  CANVAS_BINDING_TERMINALS,
-  CANVAS_BINDING_TYPES,
   CANVAS_ID_PATTERN,
   CANVAS_PAGE_ID,
   CANVAS_SHAPE_ID_PREFIX,
   CANVAS_SHAPE_INDEX,
-  CANVAS_SHAPE_TYPES,
   CANVAS_WRITTEN_BY_FIELD,
   canvasBindingId,
   canvasBindingName,
@@ -41,7 +36,6 @@ export {
   canvasShapeName,
   isCanvasBinding,
   isCanvasContent,
-  isCanvasShape,
   sortCanvasBindings,
   sortCanvasShapes,
 } from "./canvas";
@@ -49,10 +43,8 @@ export type {
   CanvasAction,
   CanvasBinding,
   CanvasBindingTerminal,
-  CanvasBindingType,
   CanvasContent,
   CanvasShape,
-  CanvasShapeType,
 } from "./canvas";
 export {
   alignShapes,
@@ -65,20 +57,12 @@ export {
   stackShapes,
 } from "./canvas-intent";
 export type {
-  CanvasAlignEdge,
   CanvasDistributeAxis,
   CanvasStackDirection,
   CanvasVerbPayload,
   FocusedArrowShape,
-  FocusedDrawShape,
-  FocusedGeoShape,
-  FocusedLineShape,
-  FocusedNoteShape,
   FocusedShape,
   FocusedShapeOrUnknown,
-  FocusedShapeUpdate,
-  FocusedTextShape,
-  FocusedUnknownShape,
 } from "./canvas-intent";
 export {
   BLOCK_ID_PATTERN,

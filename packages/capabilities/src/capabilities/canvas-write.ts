@@ -161,10 +161,6 @@ export function canvasRoomFor(workspace: WorkspaceRecord): RoomRef {
   return { kind: "canvas", id: workspace.id, accountId: workspace.accountId };
 }
 
-function recordsOf(action: CanvasAction): CanvasRecords {
-  return { shapes: action.shapes, bindings: action.bindings, remove: action.remove };
-}
-
 /**
  * The one canvas write path: the lifecycle refusal, the room reference, the
  * apply call and the refusal mapping live here, so a verb cannot forget one of
@@ -202,7 +198,11 @@ export async function applyCanvasVerb(
         note: "Handed to the open board; it applies and acks the action.",
         actionId: result.action.actionId,
         ackRevision: (result.expectedRevision ?? 0) + 1,
-        records: recordsOf(result.action),
+        records: {
+          shapes: result.action.shapes,
+          bindings: result.action.bindings,
+          remove: result.action.remove,
+        },
       });
     }
 

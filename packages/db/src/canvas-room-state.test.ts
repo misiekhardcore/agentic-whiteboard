@@ -6,13 +6,9 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  bumpCanvasRoomRevision,
   ensureCanvasRoomStateTable,
-  hasCanvasActionApplied,
-  markCanvasActionRevoked,
   readCanvasRoomState,
-  recordCanvasActionApplied,
-  recordCanvasActionPending,
+  writeCanvasRoomState,
 } from "./canvas-room-state";
 
 const directories: string[] = [];
@@ -43,49 +39,30 @@ describe("the canvas room state", () => {
     });
   });
 
-  it("bumps the revision once per action and returns the new one", () => {
-    const { db } = open();
-    readCanvasRoomState(db, "room-1");
-
-    expect(bumpCanvasRoomRevision(db, "room-1")).toBe(2);
-    expect(bumpCanvasRoomRevision(db, "room-1")).toBe(3);
-    expect(readCanvasRoomState(db, "room-1").revision).toBe(3);
-  });
-
-  it("records an applied action and answers whether it is applied", () => {
-    const { db } = open();
-
-    recordCanvasActionApplied(db, "room-1", "call-1", 2);
-
-    expect(hasCanvasActionApplied(db, "room-1", "call-1")).toBe(true);
-    expect(hasCanvasActionApplied(db, "room-1", "call-2")).toBe(false);
-    expect(readCanvasRoomState(db, "room-1").applied).toEqual({ "call-1": 2 });
-  });
-
-  it("holds an action as pending until it is acked", () => {
-    const { db } = open();
-
-    recordCanvasActionPending(db, "room-1", "call-1");
-
-    expect(hasCanvasActionApplied(db, "room-1", "call-1")).toBe(false);
-    expect(readCanvasRoomState(db, "room-1").applied).toEqual({ "call-1": 0 });
-  });
-
-  it("marks the room revoked and keeps it across a reopen", () => {
+  it("keeps the revision, the applied actions and the revoke flag across a reopen", () => {
     const first = open();
-    markCanvasActionRevoked(first.db, "room-1");
-    bumpCanvasRoomRevision(first.db, "room-1");
-    recordCanvasActionApplied(first.db, "room-1", "call-1", 2);
+    writeCanvasRoomState(first.db, "room-1", {
+      revision: 3,
+      applied: { "call-1": 2, "call-2": 0 },
+      revoked: true,
+    });
     first.db.close();
 
     const reopened = new DatabaseSync(first.path);
-    ensureCanvasRoomStateTable(reopened);
-
     expect(readCanvasRoomState(reopened, "room-1")).toEqual({
-      revision: 2,
-      applied: { "call-1": 2 },
+      revision: 3,
+      applied: { "call-1": 2, "call-2": 0 },
       revoked: true,
     });
     reopened.close();
+  });
+
+  it("falls back to nothing applied and not revoked for a row it cannot read", () => {
+    const { db } = open();
+    db.prepare(
+      "INSERT INTO canvas_room_state (room_id, revision, applied_json, revoked_json) VALUES (?, ?, ?, ?)",
+    ).run("room-2", 4, "not json", "not json");
+
+    expect(readCanvasRoomState(db, "room-2")).toEqual({ revision: 4, applied: {}, revoked: false });
   });
 });

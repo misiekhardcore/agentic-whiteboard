@@ -51,4 +51,17 @@ describe("the capability registry's tool projection", () => {
     const reads = tools.filter((tool) => tool.effect === "read");
     expect(reads.map((tool) => tool.name)).toEqual(["doc.read", "canvas.read"]);
   });
+
+  it("never asks the model for the workspace or the replay key", () => {
+    for (const capability of capabilities.filter(
+      (candidate) =>
+        candidate.name.startsWith("canvas.") ||
+        candidate.name === "doc.append" ||
+        candidate.name === "doc.replace",
+    )) {
+      const projected = JSON.stringify(capability.parameters);
+      expect(projected).not.toContain("workspaceId");
+      expect(projected).not.toContain("idempotencyKey");
+    }
+  });
 });

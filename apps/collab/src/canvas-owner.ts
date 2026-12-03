@@ -24,14 +24,7 @@ import type {
   SaveResult,
   Snapshot,
 } from "@v2/contracts";
-import {
-  bumpCanvasRoomRevision,
-  hasCanvasActionApplied,
-  markCanvasActionRevoked,
-  readCanvasRoomState,
-  recordCanvasActionApplied,
-  recordCanvasActionPending,
-} from "@v2/db/canvas-room-state";
+import { readCanvasRoomState, writeCanvasRoomState } from "@v2/db/canvas-room-state";
 
 import { buildCanvasAction } from "./canvas-record";
 
@@ -165,7 +158,7 @@ export class TldrawCanvasRoom {
       throw new RoomOwnerError("room-revoked", "This canvas room was revoked.");
     }
 
-    if (hasCanvasActionApplied(this.db, this.roomId, input.idempotencyKey)) {
+    if ((state.applied[input.idempotencyKey] ?? 0) > 0) {
       return { revision: `rev-${state.revision}`, applied: 0, mode: "server" };
     }
 
@@ -191,7 +184,10 @@ export class TldrawCanvasRoom {
     });
 
     if ((input.mode ?? "server") === "client") {
-      recordCanvasActionPending(this.db, this.roomId, input.idempotencyKey);
+      writeCanvasRoomState(this.db, this.roomId, {
+        ...state,
+        applied: { ...state.applied, [input.idempotencyKey]: 0 },
+      });
       return {
         revision: `rev-${state.revision}`,
         applied: 0,
@@ -216,8 +212,12 @@ export class TldrawCanvasRoom {
       );
     }
 
-    const revision = bumpCanvasRoomRevision(this.db, this.roomId);
-    recordCanvasActionApplied(this.db, this.roomId, input.idempotencyKey, revision);
+    const revision = state.revision + 1;
+    writeCanvasRoomState(this.db, this.roomId, {
+      ...state,
+      revision,
+      applied: { ...state.applied, [input.idempotencyKey]: revision },
+    });
 
     return {
       revision: `rev-${revision}`,
@@ -234,8 +234,12 @@ export class TldrawCanvasRoom {
       throw new RoomOwnerError("stale-action", "That action is not waiting for this board.");
     }
 
-    const next = bumpCanvasRoomRevision(this.db, this.roomId);
-    recordCanvasActionApplied(this.db, this.roomId, actionId, next);
+    const next = state.revision + 1;
+    writeCanvasRoomState(this.db, this.roomId, {
+      ...state,
+      revision: next,
+      applied: { ...state.applied, [actionId]: next },
+    });
     return { applied: true, revision: next };
   }
 
@@ -244,7 +248,8 @@ export class TldrawCanvasRoom {
   }
 
   revoke(): Promise<void> {
-    markCanvasActionRevoked(this.db, this.roomId);
+    const state = readCanvasRoomState(this.db, this.roomId);
+    writeCanvasRoomState(this.db, this.roomId, { ...state, revoked: true });
     return Promise.resolve();
   }
 

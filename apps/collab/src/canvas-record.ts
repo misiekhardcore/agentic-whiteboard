@@ -33,7 +33,7 @@ import type {
  * service is the only place that knows what a new shape's props are.
  */
 
-const SHAPE_DEFAULTS: Record<string, Record<string, JsonValue>> = {
+const SHAPE_DEFAULTS = {
   geo: {
     w: 100,
     h: 100,
@@ -95,7 +95,6 @@ const SHAPE_DEFAULTS: Record<string, Record<string, JsonValue>> = {
     scale: 1,
     textLastEditedBy: null,
   },
-  frame: { w: 320, h: 180, name: "", color: "black" },
   line: { color: "black", dash: "draw", size: "m", spline: "line", points: {}, scale: 1 },
   draw: {
     color: "black",
@@ -109,7 +108,7 @@ const SHAPE_DEFAULTS: Record<string, Record<string, JsonValue>> = {
     scaleX: 1,
     scaleY: 1,
   },
-};
+} satisfies Record<string, Record<string, JsonValue>>;
 
 const BINDING_DEFAULTS: Record<string, JsonValue> = {
   isPrecise: false,
@@ -173,63 +172,66 @@ function shapeRecord(
   };
 }
 
-function defaultOf(base: Record<string, JsonValue>, key: string, fallback: JsonValue): JsonValue {
-  const value = base[key];
-  return value === undefined ? fallback : value;
-}
-
 function propsOf(shape: FocusedShape): Record<string, JsonValue> {
-  const base = SHAPE_DEFAULTS[shape.type] ?? SHAPE_DEFAULTS.geo ?? {};
-
   switch (shape.type) {
-    case "geo":
+    case "geo": {
+      const base = SHAPE_DEFAULTS.geo;
       return {
         ...base,
-        w: shape.w ?? defaultOf(base, "w", 100),
-        h: shape.h ?? defaultOf(base, "h", 100),
-        geo: shape.geo ?? defaultOf(base, "geo", "rectangle"),
-        color: shape.color ?? defaultOf(base, "color", "black"),
+        w: shape.w ?? base.w,
+        h: shape.h ?? base.h,
+        geo: shape.geo ?? base.geo,
+        color: shape.color ?? base.color,
         richText: richTextOf(shape.text),
       };
-    case "text":
+    }
+    case "text": {
+      const base = SHAPE_DEFAULTS.text;
       return {
         ...base,
-        w: shape.w ?? defaultOf(base, "w", 200),
-        color: shape.color ?? defaultOf(base, "color", "black"),
+        w: shape.w ?? base.w,
+        color: shape.color ?? base.color,
         richText: richTextOf(shape.text),
       };
-    case "note":
+    }
+    case "note": {
+      const base = SHAPE_DEFAULTS.note;
       return {
         ...base,
-        color: shape.color ?? defaultOf(base, "color", "black"),
+        color: shape.color ?? base.color,
         richText: richTextOf(shape.text),
       };
+    }
     case "arrow": {
-      const arrow = shape;
+      const base = SHAPE_DEFAULTS.arrow;
       // A bound arrow is repositioned by its binding; a zero-length body would
       // still be an invalid record, so it keeps a drawable default until then.
       return {
         ...base,
-        color: arrow.color ?? defaultOf(base, "color", "black"),
-        start: arrow.start ?? { x: 0, y: 0 },
-        end: arrow.end ?? { x: 200, y: 0 },
-        richText: richTextOf(arrow.text),
+        color: shape.color ?? base.color,
+        start: shape.start ?? base.start,
+        end: shape.end ?? base.end,
+        richText: richTextOf(shape.text),
       };
     }
-    case "line":
+    case "line": {
+      const base = SHAPE_DEFAULTS.line;
       return {
         ...base,
-        color: shape.color ?? defaultOf(base, "color", "black"),
+        color: shape.color ?? base.color,
         points: Object.fromEntries(
           (shape.points ?? []).map((point, index) => [String(index), point]),
         ),
       };
-    case "draw":
+    }
+    case "draw": {
+      const base = SHAPE_DEFAULTS.draw;
       return {
         ...base,
-        color: shape.color ?? defaultOf(base, "color", "black"),
+        color: shape.color ?? base.color,
         segments: shape.segments ?? [],
       };
+    }
   }
 }
 
@@ -248,10 +250,6 @@ function bindingRecord(
     meta: writerMeta(meta, {}),
     props: { ...BINDING_DEFAULTS, terminal },
   };
-}
-
-function idName(id: string): string {
-  return canvasShapeName(id);
 }
 
 function createRecords(
@@ -299,7 +297,9 @@ function createRecords(
       if (!existing.has(targetId) && !named.has(targetId)) {
         throw new RoomOwnerError("invalid-ops", `Shape ${targetId} does not exist`);
       }
-      bindings.push(bindingRecord(idName(record.id), idName(targetId), terminal, meta));
+      bindings.push(
+        bindingRecord(canvasShapeName(record.id), canvasShapeName(targetId), terminal, meta),
+      );
     }
   }
 

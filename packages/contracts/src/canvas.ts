@@ -24,10 +24,6 @@ export const CANVAS_PAGE_ID = "page:page";
 /** Any valid fractional index; the server never reorders a board. */
 export const CANVAS_SHAPE_INDEX = "a1";
 
-/** The shape types a verb may create. */
-export const CANVAS_SHAPE_TYPES = ["geo", "arrow", "text", "note", "line", "draw"] as const;
-export type CanvasShapeType = (typeof CANVAS_SHAPE_TYPES)[number];
-
 /** The shape type an arrow binding's `fromId` names. */
 export const CANVAS_ARROW_SHAPE_TYPE = "arrow";
 
