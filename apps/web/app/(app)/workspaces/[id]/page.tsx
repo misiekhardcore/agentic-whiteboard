@@ -1,7 +1,6 @@
 import { Alert, AlertDescription, AlertTitle } from "@konopskidev/ui/components/alert";
 import { Badge } from "@konopskidev/ui/components/badge";
 import { Card } from "@konopskidev/ui/components/card";
-import { DEMO_ARCHIVED_WORKSPACE, DEMO_WORKSPACE } from "@v2/db/demo";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -108,19 +107,6 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                     )}
                   </Card>
                 </section>
-
-                {id === DEMO_WORKSPACE.id ? (
-                  <p className="text-sm text-muted-foreground">
-                    Read-only path:{" "}
-                    <Link
-                      href={routes.workspace(DEMO_ARCHIVED_WORKSPACE.id)}
-                      className="font-medium text-foreground underline underline-offset-4"
-                    >
-                      open an archived workspace
-                    </Link>
-                    .
-                  </p>
-                ) : null}
               </div>
 
               {/* A chat needs a box of its own: on a phone it takes most of the
