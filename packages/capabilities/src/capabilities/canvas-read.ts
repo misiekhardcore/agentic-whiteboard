@@ -1,4 +1,4 @@
-import { canvasBounds, canvasShapeName, isCanvasContent, sortCanvasShapes } from "@v2/contracts";
+import { canvasShapeName, isCanvasContent, sortCanvasShapes } from "@v2/contracts";
 import type { CanvasBinding, CanvasShape, FocusedShapeOrUnknown, Snapshot } from "@v2/contracts";
 import { z } from "zod";
 
@@ -10,20 +10,11 @@ import { refusal, success } from "../result";
 import { canvasRoomFor, focusedShapeSchema } from "./canvas-write";
 
 const MAX_SHAPES = 200;
-const CLUSTER_MARGIN = 40;
 
 const unknownShapeSchema = z.object({
   type: z.literal("unknown"),
   id: z.string(),
   record: z.custom<CanvasShape>(),
-});
-
-const clusterSchema = z.object({
-  x: z.number(),
-  y: z.number(),
-  w: z.number(),
-  h: z.number(),
-  shapeIds: z.array(z.string()),
 });
 
 function textOf(richText: unknown): string | undefined {
@@ -96,58 +87,19 @@ function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): Focu
   }
 }
 
-function boundsOverlap(
-  left: ReturnType<typeof canvasBounds>,
-  right: ReturnType<typeof canvasBounds>,
-) {
-  return !(
-    left.x + left.w + CLUSTER_MARGIN < right.x ||
-    right.x + right.w + CLUSTER_MARGIN < left.x ||
-    left.y + left.h + CLUSTER_MARGIN < right.y ||
-    right.y + right.h + CLUSTER_MARGIN < left.y
-  );
-}
-
-/** Groups near shapes into the clusters the model reasons about. */
-function clustersOf(shapes: readonly CanvasShape[]) {
-  const groups: CanvasShape[][] = [];
-
-  for (const shape of shapes) {
-    const box = canvasBounds([shape]);
-    const group = groups.find((candidate) => boundsOverlap(canvasBounds(candidate), box));
-    if (group === undefined) groups.push([shape]);
-    else group.push(shape);
-  }
-
-  return groups.map((group) => {
-    const bounds = canvasBounds(group);
-    return {
-      x: bounds.x,
-      y: bounds.y,
-      w: bounds.w,
-      h: bounds.h,
-      shapeIds: group.map((shape) => canvasShapeName(shape.id)),
-    };
-  });
-}
-
 /**
- * `canvas.read`: the board as focused shapes and their clusters, in z-order.
- * It declares no change and never returns raw store records, so the model
- * reads the same vocabulary it writes.
+ * `canvas.read`: the board as focused shapes, in z-order. It declares no
+ * change and never returns raw store records, so the model reads the same
+ * vocabulary it writes.
  */
 export const canvasRead = defineCapability<
   { workspaceId: string },
-  {
-    revision: string;
-    shapes: FocusedShapeOrUnknown[];
-    clusters: { x: number; y: number; w: number; h: number; shapeIds: string[] }[];
-  },
+  { revision: string; shapes: FocusedShapeOrUnknown[] },
   WorkspaceRecord
 >({
   name: "canvas.read",
   description:
-    "Read the workspace canvas as focused shapes in board order, with the clusters their positions form. Use it before changing a board, because it names the ids every other verb takes.",
+    "Read the workspace canvas as focused shapes in board order. Use it before changing a board, because it names the ids every other verb takes.",
   effect: "read",
   callers: ["human", "agent"],
   tool: { kind: "tool", runSupplies: ["workspaceId"] },
@@ -155,7 +107,6 @@ export const canvasRead = defineCapability<
   output: z.object({
     revision: z.string(),
     shapes: z.array(z.union([focusedShapeSchema, unknownShapeSchema])),
-    clusters: z.array(clusterSchema),
   }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
@@ -180,7 +131,6 @@ export const canvasRead = defineCapability<
     return success({
       revision: snapshot.revision,
       shapes: shapes.map((shape) => focusedOf(shape, bindings)),
-      clusters: clustersOf(shapes),
     });
   },
 });
