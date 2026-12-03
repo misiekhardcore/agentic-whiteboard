@@ -1,5 +1,4 @@
 export { actorReference, callerOf, isActor } from "./actor";
-export { actorReference as canvasActorReference, isActor as isCanvasActor } from "./actor";
 export { readApplyRequest } from "./apply-request";
 export type { ApplyRequest } from "./apply-request";
 export { AGENT_RUN_STATUSES, isAgentRunStatus } from "./agent";
@@ -57,9 +56,7 @@ export type {
 } from "./canvas";
 export {
   alignShapes,
-  arrowBindingsOf,
   canvasBounds,
-  CANVAS_VERBS,
   CanvasIntentError,
   distributeShapes,
   labelShapes,
@@ -70,11 +67,7 @@ export {
 export type {
   CanvasAlignEdge,
   CanvasDistributeAxis,
-  CanvasIntentErrorCode,
-  CanvasLabel,
-  CanvasPosition,
   CanvasStackDirection,
-  CanvasVerb,
   CanvasVerbPayload,
   FocusedArrowShape,
   FocusedDrawShape,
@@ -107,7 +100,6 @@ export type {
   DocProjection,
   ReplaceBlockOp,
 } from "./doc-content";
-export { IDEMPOTENCY_KEY_PATTERN as CANVAS_IDEMPOTENCY_KEY_PATTERN } from "./doc-content";
 export type { JsonValue } from "./json";
 export { RoomOwnerError } from "./room-owner";
 export type {

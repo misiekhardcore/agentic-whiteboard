@@ -234,15 +234,6 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
       return;
     }
 
-    const actionMatch = request.method === "GET" ? ROOM_ROUTES.action.exec(path) : null;
-    if (actionMatch?.[1] !== undefined && actionMatch[2] !== undefined) {
-      const [, actionRoomId, actionId] = actionMatch;
-      await withRoom(actionRoomId, "", response, (entry) => {
-        sendJson(response, 200, entry.owner.actionState(actionId));
-      });
-      return;
-    }
-
     const ackMatch = request.method === "POST" ? ROOM_ROUTES.ack.exec(path) : null;
     if (ackMatch?.[1] !== undefined) {
       const ackRoomId = ackMatch[1];

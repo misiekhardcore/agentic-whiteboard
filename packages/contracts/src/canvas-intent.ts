@@ -1,4 +1,4 @@
-import type { CanvasShape, CanvasBindingTerminal } from "./canvas";
+import type { CanvasShape } from "./canvas";
 import type { JsonValue } from "./json";
 
 /**
@@ -101,28 +101,12 @@ export type CanvasVerbPayload =
   | { kind: "create"; shapes: FocusedShape[] }
   | { kind: "update"; shapes: FocusedShapeUpdate[] }
   | { kind: "delete"; ids: string[] }
-  | { kind: "read" }
   | { kind: "label"; ids: string[]; text: string }
   | { kind: "move"; ids: string[]; dx: number; dy: number }
   | { kind: "place"; ids: string[]; x: number; y: number }
   | { kind: "align"; ids: string[]; edge: CanvasAlignEdge }
   | { kind: "stack"; ids: string[]; direction: CanvasStackDirection; gap: number }
   | { kind: "distribute"; ids: string[]; axis: CanvasDistributeAxis };
-
-export const CANVAS_VERBS = [
-  "create",
-  "update",
-  "delete",
-  "read",
-  "label",
-  "move",
-  "place",
-  "align",
-  "stack",
-  "distribute",
-] as const;
-
-export type CanvasVerb = (typeof CANVAS_VERBS)[number];
 
 export type CanvasIntentErrorCode = "too-few-shapes" | "missing-shape";
 
@@ -297,20 +281,4 @@ export function distributeShapes(
     cursor += (horizontal ? box.w : box.h) + gap;
     return { id: shape.id, ...next };
   });
-}
-
-/** The binding record an arrow's two named ends produce. */
-export function arrowBindingsOf(shape: FocusedArrowShape): {
-  fromId: string;
-  toId: string;
-  terminal: CanvasBindingTerminal;
-}[] {
-  const bindings: { fromId: string; toId: string; terminal: CanvasBindingTerminal }[] = [];
-  if (shape.fromId !== undefined) {
-    bindings.push({ fromId: shape.id ?? "", toId: shape.fromId, terminal: "start" });
-  }
-  if (shape.toId !== undefined) {
-    bindings.push({ fromId: shape.id ?? "", toId: shape.toId, terminal: "end" });
-  }
-  return bindings;
 }

@@ -1,7 +1,7 @@
 export type CanvasService = {
   /** The address the browser's socket dials. */
   wsUrl: string;
-  /** The address the app uses for health, snapshot and revoke. */
+  /** The address the app uses for health and the room's HTTP doors. */
   httpUrl: string;
   /** The shared secret the app signs with and presents to the service. */
   secret: string;

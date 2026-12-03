@@ -5,7 +5,7 @@ import { invoke } from "../invoke";
 import { contextFor } from "../test-support/canvas-context";
 import { actionOf, createCanvasPort } from "../test-support/canvas-port";
 
-import { canvasCreate } from "./canvas-create";
+import { canvasCreate } from "./canvas-write";
 
 const input = {
   workspaceId: "ws-run",
@@ -46,7 +46,6 @@ describe("applying a canvas verb", () => {
         expectedRevision: 1,
         action: actionOf("call-1"),
       }),
-      boards: 1,
     });
 
     const result = await invoke(canvasCreate, contextFor(canvas.port), input);

@@ -70,7 +70,6 @@ function canvasRooms(calls: ApplyInput[]): RoomOwnerPort {
     revoke: () => Promise.resolve(),
     presence: () => Promise.resolve({ boards: 0 }),
     ack: () => Promise.resolve({ applied: true, revision: 2 }),
-    actionState: () => Promise.resolve({ applied: false, revision: 1 }),
   };
 }
 

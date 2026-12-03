@@ -78,8 +78,6 @@ export type RoomOwnerPort = {
   presence?(room: RoomRef): Promise<{ boards: number }>;
   /** Confirms the open board applied an action, at the revision it produced. */
   ack?(room: RoomRef, input: { actionId: string; revision: number }): Promise<AckResult>;
-  /** The state an action is in: applied, or still waiting for its board. */
-  actionState?(room: RoomRef, actionId: string): Promise<AckResult>;
 };
 
 export type RoomOwnerErrorCode =

@@ -239,13 +239,6 @@ export class TldrawCanvasRoom {
     return { applied: true, revision: next };
   }
 
-  actionState(actionId: string): AckResult {
-    return {
-      applied: hasCanvasActionApplied(this.db, this.roomId, actionId),
-      revision: this.revision(),
-    };
-  }
-
   save(): Promise<SaveResult> {
     return Promise.resolve({ revision: `rev-${this.revision()}` });
   }

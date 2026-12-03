@@ -5,15 +5,17 @@ import { invoke } from "../invoke";
 import { contextFor } from "../test-support/canvas-context";
 import { createCanvasPort } from "../test-support/canvas-port";
 
-import { canvasAlign } from "./canvas-align";
-import { canvasCreate } from "./canvas-create";
-import { canvasDelete } from "./canvas-delete";
-import { canvasDistribute } from "./canvas-distribute";
-import { canvasLabel } from "./canvas-label";
-import { canvasMove } from "./canvas-move";
-import { canvasPlace } from "./canvas-place";
-import { canvasStack } from "./canvas-stack";
-import { canvasUpdate } from "./canvas-update";
+import {
+  canvasAlign,
+  canvasCreate,
+  canvasDelete,
+  canvasDistribute,
+  canvasLabel,
+  canvasMove,
+  canvasPlace,
+  canvasStack,
+  canvasUpdate,
+} from "./canvas-write";
 
 /**
  * Every write verb is one intent over the same port: the capability's job is

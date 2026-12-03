@@ -1,16 +1,18 @@
 import { billingCheckout } from "./capabilities/billing-checkout";
 import { billingPortal } from "./capabilities/billing-portal";
 import { billingRead } from "./capabilities/billing-read";
-import { canvasAlign } from "./capabilities/canvas-align";
-import { canvasCreate } from "./capabilities/canvas-create";
-import { canvasDelete } from "./capabilities/canvas-delete";
-import { canvasDistribute } from "./capabilities/canvas-distribute";
-import { canvasLabel } from "./capabilities/canvas-label";
-import { canvasMove } from "./capabilities/canvas-move";
-import { canvasPlace } from "./capabilities/canvas-place";
 import { canvasRead } from "./capabilities/canvas-read";
-import { canvasStack } from "./capabilities/canvas-stack";
-import { canvasUpdate } from "./capabilities/canvas-update";
+import {
+  canvasAlign,
+  canvasCreate,
+  canvasDelete,
+  canvasDistribute,
+  canvasLabel,
+  canvasMove,
+  canvasPlace,
+  canvasStack,
+  canvasUpdate,
+} from "./capabilities/canvas-write";
 import { createWorkspace } from "./capabilities/create-workspace";
 import { docAppend } from "./capabilities/doc-append";
 import { docConnection } from "./capabilities/doc-connection";

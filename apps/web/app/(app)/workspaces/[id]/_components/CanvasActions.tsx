@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 
 /** The records one agent action carries: put these, remove those. */
@@ -18,20 +18,11 @@ export type CanvasAction = {
   revision?: number;
 };
 
-/** What the board hands the panel at send time, in Phase E. */
-export type CanvasSnapshot = {
-  selection: string[];
-  viewport?: { x: number; y: number; w: number; h: number };
-  recentActions: string[];
-};
-
 type CanvasActionsValue = {
   /** Actions published by the panel, in the order they arrived. */
   actions: CanvasAction[];
   publish: (action: CanvasAction) => void;
   ack: (actionId: string, revision?: number) => void;
-  provideSnapshot: (get: (() => CanvasSnapshot) | null) => void;
-  captureSnapshot: () => CanvasSnapshot | null;
 };
 
 const CanvasActionsContext = createContext<CanvasActionsValue | null>(null);
@@ -49,7 +40,6 @@ export function CanvasActions({
   children: ReactNode;
 }) {
   const [actions, setActions] = useState<CanvasAction[]>([]);
-  const snapshotOf = useRef<(() => CanvasSnapshot) | null>(null);
 
   const publish = useCallback((action: CanvasAction) => {
     setActions((current) =>
@@ -70,22 +60,7 @@ export function CanvasActions({
     [workspaceId],
   );
 
-  const provideSnapshot = useCallback((get: (() => CanvasSnapshot) | null) => {
-    snapshotOf.current = get;
-  }, []);
-
-  const captureSnapshot = useCallback((): CanvasSnapshot | null => {
-    try {
-      return snapshotOf.current?.() ?? null;
-    } catch {
-      return null;
-    }
-  }, []);
-
-  const value = useMemo(
-    () => ({ actions, publish, ack, provideSnapshot, captureSnapshot }),
-    [actions, publish, ack, provideSnapshot, captureSnapshot],
-  );
+  const value = useMemo(() => ({ actions, publish, ack }), [actions, publish, ack]);
 
   return <CanvasActionsContext.Provider value={value}>{children}</CanvasActionsContext.Provider>;
 }

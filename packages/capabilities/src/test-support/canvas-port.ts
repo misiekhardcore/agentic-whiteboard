@@ -1,11 +1,4 @@
-import type {
-  ApplyInput,
-  ApplyResult,
-  CanvasAction,
-  RoomOwnerPort,
-  RoomRef,
-  Snapshot,
-} from "@v2/contracts";
+import type { ApplyInput, ApplyResult, CanvasAction, RoomOwnerPort, RoomRef } from "@v2/contracts";
 
 /**
  * The seam a verb capability is tested at is `RoomOwnerPort`: the capability
@@ -15,49 +8,27 @@ import type {
 export type CanvasPort = {
   port: RoomOwnerPort;
   calls: ApplyInput[];
-  applied: string[];
 };
 
 export function createCanvasPort(
-  options: {
-    snapshot?: Snapshot;
-    apply?: (input: ApplyInput) => Promise<ApplyResult> | ApplyResult;
-    boards?: number;
-    actionState?: (actionId: string) => Promise<boolean> | boolean;
-  } = {},
+  options: { apply?: (input: ApplyInput) => Promise<ApplyResult> | ApplyResult } = {},
 ): CanvasPort {
   const calls: ApplyInput[] = [];
-  const applied: string[] = [];
   const room: RoomRef = { kind: "canvas", id: "ws-run", accountId: "account-1" };
 
   const port: RoomOwnerPort = {
     snapshot: () =>
-      Promise.resolve(
-        options.snapshot ?? { room, revision: "rev-1", content: { shapes: [], bindings: [] } },
-      ),
+      Promise.resolve({ room, revision: "rev-1", content: { shapes: [], bindings: [] } }),
     apply: async (input) => {
       calls.push(input);
-      const result = options.apply?.(input) ?? {
-        revision: "rev-2",
-        applied: 1,
-        mode: "server" as const,
-      };
-      return Promise.resolve(result);
+      return options.apply?.(input) ?? { revision: "rev-2", applied: 1, mode: "server" };
     },
     save: () => Promise.resolve({ revision: "rev-1" }),
     revoke: () => Promise.resolve(),
-    presence: () => Promise.resolve({ boards: options.boards ?? 0 }),
-    ack: (_room, input) => {
-      applied.push(input.actionId);
-      return Promise.resolve({ applied: true, revision: input.revision });
-    },
-    actionState: async (_room, actionId) => ({
-      applied: await Promise.resolve(options.actionState?.(actionId) ?? true),
-      revision: 2,
-    }),
+    presence: () => Promise.resolve({ boards: 0 }),
   };
 
-  return { port, calls, applied };
+  return { port, calls };
 }
 
 export function actionOf(actionId: string): CanvasAction {

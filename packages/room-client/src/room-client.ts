@@ -13,8 +13,7 @@ import type {
 import type { FetchLike, RoomService } from "./service";
 
 /** The client implements the canvas doors as well as the shared ones. */
-export type RoomClient = RoomOwnerPort &
-  Required<Pick<RoomOwnerPort, "presence" | "ack" | "actionState">>;
+export type RoomClient = RoomOwnerPort & Required<Pick<RoomOwnerPort, "presence" | "ack">>;
 
 export type RoomClientOptions = {
   doc: RoomService | null;
@@ -72,8 +71,8 @@ function readNumber(value: unknown): number | null {
  * doors and the error codes are the same on both.
  *
  * Content itself travels over the browser's socket. This port is how the
- * server reads a room, applies a batch once per request key, writes a snapshot
- * back and closes live sessions on archive.
+ * server reads a room, applies an operation once per request key, saves on
+ * demand and closes live sessions on archive.
  */
 export function createRoomClient(options: RoomClientOptions): RoomClient {
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -233,21 +232,6 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
 
       if (!response.ok) {
         throw await errorFrom(response, "stale-action", SERVICE_NAMES[room.kind]);
-      }
-
-      const body = (await response.json()) as { applied?: unknown; revision?: unknown };
-      return { applied: body.applied === true, revision: readNumber(body.revision) ?? 0 };
-    },
-
-    async actionState(room: RoomRef, actionId: string): Promise<AckResult> {
-      const service = serviceFor(room);
-      const response = await fetchImpl(
-        `${service.httpUrl}/actions/${encodeURIComponent(room.id)}/${encodeURIComponent(actionId)}`,
-        { headers: { authorization: `Bearer ${service.secret}` }, cache: "no-store" },
-      );
-
-      if (!response.ok) {
-        throw await errorFrom(response, "room-not-found", SERVICE_NAMES[room.kind]);
       }
 
       const body = (await response.json()) as { applied?: unknown; revision?: unknown };

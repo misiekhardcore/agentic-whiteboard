@@ -52,16 +52,18 @@ export type {
 export { billingCheckout } from "./capabilities/billing-checkout";
 export { billingPortal } from "./capabilities/billing-portal";
 export { billingRead } from "./capabilities/billing-read";
-export { canvasAlign } from "./capabilities/canvas-align";
-export { canvasCreate } from "./capabilities/canvas-create";
-export { canvasDelete } from "./capabilities/canvas-delete";
-export { canvasDistribute } from "./capabilities/canvas-distribute";
-export { canvasLabel } from "./capabilities/canvas-label";
-export { canvasMove } from "./capabilities/canvas-move";
-export { canvasPlace } from "./capabilities/canvas-place";
 export { canvasRead } from "./capabilities/canvas-read";
-export { canvasStack } from "./capabilities/canvas-stack";
-export { canvasUpdate } from "./capabilities/canvas-update";
+export {
+  canvasAlign,
+  canvasCreate,
+  canvasDelete,
+  canvasDistribute,
+  canvasLabel,
+  canvasMove,
+  canvasPlace,
+  canvasStack,
+  canvasUpdate,
+} from "./capabilities/canvas-write";
 export {
   createWorkspace,
   DEFAULT_WORKSPACE_NAME,

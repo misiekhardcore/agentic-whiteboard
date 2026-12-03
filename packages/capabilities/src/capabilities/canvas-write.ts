@@ -5,6 +5,7 @@ import type {
   CanvasShape,
   CanvasVerbPayload,
   ContentOp,
+  InputSchema,
   Refusal,
   Result,
   RoomRef,
@@ -13,7 +14,11 @@ import { z } from "zod";
 
 import { workspaceReadOnly } from "../can";
 import type { CapabilityContext, WorkspaceRecord } from "../context";
+import { defineCapability } from "../define";
 import { refusal, success } from "../result";
+
+import { idempotencyKeySchema } from "./doc-write";
+import { authorizeWorkspaceWrite } from "./workspace-write";
 
 /** An id a model may name: tldraw's prefix is optional, the name is not. */
 export const shapeIdSchema = z.string().regex(/^(shape:)?[A-Za-z0-9_-]{1,120}$/);
@@ -229,3 +234,169 @@ export function canvasRefusal(error: unknown): Refusal {
 
   return refusal("unavailable", "The canvas could not be written right now.");
 }
+
+type VerbKind = CanvasVerbPayload["kind"];
+
+type VerbInput<Shape extends z.ZodRawShape> = {
+  workspaceId: string;
+  idempotencyKey: string;
+} & z.infer<z.ZodObject<Shape>>;
+
+/**
+ * The payload is the verb's own fields plus its kind; the workspace and the
+ * idempotency key belong to the run, not to the intent the room applies.
+ */
+function payloadOf<Kind extends VerbKind>(kind: Kind, input: object): CanvasVerbPayload {
+  const payload: Record<string, unknown> = { ...(input as Record<string, unknown>), kind };
+  delete payload.workspaceId;
+  delete payload.idempotencyKey;
+  return payload as unknown as CanvasVerbPayload;
+}
+
+/**
+ * Every write verb is the same capability around a different body: the tool
+ * projection, the room reference, the archived check and the output are shared,
+ * and a verb supplies only its name, its fields and the shape ids it reports.
+ */
+function writeVerb<Kind extends VerbKind, Shape extends z.ZodRawShape>(spec: {
+  kind: Kind;
+  name: string;
+  description: string;
+  fields: Shape;
+  shapeIds: (input: VerbInput<Shape>, result: CanvasVerbOutcome) => string[];
+}) {
+  return defineCapability<VerbInput<Shape>, CanvasVerbOutcome, WorkspaceRecord>({
+    name: spec.name,
+    description: spec.description,
+    effect: "write",
+    callers: ["human", "agent"],
+    tool: { kind: "tool", runSupplies: ["workspaceId", "idempotencyKey"] },
+    // The schema is the verb's fields plus the two the run supplies; the cast
+    // only tells TypeScript what zod already infers at runtime.
+    input: z.object({
+      workspaceId: z.string().min(1),
+      idempotencyKey: idempotencyKeySchema,
+      ...spec.fields,
+    }) as unknown as InputSchema<VerbInput<Shape>>,
+    output: canvasVerbOutputSchema,
+    authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
+    run: async (context, input, workspace) => {
+      const result = await applyCanvasVerb(context, workspace, {
+        idempotencyKey: input.idempotencyKey,
+        payload: payloadOf(spec.kind, input),
+      });
+
+      if (!result.ok) return result;
+
+      return success({ ...result, shapeIds: spec.shapeIds(input, result) });
+    },
+  });
+}
+
+/**
+ * `canvas.create`: focused shapes in, full tldraw records out. An arrow names
+ * the shapes its ends attach to, so the binding travels with the arrow instead
+ * of needing a verb of its own.
+ */
+export const canvasCreate = writeVerb({
+  kind: "create",
+  name: "canvas.create",
+  description:
+    "Create shapes on the workspace canvas. Each shape is one focused intent: a geo with optional text, a text, a note, an arrow, a line or a draw. Give an id to name it later; an arrow's fromId and toId attach its two ends to shapes. Do not create a shape whose id is already on the board.",
+  fields: { shapes: z.array(focusedShapeSchema).min(1).max(50) },
+  shapeIds: (input, result) =>
+    result.records?.shapes.map((shape) => shape.id) ??
+    input.shapes.flatMap((shape) => (shape.id === undefined ? [] : [shape.id])),
+});
+
+/** `canvas.update`: the fields an existing shape changes, one write. */
+export const canvasUpdate = writeVerb({
+  kind: "update",
+  name: "canvas.update",
+  description:
+    "Change existing shapes on the workspace canvas: position, rotation, lock, opacity or tldraw props. Each shape is named by id and written at most once per call.",
+  fields: { shapes: z.array(shapeUpdateSchema).min(1).max(50) },
+  shapeIds: (input) => input.shapes.map((shape) => shape.id),
+});
+
+/** `canvas.delete`: remove shapes by id; the bindings that name them go first. */
+export const canvasDelete = writeVerb({
+  kind: "delete",
+  name: "canvas.delete",
+  description:
+    "Delete shapes from the workspace canvas by id. A binding that attaches an arrow to a deleted shape is removed with it. Naming a shape that is not on the board refuses the call.",
+  fields: { ids: shapeIdsSchema },
+  shapeIds: (input) => input.ids,
+});
+
+/** `canvas.label`: set the same text on each named shape. */
+export const canvasLabel = writeVerb({
+  kind: "label",
+  name: "canvas.label",
+  description:
+    "Set the text on existing shapes, one text for every shape named. Use it to title a card, caption a note or label an arrow.",
+  fields: { ids: shapeIdsSchema, text: z.string().min(1).max(10_000) },
+  shapeIds: (input) => input.ids,
+});
+
+/** `canvas.move`: shift a set by a delta; the room stores absolute positions. */
+export const canvasMove = writeVerb({
+  kind: "move",
+  name: "canvas.move",
+  description:
+    "Move shapes by a delta: dx and dy are in board units. The room turns the delta into absolute positions, so a board that applies it twice lands in the same place.",
+  fields: {
+    ids: shapeIdsSchema,
+    dx: z.number().finite().min(-100_000).max(100_000),
+    dy: z.number().finite().min(-100_000).max(100_000),
+  },
+  shapeIds: (input) => input.ids,
+});
+
+/** `canvas.place`: move a set so its bounding box sits at a point. */
+export const canvasPlace = writeVerb({
+  kind: "place",
+  name: "canvas.place",
+  description:
+    "Move a set of shapes so the box around them starts at x and y, keeping their relative layout.",
+  fields: {
+    ids: shapeIdsSchema,
+    x: z.number().finite().min(-100_000).max(100_000),
+    y: z.number().finite().min(-100_000).max(100_000),
+  },
+  shapeIds: (input) => input.ids,
+});
+
+/** `canvas.align`: align a set against its own bounding box. */
+export const canvasAlign = writeVerb({
+  kind: "align",
+  name: "canvas.align",
+  description:
+    "Align two or more shapes on an edge of the box around them: left, right, top, bottom, center-horizontal or center-vertical.",
+  fields: { ids: shapeIdsSchema.min(2), edge: z.enum(ALIGN_EDGES) },
+  shapeIds: (input) => input.ids,
+});
+
+/** `canvas.stack`: lay a set out in a row or a column. */
+export const canvasStack = writeVerb({
+  kind: "stack",
+  name: "canvas.stack",
+  description:
+    "Lay two or more shapes out in a row or a column, starting at the box around them, with a gap between neighbouring boxes.",
+  fields: {
+    ids: shapeIdsSchema.min(2),
+    direction: z.enum(STACK_DIRECTIONS),
+    gap: z.number().finite().min(0).max(10_000),
+  },
+  shapeIds: (input) => input.ids,
+});
+
+/** `canvas.distribute`: equal gaps between a set's shapes. */
+export const canvasDistribute = writeVerb({
+  kind: "distribute",
+  name: "canvas.distribute",
+  description:
+    "Spread two or more shapes along the horizontal or vertical axis so the gaps between neighbouring boxes are equal.",
+  fields: { ids: shapeIdsSchema.min(2), axis: z.enum(DISTRIBUTE_AXES) },
+  shapeIds: (input) => input.ids,
+});

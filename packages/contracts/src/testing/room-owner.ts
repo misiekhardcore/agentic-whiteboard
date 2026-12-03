@@ -170,11 +170,5 @@ export function createInMemoryRoomOwner(
         new RoomOwnerError("stale-action", "A document room does not ack canvas actions."),
       );
     },
-
-    actionState(): Promise<{ applied: boolean; revision: number }> {
-      return Promise.reject(
-        new RoomOwnerError("stale-action", "A document room has no canvas action."),
-      );
-    },
   };
 }

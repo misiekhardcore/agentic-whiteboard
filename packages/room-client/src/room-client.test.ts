@@ -131,11 +131,10 @@ describe("createRoomClient", () => {
     });
   });
 
-  it("reads presence, acks and checks an action through the canvas room", async () => {
+  it("reads presence and acks through the canvas room", async () => {
     const bodies = [
       Response.json({ boards: 2 }),
       Response.json({ ok: true, applied: true, revision: 3 }),
-      Response.json({ applied: true, revision: 3 }),
     ];
     let index = 0;
     const { calls } = stubFetch(() => bodies[index++] ?? Response.json({}));
@@ -146,15 +145,10 @@ describe("createRoomClient", () => {
       applied: true,
       revision: 3,
     });
-    await expect(port.actionState(canvasRoom, "op-1")).resolves.toEqual({
-      applied: true,
-      revision: 3,
-    });
 
     expect(calls.map((call) => call.url)).toEqual([
       "http://canvas:3004/presence/workspace-1",
       "http://canvas:3004/ack/workspace-1",
-      "http://canvas:3004/actions/workspace-1/op-1",
     ]);
     expect(JSON.parse(calls[1]?.init?.body as string)).toEqual({
       actionId: "op-1",

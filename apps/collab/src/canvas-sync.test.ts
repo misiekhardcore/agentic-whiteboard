@@ -206,7 +206,7 @@ describe("the canvas sync service", () => {
     expect(await presenceOf(roomId)).toBe(0);
   });
 
-  it("hands the records to an open board and waits for its ack", async () => {
+  it("hands the records to an open board and records its ack", async () => {
     const roomId = "room-client";
     const board = await openBoard(roomId);
 
@@ -251,11 +251,6 @@ describe("the canvas sync service", () => {
       meta: { canvasWrittenBy: "agent:run-1", agentAction: "op-client" },
     });
 
-    const waiting = await fetch(`${baseUrl}/actions/${roomId}/op-client`, {
-      headers: authorization,
-    });
-    expect(await waiting.json()).toEqual({ applied: false, revision: 1 });
-
     const acked = await fetch(`${baseUrl}/ack/${roomId}`, {
       method: "POST",
       headers: authorization,
@@ -263,11 +258,6 @@ describe("the canvas sync service", () => {
     });
     expect(acked.status).toBe(200);
     expect(await acked.json()).toEqual({ ok: true, applied: true, revision: 2 });
-
-    const applied = await fetch(`${baseUrl}/actions/${roomId}/op-client`, {
-      headers: authorization,
-    });
-    expect(await applied.json()).toEqual({ applied: true, revision: 2 });
 
     const stale = await fetch(`${baseUrl}/ack/${roomId}`, {
       method: "POST",

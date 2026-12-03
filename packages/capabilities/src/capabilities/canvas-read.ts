@@ -7,7 +7,7 @@ import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
-import { canvasRoomFor, focusedShapeSchema } from "./canvas-verb";
+import { canvasRoomFor, focusedShapeSchema } from "./canvas-write";
 
 const MAX_SHAPES = 200;
 const CLUSTER_MARGIN = 40;
