@@ -266,7 +266,9 @@ function createRecords(
   const arrows: { record: CanvasShape; shape: FocusedArrowShape }[] = [];
 
   shapes.forEach((shape, index) => {
-    if (shape.id !== undefined && !CANVAS_ID_PATTERN.test(shape.id)) {
+    // The model may name the record with tldraw's prefix or without it; the
+    // name is what has to be usable, never the prefix itself.
+    if (shape.id !== undefined && !CANVAS_ID_PATTERN.test(canvasShapeName(shape.id))) {
       throw new RoomOwnerError("invalid-ops", `Shape id ${shape.id} is not usable`);
     }
     const id = shape.id === undefined ? mintedId(meta, index) : canvasShapeId(shape.id);

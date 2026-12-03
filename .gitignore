@@ -22,3 +22,6 @@ next-env.d.ts
 .canvas-sync/
 
 .canvas-e2e/
+
+# Canvas sync files written by the e2e run
+.canvas-e2e/

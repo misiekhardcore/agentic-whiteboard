@@ -75,6 +75,18 @@ describe("building a create action", () => {
     });
   });
 
+  it("accepts an id that already carries tldraw's shape prefix", () => {
+    const action = buildCanvasAction(
+      empty,
+      { kind: "create", shapes: [{ type: "geo", id: "shape:card-1" }] },
+      meta,
+    );
+
+    // The tool schema lets a model name the record the way tldraw does; the
+    // prefix must not be doubled, and it must not be rejected either.
+    expect(action.shapes[0]).toMatchObject({ id: "shape:card-1" });
+  });
+
   it("mints a deterministic id when the model names none", () => {
     const action = buildCanvasAction(
       empty,
