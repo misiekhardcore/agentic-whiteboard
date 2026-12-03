@@ -29,6 +29,7 @@
     "build:web": "pnpm --filter @v2/web build",
     "build:agent": "pnpm --filter @v2/agent build",
     "build:collab": "pnpm --filter @v2/collab build",
+    "generate:collab": "pnpm --filter @v2/collab generate:canvas-shape-defaults",
     "test:web": "pnpm --filter @v2/web test",
     "test:agent": "pnpm --filter @v2/agent test",
     "test:collab": "pnpm --filter @v2/collab test",

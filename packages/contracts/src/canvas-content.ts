@@ -1,3 +1,4 @@
+import { CANVAS_SHAPE_DEFAULT_PROPS } from "./canvas-shape-defaults";
 import type { JsonValue } from "./json";
 import { RoomOwnerError } from "./room-owner";
 import type { ContentOp } from "./room-owner";
@@ -21,8 +22,8 @@ export const CANVAS_PAGE_ID = "page:page";
 /** Any valid fractional index; the server never reorders a board. */
 export const CANVAS_SHAPE_INDEX = "a1";
 
-/** The shape types a server batch may create, because the owner knows their defaults. */
-export const CANVAS_SHAPE_TYPES = ["geo", "arrow", "text"] as const;
+/** The shape types a server batch may create, because tldraw's defaults are complete. */
+export const CANVAS_SHAPE_TYPES = ["geo", "arrow", "text", "note", "frame"] as const;
 export type CanvasShapeType = (typeof CANVAS_SHAPE_TYPES)[number];
 
 /** An identity a URL, a shape id or an operation may carry. */
@@ -36,7 +37,10 @@ export type CanvasShape = {
   /** `shape:<id>`, tldraw's shape identity. */
   id: string;
   typeName: "shape";
-  /** A tldraw shape type: `geo`, `arrow`, `text`, or one a person drew. */
+  /**
+   * A tldraw shape type. The server creates `geo`, `arrow`, `text`, `note` and
+   * `frame`; a person may draw any type the editor registers.
+   */
   type: string;
   x: number;
   y: number;
@@ -110,62 +114,16 @@ export type CanvasPlanStep =
   | { kind: "update-shape"; update: CanvasShapeUpdate }
   | { kind: "delete-shape"; shapeId: string };
 
-const EMPTY_RICH_TEXT: JsonValue = { type: "doc", content: [{ type: "paragraph" }] };
-
 /**
- * tldraw's own defaults for the shapes a server creates, as JSON. A shape a
- * person draws arrives from the client complete, so these are only the starting
- * props of a record the server mints; the caller's props win over them.
+ * tldraw's own defaults for the shapes a server creates, generated from its
+ * shape utils by `apps/collab/scripts/generate-canvas-shape-defaults.ts`. A
+ * shape a person draws arrives from the client complete, so these are only the
+ * starting props of a record the server mints; the caller's props win over them.
  */
-const DEFAULT_PROPS: Record<CanvasShapeType, Record<string, JsonValue>> = {
-  geo: {
-    geo: "rectangle",
-    dash: "draw",
-    url: "",
-    w: 200,
-    h: 100,
-    growY: 0,
-    scale: 1,
-    flipX: false,
-    flipY: false,
-    color: "black",
-    labelColor: "black",
-    fill: "none",
-    size: "m",
-    font: "draw",
-    align: "middle",
-    verticalAlign: "middle",
-    richText: EMPTY_RICH_TEXT,
-  },
-  arrow: {
-    kind: "arc",
-    dash: "draw",
-    size: "m",
-    color: "black",
-    labelColor: "black",
-    fill: "none",
-    font: "draw",
-    arrowheadStart: "none",
-    arrowheadEnd: "arrow",
-    start: { x: 0, y: 0 },
-    end: { x: 200, y: 0 },
-    bend: 0,
-    labelPosition: 0.5,
-    scale: 1,
-    elbowMidPoint: 0.5,
-    richText: EMPTY_RICH_TEXT,
-  },
-  text: {
-    color: "black",
-    size: "m",
-    font: "draw",
-    textAlign: "start",
-    w: 200,
-    scale: 1,
-    autoSize: false,
-    richText: EMPTY_RICH_TEXT,
-  },
-};
+const DEFAULT_PROPS = CANVAS_SHAPE_DEFAULT_PROPS as Record<
+  CanvasShapeType,
+  Record<string, JsonValue>
+>;
 
 function isRecord(value: unknown): value is Record<string, JsonValue> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

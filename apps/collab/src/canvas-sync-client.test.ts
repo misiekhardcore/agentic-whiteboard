@@ -153,6 +153,7 @@ describe("a canvas board that is already open", () => {
               shapes: [
                 createCanvasShape({ id: "card-1", type: "geo", x: 120, y: 80 }, "user:user-1"),
                 createCanvasShape({ id: "card-2", type: "geo", x: 400, y: 80 }, "user:user-1"),
+                createCanvasShape({ id: "note-1", type: "note", x: 600, y: 80 }, "user:user-1"),
                 createCanvasShape(
                   {
                     id: "arrow-1",
@@ -170,7 +171,7 @@ describe("a canvas board that is already open", () => {
       }),
     });
     expect(applied.status).toBe(200);
-    expect(await applied.json()).toEqual({ revision: 2, applied: 3 });
+    expect(await applied.json()).toEqual({ revision: 2, applied: 4 });
 
     // No reload, no new socket, no snapshot request: the diff arrives on the
     // connection this board already holds.
@@ -178,6 +179,7 @@ describe("a canvas board that is already open", () => {
       () => {
         expect(store.get("shape:card-1" as never)).toBeDefined();
         expect(store.get("shape:card-2" as never)).toBeDefined();
+        expect(store.get("shape:note-1" as never)).toBeDefined();
         expect(store.get("shape:arrow-1" as never)).toBeDefined();
       },
       { timeout: 5_000, interval: 50 },
@@ -185,6 +187,9 @@ describe("a canvas board that is already open", () => {
 
     const arrow = store.get("shape:arrow-1" as never) as { type: string } | undefined;
     expect(arrow?.type).toBe("arrow");
+
+    const note = store.get("shape:note-1" as never) as { type: string } | undefined;
+    expect(note?.type).toBe("note");
     expect(syncError).toBeNull();
 
     client.close();

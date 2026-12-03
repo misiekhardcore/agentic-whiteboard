@@ -46,8 +46,11 @@ of `create-shapes`, `update-shapes` and `delete-shapes` operations:
 
 - `create-shapes` carries complete shape records built by
   `createCanvasShape` in `packages/contracts`, so the fake owner and the tldraw
-  owner agree on the defaults for a `geo`, `arrow` or `text` shape and on
-  `meta.canvasWrittenBy`, which attributes the write.
+  owner agree on the defaults for a `geo`, `arrow`, `text`, `note` or `frame`
+  shape and on `meta.canvasWrittenBy`, which attributes the write. The defaults
+  are generated from tldraw's own shape utils by
+  `apps/collab/scripts/generate-canvas-shape-defaults.ts`, and the collab suite
+  fails if the generated map drifts from tldraw.
 - `update-shapes` carries tldraw shape partials: an existing id and the fields
   it changes.
 - `delete-shapes` carries the ids to remove.

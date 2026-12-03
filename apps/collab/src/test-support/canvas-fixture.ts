@@ -13,8 +13,8 @@ const actor = "user:user-1";
 
 /**
  * The board the canvas tests start from: one geo shape, then a batch that
- * creates a text shape and moves the seeded one. The ids are the test's, not a
- * counter, so a replay is a collision rather than a duplicate.
+ * creates a text and a note shape and moves the seeded one. The ids are the
+ * test's, not a counter, so a replay is a collision rather than a duplicate.
  */
 export function canvasFixture(): CanvasFixture {
   const seeded = createCanvasShape({ id: "card-1", type: "geo" }, "user:seed");
@@ -28,9 +28,15 @@ export function canvasFixture(): CanvasFixture {
           shapes: [createCanvasShape({ id: "card-2", type: "text", x: 240 }, actor)],
         },
       },
+      {
+        kind: "create-shapes",
+        payload: {
+          shapes: [createCanvasShape({ id: "note-1", type: "note", x: 480 }, actor)],
+        },
+      },
       { kind: "update-shapes", payload: { shapes: [{ id: seeded.id, x: 40 }] } },
     ],
-    appliedShapeIds: [seeded.id, "shape:card-2"],
+    appliedShapeIds: [seeded.id, "shape:card-2", "shape:note-1"],
     repeatedShapeOps: [
       {
         kind: "update-shapes",

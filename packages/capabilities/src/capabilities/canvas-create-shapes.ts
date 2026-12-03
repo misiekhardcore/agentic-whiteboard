@@ -25,7 +25,7 @@ export const canvasCreateShapes = defineCapability<
 >({
   name: "canvas.create-shapes",
   description:
-    "Create tldraw shapes on a workspace canvas. Each shape has an id, a type (geo, arrow or text), a position and tldraw props; a retry with the same request key applies nothing.",
+    "Create tldraw shapes on a workspace canvas. Each shape has an id, a type (geo, arrow, text, note or frame), a position and tldraw props; a retry with the same request key applies nothing.",
   effect: "write",
   callers: ["human", "agent"],
   tool: { kind: "tool", runSupplies: ["workspaceId"] },

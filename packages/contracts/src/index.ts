@@ -35,6 +35,7 @@ export {
   readDocContentOp,
 } from "./doc-content";
 
+export { CANVAS_SHAPE_DEFAULT_PROPS } from "./canvas-shape-defaults";
 export {
   applyCanvasPlan,
   applyCanvasUpdate,

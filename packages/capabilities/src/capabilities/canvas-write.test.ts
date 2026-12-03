@@ -85,6 +85,49 @@ describe("the canvas capabilities", () => {
     expect(written?.meta.canvasWrittenBy).toBe("user:user-1");
   });
 
+  it("creates a note from tldraw's defaults and lets props win", async () => {
+    const contextWithRooms = context();
+
+    const created = await invoke(canvasCreateShapes, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-create-note",
+      shapes: [{ id: "note-1", type: "note", x: 100, props: { color: "blue" } }],
+    });
+
+    expect(created).toMatchObject({
+      ok: true,
+      applied: 1,
+      shapeIds: ["shape:note-1"],
+    });
+
+    const read = await invoke(canvasRead, contextWithRooms, { workspaceId: workspace.id });
+    const note = (read as { shapes: { type: string; props: Record<string, unknown> }[] }).shapes[1];
+
+    expect(note?.type).toBe("note");
+    expect(note?.props.color).toBe("blue");
+    expect(note?.props.richText).toEqual({ type: "doc", content: [{ type: "paragraph" }] });
+    expect(note?.props.fontSizeAdjustment).toBe(1);
+  });
+
+  it("creates a frame from tldraw's defaults", async () => {
+    const contextWithRooms = context();
+
+    const created = await invoke(canvasCreateShapes, contextWithRooms, {
+      workspaceId: workspace.id,
+      idempotencyKey: "op-create-frame",
+      shapes: [{ id: "frame-1", type: "frame" }],
+    });
+
+    expect(created).toMatchObject({ ok: true, applied: 1, shapeIds: ["shape:frame-1"] });
+
+    const read = await invoke(canvasRead, contextWithRooms, { workspaceId: workspace.id });
+    const frame = (read as { shapes: { type: string; props: Record<string, unknown> }[] })
+      .shapes[1];
+
+    expect(frame?.type).toBe("frame");
+    expect(frame?.props).toMatchObject({ w: 320, h: 180 });
+  });
+
   it("updates a shape by id", async () => {
     const contextWithRooms = context();
 
