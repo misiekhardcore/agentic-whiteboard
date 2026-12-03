@@ -1,4 +1,4 @@
-import { isCanvasContent, isDocProjection, RoomOwnerError } from "@v2/contracts";
+import { isCanvasContent, isDocProjection, revisionString, RoomOwnerError } from "@v2/contracts";
 import type {
   AckResult,
   ApplyInput,
@@ -143,7 +143,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
             ? body.content
             : null;
 
-      return { room, revision: `rev-${revision}`, content };
+      return { room, revision: revisionString(revision), content };
     },
 
     async apply(input: ApplyInput): Promise<ApplyResult> {
@@ -170,7 +170,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
       const expectedRevision = readNumber(body.expectedRevision);
 
       return {
-        revision: `rev-${revision}`,
+        revision: revisionString(revision),
         applied,
         mode,
         ...(body.action === undefined ? {} : { action: body.action as ApplyResult["action"] }),
@@ -187,7 +187,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
       const revision = readNumber(body.revision);
       if (revision === null) throw new Error("The room service returned no revision.");
 
-      return { revision: `rev-${revision}` };
+      return { revision: revisionString(revision) };
     },
 
     async revoke(room: RoomRef): Promise<void> {

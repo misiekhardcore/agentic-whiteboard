@@ -75,6 +75,21 @@ export function writeCanvasRoomState(
   );
 }
 
+/**
+ * The owner's only way to change the row: it reads the state, lets the owner
+ * change it and writes the result back, so no caller can write a stale copy.
+ * A change that throws (a stale ack, say) writes nothing.
+ */
+export function updateCanvasRoomState(
+  db: DatabaseSync,
+  roomId: string,
+  change: (state: CanvasRoomStateRecord) => CanvasRoomStateRecord,
+): CanvasRoomStateRecord {
+  const next = change(readCanvasRoomState(db, roomId));
+  writeCanvasRoomState(db, roomId, next);
+  return next;
+}
+
 export function readCanvasRoomState(db: DatabaseSync, roomId: string): CanvasRoomStateRecord {
   ensureCanvasRoomStateTable(db);
   const row = db

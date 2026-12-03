@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import {
   readApplyRequest,
+  revisionNumber,
   verifyRoomToken,
   mintRoomToken as mintRoomTokenOriginal,
 } from "@v2/contracts";
@@ -405,9 +406,4 @@ export function acquireLease(
   }
 
   claimCanvasLease(db, roomId, holder, now + leaseSeconds * 1000);
-}
-
-function revisionNumber(revision: string): number {
-  const match = /^rev-(\d+)$/.exec(revision);
-  return match === null ? 0 : Number(match[1]);
 }

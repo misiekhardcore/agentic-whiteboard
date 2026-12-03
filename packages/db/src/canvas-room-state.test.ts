@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   ensureCanvasRoomStateTable,
   readCanvasRoomState,
+  updateCanvasRoomState,
   writeCanvasRoomState,
 } from "./canvas-room-state";
 
@@ -55,6 +56,22 @@ describe("the canvas room state", () => {
       revoked: true,
     });
     reopened.close();
+  });
+
+  it("writes the state a change returns, and nothing when it throws", () => {
+    const { db } = open();
+
+    expect(
+      updateCanvasRoomState(db, "room-1", (state) => ({ ...state, revision: state.revision + 1 })),
+    ).toEqual({ revision: 2, applied: {}, revoked: false });
+    expect(readCanvasRoomState(db, "room-1").revision).toBe(2);
+
+    expect(() =>
+      updateCanvasRoomState(db, "room-1", () => {
+        throw new Error("stale action");
+      }),
+    ).toThrow("stale action");
+    expect(readCanvasRoomState(db, "room-1").revision).toBe(2);
   });
 
   it("falls back to nothing applied and not revoked for a row it cannot read", () => {

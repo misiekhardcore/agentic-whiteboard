@@ -1,3 +1,4 @@
+import { revisionString } from "@v2/contracts";
 import type {
   CanvasAction,
   CanvasBinding,
@@ -189,7 +190,7 @@ export async function applyCanvasVerb(
       // The records only reach the panel with this result, so the board cannot
       // have acked yet. Hand them over and report the truth: not applied yet.
       return success({
-        revision: `rev-${result.expectedRevision ?? 0}`,
+        revision: revisionString(result.expectedRevision ?? 0),
         applied: 0,
         mode: "client",
         appliedOnBoard: false,

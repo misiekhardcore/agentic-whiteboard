@@ -86,6 +86,7 @@ export type {
 } from "./doc-content";
 export type { JsonValue } from "./json";
 export { RoomOwnerError } from "./room-owner";
+export { revisionNumber, revisionString } from "./room-revision";
 export type {
   AckResult,
   ApplyInput,
