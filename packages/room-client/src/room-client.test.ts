@@ -75,12 +75,14 @@ describe("createRoomClient", () => {
   });
 
   it("reads a canvas snapshot from the canvas service and keeps its shapes", async () => {
-    const { calls } = stubFetch(() => Response.json({ revision: 2, content: { shapes: [shape] } }));
+    const { calls } = stubFetch(() =>
+      Response.json({ revision: 2, content: { shapes: [shape], bindings: [] } }),
+    );
 
     const snapshot = await client().snapshot(canvasRoom);
 
     expect(snapshot.revision).toBe("rev-2");
-    expect(snapshot.content).toEqual({ shapes: [shape] });
+    expect(snapshot.content).toEqual({ shapes: [shape], bindings: [] });
     expect(calls[0]?.url).toBe("http://canvas:3004/snapshot/workspace-1");
     expect((calls[0]?.init?.headers as Record<string, string>).authorization).toBe(
       "Bearer canvas-secret",
@@ -88,7 +90,7 @@ describe("createRoomClient", () => {
   });
 
   it("does not read a canvas body as document content, or the reverse", async () => {
-    stubFetch(() => Response.json({ revision: 2, content: { shapes: [shape] } }));
+    stubFetch(() => Response.json({ revision: 2, content: { shapes: [shape], bindings: [] } }));
     const asDoc = await client().snapshot(docRoom);
     expect(asDoc.content).toBeNull();
 

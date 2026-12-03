@@ -49,7 +49,7 @@ function shapeIdsOf(content: JsonValue): string[] {
 }
 
 function bindingIdsOf(content: JsonValue): string[] {
-  return (contentOf(content).bindings ?? []).map((binding) => binding.id);
+  return contentOf(content).bindings.map((binding) => binding.id);
 }
 
 export function describeCanvasRoomOwnerContract(
@@ -100,7 +100,7 @@ export function describeCanvasRoomOwnerContract(
       const after = await fixture.owner.snapshot(fixture.room);
       expect(bindingIdsOf(after.content)).toEqual(fixture.appliedBindingIds);
 
-      const binding = (contentOf(after.content).bindings ?? [])[0];
+      const binding = contentOf(after.content).bindings[0];
       expect(binding).toMatchObject({
         typeName: "binding",
         type: "arrow",

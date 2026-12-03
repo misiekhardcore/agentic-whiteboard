@@ -53,7 +53,6 @@ export {
   CANVAS_WRITTEN_BY_FIELD,
   canvasBindingId,
   canvasBindingName,
-  canvasBindings,
   canvasShapeId,
   canvasShapeName,
   createCanvasArrowBinding,

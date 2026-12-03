@@ -88,9 +88,9 @@ export type CanvasBinding = {
 
 /**
  * The room's content: every shape on its one page, and the bindings that attach
- * shapes to each other. A board with no bindings may leave the list out.
+ * shapes to each other. A board with no bindings carries an empty list.
  */
-export type CanvasContent = { shapes: CanvasShape[]; bindings?: CanvasBinding[] };
+export type CanvasContent = { shapes: CanvasShape[]; bindings: CanvasBinding[] };
 
 /**
  * The board's order: tldraw's fractional index is the z-order a board draws in,
@@ -103,11 +103,6 @@ export function sortCanvasShapes(shapes: readonly CanvasShape[]): CanvasShape[] 
       ? left.id.localeCompare(right.id)
       : left.index.localeCompare(right.index),
   );
-}
-
-/** The bindings the content holds, whether or not its owner wrote the list out. */
-export function canvasBindings(content: CanvasContent): CanvasBinding[] {
-  return content.bindings ?? [];
 }
 
 /** Bindings have no z-order, so their id is the order a snapshot lists them in. */
@@ -296,8 +291,8 @@ export function isCanvasContent(value: unknown): value is CanvasContent {
     isRecord(value) &&
     Array.isArray(value.shapes) &&
     value.shapes.every((s) => isCanvasShape(s)) &&
-    (value.bindings === undefined ||
-      (Array.isArray(value.bindings) && value.bindings.every((b) => isCanvasBinding(b))))
+    Array.isArray(value.bindings) &&
+    value.bindings.every((b) => isCanvasBinding(b))
   );
 }
 
@@ -461,11 +456,9 @@ export function planCanvasBatch(
   const updated = new Set<string>();
   const deleted = new Set<string>();
 
-  const bindingById = new Map(canvasBindings(content).map((binding) => [binding.id, binding]));
+  const bindingById = new Map(content.bindings.map((binding) => [binding.id, binding]));
   const deletedBindings = new Set<string>();
-  const boundTerminals = new Set(
-    canvasBindings(content).map((binding) => bindingTerminalKey(binding)),
-  );
+  const boundTerminals = new Set(content.bindings.map((binding) => bindingTerminalKey(binding)));
 
   function requireShape(shapeId: string, role: "arrow" | "target"): void {
     if (deleted.has(shapeId)) {
@@ -573,7 +566,7 @@ export function applyCanvasPlan(
   writtenBy: string,
 ): CanvasContent {
   const shapes = content.shapes.map((shape) => ({ ...shape }));
-  const bindings = canvasBindings(content).map((binding) => ({ ...binding }));
+  const bindings = content.bindings.map((binding) => ({ ...binding }));
 
   for (const step of steps) {
     if (step.kind === "create-shape") {

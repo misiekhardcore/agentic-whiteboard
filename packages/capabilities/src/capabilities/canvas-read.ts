@@ -1,6 +1,5 @@
 import {
   CANVAS_BINDING_TYPES,
-  canvasBindings,
   isCanvasContent,
   sortCanvasBindings,
   sortCanvasShapes,
@@ -84,7 +83,7 @@ export const canvasRead = defineCapability<
     return success({
       revision: snapshot.revision,
       shapes: sortCanvasShapes(snapshot.content.shapes),
-      bindings: sortCanvasBindings(canvasBindings(snapshot.content)),
+      bindings: sortCanvasBindings(snapshot.content.bindings),
     });
   },
 });

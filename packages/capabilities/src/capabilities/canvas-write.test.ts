@@ -24,7 +24,7 @@ const workspace: WorkspaceRecord = {
 };
 
 const seeded = createCanvasShape({ id: "card-1", type: "geo", x: 0, y: 0 }, "user:seed");
-const seed: CanvasContent = { shapes: [seeded] };
+const seed: CanvasContent = { shapes: [seeded], bindings: [] };
 
 function context(options: { archived?: boolean; rooms?: RoomOwnerPort } = {}): CapabilityContext {
   const rooms =

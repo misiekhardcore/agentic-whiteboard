@@ -1,7 +1,6 @@
 import { actorReference as canvasActorReference } from "../actor";
 import {
   applyCanvasPlan,
-  canvasBindings,
   isCanvasContent,
   planCanvasBatch,
   sortCanvasBindings,
@@ -44,7 +43,7 @@ function contentOf(content: JsonValue): CanvasContent {
   return isCanvasContent(content)
     ? {
         shapes: sortCanvasShapes(structuredClone(content.shapes)),
-        bindings: sortCanvasBindings(structuredClone(canvasBindings(content))),
+        bindings: sortCanvasBindings(structuredClone(content.bindings)),
       }
     : { shapes: [], bindings: [] };
 }
@@ -94,7 +93,7 @@ export function createInMemoryCanvasRoomOwner(
           revision: stored.revision,
           content: {
             shapes: sortCanvasShapes(structuredClone(stored.content.shapes)),
-            bindings: sortCanvasBindings(structuredClone(canvasBindings(stored.content))),
+            bindings: sortCanvasBindings(structuredClone(stored.content.bindings)),
           },
         };
       });

@@ -7,7 +7,6 @@ import {
   actorReference,
   applyCanvasUpdate,
   canvasBindingName,
-  canvasBindings,
   canvasShapeName,
   isCanvasBinding,
   isCanvasContent,
@@ -130,7 +129,7 @@ export class TldrawCanvasRoom {
   constructor(options: TldrawCanvasRoomOptions) {
     this.room = options.room;
     this.reference = { kind: "canvas", id: options.roomId, accountId: options.accountId };
-    this.seed(options.initialContent ?? { shapes: [] });
+    this.seed(options.initialContent ?? { shapes: [], bindings: [] });
   }
 
   private seed(content: CanvasContent): void {
@@ -146,7 +145,7 @@ export class TldrawCanvasRoom {
         meta: { ...(document.meta as Record<string, unknown>), [META_FIELD]: state },
       } as never);
       for (const shape of content.shapes) txn.set(shape.id, toRecord(shape));
-      for (const binding of canvasBindings(content)) {
+      for (const binding of content.bindings) {
         txn.set(binding.id, toBindingRecord(binding));
       }
     });
