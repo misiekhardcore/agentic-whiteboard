@@ -47,6 +47,8 @@ export type WorkspaceStores = {
     name: string;
     createdBy: string | null;
   }): Promise<CreatedWorkspaceRow>;
+  /** Sets or clears `archivedAt` and records the lifecycle change as activity. */
+  setArchived(input: { id: string; archived: boolean; actorUserId: string | null }): Promise<void>;
 };
 
 export type WorkspaceStore = WorkspaceStores & {
@@ -120,6 +122,26 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           lastActivityAt: activity?.createdAt ?? row.updatedAt,
           touchedBy: activity?.actorName ?? null,
         };
+      });
+    },
+
+    async setArchived({ id, archived, actorUserId }) {
+      const now = new Date();
+
+      // The row and its activity land together, so the index never shows a
+      // workspace archived by nobody or a restore that left the banner up.
+      await database.transaction(async (tx) => {
+        await tx
+          .update(workspace)
+          .set({ archivedAt: archived ? now : null, updatedAt: now })
+          .where(eq(workspace.id, id));
+
+        await tx.insert(workspaceActivity).values({
+          id: randomUUID(),
+          workspaceId: id,
+          actorUserId,
+          kind: archived ? "archived" : "restored",
+        });
       });
     },
 

@@ -1,3 +1,4 @@
+import type { AgentApproval } from "@v2/contracts";
 import type { AgentRun, AgentStores, OpenRunResult, Usage } from "@v2/db";
 
 /**
@@ -7,6 +8,7 @@ import type { AgentRun, AgentStores, OpenRunResult, Usage } from "@v2/db";
  */
 export function memoryAgentStore(options: { member?: boolean } = {}) {
   const runs = new Map<string, AgentRun>();
+  const approvals = new Map<string, AgentApproval>();
   let membership = options.member ?? true;
 
   const store: AgentStores = {
@@ -85,7 +87,63 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
             run.leaseExpiresAt.getTime() <= now.getTime(),
         ),
       ),
+    reopenRun: (runId, now) => {
+      const run = runs.get(runId);
+      if (run === undefined || run.status !== "awaiting_approval") return Promise.resolve(null);
+      const reopened: AgentRun = { ...run, status: "running", abortReason: null, updatedAt: now };
+      runs.set(runId, reopened);
+      return Promise.resolve(reopened);
+    },
     isRunning: (runId) => Promise.resolve(runs.get(runId)?.status === "running"),
+    createApproval: (input, now) => {
+      const existing = [...approvals.values()].find(
+        (approval) => approval.runId === input.runId && approval.toolCallId === input.toolCallId,
+      );
+      if (existing !== undefined) return Promise.resolve(existing);
+
+      const approval: AgentApproval = {
+        ...input,
+        approval: input.approval,
+        card: input.card,
+        status: "pending",
+        decidedByUserId: null,
+        note: null,
+        createdAt: now,
+        decidedAt: null,
+      };
+      approvals.set(approval.id, approval);
+      return Promise.resolve(approval);
+    },
+    getApproval: (id) => Promise.resolve(approvals.get(id) ?? null),
+    pendingApprovals: (conversationId, now) =>
+      Promise.resolve(
+        [...approvals.values()].filter(
+          (approval) =>
+            approval.conversationId === conversationId &&
+            approval.status === "pending" &&
+            approval.expiresAt.getTime() > now.getTime(),
+        ),
+      ),
+    decideApproval: ({ id, runId, conversationId, status, decidedByUserId, note = null, now }) => {
+      const approval = approvals.get(id);
+      if (approval === undefined) return Promise.resolve({ state: "missing" as const });
+      if (approval.runId !== runId || approval.conversationId !== conversationId) {
+        return Promise.resolve({ state: "missing" as const });
+      }
+      if (approval.status !== "pending" || approval.expiresAt.getTime() <= now.getTime()) {
+        return Promise.resolve({ state: "stale" as const, approval });
+      }
+
+      const decided: AgentApproval = {
+        ...approval,
+        status: status,
+        decidedByUserId,
+        note,
+        decidedAt: now,
+      };
+      approvals.set(id, decided);
+      return Promise.resolve({ state: "decided" as const, approval: decided });
+    },
     findWorkspace: (id) =>
       Promise.resolve(
         id === "ws-1"
@@ -105,6 +163,7 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
   return {
     store,
     runs,
+    approvals,
     addRun(run: AgentRun) {
       runs.set(run.id, run);
     },

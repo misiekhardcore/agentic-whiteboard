@@ -56,10 +56,29 @@ export function modelInputOf(capability: { input: unknown; tool?: ToolProjection
  * Identity at runtime, plus the one derived fact a tool needs. The JSON schema
  * comes from the capability's own input schema, so the model's arguments and
  * the handler's validation cannot drift apart.
+ *
+ * An approval is only reachable through an agent call, and an agent call is only
+ * promised a card when the capability declares one: a gate whose card is missing
+ * would park a person in front of an empty question, so defining one throws
+ * instead.
  */
 export function defineCapability<Input, Output extends object, Resource = undefined>(
   capability: CapabilityDefinition<Input, Output, Resource>,
 ): AppCapability<Input, Output, Resource> {
+  if (capability.approval !== undefined) {
+    if (capability.effect !== "write") {
+      throw new Error(`${capability.name}: only a write can declare an approval`);
+    }
+    if (!capability.callers.includes("agent")) {
+      throw new Error(
+        `${capability.name}: only an agent call is gated, so the agent must be a caller`,
+      );
+    }
+    if (capability.approvalCard === undefined) {
+      throw new Error(`${capability.name}: a declared approval needs the card it renders`);
+    }
+  }
+
   return {
     ...capability,
     parameters: capability.tool?.kind === "tool" ? z.toJSONSchema(modelInputOf(capability)) : null,

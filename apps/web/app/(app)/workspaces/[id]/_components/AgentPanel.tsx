@@ -29,12 +29,13 @@ import {
   MessageScrollerViewport,
 } from "@konopskidev/ui/components/message-scroller";
 import { Spinner } from "@konopskidev/ui/components/spinner";
-import type { AgentThread } from "@v2/contracts";
+import type { AgentApprovalView, AgentThread, ApprovalDecision } from "@v2/contracts";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { actionTextOf, answerShowsContent } from "./agent-transcript";
+import { ApprovalCard } from "./ApprovalCard";
 
 function textOf(message: UIMessage): string {
   return message.parts
@@ -73,6 +74,8 @@ function statusLine(state: RunState, streaming: boolean): string {
   switch (state.status) {
     case "running":
       return "Working…";
+    case "awaiting_approval":
+      return "Waiting for your approval.";
     case "idle":
       return "Idle";
     case "interrupted":
@@ -199,6 +202,9 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
   const [loading, setLoading] = useState(true);
   const [threadError, setThreadError] = useState<string | null>(null);
   const [composerNotice, setComposerNotice] = useState<string | null>(null);
+  const [approvals, setApprovals] = useState<AgentApprovalView[]>([]);
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const sent = useRef(false);
 
@@ -214,6 +220,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
     }
 
     setMessages(thread.messages);
+    setApprovals(thread.approvals);
     setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
     setThreadError(null);
     setLoading(false);
@@ -232,6 +239,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
       }
 
       setMessages(thread.messages);
+      setApprovals(thread.approvals);
       setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
       setThreadError(null);
       setLoading(false);
@@ -255,6 +263,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
       }
 
       setMessages(thread.messages);
+      setApprovals(thread.approvals);
       setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
       setThreadError(null);
     });
@@ -275,6 +284,39 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
     setThreadError(null);
     sent.current = true;
     await sendMessage({ text: submission.text });
+  }
+
+  async function decide(approval: AgentApprovalView, decision: ApprovalDecision): Promise<void> {
+    if (deciding !== null) return;
+
+    setDeciding(approval.id);
+    setDecisionError(null);
+
+    try {
+      const response = await fetch(
+        `/api/agent/approvals/${encodeURIComponent(approval.id)}/decision`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(decision),
+          cache: "no-store",
+        },
+      );
+      const body = (await response.json().catch(() => ({}))) as { error?: unknown };
+
+      if (!response.ok) {
+        setDecisionError(
+          typeof body.error === "string" ? body.error : "The approval could not be answered.",
+        );
+        return;
+      }
+
+      await load();
+    } catch {
+      setDecisionError("The approval could not reach the server.");
+    } finally {
+      setDeciding(null);
+    }
   }
 
   async function stopRun(): Promise<void> {
@@ -334,6 +376,20 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
                     <MessageView message={message} />
                   </MessageScrollerItem>
                 ))}
+
+                {/* A parked write is part of the conversation: a reload reads it
+                    from the thread, never from the socket that showed it. */}
+                {approvals.map((approval) => (
+                  <MessageScrollerItem key={approval.id} messageId={`approval-${approval.id}`}>
+                    <ApprovalCard
+                      approval={approval}
+                      busy={deciding === approval.id}
+                      onDecide={(decision) => void decide(approval, decision)}
+                    />
+                  </MessageScrollerItem>
+                ))}
+
+                {decisionError === null ? null : <ChatError error={decisionError} />}
 
                 <TypingIndicator status={status} hasContent={answerShowsContent(messages)} />
 

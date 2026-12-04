@@ -1,5 +1,6 @@
 import { Alert, AlertDescription, AlertTitle } from "@konopskidev/ui/components/alert";
 import { Badge } from "@konopskidev/ui/components/badge";
+import { Button } from "@konopskidev/ui/components/button";
 import { Card } from "@konopskidev/ui/components/card";
 import { DEMO_ARCHIVED_WORKSPACE, DEMO_WORKSPACE } from "@v2/db/demo";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { notFound, redirect } from "next/navigation";
 import { AgentPanel } from "./_components/AgentPanel";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
+import { setArchivedAction } from "./actions";
 
 import { routes, signInPath } from "@/src/routes";
 import { readAgentHealth } from "@/src/server/agent-health";
@@ -60,9 +62,19 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
               <h1 className="font-display text-h1">{view.title}</h1>
             </div>
 
-            {view.revision === null ? (
-              <Badge variant="destructive">Document service unavailable</Badge>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-3">
+              {view.revision === null ? (
+                <Badge variant="destructive">Document service unavailable</Badge>
+              ) : null}
+
+              {/* The person's own archive is their decision; the agent's waits
+                  for a card. Both reach the same capability. */}
+              <form action={setArchivedAction.bind(null, id, !view.readOnly)}>
+                <Button type="submit" variant="outline" size="sm" data-testid="workspace-archive">
+                  {view.readOnly ? "Restore workspace" : "Archive workspace"}
+                </Button>
+              </form>
+            </div>
           </header>
 
           <div className="grid flex-1 gap-5 pt-6 lg:grid-cols-[minmax(0,1fr)_22rem]">

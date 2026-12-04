@@ -4,6 +4,8 @@ export type {
   AgentRun,
   AgentStore,
   AgentStores,
+  ApprovalDecisionResult,
+  NewApproval,
   NewRun,
   OpenRunResult,
   Usage,
@@ -35,6 +37,7 @@ export type {
 export * as schema from "./schema";
 export { workspace, workspaceActivity } from "./schema";
 export type {
+  AgentApprovalRow,
   InvitationRow,
   MemberRow,
   NewWorkspaceRow,

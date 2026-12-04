@@ -69,6 +69,8 @@ export { memberRemove } from "./capabilities/member-remove";
 export { organizationCreate, ORGANIZATION_NAME_MAX } from "./capabilities/organization-create";
 export { organizationRead } from "./capabilities/organization-read";
 export { readWorkspace } from "./capabilities/read-workspace";
+export { archiveWorkspace } from "./capabilities/workspace-archive";
+export { restoreWorkspace } from "./capabilities/workspace-restore";
 export type {
   AccountSummary,
   CapabilityContext,
@@ -85,6 +87,7 @@ export type {
   WorkspaceSummaryRecord,
 } from "./context";
 export { defineCapability, modelInputOf } from "./define";
+export { approvalGatedCapabilities } from "./registry";
 export type { AppCapability } from "./define";
 export { invoke } from "./invoke";
 export { agentCapabilities, capabilities } from "./registry";

@@ -45,6 +45,9 @@ export function getDependencies(): AppDependencies {
 
     create: (input: { accountId: string; name: string; createdBy: string | null }) =>
       workspaceStore.create(input),
+
+    setArchived: (input: { id: string; archived: boolean; actorUserId: string | null }) =>
+      workspaceStore.setArchived(input),
   };
 
   // The document paths never touch an organization; the headerless gateway

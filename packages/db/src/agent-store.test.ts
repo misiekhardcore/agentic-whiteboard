@@ -218,3 +218,149 @@ describe("the agent run store", () => {
     expect(rows.rows[0]?.count).toBe(0);
   });
 });
+
+describe("the agent approval store", () => {
+  const approval = {
+    id: "approval-1",
+    runId: "run-1",
+    conversationId: run.conversationId,
+    toolCallId: "call-1",
+    capability: "workspace.archive",
+    approval: "always" as const,
+    input: { workspaceId: "ws-1" },
+    card: { title: "Archive workspace", target: "Brief", consequence: "Everyone goes read-only." },
+    requestedByUserId: "user-ada",
+    expiresAt: new Date(NOW.getTime() + 3_600_000),
+  };
+
+  async function opened(): Promise<void> {
+    await store.openRun(run, NOW);
+  }
+
+  it("parks one row per tool call when the node re-runs after the interrupt", async () => {
+    await opened();
+
+    const first = await store.createApproval(approval, NOW);
+    const again = await store.createApproval(
+      { ...approval, id: "approval-other" },
+      new Date(NOW.getTime() + 1_000),
+    );
+
+    expect(first.id).toBe("approval-1");
+    expect(again.id).toBe("approval-1");
+
+    const rows = await client.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM "agent_approval"',
+    );
+    expect(rows.rows[0]?.count).toBe(1);
+  });
+
+  it("lists only this conversation's live pending cards", async () => {
+    await opened();
+    await store.createApproval(approval, NOW);
+    await store.createApproval(
+      {
+        ...approval,
+        id: "approval-expired",
+        toolCallId: "call-2",
+        expiresAt: new Date(NOW.getTime() - 1_000),
+      },
+      NOW,
+    );
+    await store.createApproval(
+      { ...approval, id: "approval-elsewhere", conversationId: "another-thread" },
+      NOW,
+    );
+
+    const pending = await store.pendingApprovals(run.conversationId, NOW);
+
+    expect(pending.map((row) => row.id)).toEqual(["approval-1"]);
+    expect(pending[0]?.status).toBe("pending");
+  });
+
+  it("decides once: a second answer is stale and changes nothing", async () => {
+    await opened();
+    await store.createApproval(approval, NOW);
+
+    const first = await store.decideApproval({
+      id: "approval-1",
+      runId: "run-1",
+      conversationId: run.conversationId,
+      status: "approved",
+      decidedByUserId: "user-grace",
+      now: NOW,
+    });
+    const second = await store.decideApproval({
+      id: "approval-1",
+      runId: "run-1",
+      conversationId: run.conversationId,
+      status: "rejected",
+      decidedByUserId: "user-ada",
+      note: "Second thoughts.",
+      now: new Date(NOW.getTime() + 1_000),
+    });
+
+    expect(first.state).toBe("decided");
+    expect(second.state).toBe("stale");
+    await expect(store.getApproval("approval-1")).resolves.toMatchObject({
+      status: "approved",
+      decidedByUserId: "user-grace",
+      note: null,
+    });
+  });
+
+  it("refuses another run's or another thread's approval", async () => {
+    await opened();
+    await store.createApproval(approval, NOW);
+
+    const otherRun = await store.decideApproval({
+      id: "approval-1",
+      runId: "run-2",
+      conversationId: run.conversationId,
+      status: "approved",
+      decidedByUserId: "user-grace",
+      now: NOW,
+    });
+    const otherThread = await store.decideApproval({
+      id: "approval-1",
+      runId: "run-1",
+      conversationId: "another-thread",
+      status: "approved",
+      decidedByUserId: "user-grace",
+      now: NOW,
+    });
+
+    expect(otherRun.state).toBe("missing");
+    expect(otherThread.state).toBe("missing");
+    await expect(store.getApproval("approval-1")).resolves.toMatchObject({ status: "pending" });
+  });
+
+  it("refuses a decision that arrives after the card expired", async () => {
+    await opened();
+    await store.createApproval(approval, NOW);
+
+    const late = await store.decideApproval({
+      id: "approval-1",
+      runId: "run-1",
+      conversationId: run.conversationId,
+      status: "approved",
+      decidedByUserId: "user-grace",
+      now: new Date(NOW.getTime() + 3_600_001),
+    });
+
+    expect(late.state).toBe("stale");
+    await expect(store.getApproval("approval-1")).resolves.toMatchObject({ status: "pending" });
+  });
+
+  it("cascades its approvals with the run they belong to", async () => {
+    await opened();
+    await store.createApproval(approval, NOW);
+
+    await client.exec("DELETE FROM \"agent_run\" WHERE id = 'run-1'");
+
+    const rows = await client.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM "agent_approval"',
+    );
+    expect(rows.rows[0]?.count).toBe(0);
+  });
+});

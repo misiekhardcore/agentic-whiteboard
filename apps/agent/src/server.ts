@@ -2,16 +2,20 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
-import type { AgentRunStatus, AgentThread } from "@v2/contracts";
-import { createAgentStore } from "@v2/db";
+import type { WorkspaceReader } from "@v2/capabilities";
+import { isApprovalDecision } from "@v2/contracts";
+import type { AgentApprovalView, AgentRunStatus, AgentThread } from "@v2/contracts";
+import { createAgentStore, createDatabase, createWorkspaceStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
 
+import { createApprovalStore } from "./agent/approvals";
+import type { ApprovalStore } from "./agent/approvals";
 import { createPostgresCheckpointer, databaseUrlFromEnvironment } from "./agent/checkpoint";
 import { createDocRoomOwner, docServiceFromEnvironment } from "./agent/doc-room";
-import { readCheckpoint, runAgentTurn } from "./agent/graph";
-import type { AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
+import { readCheckpoint, resumeAgentTurn, runAgentTurn } from "./agent/graph";
+import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
 import { toUiMessages } from "./agent/messages";
 import { modelFromEnvironment } from "./agent/model";
 import { agentWorkspaces, createToolCatalog } from "./agent/tools";
@@ -30,6 +34,8 @@ export type AgentServerOptions = {
   store?: AgentStores;
   model?: BaseChatModel | null;
   catalog?: ToolCatalog;
+  /** The workspace port; production builds it over the same pool as the store. */
+  workspaces?: WorkspaceReader;
   checkpointer?: BaseCheckpointSaver;
   now?: () => Date;
   newId?: () => string;
@@ -42,6 +48,7 @@ type Resolved = {
   store: AgentStores;
   model: BaseChatModel | null;
   catalog: ToolCatalog;
+  approvals: ApprovalStore;
   checkpointer: BaseCheckpointSaver | null;
   now: () => Date;
   newId: () => string;
@@ -108,23 +115,62 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         throw new Error("DATABASE_URL is not set. Set it to a PostgreSQL connection string.");
       }
     }
-    const store = options.store ?? createAgentStore(databaseUrl as string);
+
+    // A production process opens one pool and every store shares it; the test
+    // store owns no connection at all.
+    const databaseHandle =
+      options.store === undefined ? createDatabase(databaseUrl as string) : undefined;
+    const store = options.store ?? createAgentStore(databaseHandle!);
+
+    function workspaces(): WorkspaceReader {
+      if (options.workspaces !== undefined) return options.workspaces;
+
+      if (databaseHandle === undefined) {
+        return agentWorkspaces({
+          findById: (id) => store.findWorkspace(id),
+          setArchived: () =>
+            Promise.reject(new Error("workspace.setArchived was not expected in this test")),
+        });
+      }
+
+      const workspaceStore = createWorkspaceStore(databaseHandle);
+      return agentWorkspaces({
+        findById: async (id) => {
+          const row = await workspaceStore.findById(id);
+          return row === null
+            ? null
+            : {
+                id: row.id,
+                name: row.name,
+                accountId: row.accountId,
+                docRoomId: row.docRoomId,
+                archived: row.archivedAt !== null,
+              };
+        },
+        setArchived: (input) => workspaceStore.setArchived(input),
+      });
+    }
+
     const catalog =
       options.catalog ??
       createToolCatalog({
-        workspaces: agentWorkspaces((id) => store.findWorkspace(id)),
+        workspaces: workspaces(),
         rooms: createDocRoomOwner(docServiceFromEnvironment()),
       });
+
+    const now = options.now ?? (() => new Date());
+    const newId = options.newId ?? (() => crypto.randomUUID());
 
     resolved = {
       store,
       model: options.model !== undefined ? options.model : modelFromEnvironment(),
       catalog,
+      approvals: createApprovalStore(store, { newId, now }),
       checkpointer:
         options.checkpointer ??
         (options.store === undefined ? createPostgresCheckpointer(databaseUrl!) : null),
-      now: options.now ?? (() => new Date()),
-      newId: options.newId ?? (() => crypto.randomUUID()),
+      now,
+      newId,
     };
 
     // Any process may retire a run whose lease expired; a rolling deploy leaves
@@ -135,6 +181,95 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     reaper.unref();
 
     return resolved;
+  }
+
+  function authorityFor(deps: Resolved, runId: string): AuthorityCheck {
+    return {
+      check: async () => {
+        const current = await deps.store.getRun(runId);
+        if (current === null) return { ok: false, status: "aborted", reason: "run-missing" };
+        if (current.status !== "running") {
+          return { ok: false, status: "stopped", reason: "stopped-by-person" };
+        }
+
+        const valid = await deps.store.actorStillValid({
+          userId: current.requestedByUserId,
+          accountId: current.accountId,
+        });
+
+        return valid
+          ? { ok: true }
+          : { ok: false, status: "aborted", reason: "membership-removed" };
+      },
+    };
+  }
+
+  /**
+   * Claims the run's lease, holds its heartbeat and advances the graph once.
+   * A new turn and a resumed approval differ only in the graph step they run,
+   * so the lease, the stop signal and the terminal write live here once.
+   */
+  async function advance(
+    deps: Resolved,
+    run: AgentRun,
+    emit: (chunk: UIMessageChunk) => void,
+    step: (graph: AgentGraphDependencies) => Promise<AgentOutcome>,
+  ): Promise<AgentOutcome> {
+    const holder = `agent-${process.pid}-${deps.newId()}`;
+    const claimed = await deps.store.claimLease({
+      runId: run.id,
+      holder,
+      now: deps.now(),
+      ttlSeconds: options.leaseSeconds ?? LEASE_SECONDS,
+    });
+
+    if (!claimed) throw new Error("busy");
+
+    const controller = new AbortController();
+    const heartbeat = setInterval(() => {
+      void (async () => {
+        const alive = await deps.store.heartbeat({
+          runId: run.id,
+          holder,
+          now: deps.now(),
+          ttlSeconds: options.leaseSeconds ?? LEASE_SECONDS,
+        });
+        // The person's stop is written by whichever process received it; this
+        // heartbeat is what cancels the in-flight model call within one tick.
+        if (!alive) controller.abort();
+      })().catch(() => undefined);
+    }, options.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
+    heartbeat.unref();
+
+    try {
+      return await step({
+        model: deps.model as BaseChatModel,
+        catalog: deps.catalog,
+        authority: authorityFor(deps, run.id),
+        approvals: deps.approvals,
+        checkpointer: deps.checkpointer as BaseCheckpointSaver,
+        run: contextOf(run),
+        emit,
+        now: deps.now,
+        onUsage: (usage: Usage) => {
+          void deps.store.addUsage(run.id, usage, deps.now()).catch(() => undefined);
+        },
+        signal: controller.signal,
+        newId: deps.newId,
+      });
+    } finally {
+      clearInterval(heartbeat);
+      await deps.store.releaseLease(run.id, holder).catch(() => undefined);
+    }
+  }
+
+  async function closeRun(deps: Resolved, run: AgentRun, outcome: AgentOutcome): Promise<void> {
+    await deps.store.finishRun({
+      runId: run.id,
+      status: outcome.status,
+      reason: outcome.reason ?? null,
+      now: deps.now(),
+    });
   }
 
   async function startTurn(request: IncomingMessage, response: ServerResponse): Promise<void> {
@@ -177,88 +312,23 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
-    const holder = `agent-${process.pid}-${deps.newId()}`;
-    const claimed = await deps.store.claimLease({
-      runId: run.id,
-      holder,
-      now: deps.now(),
-      ttlSeconds: options.leaseSeconds ?? LEASE_SECONDS,
-    });
-
-    if (!claimed) {
-      sendJson(response, 409, { status: "running" });
-      return;
-    }
-
-    const controller = new AbortController();
-    const context = contextOf(run);
-
-    const authority: AuthorityCheck = {
-      check: async () => {
-        const current = await deps.store.getRun(run.id);
-        if (current === null) return { ok: false, status: "aborted", reason: "run-missing" };
-        if (current.status !== "running") {
-          return { ok: false, status: "stopped", reason: "stopped-by-person" };
-        }
-
-        const valid = await deps.store.actorStillValid({
-          userId: current.requestedByUserId,
-          accountId: current.accountId,
-        });
-
-        return valid
-          ? { ok: true }
-          : { ok: false, status: "aborted", reason: "membership-removed" };
-      },
-    };
-
-    const heartbeat = setInterval(() => {
-      void (async () => {
-        const alive = await deps.store.heartbeat({
-          runId: run.id,
-          holder,
-          now: deps.now(),
-          ttlSeconds: options.leaseSeconds ?? LEASE_SECONDS,
-        });
-        // The person's stop is written by whichever process received it; this
-        // heartbeat is what cancels the in-flight model call within one tick.
-        if (!alive) controller.abort();
-      })().catch(() => undefined);
-    }, options.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
-    heartbeat.unref();
-
-    const close = async (outcome: AgentOutcome): Promise<void> => {
-      await deps.store.finishRun({
-        runId: run.id,
-        status: outcome.status,
-        reason: outcome.reason ?? null,
-        now: deps.now(),
-      });
-    };
-
     const stream = createUIMessageStream({
       execute: async ({ writer }) => {
         try {
-          const outcome = await runAgentTurn(
-            {
-              model: deps.model as BaseChatModel,
-              catalog: deps.catalog,
-              authority,
-              checkpointer: deps.checkpointer as BaseCheckpointSaver,
-              run: context,
-              emit: (chunk: UIMessageChunk) => writer.write(chunk),
-              onUsage: (usage: Usage) => {
-                void deps.store.addUsage(run.id, usage, deps.now()).catch(() => undefined);
-              },
-              signal: controller.signal,
-              newId: deps.newId,
-            },
-            text,
+          const outcome = await advance(
+            deps,
+            run,
+            (chunk) => writer.write(chunk),
+            (graph) => runAgentTurn(graph, text),
           );
-
-          await close(outcome);
+          await closeRun(deps, run, outcome);
         } catch (error) {
           const current = await deps.store.getRun(run.id);
+
+          if (error instanceof Error && error.message === "busy") {
+            writer.write({ type: "error", errorText: "This run is already being answered." });
+            return;
+          }
 
           if (current !== null && current.status !== "running") {
             // A stop or a lost membership ended the run; the row already says
@@ -266,20 +336,143 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
             return;
           }
 
-          await close({ status: "failed", reason: "service-error" });
+          await closeRun(deps, run, { status: "failed", reason: "service-error" });
           writer.write({
             type: "error",
             errorText:
               error instanceof Error ? error.message : "The run failed before it finished.",
           });
-        } finally {
-          clearInterval(heartbeat);
-          await deps.store.releaseLease(run.id, holder).catch(() => undefined);
         }
       },
     });
 
     void pipeUIMessageStreamToResponse({ response, stream });
+  }
+
+  /**
+   * Answers one parked card. The row is decided with one conditional update, so
+   * two people answering at once produce exactly one commit; the graph is then
+   * resumed from the checkpoint it suspended, whichever process holds it.
+   */
+  async function answerApproval(
+    request: IncomingMessage,
+    response: ServerResponse,
+    approvalId: string,
+  ): Promise<void> {
+    const body = await readJson(request);
+    const decidedByUserId =
+      isRecord(body) && typeof body.decidedByUserId === "string" && body.decidedByUserId.length > 0
+        ? body.decidedByUserId
+        : null;
+
+    if (decidedByUserId === null || !isApprovalDecision(body)) {
+      sendJson(response, 400, {
+        error: "An answer needs a decision — approve, reject or revise — and who gave it.",
+      });
+      return;
+    }
+
+    const deps = dependencies();
+    const approval = await deps.store.getApproval(approvalId);
+    if (approval === null) {
+      sendJson(response, 404, { error: "That approval could not be found." });
+      return;
+    }
+
+    if (approval.requestedByUserId !== decidedByUserId) {
+      sendJson(response, 403, { error: "Only the person this card was shown to can answer it." });
+      return;
+    }
+
+    if (approval.status !== "pending") {
+      sendJson(response, 409, { status: approval.status });
+      return;
+    }
+
+    const now = deps.now();
+    if (approval.expiresAt.getTime() <= now.getTime()) {
+      await deps.store.decideApproval({
+        id: approval.id,
+        runId: approval.runId,
+        conversationId: approval.conversationId,
+        status: "expired",
+        decidedByUserId: null,
+        now,
+      });
+      sendJson(response, 409, { status: "expired" });
+      return;
+    }
+
+    const run = await deps.store.getRun(approval.runId);
+    if (run === null) {
+      sendJson(response, 404, { error: "That approval's run could not be found." });
+      return;
+    }
+
+    if (run.status !== "awaiting_approval") {
+      sendJson(response, 409, { status: run.status });
+      return;
+    }
+
+    const member = await deps.store.actorStillValid({
+      userId: decidedByUserId,
+      accountId: run.accountId,
+    });
+    if (!member) {
+      sendJson(response, 403, {
+        error: "You no longer have access to this run, so the change was not applied.",
+      });
+      return;
+    }
+
+    const decided = await deps.store.decideApproval({
+      id: approval.id,
+      runId: run.id,
+      conversationId: run.conversationId,
+      status: body.decision === "approve" ? "approved" : "rejected",
+      decidedByUserId,
+      note: body.note ?? null,
+      now,
+    });
+
+    if (decided.state !== "decided") {
+      sendJson(response, 409, { status: "already-answered" });
+      return;
+    }
+
+    if (deps.model === null || deps.checkpointer === null) {
+      sendJson(response, 503, {
+        error: "The agent's model is not configured for this deployment.",
+      });
+      return;
+    }
+
+    // The conversation may have moved on to another turn while the card waited;
+    // only a run that is still the parked one can be reopened.
+    const reopened = await deps.store.reopenRun(run.id, now).catch(() => null);
+    if (reopened === null) {
+      sendJson(response, 409, { status: run.status });
+      return;
+    }
+
+    const answer = { decision: body.decision, note: body.note, decidedByUserId };
+
+    let outcome: AgentOutcome;
+    try {
+      outcome = await advance(
+        deps,
+        reopened,
+        () => undefined,
+        (graph) => resumeAgentTurn(graph, answer),
+      );
+    } catch {
+      await closeRun(deps, reopened, { status: "failed", reason: "service-error" });
+      sendJson(response, 500, { error: "The approval could not be resumed." });
+      return;
+    }
+
+    await closeRun(deps, reopened, outcome);
+    sendJson(response, 200, { status: outcome.status });
   }
 
   async function readThread(response: ServerResponse, conversationId: string): Promise<void> {
@@ -294,17 +487,28 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         model: deps.model,
         catalog: deps.catalog,
         authority: { check: () => Promise.resolve({ ok: true }) },
+        approvals: deps.approvals,
         checkpointer: deps.checkpointer,
         run: contextOf(run),
       });
       messages = toUiMessages(history);
     }
 
+    const pending =
+      run === null ? [] : await deps.store.pendingApprovals(conversationId, deps.now());
+    const approvals: AgentApprovalView[] = await Promise.all(
+      pending.map(async (approval) => ({
+        ...approval,
+        canDecide: run === null ? false : await deps.catalog.canDecide(approval, contextOf(run)),
+      })),
+    );
+
     sendJson(response, 200, {
       runId: run?.id ?? null,
       messages,
       status,
       abortReason: run?.abortReason ?? null,
+      approvals,
     } satisfies AgentThread);
   }
 
@@ -335,6 +539,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const url = new URL(request.url ?? "/", "http://agent.local");
     const thread = /^\/threads\/([^/]+)$/.exec(url.pathname);
     const stop = /^\/runs\/([^/]+)\/stop$/.exec(url.pathname);
+    const approval = /^\/approvals\/([^/]+)\/decision$/.exec(url.pathname);
 
     const route = (async () => {
       if (request.method === "GET" && url.pathname === HEALTH_PATH) {
@@ -358,6 +563,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
       if (request.method === "POST" && stop !== null) {
         await stopRun(response, decodeURIComponent(stop[1] ?? ""));
+        return;
+      }
+
+      if (request.method === "POST" && approval !== null) {
+        await answerApproval(request, response, decodeURIComponent(approval[1] ?? ""));
         return;
       }
 

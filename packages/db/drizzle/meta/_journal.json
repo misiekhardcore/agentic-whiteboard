@@ -64,6 +64,13 @@
       "when": 1796084754019,
       "tag": "0008_furry_midnight",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796421936979,
+      "tag": "0009_huge_thaddeus_ross",
+      "breakpoints": true
     }
   ]
 }
