@@ -23,10 +23,21 @@ import { authorizeWorkspaceWrite } from "./workspace-write";
 export const shapeIdSchema = z.string().regex(/^(shape:)?[A-Za-z0-9_-]{1,120}$/);
 
 const shapeIdsSchema = z.array(shapeIdSchema).min(1).max(200);
+
 /**
- * An opaque bag of tldraw props. `z.unknown()` accepts exactly what `z.json()`
- * did, but it serializes to `additionalProperties: {}` instead of a recursive
- * `$defs` union that the model would be charged for on every call.
+ * An opaque bag of tldraw props: `props` is a raw patch whose meaning depends on
+ * the shape's `type`, so it is deliberately not typed field by field here.
+ *
+ * `z.unknown()` is coarser than `z.json()` — it also admits `undefined`,
+ * functions and symbols — and that is the price of the cheap projection. A
+ * concrete `z.json()` schema is recursive, so `z.toJSONSchema` emits a
+ * `$defs`/`$ref` union that is re-sent with every tool definition on every
+ * model call; `z.unknown()` projects to `additionalProperties: {}` instead.
+ *
+ * What is guaranteed: tool arguments arrive as parsed JSON, so the coarser
+ * validator cannot admit a non-JSON value on that path, and the room
+ * normalises the record when it applies it — that normalisation, not this
+ * schema, is the real check of a tldraw prop.
  */
 const shapeJsonSchema = z.record(z.string(), z.unknown());
 

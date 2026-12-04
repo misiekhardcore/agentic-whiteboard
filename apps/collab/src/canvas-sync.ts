@@ -321,18 +321,14 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
     });
   });
 
-  let url = "";
-
   async function listen(port = options.port ?? 0): Promise<number> {
-    const actual = await new Promise<number>((resolve, reject) => {
+    return new Promise<number>((resolve, reject) => {
       server.once("error", reject);
       server.listen(port, () => {
         const address = server.address();
         resolve(typeof address === "object" && address !== null ? address.port : port);
       });
     });
-    url = `http://127.0.0.1:${actual}`;
-    return actual;
   }
 
   async function destroy(): Promise<void> {
@@ -359,16 +355,7 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
   return {
     listen,
     destroy,
-    get wsUrl() {
-      return url;
-    },
-    get secret() {
-      return secret;
-    },
     mintRoomToken,
-    presence(roomId: string): number {
-      return boardsIn(roomId);
-    },
   };
 }
 

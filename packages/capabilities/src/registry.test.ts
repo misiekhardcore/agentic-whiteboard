@@ -142,6 +142,39 @@ describe("the capability registry's tool projection", () => {
     }
   });
 
+  it("describes a shape's opaque props without a recursive union", () => {
+    // `props` is deliberately coarser than `z.json()`: a concrete JSON schema is
+    // recursive, so it projects to a `$defs`/`$ref` union re-sent with every
+    // tool definition on every call. `z.unknown()` admits more values but
+    // projects to one short `additionalProperties: {}` line, and the room
+    // normalises the record when it applies it.
+    const projected = capabilities
+      .filter((candidate) => candidate.name.startsWith("canvas."))
+      .map((candidate) => JSON.stringify(candidate.parameters));
+
+    for (const schema of projected) {
+      expect(schema).not.toContain('"$defs"');
+      expect(schema).not.toContain('"$ref"');
+    }
+
+    const update = capabilities.find((candidate) => candidate.name === "canvas.update");
+    const props = (
+      update?.parameters as
+        | {
+            properties?: {
+              shapes?: { items?: { properties?: Record<string, unknown> } };
+            };
+          }
+        | undefined
+    )?.properties?.shapes?.items?.properties?.props;
+
+    expect(props).toEqual({
+      type: "object",
+      propertyNames: { type: "string" },
+      additionalProperties: {},
+    });
+  });
+
   it("still enforces the limits its schema no longer advertises", () => {
     const create = capabilities.find((candidate) => candidate.name === "canvas.create");
     const input = create?.input as unknown as {

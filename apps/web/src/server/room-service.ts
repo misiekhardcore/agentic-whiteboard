@@ -1,4 +1,4 @@
-import { probeService, serviceFromEnvironment } from "@v2/room-client";
+import { serviceFromEnvironment } from "@v2/room-client";
 import type { FetchLike, RoomService } from "@v2/room-client";
 
 /** A room service the browser also dials, so the socket address travels too. */
@@ -31,5 +31,4 @@ export function resolveWebRoomService(
   return { wsUrl, ...service };
 }
 
-export const probeWebRoomService = probeService;
 export type { FetchLike };
