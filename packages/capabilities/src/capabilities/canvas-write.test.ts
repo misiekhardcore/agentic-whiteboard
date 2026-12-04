@@ -15,6 +15,7 @@ import {
   canvasPlace,
   canvasStack,
   canvasUpdate,
+  focusedShapeSchema,
 } from "./canvas-write";
 
 const input = {
@@ -168,5 +169,15 @@ describe.each(verbs)("$name", ({ capability, input, op }) => {
 
     expect(result).toMatchObject({ ok: false, code: "read-only" });
     expect(canvas.calls).toHaveLength(0);
+  });
+});
+
+describe("the shape a model draws", () => {
+  it("takes a palette colour and refuses a CSS one", () => {
+    expect(focusedShapeSchema.safeParse({ type: "geo", color: "light-blue" }).success).toBe(true);
+
+    // A live run sent this hex colour; tldraw rejected the prop, and with it
+    // every record in the action, so the board drew nothing.
+    expect(focusedShapeSchema.safeParse({ type: "geo", color: "#ADD8E6" }).success).toBe(false);
   });
 });

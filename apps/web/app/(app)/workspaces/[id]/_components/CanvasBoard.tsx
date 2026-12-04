@@ -1,5 +1,6 @@
 "use client";
 
+import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -28,6 +29,14 @@ const assets: TLAssetStore = {
 };
 
 const HINT_MS = 600;
+
+/**
+ * The editor's fonts, icons and translations come from this deployment, not
+ * from tldraw's CDN: `scripts/copy-tldraw-assets.mjs` puts them in
+ * `public/tldraw`, and this points at that copy. The object is module scope
+ * because the component re-resolves its assets whenever the prop changes.
+ */
+const assetUrls = getAssetUrls({ baseUrl: "/tldraw" });
 
 /**
  * The canvas island. tldraw owns the drawing and the sync client; the board
@@ -105,6 +114,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
     <div ref={container} className="relative h-[70dvh] min-h-[24rem] w-full">
       <Tldraw
         store={store}
+        assetUrls={assetUrls}
         onMount={(mounted) => {
           mounted.updateInstanceState({ isReadonly: readOnly });
           setEditor(mounted);

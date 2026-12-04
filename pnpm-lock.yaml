@@ -342,6 +342,9 @@ importers:
       '@tiptap/starter-kit':
         specifier: ^3.35.0
         version: 3.35.0
+      '@tldraw/assets':
+        specifier: 5.6.2
+        version: 5.6.2
       '@tldraw/sync':
         specifier: ^5.6.2
         version: 5.6.2(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -2865,6 +2868,10 @@ packages:
       prosemirror-view: ^1.9.10
       y-protocols: ^1.0.1
       yjs: ^13.6.13
+
+  '@tldraw/assets@5.6.2':
+    resolution: {integrity: sha512-7mhdZLfeJCEEWHfc0j4S4sQK3YeXEbTftjs9lrf9AX3AtysiOm6IgztsWOiO47njn7xfNoV11/0IWM35AfHdCA==}
+    engines: {node: '>=22.12.0'}
 
   '@tldraw/driver@5.6.2':
     resolution: {integrity: sha512-HO6soLiN5IC9GleN2ogSYGbmW+lastjU6iZjpAAi8rrsfhOrWa05xQhoITjlbGANsMYst6BcMej9lRDDLUmAoQ==}
@@ -7492,6 +7499,10 @@ snapshots:
       prosemirror-view: 1.44.0
       y-protocols: 1.0.7(yjs@13.6.33)
       yjs: 13.6.33
+
+  '@tldraw/assets@5.6.2':
+    dependencies:
+      '@tldraw/utils': 5.6.2
 
   '@tldraw/driver@5.6.2(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:

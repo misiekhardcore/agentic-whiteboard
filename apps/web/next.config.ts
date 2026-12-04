@@ -16,7 +16,9 @@ const allowedDevOrigins = process.env.ALLOWED_DEV_ORIGINS?.split(",")
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@v2/capabilities", "@v2/contracts", "@v2/db"],
-  serverExternalPackages: ["pg"],
+  // tldraw ships ESM that expects to run in the browser only; the Next docs'
+  // App Router template keeps it out of the server bundle for the same reason.
+  serverExternalPackages: ["pg", "tldraw"],
   turbopack: {
     rules: {
       "*.css": {

@@ -46,6 +46,28 @@ const pointSchema = z.object({ x: z.number().finite(), y: z.number().finite() })
 const SHAPE_TYPES = ["geo", "text", "note", "arrow", "line", "draw"] as const;
 
 /**
+ * tldraw's palette. A shape's `color` prop is one of these names, never a CSS
+ * colour: the store refuses anything else, and one refused prop rejects every
+ * record in the action. A live run sent `#ADD8E6` and lost its diagram, so the
+ * model is offered the list it can actually use.
+ */
+const SHAPE_COLORS = [
+  "black",
+  "grey",
+  "light-violet",
+  "violet",
+  "blue",
+  "light-blue",
+  "yellow",
+  "orange",
+  "green",
+  "light-green",
+  "light-red",
+  "red",
+  "white",
+] as const;
+
+/**
  * One shape object for every kind: the six kinds share nearly all their fields,
  * so `type` names the kind and each variant field is optional. A discriminated
  * union would inline every shared field six times in the model's tool schema,
@@ -60,7 +82,7 @@ export const focusedShapeSchema = z.object({
   h: z.number().positive().max(100_000).optional(),
   geo: z.enum(["rectangle", "ellipse", "triangle", "diamond", "cloud", "star", "oval"]).optional(),
   text: z.string().max(10_000).optional().describe("the text drawn on the shape"),
-  color: z.string().max(40).optional(),
+  color: z.enum(SHAPE_COLORS).optional(),
   note: z.string().max(2_000).optional().describe("a hidden annotation, never drawn"),
   fromId: shapeIdSchema.optional(),
   toId: shapeIdSchema.optional(),
