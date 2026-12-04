@@ -412,7 +412,6 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
                   <MessageScrollerItem key={approval.id} messageId={`approval-${approval.id}`}>
                     <ApprovalCard
                       approval={approval}
-                      busy={deciding === approval.id}
                       onDecide={(decision) => void decide(approval, decision)}
                     />
                   </MessageScrollerItem>

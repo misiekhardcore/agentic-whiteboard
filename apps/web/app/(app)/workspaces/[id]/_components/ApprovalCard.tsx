@@ -1,100 +1,101 @@
 "use client";
 
-import { Button } from "@konopskidev/ui/components/button";
-import { Card } from "@konopskidev/ui/components/card";
+import { ToolApproval } from "@konopskidev/ui/components/ai/tool-approval";
 import type { AgentApprovalView, ApprovalDecision } from "@v2/contracts";
-import { useState } from "react";
+import type { DynamicToolUIPart } from "ai";
 
 /**
- * The parked write, as the person answers it. The card names the operation, its
- * exact target and what approving it does; the model contributes none of that.
- * Approve is disabled when the person looking could not make the change
- * themselves, so the refusal is visible before they press it.
+ * The parked call as the AI SDK's own approval part, so the kit draws it: the
+ * card looks like every other tool call in the conversation instead of a panel
+ * of its own.
+ *
+ * The capability's card is what the person is answering — the exact target and
+ * what approving does — and the model contributes none of it, so it travels as
+ * the part's descriptor. The call's arguments travel as its input.
+ */
+function partOf(approval: AgentApprovalView): DynamicToolUIPart {
+  const descriptor = `${approval.card.title} — ${approval.card.target}. ${approval.card.consequence}`;
+
+  if (approval.status === "pending") {
+    return {
+      type: "dynamic-tool",
+      toolName: approval.capability,
+      toolCallId: approval.toolCallId,
+      state: "approval-requested",
+      input: approval.input,
+      approval: { id: approval.id, descriptor },
+    };
+  }
+
+  return {
+    type: "dynamic-tool",
+    toolName: approval.capability,
+    toolCallId: approval.toolCallId,
+    state: "approval-responded",
+    input: approval.input,
+    approval: {
+      id: approval.id,
+      approved: approval.status === "approved",
+      descriptor,
+      ...(approval.note === null ? {} : { reason: approval.note }),
+    },
+  };
+}
+
+/**
+ * The person's answer to a parked call.
+ *
+ * The kit offers approve and decline, and the decline can carry a note. In this
+ * product a note is a revise — the agent re-plans with it, at most twice — so
+ * the field says so and the label stays honest.
  */
 export function ApprovalCard({
   approval,
-  busy,
   onDecide,
 }: {
   approval: AgentApprovalView;
-  busy: boolean;
   onDecide: (decision: ApprovalDecision) => void;
 }) {
-  const [note, setNote] = useState("");
-  const [revising, setRevising] = useState(false);
+  const pending = approval.status === "pending";
 
-  return (
-    <Card className="gap-3 border-border bg-muted/40 p-4" data-testid="approval-card">
-      <div className="flex flex-col gap-1.5">
-        <p className="text-sm font-medium">{approval.card.title}</p>
-        <p className="text-sm text-muted-foreground">
-          Target: <span className="font-medium text-foreground">{approval.card.target}</span>
+  // Approving would be refused downstream, so the refusal is visible before the
+  // buttons: the card still names the call, without offering a dead answer.
+  if (pending && !approval.canDecide) {
+    return (
+      <div
+        data-testid="approval-card"
+        className="flex w-full min-w-0 flex-col gap-1.5 rounded-sm border border-input p-3 text-sm"
+      >
+        <p className="font-medium">{approval.card.title}</p>
+        <p className="text-muted-foreground">
+          Target: <span className="font-medium text-foreground">{approval.card.target}</span>.{" "}
+          {approval.card.consequence}
         </p>
-        <p className="text-sm text-muted-foreground">{approval.card.consequence}</p>
-        <p className="text-xs text-muted-foreground">
-          {approval.approval === "destructive"
-            ? "Nothing is removed until you approve, and an approval cannot be undone."
-            : "Waiting for your decision. Nothing changes until you approve."}
-        </p>
-      </div>
-
-      {revising ? (
-        <textarea
-          className="min-h-16 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
-          aria-label="What should the agent change?"
-          placeholder="Tell the agent what to do differently"
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-        />
-      ) : null}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          data-testid="approval-approve"
-          disabled={busy || !approval.canDecide}
-          onClick={() => onDecide({ decision: "approve" })}
-        >
-          Approve
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          data-testid="approval-reject"
-          disabled={busy}
-          onClick={() => onDecide({ decision: "reject" })}
-        >
-          Reject
-        </Button>
-
-        {revising ? (
-          <Button
-            size="sm"
-            variant="outline"
-            data-testid="approval-revise"
-            disabled={busy || note.trim().length === 0}
-            onClick={() => onDecide({ decision: "revise", note: note.trim() })}
-          >
-            Send revision
-          </Button>
-        ) : (
-          <Button
-            size="sm"
-            variant="ghost"
-            data-testid="approval-revise-start"
-            disabled={busy || !approval.canDecide}
-            onClick={() => setRevising(true)}
-          >
-            Revise…
-          </Button>
-        )}
-      </div>
-
-      {approval.canDecide ? null : (
         <p className="text-xs text-destructive">
           You could not make this change yourself right now, so you cannot approve it.
         </p>
-      )}
-    </Card>
+      </div>
+    );
+  }
+
+  return (
+    <ToolApproval
+      data-testid="approval-card"
+      part={partOf(approval)}
+      onApprove={pending ? () => onDecide({ decision: "approve" }) : undefined}
+      onDeny={
+        pending
+          ? ({ reason }) => {
+              const note = reason?.trim() ?? "";
+              onDecide(note.length === 0 ? { decision: "reject" } : { decision: "revise", note });
+            }
+          : undefined
+      }
+      labels={{
+        decline: "Reject",
+        reason: "What should the agent change? (optional)",
+        reasonPlaceholder: "A note asks the agent to propose a different change",
+      }}
+    />
   );
 }
