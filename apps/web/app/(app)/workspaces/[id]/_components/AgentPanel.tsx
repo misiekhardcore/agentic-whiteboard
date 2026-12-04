@@ -64,7 +64,12 @@ async function fetchThread(workspaceId: string): Promise<AgentThread | { error: 
       };
     }
 
-    return (await response.json()) as AgentThread;
+    const thread = (await response.json()) as AgentThread;
+
+    // The agent service is deployed on its own; a body from a build that
+    // predates parked calls has no list, and a missing list is not a reason to
+    // take the whole workspace out.
+    return { ...thread, approvals: thread.approvals ?? [] };
   } catch {
     return { error: "The conversation could not be read." };
   }
