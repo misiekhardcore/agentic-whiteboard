@@ -355,7 +355,7 @@ describe("the document room owner", () => {
 
     const response = await fetch(`${base}/apply/doc-1`, { method: "POST", headers, body });
     expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toMatchObject({ code: "invalid-ops" });
+    await expect(response.json()).resolves.toMatchObject({ code: "invalid-input" });
 
     const snapshot = await fetch(`${base}/snapshot/doc-1`, {
       headers: { authorization: `Bearer ${secret}` },

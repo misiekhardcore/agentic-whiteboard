@@ -13,8 +13,12 @@ export type ModelCall = {
  * what the graph showed it. It never talks to a provider, so the graph's
  * behaviour is tested through its own seam.
  */
+type BoundTool = { name?: string; function?: { name?: string; parameters?: unknown } };
+
 export class ScriptedChatModel extends BaseChatModel {
   readonly calls: ModelCall[] = [];
+  /** The tools exactly as they went to a provider, for the wire-shape tests. */
+  boundTools: BoundTool[][] = [];
   toolsBound: string[][] = [];
   private readonly replies: AIMessage[];
 
@@ -27,8 +31,9 @@ export class ScriptedChatModel extends BaseChatModel {
     return "scripted";
   }
 
-  override bindTools(tools: { name?: string }[]) {
-    this.toolsBound.push(tools.map((tool) => tool.name ?? ""));
+  override bindTools(tools: BoundTool[]) {
+    this.boundTools.push(tools);
+    this.toolsBound.push(tools.map((tool) => tool.function?.name ?? tool.name ?? ""));
     return this;
   }
 

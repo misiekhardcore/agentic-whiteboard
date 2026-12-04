@@ -1,4 +1,5 @@
-import { actorReference, isDocProjection, planDocBatch } from "../doc-content";
+import { actorReference } from "../actor";
+import { isDocProjection, planDocBatch } from "../doc-content";
 import type { DocProjection } from "../doc-content";
 import type { JsonValue } from "../json";
 import { RoomOwnerError } from "../room-owner";
@@ -59,7 +60,7 @@ function projectOps(
 
     const index = draft.blocks.findIndex((block) => block.id === step.blockId);
     if (index === -1) {
-      throw new RoomOwnerError("invalid-ops", `Block ${step.blockId} does not exist`);
+      throw new RoomOwnerError("invalid-input", `Block ${step.blockId} does not exist`);
     }
 
     draft.blocks[index] = { ...step.block, updatedBy: writtenBy };
@@ -100,7 +101,7 @@ export function createInMemoryRoomOwner(
   function requireRoom(room: RoomRef): StoredRoom {
     const stored = rooms.get(roomKey(room));
     if (stored === undefined) {
-      throw new RoomOwnerError("room-not-found", `No room ${roomKey(room)} is held`);
+      throw new RoomOwnerError("not-found", `No room ${roomKey(room)} is held`);
     }
     return stored;
   }
@@ -122,16 +123,16 @@ export function createInMemoryRoomOwner(
         const stored = requireRoom(input.room);
 
         if (stored.revoked) {
-          throw new RoomOwnerError("room-revoked", `Room ${roomKey(input.room)} was revoked`);
+          throw new RoomOwnerError("read-only", `Room ${roomKey(input.room)} was revoked`);
         }
 
         const replay = stored.applied.get(input.idempotencyKey);
         if (replay !== undefined) {
-          return { revision: replay.revision, applied: 0 };
+          return { revision: replay.revision, applied: 0, mode: "server" };
         }
 
         if (input.ops.length === 0) {
-          return { revision: stored.revision, applied: 0 };
+          return { revision: stored.revision, applied: 0, mode: "server" };
         }
 
         const nextContent = projectOps(
@@ -144,7 +145,7 @@ export function createInMemoryRoomOwner(
         stored.content = nextContent;
         stored.revision = revision;
 
-        const result: ApplyResult = { revision, applied: input.ops.length };
+        const result: ApplyResult = { revision, applied: input.ops.length, mode: "server" };
         stored.applied.set(input.idempotencyKey, result);
         return result;
       });
@@ -158,6 +159,16 @@ export function createInMemoryRoomOwner(
       return settled(() => {
         requireRoom(room).revoked = true;
       });
+    },
+
+    presence(): Promise<{ boards: number }> {
+      return Promise.resolve({ boards: 0 });
+    },
+
+    ack(): Promise<{ applied: boolean; revision: number }> {
+      return Promise.reject(
+        new RoomOwnerError("conflict", "A document room does not ack canvas actions."),
+      );
     },
   };
 }

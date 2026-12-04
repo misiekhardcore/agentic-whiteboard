@@ -18,3 +18,10 @@ next-env.d.ts
 
 .DS_Store
 .vercel
+sync-data/
+.canvas-sync/
+
+.canvas-e2e/
+
+# Copied from `@tldraw/assets` by `apps/web/scripts/copy-tldraw-assets.mjs`.
+apps/web/public/tldraw/

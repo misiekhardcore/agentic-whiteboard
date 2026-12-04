@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "postinstall": "node scripts/copy-tldraw-assets.mjs",
+    "prebuild": "node scripts/copy-tldraw-assets.mjs",
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
@@ -21,9 +23,12 @@
     "@tiptap/extension-collaboration": "^3.35.0",
     "@tiptap/react": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
+    "@tldraw/assets": "5.6.2",
+    "@tldraw/sync": "^5.6.2",
     "@v2/capabilities": "workspace:*",
     "@v2/contracts": "workspace:*",
     "@v2/db": "workspace:*",
+    "@v2/room-client": "workspace:*",
     "ai": "^7.0.184",
     "better-auth": "^1.7.28",
     "lucide-react": "^1.81.0",
@@ -34,6 +39,7 @@
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "stripe": "^23.2.0",
+    "tldraw": "^5.6.2",
     "yjs": "^13.6.33"
   },
   "devDependencies": {

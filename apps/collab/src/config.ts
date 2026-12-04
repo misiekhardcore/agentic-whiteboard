@@ -1,4 +1,5 @@
 import { hostname } from "node:os";
+import { join } from "node:path";
 
 export type DocServiceConfig = {
   /** The port the room owner listens on. */
@@ -21,7 +22,29 @@ export type DocServiceEnvironment = {
   DATABASE_URL?: string;
 };
 
+export type CanvasServiceConfig = {
+  /** The port the tldraw sync service listens on. */
+  port: number;
+  /** Signs and verifies browser tokens. */
+  secret: string;
+  /** Where the per-room SQLite files live. */
+  dataDir: string;
+  /** The name other instances see when this one holds a room. */
+  instanceId: string;
+  /** How long a room lease stays live without a renewal. */
+  leaseSeconds: number;
+};
+
+export type CanvasServiceEnvironment = {
+  CANVAS_PORT?: string;
+  CANVAS_SERVICE_SECRET?: string;
+  CANVAS_SYNC_DATA_DIR?: string;
+  CANVAS_INSTANCE_ID?: string;
+  CANVAS_LEASE_SECONDS?: string;
+};
+
 const DEFAULT_PORT = 3003;
+const DEFAULT_CANVAS_PORT = 3004;
 const DEFAULT_LEASE_SECONDS = 30;
 
 /**
@@ -56,6 +79,35 @@ export function resolveDocServiceConfig(
       env.DOC_LEASE_SECONDS,
       DEFAULT_LEASE_SECONDS,
       "DOC_LEASE_SECONDS",
+    ),
+  };
+}
+
+/**
+ * The canvas service needs its own signing secret for the same reason the
+ * document service does: without one it cannot tell a browser token from a
+ * forgery. Its room data defaults to a directory next to the process.
+ */
+export function resolveCanvasServiceConfig(
+  env: CanvasServiceEnvironment = process.env,
+): CanvasServiceConfig {
+  const secret = env.CANVAS_SERVICE_SECRET;
+  if (secret === undefined || secret.length === 0) {
+    throw new Error("CANVAS_SERVICE_SECRET is required: it signs connection tokens.");
+  }
+
+  return {
+    port: positiveInteger(env.CANVAS_PORT, DEFAULT_CANVAS_PORT, "CANVAS_PORT"),
+    secret,
+    dataDir: env.CANVAS_SYNC_DATA_DIR ?? join(process.cwd(), ".canvas-sync"),
+    instanceId:
+      env.CANVAS_INSTANCE_ID !== undefined && env.CANVAS_INSTANCE_ID.length > 0
+        ? env.CANVAS_INSTANCE_ID
+        : `${hostname()}:${process.pid}`,
+    leaseSeconds: positiveInteger(
+      env.CANVAS_LEASE_SECONDS,
+      DEFAULT_LEASE_SECONDS,
+      "CANVAS_LEASE_SECONDS",
     ),
   };
 }

@@ -95,9 +95,9 @@ const AgentState = Annotation.Root({
 
 const SYSTEM_PROMPT = [
   "You are the agent inside a collaborative whiteboard workspace.",
-  "Answer the person's question from the workspace document. Read it with the",
-  "`doc.read` tool before answering anything about its content; prefer the",
-  "outline view and search when the document is long.",
+  "Read with `doc.read` before answering about the document, and with",
+  "`canvas.read` before changing the canvas. If a tool cannot find what was",
+  "asked for, say so plainly.",
   "You may add a block with `doc.append` and rewrite one with `doc.replace`:",
   "the workspace and the request key are supplied for you, so never invent them.",
   "Archiving a workspace waits for the person's approval; do not say it is done",
@@ -169,11 +169,25 @@ function refused(error: string, code: Refusal["code"] = "forbidden"): Result<obj
   return { ok: false, code, error };
 }
 
+/**
+ * What the model reads of a tool's result. The board's records are the panel's
+ * to draw: the model gets the revision, the ids and the note, and stops paying
+ * for every tldraw prop on the next call. The emitted event keeps the whole
+ * output, because the browser needs the records.
+ */
+function modelFacing(output: unknown): unknown {
+  if (typeof output !== "object" || output === null) return output;
+
+  const copy = { ...(output as Record<string, unknown>) };
+  delete copy.records;
+  return copy;
+}
+
 function toolResult(gate: { toolCallId: string; name: string }, result: ToolResult): ToolMessage {
   return new ToolMessage({
     tool_call_id: gate.toolCallId,
     name: gate.name,
-    content: JSON.stringify(result.output),
+    content: JSON.stringify(modelFacing(result.output)),
     status: result.ok ? "success" : "error",
   });
 }
@@ -181,7 +195,22 @@ function toolResult(gate: { toolCallId: string; name: string }, result: ToolResu
 export function createAgentGraph(dependencies: AgentGraphDependencies) {
   const { model, catalog, authority, approvals, run, signal } = dependencies;
   const definitions = catalog.definitions();
-  const boundModel = definitions.length > 0 ? model.bindTools!(definitions) : model;
+  // Bind the wire form the registry already derived. Binding the validator
+  // schema instead re-serialized `$schema`, patterns and numeric bounds onto
+  // every call after they had been trimmed.
+  const boundModel =
+    definitions.length > 0
+      ? model.bindTools!(
+          definitions.map((definition) => ({
+            type: "function" as const,
+            function: {
+              name: definition.name,
+              description: definition.description,
+              parameters: definition.parameters,
+            },
+          })),
+        )
+      : model;
 
   async function reason(state: typeof AgentState.State) {
     const verdict = await authority.check();

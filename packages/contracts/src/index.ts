@@ -1,4 +1,6 @@
-export { callerOf } from "./actor";
+export { actorReference, callerOf, isActor } from "./actor";
+export { readApplyRequest } from "./apply-request";
+export type { ApplyRequest } from "./apply-request";
 export { AGENT_RUN_STATUSES, isAgentRunStatus } from "./agent";
 export { APPROVAL_STATUSES, isApprovalDecision } from "./agent";
 export type {
@@ -34,12 +36,51 @@ export {
   topicForChange,
 } from "./changes";
 export {
-  actorReference,
+  CANVAS_AGENT_ACTION_FIELD,
+  CANVAS_ID_PATTERN,
+  CANVAS_PAGE_ID,
+  CANVAS_SHAPE_ID_PREFIX,
+  CANVAS_SHAPE_INDEX,
+  CANVAS_WRITTEN_BY_FIELD,
+  canvasBindingId,
+  canvasBindingName,
+  canvasShapeId,
+  canvasShapeName,
+  isCanvasBinding,
+  isCanvasContent,
+  sortCanvasBindings,
+  sortCanvasShapes,
+} from "./canvas";
+export type {
+  CanvasAction,
+  CanvasBinding,
+  CanvasBindingTerminal,
+  CanvasContent,
+  CanvasShape,
+} from "./canvas";
+export {
+  alignShapes,
+  canvasBounds,
+  CanvasIntentError,
+  distributeShapes,
+  labelShapes,
+  moveShapes,
+  placeShapes,
+  stackShapes,
+} from "./canvas-intent";
+export type {
+  CanvasDistributeAxis,
+  CanvasStackDirection,
+  CanvasVerbPayload,
+  FocusedArrowShape,
+  FocusedShape,
+  FocusedShapeOrUnknown,
+} from "./canvas-intent";
+export {
   BLOCK_ID_PATTERN,
   DOC_META_FIELD,
   DOC_REVISION_FIELD,
   IDEMPOTENCY_KEY_PATTERN,
-  isActor,
   isDocProjection,
   normalizeDocBlockWrite,
   planDocBatch,
@@ -57,8 +98,11 @@ export type {
 } from "./doc-content";
 export type { JsonValue } from "./json";
 export { RoomOwnerError } from "./room-owner";
+export { revisionNumber, revisionString } from "./room-revision";
 export type {
+  AckResult,
   ApplyInput,
+  ApplyMode,
   ApplyResult,
   ContentOp,
   RoomKind,

@@ -84,5 +84,7 @@ test("a failed token request leaves the rest of the workspace usable", async ({ 
 
   await expect(page.getByRole("heading", { name: "Demo workspace" })).toBeVisible();
   await expect(page.getByTestId("doc-notice")).toContainText("The document is unavailable");
-  await expect(page.getByText("Read-only path:")).toBeVisible();
+  // The document's door failed; the canvas beside it still drew.
+  await expect(page.getByRole("region", { name: "Canvas" })).toBeVisible();
+  await expect(page.locator(".tl-container")).toBeVisible({ timeout: 30_000 });
 });

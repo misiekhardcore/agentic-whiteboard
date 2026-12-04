@@ -1,15 +1,21 @@
 import { createWorkspaceStore } from "@v2/db";
 import type { WorkspaceStore } from "@v2/db";
+import { createRoomClient } from "@v2/room-client";
+import type { RoomService } from "@v2/room-client";
 
 import { billingGateway } from "./billing/gateway";
+import { resolveCanvasService } from "./canvas-service";
 import { databaseHandle } from "./database";
-import { createDocRoomOwner } from "./doc-room-owner";
 import { resolveDocService } from "./doc-service";
 import { organizationGateway } from "./identity/organization-gateway";
 import type { AppDependencies } from "./workspace-view";
 
 let store: WorkspaceStore | null = null;
 let cached: AppDependencies | null = null;
+
+function asRoomService(service: { httpUrl: string; secret: string } | null): RoomService | null {
+  return service === null ? null : { httpUrl: service.httpUrl, secret: service.secret };
+}
 
 /**
  * The ports a capability context needs. The actor is not here: it comes from
@@ -50,11 +56,19 @@ export function getDependencies(): AppDependencies {
       workspaceStore.setArchived(input),
   };
 
+  // A document room and a canvas room are owned by their own services; the
+  // client chooses one by the room's kind.
+  const doc = resolveDocService();
+  const canvas = resolveCanvasService();
+
   // The document paths never touch an organization; the headerless gateway
   // answers their context and refuses a write it is asked for.
   const dependencies: AppDependencies = {
     workspaces,
-    rooms: createDocRoomOwner(resolveDocService()),
+    rooms: createRoomClient({
+      doc: asRoomService(doc),
+      canvas: asRoomService(canvas),
+    }),
     organizations: organizationGateway(),
     billing: billingGateway(),
   };

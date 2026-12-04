@@ -1,6 +1,4 @@
-import { createHash } from "node:crypto";
-
-import { agentCapabilities, invoke, modelInputOf } from "@v2/capabilities";
+import { agentCapabilities, invoke } from "@v2/capabilities";
 import type { AppCapability, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
 import type {
   AgentActor,
@@ -12,7 +10,6 @@ import type {
   RoomOwnerPort,
   UserActor,
 } from "@v2/contracts";
-import type { z } from "zod";
 
 export type AgentRunContext = {
   runId: string;
@@ -28,13 +25,23 @@ export type ToolCall = { id: string; name: string; args: unknown };
 export type ToolDefinition = {
   name: string;
   description: string;
-  schema: z.ZodType;
+  /** The wire schema: the capability's `parameters`, already trimmed of noise. */
+  parameters: Record<string, unknown>;
 };
 
 export type ToolResult = { ok: boolean; output: unknown };
 
+/**
+ * The replay key is the run's and the call's, never the model's. It is stable
+ * across a retry of the same call, so the room applies the action once.
+ */
+export function idempotencyKeyFor(runId: string, callId: string): string {
+  return `${runId}-${callId}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80);
+}
+
 /** A call that passed the kernel's caller, input and authorization checks. */
 export type PreparedCall = {
+  toolCallId: string;
   name: string;
   args: Record<string, unknown>;
   capability: AppCapability<unknown, Record<string, unknown>, unknown>;
@@ -78,25 +85,16 @@ function widened(
   return capability as unknown as AppCapability<unknown, Record<string, unknown>, unknown>;
 }
 
-/**
- * A request key derived from the run and the call, so a retried turn reuses the
- * key its first attempt used and the room applies the write once.
- */
-function requestKeyOf(run: AgentRunContext, toolCallId: string): string {
-  const digest = createHash("sha256").update(`${run.runId}:${toolCallId}`).digest("hex");
-  return `run-${digest.slice(0, 40)}`;
-}
-
 function runValuesOf(
   capability: ProjectedCapability,
   run: AgentRunContext,
-  toolCallId: string,
+  callId: string,
 ): Record<string, unknown> {
   const values: Record<string, unknown> = {};
 
   for (const field of capability.tool.runSupplies ?? []) {
-    if (field === "workspaceId") values[field] = run.workspaceId;
-    if (field === "idempotencyKey") values[field] = requestKeyOf(run, toolCallId);
+    if (field === "idempotencyKey") values[field] = idempotencyKeyFor(run.runId, callId);
+    else if (field in run) values[field] = (run as unknown as Record<string, unknown>)[field];
   }
 
   return values;
@@ -168,12 +166,48 @@ export function createToolCatalog(ports: {
     return projectedCapabilities.find((candidate) => candidate.name === name);
   }
 
+  const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
+    // A gated change never runs through the ordinary path, not even with the
+    // capability in hand: the approval row is the only door.
+    if (prepared.approval !== null) {
+      return {
+        ok: false,
+        output: refusalOutput(
+          prepared.name,
+          "This change needs a person's approval and none was given.",
+        ),
+      };
+    }
+
+    const result = await invoke(prepared.capability, contextFor(run), prepared.args);
+    if (!result.ok) return { ok: false, output: result };
+
+    if (prepared.capability.verify !== undefined) {
+      const verification = await prepared.capability.verify(contextFor(run), prepared.args, result);
+      if (!verification.ok) {
+        return {
+          ok: false,
+          output: {
+            ok: false,
+            code: "conflict",
+            error: verification.error,
+          } satisfies Result<object>,
+        };
+      }
+    }
+
+    return { ok: true, output: result };
+  };
+
   return {
     definitions(): ToolDefinition[] {
+      // `parameters` is derived once at definition, not here: re-serializing
+      // the validator schema is what put `$schema`, patterns and bounds back on
+      // the wire after they had been trimmed.
       return projectedCapabilities.map((capability) => ({
         name: capability.name,
         description: capability.description,
-        schema: modelInputOf(capability),
+        parameters: capability.parameters ?? { type: "object", properties: {} },
       }));
     },
 
@@ -195,8 +229,8 @@ export function createToolCatalog(ports: {
       }
 
       const narrowed = widened(capability);
-      // The run names the workspace and the request key; a model argument can
-      // only fill a field the capability did not hand it.
+      // The run names the workspace and stamps the replay key; a model argument
+      // can only fill a field the capability did not hand it.
       const args = {
         ...(call.args as Record<string, unknown>),
         ...runValuesOf(capability, run, call.id),
@@ -240,46 +274,19 @@ export function createToolCatalog(ports: {
 
       return {
         kind: "ready",
-        prepared: { name: capability.name, args, capability: narrowed, resource, approval, card },
+        prepared: {
+          toolCallId: call.id,
+          name: capability.name,
+          args,
+          capability: narrowed,
+          resource,
+          approval,
+          card,
+        },
       };
     },
 
-    async execute(prepared, run): Promise<ToolResult> {
-      // A gated change never runs through the ordinary path, not even with the
-      // capability in hand: the approval row is the only door.
-      if (prepared.approval !== null) {
-        return {
-          ok: false,
-          output: refusalOutput(
-            prepared.name,
-            "This change needs a person's approval and none was given.",
-          ),
-        };
-      }
-
-      const result = await invoke(prepared.capability, contextFor(run), prepared.args);
-      if (!result.ok) return { ok: false, output: result };
-
-      if (prepared.capability.verify !== undefined) {
-        const verification = await prepared.capability.verify(
-          contextFor(run),
-          prepared.args,
-          result,
-        );
-        if (!verification.ok) {
-          return {
-            ok: false,
-            output: {
-              ok: false,
-              code: "conflict",
-              error: verification.error,
-            } satisfies Result<object>,
-          };
-        }
-      }
-
-      return { ok: true, output: result };
-    },
+    execute,
 
     async commit({ approval, run }): Promise<ToolResult> {
       if (approval.runId !== run.runId || approval.conversationId !== run.conversationId) {

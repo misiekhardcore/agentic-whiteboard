@@ -7,13 +7,14 @@ import { isApprovalDecision } from "@v2/contracts";
 import type { AgentApprovalView, AgentRunStatus, AgentThread } from "@v2/contracts";
 import { createAgentStore, createDatabase, createWorkspaceStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
+import { readJson as readJsonBody, sendJson as sendJsonResponse } from "@v2/http";
+import { createRoomClient, serviceFromEnvironment } from "@v2/room-client";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
 
 import { createApprovalStore } from "./agent/approvals";
 import type { ApprovalStore } from "./agent/approvals";
 import { createPostgresCheckpointer, databaseUrlFromEnvironment } from "./agent/checkpoint";
-import { createDocRoomOwner, docServiceFromEnvironment } from "./agent/doc-room";
 import { readCheckpoint, resumeAgentTurn, runAgentTurn } from "./agent/graph";
 import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
 import { toUiMessages } from "./agent/messages";
@@ -54,29 +55,15 @@ type Resolved = {
   newId: () => string;
 };
 
+/** A run's answers are private to it, so every one is `no-store`. */
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
-  const payload = JSON.stringify(body);
-  response.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "content-length": Buffer.byteLength(payload),
-    "cache-control": "no-store",
-  });
-  response.end(payload);
+  sendJsonResponse(response, status, body, { "cache-control": "no-store" });
 }
 
+/** A malformed or oversized turn body is a refusal the route reports, not a throw. */
 async function readJson(request: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-
-  for await (const chunk of request) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
-    size += buffer.byteLength;
-    if (size > 64 * 1024) return null;
-    chunks.push(buffer);
-  }
-
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+    return await readJsonBody(request, 64 * 1024);
   } catch {
     return null;
   }
@@ -122,6 +109,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       options.store === undefined ? createDatabase(databaseUrl as string) : undefined;
     const store = options.store ?? createAgentStore(databaseHandle!);
 
+    /**
+     * The agent reaches the same room services the app writes through: the
+     * workspace row is read from the workspace store, and the rooms are the
+     * servers' own doors.
+     */
     function workspaces(): WorkspaceReader {
       if (options.workspaces !== undefined) return options.workspaces;
 
@@ -155,7 +147,18 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       options.catalog ??
       createToolCatalog({
         workspaces: workspaces(),
-        rooms: createDocRoomOwner(docServiceFromEnvironment()),
+        rooms: createRoomClient({
+          doc: serviceFromEnvironment(process.env, {
+            url: "DOC_SERVICE_URL",
+            internalUrl: "DOC_SERVICE_INTERNAL_URL",
+            secret: "DOC_SERVICE_SECRET",
+          }),
+          canvas: serviceFromEnvironment(process.env, {
+            url: "CANVAS_SERVICE_URL",
+            internalUrl: "CANVAS_SERVICE_INTERNAL_URL",
+            secret: "CANVAS_SERVICE_SECRET",
+          }),
+        }),
       });
 
     const now = options.now ?? (() => new Date());

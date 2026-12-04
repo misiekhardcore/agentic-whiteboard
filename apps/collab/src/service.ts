@@ -1,9 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { Server } from "@hocuspocus/server";
-import { IDEMPOTENCY_KEY_PATTERN, isActor, RoomOwnerError } from "@v2/contracts";
-import type { Actor, ContentOp, JsonValue } from "@v2/contracts";
+import { readApplyRequest, RoomOwnerError } from "@v2/contracts";
 import type { DocSnapshotStore, RoomLeaseStore } from "@v2/db/doc-room";
+import { readJson, ROOM_ROUTES, sendJson, sendRoomOwnerError } from "@v2/http";
 import * as Y from "yjs";
 
 import {
@@ -34,12 +34,7 @@ export type DocService = {
 };
 
 const HEALTH_PATH = "/health";
-const SNAPSHOT_PATH = /^\/snapshot\/([A-Za-z0-9_-]{1,128})$/;
-const APPLY_PATH = /^\/apply\/([A-Za-z0-9_-]{1,128})$/;
-const SAVE_PATH = /^\/save\/([A-Za-z0-9_-]{1,128})$/;
-const REVOKE_PATH = /^\/revoke\/([A-Za-z0-9_-]{1,128})$/;
 const DEFAULT_RENEW_MS = 10_000;
-const MAX_BODY_BYTES = 256 * 1024;
 const SERVICE_ACTOR: DocContext = { userId: "service", readOnly: false };
 
 type OpenedRoom = {
@@ -52,72 +47,6 @@ type RoomInstance = {
   closeConnections(documentName?: string): void;
   openDirectConnection(documentName: string, context?: DocContext): Promise<OpenedRoom>;
 };
-
-type ApplyBody = {
-  actor: Actor;
-  idempotencyKey: string;
-  ops: ContentOp[];
-};
-
-function sendJson(response: ServerResponse, status: number, body: unknown): void {
-  const payload = JSON.stringify(body);
-  response.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "content-length": Buffer.byteLength(payload),
-  });
-  response.end(payload);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-async function readJson(request: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-
-  for await (const chunk of request) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
-    size += buffer.length;
-    if (size > MAX_BODY_BYTES) throw new Error("The request body is too large.");
-    chunks.push(buffer);
-  }
-
-  if (size === 0) return null;
-  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
-}
-
-function readApplyBody(value: unknown): ApplyBody | null {
-  if (!isRecord(value)) return null;
-  if (!isActor(value.actor)) return null;
-  if (
-    typeof value.idempotencyKey !== "string" ||
-    !IDEMPOTENCY_KEY_PATTERN.test(value.idempotencyKey)
-  ) {
-    return null;
-  }
-  if (!Array.isArray(value.ops)) return null;
-
-  const ops: ContentOp[] = [];
-  for (const op of value.ops) {
-    if (!isRecord(op) || typeof op.kind !== "string") return null;
-    ops.push({ kind: op.kind, payload: op.payload as JsonValue });
-  }
-
-  return { actor: value.actor, idempotencyKey: value.idempotencyKey, ops };
-}
-
-function statusOf(error: RoomOwnerError): number {
-  switch (error.code) {
-    case "invalid-ops":
-      return 400;
-    case "room-not-found":
-      return 404;
-    case "room-revoked":
-    case "apply-refused":
-      return 409;
-  }
-}
 
 /**
  * The document room owner: one Hocuspocus process holding exactly one room per
@@ -305,7 +234,7 @@ async function handleRequest({
     return;
   }
 
-  const snapshotMatch = request.method === "GET" ? SNAPSHOT_PATH.exec(path) : null;
+  const snapshotMatch = request.method === "GET" ? ROOM_ROUTES.snapshot.exec(path) : null;
   const snapshotRoomId = snapshotMatch?.[1];
   if (snapshotRoomId !== undefined) {
     if (!isServiceRequest(request, secret)) {
@@ -317,7 +246,7 @@ async function handleRequest({
     if (!stored.exists) {
       sendJson(response, 404, {
         error: "That document room does not exist.",
-        code: "room-not-found",
+        code: "not-found",
       });
       return;
     }
@@ -332,7 +261,7 @@ async function handleRequest({
     return;
   }
 
-  const applyMatch = request.method === "POST" ? APPLY_PATH.exec(path) : null;
+  const applyMatch = request.method === "POST" ? ROOM_ROUTES.apply.exec(path) : null;
   const applyRoomId = applyMatch?.[1];
   if (applyRoomId !== undefined) {
     if (!isServiceRequest(request, secret)) {
@@ -344,13 +273,13 @@ async function handleRequest({
     try {
       raw = await readJson(request);
     } catch {
-      sendJson(response, 400, { error: "Expected a JSON apply request.", code: "invalid-ops" });
+      sendJson(response, 400, { error: "Expected a JSON apply request.", code: "invalid-input" });
       return;
     }
 
-    const body = readApplyBody(raw);
+    const body = readApplyRequest(raw);
     if (body === null) {
-      sendJson(response, 400, { error: "That apply request is malformed.", code: "invalid-ops" });
+      sendJson(response, 400, { error: "That apply request is malformed.", code: "invalid-input" });
       return;
     }
 
@@ -358,7 +287,7 @@ async function handleRequest({
     if (!stored.exists) {
       sendJson(response, 404, {
         error: "That document room does not exist.",
-        code: "room-not-found",
+        code: "not-found",
       });
       return;
     }
@@ -372,7 +301,7 @@ async function handleRequest({
         });
       } catch (error) {
         if (error instanceof RoomOwnerError) {
-          sendJson(response, statusOf(error), { error: error.message, code: error.code });
+          sendRoomOwnerError(response, error);
           return;
         }
         throw error;
@@ -392,7 +321,7 @@ async function handleRequest({
     return;
   }
 
-  const saveMatch = request.method === "POST" ? SAVE_PATH.exec(path) : null;
+  const saveMatch = request.method === "POST" ? ROOM_ROUTES.save.exec(path) : null;
   const saveRoomId = saveMatch?.[1];
   if (saveRoomId !== undefined) {
     if (!isServiceRequest(request, secret)) {
@@ -404,7 +333,7 @@ async function handleRequest({
     if (!stored.exists) {
       sendJson(response, 404, {
         error: "That document room does not exist.",
-        code: "room-not-found",
+        code: "not-found",
       });
       return;
     }
@@ -420,7 +349,7 @@ async function handleRequest({
     return;
   }
 
-  const revokeMatch = request.method === "POST" ? REVOKE_PATH.exec(path) : null;
+  const revokeMatch = request.method === "POST" ? ROOM_ROUTES.revoke.exec(path) : null;
   const revokedRoomId = revokeMatch?.[1];
   if (revokedRoomId !== undefined) {
     if (!isServiceRequest(request, secret)) {
@@ -432,7 +361,7 @@ async function handleRequest({
     if (!stored.exists) {
       sendJson(response, 404, {
         error: "That document room does not exist.",
-        code: "room-not-found",
+        code: "not-found",
       });
       return;
     }
@@ -448,8 +377,7 @@ async function handleRequest({
       // durable revocation refuses a write even if the browser ignores both.
       instance.closeConnections(revokedRoomId);
       log(`revoked live sessions for ${revokedRoomId}`);
-      response.writeHead(204);
-      response.end();
+      sendJson(response, 204, null);
     });
     return;
   }
@@ -481,7 +409,7 @@ async function withRoom(
   } catch (error) {
     sendJson(response, 409, {
       error: error instanceof Error ? error.message : "That document room is held elsewhere.",
-      code: "apply-refused",
+      code: "unavailable",
     });
     return;
   }
@@ -490,7 +418,7 @@ async function withRoom(
     await opened.disconnect();
     sendJson(response, 409, {
       error: "That document room is no longer available.",
-      code: "apply-refused",
+      code: "unavailable",
     });
     return;
   }
