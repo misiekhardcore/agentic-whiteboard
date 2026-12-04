@@ -37,6 +37,8 @@ export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
  * cannot answer with an id it had to invent.
  */
 export function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): z.ZodType {
+  // Kept for callers that need the validator-backed schema; the wire form is
+  // `parameters`, which this module derives once per capability.
   const supplied = capability.tool?.kind === "tool" ? (capability.tool.runSupplies ?? []) : [];
   if (supplied.length === 0) return capability.input as z.ZodType;
 
@@ -53,12 +55,26 @@ export function modelInputOf(capability: { input: unknown; tool?: ToolProjection
 }
 
 /**
- * Keys the model cannot use: the schema's own `$schema` pointer, and the numeric
- * bounds a model has no way to reason about. Every definition is re-sent on
- * every model call, so a `maxItems` that only `invoke` can enforce is bytes
- * spent for nothing. Only the emitted JSON is trimmed; `input` keeps the limits.
+ * Keys the model cannot use: the schema's own `$schema` pointer, the validator's
+ * regular expressions and the numeric bounds a model has no way to reason
+ * about. Every definition is re-sent on every model call, so a `pattern` that
+ * only `invoke` can enforce is bytes spent for nothing — and the agent binds
+ * exactly this JSON, so what is left here is what the model is charged for.
+ * `input` keeps every limit: trimming is a projection, not a relaxation.
  */
-const MODEL_FACING_NOISE = ["$schema", "maxLength", "maxItems", "maximum", "minimum"] as const;
+const MODEL_FACING_NOISE = [
+  "$schema",
+  "pattern",
+  "minItems",
+  "maxItems",
+  "minLength",
+  "maxLength",
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "default",
+] as const;
 
 function withoutNoise(node: unknown): unknown {
   if (Array.isArray(node)) return node.map(withoutNoise);

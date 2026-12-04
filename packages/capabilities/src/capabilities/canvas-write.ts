@@ -23,7 +23,12 @@ import { authorizeWorkspaceWrite } from "./workspace-write";
 export const shapeIdSchema = z.string().regex(/^(shape:)?[A-Za-z0-9_-]{1,120}$/);
 
 const shapeIdsSchema = z.array(shapeIdSchema).min(1).max(200);
-const shapeJsonSchema = z.record(z.string(), z.json());
+/**
+ * An opaque bag of tldraw props. `z.unknown()` accepts exactly what `z.json()`
+ * did, but it serializes to `additionalProperties: {}` instead of a recursive
+ * `$defs` union that the model would be charged for on every call.
+ */
+const shapeJsonSchema = z.record(z.string(), z.unknown());
 
 const pointSchema = z.object({ x: z.number().finite(), y: z.number().finite() });
 

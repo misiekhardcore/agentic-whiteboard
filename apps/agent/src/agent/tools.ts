@@ -1,7 +1,6 @@
-import { agentCapabilities, invoke, modelInputOf } from "@v2/capabilities";
+import { agentCapabilities, invoke } from "@v2/capabilities";
 import type { AppCapability, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
 import type { AgentActor, Result, RoomOwnerPort } from "@v2/contracts";
-import type { z } from "zod";
 
 export type AgentRunContext = {
   runId: string;
@@ -17,7 +16,8 @@ export type ToolCall = { id: string; name: string; args: unknown };
 export type ToolDefinition = {
   name: string;
   description: string;
-  schema: z.ZodType;
+  /** The wire schema: the capability's `parameters`, already trimmed of noise. */
+  parameters: Record<string, unknown>;
 };
 
 export type ToolResult = { ok: boolean; output: unknown };
@@ -106,10 +106,13 @@ export function createToolCatalog(ports: {
 
   return {
     definitions(): ToolDefinition[] {
+      // `parameters` is derived once at definition, not here: re-serializing
+      // the validator schema is what put `$schema`, patterns and bounds back on
+      // the wire after they had been trimmed.
       return projectedCapabilities.map((capability) => ({
         name: capability.name,
         description: capability.description,
-        schema: modelInputOf(capability),
+        parameters: capability.parameters ?? { type: "object", properties: {} },
       }));
     },
 

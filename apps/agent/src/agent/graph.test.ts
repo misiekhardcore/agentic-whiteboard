@@ -26,7 +26,7 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
       {
         name: "doc.read",
         description: "Read the document.",
-        schema: { safeParse: () => ({ success: false }) } as never,
+        parameters: { type: "object", properties: {} },
       },
     ],
     execute: (call, context) => {
@@ -107,6 +107,17 @@ describe("the agent graph", () => {
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(2);
     expect(model.toolsBound[0]).toEqual(["doc.read"]);
+    // The provider is bound the registry's trimmed JSON, not a re-serialized
+    // validator schema: that path put `$schema`, patterns and bounds back on
+    // the wire on every call.
+    expect(model.boundTools[0]![0]).toEqual({
+      type: "function",
+      function: {
+        name: "doc.read",
+        description: "Read the document.",
+        parameters: { type: "object", properties: {} },
+      },
+    });
     expect(executed).toEqual([
       {
         call: {
@@ -140,6 +151,42 @@ describe("the agent graph", () => {
 
     const transcript = await readCheckpoint(deps);
     expect(transcript.map((message) => message.getType())).toEqual(["human", "ai", "tool", "ai"]);
+  });
+
+  it("keeps the board's records out of the model's transcript", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: "call-1", name: "canvas.create", args: { shapes: [] } }],
+      }),
+      new AIMessage("Drawn."),
+    ]);
+    const records = {
+      shapes: [{ id: "shape:card-1", type: "geo" }],
+      bindings: [],
+      remove: [],
+    };
+    const { port } = catalog({
+      ok: true,
+      output: {
+        revision: "rev-2",
+        applied: 1,
+        mode: "client",
+        shapeIds: ["shape:card-1"],
+        records,
+      },
+    });
+    const deps = dependencies(model, { catalog: port });
+
+    await runAgentTurn(deps, "Add a card.");
+
+    const toolMessage = model.calls[1]!.messages.find((message) => message.getType() === "tool");
+    expect(toolMessage?.content).toContain("shape:card-1");
+    expect(toolMessage?.content).not.toContain("records");
+
+    // The panel still gets the records: they are the board's to apply.
+    expect(JSON.stringify(deps.emitted)).toContain('"records"');
+    expect(JSON.stringify(deps.emitted)).toContain("shape:card-1");
   });
 
   it("streams the model's thinking before the answer it produces", async () => {

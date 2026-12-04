@@ -125,7 +125,18 @@ describe("the capability registry's tool projection", () => {
     // call; `invoke` still validates the schema that holds the limits.
     for (const tool of capabilities.filter((candidate) => candidate.tool?.kind === "tool")) {
       const projected = JSON.stringify(tool.parameters);
-      for (const key of ["$schema", "maxLength", "maxItems", "maximum", "minimum"]) {
+      for (const key of [
+        "$schema",
+        "pattern",
+        "maxLength",
+        "minLength",
+        "maxItems",
+        "minItems",
+        "maximum",
+        "minimum",
+        "exclusiveMinimum",
+        "exclusiveMaximum",
+      ]) {
         expect(projected, `${tool.name} carries ${key}`).not.toContain(`"${key}"`);
       }
     }

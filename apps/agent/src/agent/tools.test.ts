@@ -1,7 +1,6 @@
 import type { ApplyInput, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
 import { createToolCatalog } from "./tools";
 import type { AgentRunContext } from "./tools";
@@ -80,10 +79,10 @@ describe("the agent's tool catalog", () => {
       .find((definition) => definition.name === "doc.read");
 
     expect(docRead).toBeDefined();
-    const schema = docRead!.schema as unknown as z.ZodObject<z.ZodRawShape>;
+    const properties = (docRead!.parameters as { properties?: Record<string, unknown> }).properties;
 
-    expect(Object.keys(schema.shape)).toContain("view");
-    expect(Object.keys(schema.shape)).not.toContain("workspaceId");
+    expect(Object.keys(properties ?? {})).toContain("view");
+    expect(Object.keys(properties ?? {})).not.toContain("workspaceId");
   });
 
   it("stamps the replay key from the run and the call, not from the model", async () => {
@@ -108,9 +107,11 @@ describe("the agent's tool catalog", () => {
       .definitions()
       .find((candidate) => candidate.name === "canvas.create");
     expect(definition).toBeDefined();
-    expect(Object.keys((definition!.schema as z.ZodObject<z.ZodRawShape>).shape)).not.toContain(
-      "idempotencyKey",
-    );
+    expect(
+      Object.keys(
+        (definition!.parameters as { properties?: Record<string, unknown> }).properties ?? {},
+      ),
+    ).not.toContain("idempotencyKey");
 
     const result = await catalog.execute(
       { id: "call-1", name: "canvas.create", args: { shapes: [{ type: "note", id: "card-1" }] } },
