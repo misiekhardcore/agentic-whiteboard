@@ -40,12 +40,16 @@ export type Usage = { inputTokens: number; outputTokens: number };
 /** What the person answered, with who answered it read from the session. */
 export type ResumeDecision = ApprovalDecision & { decidedByUserId: string };
 
-/** The parked call, as the checkpoint holds it between the interrupt and resume. */
+/**
+ * Where the parked call is, as the checkpoint holds it between the interrupt
+ * and the resume: the row to read, the tool call to answer and the name the
+ * model called. The question itself — the card, the capability, the exact
+ * input — lives in the row alone, so the two cannot disagree.
+ */
 type Gate = {
   approvalId: string;
   toolCallId: string;
   name: string;
-  card: ApprovalCard;
 };
 
 export type AgentGraphDependencies = {
@@ -198,6 +202,19 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
   // Bind the wire form the registry already derived. Binding the validator
   // schema instead re-serialized `$schema`, patterns and numeric bounds onto
   // every call after they had been trimmed.
+  /**
+   * The card is read from the approval row, never from the checkpoint: the
+   * person answers what the commit will re-read, not a copy taken earlier.
+   */
+  async function cardOf(gate: Gate): Promise<ApprovalCard> {
+    const approval = await approvals.get(gate.approvalId);
+    if (approval === null) {
+      throw new Error("the parked approval is no longer on record");
+    }
+
+    return approval.card;
+  }
+
   const boundModel =
     definitions.length > 0
       ? model.bindTools!(
@@ -312,7 +329,6 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
           approvalId: approval.id,
           toolCallId: call.id,
           name: call.name,
-          card: approval.card,
         },
         decision: null,
       };
@@ -332,18 +348,37 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
     };
   }
 
-  function approve(state: typeof AgentState.State) {
-    if (state.gate === null) {
+  async function approve(state: typeof AgentState.State) {
+    const gate = state.gate;
+    if (gate === null) {
       throw new Error("the graph reached approve without a parked call");
     }
 
-    // The suspended step: the checkpoint holds it, the approval row holds what
-    // the person is being asked. `interrupt` returns their answer on resume.
-    // The payload is what a reloaded card renders; the value that comes back is
-    // the person's answer, which the runtime supplies on resume.
+    // The suspended step: `interrupt` returns the person's answer on resume,
+    // and its payload is what a reloaded card renders. The card is read here
+    // rather than carried through the checkpoint, so a resumed node still
+    // shows exactly what the commit will read.
+    const approval = await approvals.get(gate.approvalId);
+    if (approval === null) {
+      // Nothing durable is left to ask about. Answering the model's call keeps
+      // the transcript whole, where throwing would fail the run over a row that
+      // no longer exists; nothing is applied either way.
+      const output = refused(
+        "The approval for this change is no longer on record. Nothing was changed.",
+      );
+      dependencies.emit?.({ type: "tool-output-available", toolCallId: gate.toolCallId, output });
+
+      return {
+        messages: [toolResult(gate, { ok: false, output })],
+        gate: null,
+        decision: null,
+        outcome: { status: "idle" } satisfies AgentOutcome,
+      };
+    }
+
     const decision = interrupt<{ approvalId: string; card: ApprovalCard }, ResumeDecision>({
-      approvalId: state.gate.approvalId,
-      card: state.gate.card,
+      approvalId: gate.approvalId,
+      card: approval.card,
     });
 
     return { decision };
@@ -395,13 +430,14 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
     };
   }
 
-  function reject(state: typeof AgentState.State) {
+  async function reject(state: typeof AgentState.State) {
     const gate = state.gate;
     if (gate === null) return { gate: null, decision: null };
 
+    const card = await cardOf(gate);
     const note = state.decision?.note === undefined ? "" : ` Their note: ${state.decision.note}`;
     const output = refused(
-      `The person did not approve "${gate.card.title}" for ${gate.card.target}. Nothing was changed.${note}`,
+      `The person did not approve "${card.title}" for ${card.target}. Nothing was changed.${note}`,
     );
 
     dependencies.emit?.({
@@ -418,10 +454,11 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
     };
   }
 
-  function revise(state: typeof AgentState.State) {
+  async function revise(state: typeof AgentState.State) {
     const gate = state.gate;
     if (gate === null) return { gate: null, decision: null };
 
+    const card = await cardOf(gate);
     const note = state.decision?.note ?? "";
     const revisions = state.revisions + 1;
 
@@ -430,7 +467,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
     const output = refused(
       state.revisions >= 2
         ? `The person asked you to revise this change twice and this is their final answer: ${note}. Nothing was changed. Do not propose this change again.`
-        : `The person asked you to revise "${gate.card.title}" for ${gate.card.target}: ${note}. Nothing was changed. Propose a different change.`,
+        : `The person asked you to revise "${card.title}" for ${card.target}: ${note}. Nothing was changed. Propose a different change.`,
     );
 
     dependencies.emit?.({
@@ -459,6 +496,8 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
   }
 
   function afterApproval(state: typeof AgentState.State) {
+    if (state.outcome !== null) return END;
+
     switch (state.decision?.decision) {
       case "approve":
         return "commit";
@@ -483,7 +522,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
     .addEdge(START, "reason")
     .addConditionalEdges("reason", afterReason, ["tools", END])
     .addConditionalEdges("tools", afterTools, ["approve", "tools", "reason"])
-    .addConditionalEdges("approve", afterApproval, ["commit", "reject", "revise"])
+    .addConditionalEdges("approve", afterApproval, ["commit", "reject", "revise", END])
     .addConditionalEdges("commit", afterAnswer, ["tools", "reason"])
     .addConditionalEdges("reject", afterAnswer, ["tools", "reason"])
     .addConditionalEdges("revise", afterAnswer, ["tools", "reason"])

@@ -646,6 +646,30 @@ describe("the approval gate", () => {
     expect(textOf(result?.content)).toContain("did not approve this change");
   });
 
+  it("answers a parked call whose row is gone instead of asking again", async () => {
+    const scrub = gate();
+
+    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    const parked = [...scrub.approvals.rows.values()][0];
+    if (parked === undefined) throw new Error("no approval was parked");
+    scrub.approvals.rows.delete(parked.id);
+
+    // The question lives in the row, so a resume with no row has nothing to
+    // show and nothing to apply: it answers the call and ends the run.
+    const resumed = await resumeAgentTurn(scrub.dependencies(new ScriptedChatModel([])), {
+      decision: "approve",
+      decidedByUserId: "user-ada",
+    });
+
+    expect(resumed).toEqual({ status: "idle" });
+    expect(scrub.workspacesPort.archived()).toBe(false);
+
+    const transcript = await readCheckpoint(scrub.dependencies(new ScriptedChatModel([])));
+    const result = transcript.find(isToolMessage);
+
+    expect(textOf(result?.content)).toContain("no longer on record");
+  });
+
   it("asks the model to revise, and after two replans reports the disagreement", async () => {
     const scrub = gate();
     const model = new ScriptedChatModel([
