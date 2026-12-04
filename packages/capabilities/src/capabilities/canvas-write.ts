@@ -27,76 +27,35 @@ const shapeJsonSchema = z.record(z.string(), z.json());
 
 const pointSchema = z.object({ x: z.number().finite(), y: z.number().finite() });
 
-/** The focused shape union the model sends; one intent per shape. */
-export const focusedShapeSchema = z.discriminatedUnion("type", [
-  z.object({
-    type: z.literal("geo"),
-    id: shapeIdSchema.optional(),
-    x: z.number().finite().optional(),
-    y: z.number().finite().optional(),
-    w: z.number().positive().max(100_000).optional(),
-    h: z.number().positive().max(100_000).optional(),
-    geo: z
-      .enum(["rectangle", "ellipse", "triangle", "diamond", "cloud", "star", "oval"])
-      .optional(),
-    text: z.string().max(10_000).optional(),
-    color: z.string().max(40).optional(),
-    note: z.string().max(2_000).optional(),
-  }),
-  z.object({
-    type: z.literal("text"),
-    id: shapeIdSchema.optional(),
-    x: z.number().finite().optional(),
-    y: z.number().finite().optional(),
-    w: z.number().positive().max(100_000).optional(),
-    text: z.string().min(1).max(10_000),
-    color: z.string().max(40).optional(),
-    note: z.string().max(2_000).optional(),
-  }),
-  z.object({
-    type: z.literal("note"),
-    id: shapeIdSchema.optional(),
-    x: z.number().finite().optional(),
-    y: z.number().finite().optional(),
-    text: z.string().max(10_000).optional(),
-    color: z.string().max(40).optional(),
-    note: z.string().max(2_000).optional(),
-  }),
-  z.object({
-    type: z.literal("arrow"),
-    id: shapeIdSchema.optional(),
-    x: z.number().finite().optional(),
-    y: z.number().finite().optional(),
-    fromId: shapeIdSchema.optional(),
-    toId: shapeIdSchema.optional(),
-    start: pointSchema.optional(),
-    end: pointSchema.optional(),
-    text: z.string().max(10_000).optional(),
-    color: z.string().max(40).optional(),
-    note: z.string().max(2_000).optional(),
-  }),
-  z.object({
-    type: z.literal("line"),
-    id: shapeIdSchema.optional(),
-    x: z.number().finite().optional(),
-    y: z.number().finite().optional(),
-    points: z.array(pointSchema).max(500).optional(),
-    color: z.string().max(40).optional(),
-    note: z.string().max(2_000).optional(),
-  }),
-  z.object({
-    type: z.literal("draw"),
-    id: shapeIdSchema.optional(),
-    x: z.number().finite().optional(),
-    y: z.number().finite().optional(),
-    segments: z
-      .array(z.object({ points: z.array(pointSchema).max(2_000) }))
-      .max(200)
-      .optional(),
-    color: z.string().max(40).optional(),
-    note: z.string().max(2_000).optional(),
-  }),
-]);
+const SHAPE_TYPES = ["geo", "text", "note", "arrow", "line", "draw"] as const;
+
+/**
+ * One shape object for every kind: the six kinds share nearly all their fields,
+ * so `type` names the kind and each variant field is optional. A discriminated
+ * union would inline every shared field six times in the model's tool schema,
+ * which is re-sent on every call; the room reads only the fields the kind uses.
+ */
+export const focusedShapeSchema = z.object({
+  type: z.enum(SHAPE_TYPES),
+  id: shapeIdSchema.optional(),
+  x: z.number().finite().optional(),
+  y: z.number().finite().optional(),
+  w: z.number().positive().max(100_000).optional(),
+  h: z.number().positive().max(100_000).optional(),
+  geo: z.enum(["rectangle", "ellipse", "triangle", "diamond", "cloud", "star", "oval"]).optional(),
+  text: z.string().max(10_000).optional(),
+  color: z.string().max(40).optional(),
+  note: z.string().max(2_000).optional(),
+  fromId: shapeIdSchema.optional(),
+  toId: shapeIdSchema.optional(),
+  start: pointSchema.optional(),
+  end: pointSchema.optional(),
+  points: z.array(pointSchema).max(500).optional(),
+  segments: z
+    .array(z.object({ points: z.array(pointSchema).max(2_000) }))
+    .max(200)
+    .optional(),
+});
 
 const shapeUpdateSchema = z.object({
   id: shapeIdSchema,
@@ -282,7 +241,7 @@ export const canvasCreate = writeVerb({
   kind: "create",
   name: "canvas.create",
   description:
-    "Create shapes on the workspace canvas. Each shape is one focused intent: a geo with optional text, a text, a note, an arrow, a line or a draw. Give an id to name it later; an arrow's fromId and toId attach its two ends to shapes. Do not create a shape whose id is already on the board.",
+    "Create shapes: geo, text, note, arrow, line, draw. fromId/toId attach an arrow's ends; never reuse an id.",
   fields: { shapes: z.array(focusedShapeSchema).min(1).max(50) },
   shapeIds: (input, result) =>
     result.records?.shapes.map((shape) => shape.id) ??
@@ -293,8 +252,7 @@ export const canvasCreate = writeVerb({
 export const canvasUpdate = writeVerb({
   kind: "update",
   name: "canvas.update",
-  description:
-    "Change existing shapes on the workspace canvas: position, rotation, lock, opacity or tldraw props. Each shape is named by id and written at most once per call.",
+  description: "Change shapes by id: position, rotation, lock, opacity or props, once each.",
   fields: { shapes: z.array(shapeUpdateSchema).min(1).max(50) },
   shapeIds: (input) => input.shapes.map((shape) => shape.id),
 });
@@ -303,8 +261,7 @@ export const canvasUpdate = writeVerb({
 export const canvasDelete = writeVerb({
   kind: "delete",
   name: "canvas.delete",
-  description:
-    "Delete shapes from the workspace canvas by id. A binding that attaches an arrow to a deleted shape is removed with it. Naming a shape that is not on the board refuses the call.",
+  description: "Delete shapes by id; an arrow's binding goes with it.",
   fields: { ids: shapeIdsSchema },
   shapeIds: (input) => input.ids,
 });
@@ -313,8 +270,7 @@ export const canvasDelete = writeVerb({
 export const canvasLabel = writeVerb({
   kind: "label",
   name: "canvas.label",
-  description:
-    "Set the text on existing shapes, one text for every shape named. Use it to title a card, caption a note or label an arrow.",
+  description: "Set one text on every shape named.",
   fields: { ids: shapeIdsSchema, text: z.string().min(1).max(10_000) },
   shapeIds: (input) => input.ids,
 });
@@ -323,8 +279,7 @@ export const canvasLabel = writeVerb({
 export const canvasMove = writeVerb({
   kind: "move",
   name: "canvas.move",
-  description:
-    "Move shapes by a delta: dx and dy are in board units. The room turns the delta into absolute positions, so a board that applies it twice lands in the same place.",
+  description: "Shift shapes by dx, dy; positions are absolute, so a replay is safe.",
   fields: {
     ids: shapeIdsSchema,
     dx: z.number().finite().min(-100_000).max(100_000),
@@ -337,8 +292,7 @@ export const canvasMove = writeVerb({
 export const canvasPlace = writeVerb({
   kind: "place",
   name: "canvas.place",
-  description:
-    "Move a set of shapes so the box around them starts at x and y, keeping their relative layout.",
+  description: "Move a set so its bounding box starts at x, y.",
   fields: {
     ids: shapeIdsSchema,
     x: z.number().finite().min(-100_000).max(100_000),
@@ -351,8 +305,7 @@ export const canvasPlace = writeVerb({
 export const canvasAlign = writeVerb({
   kind: "align",
   name: "canvas.align",
-  description:
-    "Align two or more shapes on an edge of the box around them: left, right, top, bottom, center-horizontal or center-vertical.",
+  description: "Align shapes on their bounding box: left, right, top, bottom, center-h, center-v.",
   fields: { ids: shapeIdsSchema.min(2), edge: z.enum(ALIGN_EDGES) },
   shapeIds: (input) => input.ids,
 });
@@ -361,8 +314,7 @@ export const canvasAlign = writeVerb({
 export const canvasStack = writeVerb({
   kind: "stack",
   name: "canvas.stack",
-  description:
-    "Lay two or more shapes out in a row or a column, starting at the box around them, with a gap between neighbouring boxes.",
+  description: "Lay shapes in a row or column with a gap between them.",
   fields: {
     ids: shapeIdsSchema.min(2),
     direction: z.enum(STACK_DIRECTIONS),
@@ -375,8 +327,7 @@ export const canvasStack = writeVerb({
 export const canvasDistribute = writeVerb({
   kind: "distribute",
   name: "canvas.distribute",
-  description:
-    "Spread two or more shapes along the horizontal or vertical axis so the gaps between neighbouring boxes are equal.",
+  description: "Space shapes evenly on the horizontal or vertical axis.",
   fields: { ids: shapeIdsSchema.min(2), axis: z.enum(DISTRIBUTE_AXES) },
   shapeIds: (input) => input.ids,
 });

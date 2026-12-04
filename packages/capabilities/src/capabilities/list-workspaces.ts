@@ -32,8 +32,7 @@ export const listWorkspaces = defineCapability<
   { accountId: string }
 >({
   name: "workspace.list",
-  description:
-    "List the workspaces of the person's active account, newest activity first, with each workspace's stage, surfaces, preview and who touched it most recently. Archived workspaces are left out unless `includeArchived` is true.",
+  description: "List the active account's workspaces, newest first; archived need includeArchived.",
   effect: "read",
   callers: ["human", "agent"],
   input: z.object({ includeArchived: z.boolean().optional() }),

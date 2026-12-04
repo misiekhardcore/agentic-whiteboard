@@ -52,6 +52,83 @@ describe("the capability registry's tool projection", () => {
     expect(reads.map((tool) => tool.name)).toEqual(["doc.read", "canvas.read"]);
   });
 
+  it("sends one shape object per kind, not a six-branch union", () => {
+    const create = capabilities.find((c) => c.name === "canvas.create");
+    const parameters = create?.parameters as {
+      properties?: { shapes?: { items?: Record<string, unknown> } };
+    };
+    const items = parameters.properties?.shapes?.items ?? {};
+    const properties = items.properties as Record<string, { enum?: readonly string[] }> | undefined;
+
+    // The six kinds share nearly every field; inlining one branch each is what
+    // made the model's tool block large enough to crowd a small provider's
+    // tokens-per-minute budget, so the shape is one object with a type enum.
+    expect(items).not.toHaveProperty("anyOf");
+    expect(items).not.toHaveProperty("oneOf");
+    expect(items.type).toBe("object");
+    expect(properties?.type?.enum).toEqual(["geo", "text", "note", "arrow", "line", "draw"]);
+    expect(Object.keys(properties ?? {})).toEqual(
+      expect.arrayContaining([
+        "id",
+        "x",
+        "y",
+        "geo",
+        "text",
+        "fromId",
+        "toId",
+        "points",
+        "segments",
+      ]),
+    );
+  });
+
+  it("keeps the projected tool block compact", () => {
+    // Every model call re-sends these definitions, so growth here is a per-call
+    // cost. The budget is a guard, not a target: it fails when a union or a
+    // paragraph creeps back in, not when a new field is added deliberately.
+    const chars = capabilities
+      .filter((capability) => capability.tool?.kind === "tool")
+      .map(
+        (capability) =>
+          JSON.stringify({
+            name: capability.name,
+            description: capability.description,
+            parameters: capability.parameters,
+          }).length,
+      )
+      .reduce((total, one) => total + one, 0);
+
+    expect(chars).toBeLessThan(7_000);
+  });
+
+  it("keeps every limit in the capability and out of the model's schema", () => {
+    // The model cannot use a numeric bound, and each definition rides on every
+    // call; `invoke` still validates the schema that holds the limits.
+    for (const tool of capabilities.filter((candidate) => candidate.tool?.kind === "tool")) {
+      const projected = JSON.stringify(tool.parameters);
+      for (const key of ["$schema", "maxLength", "maxItems", "maximum", "minimum"]) {
+        expect(projected, `${tool.name} carries ${key}`).not.toContain(`"${key}"`);
+      }
+    }
+  });
+
+  it("still enforces the limits its schema no longer advertises", () => {
+    const create = capabilities.find((candidate) => candidate.name === "canvas.create");
+    const input = create?.input as unknown as {
+      safeParse: (value: unknown) => { success: boolean };
+    };
+    const base = { workspaceId: "ws_demo", idempotencyKey: "run-1-call-1" };
+
+    expect(
+      input.safeParse({ ...base, shapes: [{ type: "note", text: "x".repeat(10_001) }] }).success,
+    ).toBe(false);
+    expect(
+      input.safeParse({ ...base, shapes: Array.from({ length: 51 }, () => ({ type: "note" })) })
+        .success,
+    ).toBe(false);
+    expect(input.safeParse({ ...base, shapes: [{ type: "note", text: "ok" }] }).success).toBe(true);
+  });
+
   it("never asks the model for the workspace or the replay key", () => {
     for (const capability of capabilities.filter(
       (candidate) =>

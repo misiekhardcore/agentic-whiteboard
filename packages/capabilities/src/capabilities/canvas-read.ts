@@ -1,5 +1,11 @@
 import { canvasShapeName, isCanvasContent, sortCanvasShapes } from "@v2/contracts";
-import type { CanvasBinding, CanvasShape, FocusedShapeOrUnknown, Snapshot } from "@v2/contracts";
+import type {
+  CanvasBinding,
+  CanvasShape,
+  FocusedShapeOrUnknown,
+  OutputSchema,
+  Snapshot,
+} from "@v2/contracts";
 import { z } from "zod";
 
 import { can } from "../can";
@@ -98,16 +104,17 @@ export const canvasRead = defineCapability<
   WorkspaceRecord
 >({
   name: "canvas.read",
-  description:
-    "Read the workspace canvas as focused shapes in board order. Use it before changing a board, because it names the ids every other verb takes.",
+  description: "Read the canvas as focused shapes; names the ids other verbs take.",
   effect: "read",
   callers: ["human", "agent"],
   tool: { kind: "tool", runSupplies: ["workspaceId"] },
   input: z.object({ workspaceId: z.string().min(1) }),
+  // The flat shape schema is the model-facing contract; the read output is
+  // validated against it and stays narrowed to the focused union for callers.
   output: z.object({
     revision: z.string(),
     shapes: z.array(z.union([focusedShapeSchema, unknownShapeSchema])),
-  }),
+  }) as unknown as OutputSchema<{ revision: string; shapes: FocusedShapeOrUnknown[] }>,
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;

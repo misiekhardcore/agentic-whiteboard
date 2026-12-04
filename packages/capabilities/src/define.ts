@@ -53,6 +53,37 @@ export function modelInputOf(capability: { input: unknown; tool?: ToolProjection
 }
 
 /**
+ * Keys the model cannot use: the schema's own `$schema` pointer, and the numeric
+ * bounds a model has no way to reason about. Every definition is re-sent on
+ * every model call, so a `maxItems` that only `invoke` can enforce is bytes
+ * spent for nothing. Only the emitted JSON is trimmed; `input` keeps the limits.
+ */
+const MODEL_FACING_NOISE = ["$schema", "maxLength", "maxItems", "maximum", "minimum"] as const;
+
+function withoutNoise(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(withoutNoise);
+  if (node === null || typeof node !== "object") return node;
+
+  const kept: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node)) {
+    if ((MODEL_FACING_NOISE as readonly string[]).includes(key)) continue;
+    kept[key] = withoutNoise(value);
+  }
+
+  return kept;
+}
+
+function modelParametersOf(capability: {
+  input: unknown;
+  tool?: ToolProjection;
+}): Record<string, unknown> {
+  return withoutNoise(z.toJSONSchema(modelInputOf(capability), { io: "input" })) as Record<
+    string,
+    unknown
+  >;
+}
+
+/**
  * Identity at runtime, plus the one derived fact a tool needs. The JSON schema
  * comes from the capability's own input schema, so the model's arguments and
  * the handler's validation cannot drift apart.
@@ -62,6 +93,6 @@ export function defineCapability<Input, Output extends object, Resource = undefi
 ): AppCapability<Input, Output, Resource> {
   return {
     ...capability,
-    parameters: capability.tool?.kind === "tool" ? z.toJSONSchema(modelInputOf(capability)) : null,
+    parameters: capability.tool?.kind === "tool" ? modelParametersOf(capability) : null,
   };
 }

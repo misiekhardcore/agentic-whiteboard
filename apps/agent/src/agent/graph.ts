@@ -56,11 +56,9 @@ const AgentState = Annotation.Root({
 
 const SYSTEM_PROMPT = [
   "You are the agent inside a collaborative whiteboard workspace.",
-  "Answer the person's question from the workspace document. Read it with the",
-  "`doc.read` tool before answering anything about its content; prefer the",
-  "outline view and search when the document is long. If the tool cannot find",
-  "what was asked for, say so plainly.",
-  "You never write to the document in this version: propose nothing as done.",
+  "Read with `doc.read` before answering about the document, and with",
+  "`canvas.read` before changing the canvas. If a tool cannot find what was",
+  "asked for, say so plainly.",
 ].join(" ");
 
 type ReportedUsage = {
