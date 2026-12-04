@@ -35,6 +35,8 @@ import type { UIMessage } from "ai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { actionTextOf, answerShowsContent } from "./agent-transcript";
+import { canvasHandoversOf } from "./canvas-handover";
+import { useCanvasActions } from "./CanvasActions";
 
 function textOf(message: UIMessage): string {
   return message.parts
@@ -201,8 +203,27 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
   const [composerNotice, setComposerNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const sent = useRef(false);
+  const { publish } = useCanvasActions();
+  const published = useRef(new Set<string>());
 
   const streaming = status === "submitted" || status === "streaming";
+
+  /** A checkpoint replay must not republish what the board already applied. */
+  const remember = useCallback((loaded: readonly UIMessage[]) => {
+    for (const handover of canvasHandoversOf(loaded)) published.current.add(handover.id);
+  }, []);
+
+  // Publication cannot be gated on `streaming`: a fast turn can deliver its
+  // whole stream — and leave streaming — in one render batch. Watching the
+  // messages for ids not seen before publishes exactly once either way.
+  useEffect(() => {
+    for (const handover of canvasHandoversOf(messages)) {
+      if (published.current.has(handover.id)) continue;
+
+      published.current.add(handover.id);
+      publish(handover);
+    }
+  }, [messages, publish]);
 
   const load = useCallback(async () => {
     const thread = await fetchThread(workspaceId);
@@ -213,11 +234,12 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
       return;
     }
 
+    remember(thread.messages);
     setMessages(thread.messages);
     setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
     setThreadError(null);
     setLoading(false);
-  }, [setMessages, workspaceId]);
+  }, [remember, setMessages, workspaceId]);
 
   useEffect(() => {
     let active = true;
@@ -231,6 +253,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
         return;
       }
 
+      remember(thread.messages);
       setMessages(thread.messages);
       setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
       setThreadError(null);
@@ -240,7 +263,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
     return () => {
       active = false;
     };
-  }, [setMessages, workspaceId]);
+  }, [remember, setMessages, workspaceId]);
 
   // The terminal state is on the run row, so a finished stream re-reads the
   // thread instead of trusting the socket's last event.
@@ -254,11 +277,12 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
         return;
       }
 
+      remember(thread.messages);
       setMessages(thread.messages);
       setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
       setThreadError(null);
     });
-  }, [setMessages, streaming, workspaceId]);
+  }, [remember, setMessages, streaming, workspaceId]);
 
   async function send(submission: { text: string; files: readonly File[] }): Promise<void> {
     if (submission.text.length === 0 || streaming) return;

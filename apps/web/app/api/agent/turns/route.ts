@@ -78,11 +78,17 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (upstream.ok && upstream.body !== null) {
+    // The browser's chat transport only parses an AI SDK UI message stream when
+    // it carries the stream's own marker; rebuilding the headers without it
+    // turns a good answer into an unreadable one.
+    const marker = upstream.headers.get("x-vercel-ai-ui-message-stream");
+
     return new Response(upstream.body, {
       status: 200,
       headers: {
         "content-type": "text/event-stream; charset=utf-8",
         "cache-control": "no-store, no-transform",
+        ...(marker === null ? {} : { "x-vercel-ai-ui-message-stream": marker }),
       },
     });
   }

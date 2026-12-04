@@ -9,13 +9,17 @@ loadEnvironment(fileURLToPath(new URL("../../", import.meta.url)));
 
 const webPort = process.env.E2E_WEB_PORT ?? "3100";
 const docPort = process.env.E2E_DOC_PORT ?? "3103";
+const canvasPort = process.env.E2E_CANVAS_PORT ?? "3104";
 const sinkPort = process.env.E2E_BROADCAST_SINK_PORT ?? "3300";
+const agentPort = process.env.E2E_AGENT_PORT ?? "3200";
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${webPort}`;
 const sinkUrl = `http://127.0.0.1:${sinkPort}`;
+const agentUrl = `http://127.0.0.1:${agentPort}`;
 const databaseUrl =
   process.env.DATABASE_URL ??
   "postgresql://postgres:postgres@localhost:54322/agentic_whiteboard_v2";
 const documentSecret = process.env.DOC_SERVICE_SECRET ?? "development-only-document-secret";
+const canvasSecret = process.env.CANVAS_SERVICE_SECRET ?? "development-only-canvas-secret";
 // Sandboxes without Playwright's system libraries can point at any Chromium.
 const chromiumExecutable = process.env.E2E_CHROMIUM_EXECUTABLE;
 const skipWebServer = Boolean(process.env.E2E_SKIP_WEB_SERVER);
@@ -26,6 +30,11 @@ const serviceEnv = {
   DOC_SERVICE_URL: `ws://127.0.0.1:${docPort}`,
   DOC_SERVICE_INTERNAL_URL: `http://127.0.0.1:${docPort}`,
   DOC_PORT: docPort,
+  CANVAS_PORT: canvasPort,
+  CANVAS_SERVICE_SECRET: canvasSecret,
+  CANVAS_SERVICE_URL: `ws://127.0.0.1:${canvasPort}`,
+  CANVAS_SERVICE_INTERNAL_URL: `http://127.0.0.1:${canvasPort}`,
+  CANVAS_SYNC_DATA_DIR: process.env.CANVAS_SYNC_DATA_DIR ?? ".canvas-e2e",
   // The e2e run signs up and signs in for real, so it needs the same auth
   // settings a deployment does; the value is a throwaway local secret.
   BETTER_AUTH_SECRET:
@@ -36,9 +45,16 @@ const serviceEnv = {
   // the same address, which is why it is exported rather than only set on the
   // web server.
   REALTIME_BROADCAST_URL: process.env.REALTIME_BROADCAST_URL ?? sinkUrl,
+  // The panel talks to this app, and this app talks to the agent. The stub
+  // answers the same stream shape with a deterministic canvas action, so the
+  // board's apply path is exercised without a model or its credits.
+  AGENT_URL: agentUrl,
 };
 
 process.env.REALTIME_BROADCAST_URL ??= sinkUrl;
+// The canvas spec reads the room directly to prove what the board applied.
+process.env.CANVAS_SERVICE_INTERNAL_URL ??= `http://127.0.0.1:${canvasPort}`;
+process.env.CANVAS_SERVICE_SECRET ??= canvasSecret;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -61,6 +77,13 @@ export default defineConfig({
   webServer: skipWebServer
     ? undefined
     : [
+        {
+          command: "../../node_modules/.bin/tsx e2e/agent-stub.ts",
+          url: `${agentUrl}/health`,
+          env: { ...serviceEnv, E2E_AGENT_PORT: agentPort },
+          reuseExistingServer: false,
+          timeout: 30_000,
+        },
         {
           command: "node ../../scripts/broadcast-sink.mjs",
           url: `${sinkUrl}/health`,

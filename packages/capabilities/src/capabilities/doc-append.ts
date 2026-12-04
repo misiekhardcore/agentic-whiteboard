@@ -3,13 +3,8 @@ import { z } from "zod";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 
-import {
-  authorizeDocWrite,
-  blockIdFor,
-  blockWriteSchema,
-  idempotencyKeySchema,
-  writeDoc,
-} from "./doc-write";
+import { blockIdFor, blockWriteSchema, idempotencyKeySchema, writeDoc } from "./doc-write";
+import { authorizeWorkspaceWrite } from "./workspace-write";
 
 /**
  * Appends one block at the end of the document. The same request key inserts
@@ -29,13 +24,14 @@ export const docAppend = defineCapability<
   description: "Append one block to a workspace document, exactly once per request key.",
   effect: "write",
   callers: ["human", "agent"],
+  tool: { kind: "tool", runSupplies: ["workspaceId", "idempotencyKey"] },
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,
     block: blockWriteSchema,
   }),
   output: z.object({ revision: z.string(), applied: z.number().int(), blockId: z.string() }),
-  authorize: (context, input) => authorizeDocWrite(context, input.workspaceId),
+  authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
   run: (context, input, workspace) => {
     const block = {
       id: blockIdFor(input.idempotencyKey),

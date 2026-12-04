@@ -52,6 +52,18 @@ export type {
 export { billingCheckout } from "./capabilities/billing-checkout";
 export { billingPortal } from "./capabilities/billing-portal";
 export { billingRead } from "./capabilities/billing-read";
+export { canvasRead } from "./capabilities/canvas-read";
+export {
+  canvasAlign,
+  canvasCreate,
+  canvasDelete,
+  canvasDistribute,
+  canvasLabel,
+  canvasMove,
+  canvasPlace,
+  canvasStack,
+  canvasUpdate,
+} from "./capabilities/canvas-write";
 export {
   createWorkspace,
   DEFAULT_WORKSPACE_NAME,

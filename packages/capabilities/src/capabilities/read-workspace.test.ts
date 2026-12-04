@@ -78,8 +78,8 @@ describe("workspace.read", () => {
 
   it("keeps the workspace readable when the room owner is unreachable", async () => {
     const unreachable: RoomOwnerPort = {
-      snapshot: () => Promise.reject(new RoomOwnerError("room-not-found", "No room")),
-      apply: () => Promise.reject(new RoomOwnerError("apply-refused", "No room")),
+      snapshot: () => Promise.reject(new RoomOwnerError("not-found", "No room")),
+      apply: () => Promise.reject(new RoomOwnerError("unavailable", "No room")),
       save: () => Promise.resolve({ revision: "rev-1" }),
       revoke: () => Promise.resolve(),
     };

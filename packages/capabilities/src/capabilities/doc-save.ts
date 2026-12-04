@@ -3,9 +3,9 @@ import { z } from "zod";
 import { workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
-import { refusal, success } from "../result";
+import { refusal, roomRefusal, success } from "../result";
 
-import { authorizeDocWrite, roomRefusal } from "./doc-write";
+import { authorizeWorkspaceWrite } from "./workspace-write";
 
 /**
  * Persists the document now and answers the revision it holds. A person's save
@@ -24,7 +24,7 @@ export const docSave = defineCapability<
   callers: ["human"],
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({ revision: z.string() }),
-  authorize: (context, input) => authorizeDocWrite(context, input.workspaceId),
+  authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
   run: async (context, _input, workspace) => {
     if (workspaceReadOnly(workspace)) {
       return refusal("read-only", "This workspace is archived and the document refuses writes.");
@@ -39,7 +39,7 @@ export const docSave = defineCapability<
 
       return success({ revision: saved.revision });
     } catch (error) {
-      return roomRefusal(error);
+      return roomRefusal(error, "document");
     }
   },
 });

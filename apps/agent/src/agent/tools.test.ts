@@ -1,6 +1,6 @@
+import type { ApplyInput, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
 import { createToolCatalog } from "./tools";
 import type { AgentRunContext } from "./tools";
@@ -58,6 +58,20 @@ function catalogFor(onLookup: (id: string) => void = () => undefined) {
   });
 }
 
+function canvasRooms(calls: ApplyInput[]): RoomOwnerPort {
+  return {
+    snapshot: () => Promise.reject(new Error("The test does not snapshot.")),
+    apply: (input) => {
+      calls.push(input);
+      return Promise.resolve({ revision: "rev-2", applied: 1, mode: "server" });
+    },
+    save: () => Promise.resolve({ revision: "rev-2" }),
+    revoke: () => Promise.resolve(),
+    presence: () => Promise.resolve({ boards: 0 }),
+    ack: () => Promise.resolve({ applied: true, revision: 2 }),
+  };
+}
+
 describe("the agent's tool catalog", () => {
   it("does not ask the model for a workspace the run already names", () => {
     const docRead = catalogFor()
@@ -65,10 +79,51 @@ describe("the agent's tool catalog", () => {
       .find((definition) => definition.name === "doc.read");
 
     expect(docRead).toBeDefined();
-    const schema = docRead!.schema as unknown as z.ZodObject<z.ZodRawShape>;
+    const properties = (docRead!.parameters as { properties?: Record<string, unknown> }).properties;
 
-    expect(Object.keys(schema.shape)).toContain("view");
-    expect(Object.keys(schema.shape)).not.toContain("workspaceId");
+    expect(Object.keys(properties ?? {})).toContain("view");
+    expect(Object.keys(properties ?? {})).not.toContain("workspaceId");
+  });
+
+  it("stamps the replay key from the run and the call, not from the model", async () => {
+    const calls: ApplyInput[] = [];
+    const catalog = createToolCatalog({
+      workspaces: {
+        findById: (id) =>
+          Promise.resolve({
+            id,
+            name: "Demo workspace",
+            accountId: run.accountId,
+            docRoomId: "doc-1",
+            archived: false,
+          }),
+        listForAccount: () => Promise.reject(new Error("The agent does not list accounts.")),
+        create: () => Promise.reject(new Error("The agent does not create workspaces.")),
+      },
+      rooms: canvasRooms(calls),
+    });
+
+    const definition = catalog
+      .definitions()
+      .find((candidate) => candidate.name === "canvas.create");
+    expect(definition).toBeDefined();
+    expect(
+      Object.keys(
+        (definition!.parameters as { properties?: Record<string, unknown> }).properties ?? {},
+      ),
+    ).not.toContain("idempotencyKey");
+
+    const result = await catalog.execute(
+      { id: "call-1", name: "canvas.create", args: { shapes: [{ type: "note", id: "card-1" }] } },
+      run,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      idempotencyKey: "run-1-call-1",
+      room: { kind: "canvas", id: "ws-run", accountId: "account-1" },
+    });
   });
 
   it("reads the run's workspace when the model supplies only the view", async () => {

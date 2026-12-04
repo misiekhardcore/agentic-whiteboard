@@ -56,11 +56,9 @@ const AgentState = Annotation.Root({
 
 const SYSTEM_PROMPT = [
   "You are the agent inside a collaborative whiteboard workspace.",
-  "Answer the person's question from the workspace document. Read it with the",
-  "`doc.read` tool before answering anything about its content; prefer the",
-  "outline view and search when the document is long. If the tool cannot find",
-  "what was asked for, say so plainly.",
-  "You never write to the document in this version: propose nothing as done.",
+  "Read with `doc.read` before answering about the document, and with",
+  "`canvas.read` before changing the canvas. If a tool cannot find what was",
+  "asked for, say so plainly.",
 ].join(" ");
 
 type ReportedUsage = {
@@ -118,10 +116,39 @@ function toolCallsOf(message: BaseMessage | undefined) {
   return isAIMessage(message) ? (message.tool_calls ?? []) : [];
 }
 
+/**
+ * What the model reads of a tool's result. The board's records are the panel's
+ * to draw: the model gets the revision, the ids and the note, and stops paying
+ * for every tldraw prop on the next call. The emitted event keeps the whole
+ * output, because the browser needs the records.
+ */
+function modelFacing(output: unknown): unknown {
+  if (typeof output !== "object" || output === null) return output;
+
+  const copy = { ...(output as Record<string, unknown>) };
+  delete copy.records;
+  return copy;
+}
+
 export function createAgentGraph(dependencies: AgentGraphDependencies) {
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
-  const boundModel = definitions.length > 0 ? model.bindTools!(definitions) : model;
+  // Bind the wire form the registry already derived. Binding the validator
+  // schema instead re-serialized `$schema`, patterns and numeric bounds onto
+  // every call after they had been trimmed.
+  const boundModel =
+    definitions.length > 0
+      ? model.bindTools!(
+          definitions.map((definition) => ({
+            type: "function" as const,
+            function: {
+              name: definition.name,
+              description: definition.description,
+              parameters: definition.parameters,
+            },
+          })),
+        )
+      : model;
 
   async function reason(state: typeof AgentState.State) {
     const verdict = await authority.check();
@@ -186,7 +213,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
         new ToolMessage({
           tool_call_id: toolCallId,
           name: call.name,
-          content: JSON.stringify(result.output),
+          content: JSON.stringify(modelFacing(result.output)),
           status: result.ok ? "success" : "error",
         }),
       );

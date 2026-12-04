@@ -1,7 +1,6 @@
-import { agentCapabilities, invoke, modelInputOf } from "@v2/capabilities";
+import { agentCapabilities, invoke } from "@v2/capabilities";
 import type { AppCapability, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
 import type { AgentActor, Result, RoomOwnerPort } from "@v2/contracts";
-import type { z } from "zod";
 
 export type AgentRunContext = {
   runId: string;
@@ -17,10 +16,19 @@ export type ToolCall = { id: string; name: string; args: unknown };
 export type ToolDefinition = {
   name: string;
   description: string;
-  schema: z.ZodType;
+  /** The wire schema: the capability's `parameters`, already trimmed of noise. */
+  parameters: Record<string, unknown>;
 };
 
 export type ToolResult = { ok: boolean; output: unknown };
+
+/**
+ * The replay key is the run's and the call's, never the model's. It is stable
+ * across a retry of the same call, so the room applies the action once.
+ */
+export function idempotencyKeyFor(runId: string, callId: string): string {
+  return `${runId}-${callId}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80);
+}
 
 /** Tools are executed through the capability kernel, never directly. */
 export type ToolCatalog = {
@@ -98,10 +106,13 @@ export function createToolCatalog(ports: {
 
   return {
     definitions(): ToolDefinition[] {
+      // `parameters` is derived once at definition, not here: re-serializing
+      // the validator schema is what put `$schema`, patterns and bounds back on
+      // the wire after they had been trimmed.
       return projectedCapabilities.map((capability) => ({
         name: capability.name,
         description: capability.description,
-        schema: modelInputOf(capability),
+        parameters: capability.parameters ?? { type: "object", properties: {} },
       }));
     },
 
@@ -119,12 +130,19 @@ export function createToolCatalog(ports: {
         };
       }
 
+      // The run names the workspace and stamps the replay key; a model
+      // argument can only override a field the capability did not hand it.
+      const supplied = capability.tool?.runSupplies ?? [];
       const result = await invoke(
         capability as AppCapability<unknown, Record<string, unknown>, unknown>,
         contextFor(run),
-        // The run names the workspace; a model argument can only override a
-        // field the capability did not hand it.
-        { ...(call.args as Record<string, unknown>), ...runValuesOf(capability, run) },
+        {
+          ...(call.args as Record<string, unknown>),
+          ...runValuesOf(capability, run),
+          ...(supplied.includes("idempotencyKey")
+            ? { idempotencyKey: idempotencyKeyFor(run.runId, call.id) }
+            : {}),
+        },
       );
 
       return { ok: result.ok, output: result };

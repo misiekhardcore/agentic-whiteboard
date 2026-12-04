@@ -12,13 +12,19 @@
   },
   "dependencies": {
     "@hocuspocus/server": "^4.9.0",
+    "@tldraw/sync-core": "^5.6.2",
+    "@tldraw/tlschema": "^5.6.2",
     "@v2/contracts": "workspace:*",
     "@v2/db": "workspace:*",
+    "@v2/http": "workspace:*",
+    "tldraw": "^5.6.2",
+    "ws": "^8.23.1",
     "yjs": "^13.6.33"
   },
   "devDependencies": {
     "@hocuspocus/provider": "^4.9.0",
     "@types/node": "^26.6.6",
+    "@types/ws": "^8.18.2",
     "@v2/config": "workspace:*",
     "esbuild": "^0.28.2",
     "eslint": "^10.15.0",

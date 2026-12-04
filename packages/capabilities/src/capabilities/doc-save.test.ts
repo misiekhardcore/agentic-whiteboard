@@ -74,8 +74,8 @@ describe("doc.save", () => {
   it("refuses an archived workspace before the room is asked to save", async () => {
     let saved = false;
     const guarded: RoomOwnerPort = {
-      snapshot: () => Promise.reject(new RoomOwnerError("room-not-found", "No room")),
-      apply: () => Promise.reject(new RoomOwnerError("apply-refused", "Must not run")),
+      snapshot: () => Promise.reject(new RoomOwnerError("not-found", "No room")),
+      apply: () => Promise.reject(new RoomOwnerError("unavailable", "Must not run")),
       save: () => {
         saved = true;
         return Promise.resolve({ revision: "rev-1" });
@@ -96,8 +96,8 @@ describe("doc.save", () => {
   it("refuses someone who cannot write the document before anything is saved", async () => {
     let saved = false;
     const guarded: RoomOwnerPort = {
-      snapshot: () => Promise.reject(new RoomOwnerError("room-not-found", "No room")),
-      apply: () => Promise.reject(new RoomOwnerError("apply-refused", "Must not run")),
+      snapshot: () => Promise.reject(new RoomOwnerError("not-found", "No room")),
+      apply: () => Promise.reject(new RoomOwnerError("unavailable", "Must not run")),
       save: () => {
         saved = true;
         return Promise.resolve({ revision: "rev-1" });
@@ -113,9 +113,9 @@ describe("doc.save", () => {
 
   it("reports an unreachable room owner as unavailable", async () => {
     const guarded: RoomOwnerPort = {
-      snapshot: () => Promise.reject(new RoomOwnerError("room-not-found", "No room")),
-      apply: () => Promise.reject(new RoomOwnerError("apply-refused", "Must not run")),
-      save: () => Promise.reject(new RoomOwnerError("room-not-found", "No room")),
+      snapshot: () => Promise.reject(new RoomOwnerError("not-found", "No room")),
+      apply: () => Promise.reject(new RoomOwnerError("unavailable", "Must not run")),
+      save: () => Promise.reject(new RoomOwnerError("not-found", "No room")),
       revoke: () => Promise.resolve(),
     };
 

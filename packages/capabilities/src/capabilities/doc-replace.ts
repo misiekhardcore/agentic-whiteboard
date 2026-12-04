@@ -3,13 +3,8 @@ import { z } from "zod";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 
-import {
-  authorizeDocWrite,
-  blockIdSchema,
-  blockWriteSchema,
-  idempotencyKeySchema,
-  writeDoc,
-} from "./doc-write";
+import { blockIdSchema, blockWriteSchema, idempotencyKeySchema, writeDoc } from "./doc-write";
+import { authorizeWorkspaceWrite } from "./workspace-write";
 
 /**
  * Replaces one block by identity. The block keeps its id and position, so a
@@ -30,6 +25,7 @@ export const docReplace = defineCapability<
   description: "Replace one block in a workspace document by its identity, exactly once per key.",
   effect: "write",
   callers: ["human", "agent"],
+  tool: { kind: "tool", runSupplies: ["workspaceId", "idempotencyKey"] },
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,
@@ -37,7 +33,7 @@ export const docReplace = defineCapability<
     block: blockWriteSchema,
   }),
   output: z.object({ revision: z.string(), applied: z.number().int(), blockId: z.string() }),
-  authorize: (context, input) => authorizeDocWrite(context, input.workspaceId),
+  authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
   run: (context, input, workspace) => {
     const block = {
       id: input.blockId,

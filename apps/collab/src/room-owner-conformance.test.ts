@@ -68,15 +68,15 @@ function seedState(): Uint8Array {
 }
 
 async function errorFor(response: Response): Promise<RoomOwnerError> {
-  let code: RoomOwnerErrorCode = "apply-refused";
+  let code: RoomOwnerErrorCode = "unavailable";
 
   try {
     const body = (await response.json()) as { code?: unknown };
     if (
-      body.code === "invalid-ops" ||
-      body.code === "room-not-found" ||
-      body.code === "room-revoked" ||
-      body.code === "apply-refused"
+      body.code === "invalid-input" ||
+      body.code === "not-found" ||
+      body.code === "read-only" ||
+      body.code === "unavailable"
     ) {
       code = body.code;
     }
@@ -114,7 +114,7 @@ function serviceOwner(): RoomOwnerPort {
       if (!response.ok) throw await errorFor(response);
 
       const body = (await response.json()) as { revision: number; applied: number };
-      return { revision: `rev-${body.revision}`, applied: body.applied };
+      return { revision: `rev-${body.revision}`, applied: body.applied, mode: "server" };
     },
 
     async save(reference: RoomRef): Promise<{ revision: string }> {

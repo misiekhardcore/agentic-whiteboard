@@ -1,4 +1,3 @@
-import type { Actor } from "./actor";
 import { RoomOwnerError } from "./room-owner";
 import type { ContentOp } from "./room-owner";
 
@@ -62,37 +61,12 @@ export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 const MIN_HEADING_LEVEL = 1;
 const MAX_HEADING_LEVEL = 6;
 
-/** How the document records who wrote a block. */
-export function actorReference(actor: Actor): string {
-  return actor.type === "user" ? `user:${actor.userId}` : `agent:${actor.runId}`;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.length > 0;
-}
-
-/** The service authenticates its caller, so it still validates the actor shape. */
-export function isActor(value: unknown): value is Actor {
-  if (!isRecord(value)) return false;
-  if (value.type === "user") {
-    return (
-      isNonEmptyString(value.userId) &&
-      isNonEmptyString(value.accountId) &&
-      value.runId === undefined
-    );
-  }
-  if (value.type === "agent") {
-    return (
-      isNonEmptyString(value.runId) &&
-      isNonEmptyString(value.accountId) &&
-      isNonEmptyString(value.requestedByUserId)
-    );
-  }
-  return false;
 }
 
 function headingLevel(value: unknown): number | null {
@@ -155,7 +129,7 @@ export function planDocBatch(projection: DocProjection, ops: readonly ContentOp[
     const parsed = readDocContentOp(op);
     if (parsed === null) {
       throw new RoomOwnerError(
-        "invalid-ops",
+        "invalid-input",
         "The batch contains an operation this room cannot apply",
       );
     }
@@ -163,7 +137,7 @@ export function planDocBatch(projection: DocProjection, ops: readonly ContentOp[
     if (parsed.kind === "append-block") {
       const { block } = parsed.payload;
       if (knownIds.has(block.id)) {
-        throw new RoomOwnerError("invalid-ops", `Block ${block.id} already exists`);
+        throw new RoomOwnerError("invalid-input", `Block ${block.id} already exists`);
       }
 
       knownIds.add(block.id);
@@ -173,10 +147,10 @@ export function planDocBatch(projection: DocProjection, ops: readonly ContentOp[
 
     const { blockId, block } = parsed.payload;
     if (!existingIds.has(blockId)) {
-      throw new RoomOwnerError("invalid-ops", `Block ${blockId} does not exist`);
+      throw new RoomOwnerError("invalid-input", `Block ${blockId} does not exist`);
     }
     if (replacedIds.has(blockId)) {
-      throw new RoomOwnerError("invalid-ops", `Block ${blockId} is written twice`);
+      throw new RoomOwnerError("invalid-input", `Block ${blockId} is written twice`);
     }
 
     replacedIds.add(blockId);
