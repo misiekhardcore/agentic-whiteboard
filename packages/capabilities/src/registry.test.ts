@@ -98,7 +98,26 @@ describe("the capability registry's tool projection", () => {
       )
       .reduce((total, one) => total + one, 0);
 
-    expect(chars).toBeLessThan(7_000);
+    expect(chars).toBeLessThan(7_100);
+  });
+
+  it("says which shape field is drawn and which is hidden", () => {
+    // `note` is an invisible annotation on tldraw's meta; a model asked for a
+    // note that "says" something filled it and drew an empty shape. The two
+    // fields say what they do where the model reads them.
+    const create = capabilities.find((c) => c.name === "canvas.create");
+    const shape = (
+      create?.parameters as
+        | {
+            properties?: {
+              shapes?: { items?: { properties?: Record<string, { description?: string }> } };
+            };
+          }
+        | undefined
+    )?.properties?.shapes?.items?.properties;
+
+    expect(shape?.text?.description).toBe("the text drawn on the shape");
+    expect(shape?.note?.description).toBe("a hidden annotation, never drawn");
   });
 
   it("keeps every limit in the capability and out of the model's schema", () => {

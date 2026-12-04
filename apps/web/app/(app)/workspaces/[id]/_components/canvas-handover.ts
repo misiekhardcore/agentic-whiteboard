@@ -8,7 +8,11 @@ export type CanvasHandoverRecords = {
 };
 
 export type CanvasHandover = {
-  /** The tool call is the action's identity on the board. */
+  /**
+   * The action id the room recorded: the run-scoped replay key, which is what
+   * the ack names. The provider's tool call id is not it — the room has never
+   * seen that value, so an ack carrying it is a conflict.
+   */
   id: string;
   records: CanvasHandoverRecords;
   /** The revision the board's ack must name, when the result carries one. */
@@ -62,15 +66,17 @@ export function canvasHandoverOf(part: UIMessage["parts"][number]): CanvasHandov
   if (toolName === null || !toolName.startsWith("canvas.")) return null;
   if (view.state !== "output-available") return null;
   if (typeof view.toolCallId !== "string") return null;
+  // A part without its own call id is not a finished call the panel may act on.
 
   const output = view.output;
   if (!isRecord(output) || output.mode !== "client") return null;
+  if (typeof output.actionId !== "string") return null;
 
   const records = recordsOf(output.records);
   if (records === null) return null;
 
   return {
-    id: view.toolCallId,
+    id: output.actionId,
     records,
     revision: typeof output.ackRevision === "number" ? output.ackRevision : undefined,
   };

@@ -39,6 +39,17 @@ async function boardsIn(room: string): Promise<number> {
   return body.boards ?? 0;
 }
 
+async function revisionOf(room: string): Promise<number> {
+  const response = await fetch(`${canvasUrl}/snapshot/${encodeURIComponent(room)}`, {
+    headers: canvasHeaders(),
+    cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`snapshot failed with ${response.status}`);
+
+  const body = (await response.json()) as Snapshot;
+  return Number(body.revision);
+}
+
 async function shapesOf(room: string): Promise<ShapeRecord[]> {
   const response = await fetch(`${canvasUrl}/snapshot/${encodeURIComponent(room)}`, {
     headers: canvasHeaders(),
@@ -93,6 +104,7 @@ test("the open board applies an agent action and undo takes it away", async ({ p
   await expect.poll(() => boardsIn(DEMO_WORKSPACE), { timeout: 30_000 }).toBeGreaterThan(0);
 
   const before = (await agentShapes(DEMO_WORKSPACE)).length;
+  const beforeRevision = await revisionOf(DEMO_WORKSPACE);
 
   // The panel reads the thread on mount; that settles the hydration too, so a
   // typed message is controlled state rather than a value React overwrites.
@@ -106,6 +118,12 @@ test("the open board applies an agent action and undo takes it away", async ({ p
   await expect
     .poll(async () => (await agentShapes(DEMO_WORKSPACE)).length, { timeout: 45_000 })
     .toBe(before + 1);
+
+  // The board acks the action under the id the room recorded — the run-scoped
+  // replay key, not the provider's tool call id. An ack that names the wrong
+  // id is refused, and the room's revision would stay where it was while the
+  // shape still appeared through sync.
+  await expect.poll(() => revisionOf(DEMO_WORKSPACE), { timeout: 15_000 }).toBe(beforeRevision + 1);
 
   // The board applied it inside its own history, so the person can undo it.
   await page.locator(".tl-container").click({ position: { x: 320, y: 240 } });

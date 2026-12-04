@@ -43,9 +43,9 @@ export const focusedShapeSchema = z.object({
   w: z.number().positive().max(100_000).optional(),
   h: z.number().positive().max(100_000).optional(),
   geo: z.enum(["rectangle", "ellipse", "triangle", "diamond", "cloud", "star", "oval"]).optional(),
-  text: z.string().max(10_000).optional(),
+  text: z.string().max(10_000).optional().describe("the text drawn on the shape"),
   color: z.string().max(40).optional(),
-  note: z.string().max(2_000).optional(),
+  note: z.string().max(2_000).optional().describe("a hidden annotation, never drawn"),
   fromId: shapeIdSchema.optional(),
   toId: shapeIdSchema.optional(),
   start: pointSchema.optional(),
@@ -241,7 +241,7 @@ export const canvasCreate = writeVerb({
   kind: "create",
   name: "canvas.create",
   description:
-    "Create shapes: geo, text, note, arrow, line, draw. fromId/toId attach an arrow's ends; never reuse an id.",
+    "Create shapes: geo, text, note, arrow, line, draw. `text` is what a shape shows; fromId/toId attach an arrow's ends; never reuse an id.",
   fields: { shapes: z.array(focusedShapeSchema).min(1).max(50) },
   shapeIds: (input, result) =>
     result.records?.shapes.map((shape) => shape.id) ??
