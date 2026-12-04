@@ -574,7 +574,10 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       sendJson(response, 404, { error: "Not found" });
     })();
 
-    void route.catch(() => {
+    void route.catch((error: unknown) => {
+      // An answered 500 must leave a trace: a turn that fails silently is a
+      // support ticket nobody can act on.
+      console.error("[agent] request failed", error);
       if (response.headersSent) {
         if (!response.writableEnded) response.end();
         return;

@@ -197,6 +197,18 @@ describe("the agent run store", () => {
     );
   });
 
+  it("accepts a person in their personal account, which has no membership row", async () => {
+    await expect(
+      store.actorStillValid({ userId: "user-ada", accountId: "user-ada" }),
+    ).resolves.toBe(true);
+    await expect(
+      store.actorStillValid({ userId: "user-ada", accountId: "user-grace" }),
+    ).resolves.toBe(false);
+    await expect(
+      store.actorStillValid({ userId: "user-missing", accountId: "user-missing" }),
+    ).resolves.toBe(false);
+  });
+
   it("reads the workspace row the capability authorizes against", async () => {
     await expect(store.findWorkspace("ws-2")).resolves.toEqual({
       id: "ws-2",

@@ -470,6 +470,20 @@ export function agentStores(database: AgentDatabase): AgentStores {
     },
 
     async actorStillValid({ userId, accountId }) {
+      // A personal account's id is the person's own, so it has no membership
+      // row to read: the person row is the whole answer. An organization
+      // account is the membership, read fresh, because a role can be removed
+      // while a run waits.
+      if (accountId === userId) {
+        const people = await database
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.id, userId))
+          .limit(1);
+
+        return people.length > 0;
+      }
+
       const rows = await database
         .select({ id: member.id })
         .from(member)
