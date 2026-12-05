@@ -5,9 +5,7 @@ import type { CapabilityContext } from "./context";
 
 /**
  * How a capability appears to the model. Only a capability the agent may call
- * declares one, and then it is either a tool or the reason it is withheld. A
- * capability only people may call declares nothing: its `callers` already say
- * the model cannot reach it.
+ * declares one: its `callers` already say the model cannot reach the others.
  */
 export type ToolProjection = {
   kind: "tool";
@@ -36,9 +34,7 @@ export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
  * turn was opened for — never reaches the schema the model is bound to, so it
  * cannot answer with an id it had to invent.
  */
-export function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): z.ZodType {
-  // Kept for callers that need the validator-backed schema; the wire form is
-  // `parameters`, which this module derives once per capability.
+function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): z.ZodType {
   const supplied = capability.tool?.kind === "tool" ? (capability.tool.runSupplies ?? []) : [];
   if (supplied.length === 0) return capability.input as z.ZodType;
 

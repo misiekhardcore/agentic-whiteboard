@@ -8,6 +8,7 @@ import {
 import type { BaseMessage, BaseMessageChunk } from "@langchain/core/messages";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import { Command } from "@langchain/langgraph";
+import { approvalGatedCapabilities } from "@v2/capabilities";
 import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 import { createAgent, humanInTheLoopMiddleware, tool } from "langchain";
@@ -15,7 +16,6 @@ import type { InterruptOnConfig } from "langchain";
 
 import { cancelledToolResults, trimMessages } from "./messages";
 import { reasoningTextOf } from "./reasoning";
-import { projectedCapabilities } from "./tools";
 import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools";
 
 export type AgentOutcome = {
@@ -64,14 +64,9 @@ const SYSTEM_PROMPT = [
   "You may add a block with `doc.append` and rewrite one with `doc.replace`:",
   "the workspace and the request key are supplied for you, so never invent them.",
   "Archiving a workspace waits for the person's approval; do not say it is done",
-  "until a tool result says it was applied. If a tool refuses, a person declines",
-  "or an approval expires, say plainly that nothing changed and why.",
+  "until a tool result says it was applied. If a tool refuses or a person",
+  "declines, say plainly that nothing changed and why.",
 ].join(" ");
-
-/** Every capability the registry says waits for a person. */
-export const gatedCapabilities = projectedCapabilities.filter(
-  (capability) => capability.approval !== undefined,
-);
 
 /**
  * The interrupt a `"per_call"` approval raises, as LangGraph stores it. Keys are
@@ -253,19 +248,16 @@ function configOf(dependencies: AgentGraphDependencies): Record<string, unknown>
 }
 
 /**
- * The policy is the registry. One `interruptOn` entry per capability that
- * declares an approval, and the card comes from the capability's own
- * `approvalCard` read through `prepare`, so a capability added with an approval
- * cannot ship ungated and no card is written by the model.
- *
- * The description is built from the same `prepare` the commit will run, so the
- * card names the row the person is authorizing.
+ * The policy is the registry: one `interruptOn` entry per capability that
+ * declares an approval. The description comes from the same `prepare` the commit
+ * runs, so the card names the row the person is authorizing and no card is
+ * written by the model.
  */
 function interruptOnFor(dependencies: AgentGraphDependencies) {
   const { catalog, run } = dependencies;
 
   return Object.fromEntries(
-    gatedCapabilities.map((capability) => [
+    approvalGatedCapabilities.map((capability) => [
       capability.name,
       {
         allowedDecisions: ["approve", "reject"],
@@ -495,18 +487,12 @@ async function streamAgent(
       }
     }
   } catch (error) {
+    endReasoning();
+    if (textId !== null) dependencies.emit?.({ type: "text-end", id: textId });
+
     // The middleware chain wraps what a hook throws, so the run's own ending is
     // found by walking the causes rather than by one `instanceof`.
-    const ended = endingIn(error);
-    if (ended !== null) return ended;
-
-    // Catch the recursion limit error and record step-budget-exhausted.
-    if (/recursion/i.test(messageChain(error))) {
-      endReasoning();
-      if (textId !== null) dependencies.emit?.({ type: "text-end", id: textId });
-      return { status: "failed", reason: "step-budget-exhausted" };
-    }
-    throw error;
+    return endingOrThrow(dependencies, error);
   }
 
   endReasoning();

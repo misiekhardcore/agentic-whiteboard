@@ -19,10 +19,6 @@ export const AGENT_RUN_STATUSES = [
 
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 
-export function isAgentRunStatus(value: unknown): value is AgentRunStatus {
-  return typeof value === "string" && (AGENT_RUN_STATUSES as readonly string[]).includes(value);
-}
-
 /**
  * The history endpoint's body. The messages are the AI SDK's own UI messages,
  * converted from the newest checkpoint by the agent service, so both processes

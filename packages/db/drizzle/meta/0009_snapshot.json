@@ -1,5 +1,5 @@
 {
-  "id": "a5b020d9-09d6-4583-87f1-2e741cd38c39",
+  "id": "dad82657-971b-4c67-a8d2-d40616370e1c",
   "prevId": "1e52078a-3fc8-43a2-b27e-63fa7968b968",
   "version": "7",
   "dialect": "postgresql",
@@ -131,20 +131,8 @@
       "name": "agent_approval",
       "schema": "",
       "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
         "run_id": {
           "name": "run_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "conversation_id": {
-          "name": "conversation_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -161,33 +149,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "approval": {
-          "name": "approval",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "input": {
-          "name": "input",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "card": {
-          "name": "card",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
         "status": {
           "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "requested_by_user_id": {
-          "name": "requested_by_user_id",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -196,7 +159,7 @@
           "name": "decided_by_user_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "note": {
           "name": "note",
@@ -204,70 +167,15 @@
           "primaryKey": false,
           "notNull": false
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
         "decided_at": {
           "name": "decided_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "now()"
         }
       },
-      "indexes": {
-        "agent_approval_run_call_idx": {
-          "name": "agent_approval_run_call_idx",
-          "columns": [
-            {
-              "expression": "run_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "tool_call_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "agent_approval_conversation_status_idx": {
-          "name": "agent_approval_conversation_status_idx",
-          "columns": [
-            {
-              "expression": "conversation_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "agent_approval_run_id_agent_run_id_fk": {
           "name": "agent_approval_run_id_agent_run_id_fk",
@@ -283,7 +191,15 @@
           "onUpdate": "no action"
         }
       },
-      "compositePrimaryKeys": {},
+      "compositePrimaryKeys": {
+        "agent_approval_run_id_tool_call_id_pk": {
+          "name": "agent_approval_run_id_tool_call_id_pk",
+          "columns": [
+            "run_id",
+            "tool_call_id"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

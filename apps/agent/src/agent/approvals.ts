@@ -1,11 +1,6 @@
 /**
- * What the model reads when a person declines. The middleware answers the call
- * with this text, so the product's wording lives here instead of in a graph
- * node.
- *
- * The card is not a row any more: the middleware's own description of the
- * interrupt is the one sentence the checkpoint holds, so it is what both
- * declines name.
+ * What the model reads when a person declines: the middleware answers the parked
+ * call with this text, naming it by the interrupt's own description.
  */
 export function declineMessage(input: {
   /** The interrupt's description: the card's title, target and consequence. */

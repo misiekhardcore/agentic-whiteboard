@@ -68,15 +68,8 @@
     {
       "idx": 9,
       "version": "7",
-      "when": 1796421936979,
-      "tag": "0009_huge_thaddeus_ross",
-      "breakpoints": true
-    },
-    {
-      "idx": 10,
-      "version": "7",
-      "when": 1796470210109,
-      "tag": "0010_decision-record",
+      "when": 1796483818069,
+      "tag": "0009_conscious_spitfire",
       "breakpoints": true
     }
   ]

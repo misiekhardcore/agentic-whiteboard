@@ -56,8 +56,8 @@ export type PrepareOutcome =
 
 /**
  * Tools are executed through the capability kernel, never directly. A gated
- * capability has no ordinary execute: it is prepared (authorized), parked and
- * then committed from the durable approval row.
+ * capability has no ordinary execute: it is prepared (authorized), parked, and
+ * committed only once a person answers.
  */
 export type ToolCatalog = {
   definitions(): ToolDefinition[];
@@ -171,7 +171,7 @@ export function createToolCatalog(ports: {
 
   const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
     // A gated change never runs through the ordinary path, not even with the
-    // capability in hand: the approval row is the only door.
+    // capability in hand: only `commit`, after a person answers, may apply it.
     if (prepared.approval !== null) {
       return {
         ok: false,

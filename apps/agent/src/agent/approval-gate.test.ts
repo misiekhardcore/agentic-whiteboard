@@ -1,5 +1,6 @@
 import { AIMessage, isToolMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
+import { approvalGatedCapabilities } from "@v2/capabilities";
 import type { DocProjection } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -8,13 +9,7 @@ import { ScriptedChatModel } from "../test-support/scripted-model";
 
 import { declineMessage } from "./approvals";
 import type { AgentGraphDependencies } from "./graph";
-import {
-  gatedCapabilities,
-  pendingApprovals,
-  readCheckpoint,
-  resumeAgentTurn,
-  runAgentTurn,
-} from "./graph";
+import { pendingApprovals, readCheckpoint, resumeAgentTurn, runAgentTurn } from "./graph";
 import { createToolCatalog } from "./tools";
 import type { AgentRunContext } from "./tools";
 
@@ -105,11 +100,13 @@ function toolResults(messages: { content: unknown }[]): string[] {
 
 describe("the approval policy", () => {
   it("is the registry: every capability that declares an approval, and only those", () => {
-    expect(gatedCapabilities.map((capability) => capability.name)).toEqual(["workspace.archive"]);
+    expect(approvalGatedCapabilities.map((capability) => capability.name)).toEqual([
+      "workspace.archive",
+    ]);
     // `workspace.restore` is the same shape of change without a declared gate.
-    expect(gatedCapabilities.some((capability) => capability.name === "workspace.restore")).toBe(
-      false,
-    );
+    expect(
+      approvalGatedCapabilities.some((capability) => capability.name === "workspace.restore"),
+    ).toBe(false);
   });
 });
 

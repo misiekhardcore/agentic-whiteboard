@@ -1,7 +1,7 @@
 export { actorReference, callerOf, isActor } from "./actor";
 export { readApplyRequest } from "./apply-request";
 export type { ApplyRequest } from "./apply-request";
-export { AGENT_RUN_STATUSES, isAgentRunStatus } from "./agent";
+export { AGENT_RUN_STATUSES } from "./agent";
 export { APPROVAL_STATUSES, isApprovalDecision } from "./agent";
 export type {
   AgentApproval,
@@ -12,7 +12,7 @@ export type {
   ApprovalStatus,
 } from "./agent";
 export type { Actor, AgentActor, Caller, UserActor } from "./actor";
-export { APPROVAL_KINDS, isApprovalKind } from "./capability";
+export { APPROVAL_KINDS } from "./capability";
 export type {
   ApprovalCard,
   ApprovalKind,

@@ -98,7 +98,7 @@ export type {
   WorkspaceRecord,
   WorkspaceSummaryRecord,
 } from "./context";
-export { defineCapability, modelInputOf } from "./define";
+export { defineCapability } from "./define";
 export { approvalGatedCapabilities } from "./registry";
 export type { AppCapability } from "./define";
 export { invoke } from "./invoke";

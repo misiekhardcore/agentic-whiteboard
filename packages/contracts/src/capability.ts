@@ -19,10 +19,6 @@ export const APPROVAL_KINDS = ["destructive", "always"] as const;
 
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
-export function isApprovalKind(value: unknown): value is ApprovalKind {
-  return typeof value === "string" && (APPROVAL_KINDS as readonly string[]).includes(value);
-}
-
 /**
  * What the approval card says, named from the row the capability authorized:
  * the operation, its exact target and what approving it will do. The model

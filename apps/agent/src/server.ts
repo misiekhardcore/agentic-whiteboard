@@ -428,8 +428,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
-    // Nothing is suspended for this call any more: a second answer, or one whose
-    // run moved on, has nothing to resume and changes nothing.
     if (target === undefined) {
       sendJson(response, 409, { status: "not-parked" });
       return;
