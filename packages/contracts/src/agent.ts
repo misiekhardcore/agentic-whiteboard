@@ -34,28 +34,8 @@ export type AgentThread = {
 };
 
 /**
- * The decision record. The checkpoint already holds the parked call, its
- * arguments and its card; the one fact it cannot hold is the person's answer.
- * `agent_approval` only stores the decision status, with timestamps.
- * The decider is always the run's requester (one person per conversation),
- * read from `agent_run` by join, not stored here.
- * A parked call has no row; it gets one when it is answered.
- */
-export const APPROVAL_STATUSES = ["approved", "rejected"] as const;
-
-export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
-
-export type AgentApproval = {
-  runId: string;
-  toolCallId: string;
-  status: ApprovalStatus;
-  decidedAt: Date;
-};
-
-/**
  * A parked call as the person looking at it reads it, rebuilt from the
- * checkpoint's interrupt. `canDecide` is re-derived for the viewer: an approval
- * is not an authority the approver did not already hold.
+ * checkpoint's interrupt.
  */
 export type AgentApprovalView = {
   runId: string;
@@ -64,7 +44,6 @@ export type AgentApprovalView = {
   /** The full input the commit will run with, run-supplied fields included. */
   input: unknown;
   card: ApprovalCard;
-  canDecide: boolean;
 };
 
 /** What the person answered on the card. */

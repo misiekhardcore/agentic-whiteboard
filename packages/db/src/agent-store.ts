@@ -1,11 +1,11 @@
-import type { AgentApproval, AgentRunStatus, ApprovalStatus } from "@v2/contracts";
+import type { AgentRunStatus } from "@v2/contracts";
 import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { DatabaseSource } from "./database";
 import { resolveDatabase } from "./database";
-import { agentApproval, agentRun, member, user, workspace } from "./schema";
-import type { AgentApprovalRow, AgentRunRow } from "./schema";
+import { agentRun, member, user, workspace } from "./schema";
+import type { AgentRunRow } from "./schema";
 
 export type AgentDatabase = NodePgDatabase<Record<string, never>>;
 
@@ -36,21 +36,6 @@ export type NewRun = {
 };
 
 export type Usage = { inputTokens: number; outputTokens: number };
-
-/** One person's answer to one parked call. */
-export type NewApproval = {
-  runId: string;
-  toolCallId: string;
-  status: ApprovalStatus;
-};
-
-/**
- * The primary key decides: `recorded` is the answer that got there first,
- * `already-recorded` is a second answer to the same call, which changes nothing.
- */
-export type RecordApprovalResult =
-  | { state: "recorded"; approval: AgentApproval }
-  | { state: "already-recorded"; approval: AgentApproval };
 
 /**
  * Opening a turn answers one of three things: this message opened the run, the
@@ -104,14 +89,6 @@ export type AgentStore = {
   } | null>;
   /** The person's row still exists and they still belong to the account. */
   actorStillValid(input: { userId: string; accountId: string }): Promise<boolean>;
-  /** Records one person's answer to one parked call, once. */
-  recordApproval(input: NewApproval, now: Date): Promise<RecordApprovalResult>;
-  /**
-   * The calls of one run that already have an answer. A superstep with several
-   * interrupts only completes when its last task is answered, so the checkpoint
-   * can still list a call whose decision is already on record.
-   */
-  decidedCalls(runId: string): Promise<string[]>;
 };
 
 export type AgentStores = AgentStore & {
@@ -120,10 +97,6 @@ export type AgentStores = AgentStore & {
 
 function asRun(row: AgentRunRow): AgentRun {
   return { ...row, status: row.status as AgentRunStatus };
-}
-
-function asApproval(row: AgentApprovalRow): AgentApproval {
-  return { ...row, status: row.status as ApprovalStatus };
 }
 
 /**
@@ -354,39 +327,6 @@ export function agentStores(database: AgentDatabase): AgentStores {
             docRoomId: row.docRoomId,
             archived: row.archivedAt !== null,
           };
-    },
-
-    async recordApproval(input, now) {
-      // The key is the claim: a second answer to the same call inserts nothing.
-      const inserted = await database
-        .insert(agentApproval)
-        .values({ ...input, decidedAt: now })
-        .onConflictDoNothing()
-        .returning();
-
-      const recorded = inserted.at(0);
-      if (recorded !== undefined) return { state: "recorded", approval: asApproval(recorded) };
-
-      const rows = await database
-        .select()
-        .from(agentApproval)
-        .where(
-          and(eq(agentApproval.runId, input.runId), eq(agentApproval.toolCallId, input.toolCallId)),
-        )
-        .limit(1);
-
-      const existing = rows.at(0);
-      if (existing === undefined) throw new Error("the approval record could not be written");
-      return { state: "already-recorded", approval: asApproval(existing) };
-    },
-
-    async decidedCalls(runId) {
-      const rows = await database
-        .select({ toolCallId: agentApproval.toolCallId })
-        .from(agentApproval)
-        .where(eq(agentApproval.runId, runId));
-
-      return rows.map((row) => row.toolCallId);
     },
 
     async actorStillValid({ userId, accountId }) {

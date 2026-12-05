@@ -108,20 +108,6 @@ function modelParametersOf(capability: {
 export function defineCapability<Input, Output extends object, Resource = undefined>(
   capability: CapabilityDefinition<Input, Output, Resource>,
 ): AppCapability<Input, Output, Resource> {
-  if (capability.approval !== undefined) {
-    if (capability.effect !== "write") {
-      throw new Error(`${capability.name}: only a write can declare an approval`);
-    }
-    if (!capability.callers.includes("agent")) {
-      throw new Error(
-        `${capability.name}: only an agent call is gated, so the agent must be a caller`,
-      );
-    }
-    if (capability.approvalCard === undefined) {
-      throw new Error(`${capability.name}: a declared approval needs the card it renders`);
-    }
-  }
-
   return {
     ...capability,
     parameters: capability.tool?.kind === "tool" ? modelParametersOf(capability) : null,

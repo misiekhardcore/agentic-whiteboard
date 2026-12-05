@@ -1,7 +1,4 @@
-import type { AgentApproval } from "@v2/contracts";
 import type { AgentRun, AgentStores, OpenRunResult, Usage } from "@v2/db";
-
-const approvalKey = (runId: string, toolCallId: string) => `${runId}/${toolCallId}`;
 
 /**
  * The service's view of its rows, in memory. The HTTP tests exercise the
@@ -10,7 +7,6 @@ const approvalKey = (runId: string, toolCallId: string) => `${runId}/${toolCallI
  */
 export function memoryAgentStore(options: { member?: boolean } = {}) {
   const runs = new Map<string, AgentRun>();
-  const approvals = new Map<string, AgentApproval>();
   let membership = options.member ?? true;
 
   const store: AgentStores = {
@@ -97,23 +93,6 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
       return Promise.resolve(reopened);
     },
     isRunning: (runId) => Promise.resolve(runs.get(runId)?.status === "running"),
-    recordApproval: (input, now) => {
-      const key = approvalKey(input.runId, input.toolCallId);
-      const existing = approvals.get(key);
-      if (existing !== undefined) {
-        return Promise.resolve({ state: "already-recorded" as const, approval: existing });
-      }
-
-      const approval: AgentApproval = { ...input, decidedAt: now };
-      approvals.set(key, approval);
-      return Promise.resolve({ state: "recorded" as const, approval });
-    },
-    decidedCalls: (runId) =>
-      Promise.resolve(
-        [...approvals.values()]
-          .filter((approval) => approval.runId === runId)
-          .map((approval) => approval.toolCallId),
-      ),
     findWorkspace: (id) =>
       Promise.resolve(
         id === "ws-1"
@@ -133,7 +112,6 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
   return {
     store,
     runs,
-    approvals,
     addRun(run: AgentRun) {
       runs.set(run.id, run);
     },

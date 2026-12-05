@@ -248,20 +248,4 @@ describe("the agent's tool catalog", () => {
     expect(String((result.output as { error: string }).error)).toContain("yourself");
     expect(archived()).toBe(false);
   });
-
-  it("says whether the person the card was shown to could make the change", async () => {
-    const { catalog } = catalogFor();
-    const prepared = preparedOf(
-      await catalog.prepare({ id: "call-1", name: "workspace.archive", args: {} }, run),
-    );
-
-    await expect(catalog.canDecide(prepared, "user-1", run)).resolves.toBe(true);
-    await expect(
-      catalog.canDecide(
-        { ...prepared, args: { ...prepared.args, workspaceId: "another-accounts-workspace" } },
-        "user-1",
-        run,
-      ),
-    ).resolves.toBe(false);
-  });
 });

@@ -354,27 +354,3 @@ export const agentRun = pgTable(
 );
 
 export type AgentRunRow = typeof agentRun.$inferSelect;
-
-/**
- * One answered agent call: the decision, and nothing else. The parked call —
- * its arguments, its card, the capability name and the note — lives in the
- * checkpoint. The decider is always the run's requester (one person per
- * conversation), so that is read from `agent_run` by join, not stored here.
- *
- * The primary key is the claim: `(run_id, tool_call_id)` inserts once, so two
- * answers to the same card produce exactly one record.
- */
-export const agentApproval = pgTable(
-  "agent_approval",
-  {
-    runId: text("run_id")
-      .notNull()
-      .references(() => agentRun.id, { onDelete: "cascade" }),
-    toolCallId: text("tool_call_id").notNull(),
-    status: text("status").notNull(),
-    decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [primaryKey({ columns: [table.runId, table.toolCallId] })],
-);
-
-export type AgentApprovalRow = typeof agentApproval.$inferSelect;

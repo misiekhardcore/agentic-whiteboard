@@ -422,13 +422,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     }
 
     const parked = await pendingApprovals(graphFor(deps, run));
-    const decidedCalls = await deps.store.decidedCalls(run.id);
     const target = parked.find((call) => call.toolCallId === toolCallId);
-
-    if (target !== undefined && decidedCalls.includes(toolCallId)) {
-      sendJson(response, 409, { status: "already-answered" });
-      return;
-    }
 
     if (target === undefined) {
       sendJson(response, 409, { status: "not-parked" });
@@ -436,21 +430,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     }
 
     const now = deps.now();
-    // The decision is the record the graph cannot hold, and its primary key is
-    // the claim: one answer per parked call, whichever person gets there first.
-    const recorded = await deps.store.recordApproval(
-      {
-        runId: run.id,
-        toolCallId: target.toolCallId,
-        status: decision === "approve" ? "approved" : "rejected",
-      },
-      now,
-    );
-
-    if (recorded.state !== "recorded") {
-      sendJson(response, 409, { status: "already-answered" });
-      return;
-    }
 
     // The conversation may have moved on to another turn while the card waited;
     // only a run that is still the parked one can be reopened.
@@ -505,13 +484,12 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     },
   ): Promise<AgentApprovalView> {
     const context = contextOf(run);
-    const view = (card: AgentApprovalView["card"], canDecide: boolean, input: unknown) => ({
+    const view = (card: AgentApprovalView["card"], input: unknown) => ({
       runId: run.id,
       toolCallId: call.toolCallId,
       capability: call.capability,
       input,
       card,
-      canDecide,
     });
 
     let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
@@ -528,7 +506,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           consequence:
             error instanceof Error ? error.message : "This change cannot be prepared right now.",
         },
-        false,
         call.args,
       );
     }
@@ -544,7 +521,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
               ? output.error
               : "This change cannot be prepared right now.",
         },
-        false,
         call.args,
       );
     }
@@ -555,11 +531,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       consequence: "This change has no approval card, so it cannot be approved.",
     };
 
-    return view(
-      card,
-      await deps.catalog.canDecide(prepared.prepared, run.requestedByUserId, context),
-      prepared.prepared.args,
-    );
+    return view(card, prepared.prepared.args);
   }
 
   async function readThread(response: ServerResponse, conversationId: string): Promise<void> {
@@ -580,12 +552,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       // superstep still holds its sibling.
       if (run.status === "awaiting_approval") {
         const parked = await pendingApprovals(graph);
-        const decidedCalls = await deps.store.decidedCalls(run.id);
-        approvals = await Promise.all(
-          parked
-            .filter((call) => !decidedCalls.includes(call.toolCallId))
-            .map((call) => pendingView(deps, run, call)),
-        );
+        approvals = await Promise.all(parked.map((call) => pendingView(deps, run, call)));
       }
     }
 

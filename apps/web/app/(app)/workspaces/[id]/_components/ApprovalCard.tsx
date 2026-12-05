@@ -39,26 +39,6 @@ export function ApprovalCard({
   approval: AgentApprovalView;
   onDecide: (decision: ApprovalDecision) => void;
 }) {
-  // Approving would be refused downstream, so the refusal is visible before the
-  // buttons: the card still names the call, without offering a dead answer.
-  if (!approval.canDecide) {
-    return (
-      <div
-        data-testid="approval-card"
-        className="flex w-full min-w-0 flex-col gap-1.5 rounded-sm border border-input p-3 text-sm"
-      >
-        <p className="font-medium">{approval.card.title}</p>
-        <p className="text-muted-foreground">
-          Target: <span className="font-medium text-foreground">{approval.card.target}</span>.{" "}
-          {approval.card.consequence}
-        </p>
-        <p className="text-xs text-destructive">
-          You could not make this change yourself right now, so you cannot approve it.
-        </p>
-      </div>
-    );
-  }
-
   return (
     <ToolApproval
       data-testid="approval-card"

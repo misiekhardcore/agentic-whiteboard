@@ -50,7 +50,6 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
       return Promise.resolve(result);
     },
     commit: () => Promise.reject(new Error("commit was not expected")),
-    canDecide: () => Promise.resolve(true),
   };
 
   return { port, executed };

@@ -69,8 +69,6 @@ export type ToolCatalog = {
     approverUserId: string;
     run: AgentRunContext;
   }): Promise<ToolResult>;
-  /** Whether the person the card was shown to could make this change themselves. */
-  canDecide(prepared: PreparedCall, approverUserId: string, run: AgentRunContext): Promise<boolean>;
 };
 
 /** A capability the registry projects as a tool, narrowed to its projection. */
@@ -337,19 +335,6 @@ export function createToolCatalog(ports: {
       }
 
       return { ok: true, output: result };
-    },
-
-    async canDecide(prepared, approverUserId, run): Promise<boolean> {
-      if (prepared.approval === null) return false;
-      if (prepared.capability.authorize === undefined) return true;
-
-      const viewer = personFor(approverUserId, run.accountId);
-      const allowed = await prepared.capability.authorize(
-        { ...contextFor(run), actor: viewer },
-        prepared.args,
-      );
-
-      return allowed !== null;
     },
   };
 }

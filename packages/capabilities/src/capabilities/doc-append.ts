@@ -3,13 +3,7 @@ import { z } from "zod";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 
-import {
-  blockIdFor,
-  blockWriteSchema,
-  idempotencyKeySchema,
-  verifyBlockWritten,
-  writeDoc,
-} from "./doc-write";
+import { blockIdFor, blockWriteSchema, idempotencyKeySchema, writeDoc } from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
 /**
@@ -55,6 +49,4 @@ export const docAppend = defineCapability<
       op: { kind: "append-block", payload: { block } },
     });
   },
-  verify: (context, input, output) =>
-    verifyBlockWritten(context, input.workspaceId, output.blockId, input.block.text),
 });

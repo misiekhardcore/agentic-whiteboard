@@ -236,7 +236,6 @@ describe("the agent service's turn surface", () => {
       runId: "run-1",
       toolCallId: "call-1",
       capability: "workspace.archive",
-      canDecide: true,
       input: { workspaceId: "ws-1" },
       card: { title: "Archive workspace", target: "Product brief" },
     });
@@ -244,11 +243,6 @@ describe("the agent service's turn surface", () => {
     expect(archived).toEqual([{ id: "ws-1", archived: true, actorUserId: "user-ada" }]);
     expect(result.answer).toEqual({ status: 200, body: { status: "idle" } });
     expect(result.after).toBe("idle");
-    expect([...memory.approvals.values()][0]).toMatchObject({
-      runId: "run-1",
-      toolCallId: "call-1",
-      status: "approved",
-    });
   });
 
   it("refuses an approval answered by someone else, and one answered twice", async () => {
@@ -295,7 +289,7 @@ describe("the agent service's turn surface", () => {
           body: JSON.stringify({ runId: "run-1", text: "Archive this workspace" }),
         }).then((response) => response.text());
 
-        const toolCallId = [...memory.approvals.values()][0]?.toolCallId ?? "call-1";
+        const toolCallId = "call-1";
         const answer = (decidedByUserId: string) =>
           fetch(`${url}/approvals/decision`, {
             method: "POST",

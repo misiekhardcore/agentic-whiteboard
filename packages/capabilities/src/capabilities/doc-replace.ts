@@ -3,13 +3,7 @@ import { z } from "zod";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 
-import {
-  blockIdSchema,
-  blockWriteSchema,
-  idempotencyKeySchema,
-  verifyBlockWritten,
-  writeDoc,
-} from "./doc-write";
+import { blockIdSchema, blockWriteSchema, idempotencyKeySchema, writeDoc } from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
 /**
@@ -57,6 +51,4 @@ export const docReplace = defineCapability<
       op: { kind: "replace-block", payload: { blockId: input.blockId, block } },
     });
   },
-  verify: (context, input, output) =>
-    verifyBlockWritten(context, input.workspaceId, output.blockId, input.block.text),
 });
