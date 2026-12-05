@@ -232,6 +232,9 @@ importers:
       ai:
         specifier: ^7.0.184
         version: 7.0.184(zod@4.6.7)
+      langchain:
+        specifier: 1.6.10
+        version: 1.6.10(@langchain/core@1.5.1(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(ws@8.23.1)
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -4278,6 +4281,12 @@ packages:
   kysely@0.29.9:
     resolution: {integrity: sha512-K48ErswC3MlIcBqR0pYIIEl+n9rIgwxgzaM1FxKHMXn7egxr1NHj7bCeF98mXl9A3/QoL5I7mo5S/mLXgeDgGA==}
     engines: {node: '>=22.0.0'}
+
+  langchain@1.6.10:
+    resolution: {integrity: sha512-RvbvH872Xs7/QEZ8PVBC6PGhUKVxHwNhD//Ry0tGxKT4TfQMImlxnOnQu5A+qDhLMbfBY5R8ON4oCyRSmBqaAQ==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@langchain/core': ^1.5.2
 
   langsmith@0.14.0:
     resolution: {integrity: sha512-GpOpjx2rfsfKD6A4nnWfG9kxYbLlx9//catR1eCUwW/nMQxj4Mq2OQL7NJO9MQ5ZcGnvgsnUZdxBZLd2JJC1qA==}
@@ -9043,6 +9052,22 @@ snapshots:
   kleur@4.1.5: {}
 
   kysely@0.29.9: {}
+
+  langchain@1.6.10(@langchain/core@1.5.1(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(ws@8.23.1):
+    dependencies:
+      '@langchain/core': 1.5.1(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(ws@8.23.1)
+      '@langchain/langgraph': 1.7.5(@langchain/core@1.5.1(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(zod@4.6.7)
+      '@langchain/langgraph-checkpoint': 1.2.3(@langchain/core@1.5.1(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))
+      langsmith: 0.14.0(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(ws@8.23.1)
+      zod: 4.6.7
+    transitivePeerDependencies:
+      - '@opentelemetry/api'
+      - '@opentelemetry/exporter-trace-otlp-proto'
+      - '@opentelemetry/sdk-trace-base'
+      - openai
+      - react
+      - react-dom
+      - ws
 
   langsmith@0.14.0(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(ws@8.23.1):
     dependencies:
