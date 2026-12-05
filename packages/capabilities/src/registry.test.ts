@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentCapabilities, capabilities } from "./registry";
+import { agentCapabilities, approvalGatedCapabilities, capabilities } from "./registry";
 
 describe("the capability registry's tool projection", () => {
   it("declares a projection exactly for the capabilities the agent may call", () => {
@@ -36,12 +36,16 @@ describe("the capability registry's tool projection", () => {
       "canvas.align",
       "canvas.stack",
       "canvas.distribute",
+      "workspace.archive",
+      "workspace.restore",
     ]);
 
     for (const tool of tools) {
       expect(tool.tool?.runSupplies, tool.name).toContain("workspaceId");
-      if (tool.effect === "write") {
+      if (tool.effect === "write" && !tool.name.startsWith("workspace.")) {
         // The run stamps the replay key; the model never sees the field.
+        // Archiving states a target, not an edit, so a replay is the same
+        // archive twice and declares no key of its own.
         expect(tool.tool?.runSupplies, tool.name).toContain("idempotencyKey");
       }
       expect(tool.callers).toContain("agent");
@@ -202,6 +206,28 @@ describe("the capability registry's tool projection", () => {
       const projected = JSON.stringify(capability.parameters);
       expect(projected).not.toContain("workspaceId");
       expect(projected).not.toContain("idempotencyKey");
+    }
+  });
+});
+
+describe("approval declarations", () => {
+  it("gates every capability that declares an approval, and only those", () => {
+    expect(approvalGatedCapabilities.map((capability) => capability.name)).toEqual([
+      "workspace.archive",
+    ]);
+
+    for (const capability of approvalGatedCapabilities) {
+      expect(capability.effect).toBe("write");
+      expect(capability.callers).toContain("agent");
+      expect(capability.approvalCard).toBeDefined();
+    }
+  });
+
+  it("declares no approval outside the two values", () => {
+    for (const capability of capabilities) {
+      if (capability.approval === undefined) continue;
+
+      expect(["destructive", "always"], capability.name).toContain(capability.approval);
     }
   });
 });

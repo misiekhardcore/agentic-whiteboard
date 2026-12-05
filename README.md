@@ -197,7 +197,7 @@ reload. CI starts the stack in its own job and runs the same command against it.
 
 - The demo actor and the seeded demo workspaces stand in for sessions and
   accounts, which arrive in a later slice.
-- The insert-from-template control exists so a person can observe the server
-  write path before the agent does. The proposal slice replaces it and deletes
-  it.
+- The agent writes the document through `doc.append` and `doc.replace`, and
+  `workspace.archive` parks for a person's approval; the card is the only way
+  a gated change lands.
 - The page is the document slice's surface, not the final workspace interface.

@@ -139,8 +139,8 @@ and deletes it.
 
 ## Deferred
 
-- The proposal interface that replaces the temporary insert-from-template
-  control, and the approval path that precedes an agent write.
+- The inverse journal that makes an agent's modification revertible; the
+  approval card and the commit path it precedes are in `agent-approvals.md`.
 - Clearing a durable revocation when an archived workspace is restored; this
   slice only archives, so revocation is permanent for the room today.
 - The archive capability that calls `revoke`: the door, the durable flag and the

@@ -3,7 +3,13 @@ import { z } from "zod";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 
-import { blockIdFor, blockWriteSchema, idempotencyKeySchema, writeDoc } from "./doc-write";
+import {
+  blockIdFor,
+  blockWriteSchema,
+  idempotencyKeySchema,
+  verifyBlockWritten,
+  writeDoc,
+} from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
 /**
@@ -24,6 +30,8 @@ export const docAppend = defineCapability<
   description: "Append one block to a workspace document, exactly once per request key.",
   effect: "write",
   callers: ["human", "agent"],
+  // The run names the workspace and the request key, so a retried turn reuses
+  // the key the first attempt used and the owner applies the block once.
   tool: { kind: "tool", runSupplies: ["workspaceId", "idempotencyKey"] },
   input: z.object({
     workspaceId: z.string().min(1),
@@ -47,4 +55,6 @@ export const docAppend = defineCapability<
       op: { kind: "append-block", payload: { block } },
     });
   },
+  verify: (context, input, output) =>
+    verifyBlockWritten(context, input.workspaceId, output.blockId, input.block.text),
 });

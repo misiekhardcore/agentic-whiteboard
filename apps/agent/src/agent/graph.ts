@@ -3,18 +3,20 @@ import {
   HumanMessage,
   SystemMessage,
   ToolMessage,
-  isAIMessage,
   isAIMessageChunk,
 } from "@langchain/core/messages";
 import type { BaseMessage, BaseMessageChunk } from "@langchain/core/messages";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
-import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
-import type { AgentRunStatus } from "@v2/contracts";
+import { Command } from "@langchain/langgraph";
+import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
+import { createAgent, humanInTheLoopMiddleware, tool } from "langchain";
+import type { InterruptOnConfig } from "langchain";
 
 import { cancelledToolResults, trimMessages } from "./messages";
 import { reasoningTextOf } from "./reasoning";
-import type { AgentRunContext, ToolCatalog } from "./tools";
+import { projectedCapabilities } from "./tools";
+import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools";
 
 export type AgentOutcome = {
   status: Exclude<AgentRunStatus, "running">;
@@ -30,6 +32,16 @@ export type AuthorityCheck = {
 
 export type Usage = { inputTokens: number; outputTokens: number };
 
+/** What the person answered, with who answered it read from the session. */
+export type ResumeAnswer = {
+  /** The parked call this answers; the interrupt is found by it. */
+  toolCallId: string;
+  decision: "approve" | "reject" | "revise";
+  /** What the model reads on a decline: this product's review wording. */
+  message?: string;
+  decidedByUserId: string;
+};
+
 export type AgentGraphDependencies = {
   model: BaseChatModel;
   catalog: ToolCatalog;
@@ -38,28 +50,64 @@ export type AgentGraphDependencies = {
   run: AgentRunContext;
   emit?: (chunk: UIMessageChunk) => void;
   onUsage?: (usage: Usage) => void;
+  now?: () => Date;
   signal?: AbortSignal;
   newId?: () => string;
   recursionLimit?: number;
 };
-
-const AgentState = Annotation.Root({
-  messages: Annotation<BaseMessage[]>({
-    reducer: (left, right) => left.concat(right),
-    default: () => [],
-  }),
-  outcome: Annotation<AgentOutcome | null>({
-    reducer: (_left, right) => right,
-    default: () => null,
-  }),
-});
 
 const SYSTEM_PROMPT = [
   "You are the agent inside a collaborative whiteboard workspace.",
   "Read with `doc.read` before answering about the document, and with",
   "`canvas.read` before changing the canvas. If a tool cannot find what was",
   "asked for, say so plainly.",
+  "You may add a block with `doc.append` and rewrite one with `doc.replace`:",
+  "the workspace and the request key are supplied for you, so never invent them.",
+  "Archiving a workspace waits for the person's approval; do not say it is done",
+  "until a tool result says it was applied. If a tool refuses, a person declines",
+  "or an approval expires, say plainly that nothing changed and why.",
 ].join(" ");
+
+/** Every capability the registry says waits for a person. */
+export const gatedCapabilities = projectedCapabilities.filter(
+  (capability) => capability.approval !== undefined,
+);
+
+/**
+ * The interrupt a `"per_call"` approval raises, as LangGraph stores it. Keys are
+ * snake_case because the middleware builds them for both languages.
+ */
+type ToolApproval = {
+  id: string;
+  value: {
+    type: "tool_approval";
+    tool_call_id: string;
+    name: string;
+    args: Record<string, unknown>;
+    description: string;
+  };
+};
+
+/** One call the checkpoint holds waiting for a person, as the card reads it. */
+export type PendingApproval = {
+  toolCallId: string;
+  capability: string;
+  args: Record<string, unknown>;
+  description: string;
+};
+
+type Snapshot = {
+  values?: { messages?: BaseMessage[] };
+  next?: string[];
+  tasks?: { id: string; name: string; interrupts?: ToolApproval[] }[];
+};
+
+/** The agent as this module uses it: the graph surface shared by both paths. */
+type AgentGraph = {
+  stream(input: unknown, config: unknown): Promise<AsyncIterable<unknown>>;
+  getState(config: unknown): Promise<Snapshot>;
+  updateState(config: unknown, values: unknown): Promise<unknown>;
+};
 
 type ReportedUsage = {
   input_tokens?: number;
@@ -79,7 +127,11 @@ type ReportedUsage = {
  * token usage stays zero for any provider that streams.
  */
 function usageOf(message: BaseMessage): Usage | null {
-  const usageMetadata = isAIMessage(message) ? message.usage_metadata : undefined;
+  // A streamed aggregate and a whole message carry the same field; the chunk is
+  // not an `AIMessage`, so the type guard would miss the streaming case.
+  const usageMetadata = (
+    message as { usage_metadata?: { input_tokens: number; output_tokens: number } }
+  ).usage_metadata;
 
   if (usageMetadata !== undefined) {
     return {
@@ -111,9 +163,8 @@ function usageOf(message: BaseMessage): Usage | null {
   return { inputTokens, outputTokens };
 }
 
-function toolCallsOf(message: BaseMessage | undefined) {
-  if (message === undefined) return [];
-  return isAIMessage(message) ? (message.tool_calls ?? []) : [];
+function refused(error: string, code: Refusal["code"] = "forbidden"): Result<object> {
+  return { ok: false, code, error };
 }
 
 /**
@@ -130,141 +181,277 @@ function modelFacing(output: unknown): unknown {
   return copy;
 }
 
-export function createAgentGraph(dependencies: AgentGraphDependencies) {
-  const { model, catalog, authority, run, signal } = dependencies;
-  const definitions = catalog.definitions();
-  // Bind the wire form the registry already derived. Binding the validator
-  // schema instead re-serialized `$schema`, patterns and numeric bounds onto
-  // every call after they had been trimmed.
-  const boundModel =
-    definitions.length > 0
-      ? model.bindTools!(
-          definitions.map((definition) => ({
-            type: "function" as const,
-            function: {
-              name: definition.name,
-              description: definition.description,
-              parameters: definition.parameters,
-            },
-          })),
-        )
-      : model;
+function toolResult(call: { id: string; name: string }, result: ToolResult): ToolMessage {
+  return new ToolMessage({
+    tool_call_id: call.id,
+    name: call.name,
+    content: JSON.stringify(modelFacing(result.output)),
+    status: result.ok ? "success" : "error",
+  });
+}
 
-  async function reason(state: typeof AgentState.State) {
-    const verdict = await authority.check();
-    if (!verdict.ok) {
-      return { outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome };
-    }
+/** The run ended for a reason the graph should report, not throw. */
+class RunEnded extends Error {
+  constructor(readonly outcome: AgentOutcome) {
+    super(outcome.reason ?? outcome.status);
+    this.name = "RunEnded";
+  }
+}
 
-    // Cancelled tool repairs were applied to the checkpoint before this turn
-    // started, so the model only sees the current turn's input here.
-    const response = await boundModel.invoke(
-      [new SystemMessage(SYSTEM_PROMPT), ...trimMessages(state.messages)],
-      { signal },
-    );
+/** A run ending a middleware asked for, or the original error. */
+function endingOrThrow(dependencies: AgentGraphDependencies, error: unknown): AgentOutcome | never {
+  const ended = endingIn(error);
+  if (ended !== null) return ended;
 
-    const usage = usageOf(response);
-    if (usage !== null) dependencies.onUsage?.(usage);
-
-    return { messages: [response] };
+  if (/recursion/i.test(messageChain(error))) {
+    return { status: "failed", reason: "step-budget-exhausted" };
   }
 
-  async function tools(state: typeof AgentState.State) {
-    const last = state.messages.at(-1);
-    const calls = toolCallsOf(last);
-    const results = [];
+  throw error;
+}
 
-    for (const call of calls) {
-      // The same check stands in front of a read as in front of a write: a
-      // person who has left the account does not keep reading its documents.
-      const verdict = await authority.check();
-      if (!verdict.ok) {
-        return {
-          messages: results,
-          outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome,
-        };
-      }
+/** The run ending a middleware asked for, if this error carries one. */
+function endingIn(error: unknown): AgentOutcome | null {
+  let current: unknown = error;
 
-      const toolCallId = call.id ?? "";
+  for (let depth = 0; depth < 6 && current !== undefined && current !== null; depth += 1) {
+    if (current instanceof RunEnded) return current.outcome;
+
+    const carried = (current as { outcome?: AgentOutcome }).outcome;
+    if (carried !== undefined && typeof carried.status === "string") return carried;
+
+    current = (current as { cause?: unknown }).cause;
+  }
+
+  return null;
+}
+
+function messageChain(error: unknown): string {
+  const messages: string[] = [];
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 6 && current instanceof Error; depth += 1) {
+    messages.push(current.message);
+    current = (current as { cause?: unknown }).cause;
+  }
+
+  return messages.join(" | ");
+}
+
+/** Every pending approval the checkpoint holds, oldest task first. */
+function pendingOf(snapshot: Snapshot): ToolApproval[] {
+  return (snapshot.tasks ?? [])
+    .flatMap((task) => task.interrupts ?? [])
+    .filter((interrupt): interrupt is ToolApproval => interrupt.value?.type === "tool_approval");
+}
+
+function configOf(dependencies: AgentGraphDependencies): Record<string, unknown> {
+  return {
+    configurable: { thread_id: dependencies.run.conversationId },
+    recursionLimit: dependencies.recursionLimit ?? 12,
+  };
+}
+
+/**
+ * The policy is the registry. One `interruptOn` entry per capability that
+ * declares an approval, and the card comes from the capability's own
+ * `approvalCard` read through `prepare`, so a capability added with an approval
+ * cannot ship ungated and no card is written by the model.
+ *
+ * The description is built from the same `prepare` the commit will run, so the
+ * card names the row the person is authorizing.
+ */
+function interruptOnFor(dependencies: AgentGraphDependencies) {
+  const { catalog, run } = dependencies;
+
+  return Object.fromEntries(
+    gatedCapabilities.map((capability) => [
+      capability.name,
+      {
+        allowedDecisions: ["approve", "reject"],
+        description: async (toolCall: { id?: string; args: Record<string, unknown> }) => {
+          const prepared = await catalog.prepare(
+            { id: toolCall.id ?? "", name: capability.name, args: toolCall.args },
+            run,
+          );
+
+          if (prepared.kind !== "ready" || prepared.prepared.card === null) {
+            return `${capability.name} waits for your approval.`;
+          }
+
+          const { title, target, consequence } = prepared.prepared.card;
+          return `${title} — ${target}. ${consequence}`;
+        },
+      },
+    ]),
+  ) as Record<string, InterruptOnConfig>;
+}
+
+/**
+ * Behind the approval, the call runs through the same catalogue a person's click
+ * does. `approverUserId` is the person the middleware's resume named, and only a
+ * resumed turn has one; an ordinary turn cannot reach a gated capability.
+ */
+async function executeCall(
+  dependencies: AgentGraphDependencies,
+  call: ToolCall,
+  approverUserId: string | null,
+): Promise<ToolResult> {
+  const { catalog, run } = dependencies;
+
+  let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
+  try {
+    prepared = await catalog.prepare(call, run);
+  } catch (error) {
+    return {
+      ok: false,
+      output: refused(error instanceof Error ? error.message : "The tool failed.", "unavailable"),
+    };
+  }
+
+  if (prepared.kind === "refused") return prepared.result;
+
+  if (prepared.prepared.approval === null) return catalog.execute(prepared.prepared, run);
+
+  if (approverUserId === null) {
+    return {
+      ok: false,
+      output: refused("This change needs a person's approval and none was given."),
+    };
+  }
+
+  return catalog.commit({ prepared: prepared.prepared, approverUserId, run });
+}
+
+/**
+ * The agent, built from the registry. `createAgent` owns the model loop; the
+ * four middlewares are the whole of this service's policy:
+ *
+ * - authority, so a person who left the account stops the next call;
+ * - the registry's approval policy, in `"per_call"` mode;
+ * - the executor, which is the only place a capability runs.
+ *
+ * The executor is a middleware *after* the interrupt, so the review happens
+ * before anything touches a room, and a resumed call runs as the person the
+ * resume named rather than as the model.
+ */
+function buildAgent(dependencies: AgentGraphDependencies, approverUserId: string | null) {
+  const { catalog } = dependencies;
+
+  // The model's view is bounded; the checkpoint keeps every message. This runs
+  // before the approval middleware because it must not change anything on resume.
+  const budget = {
+    name: "MessageBudgetMiddleware",
+    wrapModelCall: async (
+      request: { messages?: BaseMessage[] },
+      handler: (request: unknown) => Promise<BaseMessage>,
+    ) => handler({ ...request, messages: trimMessages(request.messages ?? []) }),
+  };
+
+  const authority = {
+    name: "AuthorityMiddleware",
+    wrapModelCall: async (
+      request: unknown,
+      handler: (request: unknown) => Promise<BaseMessage>,
+    ) => {
+      const verdict = await dependencies.authority.check();
+      if (!verdict.ok) throw new RunEnded({ status: verdict.status, reason: verdict.reason });
+      return handler(request);
+    },
+    wrapToolCall: async (request: unknown, handler: (request: unknown) => Promise<unknown>) => {
+      const verdict = await dependencies.authority.check();
+      if (!verdict.ok) throw new RunEnded({ status: verdict.status, reason: verdict.reason });
+      return handler(request);
+    },
+  };
+
+  const executor = {
+    name: "CapabilityExecutorMiddleware",
+    wrapToolCall: async (request: {
+      toolCall: { id?: string; name: string; args: Record<string, unknown> };
+    }) => {
+      const call: ToolCall = {
+        id: request.toolCall.id ?? "",
+        name: request.toolCall.name,
+        args: request.toolCall.args,
+      };
+
       dependencies.emit?.({
         type: "tool-input-available",
-        toolCallId,
+        toolCallId: call.id,
         toolName: call.name,
         input: call.args,
       });
 
-      let result: Awaited<ReturnType<ToolCatalog["execute"]>>;
-      try {
-        result = await catalog.execute({ id: toolCallId, name: call.name, args: call.args }, run);
-      } catch (error) {
-        // A tool that throws is a failed result the model can react to; an
-        // error outside the nodes belongs to the wrapper and ends the run.
-        result = {
-          ok: false,
-          output: {
-            ok: false,
-            code: "unavailable",
-            error: error instanceof Error ? error.message : "The tool failed.",
-          },
-        };
-      }
+      const result = await executeCall(dependencies, call, approverUserId);
 
-      results.push(
-        new ToolMessage({
-          tool_call_id: toolCallId,
-          name: call.name,
-          content: JSON.stringify(modelFacing(result.output)),
-          status: result.ok ? "success" : "error",
-        }),
-      );
+      dependencies.emit?.({
+        type: "tool-output-available",
+        toolCallId: call.id,
+        output: result.output,
+      });
 
-      dependencies.emit?.({ type: "tool-output-available", toolCallId, output: result.output });
-    }
-
-    return { messages: results };
-  }
-
-  function next(state: typeof AgentState.State) {
-    if (state.outcome !== null) return END;
-    return toolCallsOf(state.messages.at(-1)).length > 0 ? "tools" : END;
-  }
-
-  return new StateGraph(AgentState)
-    .addNode("reason", reason)
-    .addNode("tools", tools)
-    .addEdge(START, "reason")
-    .addConditionalEdges("reason", next, ["tools", END])
-    .addEdge("tools", "reason")
-    .compile({ checkpointer: dependencies.checkpointer });
-}
-
-/** The person's text is the turn's only input; the transcript is the checkpoint. */
-export async function runAgentTurn(
-  dependencies: AgentGraphDependencies,
-  text: string,
-): Promise<AgentOutcome> {
-  const graph = createAgentGraph(dependencies);
-  const config = {
-    configurable: { thread_id: dependencies.run.conversationId },
-    recursionLimit: dependencies.recursionLimit ?? 12,
+      return toolResult({ id: call.id, name: call.name }, result);
+    },
   };
 
-  // Repair cancelled tool calls before the turn starts, so the provider sees
-  // them in the correct order and reloaded history shows the cancelled results.
-  const priorSnapshot = await graph.getState(config);
-  const currentMessages = (priorSnapshot.values as { messages?: BaseMessage[] }).messages ?? [];
-  const repairs = cancelledToolResults(currentMessages);
-  if (repairs.length > 0) {
-    await graph.updateState(config, { messages: repairs });
-  }
-
-  const stream = await graph.stream(
-    {
-      messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
-      outcome: null,
-    },
-    { ...config, signal: dependencies.signal, streamMode: "messages" },
+  // The tool bodies are never called: the executor above returns the result
+  // before the chain reaches them. They exist so the model is bound the
+  // capability's own schema, which is also what the middleware validates an
+  // edited call against.
+  const tools = catalog.definitions().map((definition) =>
+    tool(
+      () => {
+        throw new Error(`${definition.name} must run through the agent's executor`);
+      },
+      {
+        name: definition.name,
+        description: definition.description,
+        schema: definition.parameters as never,
+      },
+    ),
   );
+
+  return createAgent({
+    model: dependencies.model,
+    tools,
+    systemPrompt: new SystemMessage(SYSTEM_PROMPT),
+    middleware: [
+      budget,
+      authority,
+      humanInTheLoopMiddleware({
+        interruptMode: "per_call",
+        interruptOn: interruptOnFor(dependencies),
+      }),
+      executor,
+    ] as never,
+    checkpointer: dependencies.checkpointer,
+  }) as unknown as AgentGraph;
+}
+
+/**
+ * Streams one step-set: a new turn, or a resume after an approval. Text and
+ * reasoning paint the reply; the outcome comes from the checkpoint, so a parked
+ * run is a status and not a thrown error.
+ */
+async function streamAgent(
+  dependencies: AgentGraphDependencies,
+  agent: AgentGraph,
+  input: unknown,
+): Promise<AgentOutcome> {
+  const config = configOf(dependencies);
+  let stream: AsyncIterable<unknown>;
+
+  try {
+    stream = await agent.stream(input, {
+      ...config,
+      signal: dependencies.signal,
+      streamMode: "messages",
+    });
+  } catch (error) {
+    // A hook can refuse the very first step, before there is a stream to drain.
+    return endingOrThrow(dependencies, error);
+  }
 
   let textId: string | null = null;
   let reasoningId: string | null = null;
@@ -283,6 +470,9 @@ export async function runAgentTurn(
     for await (const chunk of stream) {
       const [message] = chunk as [BaseMessageChunk | undefined, unknown];
       if (message === undefined || !isAIMessageChunk(message)) continue;
+
+      const usage = usageOf(message);
+      if (usage !== null) dependencies.onUsage?.(usage);
 
       const reasoning = reasoningTextOf(message);
       if (reasoning.length > 0) {
@@ -305,8 +495,13 @@ export async function runAgentTurn(
       }
     }
   } catch (error) {
+    // The middleware chain wraps what a hook throws, so the run's own ending is
+    // found by walking the causes rather than by one `instanceof`.
+    const ended = endingIn(error);
+    if (ended !== null) return ended;
+
     // Catch the recursion limit error and record step-budget-exhausted.
-    if (error instanceof Error && /recursion/i.test(error.message)) {
+    if (/recursion/i.test(messageChain(error))) {
       endReasoning();
       if (textId !== null) dependencies.emit?.({ type: "text-end", id: textId });
       return { status: "failed", reason: "step-budget-exhausted" };
@@ -317,17 +512,87 @@ export async function runAgentTurn(
   endReasoning();
   if (textId !== null) dependencies.emit?.({ type: "text-end", id: textId });
 
-  const snapshot = await graph.getState(config);
-  const outcome = (snapshot.values as { outcome?: AgentOutcome | null }).outcome;
+  const snapshot = await agent.getState(config);
+  const pending = pendingOf(snapshot);
 
-  return outcome ?? { status: "idle" };
+  // A suspended graph holds the calls waiting for a person: that is the run
+  // waiting, not a failure to answer. The checkpoint is the whole record of
+  // what is parked; nothing is projected into a second table.
+  if (pending.length > 0) return { status: "awaiting_approval" };
+
+  return { status: "idle" };
+}
+
+/** The person's text is the turn's only input; the transcript is the checkpoint. */
+export async function runAgentTurn(
+  dependencies: AgentGraphDependencies,
+  text: string,
+): Promise<AgentOutcome> {
+  const agent = buildAgent(dependencies, null);
+  const config = configOf(dependencies);
+
+  // Repair cancelled tool calls before the turn starts, so the provider sees
+  // them in the correct order and reloaded history shows the cancelled results.
+  const prior = await agent.getState(config);
+  const repairs = cancelledToolResults(prior.values?.messages ?? []);
+  if (repairs.length > 0) {
+    await agent.updateState(config, { messages: repairs });
+  }
+
+  return streamAgent(dependencies, agent, {
+    messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
+  });
+}
+
+/**
+ * Answers the parked call and resumes the checkpoint it suspended. The answer is
+ * keyed by interrupt id, which the checkpoint holds, so no separate registry of
+ * suspensions is needed; the person's decision is what the middleware reads.
+ */
+export async function resumeAgentTurn(
+  dependencies: AgentGraphDependencies,
+  answer: ResumeAnswer,
+): Promise<AgentOutcome> {
+  const agent = buildAgent(dependencies, answer.decidedByUserId);
+  const config = configOf(dependencies);
+  const snapshot = await agent.getState(config);
+  const target = pendingOf(snapshot).find(
+    (interrupt) => interrupt.value.tool_call_id === answer.toolCallId,
+  );
+
+  // Nothing is suspended for this call any more: a second answer, or an answer
+  // whose run moved on, has nothing to resume and changes nothing.
+  if (target === undefined) return { status: "idle" };
+
+  const payload =
+    answer.decision === "approve"
+      ? { type: "approve" as const }
+      : { type: "reject" as const, message: answer.message ?? "" };
+
+  return streamAgent(dependencies, agent, new Command({ resume: { [target.id]: payload } }));
 }
 
 export async function readCheckpoint(dependencies: AgentGraphDependencies): Promise<BaseMessage[]> {
-  const graph = createAgentGraph(dependencies);
-  const snapshot = await graph.getState({
-    configurable: { thread_id: dependencies.run.conversationId },
-  });
+  const agent = buildAgent(dependencies, null);
+  const snapshot = await agent.getState(configOf(dependencies));
 
-  return (snapshot.values as { messages?: BaseMessage[] }).messages ?? [];
+  return snapshot.values?.messages ?? [];
+}
+
+/**
+ * The calls the checkpoint holds waiting for a person. A reload reads the card
+ * from here, so what the person answers is what the resume will run.
+ */
+export async function pendingApprovals(
+  dependencies: AgentGraphDependencies,
+): Promise<PendingApproval[]> {
+  const agent = buildAgent(dependencies, null);
+  const snapshot = await agent.getState(configOf(dependencies));
+
+  return pendingOf(snapshot).map((interrupt) => ({
+    toolCallId: interrupt.value.tool_call_id,
+    capability: interrupt.value.name,
+    args: interrupt.value.args,
+    description: interrupt.value.description,
+  }));
 }

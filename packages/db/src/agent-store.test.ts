@@ -197,6 +197,18 @@ describe("the agent run store", () => {
     );
   });
 
+  it("accepts a person in their personal account, which has no membership row", async () => {
+    await expect(
+      store.actorStillValid({ userId: "user-ada", accountId: "user-ada" }),
+    ).resolves.toBe(true);
+    await expect(
+      store.actorStillValid({ userId: "user-ada", accountId: "user-grace" }),
+    ).resolves.toBe(false);
+    await expect(
+      store.actorStillValid({ userId: "user-missing", accountId: "user-missing" }),
+    ).resolves.toBe(false);
+  });
+
   it("reads the workspace row the capability authorizes against", async () => {
     await expect(store.findWorkspace("ws-2")).resolves.toEqual({
       id: "ws-2",
@@ -214,6 +226,86 @@ describe("the agent run store", () => {
 
     const rows = await client.query<{ count: number }>(
       'SELECT count(*)::int AS count FROM "agent_run"',
+    );
+    expect(rows.rows[0]?.count).toBe(0);
+  });
+});
+
+describe("the agent approval store", () => {
+  const answer = {
+    runId: "run-1",
+    toolCallId: "call-1",
+    capability: "workspace.archive",
+    status: "approved" as const,
+    decidedByUserId: "user-ada",
+    note: null,
+  };
+
+  async function opened(): Promise<void> {
+    await store.openRun(run, NOW);
+  }
+
+  it("records one decision per call, and the first answer is the one kept", async () => {
+    await opened();
+
+    const first = await store.recordApproval(answer, NOW);
+    const second = await store.recordApproval(
+      {
+        ...answer,
+        status: "rejected",
+        decidedByUserId: "user-grace",
+        note: "Second thoughts.",
+      },
+      new Date(NOW.getTime() + 1_000),
+    );
+
+    expect(first.state).toBe("recorded");
+    expect(second).toMatchObject({
+      state: "already-recorded",
+      approval: { status: "approved", decidedByUserId: "user-ada", note: null },
+    });
+
+    const rows = await client.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM "agent_approval"',
+    );
+    expect(rows.rows[0]?.count).toBe(1);
+
+    // The read a reload uses to stop offering a call the person already answered.
+    await expect(store.decidedCalls("run-1")).resolves.toEqual(["call-1"]);
+    await expect(store.decidedCalls("run-2")).resolves.toEqual([]);
+  });
+
+  it("keeps a reject's note and the person who gave it", async () => {
+    await opened();
+
+    await expect(
+      store.recordApproval(
+        {
+          ...answer,
+          status: "rejected",
+          decidedByUserId: "user-grace",
+          note: "Add a Risks heading instead.",
+        },
+        NOW,
+      ),
+    ).resolves.toMatchObject({
+      state: "recorded",
+      approval: {
+        capability: "workspace.archive",
+        note: "Add a Risks heading instead.",
+        decidedAt: NOW,
+      },
+    });
+  });
+
+  it("cascades its approvals with the run they belong to", async () => {
+    await opened();
+    await store.recordApproval(answer, NOW);
+
+    await client.exec("DELETE FROM \"agent_run\" WHERE id = 'run-1'");
+
+    const rows = await client.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM "agent_approval"',
     );
     expect(rows.rows[0]?.count).toBe(0);
   });

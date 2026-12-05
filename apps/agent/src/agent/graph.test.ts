@@ -29,10 +29,28 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
         parameters: { type: "object", properties: {} },
       },
     ],
-    execute: (call, context) => {
-      executed.push({ call, run: context });
+    prepare: (call) =>
+      Promise.resolve({
+        kind: "ready" as const,
+        prepared: {
+          toolCallId: call.id,
+          name: call.name,
+          args: call.args as Record<string, unknown>,
+          capability: {} as never,
+          resource: undefined,
+          approval: null,
+          card: null,
+        },
+      }),
+    execute: (prepared, context) => {
+      executed.push({
+        call: { id: prepared.toolCallId, name: prepared.name, args: prepared.args },
+        run: context,
+      });
       return Promise.resolve(result);
     },
+    commit: () => Promise.reject(new Error("commit was not expected")),
+    canDecide: () => Promise.resolve(true),
   };
 
   return { port, executed };
@@ -107,16 +125,11 @@ describe("the agent graph", () => {
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(2);
     expect(model.toolsBound[0]).toEqual(["doc.read"]);
-    // The provider is bound the registry's trimmed JSON, not a re-serialized
-    // validator schema: that path put `$schema`, patterns and bounds back on
-    // the wire on every call.
-    expect(model.boundTools[0]![0]).toEqual({
-      type: "function",
-      function: {
-        name: "doc.read",
-        description: "Read the document.",
-        parameters: { type: "object", properties: {} },
-      },
+    // `createAgent` binds the tool objects, so the model sees the capability's
+    // own tool: its name, its description and the registry's trimmed schema.
+    expect(model.boundTools[0]![0]).toMatchObject({
+      name: "doc.read",
+      description: "Read the document.",
     });
     expect(executed).toEqual([
       {
@@ -257,7 +270,12 @@ describe("the agent graph", () => {
     await runAgentTurn(first, "What is this?");
 
     const second = new ScriptedChatModel([new AIMessage("It is still a product brief.")]);
-    await runAgentTurn(dependencies(second, { checkpointer }), "And now?");
+    // A turn's message id is its run's, so a resent turn replaces its own message
+    // instead of duplicating it; a new turn is a new run.
+    await runAgentTurn(
+      dependencies(second, { checkpointer, run: { ...run, messageId: "message-2" } }),
+      "And now?",
+    );
 
     expect(second.calls[0]?.messages.map((message) => message.getType())).toEqual([
       "system",
