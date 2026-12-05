@@ -269,6 +269,37 @@ describe("a parked call through the middleware", () => {
     expect(results[0]).toContain("Add a Risks heading instead.");
   });
 
+  it("runs a read in a resumed turn, which has no row to be asked for", async () => {
+    const scrub = gate();
+    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    scrub.approvals.decide("rejected", "Add a Risks heading instead.");
+
+    // What a real model does with the note: it looks at the document before
+    // proposing the change the person asked for. Reads run during reasoning, so
+    // the resumed turn's write path must not claim them.
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: "call-2", name: "doc.read", args: { view: { kind: "outline" } } }],
+      }),
+      new AIMessage("The document has one paragraph."),
+    ]);
+    const resumed = await resumeAgentTurn(scrub.dependencies(model), {
+      toolCallId: "call-1",
+      decision: "reject",
+      message:
+        'The person asked you to revise "Archive workspace" for Product brief: Add a Risks heading instead. Nothing was changed.',
+      decidedByUserId: "user-ada",
+    });
+
+    expect(resumed).toEqual({ status: "idle" });
+    const results = toolResults(
+      await readCheckpoint(scrub.dependencies(new ScriptedChatModel([]))),
+    );
+    expect(results[1]).not.toContain("no longer on record");
+    expect(JSON.parse(results[1] ?? "{}")).toMatchObject({ ok: true });
+  });
+
   it("refuses a resume whose row was never approved", async () => {
     const scrub = gate();
     await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");

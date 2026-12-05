@@ -90,6 +90,9 @@ export const gatedCapabilities = projected.filter(
   (capability) => capability.approval !== undefined,
 );
 
+/** The names the interrupt holds, so the executor can tell a write from a read. */
+const gatedNames = new Set(gatedCapabilities.map((capability) => capability.name));
+
 /**
  * The interrupt a `"per_call"` approval raises, as LangGraph stores it. Keys are
  * snake_case because the middleware builds them for both languages.
@@ -394,9 +397,9 @@ function buildAgent(dependencies: AgentGraphDependencies, approverUserId: string
       });
 
       const result =
-        approverUserId === null
-          ? await executeCall(dependencies, call)
-          : await executeApprovedCall(dependencies, call, approverUserId);
+        approverUserId !== null && gatedNames.has(call.name)
+          ? await executeApprovedCall(dependencies, call, approverUserId)
+          : await executeCall(dependencies, call);
 
       dependencies.emit?.({
         type: "tool-output-available",
