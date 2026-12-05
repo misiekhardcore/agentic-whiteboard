@@ -8,8 +8,7 @@ import {
 import type { BaseMessage, BaseMessageChunk } from "@langchain/core/messages";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import { Command } from "@langchain/langgraph";
-import { agentCapabilities } from "@v2/capabilities";
-import type { AgentRunStatus, ApprovalCard, Refusal, Result } from "@v2/contracts";
+import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 import { createAgent, humanInTheLoopMiddleware, tool } from "langchain";
 import type { InterruptOnConfig } from "langchain";
@@ -17,6 +16,7 @@ import type { InterruptOnConfig } from "langchain";
 import type { ApprovalStore } from "./approvals";
 import { cancelledToolResults, trimMessages } from "./messages";
 import { reasoningTextOf } from "./reasoning";
+import { projectedCapabilities } from "./tools";
 import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools";
 
 export type AgentOutcome = {
@@ -70,23 +70,8 @@ const SYSTEM_PROMPT = [
   "or an approval expires, say plainly that nothing changed and why.",
 ].join(" ");
 
-/** A capability the registry projects as a tool, narrowed to that projection. */
-type ProjectedCapability = (typeof agentCapabilities)[number] & {
-  tool: { kind: "tool"; runSupplies?: readonly string[] };
-  approval?: unknown;
-  approvalCard?: (
-    context: never,
-    input: Record<string, unknown>,
-    resource: unknown,
-  ) => ApprovalCard;
-};
-
-const projected = agentCapabilities.filter(
-  (capability): capability is ProjectedCapability => capability.tool?.kind === "tool",
-);
-
 /** Every capability the registry says waits for a person. */
-export const gatedCapabilities = projected.filter(
+export const gatedCapabilities = projectedCapabilities.filter(
   (capability) => capability.approval !== undefined,
 );
 
@@ -280,7 +265,6 @@ function interruptOnFor(dependencies: AgentGraphDependencies) {
       capability.name,
       {
         allowedDecisions: ["approve", "reject", "edit"],
-        when: () => true,
         description: async (toolCall: { id?: string; args: Record<string, unknown> }) => {
           const prepared = await catalog.prepare(
             { id: toolCall.id ?? "", name: capability.name, args: toolCall.args },
