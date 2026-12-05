@@ -468,7 +468,10 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         () => undefined,
         (graph) => resumeAgentTurn(graph, answer),
       );
-    } catch {
+    } catch (error) {
+      // A resume that fails is a support ticket unless the cause is recorded;
+      // the row says the run failed, and this says why.
+      console.error("[agent] approval resume failed", error);
       await closeRun(deps, reopened, { status: "failed", reason: "service-error" });
       sendJson(response, 500, { error: "The approval could not be resumed." });
       return;
