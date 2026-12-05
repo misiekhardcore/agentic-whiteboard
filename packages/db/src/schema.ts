@@ -356,12 +356,13 @@ export const agentRun = pgTable(
 export type AgentRunRow = typeof agentRun.$inferSelect;
 
 /**
- * One answered agent call: who decided it, and how. The parked call itself —
- * its arguments, its card and the suspended graph step — lives in the
- * checkpoint, so this table is only the decision the graph cannot hold.
+ * One answered agent call: the decision, and nothing else. The parked call —
+ * its arguments, its card, the capability name and the note — lives in the
+ * checkpoint. The decider is always the run's requester (one person per
+ * conversation), so that is read from `agent_run` by join, not stored here.
  *
  * The primary key is the claim: `(run_id, tool_call_id)` inserts once, so two
- * people answering the same card produce exactly one record.
+ * answers to the same card produce exactly one record.
  */
 export const agentApproval = pgTable(
   "agent_approval",
@@ -370,10 +371,7 @@ export const agentApproval = pgTable(
       .notNull()
       .references(() => agentRun.id, { onDelete: "cascade" }),
     toolCallId: text("tool_call_id").notNull(),
-    capability: text("capability").notNull(),
     status: text("status").notNull(),
-    decidedByUserId: text("decided_by_user_id").notNull(),
-    note: text("note"),
     decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.runId, table.toolCallId] })],

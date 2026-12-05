@@ -367,7 +367,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
   async function answerApproval(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const body = await readJson(request);
     const record = isRecord(body) ? body : {};
-    const decidedByUserId =
+    const deciderFromRecord =
       typeof record.decidedByUserId === "string" && record.decidedByUserId.length > 0
         ? record.decidedByUserId
         : null;
@@ -376,10 +376,10 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const decision = isApprovalDecision(body) ? body.decision : null;
     const note = isApprovalDecision(body) ? (body.note ?? null) : null;
 
-    if (decidedByUserId === null || runId === null || toolCallId === null || decision === null) {
+    if (runId === null || toolCallId === null || decision === null) {
       sendJson(response, 400, {
         error:
-          "An answer needs the run and call it answers, a decision — approve, reject or revise — and who gave it.",
+          "An answer needs the run and call it answers, and a decision — approve, reject or revise.",
       });
       return;
     }
@@ -390,6 +390,8 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       sendJson(response, 404, { error: "That approval's run could not be found." });
       return;
     }
+
+    const decidedByUserId = deciderFromRecord !== null ? deciderFromRecord : run.requestedByUserId;
 
     if (run.requestedByUserId !== decidedByUserId) {
       sendJson(response, 403, { error: "Only the person this card was shown to can answer it." });
@@ -440,10 +442,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       {
         runId: run.id,
         toolCallId: target.toolCallId,
-        capability: target.capability,
         status: decision === "approve" ? "approved" : "rejected",
-        decidedByUserId,
-        note,
       },
       now,
     );
@@ -472,9 +471,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       toolCallId: target.toolCallId,
       decision,
       message,
-      decidedByUserId,
     };
-
     let outcome: AgentOutcome;
     try {
       outcome = await advance(

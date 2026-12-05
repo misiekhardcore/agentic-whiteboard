@@ -235,10 +235,7 @@ describe("the agent approval store", () => {
   const answer = {
     runId: "run-1",
     toolCallId: "call-1",
-    capability: "workspace.archive",
     status: "approved" as const,
-    decidedByUserId: "user-ada",
-    note: null,
   };
 
   async function opened(): Promise<void> {
@@ -253,8 +250,6 @@ describe("the agent approval store", () => {
       {
         ...answer,
         status: "rejected",
-        decidedByUserId: "user-grace",
-        note: "Second thoughts.",
       },
       new Date(NOW.getTime() + 1_000),
     );
@@ -262,7 +257,7 @@ describe("the agent approval store", () => {
     expect(first.state).toBe("recorded");
     expect(second).toMatchObject({
       state: "already-recorded",
-      approval: { status: "approved", decidedByUserId: "user-ada", note: null },
+      approval: { status: "approved" },
     });
 
     const rows = await client.query<{ count: number }>(
@@ -275,7 +270,7 @@ describe("the agent approval store", () => {
     await expect(store.decidedCalls("run-2")).resolves.toEqual([]);
   });
 
-  it("keeps a reject's note and the person who gave it", async () => {
+  it("records a reject with its timestamp", async () => {
     await opened();
 
     await expect(
@@ -283,16 +278,13 @@ describe("the agent approval store", () => {
         {
           ...answer,
           status: "rejected",
-          decidedByUserId: "user-grace",
-          note: "Add a Risks heading instead.",
         },
         NOW,
       ),
     ).resolves.toMatchObject({
       state: "recorded",
       approval: {
-        capability: "workspace.archive",
-        note: "Add a Risks heading instead.",
+        status: "rejected",
         decidedAt: NOW,
       },
     });

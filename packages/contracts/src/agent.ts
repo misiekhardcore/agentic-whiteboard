@@ -35,8 +35,10 @@ export type AgentThread = {
 
 /**
  * The decision record. The checkpoint already holds the parked call, its
- * arguments and its card; the one fact it cannot hold is the person's answer,
- * so `agent_approval` stores exactly that: who answered which call, and how.
+ * arguments and its card; the one fact it cannot hold is the person's answer.
+ * `agent_approval` only stores the decision status, with timestamps.
+ * The decider is always the run's requester (one person per conversation),
+ * read from `agent_run` by join, not stored here.
  * A parked call has no row; it gets one when it is answered.
  */
 export const APPROVAL_STATUSES = ["approved", "rejected"] as const;
@@ -46,12 +48,7 @@ export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
 export type AgentApproval = {
   runId: string;
   toolCallId: string;
-  /** The capability's name, so the record reads without the checkpoint. */
-  capability: string;
   status: ApprovalStatus;
-  decidedByUserId: string;
-  /** A reject's note asks the agent to revise; an approval carries none. */
-  note: string | null;
   decidedAt: Date;
 };
 

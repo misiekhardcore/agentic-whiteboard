@@ -167,7 +167,6 @@ describe("a parked call through the middleware", () => {
     const resumed = await resumeAgentTurn(scrub.dependencies(second), {
       toolCallId: "call-1",
       decision: "approve",
-      decidedByUserId: "user-ada",
     });
 
     expect(resumed).toEqual({ status: "idle" });
@@ -188,7 +187,7 @@ describe("a parked call through the middleware", () => {
       "The person did not approve: Archive workspace — Product brief. Everyone editing moves to read-only. Nothing was changed. Their note: Add a Risks heading instead.";
     const resumed = await resumeAgentTurn(
       scrub.dependencies(new ScriptedChatModel([new AIMessage("I did not archive it.")])),
-      { toolCallId: "call-1", decision: "reject", message: note, decidedByUserId: "user-ada" },
+      { toolCallId: "call-1", decision: "reject", message: note },
     );
 
     expect(resumed).toEqual({ status: "idle" });
@@ -219,7 +218,6 @@ describe("a parked call through the middleware", () => {
       decision: "reject",
       message:
         "The person asked you to revise this change: Archive workspace — Product brief. Everyone editing moves to read-only. Their note: Add a Risks heading instead. Nothing was changed. Propose a different change.",
-      decidedByUserId: "user-ada",
     });
 
     expect(resumed).toEqual({ status: "idle" });
@@ -252,7 +250,7 @@ describe("a parked call through the middleware", () => {
 
     const resumed = await resumeAgentTurn(
       scrub.dependencies(new ScriptedChatModel([new AIMessage("Archived the first.")])),
-      { toolCallId: "call-1", decision: "approve", decidedByUserId: "user-ada" },
+      { toolCallId: "call-1", decision: "approve" },
     );
 
     // No batching: answering one call applies exactly that call and leaves the
@@ -262,7 +260,7 @@ describe("a parked call through the middleware", () => {
 
     const last = await resumeAgentTurn(
       scrub.dependencies(new ScriptedChatModel([new AIMessage("Archived the second.")])),
-      { toolCallId: "call-2", decision: "approve", decidedByUserId: "user-ada" },
+      { toolCallId: "call-2", decision: "approve" },
     );
 
     // Each call ran once: answering the second did not replay the first.
@@ -282,7 +280,6 @@ describe("a parked call through the middleware", () => {
       decision: "revise",
       message:
         "The person asked you to revise this change: Archive workspace — Product brief. Everyone editing moves to read-only. Their note: Not this one. Nothing was changed. Propose a different change.",
-      decidedByUserId: "user-ada",
     });
 
     expect(resumed).toEqual({ status: "awaiting_approval" });
@@ -300,7 +297,6 @@ describe("a parked call through the middleware", () => {
     const answer = {
       toolCallId: "call-1",
       decision: "approve" as const,
-      decidedByUserId: "user-ada",
     };
     await resumeAgentTurn(
       scrub.dependencies(new ScriptedChatModel([new AIMessage("Done.")])),

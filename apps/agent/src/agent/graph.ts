@@ -32,14 +32,13 @@ export type AuthorityCheck = {
 
 export type Usage = { inputTokens: number; outputTokens: number };
 
-/** What the person answered, with who answered it read from the session. */
+/** What the person answered. The decider is the run's requester, read from the run row. */
 export type ResumeAnswer = {
   /** The parked call this answers; the interrupt is found by it. */
   toolCallId: string;
   decision: "approve" | "reject" | "revise";
   /** What the model reads on a decline: this product's review wording. */
   message?: string;
-  decidedByUserId: string;
 };
 
 export type AgentGraphDependencies = {
@@ -539,7 +538,7 @@ export async function resumeAgentTurn(
   dependencies: AgentGraphDependencies,
   answer: ResumeAnswer,
 ): Promise<AgentOutcome> {
-  const agent = buildAgent(dependencies, answer.decidedByUserId);
+  const agent = buildAgent(dependencies, dependencies.run.requestedByUserId);
   const config = configOf(dependencies);
   const snapshot = await agent.getState(config);
   const target = pendingOf(snapshot).find(

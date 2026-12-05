@@ -247,9 +247,7 @@ describe("the agent service's turn surface", () => {
     expect([...memory.approvals.values()][0]).toMatchObject({
       runId: "run-1",
       toolCallId: "call-1",
-      capability: "workspace.archive",
       status: "approved",
-      decidedByUserId: "user-ada",
     });
   });
 

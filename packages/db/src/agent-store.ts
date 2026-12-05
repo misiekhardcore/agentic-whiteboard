@@ -41,10 +41,7 @@ export type Usage = { inputTokens: number; outputTokens: number };
 export type NewApproval = {
   runId: string;
   toolCallId: string;
-  capability: string;
   status: ApprovalStatus;
-  decidedByUserId: string;
-  note: string | null;
 };
 
 /**
