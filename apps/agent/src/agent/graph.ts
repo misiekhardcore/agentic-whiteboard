@@ -13,7 +13,6 @@ import type { UIMessageChunk } from "ai";
 import { createAgent, humanInTheLoopMiddleware, tool } from "langchain";
 import type { InterruptOnConfig } from "langchain";
 
-import type { ApprovalStore } from "./approvals";
 import { cancelledToolResults, trimMessages } from "./messages";
 import { reasoningTextOf } from "./reasoning";
 import { projectedCapabilities } from "./tools";
@@ -48,7 +47,6 @@ export type AgentGraphDependencies = {
   catalog: ToolCatalog;
   authority: AuthorityCheck;
   checkpointer: BaseCheckpointSaver;
-  approvals: ApprovalStore;
   run: AgentRunContext;
   emit?: (chunk: UIMessageChunk) => void;
   onUsage?: (usage: Usage) => void;
@@ -75,9 +73,6 @@ export const gatedCapabilities = projectedCapabilities.filter(
   (capability) => capability.approval !== undefined,
 );
 
-/** The names the interrupt holds, so the executor can tell a write from a read. */
-const gatedNames = new Set(gatedCapabilities.map((capability) => capability.name));
-
 /**
  * The interrupt a `"per_call"` approval raises, as LangGraph stores it. Keys are
  * snake_case because the middleware builds them for both languages.
@@ -91,6 +86,14 @@ type ToolApproval = {
     args: Record<string, unknown>;
     description: string;
   };
+};
+
+/** One call the checkpoint holds waiting for a person, as the card reads it. */
+export type PendingApproval = {
+  toolCallId: string;
+  capability: string;
+  args: Record<string, unknown>;
+  description: string;
 };
 
 type Snapshot = {
@@ -255,7 +258,8 @@ function configOf(dependencies: AgentGraphDependencies): Record<string, unknown>
  * `approvalCard` read through `prepare`, so a capability added with an approval
  * cannot ship ungated and no card is written by the model.
  *
- * `when` runs again on resume, so it answers from the capability alone.
+ * The description is built from the same `prepare` the commit will run, so the
+ * card names the row the person is authorizing.
  */
 function interruptOnFor(dependencies: AgentGraphDependencies) {
   const { catalog, run } = dependencies;
@@ -264,7 +268,7 @@ function interruptOnFor(dependencies: AgentGraphDependencies) {
     gatedCapabilities.map((capability) => [
       capability.name,
       {
-        allowedDecisions: ["approve", "reject", "edit"],
+        allowedDecisions: ["approve", "reject"],
         description: async (toolCall: { id?: string; args: Record<string, unknown> }) => {
           const prepared = await catalog.prepare(
             { id: toolCall.id ?? "", name: capability.name, args: toolCall.args },
@@ -285,15 +289,15 @@ function interruptOnFor(dependencies: AgentGraphDependencies) {
 
 /**
  * Behind the approval, the call runs through the same catalogue a person's click
- * does. A gated capability has no ordinary path: the durable row is the door, so
- * a resume that never recorded an approval changes nothing even if the
- * checkpoint says the person answered.
+ * does. `approverUserId` is the person the middleware's resume named, and only a
+ * resumed turn has one; an ordinary turn cannot reach a gated capability.
  */
 async function executeCall(
   dependencies: AgentGraphDependencies,
   call: ToolCall,
+  approverUserId: string | null,
 ): Promise<ToolResult> {
-  const { catalog, approvals, run } = dependencies;
+  const { catalog, run } = dependencies;
 
   let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
   try {
@@ -309,28 +313,27 @@ async function executeCall(
 
   if (prepared.prepared.approval === null) return catalog.execute(prepared.prepared, run);
 
-  const approval = await approvals.forCall(run.runId, call.id);
-  if (approval === null) {
+  if (approverUserId === null) {
     return {
       ok: false,
-      output: refused("The approval for this change is no longer on record. Nothing was changed."),
+      output: refused("This change needs a person's approval and none was given."),
     };
   }
 
-  return catalog.commit({ approval, run });
+  return catalog.commit({ prepared: prepared.prepared, approverUserId, run });
 }
 
 /**
  * The agent, built from the registry. `createAgent` owns the model loop; the
- * three middlewares are the whole of this service's policy:
+ * four middlewares are the whole of this service's policy:
  *
  * - authority, so a person who left the account stops the next call;
  * - the registry's approval policy, in `"per_call"` mode;
  * - the executor, which is the only place a capability runs.
  *
- * The approval check is a middleware *after* the interrupt, so the review
- * happens before anything touches a room, and the approver is read from the
- * resume rather than from the checkpoint.
+ * The executor is a middleware *after* the interrupt, so the review happens
+ * before anything touches a room, and a resumed call runs as the person the
+ * resume named rather than as the model.
  */
 function buildAgent(dependencies: AgentGraphDependencies, approverUserId: string | null) {
   const { catalog } = dependencies;
@@ -380,10 +383,7 @@ function buildAgent(dependencies: AgentGraphDependencies, approverUserId: string
         input: call.args,
       });
 
-      const result =
-        approverUserId !== null && gatedNames.has(call.name)
-          ? await executeApprovedCall(dependencies, call, approverUserId)
-          : await executeCall(dependencies, call);
+      const result = await executeCall(dependencies, call, approverUserId);
 
       dependencies.emit?.({
         type: "tool-output-available",
@@ -427,72 +427,6 @@ function buildAgent(dependencies: AgentGraphDependencies, approverUserId: string
     ] as never,
     checkpointer: dependencies.checkpointer,
   }) as unknown as AgentGraph;
-}
-
-/**
- * A resumed call is re-authorized with the person who answered it: the approval
- * lends no authority of its own, so the catalogue's `commit` reads the row again
- * and runs the capability as them.
- */
-async function executeApprovedCall(
-  dependencies: AgentGraphDependencies,
-  call: ToolCall,
-  approverUserId: string,
-): Promise<ToolResult> {
-  const approval = await dependencies.approvals.forCall(dependencies.run.runId, call.id);
-
-  if (approval === null) {
-    return {
-      ok: false,
-      output: refused("The approval for this change is no longer on record. Nothing was changed."),
-    };
-  }
-
-  if (approval.decidedByUserId !== null && approval.decidedByUserId !== approverUserId) {
-    return {
-      ok: false,
-      output: refused("Only the person this card was shown to can answer it."),
-    };
-  }
-
-  return dependencies.catalog.commit({ approval, run: dependencies.run });
-}
-
-/**
- * Writes the row each suspended call needs to be shown, answered and expired.
- * The interrupt is the source of truth; the row is its projection, written once
- * per parked call, so a reload, a second process and the 24-hour expiry all read
- * the same thing the resume will.
- */
-async function projectPending(
-  dependencies: AgentGraphDependencies,
-  interrupts: ToolApproval[],
-): Promise<void> {
-  for (const interrupt of interrupts) {
-    const call: ToolCall = {
-      id: interrupt.value.tool_call_id,
-      name: interrupt.value.name,
-      args: interrupt.value.args,
-    };
-    const prepared = await dependencies.catalog.prepare(call, dependencies.run);
-
-    if (
-      prepared.kind !== "ready" ||
-      prepared.prepared.approval === null ||
-      prepared.prepared.card === null
-    ) {
-      continue;
-    }
-
-    await dependencies.approvals.park({
-      run: dependencies.run,
-      toolCallId: call.id,
-      capability: prepared.prepared.name,
-      approval: prepared.prepared.approval,
-      args: prepared.prepared.args,
-      card: prepared.prepared.card,
-    });
-  }
 }
 
 /**
@@ -582,11 +516,9 @@ async function streamAgent(
   const pending = pendingOf(snapshot);
 
   // A suspended graph holds the calls waiting for a person: that is the run
-  // waiting, not a failure to answer.
-  if (pending.length > 0) {
-    await projectPending(dependencies, pending);
-    return { status: "awaiting_approval" };
-  }
+  // waiting, not a failure to answer. The checkpoint is the whole record of
+  // what is parked; nothing is projected into a second table.
+  if (pending.length > 0) return { status: "awaiting_approval" };
 
   return { status: "idle" };
 }
@@ -645,4 +577,22 @@ export async function readCheckpoint(dependencies: AgentGraphDependencies): Prom
   const snapshot = await agent.getState(configOf(dependencies));
 
   return snapshot.values?.messages ?? [];
+}
+
+/**
+ * The calls the checkpoint holds waiting for a person. A reload reads the card
+ * from here, so what the person answers is what the resume will run.
+ */
+export async function pendingApprovals(
+  dependencies: AgentGraphDependencies,
+): Promise<PendingApproval[]> {
+  const agent = buildAgent(dependencies, null);
+  const snapshot = await agent.getState(configOf(dependencies));
+
+  return pendingOf(snapshot).map((interrupt) => ({
+    toolCallId: interrupt.value.tool_call_id,
+    capability: interrupt.value.name,
+    args: interrupt.value.args,
+    description: interrupt.value.description,
+  }));
 }

@@ -208,12 +208,17 @@ describe("the agent service's turn surface", () => {
         const thread = (await fetch(`${url}/threads/conversation-1`).then((response) =>
           response.json(),
         )) as AgentThread;
-        const approvalId = thread.approvals[0]?.id ?? "missing";
+        const toolCallId = thread.approvals[0]?.toolCallId ?? "missing";
 
-        const answer = await fetch(`${url}/approvals/${approvalId}/decision`, {
+        const answer = await fetch(`${url}/approvals/decision`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ decision: "approve", decidedByUserId: "user-ada" }),
+          body: JSON.stringify({
+            runId: "run-1",
+            toolCallId,
+            decision: "approve",
+            decidedByUserId: "user-ada",
+          }),
         });
 
         return {
@@ -228,9 +233,11 @@ describe("the agent service's turn surface", () => {
     expect(result.parked).toBe("awaiting_approval");
     expect(result.thread.approvals).toHaveLength(1);
     expect(result.thread.approvals[0]).toMatchObject({
+      runId: "run-1",
+      toolCallId: "call-1",
       capability: "workspace.archive",
-      status: "pending",
       canDecide: true,
+      input: { workspaceId: "ws-1" },
       card: { title: "Archive workspace", target: "Product brief" },
     });
 
@@ -238,6 +245,9 @@ describe("the agent service's turn surface", () => {
     expect(result.answer).toEqual({ status: 200, body: { status: "idle" } });
     expect(result.after).toBe("idle");
     expect([...memory.approvals.values()][0]).toMatchObject({
+      runId: "run-1",
+      toolCallId: "call-1",
+      capability: "workspace.archive",
       status: "approved",
       decidedByUserId: "user-ada",
     });
@@ -287,12 +297,17 @@ describe("the agent service's turn surface", () => {
           body: JSON.stringify({ runId: "run-1", text: "Archive this workspace" }),
         }).then((response) => response.text());
 
-        const approvalId = [...memory.approvals.keys()][0] ?? "missing";
+        const toolCallId = [...memory.approvals.values()][0]?.toolCallId ?? "call-1";
         const answer = (decidedByUserId: string) =>
-          fetch(`${url}/approvals/${approvalId}/decision`, {
+          fetch(`${url}/approvals/decision`, {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ decision: "approve", decidedByUserId }),
+            body: JSON.stringify({
+              runId: "run-1",
+              toolCallId,
+              decision: "approve",
+              decidedByUserId,
+            }),
           });
 
         const stranger = await answer("user-grace");

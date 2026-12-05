@@ -2,7 +2,6 @@ import { agentCapabilities, invoke } from "@v2/capabilities";
 import type { AppCapability, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
 import type {
   AgentActor,
-  AgentApproval,
   ApprovalCard,
   ApprovalKind,
   Refusal,
@@ -64,10 +63,14 @@ export type ToolCatalog = {
   definitions(): ToolDefinition[];
   prepare(call: ToolCall, run: AgentRunContext): Promise<PrepareOutcome>;
   execute(prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult>;
-  /** Applies an approved call, re-authorized with the person who approved it. */
-  commit(input: { approval: AgentApproval; run: AgentRunContext }): Promise<ToolResult>;
+  /** Applies a prepared call, re-authorized as the person who approved it. */
+  commit(input: {
+    prepared: PreparedCall;
+    approverUserId: string;
+    run: AgentRunContext;
+  }): Promise<ToolResult>;
   /** Whether the person the card was shown to could make this change themselves. */
-  canDecide(approval: AgentApproval, run: AgentRunContext): Promise<boolean>;
+  canDecide(prepared: PreparedCall, approverUserId: string, run: AgentRunContext): Promise<boolean>;
 };
 
 /** A capability the registry projects as a tool, narrowed to its projection. */
@@ -288,82 +291,39 @@ export function createToolCatalog(ports: {
 
     execute,
 
-    async commit({ approval, run }): Promise<ToolResult> {
-      if (approval.runId !== run.runId || approval.conversationId !== run.conversationId) {
-        return {
-          ok: false,
-          output: refusalOutput(
-            approval.capability,
-            "That approval belongs to another conversation, so nothing was applied.",
-          ),
-        };
-      }
-
-      if (approval.status !== "approved") {
-        return {
-          ok: false,
-          output: refusalOutput(
-            approval.capability,
-            "That change was not approved, so nothing was applied.",
-          ),
-        };
-      }
-
-      const capability = capabilityNamed(approval.capability);
-      if (capability === undefined || capability.approval === undefined) {
-        return {
-          ok: false,
-          output: refusalOutput(
-            approval.capability,
-            "That operation does not wait for an approval, so it was not applied from one.",
-          ),
-        };
-      }
-
-      if (capability.approval !== approval.approval) {
-        return {
-          ok: false,
-          output: refusalOutput(
-            approval.capability,
-            "The approval does not match the operation it names, so nothing was applied.",
-            "conflict",
-          ),
-        };
-      }
-
-      if (approval.decidedByUserId === null || approval.decidedByUserId === "") {
-        return {
-          ok: false,
-          output: refusalOutput(approval.capability, "That approval has no approver named."),
-        };
-      }
-
-      const narrowed = widened(capability);
-      const approver = personFor(approval.decidedByUserId, run.accountId);
+    async commit({ prepared, approverUserId, run }): Promise<ToolResult> {
+      // The call was prepared when it parked, so its capability and arguments
+      // come from the checkpoint's interrupt, never from the model's second
+      // attempt.
+      const approver = personFor(approverUserId, run.accountId);
 
       // The approval lends no authority: the person who answered it must be able
       // to make this change themselves, re-read fresh at commit time.
-      if (narrowed.authorize !== undefined) {
-        const allowed = await narrowed.authorize(
+      if (prepared.capability.authorize !== undefined) {
+        const allowed = await prepared.capability.authorize(
           { ...contextFor(run), actor: approver },
-          approval.input,
+          prepared.args,
         );
         if (allowed === null) {
           return {
             ok: false,
             output: refusalOutput(
-              approval.capability,
-              `You cannot ${approval.capability} yourself, so the approval was not applied.`,
+              prepared.name,
+              `You cannot ${prepared.name} yourself, so the approval was not applied.`,
             ),
           };
         }
       }
 
-      const result = await invoke(narrowed, contextFor(run), approval.input);
+      const result = await invoke(prepared.capability, contextFor(run), prepared.args);
       if (!result.ok) return { ok: false, output: result };
 
-      if (narrowed.verify !== undefined) {
-        const verification = await narrowed.verify(contextFor(run), approval.input, result);
+      if (prepared.capability.verify !== undefined) {
+        const verification = await prepared.capability.verify(
+          contextFor(run),
+          prepared.args,
+          result,
+        );
         if (!verification.ok) {
           return {
             ok: false,
@@ -379,17 +339,14 @@ export function createToolCatalog(ports: {
       return { ok: true, output: result };
     },
 
-    async canDecide(approval, run): Promise<boolean> {
-      const capability = capabilityNamed(approval.capability);
-      if (capability === undefined || capability.approval === undefined) return false;
+    async canDecide(prepared, approverUserId, run): Promise<boolean> {
+      if (prepared.approval === null) return false;
+      if (prepared.capability.authorize === undefined) return true;
 
-      const narrowed = widened(capability);
-      if (narrowed.authorize === undefined) return true;
-
-      const viewer = personFor(approval.requestedByUserId, run.accountId);
-      const allowed = await narrowed.authorize(
+      const viewer = personFor(approverUserId, run.accountId);
+      const allowed = await prepared.capability.authorize(
         { ...contextFor(run), actor: viewer },
-        approval.input,
+        prepared.args,
       );
 
       return allowed !== null;

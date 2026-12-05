@@ -318,19 +318,20 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
   async function decide(approval: AgentApprovalView, decision: ApprovalDecision): Promise<void> {
     if (deciding !== null) return;
 
-    setDeciding(approval.id);
+    setDeciding(approval.toolCallId);
     setDecisionError(null);
 
     try {
-      const response = await fetch(
-        `/api/agent/approvals/${encodeURIComponent(approval.id)}/decision`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(decision),
-          cache: "no-store",
-        },
-      );
+      const response = await fetch("/api/agent/approvals/decision", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          ...decision,
+          runId: approval.runId,
+          toolCallId: approval.toolCallId,
+        }),
+        cache: "no-store",
+      });
       const body = (await response.json().catch(() => ({}))) as { error?: unknown };
 
       if (!response.ok) {
@@ -409,7 +410,10 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
                 {/* A parked write is part of the conversation: a reload reads it
                     from the thread, never from the socket that showed it. */}
                 {approvals.map((approval) => (
-                  <MessageScrollerItem key={approval.id} messageId={`approval-${approval.id}`}>
+                  <MessageScrollerItem
+                    key={approval.toolCallId}
+                    messageId={`approval-${approval.toolCallId}`}
+                  >
                     <ApprovalCard
                       approval={approval}
                       onDecide={(decision) => void decide(approval, decision)}

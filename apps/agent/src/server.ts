@@ -12,10 +12,9 @@ import { createRoomClient, serviceFromEnvironment } from "@v2/room-client";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
 
-import { createApprovalStore, declineMessage } from "./agent/approvals";
-import type { ApprovalStore } from "./agent/approvals";
+import { declineMessage } from "./agent/approvals";
 import { createPostgresCheckpointer, databaseUrlFromEnvironment } from "./agent/checkpoint";
-import { readCheckpoint, resumeAgentTurn, runAgentTurn } from "./agent/graph";
+import { pendingApprovals, readCheckpoint, resumeAgentTurn, runAgentTurn } from "./agent/graph";
 import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
 import { toUiMessages } from "./agent/messages";
 import { modelFromEnvironment } from "./agent/model";
@@ -49,7 +48,6 @@ type Resolved = {
   store: AgentStores;
   model: BaseChatModel | null;
   catalog: ToolCatalog;
-  approvals: ApprovalStore;
   checkpointer: BaseCheckpointSaver | null;
   now: () => Date;
   newId: () => string;
@@ -168,7 +166,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       store,
       model: options.model !== undefined ? options.model : modelFromEnvironment(),
       catalog,
-      approvals: createApprovalStore(store, { newId, now }),
       checkpointer:
         options.checkpointer ??
         (options.store === undefined ? createPostgresCheckpointer(databaseUrl!) : null),
@@ -204,6 +201,17 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           ? { ok: true }
           : { ok: false, status: "aborted", reason: "membership-removed" };
       },
+    };
+  }
+
+  /** The graph as one run's step reads it, whichever process advances it. */
+  function graphFor(deps: Resolved, run: AgentRun): AgentGraphDependencies {
+    return {
+      model: deps.model as BaseChatModel,
+      catalog: deps.catalog,
+      authority: authorityFor(deps, run.id),
+      checkpointer: deps.checkpointer as BaseCheckpointSaver,
+      run: contextOf(run),
     };
   }
 
@@ -249,7 +257,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         model: deps.model as BaseChatModel,
         catalog: deps.catalog,
         authority: authorityFor(deps, run.id),
-        approvals: deps.approvals,
         checkpointer: deps.checkpointer as BaseCheckpointSaver,
         run: contextOf(run),
         emit,
@@ -353,62 +360,39 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
   }
 
   /**
-   * Answers one parked card. The row is decided with one conditional update, so
-   * two people answering at once produce exactly one commit; the graph is then
+   * Answers one parked card. The checkpoint holds what is parked; the answer is
+   * found there by its `(run, tool call)`, recorded once, and the graph is then
    * resumed from the checkpoint it suspended, whichever process holds it.
    */
-  async function answerApproval(
-    request: IncomingMessage,
-    response: ServerResponse,
-    approvalId: string,
-  ): Promise<void> {
+  async function answerApproval(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const body = await readJson(request);
+    const record = isRecord(body) ? body : {};
     const decidedByUserId =
-      isRecord(body) && typeof body.decidedByUserId === "string" && body.decidedByUserId.length > 0
-        ? body.decidedByUserId
+      typeof record.decidedByUserId === "string" && record.decidedByUserId.length > 0
+        ? record.decidedByUserId
         : null;
+    const runId = typeof record.runId === "string" ? record.runId : null;
+    const toolCallId = typeof record.toolCallId === "string" ? record.toolCallId : null;
+    const decision = isApprovalDecision(body) ? body.decision : null;
+    const note = isApprovalDecision(body) ? (body.note ?? null) : null;
 
-    if (decidedByUserId === null || !isApprovalDecision(body)) {
+    if (decidedByUserId === null || runId === null || toolCallId === null || decision === null) {
       sendJson(response, 400, {
-        error: "An answer needs a decision — approve, reject or revise — and who gave it.",
+        error:
+          "An answer needs the run and call it answers, a decision — approve, reject or revise — and who gave it.",
       });
       return;
     }
 
     const deps = dependencies();
-    const approval = await deps.store.getApproval(approvalId);
-    if (approval === null) {
-      sendJson(response, 404, { error: "That approval could not be found." });
-      return;
-    }
-
-    if (approval.requestedByUserId !== decidedByUserId) {
-      sendJson(response, 403, { error: "Only the person this card was shown to can answer it." });
-      return;
-    }
-
-    if (approval.status !== "pending") {
-      sendJson(response, 409, { status: approval.status });
-      return;
-    }
-
-    const now = deps.now();
-    if (approval.expiresAt.getTime() <= now.getTime()) {
-      await deps.store.decideApproval({
-        id: approval.id,
-        runId: approval.runId,
-        conversationId: approval.conversationId,
-        status: "expired",
-        decidedByUserId: null,
-        now,
-      });
-      sendJson(response, 409, { status: "expired" });
-      return;
-    }
-
-    const run = await deps.store.getRun(approval.runId);
+    const run = await deps.store.getRun(runId);
     if (run === null) {
       sendJson(response, 404, { error: "That approval's run could not be found." });
+      return;
+    }
+
+    if (run.requestedByUserId !== decidedByUserId) {
+      sendJson(response, 403, { error: "Only the person this card was shown to can answer it." });
       return;
     }
 
@@ -428,30 +412,46 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
-    // The graph's two-replan budget, read before this answer is recorded: a
-    // decline that carries a note is a revise, and twice is the disagreement.
-    const priorRevisions =
-      body.decision === "revise" ? await deps.approvals.revisions(run.conversationId) : 0;
-
-    const decided = await deps.store.decideApproval({
-      id: approval.id,
-      runId: run.id,
-      conversationId: run.conversationId,
-      status: body.decision === "approve" ? "approved" : "rejected",
-      decidedByUserId,
-      note: body.note ?? null,
-      now,
-    });
-
-    if (decided.state !== "decided") {
-      sendJson(response, 409, { status: "already-answered" });
-      return;
-    }
-
     if (deps.model === null || deps.checkpointer === null) {
       sendJson(response, 503, {
         error: "The agent's model is not configured for this deployment.",
       });
+      return;
+    }
+
+    const parked = await pendingApprovals(graphFor(deps, run));
+    const decidedCalls = await deps.store.decidedCalls(run.id);
+    const target = parked.find((call) => call.toolCallId === toolCallId);
+
+    if (target !== undefined && decidedCalls.includes(toolCallId)) {
+      sendJson(response, 409, { status: "already-answered" });
+      return;
+    }
+
+    // Nothing is suspended for this call any more: a second answer, or one whose
+    // run moved on, has nothing to resume and changes nothing.
+    if (target === undefined) {
+      sendJson(response, 409, { status: "not-parked" });
+      return;
+    }
+
+    const now = deps.now();
+    // The decision is the record the graph cannot hold, and its primary key is
+    // the claim: one answer per parked call, whichever person gets there first.
+    const recorded = await deps.store.recordApproval(
+      {
+        runId: run.id,
+        toolCallId: target.toolCallId,
+        capability: target.capability,
+        status: decision === "approve" ? "approved" : "rejected",
+        decidedByUserId,
+        note,
+      },
+      now,
+    );
+
+    if (recorded.state !== "recorded") {
+      sendJson(response, 409, { status: "already-answered" });
       return;
     }
 
@@ -464,21 +464,15 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     }
 
     // What the model reads on a decline. The middleware answers the call with
-    // this message, so the product's wording and the two-replan budget live here
-    // rather than in a graph node that no longer exists.
+    // this message, composed from the interrupt's own description.
     const message =
-      body.decision === "approve"
+      decision === "approve"
         ? undefined
-        : declineMessage({
-            card: approval.card,
-            decision: body.decision,
-            note: body.note ?? null,
-            priorRevisions,
-          });
+        : declineMessage({ description: target.description, decision, note });
 
     const answer = {
-      toolCallId: approval.toolCallId,
-      decision: body.decision,
+      toolCallId: target.toolCallId,
+      decision,
       message,
       decidedByUserId,
     };
@@ -504,33 +498,101 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     sendJson(response, 200, { status: outcome.status });
   }
 
+  /** The parked call as the person reads it, rebuilt from the checkpoint. */
+  async function pendingView(
+    deps: Resolved,
+    run: AgentRun,
+    call: {
+      toolCallId: string;
+      capability: string;
+      args: Record<string, unknown>;
+      description: string;
+    },
+  ): Promise<AgentApprovalView> {
+    const context = contextOf(run);
+    const view = (card: AgentApprovalView["card"], canDecide: boolean, input: unknown) => ({
+      runId: run.id,
+      toolCallId: call.toolCallId,
+      capability: call.capability,
+      input,
+      card,
+      canDecide,
+    });
+
+    let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
+    try {
+      prepared = await deps.catalog.prepare(
+        { id: call.toolCallId, name: call.capability, args: call.args },
+        context,
+      );
+    } catch (error) {
+      return view(
+        {
+          title: call.description,
+          target: call.capability,
+          consequence:
+            error instanceof Error ? error.message : "This change cannot be prepared right now.",
+        },
+        false,
+        call.args,
+      );
+    }
+
+    if (prepared.kind === "refused") {
+      const output = prepared.result.output as { error?: unknown };
+      return view(
+        {
+          title: call.description,
+          target: call.capability,
+          consequence:
+            typeof output.error === "string"
+              ? output.error
+              : "This change cannot be prepared right now.",
+        },
+        false,
+        call.args,
+      );
+    }
+
+    const card = prepared.prepared.card ?? {
+      title: call.description,
+      target: call.capability,
+      consequence: "This change has no approval card, so it cannot be approved.",
+    };
+
+    return view(
+      card,
+      await deps.catalog.canDecide(prepared.prepared, run.requestedByUserId, context),
+      prepared.prepared.args,
+    );
+  }
+
   async function readThread(response: ServerResponse, conversationId: string): Promise<void> {
     const deps = dependencies();
     const run = await deps.store.latestRun(conversationId);
     const status: AgentRunStatus = run?.status ?? "idle";
 
     let messages: AgentThread["messages"] = [];
+    let approvals: AgentApprovalView[] = [];
 
     if (deps.model !== null && deps.checkpointer !== null && run !== null) {
-      const history = await readCheckpoint({
-        model: deps.model,
-        catalog: deps.catalog,
-        authority: { check: () => Promise.resolve({ ok: true }) },
-        approvals: deps.approvals,
-        checkpointer: deps.checkpointer,
-        run: contextOf(run),
-      });
-      messages = toUiMessages(history);
-    }
+      const graph = graphFor(deps, run);
+      messages = toUiMessages(await readCheckpoint(graph));
 
-    const pending =
-      run === null ? [] : await deps.store.pendingApprovals(conversationId, deps.now());
-    const approvals: AgentApprovalView[] = await Promise.all(
-      pending.map(async (approval) => ({
-        ...approval,
-        canDecide: run === null ? false : await deps.catalog.canDecide(approval, contextOf(run)),
-      })),
-    );
+      // The card is the checkpoint's interrupt, not a second row: a reload, a
+      // second process and the resume all read the same suspended call. A call
+      // that already has a decision is not offered again, even while the same
+      // superstep still holds its sibling.
+      if (run.status === "awaiting_approval") {
+        const parked = await pendingApprovals(graph);
+        const decidedCalls = await deps.store.decidedCalls(run.id);
+        approvals = await Promise.all(
+          parked
+            .filter((call) => !decidedCalls.includes(call.toolCallId))
+            .map((call) => pendingView(deps, run, call)),
+        );
+      }
+    }
 
     sendJson(response, 200, {
       runId: run?.id ?? null,
@@ -568,7 +630,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const url = new URL(request.url ?? "/", "http://agent.local");
     const thread = /^\/threads\/([^/]+)$/.exec(url.pathname);
     const stop = /^\/runs\/([^/]+)\/stop$/.exec(url.pathname);
-    const approval = /^\/approvals\/([^/]+)\/decision$/.exec(url.pathname);
 
     const route = (async () => {
       if (request.method === "GET" && url.pathname === HEALTH_PATH) {
@@ -595,8 +656,8 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         return;
       }
 
-      if (request.method === "POST" && approval !== null) {
-        await answerApproval(request, response, decodeURIComponent(approval[1] ?? ""));
+      if (request.method === "POST" && url.pathname === "/approvals/decision") {
+        await answerApproval(request, response);
         return;
       }
 

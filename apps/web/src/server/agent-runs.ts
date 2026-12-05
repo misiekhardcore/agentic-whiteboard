@@ -145,25 +145,27 @@ export type ApprovalAnswer =
 /**
  * Answers a parked card as the signed-in person. The agent decides whether the
  * answer is allowed and commits with that person's authority; this proxy only
- * says who is answering.
+ * says who is answering and which parked call the answer is for.
  */
 export async function decideApproval(
   session: SessionActor,
-  approvalId: string,
+  parked: { runId: string; toolCallId: string },
   decision: ApprovalDecision,
 ): Promise<ApprovalAnswer> {
   let response: Response;
   try {
-    response = await fetch(
-      `${agentBaseUrl()}/approvals/${encodeURIComponent(approvalId)}/decision`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...decision, decidedByUserId: session.actor.userId }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(60_000),
-      },
-    );
+    response = await fetch(`${agentBaseUrl()}/approvals/decision`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        ...decision,
+        runId: parked.runId,
+        toolCallId: parked.toolCallId,
+        decidedByUserId: session.actor.userId,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(60_000),
+    });
   } catch {
     return {
       state: "refused",

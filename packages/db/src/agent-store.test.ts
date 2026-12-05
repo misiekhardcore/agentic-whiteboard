@@ -232,193 +232,75 @@ describe("the agent run store", () => {
 });
 
 describe("the agent approval store", () => {
-  const approval = {
-    id: "approval-1",
+  const answer = {
     runId: "run-1",
-    conversationId: run.conversationId,
     toolCallId: "call-1",
     capability: "workspace.archive",
-    approval: "always" as const,
-    input: { workspaceId: "ws-1" },
-    card: { title: "Archive workspace", target: "Brief", consequence: "Everyone goes read-only." },
-    requestedByUserId: "user-ada",
-    expiresAt: new Date(NOW.getTime() + 3_600_000),
+    status: "approved" as const,
+    decidedByUserId: "user-ada",
+    note: null,
   };
 
   async function opened(): Promise<void> {
     await store.openRun(run, NOW);
   }
 
-  it("parks one row per tool call when the node re-runs after the interrupt", async () => {
+  it("records one decision per call, and the first answer is the one kept", async () => {
     await opened();
 
-    const first = await store.createApproval(approval, NOW);
-    const again = await store.createApproval(
-      { ...approval, id: "approval-other" },
+    const first = await store.recordApproval(answer, NOW);
+    const second = await store.recordApproval(
+      {
+        ...answer,
+        status: "rejected",
+        decidedByUserId: "user-grace",
+        note: "Second thoughts.",
+      },
       new Date(NOW.getTime() + 1_000),
     );
 
-    expect(first.id).toBe("approval-1");
-    expect(again.id).toBe("approval-1");
+    expect(first.state).toBe("recorded");
+    expect(second).toMatchObject({
+      state: "already-recorded",
+      approval: { status: "approved", decidedByUserId: "user-ada", note: null },
+    });
 
     const rows = await client.query<{ count: number }>(
       'SELECT count(*)::int AS count FROM "agent_approval"',
     );
     expect(rows.rows[0]?.count).toBe(1);
+
+    // The read a reload uses to stop offering a call the person already answered.
+    await expect(store.decidedCalls("run-1")).resolves.toEqual(["call-1"]);
+    await expect(store.decidedCalls("run-2")).resolves.toEqual([]);
   });
 
-  it("lists only this conversation's live pending cards", async () => {
+  it("keeps a reject's note and the person who gave it", async () => {
     await opened();
-    await store.createApproval(approval, NOW);
-    await store.createApproval(
-      {
-        ...approval,
-        id: "approval-expired",
-        toolCallId: "call-2",
-        expiresAt: new Date(NOW.getTime() - 1_000),
+
+    await expect(
+      store.recordApproval(
+        {
+          ...answer,
+          status: "rejected",
+          decidedByUserId: "user-grace",
+          note: "Add a Risks heading instead.",
+        },
+        NOW,
+      ),
+    ).resolves.toMatchObject({
+      state: "recorded",
+      approval: {
+        capability: "workspace.archive",
+        note: "Add a Risks heading instead.",
+        decidedAt: NOW,
       },
-      NOW,
-    );
-    await store.createApproval(
-      { ...approval, id: "approval-elsewhere", conversationId: "another-thread" },
-      NOW,
-    );
-
-    const pending = await store.pendingApprovals(run.conversationId, NOW);
-
-    expect(pending.map((row) => row.id)).toEqual(["approval-1"]);
-    expect(pending[0]?.status).toBe("pending");
-  });
-
-  it("decides once: a second answer is stale and changes nothing", async () => {
-    await opened();
-    await store.createApproval(approval, NOW);
-
-    const first = await store.decideApproval({
-      id: "approval-1",
-      runId: "run-1",
-      conversationId: run.conversationId,
-      status: "approved",
-      decidedByUserId: "user-grace",
-      now: NOW,
     });
-    const second = await store.decideApproval({
-      id: "approval-1",
-      runId: "run-1",
-      conversationId: run.conversationId,
-      status: "rejected",
-      decidedByUserId: "user-ada",
-      note: "Second thoughts.",
-      now: new Date(NOW.getTime() + 1_000),
-    });
-
-    expect(first.state).toBe("decided");
-    expect(second.state).toBe("stale");
-    await expect(store.getApproval("approval-1")).resolves.toMatchObject({
-      status: "approved",
-      decidedByUserId: "user-grace",
-      note: null,
-    });
-  });
-
-  it("refuses another run's or another thread's approval", async () => {
-    await opened();
-    await store.createApproval(approval, NOW);
-
-    const otherRun = await store.decideApproval({
-      id: "approval-1",
-      runId: "run-2",
-      conversationId: run.conversationId,
-      status: "approved",
-      decidedByUserId: "user-grace",
-      now: NOW,
-    });
-    const otherThread = await store.decideApproval({
-      id: "approval-1",
-      runId: "run-1",
-      conversationId: "another-thread",
-      status: "approved",
-      decidedByUserId: "user-grace",
-      now: NOW,
-    });
-
-    expect(otherRun.state).toBe("missing");
-    expect(otherThread.state).toBe("missing");
-    await expect(store.getApproval("approval-1")).resolves.toMatchObject({ status: "pending" });
-  });
-
-  it("refuses a decision that arrives after the card expired", async () => {
-    await opened();
-    await store.createApproval(approval, NOW);
-
-    const late = await store.decideApproval({
-      id: "approval-1",
-      runId: "run-1",
-      conversationId: run.conversationId,
-      status: "approved",
-      decidedByUserId: "user-grace",
-      now: new Date(NOW.getTime() + 3_600_001),
-    });
-
-    expect(late.state).toBe("stale");
-    await expect(store.getApproval("approval-1")).resolves.toMatchObject({ status: "pending" });
-  });
-
-  it("finds the row a resumed call was parked for, whatever its status", async () => {
-    await opened();
-    await store.createApproval(approval, NOW);
-    await store.decideApproval({
-      id: "approval-1",
-      runId: "run-1",
-      conversationId: run.conversationId,
-      status: "approved",
-      decidedByUserId: "user-grace",
-      now: NOW,
-    });
-
-    await expect(store.approvalForCall("run-1", "call-1")).resolves.toMatchObject({
-      id: "approval-1",
-      status: "approved",
-      decidedByUserId: "user-grace",
-    });
-    await expect(store.approvalForCall("run-1", "call-other")).resolves.toBeNull();
-    await expect(store.approvalForCall("run-2", "call-1")).resolves.toBeNull();
-  });
-
-  it("counts the declines that carried a note, which is the revise budget", async () => {
-    await opened();
-    for (const [id, toolCallId] of [
-      ["approval-1", "call-1"],
-      ["approval-2", "call-2"],
-      ["approval-3", "call-3"],
-    ] as const) {
-      await store.createApproval({ ...approval, id, toolCallId }, NOW);
-    }
-
-    await expect(store.revisionsIn(run.conversationId)).resolves.toBe(0);
-
-    const decide = (id: string, status: "approved" | "rejected", note: string | null) =>
-      store.decideApproval({
-        id,
-        runId: "run-1",
-        conversationId: run.conversationId,
-        status,
-        decidedByUserId: "user-ada",
-        note,
-        now: NOW,
-      });
-
-    await decide("approval-1", "rejected", "A different change, please.");
-    // A plain rejection is not a revise, and an approval is not either.
-    await decide("approval-2", "rejected", null);
-    await decide("approval-3", "approved", null);
-
-    await expect(store.revisionsIn(run.conversationId)).resolves.toBe(1);
   });
 
   it("cascades its approvals with the run they belong to", async () => {
     await opened();
-    await store.createApproval(approval, NOW);
+    await store.recordApproval(answer, NOW);
 
     await client.exec("DELETE FROM \"agent_run\" WHERE id = 'run-1'");
 

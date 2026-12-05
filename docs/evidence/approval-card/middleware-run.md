@@ -2,8 +2,9 @@
 
 PR #133 photographed the approval card against the hand-built gate. This is the
 same proof for the migration in #134, where the gate is
-`humanInTheLoopMiddleware({ interruptMode: "per_call" })` and the row in
-`agent_approval` is a projection of the parked interrupt.
+`humanInTheLoopMiddleware({ interruptMode: "per_call" })`. The parked call, its
+card and its arguments live in the checkpoint; `agent_approval` records only the
+person's answer, and that is the shape the code has now.
 
 ## What ran
 
@@ -65,9 +66,11 @@ the row name the store's target, not the model's (`middleware-parked.png`).
 ```
 
 That is the whole revise contract working through the middleware: `reject` with
-a `message`, the message composed by `declineMessage` from the card and the note,
-the model re-planning, and the declined write never running (`middleware-revise-note.png`,
-`middleware-revise-result.png`).
+a `message`, the message composed by `declineMessage`, the model re-planning, and
+the declined write never running (`middleware-revise-note.png`,
+`middleware-revise-result.png`). The transcript above is the wording of that run;
+`declineMessage` now composes the same sentence from the interrupt's own
+description, because the card is no longer a row.
 
 ## What this found
 
@@ -78,12 +81,11 @@ model's first `doc.read` was refused with "the approval for this change is no
 longer on record", the model retried it, and the run ended `step-budget-exhausted`
 - the decline looked like a crash.
 
-The executor now asks the registry which calls are gated (`gatedNames`, built
-from the same `gatedCapabilities` the interrupt uses) and sends only those to the
-approved path; everything else runs through `executeCall`, which keeps its own
-refusal for a gated call whose row is gone. `approval-gate.test.ts` gained
-"runs a read in a resumed turn, which has no row to be asked for", which fails
-on the old routing and passes on this one.
+The executor no longer routes by name: `executeCall` prepares the call and sends
+it to `commit` only when the prepared declaration has an approval, so a read in a
+resumed turn runs through the ordinary path. `approval-gate.test.ts` gained
+"runs a read in a resumed turn, which is not the call that was approved", which
+fails on the old routing and passes on this one.
 
 ## What this does not prove
 

@@ -64,28 +64,40 @@ beforeEach(() => {
 
 describe("answering a parked card from the app", () => {
   it("posts the person's answer and their id to the agent's decision endpoint", async () => {
-    const answer = await decideApproval(session, "approval-1", { decision: "approve" });
+    const answer = await decideApproval(
+      session,
+      { runId: "run-1", toolCallId: "call-1" },
+      { decision: "approve" },
+    );
 
     expect(answer).toEqual({ state: "answered", status: "idle" });
     expect(seen).toEqual([
       {
         method: "POST",
-        path: "/approvals/approval-1/decision",
-        body: { decision: "approve", decidedByUserId: "user-ada" },
+        path: "/approvals/decision",
+        body: {
+          runId: "run-1",
+          toolCallId: "call-1",
+          decision: "approve",
+          decidedByUserId: "user-ada",
+        },
       },
     ]);
   });
 
   it("carries a revision's note without losing who is answering", async () => {
-    const answer = await decideApproval(session, "approval 2", {
-      decision: "revise",
-      note: "Use the shorter title.",
-    });
+    const answer = await decideApproval(
+      session,
+      { runId: "run-1", toolCallId: "call 2" },
+      { decision: "revise", note: "Use the shorter title." },
+    );
 
     expect(answer.state).toBe("answered");
     expect(seen[0]).toMatchObject({
-      path: "/approvals/approval%202/decision",
+      path: "/approvals/decision",
       body: {
+        runId: "run-1",
+        toolCallId: "call 2",
         decision: "revise",
         note: "Use the shorter title.",
         decidedByUserId: "user-ada",
@@ -101,7 +113,9 @@ describe("answering a parked card from the app", () => {
       );
     };
 
-    await expect(decideApproval(session, "approval-1", { decision: "approve" })).resolves.toEqual({
+    await expect(
+      decideApproval(session, { runId: "run-1", toolCallId: "call-1" }, { decision: "approve" }),
+    ).resolves.toEqual({
       state: "refused",
       status: 403,
       message: "Only the person this card was shown to can answer it.",
@@ -114,7 +128,11 @@ describe("answering a parked card from the app", () => {
       response.end(JSON.stringify({ status: "already-answered" }));
     };
 
-    const answer = await decideApproval(session, "approval-1", { decision: "approve" });
+    const answer = await decideApproval(
+      session,
+      { runId: "run-1", toolCallId: "call-1" },
+      { decision: "approve" },
+    );
 
     expect(answer).toMatchObject({ state: "refused", status: 409 });
   });
@@ -122,7 +140,11 @@ describe("answering a parked card from the app", () => {
   it("answers 502 when the agent cannot be reached", async () => {
     process.env.AGENT_URL = "http://127.0.0.1:1";
 
-    const answer = await decideApproval(session, "approval-1", { decision: "approve" });
+    const answer = await decideApproval(
+      session,
+      { runId: "run-1", toolCallId: "call-1" },
+      { decision: "approve" },
+    );
 
     expect(answer).toMatchObject({ state: "refused", status: 502 });
     expect(seen).toEqual([]);

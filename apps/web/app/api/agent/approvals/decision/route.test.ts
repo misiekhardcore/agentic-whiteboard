@@ -35,14 +35,15 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
 
 function post(body: unknown): Promise<Response> {
   return answerRoute(
-    new Request("http://app.test/api/agent/approvals/approval-1/decision", {
+    new Request("http://app.test/api/agent/approvals/decision", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }),
-    { params: Promise.resolve({ id: "approval-1" }) },
   );
 }
+
+const answer = { runId: "run-1", toolCallId: "call-1" };
 
 beforeAll(async () => {
   server = createServer((request, response) => {
@@ -75,24 +76,35 @@ describe("the approval decision route", () => {
   it("refuses a signed-out answer before it reaches the agent", async () => {
     state.session = null;
 
-    const response = await post({ decision: "approve" });
+    const response = await post({ ...answer, decision: "approve" });
 
     expect(response.status).toBe(401);
     expect(seen).toEqual([]);
   });
 
-  it("refuses an answer that is not one of the three, and one with no note to revise", async () => {
-    expect((await post({ decision: "maybe" })).status).toBe(400);
-    expect((await post({ decision: "revise" })).status).toBe(400);
+  it("refuses an answer that names no parked call, or no valid decision", async () => {
+    expect((await post({ decision: "approve" })).status).toBe(400);
+    expect((await post({ runId: "run-1", decision: "approve" })).status).toBe(400);
+    expect((await post({ ...answer, decision: "maybe" })).status).toBe(400);
+    expect((await post({ ...answer, decision: "revise" })).status).toBe(400);
     expect(seen).toEqual([]);
   });
 
   it("answers as the signed-in person and returns the run's new status", async () => {
-    const response = await post({ decision: "approve" });
+    const response = await post({ ...answer, decision: "approve" });
 
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ status: "idle" });
-    expect(seen).toEqual([{ body: { decision: "approve", decidedByUserId: "user-ada" } }]);
+    expect(seen).toEqual([
+      {
+        body: {
+          runId: "run-1",
+          toolCallId: "call-1",
+          decision: "approve",
+          decidedByUserId: "user-ada",
+        },
+      },
+    ]);
   });
 
   it("passes a stale answer's 409 through", async () => {
@@ -101,7 +113,7 @@ describe("the approval decision route", () => {
       response.end(JSON.stringify({ status: "already-answered" }));
     };
 
-    const response = await post({ decision: "approve" });
+    const response = await post({ ...answer, decision: "approve" });
 
     expect(response.status).toBe(409);
     await expect(response.json()).resolves.toEqual({
@@ -121,12 +133,21 @@ describe("the approval decision route", () => {
       );
     };
 
-    const response = await post({ decision: "approve" });
+    const response = await post({ ...answer, decision: "approve" });
 
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({
       error: "Only the person this card was shown to can answer it.",
     });
-    expect(seen).toEqual([{ body: { decision: "approve", decidedByUserId: "user-mallory" } }]);
+    expect(seen).toEqual([
+      {
+        body: {
+          runId: "run-1",
+          toolCallId: "call-1",
+          decision: "approve",
+          decidedByUserId: "user-mallory",
+        },
+      },
+    ]);
   });
 });

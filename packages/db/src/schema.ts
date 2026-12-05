@@ -4,7 +4,6 @@ import {
   customType,
   index,
   integer,
-  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -357,39 +356,27 @@ export const agentRun = pgTable(
 export type AgentRunRow = typeof agentRun.$inferSelect;
 
 /**
- * One parked agent call: the durable half of the graph's interrupt. The row
- * holds the capability, the exact input the commit will run with, the card the
- * person answered and who answered it. `(run_id, tool_call_id)` is unique so a
- * node that re-runs after the interrupt does not ask twice.
+ * One answered agent call: who decided it, and how. The parked call itself —
+ * its arguments, its card and the suspended graph step — lives in the
+ * checkpoint, so this table is only the decision the graph cannot hold.
  *
- * Expiry is a column, not a sweep: a card older than `expires_at` is stale when
- * it is read, so a process that was down for a day cannot apply it on restart.
+ * The primary key is the claim: `(run_id, tool_call_id)` inserts once, so two
+ * people answering the same card produce exactly one record.
  */
 export const agentApproval = pgTable(
   "agent_approval",
   {
-    id: text("id").primaryKey(),
     runId: text("run_id")
       .notNull()
       .references(() => agentRun.id, { onDelete: "cascade" }),
-    conversationId: text("conversation_id").notNull(),
     toolCallId: text("tool_call_id").notNull(),
     capability: text("capability").notNull(),
-    approval: text("approval").notNull(),
-    input: jsonb("input").notNull(),
-    card: jsonb("card").notNull(),
-    status: text("status").notNull().default("pending"),
-    requestedByUserId: text("requested_by_user_id").notNull(),
-    decidedByUserId: text("decided_by_user_id"),
+    status: text("status").notNull(),
+    decidedByUserId: text("decided_by_user_id").notNull(),
     note: text("note"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    decidedAt: timestamp("decided_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [
-    uniqueIndex("agent_approval_run_call_idx").on(table.runId, table.toolCallId),
-    index("agent_approval_conversation_status_idx").on(table.conversationId, table.status),
-  ],
+  (table) => [primaryKey({ columns: [table.runId, table.toolCallId] })],
 );
 
 export type AgentApprovalRow = typeof agentApproval.$inferSelect;

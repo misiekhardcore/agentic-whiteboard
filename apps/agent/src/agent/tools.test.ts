@@ -1,4 +1,4 @@
-import type { AgentApproval, ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
+import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
@@ -61,31 +61,6 @@ function catalogFor(options: { archives?: boolean } = {}) {
   return {
     ...workspacePort,
     catalog: createToolCatalog({ workspaces: workspacePort.port, rooms }),
-  };
-}
-
-function approval(overrides: Partial<AgentApproval> = {}): AgentApproval {
-  return {
-    id: "approval-1",
-    runId: run.runId,
-    conversationId: run.conversationId,
-    toolCallId: "call-1",
-    capability: "workspace.archive",
-    approval: "always",
-    input: { workspaceId: "ws-run" },
-    card: {
-      title: "Archive workspace",
-      target: "Demo workspace",
-      consequence: "Everyone editing this workspace will be moved to read-only.",
-    },
-    status: "approved",
-    requestedByUserId: "user-1",
-    decidedByUserId: "user-1",
-    note: null,
-    createdAt: new Date("2026-11-30T12:00:00.000Z"),
-    expiresAt: new Date("2027-12-01T12:00:00.000Z"),
-    decidedAt: new Date("2026-11-30T12:01:00.000Z"),
-    ...overrides,
   };
 }
 
@@ -229,22 +204,13 @@ describe("the agent's tool catalog", () => {
     expect(archived()).toBe(false);
   });
 
-  it("refuses to commit a card that is still pending", async () => {
-    const { catalog, archived } = catalogFor();
-
-    const result = await catalog.commit({
-      approval: approval({ status: "pending", decidedByUserId: null }),
-      run,
-    });
-
-    expect(result).toMatchObject({ ok: false, output: { code: "forbidden" } });
-    expect(archived()).toBe(false);
-  });
-
-  it("commits an approved card as the agent and confirms it by re-reading", async () => {
+  it("commits a prepared call as the person who approved it, and re-reads the change", async () => {
     const { catalog, archived, archivals } = catalogFor();
+    const prepared = preparedOf(
+      await catalog.prepare({ id: "call-1", name: "workspace.archive", args: {} }, run),
+    );
 
-    const result = await catalog.commit({ approval: approval(), run });
+    const result = await catalog.commit({ prepared, approverUserId: "user-1", run });
 
     expect(result).toMatchObject({ ok: true, output: { ok: true, archived: true } });
     expect(archived()).toBe(true);
@@ -253,36 +219,49 @@ describe("the agent's tool catalog", () => {
 
   it("reports a conflict when the re-read does not find the change", async () => {
     const { catalog } = catalogFor({ archives: false });
+    const prepared = preparedOf(
+      await catalog.prepare({ id: "call-1", name: "workspace.archive", args: {} }, run),
+    );
 
-    const result = await catalog.commit({ approval: approval(), run });
+    const result = await catalog.commit({ prepared, approverUserId: "user-1", run });
 
     expect(result).toMatchObject({ ok: false, output: { code: "conflict" } });
     expect(String((result.output as { error: string }).error)).toContain("still listed as active");
   });
 
-  it("refuses an approval for another run or another thread", async () => {
+  it("refuses a commit the approver could not make themselves", async () => {
     const { catalog, archived } = catalogFor();
+    const prepared = preparedOf(
+      await catalog.prepare({ id: "call-1", name: "workspace.archive", args: {} }, run),
+    );
 
-    const elsewhere = await catalog.commit({
-      approval: approval({ runId: "run-2" }),
+    const result = await catalog.commit({
+      prepared: {
+        ...prepared,
+        args: { ...prepared.args, workspaceId: "another-accounts-workspace" },
+      },
+      approverUserId: "user-1",
       run,
     });
-    const otherThread = await catalog.commit({
-      approval: approval({ conversationId: "another-thread" }),
-      run,
-    });
 
-    expect(elsewhere.ok).toBe(false);
-    expect(otherThread.ok).toBe(false);
+    expect(result).toMatchObject({ ok: false, output: { code: "forbidden" } });
+    expect(String((result.output as { error: string }).error)).toContain("yourself");
     expect(archived()).toBe(false);
   });
 
   it("says whether the person the card was shown to could make the change", async () => {
     const { catalog } = catalogFor();
+    const prepared = preparedOf(
+      await catalog.prepare({ id: "call-1", name: "workspace.archive", args: {} }, run),
+    );
 
-    await expect(catalog.canDecide(approval(), run)).resolves.toBe(true);
+    await expect(catalog.canDecide(prepared, "user-1", run)).resolves.toBe(true);
     await expect(
-      catalog.canDecide(approval({ input: { workspaceId: "another-accounts-workspace" } }), run),
+      catalog.canDecide(
+        { ...prepared, args: { ...prepared.args, workspaceId: "another-accounts-workspace" } },
+        "user-1",
+        run,
+      ),
     ).resolves.toBe(false);
   });
 });

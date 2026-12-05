@@ -1,12 +1,10 @@
 import { AIMessage, HumanMessage, isToolMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
-import type { AgentApproval, ApprovalStatus } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 import { describe, expect, it } from "vitest";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
-import type { ApprovalStore } from "./approvals";
 import { readCheckpoint, runAgentTurn } from "./graph";
 import type { AgentGraphDependencies, AuthorityVerdict } from "./graph";
 import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools";
@@ -19,59 +17,6 @@ const run: AgentRunContext = {
   accountId: "account-1",
   requestedByUserId: "user-ada",
 };
-
-function approvalStore() {
-  const rows = new Map<string, AgentApproval>();
-
-  const store: ApprovalStore = {
-    park: (input) => {
-      const id = `approval-${rows.size + 1}`;
-      const row: AgentApproval = {
-        id,
-        runId: input.run.runId,
-        conversationId: input.run.conversationId,
-        toolCallId: input.toolCallId,
-        capability: input.capability,
-        approval: input.approval,
-        input: input.args,
-        card: input.card,
-        status: "pending",
-        requestedByUserId: input.run.requestedByUserId,
-        decidedByUserId: null,
-        note: null,
-        createdAt: new Date("2026-11-30T12:00:00.000Z"),
-        expiresAt: new Date("2027-12-01T12:00:00.000Z"),
-        decidedAt: null,
-      };
-      rows.set(id, row);
-      return Promise.resolve(row);
-    },
-    get: (id) => Promise.resolve(rows.get(id) ?? null),
-    forCall: (runId, toolCallId) =>
-      Promise.resolve(
-        [...rows.values()].find((row) => row.runId === runId && row.toolCallId === toolCallId) ??
-          null,
-      ),
-    revisions: (conversationId) =>
-      Promise.resolve(
-        [...rows.values()].filter(
-          (row) =>
-            row.conversationId === conversationId && row.status === "rejected" && row.note !== null,
-        ).length,
-      ),
-  };
-
-  return {
-    store,
-    rows,
-    decide(status: ApprovalStatus, decidedByUserId = "user-ada") {
-      const row = [...rows.values()].at(-1);
-      if (row === undefined) throw new Error("no approval was parked");
-      rows.set(row.id, { ...row, status, decidedByUserId, decidedAt: new Date() });
-      return row.id;
-    },
-  };
-}
 
 function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", blocks: [] } }) {
   const executed: { call: ToolCall; run: AgentRunContext }[] = [];
@@ -140,7 +85,6 @@ function dependencies(
     catalog: catalog().port,
     authority: scriptedAuthority().authority,
     checkpointer: new MemorySaver(),
-    approvals: approvalStore().store,
     run,
     emit: (chunk) => emitted.push(chunk),
     newId: (() => {

@@ -1,6 +1,6 @@
 import type { UIMessage } from "ai";
 
-import type { ApprovalCard, ApprovalKind } from "./capability";
+import type { ApprovalCard } from "./capability";
 
 /**
  * A run's terminal state lives on its row: `running` while a process holds the
@@ -38,39 +38,41 @@ export type AgentThread = {
 };
 
 /**
- * One parked agent call. The row is the durable half of the interrupt: the
- * checkpoint holds the suspended graph step, this row holds what the person is
- * being asked and what they answered.
+ * The decision record. The checkpoint already holds the parked call, its
+ * arguments and its card; the one fact it cannot hold is the person's answer,
+ * so `agent_approval` stores exactly that: who answered which call, and how.
+ * A parked call has no row; it gets one when it is answered.
  */
-export const APPROVAL_STATUSES = ["pending", "approved", "rejected", "expired"] as const;
+export const APPROVAL_STATUSES = ["approved", "rejected"] as const;
 
 export type ApprovalStatus = (typeof APPROVAL_STATUSES)[number];
 
 export type AgentApproval = {
-  id: string;
   runId: string;
-  conversationId: string;
   toolCallId: string;
-  /** The capability's name, so the commit step cannot swap the operation. */
+  /** The capability's name, so the record reads without the checkpoint. */
   capability: string;
-  approval: ApprovalKind;
-  /** The full input the commit will run with, run-supplied fields included. */
-  input: unknown;
-  card: ApprovalCard;
   status: ApprovalStatus;
-  requestedByUserId: string;
-  decidedByUserId: string | null;
+  decidedByUserId: string;
+  /** A reject's note asks the agent to revise; an approval carries none. */
   note: string | null;
-  createdAt: Date;
-  expiresAt: Date;
-  decidedAt: Date | null;
+  decidedAt: Date;
 };
 
 /**
- * The card as the person looking at it reads it. `canDecide` is re-derived for
- * the viewer: an approval is not an authority the approver did not already hold.
+ * A parked call as the person looking at it reads it, rebuilt from the
+ * checkpoint's interrupt. `canDecide` is re-derived for the viewer: an approval
+ * is not an authority the approver did not already hold.
  */
-export type AgentApprovalView = AgentApproval & { canDecide: boolean };
+export type AgentApprovalView = {
+  runId: string;
+  toolCallId: string;
+  capability: string;
+  /** The full input the commit will run with, run-supplied fields included. */
+  input: unknown;
+  card: ApprovalCard;
+  canDecide: boolean;
+};
 
 /** What the person answered on the card. */
 export type ApprovalDecision = {

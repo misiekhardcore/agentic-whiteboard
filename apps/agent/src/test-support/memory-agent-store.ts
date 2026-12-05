@@ -1,6 +1,8 @@
 import type { AgentApproval } from "@v2/contracts";
 import type { AgentRun, AgentStores, OpenRunResult, Usage } from "@v2/db";
 
+const approvalKey = (runId: string, toolCallId: string) => `${runId}/${toolCallId}`;
+
 /**
  * The service's view of its rows, in memory. The HTTP tests exercise the
  * surface and the graph's composition; the SQL store is tested against PGlite
@@ -95,70 +97,23 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
       return Promise.resolve(reopened);
     },
     isRunning: (runId) => Promise.resolve(runs.get(runId)?.status === "running"),
-    createApproval: (input, now) => {
-      const existing = [...approvals.values()].find(
-        (approval) => approval.runId === input.runId && approval.toolCallId === input.toolCallId,
-      );
-      if (existing !== undefined) return Promise.resolve(existing);
-
-      const approval: AgentApproval = {
-        ...input,
-        approval: input.approval,
-        card: input.card,
-        status: "pending",
-        decidedByUserId: null,
-        note: null,
-        createdAt: now,
-        decidedAt: null,
-      };
-      approvals.set(approval.id, approval);
-      return Promise.resolve(approval);
-    },
-    getApproval: (id) => Promise.resolve(approvals.get(id) ?? null),
-    approvalForCall: (runId, toolCallId) =>
-      Promise.resolve(
-        [...approvals.values()].find(
-          (approval) => approval.runId === runId && approval.toolCallId === toolCallId,
-        ) ?? null,
-      ),
-    revisionsIn: (conversationId) =>
-      Promise.resolve(
-        [...approvals.values()].filter(
-          (approval) =>
-            approval.conversationId === conversationId &&
-            approval.status === "rejected" &&
-            approval.note !== null,
-        ).length,
-      ),
-    pendingApprovals: (conversationId, now) =>
-      Promise.resolve(
-        [...approvals.values()].filter(
-          (approval) =>
-            approval.conversationId === conversationId &&
-            approval.status === "pending" &&
-            approval.expiresAt.getTime() > now.getTime(),
-        ),
-      ),
-    decideApproval: ({ id, runId, conversationId, status, decidedByUserId, note = null, now }) => {
-      const approval = approvals.get(id);
-      if (approval === undefined) return Promise.resolve({ state: "missing" as const });
-      if (approval.runId !== runId || approval.conversationId !== conversationId) {
-        return Promise.resolve({ state: "missing" as const });
-      }
-      if (approval.status !== "pending" || approval.expiresAt.getTime() <= now.getTime()) {
-        return Promise.resolve({ state: "stale" as const, approval });
+    recordApproval: (input, now) => {
+      const key = approvalKey(input.runId, input.toolCallId);
+      const existing = approvals.get(key);
+      if (existing !== undefined) {
+        return Promise.resolve({ state: "already-recorded" as const, approval: existing });
       }
 
-      const decided: AgentApproval = {
-        ...approval,
-        status: status,
-        decidedByUserId,
-        note,
-        decidedAt: now,
-      };
-      approvals.set(id, decided);
-      return Promise.resolve({ state: "decided" as const, approval: decided });
+      const approval: AgentApproval = { ...input, decidedAt: now };
+      approvals.set(key, approval);
+      return Promise.resolve({ state: "recorded" as const, approval });
     },
+    decidedCalls: (runId) =>
+      Promise.resolve(
+        [...approvals.values()]
+          .filter((approval) => approval.runId === runId)
+          .map((approval) => approval.toolCallId),
+      ),
     findWorkspace: (id) =>
       Promise.resolve(
         id === "ws-1"
