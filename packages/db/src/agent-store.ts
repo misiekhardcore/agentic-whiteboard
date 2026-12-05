@@ -5,7 +5,7 @@ import type {
   ApprovalKind,
   ApprovalStatus,
 } from "@v2/contracts";
-import { and, asc, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { DatabaseSource } from "./database";
@@ -126,6 +126,14 @@ export type AgentStore = {
    */
   createApproval(input: NewApproval, now: Date): Promise<AgentApproval>;
   getApproval(id: string): Promise<AgentApproval | null>;
+  /**
+   * The row a parked call was written for, whatever its status. The resume
+   * holds the tool call id and the row id is the projection's, so the commit
+   * finds its door from the call alone.
+   */
+  approvalForCall(runId: string, toolCallId: string): Promise<AgentApproval | null>;
+  /** Declines with a note this conversation has already been asked to revise. */
+  revisionsIn(conversationId: string): Promise<number>;
   pendingApprovals(conversationId: string, now: Date): Promise<AgentApproval[]>;
   decideApproval(input: {
     id: string;
@@ -413,6 +421,34 @@ export function agentStores(database: AgentDatabase): AgentStores {
         .limit(1);
       const row = rows.at(0);
       return row === undefined ? null : asApproval(row);
+    },
+
+    async approvalForCall(runId, toolCallId) {
+      const rows = await database
+        .select()
+        .from(agentApproval)
+        .where(and(eq(agentApproval.runId, runId), eq(agentApproval.toolCallId, toolCallId)))
+        .limit(1);
+
+      const row = rows.at(0);
+      return row === undefined ? null : asApproval(row);
+    },
+
+    async revisionsIn(conversationId) {
+      // A revise is a decline that carried a note; each one parked its own call,
+      // so the rows are the budget the graph used to hold.
+      const rows = await database
+        .select({ total: sql<number>`count(*)::int` })
+        .from(agentApproval)
+        .where(
+          and(
+            eq(agentApproval.conversationId, conversationId),
+            eq(agentApproval.status, "rejected"),
+            isNotNull(agentApproval.note),
+          ),
+        );
+
+      return rows.at(0)?.total ?? 0;
     },
 
     async pendingApprovals(conversationId, now) {

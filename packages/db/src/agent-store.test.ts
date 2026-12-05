@@ -364,6 +364,58 @@ describe("the agent approval store", () => {
     await expect(store.getApproval("approval-1")).resolves.toMatchObject({ status: "pending" });
   });
 
+  it("finds the row a resumed call was parked for, whatever its status", async () => {
+    await opened();
+    await store.createApproval(approval, NOW);
+    await store.decideApproval({
+      id: "approval-1",
+      runId: "run-1",
+      conversationId: run.conversationId,
+      status: "approved",
+      decidedByUserId: "user-grace",
+      now: NOW,
+    });
+
+    await expect(store.approvalForCall("run-1", "call-1")).resolves.toMatchObject({
+      id: "approval-1",
+      status: "approved",
+      decidedByUserId: "user-grace",
+    });
+    await expect(store.approvalForCall("run-1", "call-other")).resolves.toBeNull();
+    await expect(store.approvalForCall("run-2", "call-1")).resolves.toBeNull();
+  });
+
+  it("counts the declines that carried a note, which is the revise budget", async () => {
+    await opened();
+    for (const [id, toolCallId] of [
+      ["approval-1", "call-1"],
+      ["approval-2", "call-2"],
+      ["approval-3", "call-3"],
+    ] as const) {
+      await store.createApproval({ ...approval, id, toolCallId }, NOW);
+    }
+
+    await expect(store.revisionsIn(run.conversationId)).resolves.toBe(0);
+
+    const decide = (id: string, status: "approved" | "rejected", note: string | null) =>
+      store.decideApproval({
+        id,
+        runId: "run-1",
+        conversationId: run.conversationId,
+        status,
+        decidedByUserId: "user-ada",
+        note,
+        now: NOW,
+      });
+
+    await decide("approval-1", "rejected", "A different change, please.");
+    // A plain rejection is not a revise, and an approval is not either.
+    await decide("approval-2", "rejected", null);
+    await decide("approval-3", "approved", null);
+
+    await expect(store.revisionsIn(run.conversationId)).resolves.toBe(1);
+  });
+
   it("cascades its approvals with the run they belong to", async () => {
     await opened();
     await store.createApproval(approval, NOW);

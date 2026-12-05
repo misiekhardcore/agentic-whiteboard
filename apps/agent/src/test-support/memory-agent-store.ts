@@ -115,6 +115,21 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
       return Promise.resolve(approval);
     },
     getApproval: (id) => Promise.resolve(approvals.get(id) ?? null),
+    approvalForCall: (runId, toolCallId) =>
+      Promise.resolve(
+        [...approvals.values()].find(
+          (approval) => approval.runId === runId && approval.toolCallId === toolCallId,
+        ) ?? null,
+      ),
+    revisionsIn: (conversationId) =>
+      Promise.resolve(
+        [...approvals.values()].filter(
+          (approval) =>
+            approval.conversationId === conversationId &&
+            approval.status === "rejected" &&
+            approval.note !== null,
+        ).length,
+      ),
     pendingApprovals: (conversationId, now) =>
       Promise.resolve(
         [...approvals.values()].filter(

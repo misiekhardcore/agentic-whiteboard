@@ -12,7 +12,7 @@ import { createRoomClient, serviceFromEnvironment } from "@v2/room-client";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
 
-import { createApprovalStore } from "./agent/approvals";
+import { createApprovalStore, declineMessage } from "./agent/approvals";
 import type { ApprovalStore } from "./agent/approvals";
 import { createPostgresCheckpointer, databaseUrlFromEnvironment } from "./agent/checkpoint";
 import { readCheckpoint, resumeAgentTurn, runAgentTurn } from "./agent/graph";
@@ -428,6 +428,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
+    // The graph's two-replan budget, read before this answer is recorded: a
+    // decline that carries a note is a revise, and twice is the disagreement.
+    const priorRevisions =
+      body.decision === "revise" ? await deps.approvals.revisions(run.conversationId) : 0;
+
     const decided = await deps.store.decideApproval({
       id: approval.id,
       runId: run.id,
@@ -458,7 +463,25 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
-    const answer = { decision: body.decision, note: body.note, decidedByUserId };
+    // What the model reads on a decline. The middleware answers the call with
+    // this message, so the product's wording and the two-replan budget live here
+    // rather than in a graph node that no longer exists.
+    const message =
+      body.decision === "approve"
+        ? undefined
+        : declineMessage({
+            card: approval.card,
+            decision: body.decision,
+            note: body.note ?? null,
+            priorRevisions,
+          });
+
+    const answer = {
+      toolCallId: approval.toolCallId,
+      decision: body.decision,
+      message,
+      decidedByUserId,
+    };
 
     let outcome: AgentOutcome;
     try {
