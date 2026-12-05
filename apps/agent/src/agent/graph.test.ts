@@ -1,12 +1,16 @@
 import { AIMessage, HumanMessage, isToolMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
+import type { AgentApproval, ApprovalStatus, DocProjection, RoomOwnerPort } from "@v2/contracts";
+import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import type { UIMessageChunk } from "ai";
 import { describe, expect, it } from "vitest";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
-import { readCheckpoint, runAgentTurn } from "./graph";
+import type { ApprovalStore } from "./approvals";
+import { readCheckpoint, resumeAgentTurn, runAgentTurn } from "./graph";
 import type { AgentGraphDependencies, AuthorityVerdict } from "./graph";
+import { createToolCatalog } from "./tools";
 import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools";
 
 const run: AgentRunContext = {
@@ -17,6 +21,89 @@ const run: AgentRunContext = {
   accountId: "account-1",
   requestedByUserId: "user-ada",
 };
+
+const brief: DocProjection = {
+  blocks: [{ id: "block-1", kind: "paragraph", level: null, text: "Hello", updatedBy: null }],
+};
+
+/** A tool result's content as the text the model reads. */
+function textOf(content: unknown): string {
+  return typeof content === "string" ? content : JSON.stringify(content);
+}
+
+function workspaces() {
+  let record = {
+    id: "ws-1",
+    name: "Product brief",
+    accountId: "account-1",
+    docRoomId: "doc-1",
+    archived: false,
+  };
+  const archivals: { id: string; archived: boolean; actorUserId: string | null }[] = [];
+
+  return {
+    archivals,
+    archived: () => record.archived,
+    port: {
+      findById: (id: string) => Promise.resolve(id === record.id ? record : null),
+      listForAccount: () => Promise.resolve([]),
+      create: () => Promise.reject(new Error("not expected")),
+      setArchived: (input: { id: string; archived: boolean; actorUserId: string | null }) => {
+        archivals.push(input);
+        record = { ...record, archived: input.archived };
+        return Promise.resolve();
+      },
+    },
+  };
+}
+
+function approvalStore() {
+  const rows = new Map<string, AgentApproval>();
+
+  const store: ApprovalStore = {
+    park: (input) => {
+      const id = `approval-${rows.size + 1}`;
+      const row: AgentApproval = {
+        id,
+        runId: input.run.runId,
+        conversationId: input.run.conversationId,
+        toolCallId: input.toolCallId,
+        capability: input.capability,
+        approval: input.approval,
+        input: input.args,
+        card: input.card,
+        status: "pending",
+        requestedByUserId: input.run.requestedByUserId,
+        decidedByUserId: null,
+        note: null,
+        createdAt: new Date("2026-11-30T12:00:00.000Z"),
+        expiresAt: new Date("2027-12-01T12:00:00.000Z"),
+        decidedAt: null,
+      };
+      rows.set(id, row);
+      return Promise.resolve(row);
+    },
+    get: (id) => Promise.resolve(rows.get(id) ?? null),
+  };
+
+  return {
+    store,
+    rows,
+    decide(status: ApprovalStatus, decidedByUserId = "user-ada") {
+      const row = [...rows.values()].at(-1);
+      if (row === undefined) throw new Error("no approval was parked");
+      rows.set(row.id, { ...row, status, decidedByUserId, decidedAt: new Date() });
+      return row.id;
+    },
+  };
+}
+
+function archiveCall(id = "call-1") {
+  return new AIMessage({
+    content: "",
+    tool_calls: [{ id, name: "workspace.archive", args: {} }],
+  });
+}
 
 function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", blocks: [] } }) {
   const executed: { call: ToolCall; run: AgentRunContext }[] = [];
@@ -29,10 +116,28 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
         parameters: { type: "object", properties: {} },
       },
     ],
-    execute: (call, context) => {
-      executed.push({ call, run: context });
+    prepare: (call) =>
+      Promise.resolve({
+        kind: "ready" as const,
+        prepared: {
+          toolCallId: call.id,
+          name: call.name,
+          args: call.args as Record<string, unknown>,
+          capability: {} as never,
+          resource: undefined,
+          approval: null,
+          card: null,
+        },
+      }),
+    execute: (prepared, context) => {
+      executed.push({
+        call: { id: prepared.toolCallId, name: prepared.name, args: prepared.args },
+        run: context,
+      });
       return Promise.resolve(result);
     },
+    commit: () => Promise.reject(new Error("commit was not expected")),
+    canDecide: () => Promise.resolve(true),
   };
 
   return { port, executed };
@@ -67,6 +172,7 @@ function dependencies(
     catalog: catalog().port,
     authority: scriptedAuthority().authority,
     checkpointer: new MemorySaver(),
+    approvals: approvalStore().store,
     run,
     emit: (chunk) => emitted.push(chunk),
     newId: (() => {
@@ -415,5 +521,183 @@ describe("the agent graph", () => {
       0,
     );
     expect(length).toBeLessThan(30_000);
+  });
+});
+
+describe("the approval gate", () => {
+  function gate(checkpointer = new MemorySaver()) {
+    const workspacesPort = workspaces();
+    const rooms: RoomOwnerPort = createInMemoryRoomOwner({
+      rooms: [{ room: { kind: "doc", id: "doc-1", accountId: "account-1" }, content: brief }],
+    });
+    const approvals = approvalStore();
+    const catalog = createToolCatalog({ workspaces: workspacesPort.port, rooms });
+
+    return {
+      checkpointer,
+      catalog,
+      approvals,
+      workspacesPort,
+      dependencies(model: ScriptedChatModel) {
+        return dependencies(model, { checkpointer, catalog, approvals: approvals.store });
+      },
+    };
+  }
+
+  it("applies an ordinary agent write without an approval card", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          {
+            id: "call-append",
+            name: "doc.append",
+            args: { block: { kind: "paragraph", level: null, text: "Risks" } },
+          },
+        ],
+      }),
+      new AIMessage("Added a risks section."),
+    ]);
+    const deps = dependencies(model);
+
+    const outcome = await runAgentTurn(deps, "Add a risks section");
+
+    expect(outcome).toEqual({ status: "idle" });
+    await expect(deps.approvals.get("approval-1")).resolves.toBeNull();
+    expect(deps.emitted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "tool-output-available", toolCallId: "call-append" }),
+      ]),
+    );
+  });
+
+  it("parks an archive before anything changes, then commits it once approved", async () => {
+    const scrub = gate();
+    const first = new ScriptedChatModel([archiveCall()]);
+    const parkedOutcome = await runAgentTurn(scrub.dependencies(first), "Archive this workspace");
+
+    expect(parkedOutcome).toEqual({ status: "awaiting_approval" });
+    expect(scrub.workspacesPort.archived()).toBe(false);
+    expect(scrub.workspacesPort.archivals).toEqual([]);
+
+    const parked = [...scrub.approvals.rows.values()][0];
+    expect(parked).toMatchObject({
+      status: "pending",
+      capability: "workspace.archive",
+      input: { workspaceId: "ws-1" },
+      card: { title: "Archive workspace", target: "Product brief" },
+    });
+
+    scrub.approvals.decide("approved");
+
+    const second = new ScriptedChatModel([new AIMessage("Archived.")]);
+    const resumed = await resumeAgentTurn(scrub.dependencies(second), {
+      decision: "approve",
+      decidedByUserId: "user-ada",
+    });
+
+    expect(resumed).toEqual({ status: "idle" });
+    expect(scrub.workspacesPort.archived()).toBe(true);
+
+    const transcript = await readCheckpoint(scrub.dependencies(second));
+    const result = transcript.find(isToolMessage);
+
+    expect(JSON.parse(textOf(result?.content))).toMatchObject({ ok: true, archived: true });
+  });
+
+  it("applies nothing when the person rejects the card", async () => {
+    const scrub = gate();
+
+    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    scrub.approvals.decide("rejected");
+
+    const resumed = await resumeAgentTurn(
+      scrub.dependencies(new ScriptedChatModel([new AIMessage("I did not archive it.")])),
+      { decision: "reject", decidedByUserId: "user-ada" },
+    );
+
+    expect(resumed).toEqual({ status: "idle" });
+    expect(scrub.workspacesPort.archived()).toBe(false);
+
+    const transcript = await readCheckpoint(scrub.dependencies(new ScriptedChatModel([])));
+    const result = transcript.find(isToolMessage);
+
+    expect(textOf(result?.content)).toContain("did not approve");
+  });
+
+  it("refuses to commit a card the person never approved", async () => {
+    const scrub = gate();
+
+    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+
+    // A resume that claims approval without a decided row: the commit reads the
+    // row, not the message, and refuses.
+    const resumed = await resumeAgentTurn(
+      scrub.dependencies(new ScriptedChatModel([new AIMessage("Nothing changed.")])),
+      { decision: "approve", decidedByUserId: "user-ada" },
+    );
+
+    expect(resumed).toEqual({ status: "idle" });
+    expect(scrub.workspacesPort.archived()).toBe(false);
+
+    const transcript = await readCheckpoint(scrub.dependencies(new ScriptedChatModel([])));
+    const result = transcript.find(isToolMessage);
+
+    expect(textOf(result?.content)).toContain("did not approve this change");
+  });
+
+  it("answers a parked call whose row is gone instead of asking again", async () => {
+    const scrub = gate();
+
+    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    const parked = [...scrub.approvals.rows.values()][0];
+    if (parked === undefined) throw new Error("no approval was parked");
+    scrub.approvals.rows.delete(parked.id);
+
+    // The question lives in the row, so a resume with no row has nothing to
+    // show and nothing to apply: it answers the call and ends the run.
+    const resumed = await resumeAgentTurn(scrub.dependencies(new ScriptedChatModel([])), {
+      decision: "approve",
+      decidedByUserId: "user-ada",
+    });
+
+    expect(resumed).toEqual({ status: "idle" });
+    expect(scrub.workspacesPort.archived()).toBe(false);
+
+    const transcript = await readCheckpoint(scrub.dependencies(new ScriptedChatModel([])));
+    const result = transcript.find(isToolMessage);
+
+    expect(textOf(result?.content)).toContain("no longer on record");
+  });
+
+  it("asks the model to revise, and after two replans reports the disagreement", async () => {
+    const scrub = gate();
+    const model = new ScriptedChatModel([
+      archiveCall("call-1"),
+      archiveCall("call-2"),
+      archiveCall("call-3"),
+      new AIMessage("Understood — I will not archive it."),
+    ]);
+    const composed = scrub.dependencies(model);
+
+    await runAgentTurn(composed, "Archive this workspace");
+
+    for (const note of ["Not this one", "Still not this one", "No means no"]) {
+      scrub.approvals.decide("rejected");
+      const resumed = await resumeAgentTurn(composed, {
+        decision: "revise",
+        note,
+        decidedByUserId: "user-ada",
+      });
+      if (note !== "No means no") expect(resumed).toEqual({ status: "awaiting_approval" });
+    }
+
+    const transcript = await readCheckpoint(composed);
+    const results = transcript.filter(isToolMessage).map((message) => textOf(message.content));
+
+    expect(results[0]).toContain("asked you to revise");
+    expect(results[1]).toContain("asked you to revise");
+    expect(results[2]).toContain("final answer");
+    expect(scrub.workspacesPort.archived()).toBe(false);
   });
 });

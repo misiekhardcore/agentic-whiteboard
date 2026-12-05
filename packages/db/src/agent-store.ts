@@ -1,11 +1,17 @@
-import type { AgentRunStatus } from "@v2/contracts";
-import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
+import type {
+  AgentApproval,
+  AgentRunStatus,
+  ApprovalCard,
+  ApprovalKind,
+  ApprovalStatus,
+} from "@v2/contracts";
+import { and, asc, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { DatabaseSource } from "./database";
 import { resolveDatabase } from "./database";
-import { agentRun, member, user, workspace } from "./schema";
-import type { AgentRunRow } from "./schema";
+import { agentApproval, agentRun, member, user, workspace } from "./schema";
+import type { AgentApprovalRow, AgentRunRow } from "./schema";
 
 export type AgentDatabase = NodePgDatabase<Record<string, never>>;
 
@@ -36,6 +42,30 @@ export type NewRun = {
 };
 
 export type Usage = { inputTokens: number; outputTokens: number };
+
+export type NewApproval = {
+  id: string;
+  runId: string;
+  conversationId: string;
+  toolCallId: string;
+  capability: string;
+  approval: ApprovalKind;
+  /** The full input the commit runs with, run-supplied fields included. */
+  input: unknown;
+  card: ApprovalCard;
+  requestedByUserId: string;
+  expiresAt: Date;
+};
+
+/**
+ * The one conditional update that decides an approval. `decided` is the winner;
+ * `stale` is a row that already has an answer or expired; `missing` is an id
+ * that is not this run's approval at all.
+ */
+export type ApprovalDecisionResult =
+  | { state: "decided"; approval: AgentApproval }
+  | { state: "stale"; approval: AgentApproval }
+  | { state: "missing" };
 
 /**
  * Opening a turn answers one of three things: this message opened the run, the
@@ -72,6 +102,11 @@ export type AgentStore = {
     reason?: string | null;
     now: Date;
   }): Promise<boolean>;
+  /**
+   * Puts a parked run back in flight so an approval can resume it. It only
+   * matches `awaiting_approval`, so a run that was stopped meanwhile stays stopped.
+   */
+  reopenRun(runId: string, now: Date): Promise<AgentRun | null>;
   addUsage(runId: string, usage: Usage, now: Date): Promise<void>;
   reapExpired(now: Date, graceSeconds?: number): Promise<AgentRun[]>;
   isRunning(runId: string): Promise<boolean>;
@@ -84,6 +119,23 @@ export type AgentStore = {
   } | null>;
   /** The person's row still exists and they still belong to the account. */
   actorStillValid(input: { userId: string; accountId: string }): Promise<boolean>;
+  /**
+   * Parks one call. Re-running the node after an interrupt asks for the same
+   * `(run, tool call)` again, so the write is idempotent and the original card
+   * survives the resume.
+   */
+  createApproval(input: NewApproval, now: Date): Promise<AgentApproval>;
+  getApproval(id: string): Promise<AgentApproval | null>;
+  pendingApprovals(conversationId: string, now: Date): Promise<AgentApproval[]>;
+  decideApproval(input: {
+    id: string;
+    runId: string;
+    conversationId: string;
+    status: Exclude<ApprovalStatus, "pending">;
+    decidedByUserId: string | null;
+    note?: string | null;
+    now: Date;
+  }): Promise<ApprovalDecisionResult>;
 };
 
 export type AgentStores = AgentStore & {
@@ -92,6 +144,16 @@ export type AgentStores = AgentStore & {
 
 function asRun(row: AgentRunRow): AgentRun {
   return { ...row, status: row.status as AgentRunStatus };
+}
+
+function asApproval(row: AgentApprovalRow): AgentApproval {
+  return {
+    ...row,
+    approval: row.approval as ApprovalKind,
+    status: row.status as ApprovalStatus,
+    input: row.input,
+    card: row.card as ApprovalCard,
+  };
 }
 
 /**
@@ -238,6 +300,17 @@ export function agentStores(database: AgentDatabase): AgentStores {
       return updated.length > 0;
     },
 
+    async reopenRun(runId, now) {
+      const updated = await database
+        .update(agentRun)
+        .set({ status: "running", abortReason: null, updatedAt: now })
+        .where(and(eq(agentRun.id, runId), eq(agentRun.status, "awaiting_approval")))
+        .returning();
+
+      const row = updated.at(0);
+      return row === undefined ? null : asRun(row);
+    },
+
     async addUsage(runId, usage, now) {
       await database
         .update(agentRun)
@@ -313,7 +386,104 @@ export function agentStores(database: AgentDatabase): AgentStores {
           };
     },
 
+    async createApproval(input, now) {
+      await database
+        .insert(agentApproval)
+        .values({ ...input, status: "pending", createdAt: now })
+        .onConflictDoNothing();
+
+      const rows = await database
+        .select()
+        .from(agentApproval)
+        .where(
+          and(eq(agentApproval.runId, input.runId), eq(agentApproval.toolCallId, input.toolCallId)),
+        )
+        .limit(1);
+
+      const row = rows.at(0);
+      if (row === undefined) throw new Error("the approval row could not be written");
+      return asApproval(row);
+    },
+
+    async getApproval(id) {
+      const rows = await database
+        .select()
+        .from(agentApproval)
+        .where(eq(agentApproval.id, id))
+        .limit(1);
+      const row = rows.at(0);
+      return row === undefined ? null : asApproval(row);
+    },
+
+    async pendingApprovals(conversationId, now) {
+      const rows = await database
+        .select()
+        .from(agentApproval)
+        .where(
+          and(
+            eq(agentApproval.conversationId, conversationId),
+            eq(agentApproval.status, "pending"),
+            gt(agentApproval.expiresAt, now),
+          ),
+        )
+        .orderBy(asc(agentApproval.createdAt));
+
+      return rows.map(asApproval);
+    },
+
+    async decideApproval({ id, runId, conversationId, status, decidedByUserId, note = null, now }) {
+      // One statement decides: the row must still be pending, belong to this run
+      // and conversation, and not have expired. Two concurrent answers therefore
+      // produce exactly one winner.
+      const updated = await database
+        .update(agentApproval)
+        .set({ status, decidedByUserId, note, decidedAt: now })
+        .where(
+          and(
+            eq(agentApproval.id, id),
+            eq(agentApproval.runId, runId),
+            eq(agentApproval.conversationId, conversationId),
+            eq(agentApproval.status, "pending"),
+            gt(agentApproval.expiresAt, now),
+          ),
+        )
+        .returning();
+
+      const decidedRow = updated.at(0);
+      if (decidedRow !== undefined) return { state: "decided", approval: asApproval(decidedRow) };
+
+      const existing = await database
+        .select()
+        .from(agentApproval)
+        .where(eq(agentApproval.id, id))
+        .limit(1);
+
+      const row = existing.at(0);
+      if (row === undefined) return { state: "missing" };
+      // Another run's or another thread's approval is not this caller's to
+      // answer, so it reads as missing rather than confirming the id exists.
+      if (row.runId !== runId || row.conversationId !== conversationId) {
+        return { state: "missing" };
+      }
+
+      return { state: "stale", approval: asApproval(row) };
+    },
+
     async actorStillValid({ userId, accountId }) {
+      // A personal account's id is the person's own, so it has no membership
+      // row to read: the person row is the whole answer. An organization
+      // account is the membership, read fresh, because a role can be removed
+      // while a run waits.
+      if (accountId === userId) {
+        const people = await database
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.id, userId))
+          .limit(1);
+
+        return people.length > 0;
+      }
+
       const rows = await database
         .select({ id: member.id })
         .from(member)

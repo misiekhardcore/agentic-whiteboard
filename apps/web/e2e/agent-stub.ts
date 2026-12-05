@@ -2,6 +2,7 @@ import { appendFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import type { AgentThread } from "@v2/contracts";
 import { createDatabase } from "@v2/db";
 
 /**
@@ -200,7 +201,16 @@ const server = createServer((request, response) => {
   }
 
   if (request.method === "GET" && url.pathname.startsWith("/threads/")) {
-    sendJson(response, 200, { runId: null, messages: [], status: "idle", abortReason: null });
+    // Typed against the real contract: the panel reads this body, so a field
+    // added there must be added here too.
+    const thread: AgentThread = {
+      runId: null,
+      messages: [],
+      status: "idle",
+      abortReason: null,
+      approvals: [],
+    };
+    sendJson(response, 200, thread);
     return;
   }
 

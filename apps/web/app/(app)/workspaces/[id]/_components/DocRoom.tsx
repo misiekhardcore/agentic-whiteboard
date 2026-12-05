@@ -11,7 +11,6 @@ import { DocConnectionLine } from "./DocConnectionLine";
 import type { DocConnectionStatus } from "./DocConnectionLine";
 import { DocSurface } from "./DocSurface";
 import { DocToolbar } from "./DocToolbar";
-import { InsertFromTemplate } from "./InsertFromTemplate";
 
 /**
  * The editor itself, mounted only in the browser. The room decides read-only
@@ -141,10 +140,6 @@ export function DocRoom({
           The save was refused.
         </p>
       ) : null}
-      <InsertFromTemplate
-        workspaceId={workspaceId}
-        disabled={connectionReadOnly || status !== "connected"}
-      />
       <DocConnectionLine status={status} readOnly={connectionReadOnly} />
     </>
   );

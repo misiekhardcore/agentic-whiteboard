@@ -54,6 +54,12 @@ export type WorkspaceReader = {
     name: string;
     createdBy: string | null;
   }): Promise<NewWorkspaceRecord>;
+  /**
+   * Sets or clears the row's archive stamp and records the lifecycle change as
+   * activity, so the index shows who archived or restored it. The row is the
+   * only copy of the fact; the room owner enforces read-only from it.
+   */
+  setArchived(input: { id: string; archived: boolean; actorUserId: string | null }): Promise<void>;
 };
 
 /** A person's membership row, as the account actions authorize against it. */

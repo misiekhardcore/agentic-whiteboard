@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { invoke, readWorkspace } from "@v2/capabilities";
-import type { AgentRunStatus, AgentThread, RefusalCode } from "@v2/contracts";
+import type { AgentRunStatus, AgentThread, ApprovalDecision, RefusalCode } from "@v2/contracts";
 import { createAgentStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
 
@@ -136,6 +136,56 @@ function ownedBy(run: AgentRun, session: SessionActor): boolean {
   return (
     run.accountId === session.actor.accountId && run.requestedByUserId === session.actor.userId
   );
+}
+
+export type ApprovalAnswer =
+  | { state: "answered"; status: AgentRunStatus }
+  | { state: "refused"; status: number; message: string };
+
+/**
+ * Answers a parked card as the signed-in person. The agent decides whether the
+ * answer is allowed and commits with that person's authority; this proxy only
+ * says who is answering.
+ */
+export async function decideApproval(
+  session: SessionActor,
+  approvalId: string,
+  decision: ApprovalDecision,
+): Promise<ApprovalAnswer> {
+  let response: Response;
+  try {
+    response = await fetch(
+      `${agentBaseUrl()}/approvals/${encodeURIComponent(approvalId)}/decision`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...decision, decidedByUserId: session.actor.userId }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(60_000),
+      },
+    );
+  } catch {
+    return {
+      state: "refused",
+      status: 502,
+      message: "The agent service is not answering. Try again in a moment.",
+    };
+  }
+
+  const body = (await response.json().catch(() => ({}))) as { status?: unknown; error?: unknown };
+
+  if (!response.ok) {
+    return {
+      state: "refused",
+      status: response.status,
+      message: typeof body.error === "string" ? body.error : "This approval could not be answered.",
+    };
+  }
+
+  return {
+    state: "answered",
+    status: typeof body.status === "string" ? (body.status as AgentRunStatus) : "idle",
+  };
 }
 
 /** Stops a run the person owns. The run row is the only source of ownership. */

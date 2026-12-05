@@ -1,5 +1,5 @@
-import { BLOCK_ID_PATTERN, IDEMPOTENCY_KEY_PATTERN } from "@v2/contracts";
-import type { ContentOp, DocBlockWrite, Result } from "@v2/contracts";
+import { BLOCK_ID_PATTERN, IDEMPOTENCY_KEY_PATTERN, isDocProjection } from "@v2/contracts";
+import type { ContentOp, DocBlockWrite, Result, Verification } from "@v2/contracts";
 import { z } from "zod";
 
 import { workspaceReadOnly } from "../can";
@@ -70,4 +70,45 @@ export async function writeDoc(
   } catch (error) {
     return roomRefusal(error, "document");
   }
+}
+
+/**
+ * Re-reads the document and confirms the block a write reported is there with
+ * the text it was given. A commit that reports success without the content is a
+ * conflict the caller has to see, not a success to believe.
+ */
+export async function verifyBlockWritten(
+  context: CapabilityContext,
+  workspaceId: string,
+  blockId: string,
+  text: string,
+): Promise<Verification> {
+  const workspace = await context.workspaces.findById(workspaceId);
+  if (workspace === null) {
+    return { ok: false, error: "The workspace is no longer there to confirm the change." };
+  }
+
+  let snapshot;
+  try {
+    snapshot = await context.rooms.snapshot({
+      kind: "doc",
+      id: workspace.docRoomId,
+      accountId: workspace.accountId,
+    });
+  } catch {
+    return { ok: false, error: "The document could not be re-read to confirm the change." };
+  }
+
+  if (!isDocProjection(snapshot.content)) {
+    return { ok: false, error: "The document service returned no readable content." };
+  }
+
+  const block = snapshot.content.blocks.find((candidate) => candidate.id === blockId);
+  if (block === undefined) {
+    return { ok: false, error: `The document does not contain block ${blockId} after the change.` };
+  }
+
+  return block.text === text
+    ? { ok: true }
+    : { ok: false, error: "The block does not hold the text the change wrote." };
 }

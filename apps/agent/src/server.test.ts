@@ -3,9 +3,11 @@ import type { BaseMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
 import type { AgentThread } from "@v2/contracts";
+import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import type { AgentStores } from "@v2/db";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createToolCatalog } from "./agent/tools";
 import { createAgentServer } from "./server";
 import type { AgentServerOptions } from "./server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
@@ -151,6 +153,163 @@ describe("the agent service's turn surface", () => {
     expect(result.status).toBe(200);
     expect(result.body).toContain("Read it.");
     expect(memory.runs.get("run-1")).toMatchObject({ status: "idle" });
+  });
+
+  it("parks an agent archive, then commits it when the person approves", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+
+    const archived: { archived: boolean; actorUserId: string | null }[] = [];
+    const workspaces = {
+      findById: () =>
+        Promise.resolve({
+          id: "ws-1",
+          name: "Product brief",
+          accountId: "account-1",
+          docRoomId: "doc-1",
+          archived: archived.length > 0,
+        }),
+      listForAccount: () => Promise.resolve([]),
+      create: () => Promise.reject(new Error("not expected")),
+      setArchived: (input: { archived: boolean; actorUserId: string | null }) => {
+        archived.push(input);
+        return Promise.resolve();
+      },
+    };
+    const catalog = createToolCatalog({
+      workspaces,
+      rooms: createInMemoryRoomOwner({ rooms: [] }),
+    });
+    const { model, checkpointer } = scripted([
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: "call-1", name: "workspace.archive", args: {} }],
+      }),
+      new AIMessage("Archived."),
+    ]);
+
+    const result = await withServer(
+      {
+        store: memory.store,
+        model,
+        catalog,
+        workspaces,
+        checkpointer,
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        await fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Archive this workspace" }),
+        }).then((response) => response.text());
+
+        const parked = memory.runs.get("run-1")?.status;
+        const thread = (await fetch(`${url}/threads/conversation-1`).then((response) =>
+          response.json(),
+        )) as AgentThread;
+        const approvalId = thread.approvals[0]?.id ?? "missing";
+
+        const answer = await fetch(`${url}/approvals/${approvalId}/decision`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ decision: "approve", decidedByUserId: "user-ada" }),
+        });
+
+        return {
+          parked,
+          thread,
+          answer: { status: answer.status, body: await answer.json() },
+          after: memory.runs.get("run-1")?.status,
+        };
+      },
+    );
+
+    expect(result.parked).toBe("awaiting_approval");
+    expect(result.thread.approvals).toHaveLength(1);
+    expect(result.thread.approvals[0]).toMatchObject({
+      capability: "workspace.archive",
+      status: "pending",
+      canDecide: true,
+      card: { title: "Archive workspace", target: "Product brief" },
+    });
+
+    expect(archived).toEqual([{ id: "ws-1", archived: true, actorUserId: "user-ada" }]);
+    expect(result.answer).toEqual({ status: 200, body: { status: "idle" } });
+    expect(result.after).toBe("idle");
+    expect([...memory.approvals.values()][0]).toMatchObject({
+      status: "approved",
+      decidedByUserId: "user-ada",
+    });
+  });
+
+  it("refuses an approval answered by someone else, and one answered twice", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+    const workspaces = {
+      findById: () =>
+        Promise.resolve({
+          id: "ws-1",
+          name: "Product brief",
+          accountId: "account-1",
+          docRoomId: "doc-1",
+          archived: false,
+        }),
+      listForAccount: () => Promise.resolve([]),
+      create: () => Promise.reject(new Error("not expected")),
+      setArchived: () => Promise.resolve(),
+    };
+    const catalog = createToolCatalog({
+      workspaces,
+      rooms: createInMemoryRoomOwner({ rooms: [] }),
+    });
+    const { model, checkpointer } = scripted([
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: "call-1", name: "workspace.archive", args: {} }],
+      }),
+      new AIMessage("Archived."),
+    ]);
+
+    const result = await withServer(
+      {
+        store: memory.store,
+        model,
+        catalog,
+        workspaces,
+        checkpointer,
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        await fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Archive this workspace" }),
+        }).then((response) => response.text());
+
+        const approvalId = [...memory.approvals.keys()][0] ?? "missing";
+        const answer = (decidedByUserId: string) =>
+          fetch(`${url}/approvals/${approvalId}/decision`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ decision: "approve", decidedByUserId }),
+          });
+
+        const stranger = await answer("user-grace");
+        const first = await answer("user-ada");
+        const second = await answer("user-ada");
+
+        return {
+          stranger: stranger.status,
+          first: { status: first.status, body: await first.json() },
+          second: second.status,
+        };
+      },
+    );
+
+    expect(result.stranger).toBe(403);
+    expect(result.first).toEqual({ status: 200, body: { status: "idle" } });
+    expect(result.second).toBe(409);
   });
 
   it("has no second copy of the transcript: a new process reads the checkpoint", async () => {
