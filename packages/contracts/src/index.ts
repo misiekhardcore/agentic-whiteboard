@@ -7,7 +7,6 @@ export type { AgentApprovalView, AgentRunStatus, AgentThread, ApprovalDecision }
 export type { Actor, AgentActor, Caller, UserActor } from "./actor";
 export { APPROVAL_KINDS } from "./capability";
 export type {
-  ApprovalCard,
   ApprovalKind,
   Capability,
   Effect,
@@ -18,7 +17,6 @@ export type {
   Result,
   SafeParseResult,
   Success,
-  Verification,
 } from "./capability";
 export type { Change, ChangeBatch } from "./changes";
 export {

@@ -72,8 +72,12 @@ const SHAPE_COLORS = [
  * so `type` names the kind and each variant field is optional. A discriminated
  * union would inline every shared field six times in the model's tool schema,
  * which is re-sent on every call; the room reads only the fields the kind uses.
+ *
+ * Strict, because a model that guesses `width` must be told the field it meant
+ * does not exist. Stripping it drew three 100x100 boxes at the origin while the
+ * model reported a finished diagram; the refusal is the correction.
  */
-export const focusedShapeSchema = z.object({
+export const focusedShapeSchema = z.strictObject({
   type: z.enum(SHAPE_TYPES),
   id: shapeIdSchema.optional(),
   x: z.number().finite().optional(),
@@ -279,7 +283,7 @@ export const canvasCreate = writeVerb({
   kind: "create",
   name: "canvas.create",
   description:
-    "Create shapes: geo, text, note, arrow, line, draw. `text` is what a shape shows; fromId/toId attach an arrow's ends; never reuse an id.",
+    "Create shapes: geo, text, note, arrow, line, draw. Position and size are `x`, `y`, `w`, `h` (not width/height); `text` is what the shape shows (not label); fromId/toId attach an arrow's ends; never reuse an id.",
   fields: { shapes: z.array(focusedShapeSchema).min(1).max(50) },
   shapeIds: (input, result) =>
     result.records?.shapes.map((shape) => shape.id) ??

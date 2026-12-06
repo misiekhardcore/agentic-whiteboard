@@ -219,7 +219,6 @@ describe("approval declarations", () => {
     for (const capability of approvalGatedCapabilities) {
       expect(capability.effect).toBe("write");
       expect(capability.callers).toContain("agent");
-      expect(capability.approvalCard).toBeDefined();
     }
   });
 

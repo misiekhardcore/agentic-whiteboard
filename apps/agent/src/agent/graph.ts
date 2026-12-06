@@ -1,5 +1,5 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { HumanMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
+import { HumanMessage, isAIMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import {
@@ -15,6 +15,7 @@ import {
 import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
+import { declineMessage } from "./approvals";
 import { cancelledToolResults, trimMessages } from "./messages";
 import { reasoningTextOf } from "./reasoning";
 import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
@@ -36,7 +37,8 @@ export type Usage = { inputTokens: number; outputTokens: number };
 export type ResumeAnswer = {
   toolCallId: string;
   decision: "approve" | "reject" | "revise";
-  message?: string;
+  /** The person's own words on a decline; the decline handler composes them. */
+  note?: string | null;
 };
 
 export type AgentGraphDependencies = {
@@ -70,9 +72,6 @@ const SYSTEM_PROMPT = [
   "Read with `doc.read` before answering about the document, and with",
   "`canvas.read` before changing the canvas. If a tool cannot find what was",
   "asked for, say so plainly.",
-  "You may add a block with `doc.append` and rewrite one with `doc.replace`:",
-  "the workspace and the request key are supplied for you, so never invent them.",
-  "If a tool refuses or a person declines, say plainly that nothing changed and why.",
 ].join(" ");
 
 type ToolApproval = {
@@ -120,9 +119,9 @@ type ReportedUsage = {
 };
 
 function usageOf(message: BaseMessage): Usage | null {
-  const usageMetadata = (
-    message as { usage_metadata?: { input_tokens: number; output_tokens: number } }
-  ).usage_metadata;
+  // `invoke` answers with a whole message; a streamed chunk is not one, and its
+  // counts are read from the provider metadata below.
+  const usageMetadata = isAIMessage(message) ? message.usage_metadata : undefined;
 
   if (usageMetadata !== undefined) {
     return {
@@ -239,11 +238,6 @@ function toolCallsOf(message: BaseMessage | undefined) {
     (message as { tool_calls?: { id?: string; name: string; args: Record<string, unknown> }[] })
       .tool_calls ?? []
   );
-}
-
-function declineMessageFor(description: string, note: string | null): string {
-  const theirNote = note === null ? "" : ` Their note: ${note}`;
-  return `The person did not approve: ${description} Nothing was changed.${theirNote}`;
 }
 
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
@@ -379,10 +373,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       return { messages: [tm] };
     }
 
-    const card = pc.card;
-    const description = card
-      ? `${card.title} — ${card.target}. ${card.consequence}`
-      : `${call.name} waits for your approval.`;
+    const description = pc.description;
 
     const value = {
       type: "tool_approval" as const,
@@ -392,7 +383,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       description,
     };
 
-    const decision: { type: string; message?: string } | undefined = interrupt(value);
+    const decision: { type: string; note?: string | null } | undefined = interrupt(value);
 
     if (decision?.type === "approve") {
       const approverUserId = dependencies.approverUserId ?? run.requestedByUserId;
@@ -412,8 +403,13 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       dependencies.emit?.({ type: "tool-output-available", toolCallId, output: result.output });
       return { messages: [tm] };
     } else {
-      const note = decision?.message ?? null;
-      const message = declineMessageFor(description, note);
+      // The person's answer, composed by the one decline handler. The model
+      // reads it as this call's result, not as a rule in its prompt.
+      const message = declineMessage({
+        description,
+        decision: decision?.type === "revise" ? "revise" : "reject",
+        note: decision?.note ?? null,
+      });
       const tm = new ToolMessage({
         tool_call_id: toolCallId,
         name: call.name,
@@ -506,7 +502,7 @@ export async function resumeAgentTurn(
   const payload =
     answer.decision === "approve"
       ? { type: "approve" as const }
-      : { type: "reject" as const, message: answer.message ?? "" };
+      : { type: answer.decision, note: answer.note ?? null };
 
   let finalState: {
     messages?: BaseMessage[];

@@ -1,8 +1,7 @@
-import { agentCapabilities, invoke } from "@v2/capabilities";
-import type { AppCapability, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
+import { agentCapabilities } from "@v2/capabilities";
+import type { CapabilityCall, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
 import type {
   AgentActor,
-  ApprovalCard,
   ApprovalKind,
   Refusal,
   Result,
@@ -43,12 +42,12 @@ export type PreparedCall = {
   toolCallId: string;
   name: string;
   args: Record<string, unknown>;
-  capability: AppCapability<unknown, Record<string, unknown>, unknown>;
-  resource: unknown;
+  /** The capability's own call path, bound where its input type was known. */
+  call: CapabilityCall;
+  /** The capability's description: what the model reads, and what the card shows. */
+  description: string;
   /** The declaration, straight from the capability. */
   approval: ApprovalKind | null;
-  /** The card the gate parks with; present exactly when `approval` is. */
-  card: ApprovalCard | null;
 };
 
 export type PrepareOutcome =
@@ -80,10 +79,16 @@ export const projectedCapabilities = agentCapabilities.filter(
   (capability): capability is ProjectedCapability => capability.tool?.kind === "tool",
 );
 
-function widened(
-  capability: ProjectedCapability,
-): AppCapability<unknown, Record<string, unknown>, unknown> {
-  return capability as unknown as AppCapability<unknown, Record<string, unknown>, unknown>;
+/** The value a run supplies for a field, or `undefined` for a name it does not carry. */
+function suppliedValue(field: string, run: AgentRunContext, callId: string): unknown {
+  switch (field) {
+    case "idempotencyKey":
+      return idempotencyKeyFor(run.runId, callId);
+    case "workspaceId":
+      return run.workspaceId;
+    default:
+      return undefined;
+  }
 }
 
 function runValuesOf(
@@ -94,8 +99,8 @@ function runValuesOf(
   const values: Record<string, unknown> = {};
 
   for (const field of capability.tool.runSupplies ?? []) {
-    if (field === "idempotencyKey") values[field] = idempotencyKeyFor(run.runId, callId);
-    else if (field in run) values[field] = (run as unknown as Record<string, unknown>)[field];
+    const value = suppliedValue(field, run, callId);
+    if (value !== undefined) values[field] = value;
   }
 
   return values;
@@ -180,24 +185,8 @@ export function createToolCatalog(ports: {
       };
     }
 
-    const result = await invoke(prepared.capability, contextFor(run), prepared.args);
-    if (!result.ok) return { ok: false, output: result };
-
-    if (prepared.capability.verify !== undefined) {
-      const verification = await prepared.capability.verify(contextFor(run), prepared.args, result);
-      if (!verification.ok) {
-        return {
-          ok: false,
-          output: {
-            ok: false,
-            code: "conflict",
-            error: verification.error,
-          } satisfies Result<object>,
-        };
-      }
-    }
-
-    return { ok: true, output: result };
+    const result = await prepared.call.invoke(contextFor(run), prepared.args);
+    return { ok: result.ok, output: result };
   };
 
   return {
@@ -229,7 +218,6 @@ export function createToolCatalog(ports: {
         };
       }
 
-      const narrowed = widened(capability);
       // The run names the workspace and stamps the replay key; a model argument
       // can only fill a field the capability did not hand it.
       const args = {
@@ -237,11 +225,11 @@ export function createToolCatalog(ports: {
         ...runValuesOf(capability, run, call.id),
       };
 
-      const context = contextFor(run);
-      const resource =
-        narrowed.authorize === undefined ? undefined : await narrowed.authorize(context, args);
+      // `authorize` is the capability's own, reached through its bound call so
+      // its input type does not have to be known here.
+      const allowed = await capability.call.authorize(contextFor(run), args);
 
-      if (narrowed.authorize !== undefined && resource === null) {
+      if (allowed === null) {
         return {
           kind: "refused",
           result: {
@@ -255,34 +243,15 @@ export function createToolCatalog(ports: {
         };
       }
 
-      const approval = narrowed.approval ?? null;
-      const card =
-        approval === null ? null : (narrowed.approvalCard?.(context, args, resource) ?? null);
-
-      if (approval !== null && card === null) {
-        return {
-          kind: "refused",
-          result: {
-            ok: false,
-            output: refusalOutput(
-              capability.name,
-              "This change has no approval card, so it was not offered.",
-              "unavailable",
-            ),
-          },
-        };
-      }
-
       return {
         kind: "ready",
         prepared: {
           toolCallId: call.id,
           name: capability.name,
           args,
-          capability: narrowed,
-          resource,
-          approval,
-          card,
+          call: capability.call,
+          description: capability.description,
+          approval: capability.approval ?? null,
         },
       };
     },
@@ -297,44 +266,23 @@ export function createToolCatalog(ports: {
 
       // The approval lends no authority: the person who answered it must be able
       // to make this change themselves, re-read fresh at commit time.
-      if (prepared.capability.authorize !== undefined) {
-        const allowed = await prepared.capability.authorize(
-          { ...contextFor(run), actor: approver },
-          prepared.args,
-        );
-        if (allowed === null) {
-          return {
-            ok: false,
-            output: refusalOutput(
-              prepared.name,
-              `You cannot ${prepared.name} yourself, so the approval was not applied.`,
-            ),
-          };
-        }
+      const allowed = await prepared.call.authorize(
+        { ...contextFor(run), actor: approver },
+        prepared.args,
+      );
+
+      if (allowed === null) {
+        return {
+          ok: false,
+          output: refusalOutput(
+            prepared.name,
+            `You cannot ${prepared.name} yourself, so the approval was not applied.`,
+          ),
+        };
       }
 
-      const result = await invoke(prepared.capability, contextFor(run), prepared.args);
-      if (!result.ok) return { ok: false, output: result };
-
-      if (prepared.capability.verify !== undefined) {
-        const verification = await prepared.capability.verify(
-          contextFor(run),
-          prepared.args,
-          result,
-        );
-        if (!verification.ok) {
-          return {
-            ok: false,
-            output: {
-              ok: false,
-              code: "conflict",
-              error: verification.error,
-            } satisfies Result<object>,
-          };
-        }
-      }
-
-      return { ok: true, output: result };
+      const result = await prepared.call.invoke(contextFor(run), prepared.args);
+      return { ok: result.ok, output: result };
     },
   };
 }

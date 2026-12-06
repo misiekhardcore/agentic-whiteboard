@@ -10,18 +10,18 @@ import type { DynamicToolUIPart } from "ai";
  * of its own.
  *
  * The card is rebuilt from the checkpoint's interrupt, so it is always a call
- * waiting for this person; its tool call id is what the answer names.
+ * waiting for this person; its tool call id is what the answer names. The
+ * descriptor is the capability's own description — the same words the model
+ * reads — and the arguments are the call's.
  */
 function partOf(approval: AgentApprovalView): DynamicToolUIPart {
-  const descriptor = `${approval.card.title} — ${approval.card.target}. ${approval.card.consequence}`;
-
   return {
     type: "dynamic-tool",
     toolName: approval.capability,
     toolCallId: approval.toolCallId,
     state: "approval-requested",
     input: approval.input,
-    approval: { id: approval.toolCallId, descriptor },
+    approval: { id: approval.toolCallId, descriptor: approval.description },
   };
 }
 

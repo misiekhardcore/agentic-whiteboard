@@ -180,4 +180,14 @@ describe("the shape a model draws", () => {
     // every record in the action, so the board drew nothing.
     expect(focusedShapeSchema.safeParse({ type: "geo", color: "#ADD8E6" }).success).toBe(false);
   });
+
+  it("refuses a field it does not draw instead of dropping it", () => {
+    // A live run sent width/height/label; stripping them drew three 100x100
+    // boxes at the origin, and the model still reported a finished diagram.
+    expect(focusedShapeSchema.safeParse({ type: "geo", width: 200 }).success).toBe(false);
+    expect(
+      focusedShapeSchema.safeParse({ type: "geo", x: 80, y: 80, w: 200, h: 100, text: "Plan" })
+        .success,
+    ).toBe(true);
+  });
 });

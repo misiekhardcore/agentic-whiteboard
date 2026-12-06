@@ -20,28 +20,6 @@ export const APPROVAL_KINDS = ["destructive", "always"] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
 /**
- * What the approval card says, named from the row the capability authorized:
- * the operation, its exact target and what approving it will do. The model
- * contributes nothing to it.
- */
-export type ApprovalCard = {
-  /** The operation in words, e.g. "Archive workspace". */
-  title: string;
-  /** The exact target by name, never an id the person has to look up. */
-  target: string;
-  /** What happens when the change lands, in the person's terms. */
-  consequence: string;
-};
-
-/**
- * The commit step's re-read: `ok` when the change is in the content or the row,
- * otherwise the sentence the tool result carries. A capability owns what its own
- * change looks like once applied, so verification is not a second copy of the
- * rule in the agent service.
- */
-export type Verification = { ok: true } | { ok: false; error: string };
-
-/**
  * The schema shapes a capability needs. They are structural rather than a
  * concrete library type so contracts stays dependency-free while Zod (or any
  * other schema) still satisfies them.
@@ -99,12 +77,11 @@ export type Capability<Context, Input, Output, Resource> = {
   /** The success payload. The kernel owns the `ok` envelope, not the schema. */
   output: OutputSchema<Output>;
   /**
-   * When set, an agent call parks until a person answers. The declaration is the
-   * only source of approval; the card beside it is required and describes the
-   * exact target.
+   * When set, an agent call stops before it runs and waits for a person's
+   * answer. The declaration is the only source of approval, and the tool's own
+   * description is what the person reads.
    */
   approval?: ApprovalKind;
-  approvalCard?: (context: Context, input: Input, resource: Resource) => ApprovalCard;
   /**
    * Loads and authorizes the row the handler then uses. `null` reports the
    * resource as missing rather than forbidden, so an answer never confirms that
@@ -118,6 +95,4 @@ export type Capability<Context, Input, Output, Resource> = {
   ) => Promise<Result<Output>> | Result<Output>;
   /** The datasets a successful write changed. A read declares none. */
   changes?: (output: Output) => readonly Change[];
-  /** Re-reads what the handler wrote, so a committed change is confirmed. */
-  verify?: (context: Context, input: Input, output: Output) => Promise<Verification> | Verification;
 };

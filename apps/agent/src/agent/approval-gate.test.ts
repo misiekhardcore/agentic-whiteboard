@@ -14,9 +14,8 @@ import { createToolCatalog } from "./tools";
 import type { AgentRunContext } from "./tools";
 
 /**
- * The approval gate, now expressed as `humanInTheLoopMiddleware` in per-call
- * mode. The checkpoint holds the parked call and its card; `agent_approval` only
- * records the person's answer once one is given.
+ * The approval gate. The checkpoint holds the parked call; `agent_approval`
+ * only records the person's answer once one is given.
  */
 
 const run: AgentRunContext = {
@@ -65,8 +64,8 @@ function workspaces() {
 function archiveCall(id = "call-1") {
   return new AIMessage({
     content: "",
-    // No workspace id: the run supplies it, which is what makes the card's
-    // target the store's and not the model's.
+    // No workspace id: the run supplies it, so the call's target is the store's
+    // and not the model's.
     tool_calls: [{ id, name: "workspace.archive", args: {} }],
   });
 }
@@ -135,8 +134,8 @@ describe("what the model reads after a decline", () => {
   });
 });
 
-describe("a parked call through the middleware", () => {
-  it("parks before anything changes, with the card held by the checkpoint alone", async () => {
+describe("a parked call", () => {
+  it("parks before anything changes, with the call held by the checkpoint alone", async () => {
     const scrub = gate();
     const first = new ScriptedChatModel([archiveCall()]);
     const dependencies = scrub.dependencies(first);
@@ -147,16 +146,16 @@ describe("a parked call through the middleware", () => {
     expect(scrub.workspacesPort.archived()).toBe(false);
     expect(scrub.workspacesPort.archivals).toEqual([]);
 
-    // The parked call is the interrupt: its id, its capability and the card's
-    // own description. The input is what the read path prepares from it, which
-    // is where the run's workspace id is supplied.
+    // The parked call is the interrupt: its id, its capability and the
+    // capability's own description. The input is what the read path prepares
+    // from it, which is where the run's workspace id is supplied.
     const [parkedCall] = await pendingApprovals(dependencies);
     expect(parkedCall).toMatchObject({
       toolCallId: "call-1",
       capability: "workspace.archive",
       args: {},
     });
-    expect(parkedCall?.description).toContain("Archive workspace — Product brief.");
+    expect(parkedCall?.description).toContain("Archive a workspace");
   });
 
   it("commits once when the person approves", async () => {
@@ -183,11 +182,9 @@ describe("a parked call through the middleware", () => {
     const scrub = gate();
     await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
 
-    const note =
-      "The person did not approve: Archive workspace — Product brief. Everyone editing moves to read-only. Nothing was changed. Their note: Add a Risks heading instead.";
     const resumed = await resumeAgentTurn(
       scrub.dependencies(new ScriptedChatModel([new AIMessage("I did not archive it.")])),
-      { toolCallId: "call-1", decision: "reject", message: note },
+      { toolCallId: "call-1", decision: "reject", note: "Add a Risks heading instead." },
     );
 
     expect(resumed).toEqual({ status: "idle" });
@@ -216,8 +213,7 @@ describe("a parked call through the middleware", () => {
     const resumed = await resumeAgentTurn(scrub.dependencies(model), {
       toolCallId: "call-1",
       decision: "reject",
-      message:
-        "The person asked you to revise this change: Archive workspace — Product brief. Everyone editing moves to read-only. Their note: Add a Risks heading instead. Nothing was changed. Propose a different change.",
+      note: "Add a Risks heading instead.",
     });
 
     expect(resumed).toEqual({ status: "idle" });
@@ -278,8 +274,7 @@ describe("a parked call through the middleware", () => {
     const resumed = await resumeAgentTurn(composed, {
       toolCallId: "call-1",
       decision: "revise",
-      message:
-        "The person asked you to revise this change: Archive workspace — Product brief. Everyone editing moves to read-only. Their note: Not this one. Nothing was changed. Propose a different change.",
+      note: "Not this one.",
     });
 
     expect(resumed).toEqual({ status: "awaiting_approval" });

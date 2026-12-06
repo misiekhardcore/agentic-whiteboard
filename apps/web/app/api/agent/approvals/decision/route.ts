@@ -21,7 +21,8 @@ export async function POST(request: Request): Promise<Response> {
     body === null ||
     !isApprovalDecision(body) ||
     typeof (body as { runId?: unknown }).runId !== "string" ||
-    typeof (body as { toolCallId?: unknown }).toolCallId !== "string"
+    typeof (body as { toolCallId?: unknown }).toolCallId !== "string" ||
+    (body.decision === "revise" && (body.note ?? "").trim().length === 0)
   ) {
     return Response.json(
       {
@@ -31,16 +32,16 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const parked = body as ApprovalDecision & { runId: string; toolCallId: string };
+  const answer = body as ApprovalDecision & { runId: string; toolCallId: string };
   const outcome = await decideApproval(
     session,
-    { runId: parked.runId, toolCallId: parked.toolCallId },
+    { runId: answer.runId, toolCallId: answer.toolCallId },
     body,
   );
 
   if (outcome.state === "refused") {
-    return Response.json({ error: outcome.message }, { status: outcome.status });
+    return Response.json({ error: outcome.message }, { status: outcome.httpStatus });
   }
 
-  return Response.json({ status: outcome.status }, { headers: { "cache-control": "no-store" } });
+  return Response.json({ status: outcome.runStatus }, { headers: { "cache-control": "no-store" } });
 }

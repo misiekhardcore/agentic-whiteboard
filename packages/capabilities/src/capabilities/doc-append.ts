@@ -24,8 +24,6 @@ export const docAppend = defineCapability<
   description: "Append one block to a workspace document, exactly once per request key.",
   effect: "write",
   callers: ["human", "agent"],
-  // The run names the workspace and the request key, so a retried turn reuses
-  // the key the first attempt used and the owner applies the block once.
   tool: { kind: "tool", runSupplies: ["workspaceId", "idempotencyKey"] },
   input: z.object({
     workspaceId: z.string().min(1),

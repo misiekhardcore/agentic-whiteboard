@@ -70,7 +70,7 @@ describe("answering a parked card from the app", () => {
       { decision: "approve" },
     );
 
-    expect(answer).toEqual({ state: "answered", status: "idle" });
+    expect(answer).toEqual({ state: "answered", runStatus: "idle" });
     expect(seen).toEqual([
       {
         method: "POST",
@@ -117,7 +117,7 @@ describe("answering a parked card from the app", () => {
       decideApproval(session, { runId: "run-1", toolCallId: "call-1" }, { decision: "approve" }),
     ).resolves.toEqual({
       state: "refused",
-      status: 403,
+      httpStatus: 403,
       message: "Only the person this card was shown to can answer it.",
     });
   });
@@ -134,7 +134,7 @@ describe("answering a parked card from the app", () => {
       { decision: "approve" },
     );
 
-    expect(answer).toMatchObject({ state: "refused", status: 409 });
+    expect(answer).toMatchObject({ state: "refused", httpStatus: 409 });
   });
 
   it("answers 502 when the agent cannot be reached", async () => {
@@ -146,7 +146,7 @@ describe("answering a parked card from the app", () => {
       { decision: "approve" },
     );
 
-    expect(answer).toMatchObject({ state: "refused", status: 502 });
+    expect(answer).toMatchObject({ state: "refused", httpStatus: 502 });
     expect(seen).toEqual([]);
   });
 });

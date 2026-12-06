@@ -1,7 +1,5 @@
 import type { UIMessage } from "ai";
 
-import type { ApprovalCard } from "./capability";
-
 /**
  * A run's terminal state lives on its row: `running` while a process holds the
  * lease, then one of the other values. `interrupted` is the reaper's answer for
@@ -35,7 +33,8 @@ export type AgentThread = {
 
 /**
  * A parked call as the person looking at it reads it, rebuilt from the
- * checkpoint's interrupt.
+ * checkpoint's interrupt. The description is the capability's own, the same one
+ * the model reads in the tool definition.
  */
 export type AgentApprovalView = {
   runId: string;
@@ -43,23 +42,25 @@ export type AgentApprovalView = {
   capability: string;
   /** The full input the commit will run with, run-supplied fields included. */
   input: unknown;
-  card: ApprovalCard;
+  description: string;
 };
 
-/** What the person answered on the card. */
+export const APPROVAL_DECISIONS = ["approve", "reject", "revise"] as const;
+
+export type ApprovalDecisionKind = (typeof APPROVAL_DECISIONS)[number];
+
+/** What the person answered on the card. A revise carries its note. */
 export type ApprovalDecision = {
-  decision: "approve" | "reject" | "revise";
-  /** Required to revise: what the model should do differently. */
+  decision: ApprovalDecisionKind;
   note?: string;
 };
 
 export function isApprovalDecision(value: unknown): value is ApprovalDecision {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const decision = (value as { decision?: unknown }).decision;
-  const note = (value as { note?: unknown }).note;
+  if (typeof value !== "object" || value === null) return false;
 
-  if (decision !== "approve" && decision !== "reject" && decision !== "revise") return false;
-  if (note !== undefined && typeof note !== "string") return false;
-
-  return decision !== "revise" || (typeof note === "string" && note.trim().length > 0);
+  const { decision, note } = value as { decision?: unknown; note?: unknown };
+  return (
+    APPROVAL_DECISIONS.includes(decision as ApprovalDecisionKind) &&
+    (note === undefined || typeof note === "string")
+  );
 }

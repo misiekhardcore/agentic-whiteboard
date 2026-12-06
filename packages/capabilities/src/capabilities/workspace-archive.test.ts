@@ -25,7 +25,7 @@ const workspace: WorkspaceRecord = {
 
 const rooms: RoomOwnerPort = createInMemoryRoomOwner({ rooms: [] });
 
-function context(options: { honorsWrites?: boolean; record?: WorkspaceRecord } = {}): {
+function context(options: { record?: WorkspaceRecord } = {}): {
   context: CapabilityContext;
   archivals: { id: string; archived: boolean; actorUserId: string | null }[];
 } {
@@ -42,9 +42,7 @@ function context(options: { honorsWrites?: boolean; record?: WorkspaceRecord } =
         create: () => Promise.reject(new Error("workspace.create was not expected")),
         setArchived: (input) => {
           archivals.push(input);
-          if (options.honorsWrites !== false) {
-            record = { ...record, archived: input.archived };
-          }
+          record = { ...record, archived: input.archived };
           return Promise.resolve();
         },
       },
@@ -56,39 +54,19 @@ function context(options: { honorsWrites?: boolean; record?: WorkspaceRecord } =
 }
 
 describe("workspace.archive", () => {
-  it("declares an `always` approval whose card names the workspace and what it closes", () => {
+  it("declares an `always` approval and is callable by a person and the agent", () => {
     expect(archiveWorkspace.approval).toBe("always");
     expect(archiveWorkspace.callers).toContain("agent");
     expect(archiveWorkspace.tool).toEqual({ kind: "tool", runSupplies: ["workspaceId"] });
-
-    const card = archiveWorkspace.approvalCard?.(
-      { ...context().context, actor: agent },
-      { workspaceId: "ws-1" },
-      workspace,
-    );
-
-    expect(card).toEqual({
-      title: "Archive workspace",
-      target: "Launch plan",
-      consequence:
-        "Everyone editing this workspace will be moved to read-only. The document stays readable, and restoring the workspace brings editing back.",
-    });
   });
 
-  it("archives the workspace for the asking person and confirms it by re-reading", async () => {
+  it("archives the workspace for the asking person", async () => {
     const { context: capabilityContext, archivals } = context();
 
     const result = await invoke(archiveWorkspace, capabilityContext, { workspaceId: "ws-1" });
 
     expect(result).toEqual({ ok: true, workspaceId: "ws-1", archived: true });
     expect(archivals).toEqual([{ id: "ws-1", archived: true, actorUserId: "user-1" }]);
-
-    const verified = await archiveWorkspace.verify?.(
-      capabilityContext,
-      { workspaceId: "ws-1" },
-      { workspaceId: "ws-1", archived: true },
-    );
-    expect(verified).toEqual({ ok: true });
   });
 
   it("records the asking person, not the agent's run, as the actor", async () => {
@@ -97,24 +75,6 @@ describe("workspace.archive", () => {
     await invoke(archiveWorkspace, { ...capabilityContext, actor: agent }, { workspaceId: "ws-1" });
 
     expect(archivals[0]?.actorUserId).toBe("user-1");
-  });
-
-  it("reports a conflict when the row is unchanged after the write", async () => {
-    const { context: capabilityContext } = context({ honorsWrites: false });
-
-    const result = await invoke(archiveWorkspace, capabilityContext, { workspaceId: "ws-1" });
-    expect(result.ok).toBe(true);
-
-    const verified = await archiveWorkspace.verify?.(
-      capabilityContext,
-      { workspaceId: "ws-1" },
-      { workspaceId: "ws-1", archived: true },
-    );
-
-    expect(verified).toEqual({
-      ok: false,
-      error: "The workspace is still listed as active after archiving.",
-    });
   });
 
   it("refuses a workspace in another account without confirming it exists", async () => {

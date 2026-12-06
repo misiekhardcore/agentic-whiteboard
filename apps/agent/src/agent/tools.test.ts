@@ -26,7 +26,7 @@ const brief: DocProjection = {
   ],
 };
 
-function workspaces(options: { archives?: boolean } = {}) {
+function workspaces() {
   let record = {
     id: "ws-run",
     name: "Demo workspace",
@@ -45,15 +45,15 @@ function workspaces(options: { archives?: boolean } = {}) {
       create: () => Promise.reject(new Error("The agent does not create workspaces.")),
       setArchived: (input: { id: string; archived: boolean; actorUserId: string | null }) => {
         archivals.push(input);
-        if (options.archives !== false) record = { ...record, archived: input.archived };
+        record = { ...record, archived: input.archived };
         return Promise.resolve();
       },
     },
   };
 }
 
-function catalogFor(options: { archives?: boolean } = {}) {
-  const workspacePort = workspaces(options);
+function catalogFor() {
+  const workspacePort = workspaces();
   const rooms: RoomOwnerPort = createInMemoryRoomOwner({
     rooms: [{ room: { kind: "doc", id: "doc-1", accountId: run.accountId }, content: brief }],
   });
@@ -204,7 +204,7 @@ describe("the agent's tool catalog", () => {
     expect(archived()).toBe(false);
   });
 
-  it("commits a prepared call as the person who approved it, and re-reads the change", async () => {
+  it("commits a prepared call as the person who approved it", async () => {
     const { catalog, archived, archivals } = catalogFor();
     const prepared = preparedOf(
       await catalog.prepare({ id: "call-1", name: "workspace.archive", args: {} }, run),
@@ -215,18 +215,6 @@ describe("the agent's tool catalog", () => {
     expect(result).toMatchObject({ ok: true, output: { ok: true, archived: true } });
     expect(archived()).toBe(true);
     expect(archivals[0]?.actorUserId).toBe("user-1");
-  });
-
-  it("reports a conflict when the re-read does not find the change", async () => {
-    const { catalog } = catalogFor({ archives: false });
-    const prepared = preparedOf(
-      await catalog.prepare({ id: "call-1", name: "workspace.archive", args: {} }, run),
-    );
-
-    const result = await catalog.commit({ prepared, approverUserId: "user-1", run });
-
-    expect(result).toMatchObject({ ok: false, output: { code: "conflict" } });
-    expect(String((result.output as { error: string }).error)).toContain("still listed as active");
   });
 
   it("refuses a commit the approver could not make themselves", async () => {

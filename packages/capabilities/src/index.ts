@@ -99,6 +99,7 @@ export type {
   WorkspaceSummaryRecord,
 } from "./context";
 export { defineCapability } from "./define";
+export type { CapabilityCall, ToolProjection } from "./define";
 export { approvalGatedCapabilities } from "./registry";
 export type { AppCapability } from "./define";
 export { invoke } from "./invoke";

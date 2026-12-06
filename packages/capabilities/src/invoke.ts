@@ -1,8 +1,7 @@
 import { callerOf, changesByTopic } from "@v2/contracts";
-import type { Result } from "@v2/contracts";
+import type { Capability, Result } from "@v2/contracts";
 
 import type { CapabilityContext } from "./context";
-import type { AppCapability } from "./define";
 import { inputFieldErrors } from "./internals";
 import { refusal } from "./result";
 
@@ -15,7 +14,7 @@ import { refusal } from "./result";
  * everything a caller can cause is returned as a value.
  */
 export async function invoke<Input, Output extends object, Resource>(
-  capability: AppCapability<Input, Output, Resource>,
+  capability: Capability<CapabilityContext, Input, Output, Resource>,
   context: CapabilityContext,
   raw: unknown,
 ): Promise<Result<Output>> {

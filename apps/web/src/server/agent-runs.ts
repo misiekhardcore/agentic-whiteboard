@@ -139,8 +139,8 @@ function ownedBy(run: AgentRun, session: SessionActor): boolean {
 }
 
 export type ApprovalAnswer =
-  | { state: "answered"; status: AgentRunStatus }
-  | { state: "refused"; status: number; message: string };
+  | { state: "answered"; runStatus: AgentRunStatus }
+  | { state: "refused"; httpStatus: number; message: string };
 
 /**
  * Answers a parked card as the signed-in person. The agent decides whether the
@@ -169,7 +169,7 @@ export async function decideApproval(
   } catch {
     return {
       state: "refused",
-      status: 502,
+      httpStatus: 502,
       message: "The agent service is not answering. Try again in a moment.",
     };
   }
@@ -179,14 +179,14 @@ export async function decideApproval(
   if (!response.ok) {
     return {
       state: "refused",
-      status: response.status,
+      httpStatus: response.status,
       message: typeof body.error === "string" ? body.error : "This approval could not be answered.",
     };
   }
 
   return {
     state: "answered",
-    status: typeof body.status === "string" ? (body.status as AgentRunStatus) : "idle",
+    runStatus: typeof body.status === "string" ? (body.status as AgentRunStatus) : "idle",
   };
 }
 

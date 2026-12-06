@@ -12,7 +12,6 @@ import { createRoomClient, serviceFromEnvironment } from "@v2/room-client";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
 
-import { declineMessage } from "./agent/approvals";
 import { createPostgresCheckpointer, databaseUrlFromEnvironment } from "./agent/checkpoint";
 import { pendingApprovals, readCheckpoint, resumeAgentTurn, runAgentTurn } from "./agent/graph";
 import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
@@ -376,10 +375,15 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const decision = isApprovalDecision(body) ? body.decision : null;
     const note = isApprovalDecision(body) ? (body.note ?? null) : null;
 
-    if (runId === null || toolCallId === null || decision === null) {
+    if (
+      runId === null ||
+      toolCallId === null ||
+      decision === null ||
+      (decision === "revise" && (note ?? "").trim().length === 0)
+    ) {
       sendJson(response, 400, {
         error:
-          "An answer needs the run and call it answers, and a decision — approve, reject or revise.",
+          "An answer needs the run and call it answers, and a decision — approve, reject or revise, with a note to revise.",
       });
       return;
     }
@@ -439,17 +443,12 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
-    // What the model reads on a decline. The middleware answers the call with
-    // this message, composed from the interrupt's own description.
-    const message =
-      decision === "approve"
-        ? undefined
-        : declineMessage({ description: target.description, decision, note });
-
+    // The graph composes what the model reads on a decline; the answer carries
+    // only the decision and the person's own words.
     const answer = {
       toolCallId: target.toolCallId,
       decision,
-      message,
+      note,
     };
     let outcome: AgentOutcome;
     try {
@@ -483,55 +482,38 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       description: string;
     },
   ): Promise<AgentApprovalView> {
-    const context = contextOf(run);
-    const view = (card: AgentApprovalView["card"], input: unknown) => ({
+    const view = (input: unknown, description: string): AgentApprovalView => ({
       runId: run.id,
       toolCallId: call.toolCallId,
       capability: call.capability,
       input,
-      card,
+      description,
     });
 
     let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
     try {
       prepared = await deps.catalog.prepare(
         { id: call.toolCallId, name: call.capability, args: call.args },
-        context,
+        contextOf(run),
       );
     } catch (error) {
       return view(
-        {
-          title: call.description,
-          target: call.capability,
-          consequence:
-            error instanceof Error ? error.message : "This change cannot be prepared right now.",
-        },
         call.args,
+        error instanceof Error ? error.message : "This change cannot be prepared right now.",
       );
     }
 
     if (prepared.kind === "refused") {
       const output = prepared.result.output as { error?: unknown };
       return view(
-        {
-          title: call.description,
-          target: call.capability,
-          consequence:
-            typeof output.error === "string"
-              ? output.error
-              : "This change cannot be prepared right now.",
-        },
         call.args,
+        typeof output.error === "string"
+          ? output.error
+          : "This change cannot be prepared right now.",
       );
     }
 
-    const card = prepared.prepared.card ?? {
-      title: call.description,
-      target: call.capability,
-      consequence: "This change has no approval card, so it cannot be approved.",
-    };
-
-    return view(card, prepared.prepared.args);
+    return view(prepared.prepared.args, prepared.prepared.description);
   }
 
   async function readThread(response: ServerResponse, conversationId: string): Promise<void> {

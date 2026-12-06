@@ -1,9 +1,9 @@
 /**
- * What the model reads when a person declines: the middleware answers the parked
- * call with this text, naming it by the interrupt's own description.
+ * What the model reads when a person declines: the graph answers the parked call
+ * with this text, naming it by the interrupt's own description.
  */
 export function declineMessage(input: {
-  /** The interrupt's description: the card's title, target and consequence. */
+  /** The interrupt's description: the capability's own description. */
   description: string;
   decision: "reject" | "revise";
   note: string | null;

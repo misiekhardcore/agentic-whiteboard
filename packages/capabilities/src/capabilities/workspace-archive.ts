@@ -24,12 +24,6 @@ export const archiveWorkspace = defineCapability<
   callers: ["human", "agent"],
   tool: { kind: "tool", runSupplies: ["workspaceId"] },
   approval: "always",
-  approvalCard: (_context, _input, workspace) => ({
-    title: "Archive workspace",
-    target: workspace.name,
-    consequence:
-      "Everyone editing this workspace will be moved to read-only. The document stays readable, and restoring the workspace brings editing back.",
-  }),
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({ workspaceId: z.string(), archived: z.literal(true) }),
   authorize: async (context, input) => {
@@ -46,13 +40,6 @@ export const archiveWorkspace = defineCapability<
     });
 
     return success({ workspaceId: workspace.id, archived: true as const });
-  },
-  verify: async (context, input) => {
-    const after = await context.workspaces.findById(input.workspaceId);
-
-    return after?.archived === true
-      ? { ok: true }
-      : { ok: false, error: "The workspace is still listed as active after archiving." };
   },
   changes: (output) => [
     { key: CHANGE_KEYS.workspaces, scope: "account" },

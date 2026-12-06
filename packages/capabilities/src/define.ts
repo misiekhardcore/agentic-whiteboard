@@ -1,7 +1,8 @@
-import type { Capability } from "@v2/contracts";
+import type { Capability, Result } from "@v2/contracts";
 import { z } from "zod";
 
 import type { CapabilityContext } from "./context";
+import { invoke } from "./invoke";
 
 /**
  * How a capability appears to the model. Only a capability the agent may call
@@ -13,6 +14,19 @@ export type ToolProjection = {
   runSupplies?: readonly string[];
 };
 
+/**
+ * A capability's own call path, bound where its input type is known. The
+ * registry holds capabilities with different inputs, so a lookup by name cannot
+ * know which one it found; it reaches the handler through this seam instead of
+ * casting the capability to a wider type. `invoke` still validates the raw
+ * arguments against that capability's own schema.
+ */
+export type CapabilityCall = {
+  /** `null` when the capability's `authorize` found nothing; otherwise its row. */
+  authorize(context: CapabilityContext, raw: unknown): Promise<unknown>;
+  invoke(context: CapabilityContext, raw: unknown): Promise<Result<object>>;
+};
+
 export type AppCapability<Input, Output extends object, Resource> = Capability<
   CapabilityContext,
   Input,
@@ -21,12 +35,13 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
 > & {
   tool?: ToolProjection;
   parameters: Record<string, unknown> | null;
+  call: CapabilityCall;
 };
 
-/** What an author writes; `parameters` is the one field derived at definition. */
+/** What an author writes; the derived fields are added at definition. */
 export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
   AppCapability<Input, Output, Resource>,
-  "parameters"
+  "parameters" | "call"
 >;
 
 /**
@@ -96,14 +111,10 @@ function modelParametersOf(capability: {
 }
 
 /**
- * Identity at runtime, plus the one derived fact a tool needs. The JSON schema
+ * Identity at runtime, plus the derived facts a caller needs. The JSON schema
  * comes from the capability's own input schema, so the model's arguments and
- * the handler's validation cannot drift apart.
- *
- * An approval is only reachable through an agent call, and an agent call is only
- * promised a card when the capability declares one: a gate whose card is missing
- * would park a person in front of an empty question, so defining one throws
- * instead.
+ * the handler's validation cannot drift apart; the call path is bound here,
+ * where the capability's input type is still known.
  */
 export function defineCapability<Input, Output extends object, Resource = undefined>(
   capability: CapabilityDefinition<Input, Output, Resource>,
@@ -111,5 +122,15 @@ export function defineCapability<Input, Output extends object, Resource = undefi
   return {
     ...capability,
     parameters: capability.tool?.kind === "tool" ? modelParametersOf(capability) : null,
+    call: {
+      authorize: async (context, raw) => {
+        const parsed = capability.input.safeParse(raw);
+        if (!parsed.success) return null;
+        if (capability.authorize === undefined) return undefined;
+
+        return await capability.authorize(context, parsed.data);
+      },
+      invoke: (context, raw) => invoke(capability, context, raw),
+    },
   };
 }

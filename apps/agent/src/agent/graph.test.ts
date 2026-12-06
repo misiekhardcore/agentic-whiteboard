@@ -36,10 +36,12 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
           toolCallId: call.id,
           name: call.name,
           args: call.args as Record<string, unknown>,
-          capability: {} as never,
-          resource: undefined,
+          call: {
+            authorize: () => Promise.resolve(undefined),
+            invoke: () => Promise.resolve({ ok: true }),
+          },
+          description: "Read the document.",
           approval: null,
-          card: null,
         },
       }),
     execute: (prepared, context) => {
