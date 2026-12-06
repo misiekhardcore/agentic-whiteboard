@@ -283,7 +283,7 @@ export const canvasCreate = writeVerb({
   kind: "create",
   name: "canvas.create",
   description:
-    "Create shapes. An arrow names the shapes its ends attach to in fromId/toId, a line is the free stroke, and an id is never reused.",
+    "Create shapes. An arrow names both ends in fromId/toId: ids on the board or ids it gives in this call. A line is the free stroke, and an id is never reused.",
   fields: { shapes: z.array(focusedShapeSchema).min(1).max(50) },
   shapeIds: (input, result) =>
     result.records?.shapes.map((shape) => shape.id) ??
