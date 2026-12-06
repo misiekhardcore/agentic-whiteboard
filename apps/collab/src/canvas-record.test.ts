@@ -133,6 +133,21 @@ describe("building a create action", () => {
     ).toEqual({ code: "invalid-input", name: "RoomOwnerError" });
   });
 
+  it("refuses an arrow that names no shape to connect", () => {
+    // A floating arrow is a line with a head: tldraw draws its default
+    // 0→200 body wherever the intent put it, and nothing follows the blocks it
+    // was meant to join. The refusal tells the model to name the ends.
+    expect(
+      refusal(() =>
+        buildCanvasAction(
+          { shapes: [shape("card-1"), shape("card-2", 300)], bindings: [] },
+          { kind: "create", shapes: [{ type: "arrow", id: "arrow-1", x: 120, y: 80 }] },
+          meta,
+        ),
+      ),
+    ).toEqual({ code: "invalid-input", name: "RoomOwnerError" });
+  });
+
   it("binds an arrow's named ends when it is created", () => {
     const action = buildCanvasAction(
       { shapes: [shape("card-1"), shape("card-2", 300)], bindings: [] },

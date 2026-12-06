@@ -285,6 +285,16 @@ function createRecords(
   });
 
   for (const { record, shape } of arrows) {
+    // An arrow whose ends name nothing is a line with a head: it keeps tldraw's
+    // default body and follows no shape, so a diagram built from them shows
+    // strokes floating over the blocks. The model is told what it left out.
+    if (shape.fromId === undefined && shape.toId === undefined) {
+      throw new RoomOwnerError(
+        "invalid-input",
+        `Arrow ${canvasShapeName(record.id)} names no shape: give fromId and toId, or use a line for a free stroke`,
+      );
+    }
+
     for (const [terminal, target] of [
       ["start", shape.fromId],
       ["end", shape.toId],
