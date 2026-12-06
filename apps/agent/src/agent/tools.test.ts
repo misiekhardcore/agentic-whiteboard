@@ -1,9 +1,11 @@
+import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { createToolCatalog } from "./tools";
-import type { AgentRunContext, PrepareOutcome, PreparedCall } from "./tools";
+import type { AgentRunContext, AgentTool, PrepareOutcome, PreparedCall } from "./tools";
 
 const run: AgentRunContext = {
   runId: "run-1",
@@ -69,6 +71,11 @@ function preparedOf(value: PrepareOutcome): PreparedCall {
   return value.prepared;
 }
 
+/** The fields the model is asked for, straight from the tool's own schema. */
+function shapeOf(definition: AgentTool): string[] {
+  return Object.keys((definition.schema as z.ZodObject<z.ZodRawShape>).shape);
+}
+
 function canvasRooms(calls: ApplyInput[]): RoomOwnerPort {
   return {
     snapshot: () => Promise.reject(new Error("The test does not snapshot.")),
@@ -86,19 +93,30 @@ function canvasRooms(calls: ApplyInput[]): RoomOwnerPort {
 describe("the agent's tool catalog", () => {
   it("does not ask the model for a workspace or a request key the run supplies", () => {
     const definitions = catalogFor().catalog.definitions();
-    const shapeOf = (name: string) =>
-      Object.keys(
-        (
-          definitions.find((definition) => definition.name === name)!.parameters as {
-            properties?: Record<string, unknown>;
-          }
-        ).properties ?? {},
-      );
+    const shapeOfDefinition = (name: string) =>
+      shapeOf(definitions.find((definition) => definition.name === name)!);
 
-    expect(shapeOf("doc.read")).toEqual(["view"]);
-    expect(shapeOf("doc.append")).toEqual(["block"]);
-    expect(shapeOf("doc.replace")).toEqual(["blockId", "block"]);
-    expect(shapeOf("workspace.archive")).toEqual([]);
+    expect(shapeOfDefinition("doc.read")).toEqual(["view"]);
+    expect(shapeOfDefinition("doc.append")).toEqual(["block"]);
+    expect(shapeOfDefinition("doc.replace")).toEqual(["blockId", "block"]);
+    expect(shapeOfDefinition("workspace.archive")).toEqual([]);
+  });
+
+  it("sends the capability's own schema to the provider, limits and all", () => {
+    // Nothing between the capability and the model trims a bound: the tool
+    // carries the capability's input, so what the model reads is what `invoke`
+    // validates.
+    const definition = catalogFor()
+      .catalog.definitions()
+      .find((candidate) => candidate.name === "canvas.create");
+    const parameters = JSON.stringify(
+      (convertToOpenAITool(definition!) as { function: { parameters: unknown } }).function
+        .parameters,
+    );
+
+    expect(parameters).toContain('"maxLength":10000');
+    expect(parameters).toContain('"maxItems":50');
+    expect(parameters).toContain('"pattern"');
   });
 
   it("reads the model-only view of a canvas write and stamps the replay key", async () => {
@@ -124,11 +142,7 @@ describe("the agent's tool catalog", () => {
       .definitions()
       .find((candidate) => candidate.name === "canvas.create");
     expect(definition).toBeDefined();
-    expect(
-      Object.keys(
-        (definition!.parameters as { properties?: Record<string, unknown> }).properties ?? {},
-      ),
-    ).not.toContain("idempotencyKey");
+    expect(shapeOf(definition!)).not.toContain("idempotencyKey");
 
     const prepared = preparedOf(
       await catalog.prepare(
