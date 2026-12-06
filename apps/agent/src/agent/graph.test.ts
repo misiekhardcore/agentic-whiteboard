@@ -127,8 +127,11 @@ describe("the agent graph", () => {
     // `createAgent` binds the tool objects, so the model sees the capability's
     // own tool: its name, its description and the registry's trimmed schema.
     expect(model.boundTools[0]![0]).toMatchObject({
-      name: "doc.read",
-      description: "Read the document.",
+      type: "function",
+      function: {
+        name: "doc.read",
+        description: "Read the document.",
+      },
     });
     expect(executed).toEqual([
       {

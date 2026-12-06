@@ -249,7 +249,21 @@ function declineMessageFor(description: string, note: string | null): string {
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
-  const boundModel = definitions.length > 0 ? model.bindTools!(definitions) : model;
+  // LangChain's `convertToOpenAITool` only wraps LangChain tools; a plain
+  // function definition is passed through unchanged, so hand it the OpenAI tool
+  // shape (`{ type: "function", function: {...} }`) it expects on the wire.
+  const openAiTools =
+    definitions.length > 0
+      ? definitions.map((definition) => ({
+          type: "function",
+          function: {
+            name: definition.name,
+            description: definition.description,
+            parameters: definition.parameters,
+          },
+        }))
+      : [];
+  const boundModel = openAiTools.length > 0 ? model.bindTools!(openAiTools) : model;
   const newId = dependencies.newId ?? (() => crypto.randomUUID());
 
   async function reason(state: typeof AgentState.State) {
