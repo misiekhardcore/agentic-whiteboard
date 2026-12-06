@@ -137,6 +137,17 @@ describe("answering a parked card from the app", () => {
     expect(answer).toMatchObject({ state: "refused", httpStatus: 409 });
   });
 
+  it("refuses an answer that names no run status", async () => {
+    respond = (response) => {
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(JSON.stringify({}));
+    };
+
+    await expect(
+      decideApproval(session, { runId: "run-1", toolCallId: "call-1" }, { decision: "approve" }),
+    ).resolves.toMatchObject({ state: "refused", httpStatus: 502 });
+  });
+
   it("answers 502 when the agent cannot be reached", async () => {
     process.env.AGENT_URL = "http://127.0.0.1:1";
 

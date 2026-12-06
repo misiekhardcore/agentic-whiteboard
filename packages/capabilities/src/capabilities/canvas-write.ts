@@ -283,7 +283,7 @@ export const canvasCreate = writeVerb({
   kind: "create",
   name: "canvas.create",
   description:
-    "Create shapes: geo, text, note, arrow, line, draw. Position and size are `x`, `y`, `w`, `h` (not width/height); `text` is what the shape shows (not label); fromId/toId attach an arrow's ends; never reuse an id.",
+    "Create shapes. An arrow names the shapes its ends attach to in fromId/toId, a line is the free stroke, and an id is never reused.",
   fields: { shapes: z.array(focusedShapeSchema).min(1).max(50) },
   shapeIds: (input, result) =>
     result.records?.shapes.map((shape) => shape.id) ??

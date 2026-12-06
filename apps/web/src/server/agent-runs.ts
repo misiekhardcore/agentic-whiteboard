@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { invoke, readWorkspace } from "@v2/capabilities";
 import type { AgentRunStatus, AgentThread, ApprovalDecision, RefusalCode } from "@v2/contracts";
+import { isAgentRunStatus } from "@v2/contracts";
 import { createAgentStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
 
@@ -174,20 +175,34 @@ export async function decideApproval(
     };
   }
 
-  const body = (await response.json().catch(() => ({}))) as { status?: unknown; error?: unknown };
+  const body: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
     return {
       state: "refused",
       httpStatus: response.status,
-      message: typeof body.error === "string" ? body.error : "This approval could not be answered.",
+      message:
+        typeof body === "object" &&
+        body !== null &&
+        "error" in body &&
+        typeof body.error === "string"
+          ? body.error
+          : "This approval could not be answered.",
     };
   }
 
-  return {
-    state: "answered",
-    runStatus: typeof body.status === "string" ? (body.status as AgentRunStatus) : "idle",
-  };
+  const status =
+    typeof body === "object" && body !== null && "status" in body ? body.status : undefined;
+
+  if (!isAgentRunStatus(status)) {
+    return {
+      state: "refused",
+      httpStatus: 502,
+      message: "The agent service answered the approval without a run status.",
+    };
+  }
+
+  return { state: "answered", runStatus: status };
 }
 
 /** Stops a run the person owns. The run row is the only source of ownership. */

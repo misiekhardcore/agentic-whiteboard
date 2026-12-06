@@ -17,11 +17,14 @@ export const AGENT_RUN_STATUSES = [
 
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 
+export function isAgentRunStatus(value: unknown): value is AgentRunStatus {
+  return AGENT_RUN_STATUSES.some((status) => status === value);
+}
+
 /**
  * The history endpoint's body. The messages are the AI SDK's own UI messages,
  * converted from the newest checkpoint by the agent service, so both processes
  * speak the same type the panel renders and no custom event protocol exists.
- * A parked call travels here too, so a reload shows the same card.
  */
 export type AgentThread = {
   runId: string | null;

@@ -44,8 +44,6 @@ describe("the capability registry's tool projection", () => {
       expect(tool.tool?.runSupplies, tool.name).toContain("workspaceId");
       if (tool.effect === "write" && !tool.name.startsWith("workspace.")) {
         // The run stamps the replay key; the model never sees the field.
-        // Archiving states a target, not an edit, so a replay is the same
-        // archive twice and declares no key of its own.
         expect(tool.tool?.runSupplies, tool.name).toContain("idempotencyKey");
       }
       expect(tool.callers).toContain("agent");

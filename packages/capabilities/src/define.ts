@@ -6,7 +6,9 @@ import { invoke } from "./invoke";
 
 /**
  * How a capability appears to the model. Only a capability the agent may call
- * declares one: its `callers` already say the model cannot reach the others.
+ * declares one, and then it is either a tool or the reason it is withheld. A
+ * capability only people may call declares nothing: its `callers` already say
+ * the model cannot reach it.
  */
 export type ToolProjection = {
   kind: "tool";
