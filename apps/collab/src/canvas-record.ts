@@ -285,12 +285,31 @@ function createRecords(
   });
 
   for (const { record, shape } of arrows) {
+    // The ends are the binding. An arrow that names neither is a line with a
+    // head: it keeps tldraw's default body and follows no shape. One that names
+    // only one keeps that default body on the free end, so it still hangs off
+    // the block it named. Both ends, or the model is told what it left out.
+    if (shape.fromId === undefined || shape.toId === undefined) {
+      throw new RoomOwnerError(
+        "invalid-input",
+        `Arrow ${canvasShapeName(record.id)} must name both ends: give fromId and toId, or use a line for a free stroke`,
+      );
+    }
+
     for (const [terminal, target] of [
       ["start", shape.fromId],
       ["end", shape.toId],
     ] as const) {
-      if (target === undefined) continue;
       const targetId = canvasShapeId(target);
+      // `named` holds the arrow itself, so naming it would pass the existence
+      // check and write a binding whose ends are one record: the content
+      // validator rejects that, and the arrow would read as unbound.
+      if (targetId === record.id) {
+        throw new RoomOwnerError(
+          "invalid-input",
+          `Arrow ${canvasShapeName(record.id)} cannot name itself as an end`,
+        );
+      }
       if (!existing.has(targetId) && !named.has(targetId)) {
         throw new RoomOwnerError("invalid-input", `Shape ${targetId} does not exist`);
       }

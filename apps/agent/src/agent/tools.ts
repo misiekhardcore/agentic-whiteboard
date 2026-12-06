@@ -1,6 +1,21 @@
-import { agentCapabilities, invoke } from "@v2/capabilities";
-import type { AppCapability, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
-import type { AgentActor, Result, RoomOwnerPort } from "@v2/contracts";
+import type { StructuredToolInterface } from "@langchain/core/tools";
+import { agentCapabilities } from "@v2/capabilities";
+import type {
+  CapabilityCall,
+  CapabilityContext,
+  ModelSchema,
+  ToolSuppliedField,
+  WorkspaceReader,
+} from "@v2/capabilities";
+import type {
+  AgentActor,
+  ApprovalKind,
+  Refusal,
+  Result,
+  RoomOwnerPort,
+  UserActor,
+} from "@v2/contracts";
+import { tool } from "langchain/tools";
 
 export type AgentRunContext = {
   runId: string;
@@ -13,12 +28,8 @@ export type AgentRunContext = {
 
 export type ToolCall = { id: string; name: string; args: unknown };
 
-export type ToolDefinition = {
-  name: string;
-  description: string;
-  /** The wire schema: the capability's `parameters`, already trimmed of noise. */
-  parameters: Record<string, unknown>;
-};
+/** The tool the catalog hands the graph: LangChain's own tool interface. */
+export type AgentTool = StructuredToolInterface;
 
 export type ToolResult = { ok: boolean; output: unknown };
 
@@ -30,29 +41,91 @@ export function idempotencyKeyFor(runId: string, callId: string): string {
   return `${runId}-${callId}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80);
 }
 
-/** Tools are executed through the capability kernel, never directly. */
+/** A call that passed the kernel's caller, input and authorization checks. */
+export type PreparedCall = {
+  toolCallId: string;
+  name: string;
+  args: Record<string, unknown>;
+  /** The capability's own call path, bound where its input type was known. */
+  call: CapabilityCall;
+  /** The capability's description: what the model reads, and what the card shows. */
+  description: string;
+  /** The declaration, straight from the capability. */
+  approval: ApprovalKind | null;
+};
+
+export type PrepareOutcome =
+  { kind: "ready"; prepared: PreparedCall } | { kind: "refused"; result: ToolResult };
+
+/**
+ * Tools are executed through the capability kernel, never directly. A gated
+ * capability has no ordinary execute: it is prepared (authorized), parked, and
+ * committed only once a person answers.
+ */
 export type ToolCatalog = {
-  definitions(): ToolDefinition[];
-  execute(call: ToolCall, run: AgentRunContext): Promise<ToolResult>;
+  /** What the model is bound to, one per capability the registry projects. */
+  definitions(): AgentTool[];
+  prepare(call: ToolCall, run: AgentRunContext): Promise<PrepareOutcome>;
+  execute(prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult>;
+  /** Applies a prepared call, re-authorized as the person who approved it. */
+  commit(input: {
+    prepared: PreparedCall;
+    approverUserId: string;
+    run: AgentRunContext;
+  }): Promise<ToolResult>;
 };
 
 /** A capability the registry projects as a tool, narrowed to its projection. */
 type ProjectedCapability = (typeof agentCapabilities)[number] & {
-  tool: { kind: "tool"; runSupplies?: readonly string[] };
+  tool: { kind: "tool"; runSupplies?: readonly ToolSuppliedField[] };
+  modelSchema: ModelSchema;
 };
 
+/**
+ * The capabilities the model may call. A model schema is present exactly when a
+ * capability declares a tool projection, so its presence is the whole question.
+ */
 export const projectedCapabilities = agentCapabilities.filter(
-  (capability): capability is ProjectedCapability => capability.tool?.kind === "tool",
+  (capability): capability is ProjectedCapability => capability.modelSchema !== undefined,
 );
+
+/**
+ * A tool is a LangChain definition and nothing more: the capability's name, the
+ * description the model reads and the schema it fills in. There is no
+ * implementation here because no tool executes itself — the catalog prepares,
+ * authorizes and commits every call through the kernel.
+ */
+function agentTool(capability: ProjectedCapability) {
+  return tool({
+    name: capability.name,
+    description: capability.description,
+    schema: capability.modelSchema,
+  });
+}
+
+/**
+ * What the run supplies for each field it withholds from the model. The record
+ * is keyed by the same union the capabilities declare, so every named field has
+ * a value here and a misspelled one cannot compile.
+ */
+const suppliedValues: Record<
+  ToolSuppliedField,
+  (run: AgentRunContext, callId: string) => string | null
+> = {
+  idempotencyKey: (run, callId) => idempotencyKeyFor(run.runId, callId),
+  workspaceId: (run) => run.workspaceId,
+};
 
 function runValuesOf(
   capability: ProjectedCapability,
   run: AgentRunContext,
+  callId: string,
 ): Record<string, unknown> {
   const values: Record<string, unknown> = {};
 
   for (const field of capability.tool.runSupplies ?? []) {
-    if (field in run) values[field] = (run as unknown as Record<string, unknown>)[field];
+    const value = suppliedValues[field](run, callId);
+    if (value !== null) values[field] = value;
   }
 
   return values;
@@ -65,6 +138,22 @@ function actorFor(run: AgentRunContext): AgentActor {
     accountId: run.accountId,
     requestedByUserId: run.requestedByUserId,
   };
+}
+
+function personFor(userId: string, accountId: string): UserActor {
+  return { type: "user", userId, accountId };
+}
+
+function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
+  return {
+    ok: false,
+    code,
+    error,
+    hint:
+      code === "forbidden"
+        ? "Tell the person what you tried and let them decide; do not retry it."
+        : undefined,
+  } satisfies Result<object>;
 }
 
 /**
@@ -104,55 +193,121 @@ export function createToolCatalog(ports: {
     },
   });
 
+  function capabilityNamed(name: string): ProjectedCapability | undefined {
+    return projectedCapabilities.find((candidate) => candidate.name === name);
+  }
+
+  const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
+    // A gated change never runs through the ordinary path, not even with the
+    // capability in hand: only `commit`, after a person answers, may apply it.
+    if (prepared.approval !== null) {
+      return {
+        ok: false,
+        output: refusalOutput("This change needs a person's approval and none was given."),
+      };
+    }
+
+    const result = await prepared.call.invoke(contextFor(run), prepared.args);
+    return { ok: result.ok, output: result };
+  };
+
   return {
-    definitions(): ToolDefinition[] {
-      // `parameters` is derived once at definition, not here: re-serializing
-      // the validator schema is what put `$schema`, patterns and bounds back on
-      // the wire after they had been trimmed.
-      return projectedCapabilities.map((capability) => ({
-        name: capability.name,
-        description: capability.description,
-        parameters: capability.parameters ?? { type: "object", properties: {} },
-      }));
+    definitions(): AgentTool[] {
+      // The tool carries the capability's own schema. LangChain is what turns a
+      // tool into a provider's wire shape, so nothing is projected twice.
+      return projectedCapabilities.map(agentTool);
     },
 
-    async execute(call, run): Promise<ToolResult> {
-      const capability = projectedCapabilities.find((candidate) => candidate.name === call.name);
+    async prepare(call, run): Promise<PrepareOutcome> {
+      const capability = capabilityNamed(call.name);
 
       if (capability === undefined) {
         return {
-          ok: false,
-          output: {
+          kind: "refused",
+          result: {
             ok: false,
-            code: "not-found",
-            error: `There is no tool called ${call.name}.`,
-          } satisfies Result<object>,
+            output: {
+              ok: false,
+              code: "not-found",
+              error: `There is no tool called ${call.name}.`,
+            } satisfies Result<object>,
+          },
         };
       }
 
-      // The run names the workspace and stamps the replay key; a model
-      // argument can only override a field the capability did not hand it.
-      const supplied = capability.tool?.runSupplies ?? [];
-      const result = await invoke(
-        capability as AppCapability<unknown, Record<string, unknown>, unknown>,
-        contextFor(run),
-        {
-          ...(call.args as Record<string, unknown>),
-          ...runValuesOf(capability, run),
-          ...(supplied.includes("idempotencyKey")
-            ? { idempotencyKey: idempotencyKeyFor(run.runId, call.id) }
-            : {}),
+      // The run names the workspace and stamps the replay key; a model argument
+      // can only fill a field the capability did not hand it.
+      const args = {
+        ...(call.args as Record<string, unknown>),
+        ...runValuesOf(capability, run, call.id),
+      };
+
+      // `authorize` is the capability's own, reached through its bound call so
+      // its input type does not have to be known here.
+      const allowed = await capability.call.authorize(contextFor(run), args);
+
+      if (allowed === null) {
+        return {
+          kind: "refused",
+          result: {
+            ok: false,
+            output: {
+              ok: false,
+              code: "not-found",
+              error: "That item could not be found.",
+            } satisfies Result<object>,
+          },
+        };
+      }
+
+      return {
+        kind: "ready",
+        prepared: {
+          toolCallId: call.id,
+          name: capability.name,
+          args,
+          call: capability.call,
+          description: capability.description,
+          approval: capability.approval ?? null,
         },
+      };
+    },
+
+    execute,
+
+    async commit({ prepared, approverUserId, run }): Promise<ToolResult> {
+      // The call was prepared when it parked, so its capability and arguments
+      // come from the checkpoint's interrupt, never from the model's second
+      // attempt.
+      const approver = personFor(approverUserId, run.accountId);
+
+      // The approval lends no authority: the person who answered it must be able
+      // to make this change themselves, re-read fresh at commit time.
+      const allowed = await prepared.call.authorize(
+        { ...contextFor(run), actor: approver },
+        prepared.args,
       );
 
+      if (allowed === null) {
+        return {
+          ok: false,
+          output: refusalOutput(
+            `You cannot ${prepared.name} yourself, so the approval was not applied.`,
+          ),
+        };
+      }
+
+      const result = await prepared.call.invoke(contextFor(run), prepared.args);
       return { ok: result.ok, output: result };
     },
   };
 }
 
-export function agentWorkspaces(findById: WorkspaceReader["findById"]): WorkspaceReader {
+export function agentWorkspaces(
+  port: Pick<WorkspaceReader, "findById" | "setArchived">,
+): WorkspaceReader {
   return {
-    findById,
+    ...port,
     listForAccount: () =>
       Promise.reject(
         new Error(

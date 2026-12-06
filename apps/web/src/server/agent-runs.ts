@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import { invoke, readWorkspace } from "@v2/capabilities";
-import type { AgentRunStatus, AgentThread, RefusalCode } from "@v2/contracts";
+import type { AgentRunStatus, AgentThread, ApprovalDecision, RefusalCode } from "@v2/contracts";
+import { isAgentRunStatus } from "@v2/contracts";
 import { createAgentStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
 
@@ -136,6 +137,72 @@ function ownedBy(run: AgentRun, session: SessionActor): boolean {
   return (
     run.accountId === session.actor.accountId && run.requestedByUserId === session.actor.userId
   );
+}
+
+export type ApprovalAnswer =
+  | { state: "answered"; runStatus: AgentRunStatus }
+  | { state: "refused"; httpStatus: number; message: string };
+
+/**
+ * Answers a parked card as the signed-in person. The agent decides whether the
+ * answer is allowed and commits with that person's authority; this proxy only
+ * says who is answering and which parked call the answer is for.
+ */
+export async function decideApproval(
+  session: SessionActor,
+  parked: { runId: string; toolCallId: string },
+  decision: ApprovalDecision,
+): Promise<ApprovalAnswer> {
+  let response: Response;
+  try {
+    response = await fetch(`${agentBaseUrl()}/approvals/decision`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        ...decision,
+        runId: parked.runId,
+        toolCallId: parked.toolCallId,
+        decidedByUserId: session.actor.userId,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(60_000),
+    });
+  } catch {
+    return {
+      state: "refused",
+      httpStatus: 502,
+      message: "The agent service is not answering. Try again in a moment.",
+    };
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    return {
+      state: "refused",
+      httpStatus: response.status,
+      message:
+        typeof body === "object" &&
+        body !== null &&
+        "error" in body &&
+        typeof body.error === "string"
+          ? body.error
+          : "This approval could not be answered.",
+    };
+  }
+
+  const status =
+    typeof body === "object" && body !== null && "status" in body ? body.status : undefined;
+
+  if (!isAgentRunStatus(status)) {
+    return {
+      state: "refused",
+      httpStatus: 502,
+      message: "The agent service answered the approval without a run status.",
+    };
+  }
+
+  return { state: "answered", runStatus: status };
 }
 
 /** Stops a run the person owns. The run row is the only source of ownership. */

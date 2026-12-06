@@ -85,6 +85,13 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
             run.leaseExpiresAt.getTime() <= now.getTime(),
         ),
       ),
+    reopenRun: (runId, now) => {
+      const run = runs.get(runId);
+      if (run === undefined || run.status !== "awaiting_approval") return Promise.resolve(null);
+      const reopened: AgentRun = { ...run, status: "running", abortReason: null, updatedAt: now };
+      runs.set(runId, reopened);
+      return Promise.resolve(reopened);
+    },
     isRunning: (runId) => Promise.resolve(runs.get(runId)?.status === "running"),
     findWorkspace: (id) =>
       Promise.resolve(

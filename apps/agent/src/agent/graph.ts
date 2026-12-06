@@ -1,20 +1,24 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import {
-  HumanMessage,
-  SystemMessage,
-  ToolMessage,
-  isAIMessage,
-  isAIMessageChunk,
-} from "@langchain/core/messages";
-import type { BaseMessage, BaseMessageChunk } from "@langchain/core/messages";
+import { HumanMessage, isAIMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
+import type { BaseMessage } from "@langchain/core/messages";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
-import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
-import type { AgentRunStatus } from "@v2/contracts";
+import {
+  Annotation,
+  Command,
+  END,
+  Send,
+  START,
+  StateGraph,
+  interrupt,
+  isGraphInterrupt,
+} from "@langchain/langgraph";
+import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
+import { declineMessage } from "./approvals";
 import { cancelledToolResults, trimMessages } from "./messages";
 import { reasoningTextOf } from "./reasoning";
-import type { AgentRunContext, ToolCatalog } from "./tools";
+import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
 
 export type AgentOutcome = {
   status: Exclude<AgentRunStatus, "running">;
@@ -30,6 +34,13 @@ export type AuthorityCheck = {
 
 export type Usage = { inputTokens: number; outputTokens: number };
 
+export type ResumeAnswer = {
+  toolCallId: string;
+  decision: "approve" | "reject" | "revise";
+  /** The person's own words on a decline; the decline handler composes them. */
+  note?: string | null;
+};
+
 export type AgentGraphDependencies = {
   model: BaseChatModel;
   catalog: ToolCatalog;
@@ -38,9 +49,11 @@ export type AgentGraphDependencies = {
   run: AgentRunContext;
   emit?: (chunk: UIMessageChunk) => void;
   onUsage?: (usage: Usage) => void;
+  now?: () => Date;
   signal?: AbortSignal;
   newId?: () => string;
   recursionLimit?: number;
+  approverUserId?: string | null;
 };
 
 const AgentState = Annotation.Root({
@@ -61,6 +74,39 @@ const SYSTEM_PROMPT = [
   "asked for, say so plainly.",
 ].join(" ");
 
+type ToolApproval = {
+  id: string;
+  value: {
+    type: "tool_approval";
+    tool_call_id: string;
+    name: string;
+    args: Record<string, unknown>;
+    description: string;
+  };
+};
+
+export type PendingApproval = {
+  toolCallId: string;
+  capability: string;
+  args: Record<string, unknown>;
+  description: string;
+};
+
+type Snapshot = {
+  values?: { messages?: BaseMessage[]; outcome?: AgentOutcome | null };
+  next?: string[];
+  tasks?: { id: string; name: string; interrupts?: ToolApproval[] }[];
+};
+
+type AgentGraph = {
+  invoke(
+    input: unknown,
+    config: unknown,
+  ): Promise<{ messages?: BaseMessage[]; outcome?: AgentOutcome | null; __interrupt__?: unknown }>;
+  getState(config: unknown): Promise<Snapshot>;
+  updateState(config: unknown, values: unknown): Promise<unknown>;
+};
+
 type ReportedUsage = {
   input_tokens?: number;
   output_tokens?: number;
@@ -72,13 +118,9 @@ type ReportedUsage = {
   completionTokens?: number;
 };
 
-/**
- * LangGraph streams the model call, so a provider answers with a chunk
- * aggregate whose counts sit in `response_metadata`; a non-streaming call puts
- * the same numbers in `usage_metadata`. Both are read here, or the run row's
- * token usage stays zero for any provider that streams.
- */
 function usageOf(message: BaseMessage): Usage | null {
+  // `invoke` answers with a whole message; a streamed chunk is not one, and its
+  // counts are read from the provider metadata below.
   const usageMetadata = isAIMessage(message) ? message.usage_metadata : undefined;
 
   if (usageMetadata !== undefined) {
@@ -92,7 +134,7 @@ function usageOf(message: BaseMessage): Usage | null {
     usage?: ReportedUsage;
     tokenUsage?: ReportedUsage;
   };
-  const reported = metadata.tokenUsage ?? metadata.usage;
+  const reported = metadata?.tokenUsage ?? metadata?.usage;
   if (reported === undefined) return null;
 
   const inputTokens =
@@ -111,17 +153,10 @@ function usageOf(message: BaseMessage): Usage | null {
   return { inputTokens, outputTokens };
 }
 
-function toolCallsOf(message: BaseMessage | undefined) {
-  if (message === undefined) return [];
-  return isAIMessage(message) ? (message.tool_calls ?? []) : [];
+function refused(error: string, code: Refusal["code"] = "forbidden"): Result<object> {
+  return { ok: false, code, error };
 }
 
-/**
- * What the model reads of a tool's result. The board's records are the panel's
- * to draw: the model gets the revision, the ids and the note, and stops paying
- * for every tldraw prop on the next call. The emitted event keeps the whole
- * output, because the browser needs the records.
- */
 function modelFacing(output: unknown): unknown {
   if (typeof output !== "object" || output === null) return output;
 
@@ -130,25 +165,88 @@ function modelFacing(output: unknown): unknown {
   return copy;
 }
 
-export function createAgentGraph(dependencies: AgentGraphDependencies) {
+function toolResult(call: { id: string; name: string }, result: ToolResult): ToolMessage {
+  return new ToolMessage({
+    tool_call_id: call.id,
+    name: call.name,
+    content: JSON.stringify(modelFacing(result.output)),
+    status: result.ok ? "success" : "error",
+  });
+}
+
+class RunEnded extends Error {
+  constructor(readonly outcome: AgentOutcome) {
+    super(outcome.reason ?? outcome.status);
+    this.name = "RunEnded";
+  }
+}
+
+function endingOrThrow(dependencies: AgentGraphDependencies, error: unknown): AgentOutcome | never {
+  const ended = endingIn(error);
+  if (ended !== null) return ended;
+
+  if (/recursion/i.test(messageChain(error))) {
+    return { status: "failed", reason: "step-budget-exhausted" };
+  }
+
+  throw error;
+}
+
+function endingIn(error: unknown): AgentOutcome | null {
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 6 && current !== undefined && current !== null; depth += 1) {
+    if (current instanceof RunEnded) return current.outcome;
+
+    const carried = (current as { outcome?: AgentOutcome }).outcome;
+    if (carried !== undefined && typeof carried.status === "string") return carried;
+
+    current = (current as { cause?: unknown }).cause;
+  }
+
+  return null;
+}
+
+function messageChain(error: unknown): string {
+  const messages: string[] = [];
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 6 && current instanceof Error; depth += 1) {
+    messages.push(current.message);
+    current = (current as { cause?: unknown }).cause;
+  }
+
+  return messages.join(" | ");
+}
+
+function pendingOf(snapshot: Snapshot): ToolApproval[] {
+  return (snapshot.tasks ?? [])
+    .flatMap((task) => task.interrupts ?? [])
+    .filter((interrupt): interrupt is ToolApproval => interrupt.value?.type === "tool_approval");
+}
+
+function configOf(dependencies: AgentGraphDependencies): Record<string, unknown> {
+  return {
+    configurable: { thread_id: dependencies.run.conversationId },
+    recursionLimit: dependencies.recursionLimit ?? 12,
+  };
+}
+
+function toolCallsOf(message: BaseMessage | undefined) {
+  if (message === undefined) return [];
+  return (
+    (message as { tool_calls?: { id?: string; name: string; args: Record<string, unknown> }[] })
+      .tool_calls ?? []
+  );
+}
+
+export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
   const { model, catalog, authority, run, signal } = dependencies;
+  // The catalog's tools are LangChain tools, so the model is bound to them as
+  // they are and LangChain converts them for whichever provider is configured.
   const definitions = catalog.definitions();
-  // Bind the wire form the registry already derived. Binding the validator
-  // schema instead re-serialized `$schema`, patterns and numeric bounds onto
-  // every call after they had been trimmed.
-  const boundModel =
-    definitions.length > 0
-      ? model.bindTools!(
-          definitions.map((definition) => ({
-            type: "function" as const,
-            function: {
-              name: definition.name,
-              description: definition.description,
-              parameters: definition.parameters,
-            },
-          })),
-        )
-      : model;
+  const boundModel = definitions.length > 0 ? model.bindTools!(definitions) : model;
+  const newId = dependencies.newId ?? (() => crypto.randomUUID());
 
   async function reason(state: typeof AgentState.State) {
     const verdict = await authority.check();
@@ -156,8 +254,6 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
       return { outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome };
     }
 
-    // Cancelled tool repairs were applied to the checkpoint before this turn
-    // started, so the model only sees the current turn's input here.
     const response = await boundModel.invoke(
       [new SystemMessage(SYSTEM_PROMPT), ...trimMessages(state.messages)],
       { signal },
@@ -166,168 +262,256 @@ export function createAgentGraph(dependencies: AgentGraphDependencies) {
     const usage = usageOf(response);
     if (usage !== null) dependencies.onUsage?.(usage);
 
+    const reasoning = reasoningTextOf(response);
+    if (reasoning.length > 0) {
+      const rid = newId();
+      dependencies.emit?.({ type: "reasoning-start", id: rid });
+      dependencies.emit?.({ type: "reasoning-delta", id: rid, delta: reasoning });
+      dependencies.emit?.({ type: "reasoning-end", id: rid });
+    }
+
+    const content =
+      typeof (response as { content?: unknown }).content === "string"
+        ? (response as { content: string }).content
+        : "";
+    if (content.length > 0) {
+      const tid = newId();
+      dependencies.emit?.({ type: "text-start", id: tid });
+      dependencies.emit?.({ type: "text-delta", id: tid, delta: content });
+      dependencies.emit?.({ type: "text-end", id: tid });
+    }
+
     return { messages: [response] };
   }
 
-  async function tools(state: typeof AgentState.State) {
-    const last = state.messages.at(-1);
-    const calls = toolCallsOf(last);
-    const results = [];
+  /** A failure is a value: the model reads the reason, as with any refusal. */
+  const unavailable = (error: unknown): ToolResult => ({
+    ok: false,
+    output: refused(error instanceof Error ? error.message : "The tool failed.", "unavailable"),
+  });
 
-    for (const call of calls) {
-      // The same check stands in front of a read as in front of a write: a
-      // person who has left the account does not keep reading its documents.
-      const verdict = await authority.check();
-      if (!verdict.ok) {
-        return {
-          messages: results,
-          outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome,
-        };
-      }
+  /** A call that throws is still an answer, so it ends like every other one. */
+  const attempt = async (run: () => Promise<ToolResult>): Promise<ToolResult> => {
+    try {
+      return await run();
+    } catch (error) {
+      return unavailable(error);
+    }
+  };
 
-      const toolCallId = call.id ?? "";
-      dependencies.emit?.({
-        type: "tool-input-available",
-        toolCallId,
-        toolName: call.name,
-        input: call.args,
-      });
+  /** The one tail of a call: the result the model reads, and the panel's copy. */
+  const finish = (call: { id: string; name: string }, result: ToolResult) => {
+    dependencies.emit?.({
+      type: "tool-output-available",
+      toolCallId: call.id,
+      output: result.output,
+    });
+    return { messages: [toolResult(call, result)] };
+  };
 
-      let result: Awaited<ReturnType<ToolCatalog["execute"]>>;
-      try {
-        result = await catalog.execute({ id: toolCallId, name: call.name, args: call.args }, run);
-      } catch (error) {
-        // A tool that throws is a failed result the model can react to; an
-        // error outside the nodes belongs to the wrapper and ends the run.
-        result = {
-          ok: false,
-          output: {
-            ok: false,
-            code: "unavailable",
-            error: error instanceof Error ? error.message : "The tool failed.",
-          },
-        };
-      }
+  async function tools(payload: {
+    call: { id?: string; name: string; args: Record<string, unknown> };
+  }) {
+    const call = payload.call;
+    const toolCallId = call.id ?? "";
 
-      results.push(
+    const verdict = await authority.check();
+    if (!verdict.ok) {
+      return {
+        messages: [],
+        outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome,
+      };
+    }
+
+    // The model asked for this call, so the panel shows it whatever the answer
+    // turns out to be.
+    dependencies.emit?.({
+      type: "tool-input-available",
+      toolCallId,
+      toolName: call.name,
+      input: call.args,
+    });
+
+    const target = { id: toolCallId, name: call.name };
+
+    let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
+    try {
+      prepared = await catalog.prepare({ id: toolCallId, name: call.name, args: call.args }, run);
+    } catch (error) {
+      return finish(target, unavailable(error));
+    }
+
+    if (prepared.kind === "refused") return finish(target, prepared.result);
+
+    const pc = prepared.prepared;
+
+    if (pc.approval === null) {
+      return finish(target, await attempt(() => catalog.execute(pc, run)));
+    }
+
+    const value = {
+      type: "tool_approval" as const,
+      tool_call_id: toolCallId,
+      name: call.name,
+      args: pc.args,
+      description: pc.description,
+    };
+
+    const decision: { type: string; note?: string | null } | undefined = interrupt(value);
+
+    if (decision?.type === "approve") {
+      const approverUserId = dependencies.approverUserId ?? run.requestedByUserId;
+      return finish(
+        target,
+        await attempt(() => catalog.commit({ prepared: pc, approverUserId, run })),
+      );
+    }
+
+    // The person's answer, composed by the one decline handler. The model
+    // reads it as this call's result, not as a rule in its prompt.
+    const message = declineMessage({
+      description: pc.description,
+      decision: decision?.type === "revise" ? "revise" : "reject",
+      note: decision?.note ?? null,
+    });
+    dependencies.emit?.({
+      type: "tool-output-available",
+      toolCallId,
+      output: { ok: false, code: "forbidden", error: message },
+    });
+    return {
+      messages: [
         new ToolMessage({
           tool_call_id: toolCallId,
           name: call.name,
-          content: JSON.stringify(modelFacing(result.output)),
-          status: result.ok ? "success" : "error",
+          content: message,
+          status: "error",
         }),
-      );
-
-      dependencies.emit?.({ type: "tool-output-available", toolCallId, output: result.output });
-    }
-
-    return { messages: results };
+      ],
+    };
   }
 
-  function next(state: typeof AgentState.State) {
+  function routeReason(state: typeof AgentState.State) {
     if (state.outcome !== null) return END;
-    return toolCallsOf(state.messages.at(-1)).length > 0 ? "tools" : END;
+    const last = state.messages.at(-1);
+    const calls = toolCallsOf(last);
+    if (calls.length === 0) return END;
+    return calls.map((call) => new Send("tools", { call }));
   }
 
   return new StateGraph(AgentState)
     .addNode("reason", reason)
     .addNode("tools", tools)
     .addEdge(START, "reason")
-    .addConditionalEdges("reason", next, ["tools", END])
+    .addConditionalEdges("reason", routeReason)
     .addEdge("tools", "reason")
-    .compile({ checkpointer: dependencies.checkpointer });
+    .compile({ checkpointer: dependencies.checkpointer }) as unknown as AgentGraph;
 }
 
-/** The person's text is the turn's only input; the transcript is the checkpoint. */
 export async function runAgentTurn(
   dependencies: AgentGraphDependencies,
   text: string,
 ): Promise<AgentOutcome> {
   const graph = createAgentGraph(dependencies);
-  const config = {
-    configurable: { thread_id: dependencies.run.conversationId },
-    recursionLimit: dependencies.recursionLimit ?? 12,
-  };
+  const config = configOf(dependencies);
 
-  // Repair cancelled tool calls before the turn starts, so the provider sees
-  // them in the correct order and reloaded history shows the cancelled results.
-  const priorSnapshot = await graph.getState(config);
-  const currentMessages = (priorSnapshot.values as { messages?: BaseMessage[] }).messages ?? [];
-  const repairs = cancelledToolResults(currentMessages);
+  const prior = await graph.getState(config);
+  const repairs = cancelledToolResults(prior.values?.messages ?? []);
   if (repairs.length > 0) {
     await graph.updateState(config, { messages: repairs });
   }
 
-  const stream = await graph.stream(
-    {
-      messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
-      outcome: null,
-    },
-    { ...config, signal: dependencies.signal, streamMode: "messages" },
+  let finalState: {
+    messages?: BaseMessage[];
+    outcome?: AgentOutcome | null;
+    __interrupt__?: unknown;
+  };
+  try {
+    finalState = await graph.invoke(
+      {
+        messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
+        outcome: null,
+      },
+      { ...config, signal: dependencies.signal },
+    );
+  } catch (error) {
+    if (isGraphInterrupt(error)) {
+      return { status: "awaiting_approval" };
+    }
+    return endingOrThrow(dependencies, error);
+  }
+
+  if (finalState.__interrupt__ !== undefined) {
+    return { status: "awaiting_approval" };
+  }
+
+  const outcome = finalState.outcome ?? null;
+  return outcome ?? { status: "idle" };
+}
+
+export async function resumeAgentTurn(
+  dependencies: AgentGraphDependencies,
+  answer: ResumeAnswer,
+): Promise<AgentOutcome> {
+  const graph = createAgentGraph({
+    ...dependencies,
+    approverUserId: dependencies.run.requestedByUserId,
+  });
+  const config = configOf(dependencies);
+  const snapshot = await graph.getState(config);
+  const target = pendingOf(snapshot).find(
+    (interrupt) => interrupt.value.tool_call_id === answer.toolCallId,
   );
 
-  let textId: string | null = null;
-  let reasoningId: string | null = null;
-  const newId = dependencies.newId ?? (() => crypto.randomUUID());
+  if (target === undefined) return { status: "idle" };
 
-  // A reasoning part closes when the answer it precedes begins, so each model
-  // call paints its thinking above its own text, in the order it produced them.
-  function endReasoning(): void {
-    if (reasoningId === null) return;
+  const payload =
+    answer.decision === "approve"
+      ? { type: "approve" as const }
+      : { type: answer.decision, note: answer.note ?? null };
 
-    dependencies.emit?.({ type: "reasoning-end", id: reasoningId });
-    reasoningId = null;
-  }
-
+  let finalState: {
+    messages?: BaseMessage[];
+    outcome?: AgentOutcome | null;
+    __interrupt__?: unknown;
+  };
   try {
-    for await (const chunk of stream) {
-      const [message] = chunk as [BaseMessageChunk | undefined, unknown];
-      if (message === undefined || !isAIMessageChunk(message)) continue;
-
-      const reasoning = reasoningTextOf(message);
-      if (reasoning.length > 0) {
-        if (reasoningId === null) {
-          reasoningId = newId();
-          dependencies.emit?.({ type: "reasoning-start", id: reasoningId });
-        }
-        dependencies.emit?.({ type: "reasoning-delta", id: reasoningId, delta: reasoning });
-      }
-
-      const content = typeof message.content === "string" ? message.content : "";
-      if (content.length > 0) {
-        endReasoning();
-
-        if (textId === null) {
-          textId = newId();
-          dependencies.emit?.({ type: "text-start", id: textId });
-        }
-        dependencies.emit?.({ type: "text-delta", id: textId, delta: content });
-      }
-    }
+    finalState = await graph.invoke(new Command({ resume: { [target.id]: payload } }), {
+      ...config,
+      signal: dependencies.signal,
+    });
   } catch (error) {
-    // Catch the recursion limit error and record step-budget-exhausted.
-    if (error instanceof Error && /recursion/i.test(error.message)) {
-      endReasoning();
-      if (textId !== null) dependencies.emit?.({ type: "text-end", id: textId });
-      return { status: "failed", reason: "step-budget-exhausted" };
+    if (isGraphInterrupt(error)) {
+      return { status: "awaiting_approval" };
     }
-    throw error;
+    return endingOrThrow(dependencies, error);
   }
 
-  endReasoning();
-  if (textId !== null) dependencies.emit?.({ type: "text-end", id: textId });
+  if (finalState.__interrupt__ !== undefined) {
+    return { status: "awaiting_approval" };
+  }
 
-  const snapshot = await graph.getState(config);
-  const outcome = (snapshot.values as { outcome?: AgentOutcome | null }).outcome;
-
+  const outcome = finalState.outcome ?? null;
   return outcome ?? { status: "idle" };
 }
 
 export async function readCheckpoint(dependencies: AgentGraphDependencies): Promise<BaseMessage[]> {
   const graph = createAgentGraph(dependencies);
-  const snapshot = await graph.getState({
-    configurable: { thread_id: dependencies.run.conversationId },
-  });
+  const snapshot = await graph.getState(configOf(dependencies));
 
-  return (snapshot.values as { messages?: BaseMessage[] }).messages ?? [];
+  return snapshot.values?.messages ?? [];
+}
+
+export async function pendingApprovals(
+  dependencies: AgentGraphDependencies,
+): Promise<PendingApproval[]> {
+  const graph = createAgentGraph(dependencies);
+  const snapshot = await graph.getState(configOf(dependencies));
+
+  return pendingOf(snapshot).map((interrupt) => ({
+    toolCallId: interrupt.value.tool_call_id,
+    capability: interrupt.value.name,
+    args: interrupt.value.args,
+    description: interrupt.value.description,
+  }));
 }

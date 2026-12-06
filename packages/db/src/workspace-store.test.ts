@@ -122,6 +122,34 @@ describe("the workspace store's index read", () => {
   });
 });
 
+describe("the workspace store's archive stamp", () => {
+  it("sets the stamp and records who archived, then clears both on restore", async () => {
+    const { store, database } = await stores();
+    await database.insert(user).values(ada);
+    await database.insert(workspace).values(row());
+
+    await store.setArchived({ id: "ws-1", archived: true, actorUserId: ada.id });
+
+    const archived = await store.findById("ws-1");
+    expect(archived?.archivedAt).not.toBeNull();
+
+    const kinds = async () =>
+      (
+        await database
+          .select({ kind: workspaceActivity.kind, actorUserId: workspaceActivity.actorUserId })
+          .from(workspaceActivity)
+          .where(eq(workspaceActivity.workspaceId, "ws-1"))
+      ).map((activity) => activity.kind);
+    expect(await kinds()).toEqual(["archived"]);
+
+    await store.setArchived({ id: "ws-1", archived: false, actorUserId: ada.id });
+
+    const restored = await store.findById("ws-1");
+    expect(restored?.archivedAt).toBeNull();
+    expect(await kinds()).toEqual(["archived", "restored"]);
+  });
+});
+
 describe("the workspace store's create", () => {
   it("writes the blank row and its creation activity together", async () => {
     const { store, database } = await stores();

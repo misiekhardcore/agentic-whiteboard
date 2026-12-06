@@ -1,7 +1,9 @@
 import { AIMessage, HumanMessage, isToolMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import type { UIMessageChunk } from "ai";
+import { tool } from "langchain/tools";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
@@ -23,16 +25,35 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
 
   const port: ToolCatalog = {
     definitions: () => [
-      {
+      tool({
         name: "doc.read",
         description: "Read the document.",
-        parameters: { type: "object", properties: {} },
-      },
+        schema: z.object({ view: z.object({ kind: z.string() }) }),
+      }),
     ],
-    execute: (call, context) => {
-      executed.push({ call, run: context });
+    prepare: (call) =>
+      Promise.resolve({
+        kind: "ready" as const,
+        prepared: {
+          toolCallId: call.id,
+          name: call.name,
+          args: call.args as Record<string, unknown>,
+          call: {
+            authorize: () => Promise.resolve(undefined),
+            invoke: () => Promise.resolve({ ok: true }),
+          },
+          description: "Read the document.",
+          approval: null,
+        },
+      }),
+    execute: (prepared, context) => {
+      executed.push({
+        call: { id: prepared.toolCallId, name: prepared.name, args: prepared.args },
+        run: context,
+      });
       return Promise.resolve(result);
     },
+    commit: () => Promise.reject(new Error("commit was not expected")),
   };
 
   return { port, executed };
@@ -106,17 +127,12 @@ describe("the agent graph", () => {
 
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(2);
-    expect(model.toolsBound[0]).toEqual(["doc.read"]);
-    // The provider is bound the registry's trimmed JSON, not a re-serialized
-    // validator schema: that path put `$schema`, patterns and bounds back on
-    // the wire on every call.
-    expect(model.boundTools[0]![0]).toEqual({
-      type: "function",
-      function: {
-        name: "doc.read",
-        description: "Read the document.",
-        parameters: { type: "object", properties: {} },
-      },
+    expect(model.boundTools[0]!.map((tool) => tool.name)).toEqual(["doc.read"]);
+    // The graph binds the catalog's tools themselves; LangChain builds the wire
+    // shape for the provider from each one, so there is no second shape here.
+    expect(model.boundTools[0]![0]).toMatchObject({
+      name: "doc.read",
+      description: "Read the document.",
     });
     expect(executed).toEqual([
       {
@@ -257,7 +273,12 @@ describe("the agent graph", () => {
     await runAgentTurn(first, "What is this?");
 
     const second = new ScriptedChatModel([new AIMessage("It is still a product brief.")]);
-    await runAgentTurn(dependencies(second, { checkpointer }), "And now?");
+    // A turn's message id is its run's, so a resent turn replaces its own message
+    // instead of duplicating it; a new turn is a new run.
+    await runAgentTurn(
+      dependencies(second, { checkpointer, run: { ...run, messageId: "message-2" } }),
+      "And now?",
+    );
 
     expect(second.calls[0]?.messages.map((message) => message.getType())).toEqual([
       "system",

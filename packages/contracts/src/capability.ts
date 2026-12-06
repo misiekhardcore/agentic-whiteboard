@@ -3,9 +3,21 @@ import type { Change } from "./changes";
 
 /**
  * Whether a capability reads or writes. The effect decides the approval path:
- * reads run during reasoning, writes are collected, gated and committed.
+ * reads run during reasoning, ordinary writes are committed, and a declared
+ * approval parks the call until a person answers.
  */
 export type Effect = "read" | "write";
+
+/**
+ * The two kinds of write that wait for a person, declared on the capability and
+ * nowhere else. `destructive` removes something the product cannot restore;
+ * `always` is reversible but must not happen silently. A prompt, a model
+ * message or a tool argument cannot promote an ordinary write into a gate or
+ * demote a gated one.
+ */
+export const APPROVAL_KINDS = ["destructive", "always"] as const;
+
+export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
 /**
  * The schema shapes a capability needs. They are structural rather than a
@@ -64,6 +76,12 @@ export type Capability<Context, Input, Output, Resource> = {
   input: InputSchema<Input>;
   /** The success payload. The kernel owns the `ok` envelope, not the schema. */
   output: OutputSchema<Output>;
+  /**
+   * When set, an agent call stops before it runs and waits for a person's
+   * answer. The declaration is the only source of approval, and the tool's own
+   * description is what the person reads.
+   */
+  approval?: ApprovalKind;
   /**
    * Loads and authorizes the row the handler then uses. `null` reports the
    * resource as missing rather than forbidden, so an answer never confirms that

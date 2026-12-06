@@ -26,6 +26,8 @@ import { memberRemove } from "./capabilities/member-remove";
 import { organizationCreate } from "./capabilities/organization-create";
 import { organizationRead } from "./capabilities/organization-read";
 import { readWorkspace } from "./capabilities/read-workspace";
+import { archiveWorkspace } from "./capabilities/workspace-archive";
+import { restoreWorkspace } from "./capabilities/workspace-restore";
 
 /**
  * Every capability the app offers. The list is the single place that says what
@@ -53,6 +55,8 @@ export const capabilities = [
   canvasAlign,
   canvasStack,
   canvasDistribute,
+  archiveWorkspace,
+  restoreWorkspace,
   organizationRead,
   organizationCreate,
   memberInvite,
@@ -63,4 +67,13 @@ export const capabilities = [
 /** What the agent may call, in registry order. */
 export const agentCapabilities = capabilities.filter((capability) =>
   capability.callers.includes("agent"),
+);
+
+/**
+ * The capabilities whose agent calls wait for a person, straight from the
+ * registry. The agent service does not keep a second list: the declaration is
+ * the only source of approval.
+ */
+export const approvalGatedCapabilities = agentCapabilities.filter(
+  (capability) => capability.approval !== undefined,
 );

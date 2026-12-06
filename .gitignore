@@ -25,3 +25,6 @@ sync-data/
 
 # Copied from `@tldraw/assets` by `apps/web/scripts/copy-tldraw-assets.mjs`.
 apps/web/public/tldraw/
+
+# Local state from scripts/cloud (database, logs, headless Chromium).
+.tmp-cloud/

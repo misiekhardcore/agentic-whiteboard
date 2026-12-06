@@ -7,6 +7,7 @@ import type { UIMessage } from "ai";
  */
 export const AGENT_RUN_STATUSES = [
   "running",
+  "awaiting_approval",
   "idle",
   "interrupted",
   "stopped",
@@ -17,7 +18,7 @@ export const AGENT_RUN_STATUSES = [
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 
 export function isAgentRunStatus(value: unknown): value is AgentRunStatus {
-  return typeof value === "string" && (AGENT_RUN_STATUSES as readonly string[]).includes(value);
+  return AGENT_RUN_STATUSES.some((status) => status === value);
 }
 
 /**
@@ -30,4 +31,39 @@ export type AgentThread = {
   messages: UIMessage[];
   status: AgentRunStatus;
   abortReason: string | null;
+  approvals: AgentApprovalView[];
 };
+
+/**
+ * A parked call as the person looking at it reads it, rebuilt from the
+ * checkpoint's interrupt. The description is the capability's own, the same one
+ * the model reads in the tool definition.
+ */
+export type AgentApprovalView = {
+  runId: string;
+  toolCallId: string;
+  capability: string;
+  /** The full input the commit will run with, run-supplied fields included. */
+  input: unknown;
+  description: string;
+};
+
+export const APPROVAL_DECISIONS = ["approve", "reject", "revise"] as const;
+
+export type ApprovalDecisionKind = (typeof APPROVAL_DECISIONS)[number];
+
+/** What the person answered on the card. A revise carries its note. */
+export type ApprovalDecision = {
+  decision: ApprovalDecisionKind;
+  note?: string;
+};
+
+export function isApprovalDecision(value: unknown): value is ApprovalDecision {
+  if (typeof value !== "object" || value === null) return false;
+
+  const { decision, note } = value as { decision?: unknown; note?: unknown };
+  return (
+    APPROVAL_DECISIONS.includes(decision as ApprovalDecisionKind) &&
+    (note === undefined || typeof note === "string")
+  );
+}

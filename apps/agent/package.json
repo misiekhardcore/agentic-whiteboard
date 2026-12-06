@@ -32,6 +32,7 @@
     "@v2/http": "workspace:*",
     "@v2/room-client": "workspace:*",
     "ai": "^7.0.184",
+    "langchain": "1.6.10",
     "zod": "^4.6.7"
   }
 }

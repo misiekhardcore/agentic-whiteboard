@@ -72,6 +72,11 @@ export type AgentStore = {
     reason?: string | null;
     now: Date;
   }): Promise<boolean>;
+  /**
+   * Puts a parked run back in flight so an approval can resume it. It only
+   * matches `awaiting_approval`, so a run that was stopped meanwhile stays stopped.
+   */
+  reopenRun(runId: string, now: Date): Promise<AgentRun | null>;
   addUsage(runId: string, usage: Usage, now: Date): Promise<void>;
   reapExpired(now: Date, graceSeconds?: number): Promise<AgentRun[]>;
   isRunning(runId: string): Promise<boolean>;
@@ -238,6 +243,17 @@ export function agentStores(database: AgentDatabase): AgentStores {
       return updated.length > 0;
     },
 
+    async reopenRun(runId, now) {
+      const updated = await database
+        .update(agentRun)
+        .set({ status: "running", abortReason: null, updatedAt: now })
+        .where(and(eq(agentRun.id, runId), eq(agentRun.status, "awaiting_approval")))
+        .returning();
+
+      const row = updated.at(0);
+      return row === undefined ? null : asRun(row);
+    },
+
     async addUsage(runId, usage, now) {
       await database
         .update(agentRun)
@@ -314,6 +330,20 @@ export function agentStores(database: AgentDatabase): AgentStores {
     },
 
     async actorStillValid({ userId, accountId }) {
+      // A personal account's id is the person's own, so it has no membership
+      // row to read: the person row is the whole answer. An organization
+      // account is the membership, read fresh, because a role can be removed
+      // while a run waits.
+      if (accountId === userId) {
+        const people = await database
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.id, userId))
+          .limit(1);
+
+        return people.length > 0;
+      }
+
       const rows = await database
         .select({ id: member.id })
         .from(member)

@@ -133,6 +133,53 @@ describe("building a create action", () => {
     ).toEqual({ code: "invalid-input", name: "RoomOwnerError" });
   });
 
+  it("refuses an arrow that names no shape to connect", () => {
+    // A floating arrow is a line with a head: tldraw draws its default
+    // 0→200 body wherever the intent put it, and nothing follows the blocks it
+    // was meant to join. The refusal tells the model to name the ends.
+    expect(
+      refusal(() =>
+        buildCanvasAction(
+          { shapes: [shape("card-1"), shape("card-2", 300)], bindings: [] },
+          { kind: "create", shapes: [{ type: "arrow", id: "arrow-1", x: 120, y: 80 }] },
+          meta,
+        ),
+      ),
+    ).toEqual({ code: "invalid-input", name: "RoomOwnerError" });
+  });
+
+  it("refuses an arrow that names only one end", () => {
+    // The other end keeps tldraw's default 0→200 body, so half a binding draws
+    // the same floating stroke the model was told not to make.
+    expect(
+      refusal(() =>
+        buildCanvasAction(
+          { shapes: [shape("card-1")], bindings: [] },
+          { kind: "create", shapes: [{ type: "arrow", id: "arrow-1", fromId: "card-1" }] },
+          meta,
+        ),
+      ),
+    ).toEqual({ code: "invalid-input", name: "RoomOwnerError" });
+  });
+
+  it("refuses an arrow that names itself as an end", () => {
+    // The arrow exists by the time the ends are read, so an unguarded id check
+    // would write a binding whose two ends are the same record: one the content
+    // validator rejects, leaving an arrow that reads as unbound.
+    expect(
+      refusal(() =>
+        buildCanvasAction(
+          { shapes: [shape("card-1")], bindings: [] },
+          {
+            kind: "create",
+            shapes: [{ type: "arrow", id: "arrow-1", fromId: "arrow-1", toId: "card-1" }],
+          },
+          meta,
+        ),
+      ),
+    ).toEqual({ code: "invalid-input", name: "RoomOwnerError" });
+  });
+
   it("binds an arrow's named ends when it is created", () => {
     const action = buildCanvasAction(
       { shapes: [shape("card-1"), shape("card-2", 300)], bindings: [] },
