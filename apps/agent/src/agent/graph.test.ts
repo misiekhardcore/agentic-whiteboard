@@ -127,7 +127,7 @@ describe("the agent graph", () => {
 
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(2);
-    expect(model.toolsBound[0]).toEqual(["doc.read"]);
+    expect(model.boundTools[0]!.map((tool) => tool.name)).toEqual(["doc.read"]);
     // The graph binds the catalog's tools themselves; LangChain builds the wire
     // shape for the provider from each one, so there is no second shape here.
     expect(model.boundTools[0]![0]).toMatchObject({

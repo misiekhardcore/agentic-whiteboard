@@ -2,12 +2,22 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { defineCapability, success } from "./index";
+import type { ModelSchema } from "./index";
 
 const shape = {
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({ ok: z.boolean() }),
   run: () => success({ ok: true }),
 };
+
+/** The schema the model is bound to, for a capability that declares one. */
+function schemaOf(capability: { modelSchema?: ModelSchema }): ModelSchema {
+  if (capability.modelSchema === undefined) {
+    throw new Error("expected the capability to declare a model schema");
+  }
+
+  return capability.modelSchema;
+}
 
 describe("defineCapability's tool projection", () => {
   it("leaves a capability only people may call without a model schema", () => {
@@ -20,7 +30,10 @@ describe("defineCapability's tool projection", () => {
     });
 
     expect(capability.tool).toBeUndefined();
-    expect(capability.modelSchema).toBeNull();
+    expect(capability.modelSchema).toBeUndefined();
+    // Absent, not `null`: a capability that is no tool simply has no model
+    // schema, so a reader asks one question instead of two.
+    expect("modelSchema" in capability).toBe(false);
   });
 
   it("derives the model's schema from the input `invoke` validates", () => {
@@ -33,7 +46,7 @@ describe("defineCapability's tool projection", () => {
       tool: { kind: "tool" },
     });
 
-    expect(z.toJSONSchema(capability.modelSchema!)).toMatchObject({
+    expect(z.toJSONSchema(schemaOf(capability))).toMatchObject({
       type: "object",
       required: ["workspaceId"],
       properties: { workspaceId: { type: "string" } },
@@ -55,7 +68,7 @@ describe("defineCapability's tool projection", () => {
       tool: { kind: "tool" },
     });
 
-    expect(z.toJSONSchema(capability.modelSchema!, { io: "input" })).toMatchObject({
+    expect(z.toJSONSchema(schemaOf(capability), { io: "input" })).toMatchObject({
       properties: { text: { maxLength: 40 } },
     });
   });
@@ -70,7 +83,7 @@ describe("defineCapability's tool projection", () => {
       tool: { kind: "tool", runSupplies: ["workspaceId"] },
     });
 
-    expect(Object.keys(capability.modelSchema!.shape)).toEqual([]);
+    expect(Object.keys(schemaOf(capability).shape)).toEqual([]);
   });
 
   it("leaves an agent-callable capability without a projection as a non-tool", () => {
@@ -83,6 +96,6 @@ describe("defineCapability's tool projection", () => {
     });
 
     expect(capability.tool).toBeUndefined();
-    expect(capability.modelSchema).toBeNull();
+    expect(capability.modelSchema).toBeUndefined();
   });
 });

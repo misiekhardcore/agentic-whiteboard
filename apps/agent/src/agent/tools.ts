@@ -1,6 +1,12 @@
 import type { StructuredToolInterface } from "@langchain/core/tools";
 import { agentCapabilities } from "@v2/capabilities";
-import type { CapabilityCall, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
+import type {
+  CapabilityCall,
+  CapabilityContext,
+  ModelSchema,
+  ToolSuppliedField,
+  WorkspaceReader,
+} from "@v2/capabilities";
 import type {
   AgentActor,
   ApprovalKind,
@@ -71,13 +77,16 @@ export type ToolCatalog = {
 
 /** A capability the registry projects as a tool, narrowed to its projection. */
 type ProjectedCapability = (typeof agentCapabilities)[number] & {
-  tool: { kind: "tool"; runSupplies?: readonly string[] };
-  modelSchema: NonNullable<(typeof agentCapabilities)[number]["modelSchema"]>;
+  tool: { kind: "tool"; runSupplies?: readonly ToolSuppliedField[] };
+  modelSchema: ModelSchema;
 };
 
+/**
+ * The capabilities the model may call. A model schema is present exactly when a
+ * capability declares a tool projection, so its presence is the whole question.
+ */
 export const projectedCapabilities = agentCapabilities.filter(
-  (capability): capability is ProjectedCapability =>
-    capability.tool?.kind === "tool" && capability.modelSchema !== null,
+  (capability): capability is ProjectedCapability => capability.modelSchema !== undefined,
 );
 
 /**
@@ -94,17 +103,18 @@ function agentTool(capability: ProjectedCapability) {
   });
 }
 
-/** The value a run supplies for a field, or `undefined` for a name it does not carry. */
-function suppliedValue(field: string, run: AgentRunContext, callId: string): unknown {
-  switch (field) {
-    case "idempotencyKey":
-      return idempotencyKeyFor(run.runId, callId);
-    case "workspaceId":
-      return run.workspaceId;
-    default:
-      return undefined;
-  }
-}
+/**
+ * What the run supplies for each field it withholds from the model. The record
+ * is keyed by the same union the capabilities declare, so every named field has
+ * a value here and a misspelled one cannot compile.
+ */
+const suppliedValues: Record<
+  ToolSuppliedField,
+  (run: AgentRunContext, callId: string) => string | null
+> = {
+  idempotencyKey: (run, callId) => idempotencyKeyFor(run.runId, callId),
+  workspaceId: (run) => run.workspaceId,
+};
 
 function runValuesOf(
   capability: ProjectedCapability,
@@ -114,8 +124,8 @@ function runValuesOf(
   const values: Record<string, unknown> = {};
 
   for (const field of capability.tool.runSupplies ?? []) {
-    const value = suppliedValue(field, run, callId);
-    if (value !== undefined) values[field] = value;
+    const value = suppliedValues[field](run, callId);
+    if (value !== null) values[field] = value;
   }
 
   return values;
@@ -134,7 +144,7 @@ function personFor(userId: string, accountId: string): UserActor {
   return { type: "user", userId, accountId };
 }
 
-function refusalOutput(capability: string, error: string, code: Refusal["code"] = "forbidden") {
+function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
   return {
     ok: false,
     code,
@@ -193,10 +203,7 @@ export function createToolCatalog(ports: {
     if (prepared.approval !== null) {
       return {
         ok: false,
-        output: refusalOutput(
-          prepared.name,
-          "This change needs a person's approval and none was given.",
-        ),
+        output: refusalOutput("This change needs a person's approval and none was given."),
       };
     }
 
@@ -285,7 +292,6 @@ export function createToolCatalog(ports: {
         return {
           ok: false,
           output: refusalOutput(
-            prepared.name,
             `You cannot ${prepared.name} yourself, so the approval was not applied.`,
           ),
         };

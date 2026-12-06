@@ -9,7 +9,7 @@ type ShapeField = { description?: string; enum?: readonly string[] };
 /** The model's schema for a tool: the capability's own input, limits and all. */
 function schemaOf(name: string): Record<string, unknown> {
   const capability = capabilities.find((candidate) => candidate.name === name);
-  if (capability?.modelSchema == null) throw new Error(`${name} is not a tool`);
+  if (capability?.modelSchema === undefined) throw new Error(`${name} is not a tool`);
 
   return z.toJSONSchema(capability.modelSchema, { io: "input" });
 }
@@ -36,7 +36,7 @@ describe("the capability registry's tool projection", () => {
 
       expect(capability.callers, capability.name).toContain("agent");
 
-      expect(capability.modelSchema, capability.name).not.toBeNull();
+      expect(capability.modelSchema, capability.name).toBeDefined();
     }
   });
 

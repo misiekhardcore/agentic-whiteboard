@@ -284,6 +284,31 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     return { messages: [response] };
   }
 
+  /** A failure is a value: the model reads the reason, as with any refusal. */
+  const unavailable = (error: unknown): ToolResult => ({
+    ok: false,
+    output: refused(error instanceof Error ? error.message : "The tool failed.", "unavailable"),
+  });
+
+  /** A call that throws is still an answer, so it ends like every other one. */
+  const attempt = async (run: () => Promise<ToolResult>): Promise<ToolResult> => {
+    try {
+      return await run();
+    } catch (error) {
+      return unavailable(error);
+    }
+  };
+
+  /** The one tail of a call: the result the model reads, and the panel's copy. */
+  const finish = (call: { id: string; name: string }, result: ToolResult) => {
+    dependencies.emit?.({
+      type: "tool-output-available",
+      toolCallId: call.id,
+      output: result.output,
+    });
+    return { messages: [toolResult(call, result)] };
+  };
+
   async function tools(payload: {
     call: { id?: string; name: string; args: Record<string, unknown> };
   }) {
@@ -298,44 +323,8 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       };
     }
 
-    let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
-    try {
-      prepared = await catalog.prepare({ id: toolCallId, name: call.name, args: call.args }, run);
-    } catch (error) {
-      const result: ToolResult = {
-        ok: false,
-        output: refused(error instanceof Error ? error.message : "The tool failed.", "unavailable"),
-      };
-      dependencies.emit?.({
-        type: "tool-input-available",
-        toolCallId,
-        toolName: call.name,
-        input: call.args,
-      });
-      const tm = toolResult({ id: toolCallId, name: call.name }, result);
-      dependencies.emit?.({ type: "tool-output-available", toolCallId, output: result.output });
-      return { messages: [tm] };
-    }
-
-    if (prepared.kind === "refused") {
-      dependencies.emit?.({
-        type: "tool-input-available",
-        toolCallId,
-        toolName: call.name,
-        input: call.args,
-      });
-      const tm = toolResult({ id: toolCallId, name: call.name }, prepared.result);
-      dependencies.emit?.({
-        type: "tool-output-available",
-        toolCallId,
-        output: prepared.result.output,
-      });
-      return { messages: [tm] };
-    }
-
-    const pc = prepared.prepared;
-    const isGated = pc.approval !== null;
-
+    // The model asked for this call, so the panel shows it whatever the answer
+    // turns out to be.
     dependencies.emit?.({
       type: "tool-input-available",
       toolCallId,
@@ -343,74 +332,63 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       input: call.args,
     });
 
-    if (!isGated) {
-      let result: ToolResult;
-      try {
-        result = await catalog.execute(pc, run);
-      } catch (error) {
-        result = {
-          ok: false,
-          output: refused(
-            error instanceof Error ? error.message : "The tool failed.",
-            "unavailable",
-          ),
-        };
-      }
-      const tm = toolResult({ id: toolCallId, name: call.name }, result);
-      dependencies.emit?.({ type: "tool-output-available", toolCallId, output: result.output });
-      return { messages: [tm] };
+    const target = { id: toolCallId, name: call.name };
+
+    let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
+    try {
+      prepared = await catalog.prepare({ id: toolCallId, name: call.name, args: call.args }, run);
+    } catch (error) {
+      return finish(target, unavailable(error));
     }
 
-    const description = pc.description;
+    if (prepared.kind === "refused") return finish(target, prepared.result);
+
+    const pc = prepared.prepared;
+
+    if (pc.approval === null) {
+      return finish(target, await attempt(() => catalog.execute(pc, run)));
+    }
 
     const value = {
       type: "tool_approval" as const,
       tool_call_id: toolCallId,
       name: call.name,
       args: pc.args,
-      description,
+      description: pc.description,
     };
 
     const decision: { type: string; note?: string | null } | undefined = interrupt(value);
 
     if (decision?.type === "approve") {
       const approverUserId = dependencies.approverUserId ?? run.requestedByUserId;
-      let result: ToolResult;
-      try {
-        result = await catalog.commit({ prepared: pc, approverUserId, run });
-      } catch (error) {
-        result = {
-          ok: false,
-          output: refused(
-            error instanceof Error ? error.message : "The tool failed.",
-            "unavailable",
-          ),
-        };
-      }
-      const tm = toolResult({ id: toolCallId, name: call.name }, result);
-      dependencies.emit?.({ type: "tool-output-available", toolCallId, output: result.output });
-      return { messages: [tm] };
-    } else {
-      // The person's answer, composed by the one decline handler. The model
-      // reads it as this call's result, not as a rule in its prompt.
-      const message = declineMessage({
-        description,
-        decision: decision?.type === "revise" ? "revise" : "reject",
-        note: decision?.note ?? null,
-      });
-      const tm = new ToolMessage({
-        tool_call_id: toolCallId,
-        name: call.name,
-        content: message,
-        status: "error",
-      });
-      dependencies.emit?.({
-        type: "tool-output-available",
-        toolCallId,
-        output: { ok: false, code: "forbidden", error: message },
-      });
-      return { messages: [tm] };
+      return finish(
+        target,
+        await attempt(() => catalog.commit({ prepared: pc, approverUserId, run })),
+      );
     }
+
+    // The person's answer, composed by the one decline handler. The model
+    // reads it as this call's result, not as a rule in its prompt.
+    const message = declineMessage({
+      description: pc.description,
+      decision: decision?.type === "revise" ? "revise" : "reject",
+      note: decision?.note ?? null,
+    });
+    dependencies.emit?.({
+      type: "tool-output-available",
+      toolCallId,
+      output: { ok: false, code: "forbidden", error: message },
+    });
+    return {
+      messages: [
+        new ToolMessage({
+          tool_call_id: toolCallId,
+          name: call.name,
+          content: message,
+          status: "error",
+        }),
+      ],
+    };
   }
 
   function routeReason(state: typeof AgentState.State) {

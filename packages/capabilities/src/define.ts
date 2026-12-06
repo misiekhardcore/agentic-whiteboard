@@ -10,11 +10,17 @@ import { invoke } from "./invoke";
  * capability only people may call declares nothing: its `callers` already say
  * the model cannot reach it.
  */
+/** A field the run supplies, so the model is never asked for it. */
+export type ToolSuppliedField = "workspaceId" | "idempotencyKey";
+
 export type ToolProjection = {
   kind: "tool";
   /** Input fields the run fills in, so they are not the model's to guess. */
-  runSupplies?: readonly string[];
+  runSupplies?: readonly ToolSuppliedField[];
 };
+
+/** The schema the model is bound to: the capability's own input, minus run fields. */
+export type ModelSchema = z.ZodObject<z.ZodRawShape>;
 
 /**
  * A capability's own call path, bound where its input type is known. The
@@ -36,8 +42,8 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
   Resource
 > & {
   tool?: ToolProjection;
-  /** The schema the model is bound to; `null` for a capability that is no tool. */
-  modelSchema: z.ZodObject<z.ZodRawShape> | null;
+  /** The schema the model is bound to; absent for a capability that is no tool. */
+  modelSchema?: ModelSchema;
   call: CapabilityCall;
 };
 
@@ -54,21 +60,20 @@ export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
  * model is bound to. Every limit stays: the schema the model reads is the one
  * `invoke` validates, and LangChain sends it as it stands.
  */
-function modelInputOf(capability: {
-  input: unknown;
-  tool?: ToolProjection;
-}): z.ZodObject<z.ZodRawShape> {
+function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): ModelSchema {
   // `InputSchema` is structural so `@v2/contracts` stays dependency-free, which
   // is why the one Zod object a tool needs is named here.
-  const input = capability.input as z.ZodObject<z.ZodRawShape>;
-  const supplied = capability.tool?.kind === "tool" ? (capability.tool.runSupplies ?? []) : [];
-  if (supplied.length === 0) return input;
+  const input = capability.input as ModelSchema;
+  const supplied = new Set<string>(
+    capability.tool?.kind === "tool" ? (capability.tool.runSupplies ?? []) : [],
+  );
+  if (supplied.size === 0) return input;
 
   const shape = input.shape;
   const kept: Record<string, (typeof shape)[string]> = {};
 
   for (const [field, fieldSchema] of Object.entries(shape)) {
-    if (!supplied.includes(field)) kept[field] = fieldSchema;
+    if (!supplied.has(field)) kept[field] = fieldSchema;
   }
 
   return z.object(kept);
@@ -83,9 +88,13 @@ function modelInputOf(capability: {
 export function defineCapability<Input, Output extends object, Resource = undefined>(
   capability: CapabilityDefinition<Input, Output, Resource>,
 ): AppCapability<Input, Output, Resource> {
+  // Present only for a capability that is a tool, and by omission rather than
+  // `null`: one fact, one representation.
+  const modelSchema = capability.tool?.kind === "tool" ? modelInputOf(capability) : undefined;
+
   return {
     ...capability,
-    modelSchema: capability.tool?.kind === "tool" ? modelInputOf(capability) : null,
+    ...(modelSchema === undefined ? {} : { modelSchema }),
     call: {
       authorize: async (context, raw) => {
         const parsed = capability.input.safeParse(raw);

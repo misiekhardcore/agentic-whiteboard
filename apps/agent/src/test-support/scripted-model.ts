@@ -19,7 +19,6 @@ export class ScriptedChatModel extends BaseChatModel {
   readonly calls: ModelCall[] = [];
   /** The tools as the graph bound them, for the tool-binding tests. */
   boundTools: AgentTool[][] = [];
-  toolsBound: string[][] = [];
   private readonly replies: AIMessage[];
 
   constructor(replies: AIMessage[]) {
@@ -33,7 +32,6 @@ export class ScriptedChatModel extends BaseChatModel {
 
   override bindTools(tools: AgentTool[]) {
     this.boundTools.push(tools);
-    this.toolsBound.push(tools.map((tool) => tool.name));
     return this;
   }
 
