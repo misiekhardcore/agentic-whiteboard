@@ -376,7 +376,10 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
         ) : null}
       </header>
 
-      <MessageScrollerProvider>
+      {/* Follow the tail: a new message or a parked approval card pulls the view
+          down while the reader is at the end, and leaves it alone once they have
+          scrolled up. */}
+      <MessageScrollerProvider autoScroll>
         {/* The scroller fills its parent, so the card's spare height has to be
             this box's, or the composer would be pushed out of the card. */}
         <div className="min-h-0 flex-1">
