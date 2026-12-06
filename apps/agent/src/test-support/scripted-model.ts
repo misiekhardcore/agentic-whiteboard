@@ -3,6 +3,8 @@ import { AIMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
 
+import type { AgentTool } from "../agent/tools";
+
 export type ModelCall = {
   messages: BaseMessage[];
   signal: AbortSignal | undefined;
@@ -13,12 +15,10 @@ export type ModelCall = {
  * what the graph showed it. It never talks to a provider, so the graph's
  * behaviour is tested through its own seam.
  */
-type BoundTool = { name?: string; function?: { name?: string; parameters?: unknown } };
-
 export class ScriptedChatModel extends BaseChatModel {
   readonly calls: ModelCall[] = [];
-  /** The tools exactly as they went to a provider, for the wire-shape tests. */
-  boundTools: BoundTool[][] = [];
+  /** The tools as the graph bound them, for the tool-binding tests. */
+  boundTools: AgentTool[][] = [];
   toolsBound: string[][] = [];
   private readonly replies: AIMessage[];
 
@@ -31,9 +31,9 @@ export class ScriptedChatModel extends BaseChatModel {
     return "scripted";
   }
 
-  override bindTools(tools: BoundTool[]) {
+  override bindTools(tools: AgentTool[]) {
     this.boundTools.push(tools);
-    this.toolsBound.push(tools.map((tool) => tool.function?.name ?? tool.name ?? ""));
+    this.toolsBound.push(tools.map((tool) => tool.name));
     return this;
   }
 

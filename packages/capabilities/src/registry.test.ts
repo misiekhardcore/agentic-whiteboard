@@ -1,6 +1,27 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { agentCapabilities, approvalGatedCapabilities, capabilities } from "./registry";
+
+/** One model-facing field, where a shape declares it. */
+type ShapeField = { description?: string; enum?: readonly string[] };
+
+/** The model's schema for a tool: the capability's own input, limits and all. */
+function schemaOf(name: string): Record<string, unknown> {
+  const capability = capabilities.find((candidate) => candidate.name === name);
+  if (capability?.modelSchema == null) throw new Error(`${name} is not a tool`);
+
+  return z.toJSONSchema(capability.modelSchema, { io: "input" });
+}
+
+/** The fields of one shape, where `canvas.create` and `canvas.update` declare them. */
+function shapePropertiesOf(name: string) {
+  const parameters = schemaOf(name) as {
+    properties?: { shapes?: { items?: { properties?: Record<string, ShapeField> } } };
+  };
+
+  return parameters.properties?.shapes?.items?.properties;
+}
 
 describe("the capability registry's tool projection", () => {
   it("declares a projection exactly for the capabilities the agent may call", () => {
@@ -15,7 +36,7 @@ describe("the capability registry's tool projection", () => {
 
       expect(capability.callers, capability.name).toContain("agent");
 
-      expect(capability.parameters, capability.name).not.toBeNull();
+      expect(capability.modelSchema, capability.name).not.toBeNull();
     }
   });
 
@@ -55,8 +76,7 @@ describe("the capability registry's tool projection", () => {
   });
 
   it("sends one shape object per kind, not a six-branch union", () => {
-    const create = capabilities.find((c) => c.name === "canvas.create");
-    const parameters = create?.parameters as {
+    const parameters = schemaOf("canvas.create") as {
       properties?: { shapes?: { items?: Record<string, unknown> } };
     };
     const items = parameters.properties?.shapes?.items ?? {};
@@ -87,7 +107,8 @@ describe("the capability registry's tool projection", () => {
   it("keeps the projected tool block compact", () => {
     // Every model call re-sends these definitions, so growth here is a per-call
     // cost. The budget is a guard, not a target: it fails when a union or a
-    // paragraph creeps back in, not when a new field is added deliberately.
+    // paragraph creeps back in, not when a new field is added deliberately. It
+    // counts the schema the model reads, limits included.
     const chars = capabilities
       .filter((capability) => capability.tool?.kind === "tool")
       .map(
@@ -95,53 +116,33 @@ describe("the capability registry's tool projection", () => {
           JSON.stringify({
             name: capability.name,
             description: capability.description,
-            parameters: capability.parameters,
+            parameters: schemaOf(capability.name),
           }).length,
       )
       .reduce((total, one) => total + one, 0);
 
-    expect(chars).toBeLessThan(7_100);
+    expect(chars).toBeLessThan(8_600);
   });
 
   it("says which shape field is drawn and which is hidden", () => {
     // `note` is an invisible annotation on tldraw's meta; a model asked for a
     // note that "says" something filled it and drew an empty shape. The two
     // fields say what they do where the model reads them.
-    const create = capabilities.find((c) => c.name === "canvas.create");
-    const shape = (
-      create?.parameters as
-        | {
-            properties?: {
-              shapes?: { items?: { properties?: Record<string, { description?: string }> } };
-            };
-          }
-        | undefined
-    )?.properties?.shapes?.items?.properties;
+    const shape = shapePropertiesOf("canvas.create");
 
     expect(shape?.text?.description).toBe("the text drawn on the shape");
     expect(shape?.note?.description).toBe("a hidden annotation, never drawn");
   });
 
-  it("keeps every limit in the capability and out of the model's schema", () => {
-    // The model cannot use a numeric bound, and each definition rides on every
-    // call; `invoke` still validates the schema that holds the limits.
-    for (const tool of capabilities.filter((candidate) => candidate.tool?.kind === "tool")) {
-      const projected = JSON.stringify(tool.parameters);
-      for (const key of [
-        "$schema",
-        "pattern",
-        "maxLength",
-        "minLength",
-        "maxItems",
-        "minItems",
-        "maximum",
-        "minimum",
-        "exclusiveMinimum",
-        "exclusiveMaximum",
-      ]) {
-        expect(projected, `${tool.name} carries ${key}`).not.toContain(`"${key}"`);
-      }
-    }
+  it("sends a field's limits with the schema the model reads", () => {
+    // LangChain hands a tool's schema to the provider as it stands and nothing
+    // here trims it, so the bounds ride along: one schema, read by the model and
+    // enforced by `invoke`.
+    const create = JSON.stringify(schemaOf("canvas.create"));
+
+    expect(create).toContain('"maxLength":10000');
+    expect(create).toContain('"maxItems":50');
+    expect(create).toContain('"pattern"');
   });
 
   it("describes a shape's opaque props without a recursive union", () => {
@@ -152,23 +153,17 @@ describe("the capability registry's tool projection", () => {
     // normalises the record when it applies it.
     const projected = capabilities
       .filter((candidate) => candidate.name.startsWith("canvas."))
-      .map((candidate) => JSON.stringify(candidate.parameters));
+      .map((candidate) => JSON.stringify(schemaOf(candidate.name)));
 
     for (const schema of projected) {
       expect(schema).not.toContain('"$defs"');
       expect(schema).not.toContain('"$ref"');
     }
 
-    const update = capabilities.find((candidate) => candidate.name === "canvas.update");
-    const props = (
-      update?.parameters as
-        | {
-            properties?: {
-              shapes?: { items?: { properties?: Record<string, unknown> } };
-            };
-          }
-        | undefined
-    )?.properties?.shapes?.items?.properties?.props;
+    const parameters = schemaOf("canvas.update") as {
+      properties?: { shapes?: { items?: { properties?: Record<string, unknown> } } };
+    };
+    const props = parameters.properties?.shapes?.items?.properties?.props;
 
     expect(props).toEqual({
       type: "object",
@@ -177,7 +172,7 @@ describe("the capability registry's tool projection", () => {
     });
   });
 
-  it("still enforces the limits its schema no longer advertises", () => {
+  it("still enforces the limits its schema advertises", () => {
     const create = capabilities.find((candidate) => candidate.name === "canvas.create");
     const input = create?.input as unknown as {
       safeParse: (value: unknown) => { success: boolean };
@@ -201,7 +196,7 @@ describe("the capability registry's tool projection", () => {
         candidate.name === "doc.append" ||
         candidate.name === "doc.replace",
     )) {
-      const projected = JSON.stringify(capability.parameters);
+      const projected = JSON.stringify(schemaOf(capability.name));
       expect(projected).not.toContain("workspaceId");
       expect(projected).not.toContain("idempotencyKey");
     }

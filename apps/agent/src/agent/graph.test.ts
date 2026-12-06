@@ -1,7 +1,9 @@
 import { AIMessage, HumanMessage, isToolMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import type { UIMessageChunk } from "ai";
+import { tool } from "langchain/tools";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
@@ -23,11 +25,11 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
 
   const port: ToolCatalog = {
     definitions: () => [
-      {
+      tool({
         name: "doc.read",
         description: "Read the document.",
-        parameters: { type: "object", properties: {} },
-      },
+        schema: z.object({ view: z.object({ kind: z.string() }) }),
+      }),
     ],
     prepare: (call) =>
       Promise.resolve({
@@ -126,14 +128,11 @@ describe("the agent graph", () => {
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(2);
     expect(model.toolsBound[0]).toEqual(["doc.read"]);
-    // `createAgent` binds the tool objects, so the model sees the capability's
-    // own tool: its name, its description and the registry's trimmed schema.
+    // The graph binds the catalog's tools themselves; LangChain builds the wire
+    // shape for the provider from each one, so there is no second shape here.
     expect(model.boundTools[0]![0]).toMatchObject({
-      type: "function",
-      function: {
-        name: "doc.read",
-        description: "Read the document.",
-      },
+      name: "doc.read",
+      description: "Read the document.",
     });
     expect(executed).toEqual([
       {

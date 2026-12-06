@@ -242,22 +242,10 @@ function toolCallsOf(message: BaseMessage | undefined) {
 
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
   const { model, catalog, authority, run, signal } = dependencies;
+  // The catalog's tools are LangChain tools, so the model is bound to them as
+  // they are and LangChain converts them for whichever provider is configured.
   const definitions = catalog.definitions();
-  // LangChain's `convertToOpenAITool` only wraps LangChain tools; a plain
-  // function definition is passed through unchanged, so hand it the OpenAI tool
-  // shape (`{ type: "function", function: {...} }`) it expects on the wire.
-  const openAiTools =
-    definitions.length > 0
-      ? definitions.map((definition) => ({
-          type: "function",
-          function: {
-            name: definition.name,
-            description: definition.description,
-            parameters: definition.parameters,
-          },
-        }))
-      : [];
-  const boundModel = openAiTools.length > 0 ? model.bindTools!(openAiTools) : model;
+  const boundModel = definitions.length > 0 ? model.bindTools!(definitions) : model;
   const newId = dependencies.newId ?? (() => crypto.randomUUID());
 
   async function reason(state: typeof AgentState.State) {

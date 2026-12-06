@@ -1,3 +1,4 @@
+import type { StructuredToolInterface } from "@langchain/core/tools";
 import { agentCapabilities } from "@v2/capabilities";
 import type { CapabilityCall, CapabilityContext, WorkspaceReader } from "@v2/capabilities";
 import type {
@@ -8,6 +9,7 @@ import type {
   RoomOwnerPort,
   UserActor,
 } from "@v2/contracts";
+import { tool } from "langchain/tools";
 
 export type AgentRunContext = {
   runId: string;
@@ -20,12 +22,8 @@ export type AgentRunContext = {
 
 export type ToolCall = { id: string; name: string; args: unknown };
 
-export type ToolDefinition = {
-  name: string;
-  description: string;
-  /** The wire schema: the capability's `parameters`, already trimmed of noise. */
-  parameters: Record<string, unknown>;
-};
+/** The tool the catalog hands the graph: LangChain's own tool interface. */
+export type AgentTool = StructuredToolInterface;
 
 export type ToolResult = { ok: boolean; output: unknown };
 
@@ -59,7 +57,8 @@ export type PrepareOutcome =
  * committed only once a person answers.
  */
 export type ToolCatalog = {
-  definitions(): ToolDefinition[];
+  /** What the model is bound to, one per capability the registry projects. */
+  definitions(): AgentTool[];
   prepare(call: ToolCall, run: AgentRunContext): Promise<PrepareOutcome>;
   execute(prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult>;
   /** Applies a prepared call, re-authorized as the person who approved it. */
@@ -73,11 +72,27 @@ export type ToolCatalog = {
 /** A capability the registry projects as a tool, narrowed to its projection. */
 type ProjectedCapability = (typeof agentCapabilities)[number] & {
   tool: { kind: "tool"; runSupplies?: readonly string[] };
+  modelSchema: NonNullable<(typeof agentCapabilities)[number]["modelSchema"]>;
 };
 
 export const projectedCapabilities = agentCapabilities.filter(
-  (capability): capability is ProjectedCapability => capability.tool?.kind === "tool",
+  (capability): capability is ProjectedCapability =>
+    capability.tool?.kind === "tool" && capability.modelSchema !== null,
 );
+
+/**
+ * A tool is a LangChain definition and nothing more: the capability's name, the
+ * description the model reads and the schema it fills in. There is no
+ * implementation here because no tool executes itself — the catalog prepares,
+ * authorizes and commits every call through the kernel.
+ */
+function agentTool(capability: ProjectedCapability) {
+  return tool({
+    name: capability.name,
+    description: capability.description,
+    schema: capability.modelSchema,
+  });
+}
 
 /** The value a run supplies for a field, or `undefined` for a name it does not carry. */
 function suppliedValue(field: string, run: AgentRunContext, callId: string): unknown {
@@ -190,15 +205,10 @@ export function createToolCatalog(ports: {
   };
 
   return {
-    definitions(): ToolDefinition[] {
-      // `parameters` is derived once at definition, not here: re-serializing
-      // the validator schema is what put `$schema`, patterns and bounds back on
-      // the wire after they had been trimmed.
-      return projectedCapabilities.map((capability) => ({
-        name: capability.name,
-        description: capability.description,
-        parameters: capability.parameters ?? { type: "object", properties: {} },
-      }));
+    definitions(): AgentTool[] {
+      // The tool carries the capability's own schema. LangChain is what turns a
+      // tool into a provider's wire shape, so nothing is projected twice.
+      return projectedCapabilities.map(agentTool);
     },
 
     async prepare(call, run): Promise<PrepareOutcome> {

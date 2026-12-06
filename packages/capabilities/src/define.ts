@@ -36,28 +36,35 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
   Resource
 > & {
   tool?: ToolProjection;
-  parameters: Record<string, unknown> | null;
+  /** The schema the model is bound to; `null` for a capability that is no tool. */
+  modelSchema: z.ZodObject<z.ZodRawShape> | null;
   call: CapabilityCall;
 };
 
 /** What an author writes; the derived fields are added at definition. */
 export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
   AppCapability<Input, Output, Resource>,
-  "parameters" | "call"
+  "modelSchema" | "call"
 >;
 
 /**
- * The input the model fills in. A field the run supplies — the workspace the
- * turn was opened for — never reaches the schema the model is bound to, so it
- * cannot answer with an id it had to invent.
+ * The input the model fills in: the capability's own schema, minus the fields
+ * the run supplies. A field the run fills in — the workspace the turn was
+ * opened for — is not the model's to guess, so it is not in the schema the
+ * model is bound to. Every limit stays: the schema the model reads is the one
+ * `invoke` validates, and LangChain sends it as it stands.
  */
-function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): z.ZodType {
+function modelInputOf(capability: {
+  input: unknown;
+  tool?: ToolProjection;
+}): z.ZodObject<z.ZodRawShape> {
+  // `InputSchema` is structural so `@v2/contracts` stays dependency-free, which
+  // is why the one Zod object a tool needs is named here.
+  const input = capability.input as z.ZodObject<z.ZodRawShape>;
   const supplied = capability.tool?.kind === "tool" ? (capability.tool.runSupplies ?? []) : [];
-  if (supplied.length === 0) return capability.input as z.ZodType;
+  if (supplied.length === 0) return input;
 
-  // A capability projected as a tool validates an object; the fields it names
-  // as run-supplied are taken from the caller's own schema slice.
-  const shape = (capability.input as z.ZodObject<z.ZodRawShape>).shape;
+  const shape = input.shape;
   const kept: Record<string, (typeof shape)[string]> = {};
 
   for (const [field, fieldSchema] of Object.entries(shape)) {
@@ -68,54 +75,9 @@ function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): z.
 }
 
 /**
- * Keys the model cannot use: the schema's own `$schema` pointer, the validator's
- * regular expressions and the numeric bounds a model has no way to reason
- * about. Every definition is re-sent on every model call, so a `pattern` that
- * only `invoke` can enforce is bytes spent for nothing — and the agent binds
- * exactly this JSON, so what is left here is what the model is charged for.
- * `input` keeps every limit: trimming is a projection, not a relaxation.
- */
-const MODEL_FACING_NOISE = [
-  "$schema",
-  "pattern",
-  "minItems",
-  "maxItems",
-  "minLength",
-  "maxLength",
-  "minimum",
-  "maximum",
-  "exclusiveMinimum",
-  "exclusiveMaximum",
-  "default",
-] as const;
-
-function withoutNoise(node: unknown): unknown {
-  if (Array.isArray(node)) return node.map(withoutNoise);
-  if (node === null || typeof node !== "object") return node;
-
-  const kept: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(node)) {
-    if ((MODEL_FACING_NOISE as readonly string[]).includes(key)) continue;
-    kept[key] = withoutNoise(value);
-  }
-
-  return kept;
-}
-
-function modelParametersOf(capability: {
-  input: unknown;
-  tool?: ToolProjection;
-}): Record<string, unknown> {
-  return withoutNoise(z.toJSONSchema(modelInputOf(capability), { io: "input" })) as Record<
-    string,
-    unknown
-  >;
-}
-
-/**
- * Identity at runtime, plus the derived facts a caller needs. The JSON schema
- * comes from the capability's own input schema, so the model's arguments and
- * the handler's validation cannot drift apart; the call path is bound here,
+ * Identity at runtime, plus the derived facts a caller needs. The model's
+ * schema comes from the capability's own input schema, so the model's arguments
+ * and the handler's validation cannot drift apart; the call path is bound here,
  * where the capability's input type is still known.
  */
 export function defineCapability<Input, Output extends object, Resource = undefined>(
@@ -123,7 +85,7 @@ export function defineCapability<Input, Output extends object, Resource = undefi
 ): AppCapability<Input, Output, Resource> {
   return {
     ...capability,
-    parameters: capability.tool?.kind === "tool" ? modelParametersOf(capability) : null,
+    modelSchema: capability.tool?.kind === "tool" ? modelInputOf(capability) : null,
     call: {
       authorize: async (context, raw) => {
         const parsed = capability.input.safeParse(raw);
