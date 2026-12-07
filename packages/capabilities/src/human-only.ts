@@ -20,3 +20,12 @@ export const HUMAN_ONLY_REASONS = {
 } as const;
 
 export type HumanOnlyReason = keyof typeof HUMAN_ONLY_REASONS;
+
+/**
+ * The recorded reason for a key, or `undefined` for a key that is not on the
+ * list. The registry test keeps every declaration on the list, so this stays a
+ * lookup rather than a place to invent wording.
+ */
+export function humanOnlyReasonOf(reason: string): string | undefined {
+  return Object.entries(HUMAN_ONLY_REASONS).find(([key]) => key === reason)?.[1];
+}

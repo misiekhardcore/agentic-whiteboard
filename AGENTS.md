@@ -13,8 +13,9 @@ Read the relevant record before changing a boundary.
    record behind it. For anything Next.js-specific, read the guides in
    `apps/web/node_modules/next/dist/docs/` first — this version differs from
    older releases.
-2. **Model the domain.** Name the capability, its effect, its callers and the
-   row its `authorize` step returns. A behaviour change is a capability change.
+2. **Model the domain.** Name the capability, its effect, its treatment (what the
+   agent answers instead of acting) and the row its `authorize` step returns. A
+   behaviour change is a capability change.
 3. **Implement test-first.** Red, green, refactor. The room owner's conformance
    suite is the example: the fake passes it, and every real owner must too.
 4. **Verify.** Run `pnpm verify` and report what passed, failed or could not run.

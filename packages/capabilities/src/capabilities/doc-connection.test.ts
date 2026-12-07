@@ -53,7 +53,7 @@ describe("doc.connection", () => {
     expect(result).toMatchObject({ ok: false, code: "not-found" });
   });
 
-  it("is not offered to the agent", async () => {
+  it("answers the agent with the recorded reason instead of opening a socket", async () => {
     const agent: Actor = {
       type: "agent",
       runId: "run-1",
@@ -63,6 +63,8 @@ describe("doc.connection", () => {
 
     const result = await invoke(docConnection, context(agent), { workspaceId: "ws-1" });
 
-    expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    if (result.ok) throw new Error("expected the agent to be refused");
+    expect(result.hint).toContain("socket");
   });
 });

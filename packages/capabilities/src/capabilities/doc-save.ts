@@ -21,7 +21,6 @@ export const docSave = defineCapability<
   name: "doc.save",
   description: "Persist a workspace document now and return the revision it holds.",
   effect: "write",
-  callers: ["human"],
   humanOnly: { reason: "doc-save" },
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({ revision: z.string() }),

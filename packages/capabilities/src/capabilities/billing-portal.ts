@@ -22,7 +22,6 @@ export const billingPortal = defineCapability<
   name: "billing.portal",
   description: "Open the provider's billing portal for the active account's subscription.",
   effect: "write",
-  callers: ["human"],
   guidance: {
     family: "billing",
     route: "/dashboard/billing",

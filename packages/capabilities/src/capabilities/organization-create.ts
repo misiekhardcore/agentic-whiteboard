@@ -30,7 +30,6 @@ export const organizationCreate = defineCapability<
   name: "organization.create",
   description: "Create an organization owned by the signed-in person, with a generated slug.",
   effect: "write",
-  callers: ["human"],
   guidance: {
     family: "organization",
     route: "/dashboard/organization",

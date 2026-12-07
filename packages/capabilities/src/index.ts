@@ -106,11 +106,13 @@ export {
   GUIDANCE_FAMILIES,
   GUIDANCE_FAMILY_REASONS,
   guidanceReason,
-  guidanceRecords,
+  guidanceText,
 } from "./guidance";
-export type { GuidanceCapabilityRecord } from "./guidance";
-export { HUMAN_ONLY_REASONS } from "./human-only";
+export { guidanceRecords } from "./guidance-records";
+export type { GuidanceCapabilityRecord } from "./guidance-records";
+export { HUMAN_ONLY_REASONS, humanOnlyReasonOf } from "./human-only";
 export type { HumanOnlyReason } from "./human-only";
 export { invoke } from "./invoke";
-export { agentCapabilities, capabilities } from "./registry";
+export { capabilities } from "./registry";
 export { refusal, success } from "./result";
+export { agentAnswerFor } from "./treatment";

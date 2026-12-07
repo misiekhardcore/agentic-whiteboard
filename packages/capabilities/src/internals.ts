@@ -28,9 +28,10 @@ export function inputFieldErrors(error: unknown): Record<string, string> {
 }
 
 /**
- * The person a human-only capability acts for. `callers: ["human"]` keeps the
- * agent out — `invoke` refuses it before `authorize` — so this is the type
- * catching up with the caller list, not a second decision about who may call.
+ * The person a human-only capability acts for. `invoke` answers an agent with
+ * the capability's treatment before `authorize` and before this is reached, so
+ * this is the type narrowing to the actor that can get here, not a decision
+ * about who may call.
  */
 export function personOf(actor: Actor): UserActor {
   if (actor.type !== "user") {

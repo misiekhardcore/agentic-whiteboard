@@ -27,7 +27,6 @@ export const memberRemove = defineCapability<
   name: "member.remove",
   description: "Remove a member from the active organization.",
   effect: "write",
-  callers: ["human"],
   guidance: {
     family: "organization",
     route: "/dashboard/organization",

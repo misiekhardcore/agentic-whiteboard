@@ -31,7 +31,9 @@ import { restoreWorkspace } from "./capabilities/workspace-restore";
 
 /**
  * Every capability the app offers. The list is the single place that says what
- * exists; `callers` decides what the agent may reach.
+ * exists, and every one of them is a tool: the treatment on the capability
+ * decides whether the agent acts, answers with a steps card or names the
+ * control and stops.
  */
 export const capabilities = [
   billingRead,
@@ -64,16 +66,12 @@ export const capabilities = [
   memberChangeRole,
 ] as const;
 
-/** What the agent may call, in registry order. */
-export const agentCapabilities = capabilities.filter((capability) =>
-  capability.callers.includes("agent"),
-);
-
 /**
  * The capabilities whose agent calls wait for a person, straight from the
  * registry. The agent service does not keep a second list: the declaration is
- * the only source of approval.
+ * the only source of approval, and only a capability the agent may act through
+ * can declare one.
  */
-export const approvalGatedCapabilities = agentCapabilities.filter(
+export const approvalGatedCapabilities = capabilities.filter(
   (capability) => capability.approval !== undefined,
 );

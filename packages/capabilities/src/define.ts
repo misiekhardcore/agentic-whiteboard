@@ -6,19 +6,17 @@ import type { HumanOnlyReason } from "./human-only";
 import { invoke } from "./invoke";
 
 /**
- * How a capability appears to the model. A capability the agent may call
- * declares a tool; one it may not call declares a guidance record or a
- * human-only reason. Silence is not an outcome: `agent-surface.test.ts`
- * enumerates the registry and fails unless every capability declares one.
+ * What the run supplies for a capability's tool. Every capability is a tool the
+ * model may call; what differs is the treatment a call is answered with, which
+ * lives on the capability itself.
  */
-/** A field the run supplies, so the model is never asked for it. */
-export type ToolSuppliedField = "workspaceId" | "idempotencyKey";
-
 export type ToolProjection = {
-  kind: "tool";
   /** Input fields the run fills in, so they are not the model's to guess. */
   runSupplies?: readonly ToolSuppliedField[];
 };
+
+/** A field the run supplies, so the model is never asked for it. */
+export type ToolSuppliedField = "workspaceId" | "idempotencyKey";
 
 /** The schema the model is bound to: the capability's own input, minus run fields. */
 export type ModelSchema = z.ZodObject<z.ZodRawShape>;
@@ -36,15 +34,15 @@ export type CapabilityCall = {
   invoke(context: CapabilityContext, raw: unknown): Promise<Result<object>>;
 };
 
-export type AppCapability<Input, Output extends object, Resource> = Capability<
-  CapabilityContext,
-  Input,
-  Output,
-  Resource
+export type AppCapability<Input, Output extends object, Resource> = Omit<
+  Capability<CapabilityContext, Input, Output, Resource>,
+  "humanOnly"
 > & {
   tool?: ToolProjection;
-  /** The schema the model is bound to; absent for a capability that is no tool. */
-  modelSchema?: ModelSchema;
+  /** The schema the model is bound to; every capability has one. */
+  modelSchema: ModelSchema;
+  /** Narrowed to the recorded keys, so a new exclusion names its reason. */
+  humanOnly?: { reason: HumanOnlyReason };
   call: CapabilityCall;
 };
 
@@ -55,10 +53,8 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
  */
 export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
   AppCapability<Input, Output, Resource>,
-  "modelSchema" | "call" | "humanOnly"
-> & {
-  humanOnly?: { reason: HumanOnlyReason };
-};
+  "modelSchema" | "call"
+>;
 
 /**
  * The input the model fills in: the capability's own schema, minus the fields
@@ -71,9 +67,7 @@ function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): Mo
   // `InputSchema` is structural so `@v2/contracts` stays dependency-free, which
   // is why the one Zod object a tool needs is named here.
   const input = capability.input as ModelSchema;
-  const supplied = new Set<string>(
-    capability.tool?.kind === "tool" ? (capability.tool.runSupplies ?? []) : [],
-  );
+  const supplied = new Set<string>(capability.tool?.runSupplies ?? []);
   if (supplied.size === 0) return input;
 
   const shape = input.shape;
@@ -95,13 +89,9 @@ function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): Mo
 export function defineCapability<Input, Output extends object, Resource = undefined>(
   capability: CapabilityDefinition<Input, Output, Resource>,
 ): AppCapability<Input, Output, Resource> {
-  // Present only for a capability that is a tool, and by omission rather than
-  // `null`: one fact, one representation.
-  const modelSchema = capability.tool?.kind === "tool" ? modelInputOf(capability) : undefined;
-
   return {
     ...capability,
-    ...(modelSchema === undefined ? {} : { modelSchema }),
+    modelSchema: modelInputOf(capability),
     call: {
       authorize: async (context, raw) => {
         const parsed = capability.input.safeParse(raw);

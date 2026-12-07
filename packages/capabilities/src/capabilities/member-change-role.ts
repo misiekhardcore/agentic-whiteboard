@@ -26,7 +26,6 @@ export const memberChangeRole = defineCapability<
   name: "member.changeRole",
   description: "Change a member's role in the active organization.",
   effect: "write",
-  callers: ["human"],
   guidance: {
     family: "organization",
     route: "/dashboard/organization",

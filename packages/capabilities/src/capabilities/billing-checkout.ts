@@ -28,7 +28,6 @@ export const billingCheckout = defineCapability<
   name: "billing.checkout",
   description: "Open the provider's checkout for a paid plan and the account's seat count.",
   effect: "write",
-  callers: ["human"],
   guidance: {
     family: "billing",
     route: "/dashboard/billing",

@@ -23,8 +23,7 @@ export const docAppend = defineCapability<
   name: "doc.append",
   description: "Append one block to a workspace document, exactly once per request key.",
   effect: "write",
-  callers: ["human", "agent"],
-  tool: { kind: "tool", runSupplies: ["workspaceId", "idempotencyKey"] },
+  tool: { runSupplies: ["workspaceId", "idempotencyKey"] },
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,

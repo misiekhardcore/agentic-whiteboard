@@ -8,8 +8,8 @@ Date: 2026-11-15
 The app grew a capability registry ([capabilities](capabilities.md)) so the
 dashboard and the agent could share one definition of a workspace operation. It
 worked: validation, authorization, the result contract and the revalidation
-paths cannot drift between the tool and the form, and the model only sees what
-`callers` allows.
+paths cannot drift between the tool and the form, and every tool is the same
+record a person's click uses.
 
 Around that kernel the rest of `lib/` accumulated by feature instead of by
 bounded context. `lib/workspace-service.ts` (494 lines) mixed validation,
@@ -33,7 +33,7 @@ which this app has. The question was which parts are worth adopting.
 | Contexts             | One folder per bounded context under `lib/<context>/`: `identity`, `organizations`, `workspace`, `collab`, `ai`, `billing`, `notifications`            | `lib/<context>` is already the documented layout; a second `modules/` tree would give one concept two homes                                                                  |
 | Layering             | Layers are folders inside a context: `status`/`forms`/`contracts`/`presentation` → `rules` → `queries`/`access`/`service` → `capabilities` → `actions` | The order is what matters and it stays enforced; [module-layout](module-layout.md) records the move to one behaviour per file and the barrels that keep the lint zones valid |
 | No `src/` move       | The repo root stays the Next app                                                                                                                       | A move rewrites every import and gains nothing; Next's file conventions are already satisfied                                                                                |
-| Mutations            | Every user-facing mutation is a capability, including ones the agent must never call (`callers: ["human"]`)                                            | One validation/authorization/revalidation pipeline; letting the agent do it later is a one-line change and a review question instead of a refactor                           |
+| Mutations            | Every user-facing mutation is a capability, including the account-owned ones the agent answers with guidance instead of acting                        | One validation/authorization/revalidation pipeline; the agent and the person reach the same record, and only the answer differs                                              |
 | Pre-auth flows       | Sign-in, sign-up, password reset and OAuth stay thin server actions over `identity/authentication.ts`                                                  | A capability is invoked with an authenticated actor; there is no actor before sign-in, so forcing them through `humanContext()` would fake one                               |
 | Result contract      | Domain services return the kernel's failure shape; capabilities add the success payload                                                                | One refusal shape removes a translation layer per context and keeps `{ ok: false, error, hint?, fieldErrors?, limitReached? }` as the only refusal a caller handles          |
 | One rule, one module | Quota copy, roles, slugs and lifecycle invariants each live in one module and are imported                                                             | Three copies of the slug rule and two role checks is how a permissive path appears                                                                                           |
@@ -59,13 +59,14 @@ Queries do not need a record because nothing about them is shared between the
 model and the browser: a read is a plain exported function that the page, the
 route or a capability handler calls.
 
-### Why the agent gets a `callers` list instead of a separate surface
+### Why both actors share one capability
 
-Exposure is a decision per operation, not a property of the code that implements
-it. `callers: ["human"]` says the interface may do this and the agent may not;
-adding `"agent"` later is the review that promotes it. Keeping the same handler
-means the promoted operation still validates, authorizes and revalidates
-identically on both paths.
+Handling the two actors is a property of the operation, not of a second
+surface. Every capability is a tool; a `guidance` or `humanOnly` treatment says
+what the agent answers instead of acting, while a person's click performs the
+operation. There is no `callers` list to promote: the programmer writes the
+behaviour for each actor, and the same handler still validates, authorizes and
+revalidates identically on both paths.
 
 ### Why settings live with the owner, not with the feature
 

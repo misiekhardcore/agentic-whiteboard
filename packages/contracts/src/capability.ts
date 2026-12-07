@@ -1,4 +1,3 @@
-import type { Caller } from "./actor";
 import type { Change } from "./changes";
 
 /**
@@ -84,13 +83,7 @@ export type OutputSchema<Output> = {
  * model has to be able to read it and a person has to see it in the interface.
  */
 export type RefusalCode =
-  | "not-found"
-  | "invalid-input"
-  | "not-a-caller"
-  | "read-only"
-  | "forbidden"
-  | "conflict"
-  | "unavailable";
+  "not-found" | "invalid-input" | "read-only" | "forbidden" | "conflict" | "unavailable";
 
 export type Refusal = {
   ok: false;
@@ -98,12 +91,6 @@ export type Refusal = {
   error: string;
   hint?: string;
   fieldErrors?: Record<string, string>;
-  /**
-   * Present when an agent caller reached an account-owned capability: the
-   * answer is the capability's guidance record, not a hidden tool and not a
-   * parked approval.
-   */
-  guidance?: GuidanceRecord;
 };
 
 export type Success<Output> = { ok: true } & Output;
@@ -121,20 +108,22 @@ export type Capability<Context, Input, Output, Resource> = {
   /** Model-facing copy: when to call it and what it returns. */
   description: string;
   effect: Effect;
-  /** Who may call it. Exposure is decided here, not by the caller. */
-  callers: readonly Caller[];
   input: InputSchema<Input>;
   /** The success payload. The kernel owns the `ok` envelope, not the schema. */
   output: OutputSchema<Output>;
   /**
    * When set, an agent call stops before it runs and waits for a person's
    * answer. The declaration is the only source of approval, and the tool's own
-   * description is what the person reads.
+   * description is what the person reads. Only a capability the agent acts
+   * through declares one: a guidance or human-only capability performs
+   * nothing, so it has nothing to approve.
    */
   approval?: ApprovalKind;
   /**
    * The answer the agent gives instead of acting: the page, the controls and
-   * what will happen. Declared beside `callers`, never written by the model.
+   * what will happen. Held on the capability, never written by the model. A
+   * person's click still performs the operation; the record is only what the
+   * agent answers with.
    */
   guidance?: GuidanceRecord;
   /**

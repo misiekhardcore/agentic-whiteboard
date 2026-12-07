@@ -92,14 +92,46 @@ function canvasRooms(calls: ApplyInput[]): RoomOwnerPort {
 }
 
 describe("the agent's tool catalog", () => {
-  it("has exactly one definition per projected capability, and no other", () => {
-    const projected = capabilities.filter((capability) => capability.tool?.kind === "tool");
+  it("has exactly one definition per capability in the registry, and no other", () => {
     const definitions = catalogFor().catalog.definitions();
 
     expect(definitions.map((definition) => definition.name).sort()).toEqual(
-      projected.map((capability) => capability.name).sort(),
+      capabilities.map((capability) => capability.name).sort(),
     );
     expect(new Set(definitions.map((definition) => definition.name)).size).toBe(definitions.length);
+  });
+
+  it("answers a guidance capability with its record before authorizing", async () => {
+    // The agent's billing port finds nothing, so an authorization attempt would
+    // answer "that item could not be found". Getting the record proves the
+    // treatment is resolved first and the guidance is never lost.
+    const outcome = await catalogFor().catalog.prepare(
+      { id: "call-1", name: "billing.checkout", args: { planId: "pro" } },
+      run,
+    );
+
+    expect(outcome.kind).toBe("refused");
+    if (outcome.kind !== "refused") throw new Error("expected the call to be refused");
+
+    const output = outcome.result.output as { ok: boolean; code?: string; hint?: string };
+
+    expect(output).toMatchObject({ ok: false, code: "forbidden" });
+    expect(output.hint).toContain("Settings → Billing");
+  });
+
+  it("answers a human-only capability with its recorded reason", async () => {
+    const outcome = await catalogFor().catalog.prepare(
+      { id: "call-1", name: "workspace.create", args: {} },
+      run,
+    );
+
+    expect(outcome.kind).toBe("refused");
+    if (outcome.kind !== "refused") throw new Error("expected the call to be refused");
+
+    const output = outcome.result.output as { ok: boolean; hint?: string };
+
+    expect(output).toMatchObject({ ok: false, code: "forbidden" });
+    expect(output.hint).toContain("another container");
   });
 
   it("does not ask the model for a workspace or a request key the run supplies", () => {

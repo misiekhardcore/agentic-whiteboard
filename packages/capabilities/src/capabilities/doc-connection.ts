@@ -19,7 +19,6 @@ export const docConnection = defineCapability<
   name: "doc.connection",
   description: "Authorize one connection attempt to a workspace's document room.",
   effect: "read",
-  callers: ["human"],
   humanOnly: { reason: "doc-connection" },
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({ documentName: z.string(), readOnly: z.boolean() }),

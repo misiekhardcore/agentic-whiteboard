@@ -84,7 +84,6 @@ export const billingRead = defineCapability<
   description:
     "Read the active account's plan, seats, period end, credits, invoices and available plans.",
   effect: "read",
-  callers: ["human"],
   guidance: {
     family: "billing",
     route: "/dashboard/billing",

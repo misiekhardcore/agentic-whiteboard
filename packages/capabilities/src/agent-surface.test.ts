@@ -4,30 +4,19 @@ import { GUIDANCE_FAMILIES } from "./guidance";
 import { HUMAN_ONLY_REASONS } from "./human-only";
 import { capabilities } from "./registry";
 
-const guidanceCapabilities = capabilities.filter((capability) => capability.guidance !== undefined);
+const treated = capabilities.filter(
+  (capability) => capability.guidance !== undefined || capability.humanOnly !== undefined,
+);
 
 /**
- * The agent's surface is the registry's, so a capability that says nothing
- * about how the agent treats it is a build failure rather than an implicit
- * "the model cannot reach it". The three outcomes are: the agent may call it,
- * the agent answers with a guidance record, or the agent names the control and
- * stops because the capability is human-only.
+ * Every capability is a tool, and every capability is reachable by both a person
+ * and the agent. What differs is the treatment: the agent acts, says a guidance
+ * record back as one ordinary message, or names the control and stops. There is
+ * no `callers` list to fall back on, so the declaration is the whole decision —
+ * and a treatment never carries an approval, because nothing is performed.
  */
 describe("how the agent treats every capability", () => {
-  it("is one of the three outcomes, never silence", () => {
-    const silent = capabilities
-      .filter(
-        (capability) =>
-          !capability.callers.includes("agent") &&
-          capability.guidance === undefined &&
-          capability.humanOnly === undefined,
-      )
-      .map((capability) => capability.name);
-
-    expect(silent).toEqual([]);
-  });
-
-  it("declares at most one outcome", () => {
+  it("declares at most one treatment", () => {
     for (const capability of capabilities) {
       expect(
         capability.guidance !== undefined && capability.humanOnly !== undefined,
@@ -36,20 +25,44 @@ describe("how the agent treats every capability", () => {
     }
   });
 
-  it("keeps a guidance capability out of the agent's reach", () => {
-    for (const capability of guidanceCapabilities) {
-      expect(capability.callers, capability.name).toEqual(["human"]);
-      expect(capability.tool, capability.name).toBeUndefined();
+  it("answers every account-owned capability instead of acting", () => {
+    // The account-owned families are named by their prefix: a new billing,
+    // organization or member capability must carry the record the agent answers
+    // with. The prefix stands in for "who owns the action", which `callers`
+    // used to say.
+    const accountOwned = capabilities.filter((capability) =>
+      /^(billing|organization|member)\./.test(capability.name),
+    );
+
+    expect(accountOwned.length).toBeGreaterThan(0);
+
+    for (const capability of accountOwned) {
+      expect(capability.guidance, capability.name).toBeDefined();
+    }
+  });
+
+  it("never gives a treatment an approval", () => {
+    // An approval is a person answering for a call the agent can make. A
+    // guidance or human-only capability performs nothing, so it has nothing to
+    // approve.
+    for (const capability of treated) {
+      expect(capability.approval, capability.name).toBeUndefined();
+    }
+  });
+
+  it("declares an approval only on a write", () => {
+    for (const capability of capabilities.filter((candidate) => candidate.approval !== undefined)) {
+      expect(capability.effect, capability.name).toBe("write");
     }
   });
 
   it("names a closed family on every guidance record", () => {
-    for (const capability of guidanceCapabilities) {
+    for (const capability of capabilities.filter((candidate) => candidate.guidance !== undefined)) {
       expect(GUIDANCE_FAMILIES, capability.name).toContain(capability.guidance?.family);
     }
   });
 
-  it("records why a human-only capability gets no card", () => {
+  it("records why a human-only capability stops", () => {
     for (const capability of capabilities.filter(
       (candidate) => candidate.humanOnly !== undefined,
     )) {
@@ -62,7 +75,7 @@ describe("how the agent treats every capability", () => {
   it("records the chat-thread family as human-only before its capability lands", () => {
     // #128 adds the chat-thread capabilities and declares them with this
     // reason; the kind and its reason are recorded now so the first one cannot
-    // ship as a guidance card or as a gate.
+    // ship as a guidance answer or as a gate.
     expect(HUMAN_ONLY_REASONS["chat-threads"].length).toBeGreaterThan(0);
     expect(capabilities.map((capability) => capability.name)).not.toContain("chat.thread");
     expect(GUIDANCE_FAMILIES).not.toContain("chat-threads");

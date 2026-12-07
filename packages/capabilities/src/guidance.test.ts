@@ -1,11 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  GUIDANCE_FAMILIES,
-  GUIDANCE_FAMILY_REASONS,
-  guidanceReason,
-  guidanceRecords,
-} from "./guidance";
+import { guidanceReason, GUIDANCE_FAMILIES, GUIDANCE_FAMILY_REASONS } from "./guidance";
+import { guidanceRecords } from "./guidance-records";
 
 describe("the guidance list", () => {
   it("is closed to the four account-owned families", () => {

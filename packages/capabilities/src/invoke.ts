@@ -1,9 +1,10 @@
-import { callerOf, changesByTopic } from "@v2/contracts";
+import { changesByTopic } from "@v2/contracts";
 import type { Capability, Result } from "@v2/contracts";
 
 import type { CapabilityContext } from "./context";
 import { inputFieldErrors } from "./internals";
 import { refusal } from "./result";
+import { agentAnswerFor } from "./treatment";
 
 /**
  * The one way a capability is called. Every caller goes through it, so the
@@ -18,17 +19,17 @@ export async function invoke<Input, Output extends object, Resource>(
   context: CapabilityContext,
   raw: unknown,
 ): Promise<Result<Output>> {
-  const caller = callerOf(context.actor);
-  if (!capability.callers.includes(caller)) {
-    // An agent caller that reached an account-owned capability is answered
-    // with the record the capability holds: hiding the tool is not the
-    // protection, and a parked approval is not a substitute for the authority
-    // the agent does not have.
-    return refusal("not-a-caller", "That operation is not available here.", {
-      ...(caller === "agent" && capability.guidance !== undefined
-        ? { guidance: capability.guidance }
-        : {}),
-    });
+  if (context.actor.type === "agent") {
+    // An agent that reached an account-owned capability is answered with the
+    // record the capability holds: hiding the tool is not the protection, and a
+    // parked approval is not a substitute for the authority the agent does not
+    // have. A person's own call performs the operation.
+    const answer = agentAnswerFor(capability);
+    if (answer !== null) {
+      return refusal("forbidden", "That operation is not available here.", {
+        hint: answer,
+      });
+    }
   }
 
   const parsed = capability.input.safeParse(raw);

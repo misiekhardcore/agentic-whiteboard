@@ -12,8 +12,8 @@ v1 proved four ideas that v2 keeps, and it buried each of them inside a single
 Next process:
 
 - **The capability kernel.** One record per semantic operation, one `invoke`,
-  `authorize` returning the row it authorized, `callers` deciding exposure, and
-  `changes` naming the datasets a successful write touched
+  `authorize` returning the row it authorized, the treatment deciding what the
+  agent answers, and `changes` naming the datasets a successful write touched
   ([capabilities](capabilities.md), [live-updates](live-updates.md)).
 - **The actor as a participant.** `UserActor | AgentActor` with `onBehalfOf`, so
   the agent is a member of the room rather than a service account with a bypass.
@@ -199,11 +199,11 @@ duplicated in a route handler.
 
 ### L3 — Capability layer
 
-A capability declares: `name`, `description`, `effect` (`read` | `write`),
-`callers` (`human` | `agent` | `both`), Zod `input`/`output`, `authorize`,
-`run`, and `changes(output)`. All of it is in `packages/capabilities`, and the
-registry is the single source for the action wrappers, the agent's tool schemas
-and the thread's presentation of a call.
+A capability declares: `name`, `description`, `effect` (`read` | `write`), an
+optional `guidance` or `humanOnly` treatment, an optional `approval`, Zod
+`input`/`output`, `authorize`, `run`, and `changes(output)`. All of it is in
+`packages/capabilities`, and the registry is the single source for the action
+wrappers, the agent's tool schemas and the thread's presentation of a call.
 
 ```ts
 export type Effect = "read" | "write";
@@ -386,7 +386,7 @@ v1 is reference material, so this table is the whole migration:
 
 | v1                                                                                                       | v2                                                                                                         |
 | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `lib/capabilities` kernel (`define`, `invoke`, `registry`, `presentation`, `changes`)                    | **carried** into `packages/capabilities`; adds `effect`, keeps `callers` and `authorize` returning the row |
+| `lib/capabilities` kernel (`define`, `invoke`, `registry`, `presentation`, `changes`)                    | **carried** into `packages/capabilities`; adds `effect` and the treatment, keeps `authorize` returning the row |
 | `lib/collab/contracts` (`ActorRef`, `WorkspaceGateway`, realtime events)                                 | **carried** into `packages/contracts`; `WorkspaceGateway` becomes `RoomOwnerPort`                          |
 | `canvas-service/*`, `lib/canvas/*` (#53)                                                                 | **carried**, as the reference room owner; gains the internal `apply` endpoint                              |
 | [live-updates](live-updates.md) change keys + Supabase Realtime                                          | **carried** unchanged in shape                                                                             |

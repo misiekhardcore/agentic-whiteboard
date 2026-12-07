@@ -22,13 +22,6 @@ export type AgentActor = {
 
 export type Actor = UserActor | AgentActor;
 
-/** How a capability names the callers it exposes itself to. */
-export type Caller = "human" | "agent";
-
-export function callerOf(actor: Actor): Caller {
-  return actor.type === "user" ? "human" : "agent";
-}
-
 /** How every room owner records who wrote a piece of content. */
 export function actorReference(actor: Actor): string {
   return actor.type === "user" ? `user:${actor.userId}` : `agent:${actor.runId}`;

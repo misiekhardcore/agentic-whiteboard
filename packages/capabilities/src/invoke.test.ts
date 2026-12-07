@@ -25,7 +25,6 @@ const readLength = defineCapability({
   name: "test.read-length",
   description: "Reads the length of a string it was authorized for.",
   effect: "read",
-  callers: ["human"],
   input: z.object({ value: z.string() }),
   output: z.object({ length: z.number() }),
   authorize: (_ctx, input) => ({ value: input.value }),
@@ -37,6 +36,20 @@ describe("invoke", () => {
     const result = await invoke(readLength, context(), { value: "hello" });
 
     expect(result).toEqual({ ok: true, length: 5 });
+  });
+
+  it("runs an untreated capability for either actor", async () => {
+    const agent: Actor = {
+      type: "agent",
+      runId: "run-1",
+      accountId: "account-1",
+      requestedByUserId: "user-1",
+    };
+
+    await expect(invoke(readLength, context(agent), { value: "hello" })).resolves.toEqual({
+      ok: true,
+      length: 5,
+    });
   });
 
   it("returns invalid input as a value instead of throwing", async () => {
@@ -51,7 +64,6 @@ describe("invoke", () => {
       name: "test.gated",
       description: "Only runs when its row is found.",
       effect: "read",
-      callers: ["human"],
       input: z.object({}),
       output: z.object({ ok: z.boolean() }),
       authorize: () => null,
@@ -73,7 +85,6 @@ describe("invoke", () => {
       name: "test.account-owned",
       description: "An account-level action the agent may not take.",
       effect: "write",
-      callers: ["human"],
       guidance: {
         family: "billing",
         route: "/dashboard/billing",
@@ -105,18 +116,19 @@ describe("invoke", () => {
       {},
     );
 
-    expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
-    expect(result.ok ? undefined : result.guidance).toEqual(accountOwned.guidance);
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    if (result.ok) throw new Error("expected the agent to be answered with guidance");
+    expect(result.hint).toContain("Settings → Billing");
     expect(ran).toBe(false);
   });
 
-  it("refuses a caller the capability does not declare", async () => {
+  it("answers the agent with the recorded reason when the capability is human-only", async () => {
     let ran = false;
-    const agentOnly = defineCapability({
-      name: "test.agent-only",
-      description: "Only the agent may call this.",
+    const workspaceCreate = defineCapability({
+      name: "test.browser-only",
+      description: "A handshake only the browser can make.",
       effect: "read",
-      callers: ["agent"],
+      humanOnly: { reason: "doc-connection" },
       input: z.object({}),
       output: z.object({ ok: z.boolean() }),
       run: () => {
@@ -125,9 +137,20 @@ describe("invoke", () => {
       },
     });
 
-    const result = await invoke(agentOnly, context(), {});
+    const result = await invoke(
+      workspaceCreate,
+      context({
+        type: "agent",
+        runId: "run-1",
+        accountId: "account-1",
+        requestedByUserId: "user-1",
+      }),
+      {},
+    );
 
-    expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    if (result.ok) throw new Error("expected the agent to be refused");
+    expect(result.hint).toContain("socket");
     expect(ran).toBe(false);
   });
 });
@@ -136,7 +159,6 @@ const writer = defineCapability({
   name: "test.write",
   description: "Writes and declares the datasets the write changed.",
   effect: "write",
-  callers: ["human"],
   input: z.object({}),
   output: z.object({ saved: z.boolean() }),
   run: () => success({ saved: true }),
@@ -171,7 +193,6 @@ describe("invoke and the changes a call declared", () => {
       name: "test.refusing-write",
       description: "Declares a change but answers a refusal.",
       effect: "write",
-      callers: ["human"],
       input: z.object({}),
       output: z.object({ saved: z.boolean() }),
       run: () => ({ ok: false, code: "forbidden", error: "Not this time." }) as const,
@@ -190,7 +211,6 @@ describe("invoke and the changes a call declared", () => {
       name: "test.read-with-keys",
       description: "A read that names a dataset anyway.",
       effect: "read",
-      callers: ["human"],
       input: z.object({}),
       output: z.object({ saved: z.boolean() }),
       run: () => success({ saved: false }),

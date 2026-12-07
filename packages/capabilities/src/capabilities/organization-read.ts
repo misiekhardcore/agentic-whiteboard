@@ -55,7 +55,6 @@ export const organizationRead = defineCapability<
   description:
     "Read the active account's Organization section: role, members, pending invitations and the person's organizations.",
   effect: "read",
-  callers: ["human"],
   guidance: {
     family: "organization",
     route: "/dashboard/organization",

@@ -1,5 +1,5 @@
 import type { StructuredToolInterface } from "@langchain/core/tools";
-import { agentCapabilities } from "@v2/capabilities";
+import { agentAnswerFor, capabilities } from "@v2/capabilities";
 import type {
   CapabilityCall,
   CapabilityContext,
@@ -75,19 +75,8 @@ export type ToolCatalog = {
   }): Promise<ToolResult>;
 };
 
-/** A capability the registry projects as a tool, narrowed to its projection. */
-type ProjectedCapability = (typeof agentCapabilities)[number] & {
-  tool: { kind: "tool"; runSupplies?: readonly ToolSuppliedField[] };
-  modelSchema: ModelSchema;
-};
-
-/**
- * The capabilities the model may call. A model schema is present exactly when a
- * capability declares a tool projection, so its presence is the whole question.
- */
-export const projectedCapabilities = agentCapabilities.filter(
-  (capability): capability is ProjectedCapability => capability.modelSchema !== undefined,
-);
+/** One capability in the registry, with the schema the model is bound to. */
+type ToolCapability = (typeof capabilities)[number] & { modelSchema: ModelSchema };
 
 /**
  * A tool is a LangChain definition and nothing more: the capability's name, the
@@ -95,7 +84,7 @@ export const projectedCapabilities = agentCapabilities.filter(
  * implementation here because no tool executes itself — the catalog prepares,
  * authorizes and commits every call through the kernel.
  */
-function agentTool(capability: ProjectedCapability) {
+function agentTool(capability: ToolCapability) {
   return tool({
     name: capability.name,
     description: capability.description,
@@ -117,13 +106,13 @@ const suppliedValues: Record<
 };
 
 function runValuesOf(
-  capability: ProjectedCapability,
+  capability: Pick<ToolCapability, "tool">,
   run: AgentRunContext,
   callId: string,
 ): Record<string, unknown> {
   const values: Record<string, unknown> = {};
 
-  for (const field of capability.tool.runSupplies ?? []) {
+  for (const field of capability.tool?.runSupplies ?? []) {
     const value = suppliedValues[field](run, callId);
     if (value !== null) values[field] = value;
   }
@@ -193,8 +182,8 @@ export function createToolCatalog(ports: {
     },
   });
 
-  function capabilityNamed(name: string): ProjectedCapability | undefined {
-    return projectedCapabilities.find((candidate) => candidate.name === name);
+  function capabilityNamed(name: string): ToolCapability | undefined {
+    return capabilities.find((candidate) => candidate.name === name);
   }
 
   const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
@@ -213,9 +202,12 @@ export function createToolCatalog(ports: {
 
   return {
     definitions(): AgentTool[] {
-      // The tool carries the capability's own schema. LangChain is what turns a
-      // tool into a provider's wire shape, so nothing is projected twice.
-      return projectedCapabilities.map(agentTool);
+      // Every capability is a tool: the model may ask for any of them, and the
+      // capability's treatment decides whether the answer is an action, a
+      // steps card or the recorded reason it cannot act. The tool carries the
+      // capability's own schema; LangChain is what turns it into a provider's
+      // wire shape, so nothing is projected twice.
+      return capabilities.map(agentTool);
     },
 
     async prepare(call, run): Promise<PrepareOutcome> {
@@ -230,6 +222,26 @@ export function createToolCatalog(ports: {
               ok: false,
               code: "not-found",
               error: `There is no tool called ${call.name}.`,
+            } satisfies Result<object>,
+          },
+        };
+      }
+
+      // The treatment is resolved before authorization: an account-owned
+      // action has no row for the agent to load, and the ports an agent run
+      // stubs would turn the guidance into "that item could not be found".
+      // The answer is ordinary text the model relays, not a card to render.
+      const answer = agentAnswerFor(capability);
+      if (answer !== null) {
+        return {
+          kind: "refused",
+          result: {
+            ok: false,
+            output: {
+              ok: false,
+              code: "forbidden",
+              error: "That operation is not available here.",
+              hint: answer,
             } satisfies Result<object>,
           },
         };

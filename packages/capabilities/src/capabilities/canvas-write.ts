@@ -250,8 +250,7 @@ function writeVerb<Kind extends VerbKind, Shape extends z.ZodRawShape>(spec: {
     name: spec.name,
     description: spec.description,
     effect: "write",
-    callers: ["human", "agent"],
-    tool: { kind: "tool", runSupplies: ["workspaceId", "idempotencyKey"] },
+    tool: { runSupplies: ["workspaceId", "idempotencyKey"] },
     // The schema is the verb's fields plus the two the run supplies; the cast
     // only tells TypeScript what zod already infers at runtime.
     input: z.object({

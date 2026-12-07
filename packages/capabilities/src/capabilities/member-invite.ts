@@ -22,7 +22,6 @@ export const memberInvite = defineCapability<
   name: "member.invite",
   description: "Invite an email address to the active organization with a role.",
   effect: "write",
-  callers: ["human"],
   guidance: {
     family: "organization",
     route: "/dashboard/organization",

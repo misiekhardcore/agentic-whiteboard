@@ -1,4 +1,7 @@
-import type { Actor, Caller, Role } from "@v2/contracts";
+import type { Actor, Role } from "@v2/contracts";
+
+/** The two actors every policy answers for. */
+type Caller = "human" | "agent";
 
 export const WORKSPACE_ACTIONS = ["workspace.read", "workspace.write"] as const;
 
@@ -148,7 +151,7 @@ export function can(
   action: WorkspaceAction | AccountAction | BillingAction,
   resource: WorkspaceResource | AccountResource | BillingResource,
 ): boolean {
-  const caller: Caller = actor.type === "user" ? "human" : "agent";
+  const caller: "human" | "agent" = actor.type === "user" ? "human" : "agent";
 
   if ((BILLING_ACTIONS as readonly string[]).includes(action)) {
     return BILLING_POLICY[action as BillingAction][caller](actor, resource as BillingResource);

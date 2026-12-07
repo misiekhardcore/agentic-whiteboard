@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { agentCapabilities, approvalGatedCapabilities, capabilities } from "./registry";
+import { approvalGatedCapabilities, capabilities } from "./registry";
 
 /** One model-facing field, where a shape declares it. */
 type ShapeField = { description?: string; enum?: readonly string[] };
@@ -9,7 +9,7 @@ type ShapeField = { description?: string; enum?: readonly string[] };
 /** The model's schema for a tool: the capability's own input, limits and all. */
 function schemaOf(name: string): Record<string, unknown> {
   const capability = capabilities.find((candidate) => candidate.name === name);
-  if (capability?.modelSchema === undefined) throw new Error(`${name} is not a tool`);
+  if (capability === undefined) throw new Error(`${name} is not registered`);
 
   return z.toJSONSchema(capability.modelSchema, { io: "input" });
 }
@@ -24,45 +24,39 @@ function shapePropertiesOf(name: string) {
 }
 
 describe("the capability registry's tool projection", () => {
-  it("declares a projection exactly for the capabilities the agent may call", () => {
+  it("binds the model to every capability in the registry", () => {
+    // Every capability is a tool: there is no projection flag and no second
+    // inventory. Adding one edits no test; it simply appears with its schema.
+    expect(capabilities.length).toBeGreaterThan(0);
+
     for (const capability of capabilities) {
-      const projection = capability.tool;
-
-      if (projection === undefined) {
-        // A capability without a tool projection may still be agent-callable;
-        // it is simply not exposed as a tool.
-        continue;
-      }
-
-      expect(capability.callers, capability.name).toContain("agent");
-
       expect(capability.modelSchema, capability.name).toBeDefined();
     }
   });
 
-  it("projects a tool exactly for the capabilities the agent may call", () => {
-    // The property, not a hand-kept inventory: adding a capability edits no
-    // test. A projection without the agent's caller, or a model schema without
-    // a projection, is what this fails on.
-    const tools = capabilities.filter((capability) => capability.tool?.kind === "tool");
+  it("leaves the run's fields to the run, and the replay key with every agent write", () => {
+    const supplied = capabilities.filter(
+      (capability) => capability.tool?.runSupplies !== undefined,
+    );
 
-    expect(tools.length).toBeGreaterThan(0);
+    expect(supplied.length).toBeGreaterThan(0);
 
-    for (const tool of tools) {
-      expect(tool.callers, tool.name).toContain("agent");
-      expect(tool.modelSchema, tool.name).toBeDefined();
-      expect(agentCapabilities, tool.name).toContain(tool);
-
-      expect(tool.tool?.runSupplies, tool.name).toContain("workspaceId");
-      if (tool.effect === "write" && !tool.name.startsWith("workspace.")) {
-        // The run stamps the replay key; the model never sees the field.
-        expect(tool.tool?.runSupplies, tool.name).toContain("idempotencyKey");
-      }
+    for (const capability of supplied) {
+      expect(capability.tool?.runSupplies, capability.name).toContain("workspaceId");
     }
 
-    // A read the agent may make is projected too: the model reads before it
-    // acts, and the effect, not a second list, says which is which.
-    expect(tools.some((tool) => tool.effect === "read")).toBe(true);
+    // A content write the agent may make carries the replay key the run stamps;
+    // a workspace write is its own idempotency, and the run only names it.
+    for (const capability of capabilities.filter(
+      (candidate) =>
+        candidate.effect === "write" &&
+        !candidate.name.startsWith("workspace.") &&
+        candidate.guidance === undefined &&
+        candidate.humanOnly === undefined &&
+        candidate.tool?.runSupplies !== undefined,
+    )) {
+      expect(capability.tool?.runSupplies, capability.name).toContain("idempotencyKey");
+    }
   });
 
   it("sends one shape object per kind, not a six-branch union", () => {
@@ -100,7 +94,6 @@ describe("the capability registry's tool projection", () => {
     // paragraph creeps back in, not when a new field is added deliberately. It
     // counts the schema the model reads, limits included.
     const chars = capabilities
-      .filter((capability) => capability.tool?.kind === "tool")
       .map(
         (capability) =>
           JSON.stringify({
@@ -111,7 +104,7 @@ describe("the capability registry's tool projection", () => {
       )
       .reduce((total, one) => total + one, 0);
 
-    expect(chars).toBeLessThan(8_600);
+    expect(chars).toBeLessThan(13_000);
   });
 
   it("says which shape field is drawn and which is hidden", () => {
@@ -201,7 +194,8 @@ describe("approval declarations", () => {
 
     for (const capability of approvalGatedCapabilities) {
       expect(capability.effect).toBe("write");
-      expect(capability.callers).toContain("agent");
+      expect(capability.guidance).toBeUndefined();
+      expect(capability.humanOnly).toBeUndefined();
     }
   });
 
