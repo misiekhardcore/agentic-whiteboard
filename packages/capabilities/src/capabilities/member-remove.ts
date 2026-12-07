@@ -28,6 +28,23 @@ export const memberRemove = defineCapability<
   description: "Remove a member from the active organization.",
   effect: "write",
   callers: ["human"],
+  guidance: {
+    family: "organization",
+    route: "/dashboard/organization",
+    action: "Open Organization",
+    steps: [
+      {
+        page: "Settings → Organization → Members",
+        control: "the row for the person",
+        outcome: "shows their role and the controls you may use on it.",
+      },
+      {
+        page: "Settings → Organization → Members",
+        control: "Remove",
+        outcome: "takes them out of the account immediately; the work they did stays.",
+      },
+    ],
+  },
   input: z.object({ memberId: z.string().min(1) }),
   output: z.object({ removed: z.literal(true) }),
   authorize: async (context, input) => {

@@ -29,6 +29,24 @@ export const billingCheckout = defineCapability<
   description: "Open the provider's checkout for a paid plan and the account's seat count.",
   effect: "write",
   callers: ["human"],
+  guidance: {
+    family: "billing",
+    route: "/dashboard/billing",
+    action: "Open Billing",
+    steps: [
+      {
+        page: "Settings → Billing",
+        control: "Upgrade",
+        outcome: "opens the provider's checkout for the plan and the account's seats.",
+      },
+      {
+        page: "Checkout",
+        control: "Pay",
+        outcome:
+          "starts the subscription; the plan changes only when the provider confirms the payment.",
+      },
+    ],
+  },
   input: z.object({
     planId: z.enum(PLAN_IDS),
     seats: z.number().int().positive().max(10_000).optional(),

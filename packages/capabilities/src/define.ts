@@ -2,13 +2,14 @@ import type { Capability, Result } from "@v2/contracts";
 import { z } from "zod";
 
 import type { CapabilityContext } from "./context";
+import type { HumanOnlyReason } from "./human-only";
 import { invoke } from "./invoke";
 
 /**
- * How a capability appears to the model. Only a capability the agent may call
- * declares one, and then it is either a tool or the reason it is withheld. A
- * capability only people may call declares nothing: its `callers` already say
- * the model cannot reach it.
+ * How a capability appears to the model. A capability the agent may call
+ * declares a tool; one it may not call declares a guidance record or a
+ * human-only reason. Silence is not an outcome: `agent-surface.test.ts`
+ * enumerates the registry and fails unless every capability declares one.
  */
 /** A field the run supplies, so the model is never asked for it. */
 export type ToolSuppliedField = "workspaceId" | "idempotencyKey";
@@ -47,11 +48,17 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
   call: CapabilityCall;
 };
 
-/** What an author writes; the derived fields are added at definition. */
+/**
+ * What an author writes; the derived fields are added at definition. The
+ * human-only reason is narrowed to the recorded keys, so a new exclusion must
+ * name its reason in `human-only.ts` rather than invent one here.
+ */
 export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
   AppCapability<Input, Output, Resource>,
-  "modelSchema" | "call"
->;
+  "modelSchema" | "call" | "humanOnly"
+> & {
+  humanOnly?: { reason: HumanOnlyReason };
+};
 
 /**
  * The input the model fills in: the capability's own schema, minus the fields

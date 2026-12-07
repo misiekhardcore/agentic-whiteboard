@@ -67,6 +67,49 @@ describe("invoke", () => {
     expect(ran).toBe(false);
   });
 
+  it("answers an agent caller with a guidance record instead of acting", async () => {
+    let ran = false;
+    const accountOwned = defineCapability({
+      name: "test.account-owned",
+      description: "An account-level action the agent may not take.",
+      effect: "write",
+      callers: ["human"],
+      guidance: {
+        family: "billing",
+        route: "/dashboard/billing",
+        action: "Open Billing",
+        steps: [
+          {
+            page: "Settings → Billing",
+            control: "Manage card and cancellation",
+            outcome: "opens the provider's portal.",
+          },
+        ],
+      },
+      input: z.object({}),
+      output: z.object({ acted: z.boolean() }),
+      run: () => {
+        ran = true;
+        return success({ acted: true });
+      },
+    });
+
+    const result = await invoke(
+      accountOwned,
+      context({
+        type: "agent",
+        runId: "run-1",
+        accountId: "account-1",
+        requestedByUserId: "user-1",
+      }),
+      {},
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
+    expect(result.ok ? undefined : result.guidance).toEqual(accountOwned.guidance);
+    expect(ran).toBe(false);
+  });
+
   it("refuses a caller the capability does not declare", async () => {
     let ran = false;
     const agentOnly = defineCapability({

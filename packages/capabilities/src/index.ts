@@ -102,6 +102,15 @@ export { defineCapability } from "./define";
 export type { CapabilityCall, ModelSchema, ToolProjection, ToolSuppliedField } from "./define";
 export { approvalGatedCapabilities } from "./registry";
 export type { AppCapability } from "./define";
+export {
+  GUIDANCE_FAMILIES,
+  GUIDANCE_FAMILY_REASONS,
+  guidanceReason,
+  guidanceRecords,
+} from "./guidance";
+export type { GuidanceCapabilityRecord } from "./guidance";
+export { HUMAN_ONLY_REASONS } from "./human-only";
+export type { HumanOnlyReason } from "./human-only";
 export { invoke } from "./invoke";
 export { agentCapabilities, capabilities } from "./registry";
 export { refusal, success } from "./result";

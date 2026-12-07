@@ -31,6 +31,23 @@ export const organizationCreate = defineCapability<
   description: "Create an organization owned by the signed-in person, with a generated slug.",
   effect: "write",
   callers: ["human"],
+  guidance: {
+    family: "organization",
+    route: "/dashboard/organization",
+    action: "Open Organization",
+    steps: [
+      {
+        page: "Settings → Organization",
+        control: "the New organization form",
+        outcome: "takes the name of the organization you will own.",
+      },
+      {
+        page: "Settings → Organization",
+        control: "Create organization",
+        outcome: "creates it and makes it the account you are acting in.",
+      },
+    ],
+  },
   input: z.object({
     name: z.string().max(ORGANIZATION_NAME_MAX, `Use at most ${ORGANIZATION_NAME_MAX} characters.`),
   }),

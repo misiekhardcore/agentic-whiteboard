@@ -23,6 +23,24 @@ export const billingPortal = defineCapability<
   description: "Open the provider's billing portal for the active account's subscription.",
   effect: "write",
   callers: ["human"],
+  guidance: {
+    family: "billing",
+    route: "/dashboard/billing",
+    action: "Open Billing",
+    steps: [
+      {
+        page: "Settings → Billing",
+        control: "Manage card and cancellation",
+        outcome: "opens the provider's portal for this account's subscription.",
+      },
+      {
+        page: "Provider portal",
+        control: "Cancel plan",
+        outcome:
+          "ends the subscription at the close of the paid period; access continues until that date.",
+      },
+    ],
+  },
   input: z.object({}),
   output: z.object({ url: z.string().url() }),
   authorize: async (context) => {

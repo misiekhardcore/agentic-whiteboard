@@ -23,6 +23,24 @@ export const memberInvite = defineCapability<
   description: "Invite an email address to the active organization with a role.",
   effect: "write",
   callers: ["human"],
+  guidance: {
+    family: "organization",
+    route: "/dashboard/organization",
+    action: "Open Organization",
+    steps: [
+      {
+        page: "Settings → Organization",
+        control: "the Invite someone form",
+        outcome: "takes the address and the role the new member will hold.",
+      },
+      {
+        page: "Settings → Organization",
+        control: "Send invitation",
+        outcome:
+          "emails a link that expires in 48 hours and joins them with that role when they accept.",
+      },
+    ],
+  },
   input: z.object({
     email: z.string().trim().min(3).max(320),
     role: z.enum(["owner", "admin", "member"]),

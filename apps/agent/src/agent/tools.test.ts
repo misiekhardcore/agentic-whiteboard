@@ -1,4 +1,5 @@
 import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
+import { capabilities } from "@v2/capabilities";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -91,6 +92,16 @@ function canvasRooms(calls: ApplyInput[]): RoomOwnerPort {
 }
 
 describe("the agent's tool catalog", () => {
+  it("has exactly one definition per projected capability, and no other", () => {
+    const projected = capabilities.filter((capability) => capability.tool?.kind === "tool");
+    const definitions = catalogFor().catalog.definitions();
+
+    expect(definitions.map((definition) => definition.name).sort()).toEqual(
+      projected.map((capability) => capability.name).sort(),
+    );
+    expect(new Set(definitions.map((definition) => definition.name)).size).toBe(definitions.length);
+  });
+
   it("does not ask the model for a workspace or a request key the run supplies", () => {
     const definitions = catalogFor().catalog.definitions();
     const shapeOfDefinition = (name: string) =>

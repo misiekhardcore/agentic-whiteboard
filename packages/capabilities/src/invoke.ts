@@ -18,8 +18,17 @@ export async function invoke<Input, Output extends object, Resource>(
   context: CapabilityContext,
   raw: unknown,
 ): Promise<Result<Output>> {
-  if (!capability.callers.includes(callerOf(context.actor))) {
-    return refusal("not-a-caller", "That operation is not available here.");
+  const caller = callerOf(context.actor);
+  if (!capability.callers.includes(caller)) {
+    // An agent caller that reached an account-owned capability is answered
+    // with the record the capability holds: hiding the tool is not the
+    // protection, and a parked approval is not a substitute for the authority
+    // the agent does not have.
+    return refusal("not-a-caller", "That operation is not available here.", {
+      ...(caller === "agent" && capability.guidance !== undefined
+        ? { guidance: capability.guidance }
+        : {}),
+    });
   }
 
   const parsed = capability.input.safeParse(raw);

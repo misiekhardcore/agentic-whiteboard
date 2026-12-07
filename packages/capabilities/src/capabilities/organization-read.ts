@@ -56,6 +56,23 @@ export const organizationRead = defineCapability<
     "Read the active account's Organization section: role, members, pending invitations and the person's organizations.",
   effect: "read",
   callers: ["human"],
+  guidance: {
+    family: "organization",
+    route: "/dashboard/organization",
+    action: "Open Organization",
+    steps: [
+      {
+        page: "Settings → Organization → Members",
+        control: "the members list",
+        outcome: "shows everyone in the account and the role each one holds.",
+      },
+      {
+        page: "Settings → Organization",
+        control: "Pending invitations",
+        outcome: "shows the offers that have not been accepted yet and when each one expires.",
+      },
+    ],
+  },
   input: z.object({}),
   output: z.object({ view: viewSchema }),
   authorize: async (context) => {

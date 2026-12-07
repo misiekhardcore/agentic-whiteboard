@@ -85,6 +85,23 @@ export const billingRead = defineCapability<
     "Read the active account's plan, seats, period end, credits, invoices and available plans.",
   effect: "read",
   callers: ["human"],
+  guidance: {
+    family: "billing",
+    route: "/dashboard/billing",
+    action: "Open Billing",
+    steps: [
+      {
+        page: "Settings → Billing",
+        control: "the plan summary",
+        outcome: "shows the plan, its seats, the period end and the credits left this period.",
+      },
+      {
+        page: "Settings → Billing",
+        control: "View invoices",
+        outcome: "lists every invoice the provider has issued for the account.",
+      },
+    ],
+  },
   input: z.object({}),
   output: z.object({ view: viewSchema }),
   authorize: async (context) => {

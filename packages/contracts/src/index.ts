@@ -5,11 +5,15 @@ export { AGENT_RUN_STATUSES, isAgentRunStatus } from "./agent";
 export { isApprovalDecision } from "./agent";
 export type { AgentApprovalView, AgentRunStatus, AgentThread, ApprovalDecision } from "./agent";
 export type { Actor, AgentActor, Caller, UserActor } from "./actor";
-export { APPROVAL_KINDS } from "./capability";
+export { APPROVAL_KINDS, GUIDANCE_FAMILIES } from "./capability";
 export type {
   ApprovalKind,
   Capability,
   Effect,
+  GuidanceFamily,
+  GuidanceRecord,
+  GuidanceStep,
+  HumanOnlyDeclaration,
   InputSchema,
   OutputSchema,
   Refusal,

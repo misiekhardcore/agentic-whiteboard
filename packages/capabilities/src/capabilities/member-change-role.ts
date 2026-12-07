@@ -27,6 +27,23 @@ export const memberChangeRole = defineCapability<
   description: "Change a member's role in the active organization.",
   effect: "write",
   callers: ["human"],
+  guidance: {
+    family: "organization",
+    route: "/dashboard/organization",
+    action: "Open Organization",
+    steps: [
+      {
+        page: "Settings → Organization → Members",
+        control: "the role select on their row",
+        outcome: "offers Member or Admin for the person you may change.",
+      },
+      {
+        page: "Settings → Organization → Members",
+        control: "Save",
+        outcome: "changes their role; only an owner grants or changes the owner role.",
+      },
+    ],
+  },
   input: z.object({
     memberId: z.string().min(1),
     role: z.enum(["owner", "admin", "member"]),
