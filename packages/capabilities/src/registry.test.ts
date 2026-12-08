@@ -119,9 +119,9 @@ describe("the capability registry's tool projection", () => {
 
   it("still enforces the limits its schema advertises", () => {
     const create = capabilities.find((candidate) => candidate.name === "canvas.create");
-    const input = create?.input as unknown as {
-      safeParse: (value: unknown) => { success: boolean };
-    };
+    if (create === undefined) throw new Error("canvas.create is not registered");
+
+    const input = create.input;
     const base = { workspaceId: "ws_demo", idempotencyKey: "run-1-call-1" };
 
     expect(

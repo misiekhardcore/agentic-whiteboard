@@ -1,11 +1,5 @@
 import { canvasShapeName, isCanvasContent, sortCanvasShapes } from "@v2/contracts";
-import type {
-  CanvasBinding,
-  CanvasShape,
-  FocusedShapeOrUnknown,
-  OutputSchema,
-  Snapshot,
-} from "@v2/contracts";
+import type { CanvasBinding, CanvasShape, FocusedShapeOrUnknown, Snapshot } from "@v2/contracts";
 import { z } from "zod";
 
 import { can } from "../can";
@@ -22,6 +16,17 @@ const unknownShapeSchema = z.object({
   id: z.string(),
   record: z.custom<CanvasShape>(),
 });
+
+const storedShapeSchema = focusedShapeSchema.extend({ color: z.string().optional() });
+
+const canvasReadOutputSchema = z.object({
+  revision: z.string(),
+  shapes: z.array(z.union([storedShapeSchema, unknownShapeSchema])),
+  total: z.number().int().nonnegative(),
+  truncated: z.boolean(),
+});
+
+type CanvasReadOutput = z.infer<typeof canvasReadOutputSchema>;
 
 function textOf(richText: unknown): string | undefined {
   if (typeof richText !== "object" || richText === null) return undefined;
@@ -94,28 +99,13 @@ function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): Focu
 
 export const canvasRead = defineCapability<
   { workspaceId: string },
-  {
-    revision: string;
-    shapes: FocusedShapeOrUnknown[];
-    total: number;
-    truncated: boolean;
-  },
+  CanvasReadOutput,
   WorkspaceRecord
 >({
   name: "canvas.read",
   description: "Read canvas shapes in z-order with the ids the write verbs take.",
   input: z.object({ workspaceId: z.string().min(1) }),
-  output: z.object({
-    revision: z.string(),
-    shapes: z.array(z.union([focusedShapeSchema, unknownShapeSchema])),
-    total: z.number().int().nonnegative(),
-    truncated: z.boolean(),
-  }) as unknown as OutputSchema<{
-    revision: string;
-    shapes: FocusedShapeOrUnknown[];
-    total: number;
-    truncated: boolean;
-  }>,
+  output: canvasReadOutputSchema,
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
