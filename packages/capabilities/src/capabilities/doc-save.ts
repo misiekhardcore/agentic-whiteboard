@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { agentAnswer, AGENT_CALL } from "../agent-answer";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
@@ -28,7 +28,7 @@ export const docSave = defineCapability<
       ? AGENT_CALL
       : authorizeWorkspaceWrite(context, input.workspaceId),
   run: async (context, _input, workspace) => {
-    if (workspace === AGENT_CALL) return agentAnswer("doc.save");
+    if (workspace === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["doc.save"]);
 
     if (workspaceReadOnly(workspace)) {
       return refusal("read-only", "This workspace is archived and the document refuses writes.");

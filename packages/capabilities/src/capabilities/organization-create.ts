@@ -2,7 +2,7 @@ import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { accountRefusal, AccountActionError } from "../account-error";
-import { agentAnswer, AGENT_CALL } from "../agent-answer";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import type { OrganizationFacts } from "../context";
 import { defineCapability } from "../define";
 import { personOf } from "../internals";
@@ -40,7 +40,7 @@ export const organizationCreate = defineCapability<
     return context.organizations.facts(context.actor.userId);
   },
   run: async (context, input, facts) => {
-    if (facts === AGENT_CALL) return agentAnswer("organization.create");
+    if (facts === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["organization.create"]);
 
     const person = personOf(context.actor);
 

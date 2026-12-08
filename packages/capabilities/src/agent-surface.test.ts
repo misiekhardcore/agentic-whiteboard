@@ -116,21 +116,20 @@ describe("how the agent is answered instead of acting", () => {
     expect(result.error).not.toBe(AGENT_ANSWERS["doc.save"]);
   });
 
-  it("keeps every answer as one reviewed paragraph that names its way out", () => {
+  it("keeps every answer as markdown text that links its way out", () => {
     const answerable = Object.values(AGENT_ANSWERS);
 
     expect(answerable.length).toBeGreaterThan(0);
 
     for (const answer of answerable) {
       expect(answer.trim().length).toBeGreaterThan(0);
-      expect(answer).not.toContain("\n");
     }
 
-    // The account-owned answers name the settings route the person opens, so a
+    // The account-owned answers link the settings page the person opens, so a
     // moved page breaks a test rather than sending somebody to a 404.
     for (const capability of accountOwned) {
       expect(AGENT_ANSWERS[capability.name as keyof typeof AGENT_ANSWERS]).toMatch(
-        /\/dashboard\/(billing|organization)/,
+        /\[[^\]]+\]\(\/dashboard\/(billing|organization)\)/,
       );
     }
   });

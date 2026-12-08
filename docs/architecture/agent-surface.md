@@ -50,19 +50,22 @@ cannot stand in for (`workspace.create`, `doc.connection`, `doc.save`).
 
 ### The words live beside the capabilities
 
-`packages/capabilities/src/agent-answer.ts` holds one reviewed string per
-capability that answers, keyed by its name. It is content: versioned with the
-routes, never written by the model, and deterministic, so no retrieval is
-involved. `agentAnswerRoutes.test.ts` fails when an answer names a page the app's
-route table no longer stores, so a moved settings page breaks a test rather than
-sending somebody to a 404.
+`packages/capabilities/src/agent-answer.ts` holds one markdown answer per
+capability that answers, keyed by its name, with the whole message written inline:
+the reason, what the person can do, and the link to the page. There is no builder
+and no structured answer type — a capability returns the string as the refusal's
+`error`, like any other tool result. It is content: versioned with the routes,
+never written by the model, and deterministic, so no retrieval is involved.
+`agentAnswerRoutes.test.ts` fails when an answer names a page the app's route table
+no longer stores, so a moved settings page breaks a test rather than sending
+somebody to a 404.
 
-The account-owned answers share two reasons, held once in the module: the agent
-acts for one person and cannot take custody of a payment method or sign a
-contract, and these actions move who holds authority over the account rather than
-what is in a workspace. Neither is something an approval can lend, because the
-approver is not necessarily the person the action is about and a wrong charge or
-an ownership transfer is not a diff a later revert can undo.
+The account-owned answers say why the agent cannot act: it acts for one person and
+cannot take custody of a payment method or sign a contract, and these actions move
+who holds authority over the account rather than what is in a workspace. Neither
+is something an approval can lend, because the approver is not necessarily the
+person the action is about and a wrong charge or an ownership transfer is not a
+diff a later revert can undo.
 
 ### A write is the capability that names its changes
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { accountRefusal } from "../account-error";
-import { agentAnswer, AGENT_CALL } from "../agent-answer";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { customerOf } from "../billing/subscription";
 import type { BillingAccount } from "../billing/types";
 import { can } from "../can";
@@ -35,7 +35,7 @@ export const billingPortal = defineCapability<
     });
   },
   run: async (context, _input, account) => {
-    if (account === AGENT_CALL) return agentAnswer("billing.portal");
+    if (account === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing.portal"]);
 
     if (
       !can(context.actor, "billing.manage", {

@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-import { agentAnswer, AGENT_CALL } from "../agent-answer";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { OrganizationView } from "../context";
 import { defineCapability } from "../define";
-import { success } from "../result";
+import { refusal, success } from "../result";
 
 const roleSchema = z.enum(["owner", "admin", "member"]);
 
@@ -78,5 +78,7 @@ export const organizationRead = defineCapability<
       : null;
   },
   run: (_context, _input, view) =>
-    view === AGENT_CALL ? agentAnswer("organization.read") : success({ view }),
+    view === AGENT_CALL
+      ? refusal("forbidden", AGENT_ANSWERS["organization.read"])
+      : success({ view }),
 });

@@ -1,11 +1,11 @@
 import { CHANGE_KEYS, WORKSPACE_STATUSES } from "@v2/contracts";
 import { z } from "zod";
 
-import { agentAnswer, AGENT_CALL } from "../agent-answer";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { NewWorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
-import { success } from "../result";
+import { refusal, success } from "../result";
 
 /** What a blank create is called when the person gives no name. */
 export const DEFAULT_WORKSPACE_NAME = "Untitled workspace";
@@ -47,7 +47,7 @@ export const createWorkspace = defineCapability<
       : null;
   },
   run: async (context, input, scope) => {
-    if (scope === AGENT_CALL) return agentAnswer("workspace.create");
+    if (scope === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["workspace.create"]);
 
     const name =
       input.name === undefined || input.name === "" ? DEFAULT_WORKSPACE_NAME : input.name;

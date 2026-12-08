@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { agentAnswer, AGENT_CALL } from "../agent-answer";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { creditsInEffect, planInEffect, seatsInEffect } from "../billing/access";
 import { PLAN_IDS, planDifference, plansFor } from "../billing/plans";
 import type { BillingAccount, BillingView } from "../billing/types";
@@ -97,7 +97,7 @@ export const billingRead = defineCapability<
     });
   },
   run: async (context, _input, account) => {
-    if (account === AGENT_CALL) return agentAnswer("billing.read");
+    if (account === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing.read"]);
 
     const resource = {
       ownerType: account.owner.ownerType,

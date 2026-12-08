@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-import { agentAnswer, AGENT_CALL } from "../agent-answer";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can, workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
-import { success } from "../result";
+import { refusal, success } from "../result";
 
 /**
  * One connection attempt to a workspace's document room. Authorization and the
@@ -30,7 +30,7 @@ export const docConnection = defineCapability<
   },
   run: (_context, _input, workspace) =>
     workspace === AGENT_CALL
-      ? agentAnswer("doc.connection")
+      ? refusal("forbidden", AGENT_ANSWERS["doc.connection"])
       : success({
           documentName: workspace.docRoomId,
           readOnly: workspaceReadOnly(workspace),

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { accountRefusal } from "../account-error";
-import { agentAnswer, AGENT_CALL } from "../agent-answer";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { planById, PLAN_IDS } from "../billing/plans";
 import { resolveSeats } from "../billing/seats";
 import { customerOf, subscriptionIsLive } from "../billing/subscription";
@@ -44,7 +44,7 @@ export const billingCheckout = defineCapability<
     });
   },
   run: async (context, input, account) => {
-    if (account === AGENT_CALL) return agentAnswer("billing.checkout");
+    if (account === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing.checkout"]);
 
     const resource = {
       ownerType: account.owner.ownerType,

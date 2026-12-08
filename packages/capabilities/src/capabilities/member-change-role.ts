@@ -2,7 +2,7 @@ import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { accountRefusal } from "../account-error";
-import { agentAnswer, AGENT_CALL } from "../agent-answer";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { MemberRecord, MembershipRecord } from "../context";
 import { defineCapability } from "../define";
@@ -51,7 +51,7 @@ export const memberChangeRole = defineCapability<
     return { membership, target };
   },
   run: async (context, input, resource) => {
-    if (resource === AGENT_CALL) return agentAnswer("member.changeRole");
+    if (resource === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member.changeRole"]);
 
     const { membership, target } = resource;
     const allowed = can(context.actor, "member.changeRole", {

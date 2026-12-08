@@ -2,7 +2,7 @@ import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { accountRefusal } from "../account-error";
-import { agentAnswer, AGENT_CALL } from "../agent-answer";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { MembershipRecord } from "../context";
 import { defineCapability } from "../define";
@@ -37,7 +37,7 @@ export const memberInvite = defineCapability<
     });
   },
   run: async (context, input, membership) => {
-    if (membership === AGENT_CALL) return agentAnswer("member.invite");
+    if (membership === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member.invite"]);
 
     const allowed = can(context.actor, "member.invite", {
       accountId: membership.organizationId,
