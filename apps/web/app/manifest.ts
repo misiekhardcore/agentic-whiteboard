@@ -2,11 +2,6 @@ import type { MetadataRoute } from "next";
 
 import { BRAND_COLORS, BRAND_DESCRIPTION, BRAND_NAME, BRAND_SHORT_NAME } from "@/src/brand";
 
-/**
- * The installable app. `start_url` leads into the workspaces index rather than
- * the marketing page, because someone who installs this already has an account;
- * a signed-out install is sent to sign-in first.
- */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",

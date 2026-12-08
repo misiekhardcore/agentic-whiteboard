@@ -1,12 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
 
-/**
- * The canvas service keeps one room per SQLite file. The lease lives in that
- * same file, so a claim is visible to every process that opens it and a
- * restart does not forget who held the room. DDL and SQL stay in this package;
- * the service only calls these functions.
- */
-
 export function ensureCanvasLeaseTable(db: DatabaseSync): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS canvas_room_lease (

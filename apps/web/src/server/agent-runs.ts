@@ -19,17 +19,11 @@ function agentStore(): AgentStores {
   return store;
 }
 
-/** The browser talks to this app; only the server talks to the agent. */
 export function agentBaseUrl(): string {
   const url = process.env.AGENT_URL;
   return url === undefined || url.length === 0 ? DEFAULT_AGENT_URL : url.replace(/\/+$/, "");
 }
 
-/**
- * One conversation per person per workspace, named by the app rather than the
- * browser. A teammate opening the same workspace gets their own thread, and a
- * client cannot choose which conversation it reads.
- */
 export function conversationFor(workspaceId: string, userId: string): string {
   return `workspace:${workspaceId}:user:${userId}`;
 }
@@ -40,11 +34,6 @@ export type OpenTurn =
   | { state: "busy" }
   | { state: "refused"; code: RefusalCode; message: string };
 
-/**
- * The person's turn is accepted only after the same read capability that opens
- * the workspace authorizes them. The run row records who asked; the agent reads
- * the person from that row and never from the posted text.
- */
 export async function openTurn(input: {
   session: SessionActor;
   workspaceId: string;
@@ -94,10 +83,6 @@ export type ThreadOutcome =
   | { state: "refused" }
   | { state: "unavailable"; message: string };
 
-/**
- * The transcript is the checkpoint, so this is one read of the agent service —
- * never a second message store. The run row supplies the terminal state.
- */
 export async function loadThread(
   session: SessionActor,
   workspaceId: string,
@@ -127,8 +112,6 @@ export async function loadThread(
       thread: { ...thread, runId: thread.runId ?? latest?.id ?? null },
     };
   } catch {
-    // A deployment without the agent keeps the workspace usable; the panel says
-    // the thread is unavailable instead of showing an empty conversation.
     return { state: "unavailable", message: "The agent service is not running." };
   }
 }
@@ -143,11 +126,6 @@ export type ApprovalAnswer =
   | { state: "answered"; runStatus: AgentRunStatus }
   | { state: "refused"; httpStatus: number; message: string };
 
-/**
- * Answers a parked card as the signed-in person. The agent decides whether the
- * answer is allowed and commits with that person's authority; this proxy only
- * says who is answering and which parked call the answer is for.
- */
 export async function decideApproval(
   session: SessionActor,
   parked: { runId: string; toolCallId: string },
@@ -205,7 +183,6 @@ export async function decideApproval(
   return { state: "answered", runStatus: status };
 }
 
-/** Stops a run the person owns. The run row is the only source of ownership. */
 export async function stopRun(
   session: SessionActor,
   runId: string,
@@ -224,8 +201,8 @@ export async function stopRun(
       const body = (await response.json()) as { status?: AgentRunStatus };
       return body.status ?? "stopped";
     }
-  } catch {
-    // The service is unreachable; the run is retired by its lease, not here.
+  } catch (error) {
+    console.error("[agent] stop request failed", error);
   }
 
   return run.status;

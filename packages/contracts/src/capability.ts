@@ -1,21 +1,9 @@
 import type { Change } from "./changes";
 
-/**
- * The two kinds of write that wait for a person, declared on the capability and
- * nowhere else. `destructive` removes something the product cannot restore;
- * `always` is reversible but must not happen silently. A prompt, a model
- * message or a tool argument cannot promote an ordinary write into a gate or
- * demote a gated one.
- */
 export const APPROVAL_KINDS = ["destructive", "always"] as const;
 
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
-/**
- * The schema shapes a capability needs. They are structural rather than a
- * concrete library type so contracts stays dependency-free while Zod (or any
- * other schema) still satisfies them.
- */
 export type InputSchema<Input> = {
   safeParse(value: unknown): SafeParseResult<Input>;
 };
@@ -27,10 +15,6 @@ export type OutputSchema<Output> = {
   parse(value: unknown): Output;
 };
 
-/**
- * Why an operation did not happen. A refusal is a value, not an exception: the
- * model has to be able to read it and a person has to see it in the interface.
- */
 export type RefusalCode =
   "not-found" | "invalid-input" | "read-only" | "forbidden" | "conflict" | "unavailable";
 
@@ -46,40 +30,17 @@ export type Success<Output> = { ok: true } & Output;
 
 export type Result<Output> = Success<Output> | Refusal;
 
-/**
- * One semantic operation. Its input, authorization and result are declared
- * here, so a person's click and an agent's tool call cannot validate, authorize
- * or answer differently.
- */
 export type Capability<Context, Input, Output, Resource> = {
-  /** The stored key and, later, the tool name. Renaming one breaks history. */
   name: string;
-  /** Model-facing copy: when to call it and what it returns. */
   description: string;
   input: InputSchema<Input>;
-  /** The success payload. The kernel owns the `ok` envelope, not the schema. */
   output: OutputSchema<Output>;
-  /**
-   * When set, an agent call stops before it runs and waits for a person's
-   * answer. The declaration is the only source of approval, and the tool's own
-   * description is what the person reads.
-   */
   approval?: ApprovalKind;
-  /**
-   * Loads and authorizes the row the handler then uses. `null` reports the
-   * resource as missing rather than forbidden, so an answer never confirms that
-   * another tenant's id exists. A capability the agent may not perform returns
-   * its answer's sentinel here, and `run` returns the words.
-   */
   authorize?: (context: Context, input: Input) => Promise<Resource | null> | Resource | null;
   run: (
     context: Context,
     input: Input,
     resource: Resource,
   ) => Promise<Result<Output>> | Result<Output>;
-  /**
-   * The datasets a successful write changed. Declaring one is the only thing
-   * that makes a call publish, so a read declares none.
-   */
   changes?: (output: Output) => readonly Change[];
 };

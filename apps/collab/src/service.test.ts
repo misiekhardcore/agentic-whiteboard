@@ -70,7 +70,6 @@ function connect(
 type TextDelta = { insert?: unknown }[];
 
 function textOf(document: Y.Doc): string {
-  // Y.Text.toDelta is typed as any; the delta shape is what the assertion says.
   const delta = document.getText("body").toDelta() as TextDelta;
 
   return delta
@@ -237,7 +236,6 @@ describe("the document room owner", () => {
 
     reader.document.getText("body").insert(0, "this must not land");
 
-    // The reader's local copy changes; the room refuses to broadcast it.
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(textOf(writer.document)).toBe("");
 
@@ -301,7 +299,6 @@ describe("the document room owner", () => {
     const second = connect(port, "doc-1");
     await until(() => first.provider.synced && second.provider.synced);
 
-    // A browser origin without the service credential cannot reach the door.
     const browserAttempt = await fetch(`${base}/apply/doc-1`, {
       method: "POST",
       headers: { origin: "http://localhost:3000", "content-type": "application/json" },

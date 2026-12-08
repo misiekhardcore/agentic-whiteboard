@@ -1,10 +1,5 @@
 import { Skeleton } from "@konopskidev/ui/components/skeleton";
 
-/**
- * The workspace route's loading state: the same frame the page renders — the
- * back link, the title line and the document card — so the shell does not jump
- * when the read lands. The shell's header is already on screen.
- */
 export default function WorkspaceLoading() {
   return (
     <div

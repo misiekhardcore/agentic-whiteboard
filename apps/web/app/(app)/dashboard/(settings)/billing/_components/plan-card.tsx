@@ -17,11 +17,6 @@ import {
   formatPrice,
 } from "@/src/ui/billing/formatPlan";
 
-/**
- * One plan as a card. Its price, credits and features come from the catalog
- * through the read; the copy helpers turn them into text, so this file never
- * restates a number the catalog defines.
- */
 export function PlanCard({
   card,
   canManage,
@@ -31,7 +26,6 @@ export function PlanCard({
   card: BillingPlanCard;
   canManage: boolean;
   liveSubscription: boolean;
-  /** The plan chosen on the landing page, waiting for its checkout. */
   requested?: boolean;
 }) {
   return (

@@ -1,22 +1,11 @@
 import { RoomOwnerError } from "./room-owner";
 import type { ContentOp } from "./room-owner";
 
-/**
- * Room-level values every document owner stores inside the document itself, so
- * they travel with the content they describe. The browser reads the revision
- * from here to show it live, which is why the names live in contracts.
- */
 export const DOC_META_FIELD = "meta";
 export const DOC_REVISION_FIELD = "revision";
 
-/**
- * The block vocabulary. A block has an identity that survives edits; document
- * operations name that identity and never an offset, because the same anchors
- * also have to survive a person typing above them.
- */
 export type DocBlockKind = "paragraph" | "heading";
 
-/** A block as the room owner projects it, with who last wrote it. */
 export type DocBlock = {
   id: string;
   kind: string;
@@ -25,7 +14,6 @@ export type DocBlock = {
   updatedBy: string | null;
 };
 
-/** What a caller asks a room owner to write. Attribution is the owner's job. */
 export type DocBlockWrite = {
   id: string;
   kind: DocBlockKind;
@@ -47,15 +35,12 @@ export type ReplaceBlockOp = {
 
 export type DocContentOp = AppendBlockOp | ReplaceBlockOp;
 
-/** A validated batch step; each owner resolves it against its own storage. */
 export type DocPlanStep =
   | { kind: "append"; block: DocBlockWrite }
   | { kind: "replace"; blockId: string; block: DocBlockWrite };
 
-/** An identity a URL, a comment anchor or an operation may carry. */
 export const BLOCK_ID_PATTERN = /^[A-Za-z0-9_-]{1,120}$/;
 
-/** A request key: `(runId, opKey)` for an agent, a request id for a person. */
 export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 
 const MIN_HEADING_LEVEL = 1;
@@ -75,7 +60,6 @@ function headingLevel(value: unknown): number | null {
   return value;
 }
 
-/** Validates and normalizes the block a caller wants a room owner to write. */
 export function normalizeDocBlockWrite(value: unknown): DocBlockWrite | null {
   if (!isRecord(value)) return null;
 
@@ -92,7 +76,6 @@ export function normalizeDocBlockWrite(value: unknown): DocBlockWrite | null {
   return level === null ? null : { id, kind, level, text };
 }
 
-/** Reads one content operation, or `null` when this room cannot apply it. */
 export function readDocContentOp(value: ContentOp): DocContentOp | null {
   if (!isRecord(value.payload)) return null;
 
@@ -112,13 +95,6 @@ export function readDocContentOp(value: ContentOp): DocContentOp | null {
   return null;
 }
 
-/**
- * Plans a batch against the projection before either owner applies it. Every
- * operation is validated here, so a bad second operation writes neither it nor
- * the first. A batch can append new blocks or replace blocks that already
- * existed; replacing a block the same batch appends is refused, because the
- * real owner cannot address a block that is not in the fragment yet.
- */
 export function planDocBatch(projection: DocProjection, ops: readonly ContentOp[]): DocPlanStep[] {
   const steps: DocPlanStep[] = [];
   const existingIds = new Set(projection.blocks.map((block) => block.id));
@@ -173,7 +149,6 @@ function isDocBlock(value: unknown): value is DocBlock {
   );
 }
 
-/** A projection the app may trust without importing the content engine. */
 export function isDocProjection(value: unknown): value is DocProjection {
   return (
     isRecord(value) &&

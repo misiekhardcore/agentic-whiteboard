@@ -7,16 +7,9 @@ import type {
   SubscriptionStatus,
 } from "./types";
 
-/**
- * What a provider event means once the adapter has translated it. Nothing
- * provider-specific reaches the rules: the adapter verifies the signature, maps
- * a price id to a plan, and hands the kernel one of these.
- */
 type BillingEventCommon = {
-  /** The provider's event id. Idempotency is the whole reason it travels along. */
   id: string;
   providerType: string;
-  /** The payer the event names, when the provider's metadata carried it. */
   owner: BillingOwner | null;
   providerSubscriptionId: string | null;
   providerCustomerId: string | null;
@@ -67,11 +60,6 @@ export type BillingEventResult = {
   reason: "applied" | "duplicate" | "unknown-owner" | "ignored";
 };
 
-/**
- * The writes a provider event needs, implemented over Postgres. Claiming an
- * event id is the idempotency gate: a replayed delivery is refused before any
- * period or credit is written.
- */
 export type BillingLedger = {
   claimEvent(input: { id: string; type: string }): Promise<boolean>;
   resolveOwner(input: {

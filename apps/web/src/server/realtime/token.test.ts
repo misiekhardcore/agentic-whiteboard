@@ -65,8 +65,6 @@ describe("realtimeTokenFor", () => {
     const [header = "", payload = "", signature = ""] = result.body.token.split(".");
     expect(decode(header)).toEqual({ alg: "ES256", typ: "JWT", kid: pair.kid });
     expect(decode(payload)).toMatchObject({ role: "authenticated", sub: "user-1" });
-    // The browser renews before this arrives; a token that outlived its
-    // membership would be the stale edge the record accepts.
     expect(decode(payload).exp).toBe(Math.floor(now / 1000) + 30 * 60);
 
     expect(

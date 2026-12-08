@@ -2,12 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { compositeOver, contrastRatio, parseColor, relativeLuminance } from "./contrast";
 
-/**
- * The numbers here are the WCAG 2.x worked examples, not values this module
- * produced: black on white is 21:1, #767676 on white is the classic 4.54:1
- * boundary, and half-transparent black over white is #808080 at 3.95:1. If the
- * maths drifts, these literals are what disagree.
- */
 describe("contrast", () => {
   it("parses the hex forms the design tokens use", () => {
     expect(parseColor("#000")).toEqual({ r: 0, g: 0, b: 0, a: 1 });

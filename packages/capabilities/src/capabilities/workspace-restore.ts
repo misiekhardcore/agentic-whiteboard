@@ -6,11 +6,6 @@ import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
 
-/**
- * Restoring is the undo of an archive, not a removal, so neither value of the
- * approval declaration applies to it: the agent may bring a workspace back on
- * its own.
- */
 export const restoreWorkspace = defineCapability<
   { workspaceId: string },
   { workspaceId: string; archived: false },

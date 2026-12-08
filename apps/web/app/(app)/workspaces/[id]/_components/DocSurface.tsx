@@ -10,13 +10,6 @@ import type * as Y from "yjs";
 import { BlockIdentity } from "./BlockIdentity";
 import { DocToolbar } from "./DocToolbar";
 
-/**
- * The editing surface, mounted only after the provider has synced. An editor
- * created against a still-empty document writes its own starting paragraph
- * into the shared document, which the room stores as a new block; two page
- * loads become two blocks. Waiting for the sync makes the first paragraph the
- * room's own.
- */
 export function DocSurface({
   ydoc,
   readOnly,
@@ -48,8 +41,6 @@ export function DocSurface({
     editor?.setEditable(!readOnly);
   }, [editor, readOnly]);
 
-  // Tiptap does not re-render on a transaction on its own; the toolbar reads
-  // the active marks from the editor, so the page asks it to re-read them.
   useEffect(() => {
     if (editor === null) return;
 

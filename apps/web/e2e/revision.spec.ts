@@ -28,8 +28,6 @@ test("typing bumps the revision live and Ctrl+S saves it", async ({ page }) => {
   const initial = numberOf(await revisionBadge(page).innerText(), /revision\s+(\d+)/);
   if (initial === null) throw new Error("The revision badge showed no number.");
 
-  // One quiet burst of typing is one revision, and the badge follows it over
-  // the socket it already holds: no reload.
   await body.click();
   await page.keyboard.press("Control+End");
   await page.keyboard.type("A revision bump");
@@ -40,8 +38,6 @@ test("typing bumps the revision live and Ctrl+S saves it", async ({ page }) => {
     })
     .toBeGreaterThan(initial);
 
-  // Ctrl+S counts any pending burst immediately and stores the snapshot before
-  // it answers, so the number it reports is the one the badge shows.
   await page.keyboard.press("Control+s");
   const saved = page.getByRole("status").filter({ hasText: "Saved · rev-" });
   await expect(saved).toBeVisible();
@@ -61,8 +57,6 @@ test("a reload keeps the revision and the blocks it shows", async ({ page }) => 
   const before = await revisionBadge(page).innerText();
   const blocks = await editor(page).locator(":scope > *").count();
 
-  // Loading the page must not write to the room: the editor waits for the
-  // sync, so its empty starting paragraph never becomes a block or a revision.
   await page.reload();
   await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
   await expect(editor(page)).toBeVisible();

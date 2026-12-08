@@ -5,10 +5,6 @@ import { cn } from "./cn";
 
 import { BRAND_NAME } from "@/src/brand";
 
-/**
- * The mark and the wordmark. The mark is the same `mark.svg` the manifest icons
- * are rasterised from; the image declares its size so the header never shifts.
- */
 export function BrandLockup({
   href,
   className,

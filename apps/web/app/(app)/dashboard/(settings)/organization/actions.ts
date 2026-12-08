@@ -43,8 +43,6 @@ export async function createOrganizationAction(
 
   if (!result.ok) return { ...stateOf(result), values: { name } };
 
-  // The caller's own route re-reads from the action's response; the other tabs
-  // and members are reached by the capability's broadcast, not by a path.
   refresh();
   return stateOf(result);
 }

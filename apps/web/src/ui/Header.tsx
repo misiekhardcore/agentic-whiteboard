@@ -8,13 +8,6 @@ import { routes } from "@/src/routes";
 import { signOutAction } from "@/src/server/identity/signOutAction";
 import type { SessionActor } from "@/src/server/identity/types";
 
-/**
- * The one header every signed-in page shares: the brand, the primary
- * destinations, the account the request acts in and the person acting. The
- * account switcher (account settings slice) and the notification bell (tasks
- * slice) mount into the named slots; until then the slots are empty, so neither
- * ticket has to reshape this header.
- */
 export function Header({ session, navigation }: { session: SessionActor; navigation: Navigation }) {
   return (
     <header className="border-b border-border bg-background">
@@ -35,9 +28,7 @@ export function Header({ session, navigation }: { session: SessionActor; navigat
             <span className="font-medium">{session.account.name}</span>
           </p>
 
-          {/* Filled by the account settings slice. */}
           <span data-slot="account-switcher" className="contents" />
-          {/* Filled by the tasks and bell slice. */}
           <span data-slot="notifications" className="contents" />
 
           <div className="flex min-w-0 items-center gap-2 border-s border-border ps-3">

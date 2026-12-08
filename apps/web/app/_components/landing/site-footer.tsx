@@ -4,12 +4,6 @@ import { BrandLockup } from "./brand-lockup";
 
 import { landing } from "@/app/_data/landing";
 
-/**
- * The end of the landing page: the mark and one-line promise on the left, the
- * two short link columns on the right, and a thin legal strip underneath.
- * v1 shipped no separate privacy or terms page, so this footer links only the
- * surfaces that exist instead of pointing at a 404.
- */
 export function SiteFooter() {
   const { tagline, columns, note, legal } = landing.footer;
 

@@ -28,8 +28,6 @@ describe("accountFor", () => {
   });
 
   it("falls back to the personal account when the membership is gone", () => {
-    // A removed member keeps a cookie naming the organization. The account is
-    // the person's own rather than the organization they no longer belong to.
     expect(
       accountFor({
         userId: "user-1",

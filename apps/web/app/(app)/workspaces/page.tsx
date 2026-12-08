@@ -16,12 +16,6 @@ import { WorkspaceIndex } from "@/src/ui/workspaces/WorkspaceIndex";
 export const metadata: Metadata = { title: "Workspaces" };
 export const dynamic = "force-dynamic";
 
-/**
- * The index: one capability's read, ordered by last activity, with each
- * workspace's stage, surfaces, preview and newest touch. Search and the empty
- * result live in the client list; creating a blank workspace is a server action
- * that lands in the workspace it wrote.
- */
 export default async function WorkspacesPage() {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.workspaces));
@@ -40,7 +34,6 @@ export default async function WorkspacesPage() {
 
   return (
     <section className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
-      {/* The page shows the workspaces dataset; a broadcast re-reads it. */}
       <RefreshOnChanges keys={[CHANGE_KEYS.workspaces]} />
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">

@@ -30,13 +30,9 @@ import { readCanvasRoomState, updateCanvasRoomState } from "@v2/db/canvas-room-s
 import { buildCanvasAction } from "./canvas-record";
 
 export type CanvasRoom = {
-  /** The tldraw room shared with the live socket. */
   room: TLSocketRoom;
-  /** The canvas owner for that room. */
   owner: TldrawCanvasRoom;
-  /** The database file behind the room. */
   db: DatabaseSync;
-  /** Releases the lease and closes the database file. */
   close(): void;
 };
 
@@ -51,7 +47,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** The tldraw record a shape becomes: the store validates it before commit. */
 function toRecord(shape: CanvasShape): TLShape {
   return {
     ...shape,
@@ -59,7 +54,6 @@ function toRecord(shape: CanvasShape): TLShape {
   } as unknown as TLShape;
 }
 
-/** The tldraw record a binding becomes. */
 function toBindingRecord(binding: CanvasBinding): TLBinding {
   return {
     ...binding,
@@ -99,11 +93,6 @@ type CanvasStore = {
   delete(id: string): void;
 };
 
-/**
- * The canvas room owner's write half: content is tldraw's own store, and
- * bookkeeping lives in the room file. One verb is one `updateStore`
- * transaction, so a board receives the diff or nothing.
- */
 export class TldrawCanvasRoom {
   readonly reference: RoomRef;
   private readonly room: TLSocketRoom;
@@ -117,7 +106,6 @@ export class TldrawCanvasRoom {
     this.reference = { kind: "canvas", id: options.roomId, accountId: options.accountId };
   }
 
-  /** The board as it is in the store: every shape on the room's page. */
   shapes(): CanvasShape[] {
     const shapes: CanvasShape[] = [];
     for (const entry of this.room.getCurrentSnapshot().documents) {
@@ -127,7 +115,6 @@ export class TldrawCanvasRoom {
     return sortCanvasShapes(shapes);
   }
 
-  /** The bindings in the store: the arrow ends attached to their shapes. */
   bindings(): CanvasBinding[] {
     const bindings: CanvasBinding[] = [];
     for (const entry of this.room.getCurrentSnapshot().documents) {
@@ -168,8 +155,6 @@ export class TldrawCanvasRoom {
       return { revision: revisionString(state.revision), applied: 0, mode: "server" };
     }
 
-    // The op names the verb and carries the rest of the payload; the builder
-    // reads one body, so the two halves are joined before it runs.
     const payload =
       isRecord(op.payload) && op.payload !== null
         ? ({ ...op.payload, kind: op.kind } as CanvasVerbPayload)
@@ -229,7 +214,6 @@ export class TldrawCanvasRoom {
     };
   }
 
-  /** Confirms the open board applied the records it was handed. */
   ack(actionId: string, revision: number): AckResult {
     const saved = updateCanvasRoomState(this.db, this.roomId, (state) => {
       if (state.applied[actionId] !== 0 || revision !== state.revision + 1) {

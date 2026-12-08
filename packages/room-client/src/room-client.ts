@@ -12,7 +12,6 @@ import type {
 
 import type { FetchLike, RoomService } from "./service";
 
-/** The client implements the canvas doors as well as the shared ones. */
 export type RoomClient = RoomOwnerPort & Required<Pick<RoomOwnerPort, "presence" | "ack">>;
 
 export type RoomClientOptions = {
@@ -45,19 +44,22 @@ function isRoomOwnerErrorCode(value: unknown): value is RoomOwnerErrorCode {
   return ROOM_OWNER_ERROR_CODES.some((code) => code === value);
 }
 
+async function readErrorCode(response: Response): Promise<unknown> {
+  try {
+    const body = (await response.json()) as { code?: unknown };
+    return body.code;
+  } catch {
+    return null;
+  }
+}
+
 async function errorFrom(
   response: Response,
   fallback: RoomOwnerErrorCode,
   service: string,
 ): Promise<RoomOwnerError> {
-  let code = fallback;
-
-  try {
-    const body = (await response.json()) as { code?: unknown };
-    if (isRoomOwnerErrorCode(body.code)) code = body.code;
-  } catch {
-    // A non-JSON refusal is still a refusal; the status is enough to report it.
-  }
+  const body = await readErrorCode(response);
+  const code = isRoomOwnerErrorCode(body) ? body : fallback;
 
   return new RoomOwnerError(code, `The ${service} service answered ${response.status}.`);
 }
@@ -66,15 +68,6 @@ function readNumber(value: unknown): number | null {
   return typeof value === "number" ? value : null;
 }
 
-/**
- * The app's client for the room owner ports. A document room and a canvas room
- * are owned by different services, so the room's kind chooses the address; the
- * doors and the error codes are the same on both.
- *
- * Content itself travels over the browser's socket. This port is how the
- * server reads a room, applies an operation once per request key, saves on
- * demand and closes live sessions on archive.
- */
 export function createRoomClient(options: RoomClientOptions): RoomClient {
   const fetchImpl = options.fetchImpl ?? fetch;
 
@@ -94,10 +87,6 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     return service;
   }
 
-  /**
-   * One door on the room's own service: its address, the credential, the body
-   * and the refusal are the same everywhere, so a door cannot forget one.
-   */
   async function door(
     service: RoomService,
     room: RoomRef,
@@ -191,14 +180,12 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     },
 
     async revoke(room: RoomRef): Promise<void> {
-      // A room whose service was never configured has no live sessions to close.
       if (options[room.kind] === null) return;
 
       await door(serviceFor(room), room, "revoke", "unavailable", { method: "POST" });
     },
 
     async presence(room: RoomRef): Promise<{ boards: number }> {
-      // A document room has no board to count; only the canvas asks.
       if (room.kind === "doc") return { boards: 0 };
 
       const body = await bodyOf<{ boards?: unknown }>(

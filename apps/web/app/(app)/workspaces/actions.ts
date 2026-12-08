@@ -8,11 +8,6 @@ import { routes, signInPath } from "@/src/routes";
 import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
 
-/**
- * The blank create the index offers. It authenticates, delegates to the
- * capability and lands in the workspace it wrote; the conversion run has its own
- * path, and an agent is not a caller of this one.
- */
 export async function createWorkspaceAction(): Promise<void> {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.workspaces));

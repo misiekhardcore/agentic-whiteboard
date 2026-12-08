@@ -8,12 +8,6 @@ function newBlockId(): string {
   return `block_${random}`;
 }
 
-/**
- * Assigns an id after a transaction that created a top-level block. A split
- * block can inherit its neighbour's id, so a duplicate is repaired as well as
- * a missing one. The guard matters because dispatching the repair transaction
- * runs this hook again; the second pass sees unique ids and does nothing.
- */
 function assignBlockIds(editor: Editor): void {
   if (assigning) return;
 
@@ -45,12 +39,6 @@ function assignBlockIds(editor: Editor): void {
   }
 }
 
-/**
- * Blocks carry a stable `blockId`, and every server write records its actor.
- * The editor has to declare both attributes or the sync plugin drops them the
- * first time a person edits the block. It also assigns an id to every block a
- * person creates, so the room never reads an identity out of Yjs internals.
- */
 export const BlockIdentity = Extension.create({
   name: "blockIdentity",
 

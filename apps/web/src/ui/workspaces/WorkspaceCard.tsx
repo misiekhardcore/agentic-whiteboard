@@ -5,7 +5,6 @@ import Link from "next/link";
 
 import { routes } from "@/src/routes";
 
-/** What the index prepared for one card, all of it rendered as text. */
 export type WorkspaceCardWorkspace = {
   id: string;
   name: string;
@@ -21,11 +20,6 @@ const SURFACES: Record<WorkspaceSurface, { Icon: typeof FileText; label: string 
   canvas: { Icon: PenTool, label: "Canvas" },
 };
 
-/**
- * One workspace in the index. The whole card is the link, so its name,
- * description and facts are one tab stop and one target; the surface icons are
- * decorative and their labels are stated once for a screen reader.
- */
 export function WorkspaceCard({ workspace }: { workspace: WorkspaceCardWorkspace }) {
   const surfaceLabels = workspace.surfaces.map((surface) => SURFACES[surface].label);
 

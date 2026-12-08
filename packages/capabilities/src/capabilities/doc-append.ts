@@ -6,11 +6,6 @@ import { defineCapability } from "../define";
 import { blockIdFor, blockWriteSchema, idempotencyKeySchema, writeDoc } from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
-/**
- * Appends one block at the end of the document. The same request key inserts
- * the block once, because the room owner records it with the operations; a
- * retry returns the revision the first call produced and applies nothing.
- */
 export const docAppend = defineCapability<
   {
     workspaceId: string;

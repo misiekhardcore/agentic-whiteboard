@@ -3,11 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-/**
- * One navigation destination with the current page stated for assistive
- * technology. `exact` is for a link whose href also prefixes its siblings, such
- * as settings, where every section lives under `/dashboard`.
- */
 export function NavLink({
   href,
   label,

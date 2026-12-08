@@ -1,11 +1,3 @@
-/**
- * WCAG 2.x contrast maths, kept to the parts a colour token needs.
- *
- * The accessibility audit reads the real palette out of the stylesheets and
- * feeds it through here; nothing in this module knows about tokens, themes or
- * components, so it can be checked against the published worked examples.
- */
-
 export type Rgba = { r: number; g: number; b: number; a: number };
 
 const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
@@ -15,7 +7,6 @@ function channel(value: number): number {
   return Math.min(255, Math.max(0, value));
 }
 
-/** `#rgb`, `#rrggbb`, `rgb(r g b)`, `rgb(r, g, b)`, both with an optional alpha. */
 export function parseColor(value: string): Rgba {
   const text = value.trim();
 
@@ -67,12 +58,10 @@ function linear(value: number): number {
   return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
 }
 
-/** Relative luminance as WCAG defines it; `alpha` is ignored, blend first. */
 export function relativeLuminance(color: Rgba): number {
   return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
 }
 
-/** The translucent foreground laid over an opaque background, as rendered. */
 export function compositeOver(over: Rgba, under: Rgba): Rgba {
   const mix = (front: number, back: number) => Math.round(front * over.a + back * (1 - over.a));
 
@@ -84,7 +73,6 @@ export function compositeOver(over: Rgba, under: Rgba): Rgba {
   };
 }
 
-/** The WCAG contrast ratio, 1 for identical colours and 21 for black on white. */
 export function contrastRatio(a: Rgba, b: Rgba): number {
   const luminances = [relativeLuminance(a), relativeLuminance(b)];
   const light = Math.max(...luminances);

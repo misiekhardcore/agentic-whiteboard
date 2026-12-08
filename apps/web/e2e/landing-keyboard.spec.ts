@@ -1,22 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
 
-/**
- * Criterion 6 of #97: the landing page is operable by keyboard alone.
- *
- * The page renders no pointer-only control, so the check walks the real tab
- * order in a browser: every tabbable control is reached exactly once, in
- * document order, with a visible focus indicator, and focus then leaves the
- * page (no trap). The plan tabs are driven with the arrow keys to prove the
- * controls are not pointer-only.
- *
- * Next's development overlay is a `<nextjs-portal>` element that appears in
- * `pnpm dev` and takes focus on its own; it is not part of the page and a
- * production build has no such element, so the walk skips it.
- */
-
-// The page's controls, plus the tab panel Radix makes focusable. Group wrappers
-// (`role="radiogroup"`, `role="tablist"`) carry a tab index for assistive tech
-// but are not tab stops, so they are not audited as controls.
 const PAGE_CONTROLS =
   'a[href], button, input, select, textarea, [role="tab"], [role="radio"], [role="tabpanel"]';
 
@@ -29,7 +12,6 @@ type Focused = {
   repeat: boolean;
 };
 
-/** What the keyboard last focused, and whether that focus is visible. */
 async function focused(page: Page): Promise<Focused | null> {
   return page.evaluate((selector) => {
     const element = document.activeElement as HTMLElement | null;
@@ -60,7 +42,6 @@ async function focused(page: Page): Promise<Focused | null> {
   }, PAGE_CONTROLS);
 }
 
-/** Walks the tab order, asserting each step; returns the visited document orders. */
 async function walkTabOrder(page: Page): Promise<number[]> {
   const visited: number[] = [];
 
@@ -100,7 +81,6 @@ for (const theme of ["light", "dark"] as const) {
 
     expect(visited.length, "the walk reached too few controls").toBeGreaterThan(10);
 
-    // Every control the finished page offers was reached exactly once.
     const missed = await page.evaluate((selector) => {
       return Array.from(document.querySelectorAll<HTMLElement>(selector))
         .filter(
@@ -119,8 +99,6 @@ for (const theme of ["light", "dark"] as const) {
 
     expect(missed, "these controls never received keyboard focus").toEqual([]);
 
-    // The same controls backwards, in the reverse order: nothing traps focus in
-    // one direction only.
     const backwards: number[] = [];
     for (let attempt = 0; attempt < visited.length * 2 + 5; attempt += 1) {
       await page.keyboard.press("Shift+Tab");
@@ -139,7 +117,6 @@ test("the plan tabs change plan with the keyboard, not the pointer", async ({ pa
   await page.goto("/");
   await page.getByRole("tab", { name: "Personal" }).waitFor();
 
-  // Reach the selected tab with the keyboard alone.
   for (let step = 0; step < 30; step += 1) {
     await page.keyboard.press("Tab");
     const current = await focused(page);

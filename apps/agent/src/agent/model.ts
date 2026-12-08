@@ -10,11 +10,6 @@ export type ModelEnvironment = {
   GROQ_MODEL_NAME?: string;
 };
 
-/**
- * The model is configuration, not code: an OpenAI-compatible endpoint named by
- * `AGENT_MODEL_*`, or Groq's own client when `GROQ_API_KEY` is set. Nothing
- * outside this service names a provider.
- */
 export function modelFromEnvironment(env: ModelEnvironment = process.env): BaseChatModel | null {
   const groqKey = env.GROQ_API_KEY;
   if (groqKey !== undefined && groqKey.length > 0) {

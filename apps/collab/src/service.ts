@@ -28,7 +28,6 @@ export type DocContext = {
 export type DocService = {
   server: Server<DocContext>;
   leases: RoomLeases;
-  /** Resolves with the port the service actually bound, which a test uses. */
   listen(port?: number): Promise<number>;
   destroy(): Promise<void>;
 };
@@ -48,12 +47,6 @@ type RoomInstance = {
   openDirectConnection(documentName: string, context?: DocContext): Promise<OpenedRoom>;
 };
 
-/**
- * The document room owner: one Hocuspocus process holding exactly one room per
- * document. It loads the stored Yjs snapshot when a room opens, writes a
- * debounced snapshot back, verifies the app's room token itself and refuses a
- * room another instance is already holding.
- */
 export function createDocService({
   snapshots,
   leaseStore,
@@ -83,8 +76,6 @@ export function createDocService({
     ttlSeconds: leaseSeconds,
     log,
   });
-  // A revision counts a quiet burst of content changes, so typing is versioned
-  // without turning every keystroke into a revision.
   const revisions = createRevisionTracker({ debounceMs: revisionDebounceMs });
 
   const server = new Server<DocContext>({
@@ -95,12 +86,8 @@ export function createDocService({
     maxDebounce: maxDebounceMs,
 
     onRequest({ request, response, instance }) {
-      // Hocuspocus stops its own response when a hook rejects without a value.
-      // That is the documented way to own the request.
       return new Promise<void>((resolve, reject) => {
         void handleRequest({ request, response, instance, snapshots, secret, log, revisions }).then(
-          // Hocuspocus stops its default response only when the hook rejects
-          // without a reason, which is its documented custom-route mechanism.
           // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
           () => reject(),
           (error: unknown) => {
@@ -115,13 +102,11 @@ export function createDocService({
       });
     },
 
-    // The hook contract is a promise; token verification is synchronous.
     // eslint-disable-next-line @typescript-eslint/require-await
     async onAuthenticate({ token, documentName, connectionConfig }) {
       const decision = authorizeDocConnection({ token, documentName, secret });
       if (!decision.ok) throw new Error(decision.reason);
 
-      // The room decides read-only from the signed claim, not from the browser.
       connectionConfig.readOnly = connectionIsReadOnly(decision.claims);
 
       return { userId: decision.claims.userId, readOnly: connectionConfig.readOnly };
@@ -162,9 +147,6 @@ export function createDocService({
       log(`stored ${documentName} at revision ${revisionOf(document)}`);
     },
 
-    // Registered after the stored state has been applied, so loading a room is
-    // not itself a content change. The hook contract is a promise; registering
-    // the tracker is synchronous.
     // eslint-disable-next-line @typescript-eslint/require-await
     async afterLoadDocument({ documentName, document }) {
       revisions.watch(documentName, document);
@@ -310,8 +292,6 @@ async function handleRequest({
       const outcome = box.outcome;
       if (outcome === undefined) throw new Error("The apply transaction did not produce a result.");
 
-      // The batch counted the document's current state, including any typing the
-      // revision debounce has not counted yet; a replay counted nothing.
       if (outcome.applied > 0) revisions.markClean(applyRoomId);
 
       await snapshots.save(applyRoomId, Y.encodeStateAsUpdate(room.document));
@@ -339,8 +319,6 @@ async function handleRequest({
     }
 
     await withRoom(instance, saveRoomId, response, async (room) => {
-      // A person's save counts the quiet burst immediately instead of waiting
-      // for the debounce, then writes the snapshot before it answers.
       const revision = revisions.flush(saveRoomId, room.document);
       await snapshots.save(saveRoomId, Y.encodeStateAsUpdate(room.document));
       log(`saved ${saveRoomId} at revision ${revision}`);
@@ -372,9 +350,6 @@ async function handleRequest({
       });
       await snapshots.save(revokedRoomId, Y.encodeStateAsUpdate(room.document));
 
-      // A live session is closed so it reconnects and asks for a new token. The
-      // token it gets back is read-only once the workspace is archived, and the
-      // durable revocation refuses a write even if the browser ignores both.
       instance.closeConnections(revokedRoomId);
       log(`revoked live sessions for ${revokedRoomId}`);
       sendJson(response, 204, null);
@@ -395,7 +370,6 @@ type RoomConnection = {
   disconnect(): Promise<void>;
 };
 
-/** Opens one direct connection, runs the work, and always releases the room. */
 async function withRoom(
   instance: RoomInstance,
   roomId: string,

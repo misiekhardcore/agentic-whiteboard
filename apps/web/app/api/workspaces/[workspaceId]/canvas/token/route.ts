@@ -5,13 +5,6 @@ import { getDependencies } from "@/src/server/dependencies";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
 
-/**
- * One connection attempt a browser is about to make. The workspace, the
- * account and the read-only decision come from the session and the read
- * capability, never from the request, and the token lives for a minute: a
- * reconnect asks again, so a stale token never travels and archiving revokes
- * the live session.
- */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ workspaceId: string }> },

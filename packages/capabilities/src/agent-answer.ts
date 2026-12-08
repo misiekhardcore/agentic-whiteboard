@@ -1,17 +1,5 @@
-/**
- * The resource `authorize` hands an agent whose call is not the agent's to
- * perform. It carries no row, so authorizing an agent never loads one: an
- * account-owned action has nothing to load, and a port stubbed for an agent run
- * must not turn the answer into "that item could not be found".
- */
 export const AGENT_CALL: unique symbol = Symbol("agent-call");
 
-/**
- * What the agent says when a capability is not its to perform: one markdown
- * answer per capability, keyed by its name. It is content, held in code beside
- * the capabilities and versioned with the routes, never written by the model:
- * the capability returns it as the refusal's `error` and the model relays it.
- */
 export const AGENT_ANSWERS = {
   "billing.read": `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the account's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
 

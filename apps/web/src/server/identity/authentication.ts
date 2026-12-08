@@ -10,11 +10,6 @@ export type AuthResult = { ok: true } | { ok: false; error: string };
 const FIFTEEN_MINUTES = 15 * 60 * 1_000;
 const HOUR = 60 * 60 * 1_000;
 
-/**
- * Attempts are limited per address and per IP: an address budget slows one
- * account's guesser, and the IP budget slows one host walking many addresses.
- * Every refusal names the wait, so the form never fails silently.
- */
 const addressSignIn = createSlidingWindowLimiter({ limit: 5, windowMs: FIFTEEN_MINUTES });
 const ipSignIn = createSlidingWindowLimiter({ limit: 20, windowMs: FIFTEEN_MINUTES });
 const addressSignUp = createSlidingWindowLimiter({ limit: 5, windowMs: HOUR });
@@ -112,8 +107,6 @@ export async function signUp({
   if (limited !== null) return limited;
 
   try {
-    // Auto sign-in is better-auth's default: the person lands signed in, in
-    // their new personal account.
     await auth.api.signUpEmail({
       body: { name: name.trim(), email: normalizedEmail(email), password },
       headers,
@@ -144,8 +137,6 @@ export async function requestPasswordReset({
   if (limited !== null) return limited;
 
   try {
-    // Answering the same whether or not the address exists is the point: this
-    // endpoint must not become an account-existence oracle.
     await auth.api.requestPasswordReset({
       body: { email: normalizedEmail(email), redirectTo: `${appOrigin()}/reset-password` },
       headers,
@@ -166,8 +157,6 @@ export async function resetPassword({
   password: string;
   now?: number;
 }): Promise<AuthResult> {
-  // A reset link is single-use and expires; the token itself is the key here so
-  // one address cannot be walked from a single form.
   const limited = spend([{ limiter: addressReset, key: `reset:${token}` }], now);
   if (limited !== null) return limited;
 

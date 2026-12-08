@@ -5,11 +5,6 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
-/**
- * A workspace's last activity as a short sentence. It is rendered on the server
- * and travels as a string, so the card cannot format a date differently in the
- * browser and disagree with the render it hydrated from.
- */
 export function activityLabel(iso: string, now: Date = new Date()): string {
   const elapsed = now.getTime() - new Date(iso).getTime();
   const minutes = Math.round(elapsed / 60_000);

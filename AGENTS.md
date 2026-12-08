@@ -40,6 +40,11 @@ Read the relevant record before changing a boundary.
 - **Shared tooling.** Every package extends `@v2/config/tsconfig.base.json` and
   uses the shared ESLint and Vitest presets. Copying a preset fails the
   boundary suite.
+- **No comments.** Source carries no comments; the shared ESLint preset rejects
+  them, `eslint-disable` and `@ts-expect-error` directives aside.
+  Name the code so it states the fact itself, and record a decision the code
+  cannot show in `docs/architecture/` — see
+  [comment-free-code](docs/architecture/comment-free-code.md).
 
 ## Commands
 

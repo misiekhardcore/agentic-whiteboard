@@ -6,11 +6,6 @@ import { defineCapability } from "../define";
 import { blockIdSchema, blockWriteSchema, idempotencyKeySchema, writeDoc } from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
-/**
- * Replaces one block by identity. The block keeps its id and position, so a
- * concurrent human edit above it is not rewritten, and a replay changes
- * nothing because the owner recorded the request key with the operation.
- */
 export const docReplace = defineCapability<
   {
     workspaceId: string;

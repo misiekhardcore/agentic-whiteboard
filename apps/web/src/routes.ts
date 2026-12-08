@@ -1,13 +1,3 @@
-/**
- * Every in-app URL, built in one place. Paths are relative: the app is the only
- * origin it can vouch for, and an absolute URL built from a request header is
- * exactly what a proxy can lie about.
- *
- * The table is v1's, written fresh. `home` is the workspaces index until the
- * dashboard's own page lands; the other dashboard paths are listed because the
- * navigation and the settings sections name them, not because every page is
- * built in this slice.
- */
 export const routes = {
   home: "/workspaces",
   signIn: "/sign-in",

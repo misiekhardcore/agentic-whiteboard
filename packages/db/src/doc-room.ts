@@ -4,27 +4,16 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { createDatabase } from "./database";
 import { docRoom } from "./schema";
 
-/**
- * The slice of a Drizzle database the document stores need. The document
- * service never sees a driver; it receives these stores through the package.
- */
 export type DocRoomDatabase = NodePgDatabase<Record<string, never>>;
 
 export type DocSnapshot = {
-  /**
-   * Whether the room's row exists. A row with `state: null` is an empty
-   * document; no row at all is a room this owner does not hold.
-   */
   exists: boolean;
-  /** `null` until the room has written its first debounced snapshot. */
   state: Uint8Array | null;
 };
 
 export type DocSnapshotStore = {
   load(roomId: string): Promise<DocSnapshot>;
-  /** Provisions an empty room for a document that has not been opened yet. */
   ensure(roomId: string): Promise<void>;
-  /** Stores the encoded Yjs state; the document itself owns the revision. */
   save(roomId: string, state: Uint8Array): Promise<void>;
 };
 
@@ -32,7 +21,6 @@ export type LeaseClaim =
   | { ok: true }
   | {
       ok: false;
-      /** The live instance holding the room, or `null` if the row vanished. */
       holder: string | null;
     };
 
@@ -47,11 +35,6 @@ export type DocRoomStores = {
   leases: RoomLeaseStore;
 };
 
-/**
- * Provisions the empty room a new document opens into. Both the room owner and
- * workspace creation call this: creation is the moment the document exists, but
- * it has no state until the room's first snapshot.
- */
 export async function ensureDocRoom(
   database: Pick<DocRoomDatabase, "execute">,
   roomId: string,
@@ -63,13 +46,6 @@ export async function ensureDocRoom(
   `);
 }
 
-/**
- * The durable document copy. Only the room owner writes it: a snapshot is
- * encoded Yjs state, never a document body a query updates. The base64
- * round-trip keeps the value text across both drivers, so a test database and
- * Postgres store the same bytes. The revision travels inside that state; this
- * row deliberately keeps no second counter.
- */
 function createSnapshotStore(database: DocRoomDatabase): DocSnapshotStore {
   return {
     async load(roomId) {
@@ -106,11 +82,6 @@ function createSnapshotStore(database: DocRoomDatabase): DocSnapshotStore {
   };
 }
 
-/**
- * One owner per room, enforced by a lease. Acquiring is a single statement, so
- * two instances starting at once cannot both believe they hold the room; a
- * takeover is only possible once the previous holder's lease has expired.
- */
 function createLeaseStore(database: DocRoomDatabase): RoomLeaseStore {
   return {
     async acquire({ roomId, holder, ttlSeconds }) {
@@ -156,7 +127,6 @@ function createLeaseStore(database: DocRoomDatabase): RoomLeaseStore {
   };
 }
 
-/** The stores over a database someone else opened, which is what tests use. */
 export function docRoomStores(database: DocRoomDatabase): DocRoomStores {
   return {
     snapshots: createSnapshotStore(database),
@@ -164,7 +134,6 @@ export function docRoomStores(database: DocRoomDatabase): DocRoomStores {
   };
 }
 
-/** The stores and the connection the document service owns for their lifetime. */
 export function createDocRoom(url: string): DocRoomStores & { close: () => Promise<void> } {
   const { database, pool } = createDatabase(url);
 

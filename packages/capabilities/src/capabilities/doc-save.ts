@@ -8,12 +8,6 @@ import { refusal, roomRefusal, success } from "../result";
 
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
-/**
- * Persists the document now and answers the revision it holds. A person's save
- * (Ctrl+S) goes through here, so the room counts whatever the debounce has not
- * counted yet and the snapshot lands immediately. The lifecycle rule is the
- * same one every document write uses: an archived workspace refuses.
- */
 export const docSave = defineCapability<
   { workspaceId: string },
   { revision: string },

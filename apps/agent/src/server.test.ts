@@ -103,10 +103,6 @@ describe("the agent service's turn surface", () => {
   });
 
   it("runs the turn the web just opened", async () => {
-    // Postgres reaps an unclaimed run whose `createdAt` is already past the
-    // cutoff, so the service's own reap has to leave the turn it just received
-    // a window to be claimed. The in-memory fake only reaps a run that held a
-    // lease, which is why this store mirrors the stricter SQL rule.
     const memory = memoryAgentStore();
     const opened = new Date();
     memory.addRun(aRun({ createdAt: opened, updatedAt: opened }));
@@ -334,7 +330,6 @@ describe("the agent service's turn surface", () => {
       }).then((response) => response.text());
     });
 
-    // A restarted process shares only the database (here, the checkpointer).
     const thread = await withServer(
       {
         store: memory.store,
@@ -413,7 +408,6 @@ describe("the agent service's turn surface", () => {
           body: JSON.stringify({ runId: "run-1", text: "Answer slowly." }),
         });
 
-        // Wait until the process has claimed the lease, then stop it.
         while (memory.runs.get("run-1")?.leaseHolder === null) {
           await new Promise((resolve) => setTimeout(resolve, 5));
         }

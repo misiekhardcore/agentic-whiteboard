@@ -66,9 +66,6 @@ async function fetchThread(workspaceId: string): Promise<AgentThread | { error: 
 
     const thread = (await response.json()) as AgentThread;
 
-    // The agent service is deployed on its own; a body from a build that
-    // predates parked calls has no list, and a missing list is not a reason to
-    // take the whole workspace out.
     return { ...thread, approvals: thread.approvals ?? [] };
   } catch {
     return { error: "The conversation could not be read." };
@@ -101,24 +98,16 @@ function statusLine(state: RunState, streaming: boolean): string {
   }
 }
 
-/** The library types its row against the SDK's tool unions; this picks them out. */
 function isToolPart(part: UIMessage["parts"][number]): part is ToolPart {
   return part.type === "dynamic-tool" || part.type.startsWith("tool-");
 }
 
-/** The browser's clipboard writes it; the row reports its own confirmation. */
 async function copyMessage(value: string): Promise<void> {
   await navigator.clipboard.writeText(value);
 }
 
-/**
- * The row's props intersect its string callback with React's clipboard
- * handler of the same name, so no single signature satisfies the declaration;
- * the component calls this with the message text, never with an event.
- */
 const copyAction = copyMessage as unknown as MessageActionsProps["onCopy"];
 
-/** A second press replaces the reading instead of queueing behind the first. */
 function readAloud(value: string): void {
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(value));
@@ -143,14 +132,10 @@ function MessageView({ message }: { message: UIMessage }) {
               );
             }
 
-            // A model that thinks before answering streams reasoning first; one
-            // that does not sends no reasoning part at all.
             if (part.type === "reasoning") {
               return <Reasoning key={index} part={part} />;
             }
 
-            // The design system reads the SDK's own tool parts, so the row keeps
-            // every state the stream can deliver without a second protocol here.
             if (isToolPart(part)) {
               return <Tool key={index} part={part} />;
             }
@@ -159,9 +144,6 @@ function MessageView({ message }: { message: UIMessage }) {
           })}
         </MessageGroup>
 
-        {/* Copy and read aloud are the actions this panel can answer without
-            state: the rest of the row needs votes and re-runs the app does not
-            keep, and an unwired action is absent rather than dead. */}
         {actionText.length === 0 ? null : (
           <MessageFooter>
             <MessageActions
@@ -176,12 +158,6 @@ function MessageView({ message }: { message: UIMessage }) {
   );
 }
 
-/**
- * The chat panel beside the editor. It holds no second copy of the
- * conversation: every mount reads the checkpoint, the stream only paints what
- * the run is producing now, and a finished turn reconciles against the
- * checkpoint again.
- */
 export function AgentPanel({ workspaceId }: { workspaceId: string }) {
   const transport = useMemo(
     () =>
@@ -219,14 +195,10 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
 
   const streaming = status === "submitted" || status === "streaming";
 
-  /** A checkpoint replay must not republish what the board already applied. */
   const remember = useCallback((loaded: readonly UIMessage[]) => {
     for (const handover of canvasHandoversOf(loaded)) published.current.add(handover.id);
   }, []);
 
-  // Publication cannot be gated on `streaming`: a fast turn can deliver its
-  // whole stream — and leave streaming — in one render batch. Watching the
-  // messages for ids not seen before publishes exactly once either way.
   useEffect(() => {
     for (const handover of canvasHandoversOf(messages)) {
       if (published.current.has(handover.id)) continue;
@@ -278,8 +250,6 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
     };
   }, [remember, setMessages, workspaceId]);
 
-  // The terminal state is on the run row, so a finished stream re-reads the
-  // thread instead of trusting the socket's last event.
   useEffect(() => {
     if (!sent.current || streaming) return;
     sent.current = false;
@@ -301,8 +271,6 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
   async function send(submission: { text: string; files: readonly File[] }): Promise<void> {
     if (submission.text.length === 0 || streaming) return;
 
-    // A turn carries text only, so an attachment is refused instead of being
-    // dropped on the way to the agent.
     if (submission.files.length > 0) {
       setComposerNotice("Attachments are not supported yet. Send the text on its own.");
       return;
@@ -367,8 +335,6 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
           <p className="text-sm font-medium">Agent</p>
           <p className="text-xs text-muted-foreground">{statusLine(run, streaming)}</p>
         </div>
-        {/* The composer's own stop button covers this tab; this one covers a run
-            another tab or a reload left live on the server. */}
         {run.status === "running" && !streaming ? (
           <Button variant="outline" size="xs" onClick={() => void stopRun()}>
             Stop
@@ -376,12 +342,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
         ) : null}
       </header>
 
-      {/* Follow the tail: a new message or a parked approval card pulls the view
-          down while the reader is at the end, and leaves it alone once they have
-          scrolled up. */}
       <MessageScrollerProvider autoScroll>
-        {/* The scroller fills its parent, so the card's spare height has to be
-            this box's, or the composer would be pushed out of the card. */}
         <div className="min-h-0 flex-1">
           <MessageScroller>
             <MessageScrollerViewport aria-label="Conversation">
@@ -410,8 +371,6 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
                   </MessageScrollerItem>
                 ))}
 
-                {/* A parked write is part of the conversation: a reload reads it
-                    from the thread, never from the socket that showed it. */}
                 {approvals.map((approval) => (
                   <MessageScrollerItem
                     key={approval.toolCallId}

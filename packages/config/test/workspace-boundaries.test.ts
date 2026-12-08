@@ -31,11 +31,6 @@ const DB_CLIENTS = [
 
 const FRAMEWORKS = ["next", "react", "react-dom", "@v2/db", "@v2/web", "@v2/agent"];
 
-/**
- * Model providers and their dialects live in the agent service only. The AI
- * SDK's UI types (`ai`, `@ai-sdk/react`) are UI types, not provider clients, so
- * the web app may use them.
- */
 const MODEL_PROVIDERS = [
   "openai",
   "groq-sdk",
@@ -50,14 +45,9 @@ const MODEL_PROVIDERS = [
   "@langchain/langgraph",
 ];
 
-/**
- * The checkpointer manages its own schema, so its pool is the one database
- * client allowed outside `packages/db` — and only this module may build it.
- */
 const CHECKPOINTER = "@langchain/langgraph-checkpoint-postgres";
 const CHECKPOINTER_POOL_MODULE = "apps/agent/src/agent/checkpoint.ts";
 
-/** v2 has no agent message store: the checkpoint is the transcript. */
 const RETIRED_AGENT_STORES = [
   "agent_checkpoint",
   "agent_conversation",
@@ -294,7 +284,6 @@ describe("the workspace skeleton", () => {
     for (const pkg of packages) {
       for (const file of await listFiles(pkg.directory)) {
         if (!SOURCE_EXTENSIONS.some((extension) => file.endsWith(extension))) continue;
-        // This suite names the retired stores to forbid them.
         if (file.endsWith("workspace-boundaries.test.ts")) continue;
         const source = await readText(file);
 

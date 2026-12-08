@@ -10,12 +10,6 @@ import { planSignUpPath } from "@/src/billing/plan-choice";
 import { signUpPath } from "@/src/routes";
 import { formatCreditsPerMonth, formatPrice } from "@/src/ui/billing/formatPlan";
 
-/**
- * One plan: its price, the credits it includes, its seats and its features.
- * Every number and every feature comes from the billing catalog, so a price
- * change never touches this card. Choosing a paid plan carries its id through
- * sign-up to the Billing section that opens its checkout.
- */
 export function PlanCard({
   plan,
   featured = false,

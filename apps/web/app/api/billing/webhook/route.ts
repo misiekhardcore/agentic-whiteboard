@@ -4,15 +4,8 @@ import { billingLedger } from "@/src/server/billing/ledger";
 import { BillingProviderError } from "@/src/server/billing/provider";
 import { billingProvider } from "@/src/server/billing/provider-instance";
 
-// Stripe's signature check and the client are Node APIs.
 export const runtime = "nodejs";
 
-/**
- * The provider's only door. A checked signature, an owner the event names, and
- * an event id that was not already applied are the three things standing
- * between a delivery and an entitlement. Nothing else in the app grants a plan:
- * returning from checkout changes no row.
- */
 export async function POST(request: Request): Promise<Response> {
   const payload = await request.text();
   const signature = request.headers.get("stripe-signature") ?? "";

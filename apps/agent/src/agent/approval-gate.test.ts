@@ -13,11 +13,6 @@ import { pendingApprovals, readCheckpoint, resumeAgentTurn, runAgentTurn } from 
 import { createToolCatalog } from "./tools";
 import type { AgentRunContext } from "./tools";
 
-/**
- * The approval gate. The checkpoint holds the parked call; `agent_approval`
- * only records the person's answer once one is given.
- */
-
 const run: AgentRunContext = {
   runId: "run-1",
   conversationId: "conversation-1",
@@ -64,8 +59,6 @@ function workspaces() {
 function archiveCall(id = "call-1") {
   return new AIMessage({
     content: "",
-    // No workspace id: the run supplies it, so the call's target is the store's
-    // and not the model's.
     tool_calls: [{ id, name: "workspace.archive", args: {} }],
   });
 }
@@ -102,7 +95,6 @@ describe("the approval policy", () => {
     expect(approvalGatedCapabilities.map((capability) => capability.name)).toEqual([
       "workspace.archive",
     ]);
-    // `workspace.restore` is the same shape of change without a declared gate.
     expect(
       approvalGatedCapabilities.some((capability) => capability.name === "workspace.restore"),
     ).toBe(false);
@@ -146,9 +138,6 @@ describe("a parked call", () => {
     expect(scrub.workspacesPort.archived()).toBe(false);
     expect(scrub.workspacesPort.archivals).toEqual([]);
 
-    // The parked call is the interrupt: its id, its capability and the
-    // capability's own description. The input is what the read path prepares
-    // from it, which is where the run's workspace id is supplied.
     const [parkedCall] = await pendingApprovals(dependencies);
     expect(parkedCall).toMatchObject({
       toolCallId: "call-1",
@@ -200,9 +189,6 @@ describe("a parked call", () => {
     const scrub = gate();
     await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
 
-    // What a real model does with the note: it looks at the document before
-    // proposing the change the person asked for. Reads run during reasoning, so
-    // the resumed turn's write path must not claim them.
     const model = new ScriptedChatModel([
       new AIMessage({
         content: "",
@@ -249,8 +235,6 @@ describe("a parked call", () => {
       { toolCallId: "call-1", decision: "approve" },
     );
 
-    // No batching: answering one call applies exactly that call and leaves the
-    // other still parked.
     expect(resumed).toEqual({ status: "awaiting_approval" });
     expect(scrub.workspacesPort.archivals).toHaveLength(1);
 
@@ -259,7 +243,6 @@ describe("a parked call", () => {
       { toolCallId: "call-2", decision: "approve" },
     );
 
-    // Each call ran once: answering the second did not replay the first.
     expect(last).toEqual({ status: "idle" });
     expect(scrub.workspacesPort.archivals).toHaveLength(2);
   });

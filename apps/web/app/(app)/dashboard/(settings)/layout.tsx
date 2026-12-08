@@ -6,12 +6,6 @@ import { requireActor } from "@/src/server/identity/actor";
 import { navigationFor } from "@/src/ui/navigation/navigationItems";
 import { NavLink } from "@/src/ui/navigation/NavLink";
 
-/**
- * The sections inside settings. The shell's header still owns Workspaces and
- * Settings; this is the settings navigation, and it reads the same `can` rule
- * the Organization capability enforces so a hidden link and a refused route
- * cannot disagree.
- */
 export default async function SettingsLayout({ children }: { children: ReactNode }) {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardSettings));

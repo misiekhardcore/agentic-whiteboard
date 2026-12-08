@@ -11,7 +11,6 @@ import { inviteMemberAction } from "../actions";
 
 import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 
-/** One address and one role. The invitation expires on its own after 48 hours. */
 export function InviteMemberForm({ canInviteOwner }: { canInviteOwner: boolean }) {
   const [state, formAction, pending] = useActionState(inviteMemberAction, EMPTY_AUTH_FORM_STATE);
 

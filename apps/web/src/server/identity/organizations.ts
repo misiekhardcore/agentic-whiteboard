@@ -18,11 +18,6 @@ import type { SessionActor } from "./types";
 
 const HOUR = 60 * 60 * 1_000;
 
-/**
- * Creation spends its own budget, so it can neither exhaust nor be exhausted by
- * the sign-in and sign-up limits. The window is per address and per IP, like
- * the rest of identity.
- */
 const createByAddress = createSlidingWindowLimiter({ limit: 5, windowMs: HOUR });
 const createByIp = createSlidingWindowLimiter({ limit: 10, windowMs: HOUR });
 
@@ -45,7 +40,6 @@ function refusalResult(refusal: Refusal): AccountResult {
   };
 }
 
-/** The Organization section for the session's active account, or `null` if it is gone. */
 export async function loadOrganizationView(
   session: SessionActor,
   headers: Headers,
@@ -54,11 +48,6 @@ export async function loadOrganizationView(
   return result.ok ? result.view : null;
 }
 
-/**
- * Creating an organization: the rate limit is spent here, then the capability
- * decides the verified-address gate, the one-owned cap and the write. The
- * limiter wraps the capability because the kernel holds no request facts.
- */
 export async function createOrganization({
   name,
   session,
@@ -88,11 +77,6 @@ export async function createOrganization({
   return { ok: true, notice: "Organization created." };
 }
 
-/**
- * Switching the active account is a session write, not an account-management
- * act: any member may act in any account they belong to. better-auth checks
- * membership itself, and the next request resolves the actor from the session.
- */
 export async function switchAccount({
   organizationId,
   headers,

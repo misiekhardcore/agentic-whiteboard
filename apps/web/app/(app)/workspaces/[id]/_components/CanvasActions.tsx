@@ -6,7 +6,6 @@ import type { ReactNode } from "react";
 import type { CanvasHandover } from "./canvas-handover";
 
 type CanvasActionsValue = {
-  /** Actions published by the panel, in the order they arrived. */
   actions: CanvasHandover[];
   publish: (action: CanvasHandover) => void;
   ack: (actionId: string, revision?: number) => void;
@@ -14,11 +13,6 @@ type CanvasActionsValue = {
 
 const CanvasActionsContext = createContext<CanvasActionsValue | null>(null);
 
-/**
- * The seam between the agent panel and the board. The panel publishes an
- * action; the board applies it through its own tldraw store and acks it. The
- * provider holds no editor, so the panel never reaches into the canvas.
- */
 export function CanvasActions({
   workspaceId,
   children,

@@ -45,7 +45,6 @@ function numberProp(value: unknown): number | undefined {
   return typeof value === "number" ? value : undefined;
 }
 
-/** The model's view of one record: a focused intent, or an unknown record whole. */
 function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): FocusedShapeOrUnknown {
   const id = canvasShapeName(shape.id);
   const props = shape.props;
@@ -93,11 +92,6 @@ function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): Focu
   }
 }
 
-/**
- * `canvas.read`: the board as focused shapes, in z-order. It declares no
- * change and never returns raw store records, so the model reads the same
- * vocabulary it writes.
- */
 export const canvasRead = defineCapability<
   { workspaceId: string },
   { revision: string; shapes: FocusedShapeOrUnknown[] },
@@ -106,8 +100,6 @@ export const canvasRead = defineCapability<
   name: "canvas.read",
   description: "Read the canvas as focused shapes; names the ids other verbs take.",
   input: z.object({ workspaceId: z.string().min(1) }),
-  // The flat shape schema is the model-facing contract; the read output is
-  // validated against it and stays narrowed to the focused union for callers.
   output: z.object({
     revision: z.string(),
     shapes: z.array(z.union([focusedShapeSchema, unknownShapeSchema])),

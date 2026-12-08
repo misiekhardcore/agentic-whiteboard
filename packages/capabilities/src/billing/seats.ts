@@ -1,8 +1,3 @@
-/**
- * Seats are people, so a plan can never be bought for fewer of them than the
- * account already has. The refusal names the number, because "too few" is not
- * something a person can act on.
- */
 export type SeatDecision = { ok: true; seats: number } | { ok: false; error: string };
 
 export function resolveSeats(input: { activeMembers: number; requested?: number }): SeatDecision {

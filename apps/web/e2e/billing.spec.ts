@@ -15,7 +15,6 @@ test("a new account lands on the free plan and the page reads the catalog", asyn
   await page.goto("/dashboard/billing");
   await expect(page.getByRole("heading", { name: "Billing" })).toBeVisible();
 
-  // The free plan comes from the trigger that granted it, not from this page.
   await expect(page.getByText(`${free.name} plan`, { exact: true })).toBeVisible();
   await expect(page.getByText(formatCreditsPerMonth(free.creditsPerMonth)).first()).toBeVisible();
 

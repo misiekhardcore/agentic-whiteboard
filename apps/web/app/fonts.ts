@@ -1,7 +1,5 @@
 import { JetBrains_Mono, Lato, Lora, Playfair_Display } from "next/font/google";
 
-// The same four faces `main` uses: Lato for UI chrome, Playfair Display for
-// headings, Lora for the document body and JetBrains Mono for code.
 const lato = Lato({
   subsets: ["latin"],
   weight: ["400", "700", "900"],

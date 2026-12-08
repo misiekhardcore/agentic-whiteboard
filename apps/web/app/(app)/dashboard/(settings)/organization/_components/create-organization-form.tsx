@@ -11,7 +11,6 @@ import { createOrganizationAction } from "../actions";
 
 import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 
-/** v1's New organization card: one name field, no slug, no plan, no role. */
 export function CreateOrganizationForm() {
   const [state, formAction, pending] = useActionState(
     createOrganizationAction,

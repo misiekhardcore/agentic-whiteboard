@@ -41,12 +41,6 @@ const viewSchema = z.object({
   ),
 });
 
-/**
- * The Organization section's whole read: the active account, the person's role
- * in it, their other organizations and — for a shared account — its members and
- * pending invitations. It answers the personal account too, because the create
- * form lives on the same section and needs the facts that gate it.
- */
 export const organizationRead = defineCapability<
   Record<string, never>,
   { view: OrganizationView },
@@ -67,9 +61,6 @@ export const organizationRead = defineCapability<
 
     if (view === null) return null;
 
-    // The personal account is managed by the person it is; a shared account's
-    // members section is a management surface, so the same rule the navigation
-    // reads decides whether the route exists for this actor at all.
     if (view.account.personal) return view;
 
     return view.role !== null &&

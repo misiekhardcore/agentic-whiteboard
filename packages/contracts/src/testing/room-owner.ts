@@ -16,7 +16,6 @@ import type {
 export type SeedRoom = {
   room: RoomRef;
   content: JsonValue;
-  /** Defaults to `rev-1`; a fixture may choose a starting revision. */
   revision?: string;
 };
 
@@ -41,10 +40,6 @@ function projectionOf(content: JsonValue): DocProjection {
   return isDocProjection(content) ? structuredClone(content) : { blocks: [] };
 }
 
-/**
- * Applies the shared plan to a copy of the projection. The fake owns storage,
- * not the rules for which batch is valid; that plan lives in `doc-content`.
- */
 function projectOps(
   content: DocProjection,
   ops: readonly ContentOp[],
@@ -69,7 +64,6 @@ function projectOps(
   return draft;
 }
 
-/** Runs synchronous room logic and turns a thrown refusal into a rejection. */
 function settled<Value>(run: () => Value): Promise<Value> {
   try {
     return Promise.resolve(run());
@@ -78,11 +72,6 @@ function settled<Value>(run: () => Value): Promise<Value> {
   }
 }
 
-/**
- * The reference room owner for this slice. It is deliberately small, but it is
- * not a stub: it records idempotency keys inside the room, applies a batch
- * atomically and refuses writes after revoke, exactly as a real room owner must.
- */
 export function createInMemoryRoomOwner(
   options: { rooms?: readonly SeedRoom[] } = {},
 ): InMemoryRoomOwner {

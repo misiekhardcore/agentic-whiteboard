@@ -3,8 +3,6 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 import { loadEnvironment } from "@v2/config/env";
 
-// Match the app: the root environment files supply local values, but variables
-// already set (CI, or a one-off `DATABASE_URL=... pnpm test:e2e`) win.
 loadEnvironment(fileURLToPath(new URL("../../", import.meta.url)));
 
 const webPort = process.env.E2E_WEB_PORT ?? "3100";
@@ -20,7 +18,6 @@ const databaseUrl =
   "postgresql://postgres:postgres@localhost:54322/agentic_whiteboard_v2";
 const documentSecret = process.env.DOC_SERVICE_SECRET ?? "development-only-document-secret";
 const canvasSecret = process.env.CANVAS_SERVICE_SECRET ?? "development-only-canvas-secret";
-// Sandboxes without Playwright's system libraries can point at any Chromium.
 const chromiumExecutable = process.env.E2E_CHROMIUM_EXECUTABLE;
 const skipWebServer = Boolean(process.env.E2E_SKIP_WEB_SERVER);
 
@@ -35,30 +32,19 @@ const serviceEnv = {
   CANVAS_SERVICE_URL: `ws://127.0.0.1:${canvasPort}`,
   CANVAS_SERVICE_INTERNAL_URL: `http://127.0.0.1:${canvasPort}`,
   CANVAS_SYNC_DATA_DIR: process.env.CANVAS_SYNC_DATA_DIR ?? ".canvas-e2e",
-  // The e2e run signs up and signs in for real, so it needs the same auth
-  // settings a deployment does; the value is a throwaway local secret.
   BETTER_AUTH_SECRET:
     process.env.BETTER_AUTH_SECRET ?? "e2e-only-better-auth-secret-0123456789abcdef",
   WEB_URL: baseURL,
-  // The publication sink stands in for the gateway's broadcast endpoint, so a
-  // capability that stops publishing fails here without a stack. The specs read
-  // the same address, which is why it is exported rather than only set on the
-  // web server.
   REALTIME_BROADCAST_URL: process.env.REALTIME_BROADCAST_URL ?? sinkUrl,
-  // The panel talks to this app, and this app talks to the agent. The stub
-  // answers the same stream shape with a deterministic canvas action, so the
-  // board's apply path is exercised without a model or its credits.
   AGENT_URL: agentUrl,
 };
 
 process.env.REALTIME_BROADCAST_URL ??= sinkUrl;
-// The canvas spec reads the room directly to prove what the board applied.
 process.env.CANVAS_SERVICE_INTERNAL_URL ??= `http://127.0.0.1:${canvasPort}`;
 process.env.CANVAS_SERVICE_SECRET ??= canvasSecret;
 
 export default defineConfig({
   testDir: "./e2e",
-  // The document room is shared state, so the specs run one at a time.
   workers: 1,
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,

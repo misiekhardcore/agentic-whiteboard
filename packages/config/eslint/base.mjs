@@ -4,6 +4,8 @@ import importX from "eslint-plugin-import-x";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+import noComments from "./rules/no-comments.mjs";
+
 const TYPESCRIPT_FILES = ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"];
 
 const IGNORED = [
@@ -18,11 +20,6 @@ const IGNORED = [
   "**/drizzle/**",
 ];
 
-/**
- * The one lint preset every package uses. A package's `eslint.config.mjs` calls
- * this with its own `tsconfigRootDir`, so type-aware rules resolve the package's
- * tsconfig and nothing has to copy the rule list.
- */
 export function createConfig({ tsconfigRootDir, extra = [] }) {
   return tseslint.config(
     { ignores: IGNORED },
@@ -32,6 +29,11 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
       files: TYPESCRIPT_FILES,
     })),
     {
+      files: ["**/*.mjs", "**/*.js"],
+      plugins: { v2: { rules: { "no-comments": noComments } } },
+      rules: { "v2/no-comments": "error" },
+    },
+    {
       files: TYPESCRIPT_FILES,
       languageOptions: {
         globals: { ...globals.node },
@@ -40,8 +42,9 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
           tsconfigRootDir,
         },
       },
-      plugins: { "import-x": importX },
+      plugins: { "import-x": importX, v2: { rules: { "no-comments": noComments } } },
       rules: {
+        "v2/no-comments": "error",
         "import-x/no-duplicates": "error",
         "import-x/order": [
           "error",

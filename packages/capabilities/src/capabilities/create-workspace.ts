@@ -7,21 +7,10 @@ import type { NewWorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
-/** What a blank create is called when the person gives no name. */
 export const DEFAULT_WORKSPACE_NAME = "Untitled workspace";
 
-/** The longest name a workspace can carry through the create form. */
 export const WORKSPACE_NAME_MAX = 120;
 
-/**
- * Creates a blank workspace in the person's account and answers the row it
- * wrote. It exists so the product is usable without an agent; the conversion
- * run has its own path, so an agent's call is answered rather than performed.
- *
- * A blank workspace is its name, stage and creator. Its document room belongs
- * to the room owner and is opened on the first visit, so creating one does not
- * impersonate a socket.
- */
 export const createWorkspace = defineCapability<
   { name?: string },
   { workspace: NewWorkspaceRecord },

@@ -7,10 +7,6 @@ import type { DocConnection } from "./doc-connection";
 import { DocNotice } from "./DocNotice";
 import { DocRoom } from "./DocRoom";
 
-/**
- * The document island. The engine and its socket are client-only, and the rest
- * of the workspace page renders whether or not this island can open.
- */
 export function DocEditor({ workspaceId, readOnly }: { workspaceId: string; readOnly: boolean }) {
   const [connection, setConnection] = useState<DocConnection | null>(null);
   const [failed, setFailed] = useState(false);

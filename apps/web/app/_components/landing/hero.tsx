@@ -5,10 +5,6 @@ import { CanvasMock } from "./surface-mocks";
 
 import { landing } from "@/app/_data/landing";
 
-/**
- * The first screen: one headline, one sentence and one action, over the
- * product's own canvas rendered as markup rather than a screenshot.
- */
 export function Hero() {
   const { hero } = landing;
 

@@ -15,10 +15,6 @@ import "tldraw/tldraw.css";
 
 import { useCanvasActions } from "./CanvasActions";
 
-/**
- * Uploads no files: a pasted image keeps its data URL in the browser. The
- * sync server stores the record either way.
- */
 const assets: TLAssetStore = {
   upload(_asset, file) {
     return Promise.resolve({ src: URL.createObjectURL(file) });
@@ -30,20 +26,8 @@ const assets: TLAssetStore = {
 
 const HINT_MS = 600;
 
-/**
- * The editor's fonts, icons and translations come from this deployment, not
- * from tldraw's CDN: `scripts/copy-tldraw-assets.mjs` puts them in
- * `public/tldraw`, and this points at that copy. The object is module scope
- * because the component re-resolves its assets whenever the prop changes.
- */
 const assetUrls = getAssetUrls({ baseUrl: "/tldraw" });
 
-/**
- * The canvas island. tldraw owns the drawing and the sync client; the board
- * also applies the agent's actions through its own store, so the edit is
- * immediate, reaches every other board through tldraw sync, and is undoable
- * by the person.
- */
 export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; readOnly: boolean }) {
   const { actions, ack } = useCanvasActions();
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -72,8 +56,6 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
       if (applied.current.has(action.id)) continue;
       applied.current.add(action.id);
 
-      // An archived workspace, or a board that is only reading, drops the
-      // action rather than writing it; the room reports it was not applied.
       if (readOnly || editor.getIsReadonly()) continue;
 
       try {
@@ -91,8 +73,6 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
         ) as TLShapeId[];
         if (shapeIds.length > 0) {
           editor.setHintingShapes(shapeIds);
-          // The container is outside React's tree, so hinting is a DOM fact
-          // that clears itself rather than a second render.
           container.current?.setAttribute("data-agent-action", "applied");
           window.setTimeout(() => {
             editor.setHintingShapes([]);
@@ -102,15 +82,12 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
 
         ack(action.id, action.revision);
       } catch (error) {
-        // A rejected record must not block the queue; the room will report
-        // that the board never confirmed it.
         console.error("[canvas] the agent's action could not be applied", error);
       }
     }
   }, [actions, ack, editor, readOnly]);
 
   return (
-    // tldraw fills its parent, so the parent owns the height.
     <div ref={container} className="relative h-[70dvh] min-h-[24rem] w-full">
       <Tldraw
         store={store}

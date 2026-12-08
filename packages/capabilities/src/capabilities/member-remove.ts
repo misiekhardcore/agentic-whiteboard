@@ -14,12 +14,6 @@ export type MemberActionResource = {
   target: MemberRecord;
 };
 
-/**
- * Removing a member is authorized against both memberships: the caller's role
- * and the target's, so an admin cannot remove an owner and nobody removes
- * themselves. The target is loaded by `authorize`, which is also what makes a
- * member id from another account not found rather than forbidden.
- */
 export const memberRemove = defineCapability<
   { memberId: string },
   { removed: true },

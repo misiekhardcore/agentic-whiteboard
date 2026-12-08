@@ -3,11 +3,6 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * One command surface: every task a person or CI runs starts at the repository
- * root, and every package defines the tasks the root aggregates. `cd apps/web`
- * before running something is the habit this keeps away.
- */
 const repositoryRoot = join(import.meta.dirname, "../../..");
 
 type Manifest = { name: string; scripts: Record<string, string> };
@@ -35,7 +30,6 @@ function workspacePackages(): Manifest[] {
 
 const root = manifest(join(repositoryRoot, "package.json"));
 
-/** The tasks every package runs the same way; the root aggregates them. */
 const standard = ["lint", "typecheck", "test"];
 
 describe("the root command surface", () => {
@@ -53,8 +47,6 @@ describe("the root command surface", () => {
   );
 
   it("reaches a single app or package without changing directory", () => {
-    // `pnpm dev:web`, `pnpm test:collab`, `pnpm build:agent`: the root names
-    // the target, so no one has to remember `--filter` or a path.
     const targets = new Map(
       workspacePackages().map((pkg) => [pkg.name.replace("@v2/", ""), pkg] as const),
     );

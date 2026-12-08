@@ -1,22 +1,8 @@
 import type { BillingEvent, BillingEventResult, BillingLedger } from "./events";
 import type { SubscriptionStatus } from "./types";
 
-/**
- * A status that still entitles the owner. Cancelled is here on purpose: the
- * provider keeps the paid period running until its end, so the plan stays
- * usable and the read falls back to free only when the date passes.
- */
 const GRANTS_PLAN: readonly SubscriptionStatus[] = ["active", "trialing", "past_due", "canceled"];
 
-/**
- * The one writer of an entitlement. A checkout return, a portal visit and a
- * page load all prove nothing; only this function, fed by a verified webhook
- * event, moves a plan or a period.
- *
- * The event is claimed after its owner is resolved, so an event that cannot be
- * attributed is not remembered as handled: a corrected delivery can still
- * apply, while a duplicate of an applied one cannot.
- */
 export async function applyBillingEvent(
   ledger: BillingLedger,
   event: BillingEvent,

@@ -6,16 +6,6 @@ import { loadEnvironment } from "../env/load";
 
 import { findServerKeyLeaks } from "./client-keys";
 
-/**
- * Fails a gate when a stack key would reach a browser.
- *
- * Source is checked before the build (client modules may not name a server-only
- * variable), and the root `build` runs this again over `.next/static` with the
- * real values from `.env`, so a key that leaked through some other path is
- * caught before it is served.
- *
- *   tsx packages/config/security/check-client-keys.ts [--root <dir>]
- */
 const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"];
 
 type SourceFile = { path: string; text: string };
@@ -59,15 +49,11 @@ export function run(argv: string[] = process.argv): number {
     ),
   );
 
-  // The built client bundle only exists after `next build`, which is when the
-  // second half of this check is worth running.
   const bundleDirectory = join(app, ".next", "static");
   const bundles = existsSync(bundleDirectory)
     ? readAll(root, filesUnder(bundleDirectory, [".js", ".mjs", ".css", ".html", ".json"]))
     : [];
 
-  // The same layering the app uses, so a `.env.local` holding the real values is
-  // checked instead of only `.env`.
   loadEnvironment(root);
   const env: Record<string, string | undefined> = process.env;
   const secrets = [

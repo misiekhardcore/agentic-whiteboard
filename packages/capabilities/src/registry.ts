@@ -29,11 +29,6 @@ import { readWorkspace } from "./capabilities/read-workspace";
 import { archiveWorkspace } from "./capabilities/workspace-archive";
 import { restoreWorkspace } from "./capabilities/workspace-restore";
 
-/**
- * Every capability the app offers. The list is the single place that says what
- * exists, and every one of them is a tool: what the agent does with a call is
- * the capability's own `authorize` and `run`, never a declaration beside it.
- */
 export const capabilities = [
   billingRead,
   billingCheckout,
@@ -65,11 +60,6 @@ export const capabilities = [
   memberChangeRole,
 ] as const;
 
-/**
- * The capabilities whose agent calls wait for a person, straight from the
- * registry. The agent service does not keep a second list: the declaration is
- * the only source of approval.
- */
 export const approvalGatedCapabilities = capabilities.filter(
   (capability) => capability.approval !== undefined,
 );

@@ -4,11 +4,6 @@ import type { ApprovalDecision } from "@v2/contracts";
 import { decideApproval } from "@/src/server/agent-runs";
 import { requireActor } from "@/src/server/identity/actor";
 
-/**
- * One parked card's answer. The checkpoint names the call, so the body carries
- * the run and the tool call it answers; the session names who answered, and the
- * browser never carries the approver's id.
- */
 export async function POST(request: Request): Promise<Response> {
   const session = await requireActor();
   if (session === null) {

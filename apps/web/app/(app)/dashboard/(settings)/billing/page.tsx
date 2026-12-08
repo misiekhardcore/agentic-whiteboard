@@ -33,14 +33,11 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
   const chosen = requestedPlan((await searchParams).plan);
 
   const session = await requireActor();
-  // The app layout already refused a signed-out visit; this narrows the type.
   if (session === null) return null;
 
   const view = await loadBillingView(session);
   if (view === null) notFound();
 
-  // A plan chosen on the landing page arrives in `?plan=`; the card it names is
-  // marked and opens checkout, so the hand-off ends on the right plan.
   const chosenCard =
     chosen === undefined ? undefined : view.plans.find((card) => card.plan.id === chosen.id);
 

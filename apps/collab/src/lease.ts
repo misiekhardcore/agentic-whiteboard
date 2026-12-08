@@ -2,19 +2,12 @@ import type { LeaseClaim, RoomLeaseStore } from "@v2/db/doc-room";
 
 export type RoomLeases = {
   readonly holder: string;
-  /** Take the room, or name the instance that holds it. */
   claim(roomId: string): Promise<LeaseClaim>;
   release(roomId: string): Promise<void>;
-  /** Extend every held room, dropping any this instance no longer owns. */
   renewAll(): Promise<void>;
   releaseAll(): Promise<void>;
 };
 
-/**
- * The rooms this process is the one owner of. The lease store decides; this
- * keeps the list the renewal loop walks, so a process that loses Postgres stops
- * advertising rooms it can no longer renew.
- */
 export function createRoomLeases({
   store,
   holder,

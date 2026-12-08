@@ -6,7 +6,6 @@ import { workspaceReadOnly } from "../can";
 import type { CapabilityContext, WorkspaceRecord } from "../context";
 import { refusal, roomRefusal, success } from "../result";
 
-/** The block a caller wants written; the owner adds who wrote it. */
 export const blockWriteSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("paragraph"),
@@ -25,21 +24,10 @@ export const blockIdSchema = z.string().regex(BLOCK_ID_PATTERN);
 
 export type DocWriteOutcome = { revision: string; applied: number; blockId: string };
 
-/**
- * A block id is derived from the request key, so a retry addresses the same
- * block even if the first response was lost. The owner records the key too,
- * which is what makes the retry apply nothing.
- */
 export function blockIdFor(idempotencyKey: string): string {
   return `block_${idempotencyKey}`;
 }
 
-/**
- * The one write path: the lifecycle refusal, the room reference, the apply
- * call and the refusal mapping live here, so a new write operation cannot
- * forget one of them. The capability keeps only its public schema and the
- * operation it builds.
- */
 export async function writeDoc(
   context: CapabilityContext,
   workspace: WorkspaceRecord,

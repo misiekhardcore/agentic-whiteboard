@@ -170,9 +170,6 @@ describe("the workspace store's create", () => {
       touchedBy: "Ada",
     });
 
-    // The document page asks the room owner for the room before the editor
-    // opens; a blank workspace must already hold an empty one, or its first
-    // visit renders as an unavailable document.
     const [createdRow] = await database
       .select({ docRoomId: workspace.docRoomId })
       .from(workspace)

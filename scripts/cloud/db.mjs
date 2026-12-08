@@ -1,20 +1,5 @@
 #!/usr/bin/env node
 /* global process, console */
-/**
- * Runs the v2 database in a Cloud sandbox, where Docker is unavailable.
- *
- * `pnpm db:up` starts the self-hosted Supabase compose stack. The Cloud sandbox
- * is unprivileged (no root, no cgroups), so compose cannot run there. This
- * script instead starts a real PostgreSQL on a port of its own and leaves the
- * app talking to it directly; auth, storage and Realtime then fall back to the
- * dummy values `scripts/cloud/up.sh` exports, while the document, canvas and
- * agent features - the ones the sandbox is used to check - work for real.
- *
- * Runs in the foreground and stops cleanly on SIGTERM/SIGINT, so `up.sh` can
- * background it with `nohup` and `down.sh` can stop it by PID.
- *
- *   node scripts/cloud/db.mjs
- */
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -50,8 +35,6 @@ if (!existsSync(join(installDirectory, "node_modules", "embedded-postgres"))) {
   if (install.status !== 0) process.exit(install.status ?? 1);
 }
 
-// `embedded-postgres` lives in the state directory rather than next to this
-// file, and it may be either a CommonJS or an ES module entry point.
 const requireFromState = createRequire(join(installDirectory, "package.json"));
 const entry = requireFromState.resolve("embedded-postgres");
 const imported = await import(pathToFileURL(entry).href);
@@ -76,8 +59,6 @@ try {
   await postgres.createDatabase(database);
   console.log(`[cloud-db] created database ${database}`);
 } catch (error) {
-  // The seed and the migrations are idempotent, so an existing database is the
-  // normal case on every run after the first.
   if (!/already exists/i.test(String(error))) throw error;
 }
 

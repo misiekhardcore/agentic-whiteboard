@@ -25,7 +25,6 @@ const accountOwned = capabilities.filter((capability) =>
   /^(billing|organization|member)\./.test(capability.name),
 );
 
-/** A port that fails the test if an answered call reaches it. */
 function untouchable(): never {
   throw new Error("An answered agent call reached a port");
 }
@@ -57,7 +56,6 @@ const context = (actor: Actor): CapabilityContext => ({
   },
 });
 
-/** The smallest input each answered capability accepts. */
 const argsFor: Record<string, unknown> = {
   "billing.read": {},
   "billing.checkout": { planId: "pro" },
@@ -78,8 +76,6 @@ describe("how the agent is answered instead of acting", () => {
       const input = argsFor[capability.name];
       expect(input, capability.name).toBeDefined();
 
-      // Authorization admits the call and carries no row for it, so no port is
-      // read: the answer is what the handler returns.
       await expect(capability.call.authorize(context(agent), input), capability.name).resolves.toBe(
         AGENT_CALL,
       );
@@ -93,8 +89,6 @@ describe("how the agent is answered instead of acting", () => {
   });
 
   it("answers every account-owned capability instead of acting", () => {
-    // The account-owned families are named by their prefix: a new billing,
-    // organization or member capability must carry the answer the agent relays.
     expect(accountOwned.length).toBeGreaterThan(0);
 
     for (const capability of accountOwned) {
@@ -103,8 +97,6 @@ describe("how the agent is answered instead of acting", () => {
   });
 
   it("answers a person's call with the operation, never the agent's text", async () => {
-    // A person's path authorizes normally and finds nothing; that is a different
-    // answer from the one an agent gets.
     const docSave = capabilities.find((candidate) => candidate.name === "doc.save")!;
     const result = await docSave.call.invoke(
       { ...context(person), workspaces: { ...unusedWorkspaces } },
@@ -125,8 +117,6 @@ describe("how the agent is answered instead of acting", () => {
       expect(answer.trim().length).toBeGreaterThan(0);
     }
 
-    // The account-owned answers link the settings page the person opens, so a
-    // moved page breaks a test rather than sending somebody to a 404.
     for (const capability of accountOwned) {
       expect(AGENT_ANSWERS[capability.name as keyof typeof AGENT_ANSWERS]).toMatch(
         /\[[^\]]+\]\(\/dashboard\/(billing|organization)\)/,

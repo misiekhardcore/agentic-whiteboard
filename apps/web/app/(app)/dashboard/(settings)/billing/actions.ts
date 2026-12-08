@@ -9,7 +9,6 @@ import { routes, signInPath } from "@/src/routes";
 import { openPortal, startCheckout } from "@/src/server/billing/mutations";
 import { requireActor } from "@/src/server/identity/actor";
 
-/** The state a form starts in; the client owns the value, because a `"use server"` file may export only async functions. */
 export type BillingFormState = { error: string | null };
 
 function field(formData: FormData, name: string): string {
@@ -17,10 +16,6 @@ function field(formData: FormData, name: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-/**
- * Checkout and portal are redirects to the provider, not writes. Returning from
- * either grants nothing: the webhook is the only writer of an entitlement.
- */
 export async function checkoutAction(
   _previous: BillingFormState,
   formData: FormData,

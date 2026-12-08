@@ -61,8 +61,6 @@ describe("applying a canvas verb", () => {
 
     const result = await invoke(canvasCreate, contextFor(canvas.port), input);
 
-    // The tool result is the only channel that carries the records to the
-    // panel, so the board cannot have acked when this returns.
     expect(result).toMatchObject({
       ok: true,
       mode: "client",
@@ -77,10 +75,6 @@ describe("applying a canvas verb", () => {
   });
 });
 
-/**
- * Every write verb is one intent over the same port: the capability's job is
- * the payload it sends and the result it maps, so that is what these assert.
- */
 const verbs = [
   {
     name: "canvas.create",
@@ -176,14 +170,10 @@ describe("the shape a model draws", () => {
   it("takes a palette colour and refuses a CSS one", () => {
     expect(focusedShapeSchema.safeParse({ type: "geo", color: "light-blue" }).success).toBe(true);
 
-    // A live run sent this hex colour; tldraw rejected the prop, and with it
-    // every record in the action, so the board drew nothing.
     expect(focusedShapeSchema.safeParse({ type: "geo", color: "#ADD8E6" }).success).toBe(false);
   });
 
   it("refuses a field it does not draw instead of dropping it", () => {
-    // A live run sent width/height/label; stripping them drew three 100x100
-    // boxes at the origin, and the model still reported a finished diagram.
     expect(focusedShapeSchema.safeParse({ type: "geo", width: 200 }).success).toBe(false);
     expect(
       focusedShapeSchema.safeParse({ type: "geo", x: 80, y: 80, w: 200, h: 100, text: "Plan" })

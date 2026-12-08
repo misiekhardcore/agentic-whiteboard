@@ -22,9 +22,6 @@ describe("createChangesPublisher", () => {
   });
 
   it("does not turn a scheduler that refuses the context into a failed write", () => {
-    // `after()` throws outside a Server Action, Route Handler or render: a seed
-    // script or a test harness builds a context too, and a committed write must
-    // not become an error there.
     const log = vi.fn();
     const publish = createChangesPublisher({
       schedule: () => {

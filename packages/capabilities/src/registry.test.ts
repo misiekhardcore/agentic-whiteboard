@@ -3,10 +3,8 @@ import { z } from "zod";
 
 import { approvalGatedCapabilities, capabilities } from "./registry";
 
-/** One model-facing field, where a shape declares it. */
 type ShapeField = { description?: string; enum?: readonly string[] };
 
-/** The model's schema for a tool: the capability's own input, limits and all. */
 function schemaOf(name: string): Record<string, unknown> {
   const capability = capabilities.find((candidate) => candidate.name === name);
   if (capability === undefined) throw new Error(`${name} is not registered`);
@@ -14,7 +12,6 @@ function schemaOf(name: string): Record<string, unknown> {
   return z.toJSONSchema(capability.modelSchema, { io: "input" });
 }
 
-/** The fields of one shape, where `canvas.create` and `canvas.update` declare them. */
 function shapePropertiesOf(name: string) {
   const parameters = schemaOf(name) as {
     properties?: { shapes?: { items?: { properties?: Record<string, ShapeField> } } };
@@ -25,8 +22,6 @@ function shapePropertiesOf(name: string) {
 
 describe("the capability registry's tool projection", () => {
   it("binds the model to every capability in the registry", () => {
-    // Every capability is a tool: there is no projection flag and no second
-    // inventory. Adding one edits no test; it simply appears with its schema.
     expect(capabilities.length).toBeGreaterThan(0);
 
     for (const capability of capabilities) {
@@ -35,8 +30,6 @@ describe("the capability registry's tool projection", () => {
   });
 
   it("leaves the workspace and the replay key to the run, in every capability", () => {
-    // The two names are one convention in the kernel, so no capability declares
-    // them and no tool asks the model to fill one in.
     expect(capabilities.some((capability) => "workspaceId" in capability.modelSchema.shape)).toBe(
       false,
     );
@@ -55,9 +48,6 @@ describe("the capability registry's tool projection", () => {
     const items = parameters.properties?.shapes?.items ?? {};
     const properties = items.properties as Record<string, { enum?: readonly string[] }> | undefined;
 
-    // The six kinds share nearly every field; inlining one branch each is what
-    // made the model's tool block large enough to crowd a small provider's
-    // tokens-per-minute budget, so the shape is one object with a type enum.
     expect(items).not.toHaveProperty("anyOf");
     expect(items).not.toHaveProperty("oneOf");
     expect(items.type).toBe("object");
@@ -78,10 +68,6 @@ describe("the capability registry's tool projection", () => {
   });
 
   it("keeps the projected tool block compact", () => {
-    // Every model call re-sends these definitions, so growth here is a per-call
-    // cost. The budget is a guard, not a target: it fails when a union or a
-    // paragraph creeps back in, not when a new field is added deliberately. It
-    // counts the schema the model reads, limits included.
     const chars = capabilities
       .map(
         (capability) =>
@@ -97,9 +83,6 @@ describe("the capability registry's tool projection", () => {
   });
 
   it("says which shape field is drawn and which is hidden", () => {
-    // `note` is an invisible annotation on tldraw's meta; a model asked for a
-    // note that "says" something filled it and drew an empty shape. The two
-    // fields say what they do where the model reads them.
     const shape = shapePropertiesOf("canvas.create");
 
     expect(shape?.text?.description).toBe("the text drawn on the shape");
@@ -107,9 +90,6 @@ describe("the capability registry's tool projection", () => {
   });
 
   it("sends a field's limits with the schema the model reads", () => {
-    // LangChain hands a tool's schema to the provider as it stands and nothing
-    // here trims it, so the bounds ride along: one schema, read by the model and
-    // enforced by `invoke`.
     const create = JSON.stringify(schemaOf("canvas.create"));
 
     expect(create).toContain('"maxLength":10000');
@@ -118,11 +98,6 @@ describe("the capability registry's tool projection", () => {
   });
 
   it("describes a shape's opaque props without a recursive union", () => {
-    // `props` is deliberately coarser than `z.json()`: a concrete JSON schema is
-    // recursive, so it projects to a `$defs`/`$ref` union re-sent with every
-    // tool definition on every call. `z.unknown()` admits more values but
-    // projects to one short `additionalProperties: {}` line, and the room
-    // normalises the record when it applies it.
     const projected = capabilities
       .filter((candidate) => candidate.name.startsWith("canvas."))
       .map((candidate) => JSON.stringify(schemaOf(candidate.name)));
@@ -168,9 +143,6 @@ describe("approval declarations", () => {
       "workspace.archive",
     ]);
 
-    // What makes a call a write is the datasets it declares, so a gated call
-    // must name at least one: a gate on a capability that changes nothing would
-    // park an agent for no reason.
     for (const capability of approvalGatedCapabilities) {
       expect(capability.changes, capability.name).toBeDefined();
     }

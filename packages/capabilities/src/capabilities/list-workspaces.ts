@@ -16,16 +16,6 @@ const summarySchema = z.object({
   touchedBy: z.string().nullable(),
 });
 
-/**
- * The workspaces index: every workspace of the actor's account, with the facts
- * a card shows. The account comes from the authorized scope, never from the
- * input, so a caller cannot ask for somebody else's list.
- *
- * Ordering is a domain rule, not a property of a query: the newest activity
- * first, so the index and the board cannot disagree about what "recent" means.
- * A read declares no change: publishing belongs to the write that changed the
- * dataset, and a page render must not broadcast.
- */
 export const listWorkspaces = defineCapability<
   { includeArchived?: boolean },
   { workspaces: WorkspaceSummaryRecord[] },

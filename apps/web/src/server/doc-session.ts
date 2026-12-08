@@ -19,12 +19,6 @@ export type DocSession =
   | { state: "unavailable"; message: string }
   | { state: "refused"; code: RefusalCode; message: string };
 
-/**
- * One connection attempt: the capability authorizes the actor and answers the
- * read-only question, the app signs those claims, and the room owner verifies
- * them again. A token is minted per attempt, so a leaked address is not a
- * standing key and an archived workspace cannot be written by an old tab.
- */
 export async function loadDocSession({
   workspaceId,
   actor,

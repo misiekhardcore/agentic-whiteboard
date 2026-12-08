@@ -12,9 +12,7 @@ function textOf(message: BaseMessage): string {
   return message.content.map((part) => (part.type === "text" ? part.text : "")).join("");
 }
 
-/** Trim messages to a budget, always starting with a human message. */
 export function trimMessages(messages: readonly BaseMessage[], budget = 24_000): BaseMessage[] {
-  // Count tokens from the end, keeping messages that fit.
   let total = 0;
   const kept: BaseMessage[] = [];
   for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -25,7 +23,6 @@ export function trimMessages(messages: readonly BaseMessage[], budget = 24_000):
     total += tokens;
     kept.unshift(message);
   }
-  // Ensure the view starts with a human message (not a tool result that was trimmed).
   while (kept.length > 0 && isToolMessage(kept[0])) kept.shift();
   return kept;
 }
@@ -45,10 +42,6 @@ function idOf(message: BaseMessage, fallback: string): string {
   return typeof id === "string" && id.length > 0 ? id : fallback;
 }
 
-/**
- * A tool call and its result are parts of one assistant message, so the panel
- * never sees a tool role.
- */
 export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   const results = new Map<string, ToolMessage>();
   for (const message of messages) {
@@ -73,8 +66,6 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
 
     const parts: UiPart[] = [];
 
-    // The checkpoint keeps the model's thinking beside its answer, so a reload
-    // shows the same reasoning the stream painted.
     const reasoning = reasoningTextOf(message);
     if (reasoning.length > 0) {
       parts.push({ type: "reasoning", text: reasoning, state: "done" });
@@ -84,8 +75,6 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
       const callId = call.id ?? "";
       const result = results.get(callId);
 
-      // Map cancelled/error tool results to output-error state so the UI
-      // renders them distinctly from successful tool outputs.
       const outputState =
         result === undefined
           ? "input-available"
@@ -107,8 +96,6 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
     if (text.length > 0) parts.push({ type: "text", text });
     if (parts.length === 0) continue;
 
-    // The model turn that called a tool and the turn that answered it are one
-    // message to the person reading the thread.
     const previous = rendered.at(-1);
     if (previous !== undefined && previous.role === "assistant") {
       previous.parts.push(...parts);
@@ -121,11 +108,6 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   return rendered;
 }
 
-/**
- * A stop, an abort or a crash between a model call and its tools leaves an
- * assistant tool call with no result, which providers reject on the next turn.
- * Before every model call the service closes each such call as cancelled.
- */
 export function cancelledToolResults(
   messages: readonly BaseMessage[],
   newId: () => string = () => crypto.randomUUID(),

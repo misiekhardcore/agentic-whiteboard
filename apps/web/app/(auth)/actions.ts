@@ -87,11 +87,9 @@ export async function resetPasswordAction(
   const result = await resetPassword({ token, password });
   if (!result.ok) return { error: result.error };
 
-  // The sign-in page shows the confirmation; the reset itself has no session.
   redirect(`${signInPath()}?reset=1`);
 }
 
-/** Sends the browser to the provider, or back to sign-in with one sentence. */
 export async function startOAuthAction(formData: FormData): Promise<void> {
   const provider = field(formData, "provider");
   const redirectTo = safeRedirectTo(formData.get("redirectTo")) ?? routes.home;

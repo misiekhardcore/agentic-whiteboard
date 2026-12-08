@@ -37,7 +37,6 @@ export type Usage = { inputTokens: number; outputTokens: number };
 export type ResumeAnswer = {
   toolCallId: string;
   decision: "approve" | "reject" | "revise";
-  /** The person's own words on a decline; the decline handler composes them. */
   note?: string | null;
 };
 
@@ -119,8 +118,6 @@ type ReportedUsage = {
 };
 
 function usageOf(message: BaseMessage): Usage | null {
-  // `invoke` answers with a whole message; a streamed chunk is not one, and its
-  // counts are read from the provider metadata below.
   const usageMetadata = isAIMessage(message) ? message.usage_metadata : undefined;
 
   if (usageMetadata !== undefined) {
@@ -242,8 +239,6 @@ function toolCallsOf(message: BaseMessage | undefined) {
 
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
   const { model, catalog, authority, run, signal } = dependencies;
-  // The catalog's tools are LangChain tools, so the model is bound to them as
-  // they are and LangChain converts them for whichever provider is configured.
   const definitions = catalog.definitions();
   const boundModel = definitions.length > 0 ? model.bindTools!(definitions) : model;
   const newId = dependencies.newId ?? (() => crypto.randomUUID());
@@ -284,13 +279,11 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     return { messages: [response] };
   }
 
-  /** A failure is a value: the model reads the reason, as with any refusal. */
   const unavailable = (error: unknown): ToolResult => ({
     ok: false,
     output: refused(error instanceof Error ? error.message : "The tool failed.", "unavailable"),
   });
 
-  /** A call that throws is still an answer, so it ends like every other one. */
   const attempt = async (run: () => Promise<ToolResult>): Promise<ToolResult> => {
     try {
       return await run();
@@ -299,7 +292,6 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     }
   };
 
-  /** The one tail of a call: the result the model reads, and the panel's copy. */
   const finish = (call: { id: string; name: string }, result: ToolResult) => {
     dependencies.emit?.({
       type: "tool-output-available",
@@ -323,8 +315,6 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       };
     }
 
-    // The model asked for this call, so the panel shows it whatever the answer
-    // turns out to be.
     dependencies.emit?.({
       type: "tool-input-available",
       toolCallId,
@@ -367,8 +357,6 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       );
     }
 
-    // The person's answer, composed by the one decline handler. The model
-    // reads it as this call's result, not as a rule in its prompt.
     const message = declineMessage({
       description: pc.description,
       decision: decision?.type === "revise" ? "revise" : "reject",

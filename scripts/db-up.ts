@@ -1,14 +1,4 @@
 #!/usr/bin/env node
-/**
- * One command for the whole database story: write the stack's secrets, start
- * every service, then derive the app's values from what is running.
- *
- * The two phases are in this order for a reason. The stack needs its own
- * secrets before it boots, and its `.env` has to exist before Compose reads it;
- * the app's values cannot be written before the gateway and Postgres answer, or
- * the workspace env would point at nothing. `pnpm db:up` is this script, so the
- * order lives in one place instead of in a shell chain.
- */
 import { spawnSync } from "node:child_process";
 
 import {
@@ -36,8 +26,6 @@ if (compose.status !== 0) {
 
 try {
   await writeAppEnvironment();
-  // Tenant configuration, and the reason it is here rather than in the policies:
-  // the seed restores the permissive default on every boot.
   await enforcePrivateChannels();
 } catch (error) {
   console.error(`[stack] ${error instanceof Error ? error.message : String(error)}`);

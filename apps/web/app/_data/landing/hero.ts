@@ -1,6 +1,5 @@
 import { signUpPath } from "@/src/routes";
 
-/** Hero copy: the first screen of `/`. */
 export const hero = {
   eyebrow: "Early access",
   title: {

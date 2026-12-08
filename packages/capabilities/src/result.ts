@@ -13,12 +13,6 @@ export function refusal(
   return { ok: false, code, error, ...extra };
 }
 
-/**
- * A write the room owner refused is a value the caller can read and retry. The
- * owner's code is the public vocabulary, except that a room which is not there
- * is a surface that is unavailable: the capability already authorized the
- * resource the room holds.
- */
 export function roomRefusal(error: unknown, surface: "canvas" | "document"): Refusal {
   if (error instanceof RoomOwnerError) {
     switch (error.code) {

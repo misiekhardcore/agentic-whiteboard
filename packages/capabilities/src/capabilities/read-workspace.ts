@@ -5,16 +5,6 @@ import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
 
-/**
- * The workspace header: its name, the document's current revision and whether
- * the lifecycle makes that document read-only. The name is metadata; the
- * revision comes from the room owner behind the port, never from a second copy
- * of the content.
- *
- * An unreachable room owner renders as `revision: null`, not as a failed page.
- * The ticket requires the rest of the workspace to keep working when the
- * document service is down; the editor island reports the surface itself.
- */
 export const readWorkspace = defineCapability<
   { workspaceId: string },
   { title: string; revision: string | null; readOnly: boolean },
@@ -34,19 +24,14 @@ export const readWorkspace = defineCapability<
     return can(context.actor, "workspace.read", workspace) ? workspace : null;
   },
   run: async (context, _input, workspace) => {
-    let revision: string | null = null;
-
-    try {
-      const snapshot = await context.rooms.snapshot({
+    const revision = await context.rooms
+      .snapshot({
         kind: "doc",
         id: workspace.docRoomId,
         accountId: workspace.accountId,
-      });
-      revision = snapshot.revision;
-    } catch {
-      // The workspace metadata was authorized and read; only the content
-      // surface is unavailable, and the page says so next to the empty revision.
-    }
+      })
+      .then((snapshot) => snapshot.revision)
+      .catch(() => null);
 
     return success({
       title: workspace.name,

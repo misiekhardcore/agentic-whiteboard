@@ -5,7 +5,6 @@ import type { RoomOwnerErrorCode } from "@v2/contracts";
 
 import { sendJson } from "./json";
 
-/** The status a room owner's refusal code stands for. */
 export function statusForRoomOwnerError(code: RoomOwnerErrorCode): number {
   switch (code) {
     case "invalid-input":
@@ -19,10 +18,6 @@ export function statusForRoomOwnerError(code: RoomOwnerErrorCode): number {
   }
 }
 
-/**
- * Answers with the room owner's refusal, or with a `409 unavailable` for an
- * error the owner did not classify — a room held elsewhere, typically.
- */
 export function sendRoomOwnerError(
   response: ServerResponse,
   error: unknown,

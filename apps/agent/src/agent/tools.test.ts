@@ -72,7 +72,6 @@ function preparedOf(value: PrepareOutcome): PreparedCall {
   return value.prepared;
 }
 
-/** The fields the model is asked for, straight from the tool's own schema. */
 function shapeOf(definition: AgentTool): string[] {
   return Object.keys((definition.schema as z.ZodObject<z.ZodRawShape>).shape);
 }
@@ -102,9 +101,6 @@ describe("the agent's tool catalog", () => {
   });
 
   it("answers an account-owned capability in run, without reading a port", async () => {
-    // The agent's billing port finds nothing, so a load would answer "that item
-    // could not be found". Authorization admits the call and the handler answers
-    // it, so the answer survives whatever the port would have said.
     const { catalog } = catalogFor();
     const prepared = preparedOf(
       await catalog.prepare(
@@ -143,9 +139,6 @@ describe("the agent's tool catalog", () => {
   });
 
   it("sends the capability's own schema to the provider, limits and all", () => {
-    // Nothing between the capability and the model trims a bound: the tool
-    // carries the capability's input, so what the model reads is what `invoke`
-    // validates.
     const definition = catalogFor()
       .catalog.definitions()
       .find((candidate) => candidate.name === "canvas.create");

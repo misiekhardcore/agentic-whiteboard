@@ -22,7 +22,6 @@ function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-/** OAuth failures come back as `?error=<code>` from the provider callback. */
 const OAUTH_ERRORS: Record<string, string> = {
   access_denied: "Sign-in was cancelled.",
   account_not_linked:

@@ -6,12 +6,6 @@ import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
-/**
- * One connection attempt to a workspace's document room. Authorization and the
- * read-only answer are decided here, once, and the app signs them into the
- * token; the room owner verifies the claims and enforces read-only itself. The
- * browser never gets to choose either.
- */
 export const docConnection = defineCapability<
   { workspaceId: string },
   { documentName: string; readOnly: boolean },

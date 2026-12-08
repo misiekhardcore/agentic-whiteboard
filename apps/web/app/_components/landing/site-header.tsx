@@ -6,11 +6,6 @@ import { HeaderThemeSwitcher } from "./theme-switcher";
 
 import { signInPath, signUpPath } from "@/src/routes";
 
-/**
- * The landing page's only navigation: the brand, the two sections worth
- * jumping to, the theme control and the two account actions. A signed-in
- * visitor never sees it — `/` sends them to the workspaces index.
- */
 export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">

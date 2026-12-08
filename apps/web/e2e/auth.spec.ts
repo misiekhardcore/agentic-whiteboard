@@ -78,9 +78,6 @@ test("signing out deletes the session row, so an old cookie is unauthenticated",
   const replayPage = await replayed.newPage();
 
   try {
-    // `/` is the public landing page now, so the stale cookie has to be tried
-    // against a protected route: the session row is gone, so the app sends it
-    // to sign-in instead of opening the workspace index.
     await replayPage.goto("/workspaces");
     await replayPage.waitForURL((url) => url.pathname === "/sign-in");
   } finally {
@@ -96,9 +93,6 @@ test("a reset link sets a new password and ends the sessions opened before it", 
   const oldCookie = await page.context().storageState();
   const newPassword = "e2e-new-password-456";
 
-  // The reset happens from a signed-out browser: an auth page is not for a
-  // signed-in visitor, and the old session has to stay alive to prove the
-  // reset ends it.
   const resetContext = await browser.newContext();
   const resetPage = await resetContext.newPage();
 
@@ -123,18 +117,15 @@ test("a reset link sets a new password and ends the sessions opened before it", 
     await resetPage.getByRole("button", { name: "Set new password" }).click();
     await resetPage.waitForURL((url) => url.pathname === "/sign-in");
 
-    // The session opened before the reset is gone from the database.
     const replayed = await browser.newContext({ storageState: oldCookie });
     const replayPage = await replayed.newPage();
     try {
-      // The old cookie must not open a protected page after the reset.
       await replayPage.goto("/workspaces");
       await replayPage.waitForURL((url) => url.pathname === "/sign-in");
     } finally {
       await replayed.close();
     }
 
-    // The new password is the one that works.
     await resetPage.getByLabel("Email").fill(person.email);
     await resetPage.getByLabel("Password").fill(newPassword);
     await resetPage.getByRole("button", { name: "Sign in" }).click();
@@ -160,7 +151,6 @@ test("a workspace in another account is not found and does not switch the accoun
       outsiderPage.getByRole("heading", { name: "That workspace could not be found" }),
     ).toBeVisible();
     await outsiderPage.goto("/");
-    // Still the outsider's own personal account; the link did not move them.
     await expect(
       outsiderPage.getByRole("heading", { name: "Workspaces", exact: true }),
     ).toBeVisible();

@@ -9,12 +9,6 @@ import { defineCapability } from "../define";
 import { personOf } from "../internals";
 import { refusal, success } from "../result";
 
-/**
- * The provider's portal is where the card, the invoices and the cancellation
- * live. Opening it changes nothing here: the plan and the period move only when
- * the provider's webhook says they did. A cancellation therefore keeps access
- * until the period end, and the billing page shows that date.
- */
 export const billingPortal = defineCapability<
   Record<string, never>,
   { url: string },

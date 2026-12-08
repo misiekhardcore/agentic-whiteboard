@@ -17,26 +17,17 @@ import type {
 } from "@v2/contracts";
 import * as Y from "yjs";
 
-/** The Yjs XML fragment Tiptap edits. */
 export const DOC_BLOCKS_FIELD = "default";
 
-/** Request keys are recorded here, inside the document, with the operations. */
 export const DOC_APPLIED_OPS = "appliedOps";
 
-/** Room-level values: the content revision and whether the room was revoked. */
 export const DOC_META = DOC_META_FIELD;
 
-/** The origin of the room's own revision write; it must not count as a change. */
 export const REVISION_ORIGIN = "revision";
 
 const META_REVISION = DOC_REVISION_FIELD;
 const META_REVOKED = "revoked";
 
-/**
- * Transactions the room makes that are not a content change: its own revision
- * write, the durable revoke, the one-time block-id migration, and an apply that
- * counts its batch itself.
- */
 export function isRevisionOrigin(origin: unknown): boolean {
   if (origin === REVISION_ORIGIN || origin === "revoke" || origin === "assign-block-ids") {
     return true;
@@ -47,7 +38,6 @@ export function isRevisionOrigin(origin: unknown): boolean {
 
 type ApplyOutcome = { revision: number; applied: number };
 
-/** The room's content revision, stored in the document so it survives unload. */
 export function revisionOf(doc: Y.Doc): number {
   const revision = doc.getMap(DOC_META).get(META_REVISION);
   return typeof revision === "number" ? revision : 0;
@@ -57,7 +47,6 @@ export function isRevoked(doc: Y.Doc): boolean {
   return doc.getMap(DOC_META).get(META_REVOKED) === true;
 }
 
-/** Revocation is durable: a room that refused writes keeps refusing them. */
 export function revokeDoc(doc: Y.Doc): void {
   doc.transact(() => {
     doc.getMap(DOC_META).set(META_REVOKED, true);
@@ -65,8 +54,6 @@ export function revokeDoc(doc: Y.Doc): void {
 }
 
 function setHeadingLevel(element: Y.XmlElement, level: number): void {
-  // The schema's heading level is a number. Yjs stores the value verbatim, and
-  // y-tiptap hands element attributes straight to ProseMirror.
   (element as Y.XmlElement<Record<string, string | number>>).setAttribute("level", level);
 }
 
@@ -89,7 +76,6 @@ function headingLevelOf(element: Y.XmlElement): number | null {
   return Number.isInteger(level) && level >= 1 && level <= 6 ? level : null;
 }
 
-/** The explicit identity every block carries; it is never an offset. */
 function blockIdOf(element: Y.XmlElement): string | null {
   const explicit: unknown = element.getAttribute("blockId");
   return typeof explicit === "string" && explicit.length > 0 ? explicit : null;
@@ -112,7 +98,6 @@ function blockOf(element: Y.XmlElement): DocBlock {
   };
 }
 
-/** The block projection every reader sees. Never raw CRDT bytes. */
 export function projectBlocks(fragment: Y.XmlFragment): DocBlock[] {
   return fragment
     .toArray()
@@ -123,11 +108,6 @@ export function projectDocContent(doc: Y.Doc): DocProjection {
   return { blocks: projectBlocks(doc.getXmlFragment(DOC_BLOCKS_FIELD)) };
 }
 
-/**
- * Gives every block that predates the explicit attribute one stable id. This
- * runs once when a room loads, before anyone projects or edits the document,
- * and the caller persists the migrated state.
- */
 export function ensureBlockIds(doc: Y.Doc): boolean {
   const fragment = doc.getXmlFragment(DOC_BLOCKS_FIELD);
   const missing = fragment
@@ -155,7 +135,6 @@ function findBlockElement(fragment: Y.XmlFragment, blockId: string): Y.XmlElemen
   return null;
 }
 
-/** Creates the Yjs node for one block, including its identity and attribution. */
 export function createBlockElement(block: DocBlockWrite, writtenBy: string | null): Y.XmlElement {
   const element = new Y.XmlElement(block.kind);
   element.setAttribute("blockId", block.id);
@@ -194,8 +173,6 @@ function applyStep(fragment: Y.XmlFragment, step: DocPlanStep, writtenBy: string
     return;
   }
 
-  // Changing the node type is a replacement, not an edit: there is no way to
-  // rename an XmlElement in place.
   const index = fragment.toArray().indexOf(target);
   if (index === -1) {
     throw new RoomOwnerError("invalid-input", `Block ${blockId} disappeared while applying`);
@@ -205,11 +182,6 @@ function applyStep(fragment: Y.XmlFragment, step: DocPlanStep, writtenBy: string
   fragment.insert(index, [createBlockElement(block, writtenBy)]);
 }
 
-/**
- * Applies one batch to a live document. The request key is recorded in the
- * document in the same transaction as the operations, so a replay is not just
- * detected — it changes nothing and returns the current revision.
- */
 export function applyDocOps(
   doc: Y.Doc,
   input: { actor: Actor; idempotencyKey: string; ops: readonly ContentOp[] },

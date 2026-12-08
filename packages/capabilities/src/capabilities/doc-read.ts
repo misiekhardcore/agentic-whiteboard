@@ -27,12 +27,6 @@ const viewSchema = z.discriminatedUnion("kind", [
 
 type DocView = z.infer<typeof viewSchema>;
 
-/**
- * Selects the blocks a view asks for. A range names its ends by block
- * identity, so a person (or the agent) typing above it does not shift what the
- * range means. A block that no longer exists refuses the read rather than
- * silently returning the wrong slice.
- */
 function selectBlocks(blocks: readonly DocBlock[], view: DocView): DocBlock[] | null {
   if (view.kind === "outline") return [...blocks];
 
@@ -48,11 +42,6 @@ function selectBlocks(blocks: readonly DocBlock[], view: DocView): DocBlock[] | 
   return blocks.slice(from, to + 1);
 }
 
-/**
- * The document read path: outline, an identity-addressed range, or a search.
- * Content comes from the room owner behind the port, never from a second copy
- * in Postgres.
- */
 export const docRead = defineCapability<
   { workspaceId: string; view: DocView },
   { revision: string; blocks: DocBlock[] },

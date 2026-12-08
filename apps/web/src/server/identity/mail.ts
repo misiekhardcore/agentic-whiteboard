@@ -3,7 +3,6 @@ import nodemailer from "nodemailer";
 export type IdentityMail = {
   to: string;
   subject: string;
-  /** The single-use link the message carries. */
   url: string;
 };
 
@@ -14,17 +13,9 @@ export type SmtpSettings = {
   auth?: { user: string; pass: string };
 };
 
-/** A local SMTP sink — Supabase's inbucket, Mailpit, MailHog — sends from anything. */
 const DEFAULT_FROM = "Agentic Whiteboard <no-reply@localhost>";
 const DEFAULT_PORT = 587;
 
-/**
- * Where the identity mail leaves the app, or `null` when no SMTP host is set.
- *
- * `SMTP_HOST` and `SMTP_PORT` name the server (a local mail catcher in
- * development), `SMTP_FROM` the sender, and `SMTP_USER`/`SMTP_PASS` are sent
- * only when a username is configured, so an open local sink needs no account.
- */
 export function smtpSettings(
   env: Record<string, string | undefined> = process.env,
 ): SmtpSettings | null {
@@ -53,16 +44,6 @@ function messageBody(mail: IdentityMail): string {
   return `${mail.url}\n`;
 }
 
-/**
- * The one place identity mail leaves the app.
- *
- * With `SMTP_HOST` set the message goes to that server — the local Supabase
- * mail catcher in development, a real mail server in a deployment. Without it,
- * development prints the link to the server log, which is how a local reset or
- * invitation stays reachable without a mail account. Production refuses to log
- * a token: it is a credential, and a deployment without a transport must fail
- * loudly rather than write it where anyone with log access can spend it.
- */
 export async function sendIdentityMail(mail: IdentityMail): Promise<void> {
   const settings = smtpSettings();
   if (settings !== null) {

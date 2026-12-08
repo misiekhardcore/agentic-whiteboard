@@ -12,11 +12,6 @@ import type { DocConnectionStatus } from "./DocConnectionLine";
 import { DocSurface } from "./DocSurface";
 import { DocToolbar } from "./DocToolbar";
 
-/**
- * The editor itself, mounted only in the browser. The room decides read-only
- * from the token; the editor follows that answer, so an archived workspace's
- * toolbar is disabled and the reason is shown.
- */
 export function DocRoom({
   workspaceId,
   readOnly,
@@ -36,18 +31,11 @@ export function DocRoom({
   const [savedRevision, setSavedRevision] = useState<number | null>(null);
   const [synced, setSynced] = useState(false);
 
-  // The provider owns a socket, so it is created and destroyed with the
-  // effect. The Y.Doc outlives it: StrictMode mounts effects twice in
-  // development, and destroying the shared document would leave the editor
-  // typing into a document no provider is listening to.
   useEffect(() => {
     const provider = new HocuspocusProvider({
       url: initialConnection.url,
       name: initialConnection.documentName,
       document: ydoc,
-      // Every attempt, including the first, asks for a fresh token, so an
-      // expired one never travels and an archived workspace is re-answered
-      // read-only after the room closes its live sessions.
       token: async () => {
         const connection = await requestDocConnection(workspaceId);
         setConnectionReadOnly(connection.readOnly);
@@ -63,8 +51,6 @@ export function DocRoom({
     };
   }, [initialConnection, workspaceId, ydoc]);
 
-  // The revision travels inside the document, so the socket that delivers a
-  // change also delivers the number: no second channel and no reload.
   useEffect(() => {
     const read = () => {
       const value = ydoc.getMap(DOC_META_FIELD).get(DOC_REVISION_FIELD);
@@ -102,8 +88,6 @@ export function DocRoom({
     }
   }, [workspaceId]);
 
-  // Ctrl+S (and Cmd+S) save through the same capability an agent will use; a
-  // read-only room refuses before the room owner is asked.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "s") return;
@@ -144,8 +128,6 @@ export function DocRoom({
     </>
   );
 
-  // The editor waits for the first sync: see DocSurface for why mounting it
-  // against an empty document leaves a block behind on every load.
   if (!synced) {
     return (
       <div className="flex flex-col">

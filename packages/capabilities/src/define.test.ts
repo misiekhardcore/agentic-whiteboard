@@ -25,8 +25,6 @@ describe("defineCapability's tool projection", () => {
   });
 
   it("leaves both run fields out of the model's schema, without a declaration", () => {
-    // The two names are the kernel's convention: a capability that takes either
-    // is bound to the rest of its input, and the run supplies the value.
     const capability = defineCapability({
       input: z.object({
         workspaceId: z.string(),
@@ -43,9 +41,6 @@ describe("defineCapability's tool projection", () => {
   });
 
   it("keeps a limit the model can read on the model's schema", () => {
-    // LangChain sends a tool's schema to the provider as it stands, so nothing
-    // trims a bound away: the schema the model reads is the one `invoke`
-    // enforces.
     const capability = defineCapability({
       input: z.object({ text: z.string().max(40) }),
       output: z.object({ ok: z.boolean() }),

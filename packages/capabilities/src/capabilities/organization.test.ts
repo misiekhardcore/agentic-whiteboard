@@ -63,8 +63,6 @@ function context(actor: Actor, organizations: OrganizationGateway): CapabilityCo
 
 describe("the account writes declare their dataset", () => {
   it("publishes member changes to the account topic", () => {
-    // Every member's member list and invitations section re-reads; the person
-    // who did not act sees the change on the account topic, not their own.
     for (const changes of [
       memberInvite.changes?.({ invited: true }),
       memberRemove.changes?.({ removed: true }),

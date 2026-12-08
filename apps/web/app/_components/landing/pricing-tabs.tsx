@@ -13,11 +13,6 @@ const TABS: readonly { audience: PlanAudience; label: "personal" | "team" }[] = 
   { audience: "organization", label: "team" },
 ];
 
-/**
- * The plan grid, split by who pays. Which plans each tab offers is a catalog
- * rule (`plansFor`), not copy, and choosing a paid plan follows the call to
- * action into sign-up with the choice still attached.
- */
 export function PricingTabs() {
   const { tabs, featuredId } = landing.pricing;
 

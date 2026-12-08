@@ -1,22 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-/**
- * The room owner a token admits its bearer to. A token names its audience, so
- * a document token cannot join a canvas room even if its signature is valid.
- */
 export type RoomAudience = "doc" | "canvas";
 
-/** What the bearer may do, before the room applies its own lifecycle rule. */
 export type RoomPermission = "read" | "write";
 
-/** One connection attempt's grace period. A reconnect asks for a new token. */
 export const ROOM_TOKEN_TTL_SECONDS = 60;
 
-/**
- * What a room token proves: the person, the room, the account, what they may do
- * and whether the room must treat the session as read-only. `expiresAt` is a
- * Unix time in seconds.
- */
 export type RoomTokenClaims = {
   userId: string;
   roomId: string;
@@ -50,7 +39,6 @@ function splitToken(token: string): [string, string, string] | null {
   return [header, body, signature];
 }
 
-/** Compares two signatures without leaking where they first differ. */
 function signatureMatches(expected: string, actual: string): boolean {
   const expectedBytes = Buffer.from(expected);
   const actualBytes = Buffer.from(actual);
@@ -74,11 +62,6 @@ function isRoomPermission(value: unknown): value is RoomPermission {
   return value === "read" || value === "write";
 }
 
-/**
- * Mints the token a browser shows a room owner when it joins a room. The app
- * runs the access check, decides read-only from the surface's lifecycle and
- * signs the claims; the room owner verifies them and enforces them itself.
- */
 export function mintRoomToken({
   audience,
   userId,
@@ -118,12 +101,6 @@ export function mintRoomToken({
   return `${header}.${body}.${signatureOf(header, body, secret)}`;
 }
 
-/**
- * The claims a valid token carries, or `null`. Every refusal — a wrong
- * signature, a foreign audience, an expiry, a payload that is not a room
- * connection — is the same answer, because the room owner only needs to know
- * whether this socket may join.
- */
 export function verifyRoomToken({
   token,
   audience,

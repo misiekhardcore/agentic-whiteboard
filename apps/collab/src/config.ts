@@ -2,15 +2,10 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 
 export type DocServiceConfig = {
-  /** The port the room owner listens on. */
   port: number;
-  /** The v2 database, which owns the schema and the document snapshot. */
   databaseUrl: string;
-  /** Signs browser tokens and authenticates the app's service calls. */
   secret: string;
-  /** The name other instances see when this one holds a room. */
   instanceId: string;
-  /** How long a room lease stays live without a renewal. */
   leaseSeconds: number;
 };
 
@@ -23,15 +18,10 @@ export type DocServiceEnvironment = {
 };
 
 export type CanvasServiceConfig = {
-  /** The port the tldraw sync service listens on. */
   port: number;
-  /** Signs and verifies browser tokens. */
   secret: string;
-  /** Where the per-room SQLite files live. */
   dataDir: string;
-  /** The name other instances see when this one holds a room. */
   instanceId: string;
-  /** How long a room lease stays live without a renewal. */
   leaseSeconds: number;
 };
 
@@ -47,11 +37,6 @@ const DEFAULT_PORT = 3003;
 const DEFAULT_CANVAS_PORT = 3004;
 const DEFAULT_LEASE_SECONDS = 30;
 
-/**
- * The service has no safe defaults for its secret or its database: without them
- * it cannot tell a browser token from a forgery or persist a document, so it
- * refuses to start rather than run open or empty.
- */
 export function resolveDocServiceConfig(
   env: DocServiceEnvironment = process.env,
 ): DocServiceConfig {
@@ -83,11 +68,6 @@ export function resolveDocServiceConfig(
   };
 }
 
-/**
- * The canvas service needs its own signing secret for the same reason the
- * document service does: without one it cannot tell a browser token from a
- * forgery. Its room data defaults to a directory next to the process.
- */
 export function resolveCanvasServiceConfig(
   env: CanvasServiceEnvironment = process.env,
 ): CanvasServiceConfig {

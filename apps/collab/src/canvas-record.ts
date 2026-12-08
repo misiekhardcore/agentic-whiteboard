@@ -27,12 +27,6 @@ import type {
   JsonValue,
 } from "@v2/contracts";
 
-/**
- * The room's record builder: a focused intent becomes the full tldraw records
- * one transaction puts. Defaults are hand-written beside the applier, so the
- * service is the only place that knows what a new shape's props are.
- */
-
 const SHAPE_DEFAULTS = {
   geo: {
     w: 100,
@@ -118,7 +112,6 @@ function isRecord(value: unknown): value is Record<string, JsonValue> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** tldraw's rich text: one paragraph holding the text, or an empty paragraph. */
 function richTextOf(text: string | undefined): JsonValue {
   return {
     type: "doc",
@@ -167,7 +160,6 @@ function shapeRecord(
   };
 }
 
-/** The intent's own props over the type's defaults; a field it omits keeps its default. */
 function propsWith(
   base: Record<string, JsonValue>,
   named: Record<string, JsonValue | undefined>,
@@ -207,8 +199,6 @@ function propsOf(shape: FocusedShape): Record<string, JsonValue> {
         },
       );
     case "arrow":
-      // A bound arrow is repositioned by its binding; a zero-length body would
-      // still be an invalid record, so it keeps a drawable default until then.
       return propsWith(
         { ...SHAPE_DEFAULTS.arrow, richText: richTextOf(shape.text) },
         {
@@ -261,8 +251,6 @@ function createRecords(
   const arrows: { record: CanvasShape; shape: FocusedArrowShape }[] = [];
 
   shapes.forEach((shape, index) => {
-    // The model may name the record with tldraw's prefix or without it; the
-    // name is what has to be usable, never the prefix itself.
     if (shape.id !== undefined && !CANVAS_ID_PATTERN.test(canvasShapeName(shape.id))) {
       throw new RoomOwnerError("invalid-input", `Shape id ${shape.id} is not usable`);
     }
@@ -285,10 +273,6 @@ function createRecords(
   });
 
   for (const { record, shape } of arrows) {
-    // The ends are the binding. An arrow that names neither is a line with a
-    // head: it keeps tldraw's default body and follows no shape. One that names
-    // only one keeps that default body on the free end, so it still hangs off
-    // the block it named. Both ends, or the model is told what it left out.
     if (shape.fromId === undefined || shape.toId === undefined) {
       throw new RoomOwnerError(
         "invalid-input",
@@ -301,9 +285,6 @@ function createRecords(
       ["end", shape.toId],
     ] as const) {
       const targetId = canvasShapeId(target);
-      // `named` holds the arrow itself, so naming it would pass the existence
-      // check and write a binding whose ends are one record: the content
-      // validator rejects that, and the arrow would read as unbound.
       if (targetId === record.id) {
         throw new RoomOwnerError(
           "invalid-input",
@@ -442,7 +423,6 @@ function deleteRecords(
   return { remove };
 }
 
-/** The records one verb writes, from the content the room holds right now. */
 export function buildCanvasAction(
   content: CanvasContent,
   payload: CanvasVerbPayload,

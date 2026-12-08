@@ -8,11 +8,6 @@ import { matchesWorkspace } from "./matchesWorkspace";
 import { WorkspaceCard } from "./WorkspaceCard";
 import type { WorkspaceCardWorkspace } from "./WorkspaceCard";
 
-/**
- * The index's list and its search field. Filtering happens in the browser over
- * the rows the page already read, so typing never costs a request and the URL
- * keeps naming the account rather than a transient query.
- */
 export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorkspace[] }) {
   const [query, setQuery] = useState("");
   const visible = workspaces.filter((workspace) => matchesWorkspace(query, workspace));
@@ -46,7 +41,6 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
           className="card flex flex-col items-start gap-2 p-6 text-sm text-muted-foreground"
         >
           <p className="font-medium text-foreground">No workspaces match “{query.trim()}”.</p>
-          {/* The way out is stated rather than guessed at. */}
           <p>Clear the search to see all {workspaces.length} again.</p>
           <Button type="button" variant="outline" size="sm" onClick={() => setQuery("")}>
             Clear search
