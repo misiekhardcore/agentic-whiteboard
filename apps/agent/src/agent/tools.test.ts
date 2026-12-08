@@ -103,7 +103,7 @@ describe("the agent's tool catalog", () => {
     const definitions = catalogFor().catalog.definitions();
 
     expect(definitions.map((definition) => definition.function.name).sort()).toEqual(
-      capabilities.map((capability) => capability.name).sort(),
+      capabilities.map((capability) => capability.name.replaceAll(".", "_")).sort(),
     );
     expect(new Set(definitions.map((definition) => definition.function.name)).size).toBe(
       definitions.length,
@@ -142,21 +142,35 @@ describe("the agent's tool catalog", () => {
     ]);
   });
 
+  it("takes the provider-safe name it offered and answers with the capability's", async () => {
+    const { catalog, creations } = catalogFor();
+    const prepared = preparedOf(
+      await catalog.prepare(
+        { id: "call-1", name: "workspace_create", args: { name: "Wire naming" } },
+        run,
+      ),
+    );
+
+    expect(prepared.name).toBe("workspace.create");
+    expect(await catalog.execute(prepared, run)).toMatchObject({ ok: true, output: { ok: true } });
+    expect(creations).toEqual([{ accountId: "account-1", name: "Wire naming", createdBy: null }]);
+  });
+
   it("asks the model for the workspace it acts on, and keeps only the request key for the run", () => {
     const definitions = catalogFor().catalog.definitions();
     const shapeOfDefinition = (name: string) =>
       fieldsOf(definitions.find((definition) => definition.function.name === name)!);
 
-    expect(shapeOfDefinition("doc.read")).toEqual(["workspaceId", "view", "limit", "cursor"]);
-    expect(shapeOfDefinition("doc.append")).toEqual(["workspaceId", "block"]);
-    expect(shapeOfDefinition("doc.replace")).toEqual(["workspaceId", "blockId", "block"]);
-    expect(shapeOfDefinition("workspace.archive")).toEqual(["workspaceId"]);
+    expect(shapeOfDefinition("doc_read")).toEqual(["workspaceId", "view", "limit", "cursor"]);
+    expect(shapeOfDefinition("doc_append")).toEqual(["workspaceId", "block"]);
+    expect(shapeOfDefinition("doc_replace")).toEqual(["workspaceId", "blockId", "block"]);
+    expect(shapeOfDefinition("workspace_archive")).toEqual(["workspaceId"]);
   });
 
   it("sends the provider the capability's own schema, limits included", () => {
     const definition = catalogFor()
       .catalog.definitions()
-      .find((candidate) => candidate.function.name === "canvas.create");
+      .find((candidate) => candidate.function.name === "canvas_create");
     const parameters = JSON.stringify(definition?.function.parameters);
 
     expect(parameters).toContain('"maxLength":10000');
@@ -186,7 +200,7 @@ describe("the agent's tool catalog", () => {
 
     const definition = catalog
       .definitions()
-      .find((candidate) => candidate.function.name === "canvas.create");
+      .find((candidate) => candidate.function.name === "canvas_create");
     expect(definition).toBeDefined();
     expect(fieldsOf(definition!)).not.toContain("idempotencyKey");
 

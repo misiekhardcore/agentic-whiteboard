@@ -44,6 +44,26 @@ describe("the checkpoint-to-UI converter", () => {
     ]);
   });
 
+  it("shows the capability's name for the wire name the provider was offered", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [{ id: "call-1", name: "doc_read", args: { workspaceId: "ws-1" } }],
+      }),
+      new ToolMessage({
+        tool_call_id: "call-1",
+        name: "doc_read",
+        content: JSON.stringify({ revision: "rev-1", blocks: [] }),
+      }),
+    ];
+
+    const [rendered] = toUiMessages(messages);
+    if (rendered === undefined) throw new Error("the converter rendered no message");
+
+    expect(rendered.parts[0]).toMatchObject({ type: "tool-doc.read", toolName: "doc.read" });
+  });
+
   it("keeps the model's thinking ahead of its answer", () => {
     const messages = [
       new HumanMessage({ id: "m-1", content: "What does it say?" }),

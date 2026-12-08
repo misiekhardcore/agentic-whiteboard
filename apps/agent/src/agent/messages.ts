@@ -3,6 +3,7 @@ import type { BaseMessage } from "@langchain/core/messages";
 import type { UIDataTypes, UIMessage, UIMessagePart, UITools } from "ai";
 
 import { reasoningTextOf } from "./reasoning";
+import { capabilityNameOf } from "./wire";
 
 type UiPart = UIMessagePart<UIDataTypes, UITools>;
 
@@ -58,6 +59,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
 
     for (const call of message.tool_calls ?? []) {
       const callId = call.id ?? "";
+      const callName = capabilityNameOf(call.name);
       const result = results.get(callId);
 
       const outputState =
@@ -68,9 +70,9 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
             : "output-available";
 
       parts.push({
-        type: `tool-${call.name}`,
+        type: `tool-${callName}`,
         toolCallId: callId,
-        toolName: call.name,
+        toolName: callName,
         state: outputState,
         input: call.args,
         ...(result === undefined ? {} : { output: parseToolOutput(result.content) }),

@@ -16,7 +16,7 @@ import type {
   UserActor,
 } from "@v2/contracts";
 
-import { toolDefinitionOf } from "./wire";
+import { capabilityNameOf, toolDefinitionOf } from "./wire";
 
 export type AgentRunContext = {
   runId: string;
@@ -139,7 +139,8 @@ export function createToolCatalog(ports: {
   });
 
   function capabilityNamed(name: string): ToolCapability | undefined {
-    return capabilities.find((candidate) => candidate.name === name);
+    const capabilityName = capabilityNameOf(name);
+    return capabilities.find((candidate) => candidate.name === capabilityName);
   }
 
   const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {

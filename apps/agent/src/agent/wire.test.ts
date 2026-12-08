@@ -17,8 +17,16 @@ const parametersOf = (name: string) => {
 };
 
 describe("the definition the model reads", () => {
+  it("offers each tool under a name the provider's grammar accepts", () => {
+    const names = definitions.map((definition) => definition.function.name);
+
+    expect(names).toContain("workspace_list");
+    expect(new Set(names).size).toBe(names.length);
+    for (const name of names) expect(name).toMatch(/^[A-Za-z0-9_-]{1,64}$/);
+  });
+
   it("is the schema the capability declares, limit for limit", () => {
-    const parameters = parametersOf("canvas.create");
+    const parameters = parametersOf("canvas_create");
     const shapes = parameters.properties?.shapes as {
       minItems?: number;
       maxItems?: number;
@@ -36,7 +44,7 @@ describe("the definition the model reads", () => {
   });
 
   it("still names every required field and every choice", () => {
-    const create = parametersOf("canvas.create");
+    const create = parametersOf("canvas_create");
     const shapes = create.properties?.shapes as {
       items?: { required?: string[]; properties?: Record<string, { enum?: string[] }> };
     };
@@ -54,7 +62,7 @@ describe("the definition the model reads", () => {
   });
 
   it("keeps the one hint a shape field cannot show", () => {
-    const shapes = parametersOf("canvas.create").properties?.shapes as {
+    const shapes = parametersOf("canvas_create").properties?.shapes as {
       items?: { properties?: Record<string, { description?: string }> };
     };
 

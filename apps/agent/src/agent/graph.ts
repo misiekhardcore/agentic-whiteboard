@@ -19,6 +19,7 @@ import { declineMessage } from "./approvals";
 import { cancelledToolResults } from "./messages";
 import { reasoningTextOf } from "./reasoning";
 import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
+import { capabilityNameOf } from "./wire";
 
 export type AgentOutcome = {
   status: Exclude<AgentRunStatus, "running">;
@@ -476,6 +477,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
   }) {
     const call = payload.call;
     const toolCallId = call.id ?? "";
+    const capabilityName = capabilityNameOf(call.name);
 
     const verdict = await authority.check();
     if (!verdict.ok) {
@@ -488,7 +490,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     dependencies.emit?.({
       type: "tool-input-available",
       toolCallId,
-      toolName: call.name,
+      toolName: capabilityName,
       input: call.args,
     });
 
@@ -496,7 +498,10 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
 
     let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
     try {
-      prepared = await catalog.prepare({ id: toolCallId, name: call.name, args: call.args }, run);
+      prepared = await catalog.prepare(
+        { id: toolCallId, name: capabilityName, args: call.args },
+        run,
+      );
     } catch (error) {
       return finish(target, unavailable(error));
     }
@@ -512,7 +517,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     const value = {
       type: "tool_approval" as const,
       tool_call_id: toolCallId,
-      name: call.name,
+      name: pc.name,
       args: pc.args,
       description: pc.description,
     };
