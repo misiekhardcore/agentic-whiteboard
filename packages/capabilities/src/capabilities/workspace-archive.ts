@@ -12,11 +12,9 @@ export const archiveWorkspace = defineCapability<
   WorkspaceRecord
 >({
   name: "workspace.archive",
-  description:
-    "Archive a workspace: its document becomes read-only and it leaves the active workspace list.",
+  description: "Archive a workspace; its document becomes read-only.",
   approval: "always",
   input: z.object({ workspaceId: z.string().min(1) }),
-  output: z.object({ workspaceId: z.string(), archived: z.literal(true) }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;

@@ -25,7 +25,6 @@ export const memberChangeRole = defineCapability<
     memberId: z.string().min(1),
     role: z.enum(["owner", "admin", "member"]),
   }),
-  output: z.object({ role: z.enum(["owner", "admin", "member"]) }),
   authorize: async (context, input) => {
     if (context.actor.type === "agent") return AGENT_CALL;
 

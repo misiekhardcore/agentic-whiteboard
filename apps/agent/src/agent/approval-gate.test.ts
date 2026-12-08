@@ -45,7 +45,7 @@ function workspaces() {
     archived: () => record.archived,
     port: {
       findById: (id: string) => Promise.resolve(id === record.id ? record : null),
-      listForAccount: () => Promise.resolve([]),
+      list: () => Promise.resolve([]),
       create: () => Promise.reject(new Error("not expected")),
       setArchived: (input: { id: string; archived: boolean; actorUserId: string | null }) => {
         archivals.push(input);
@@ -59,7 +59,7 @@ function workspaces() {
 function archiveCall(id = "call-1") {
   return new AIMessage({
     content: "",
-    tool_calls: [{ id, name: "workspace.archive", args: {} }],
+    tool_calls: [{ id, name: "workspace.archive", args: { workspaceId: "ws-1" } }],
   });
 }
 
@@ -142,7 +142,7 @@ describe("a parked call", () => {
     expect(parkedCall).toMatchObject({
       toolCallId: "call-1",
       capability: "workspace.archive",
-      args: {},
+      args: { workspaceId: "ws-1" },
     });
     expect(parkedCall?.description).toContain("Archive a workspace");
   });
@@ -192,7 +192,13 @@ describe("a parked call", () => {
     const model = new ScriptedChatModel([
       new AIMessage({
         content: "",
-        tool_calls: [{ id: "call-2", name: "doc.read", args: { view: { kind: "outline" } } }],
+        tool_calls: [
+          {
+            id: "call-2",
+            name: "doc.read",
+            args: { workspaceId: "ws-1", view: { kind: "outline" } },
+          },
+        ],
       }),
       new AIMessage("The document has one paragraph."),
     ]);
@@ -216,8 +222,8 @@ describe("a parked call", () => {
       new AIMessage({
         content: "",
         tool_calls: [
-          { id: "call-1", name: "workspace.archive", args: {} },
-          { id: "call-2", name: "workspace.archive", args: {} },
+          { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } },
+          { id: "call-2", name: "workspace.archive", args: { workspaceId: "ws-1" } },
         ],
       }),
       new AIMessage("Archived the first."),
@@ -291,7 +297,9 @@ describe("a parked call", () => {
     const model = new ScriptedChatModel([
       new AIMessage({
         content: "",
-        tool_calls: [{ id: "call-restore", name: "workspace.restore", args: {} }],
+        tool_calls: [
+          { id: "call-restore", name: "workspace.restore", args: { workspaceId: "ws-1" } },
+        ],
       }),
       new AIMessage("Restored."),
     ]);

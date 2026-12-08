@@ -58,8 +58,9 @@ stream with `useChat`, so a reload, a restarted agent process and a fresh
 browser all read the same thread from the checkpoint. The run row records who
 asked, the lease, the token usage and the terminal state (`idle`, `stopped`,
 `aborted`, `failed` or the reaper's `interrupted`). Configure the model with
-`AGENT_MODEL_NAME` and `AGENT_MODEL_API_KEY` plus an optional
-`AGENT_MODEL_BASE_URL`, or with `GROQ_API_KEY` and `GROQ_MODEL_NAME`; without a
+`OPENROUTER_API_KEY` and `OPENROUTER_MODEL_NAME`, with `GROQ_API_KEY` and
+`GROQ_MODEL_NAME`, or with `AGENT_MODEL_NAME` and `AGENT_MODEL_API_KEY` plus an
+optional `AGENT_MODEL_BASE_URL`; the provider keys win in that order. Without a
 model the panel says so instead of spinning. The record is
 [agent-service](docs/architecture/agent-service.md).
 

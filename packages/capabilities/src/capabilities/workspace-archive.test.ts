@@ -38,7 +38,7 @@ function context(options: { record?: WorkspaceRecord } = {}): {
       actor: person,
       workspaces: {
         findById: (id) => Promise.resolve(id === record.id ? record : null),
-        listForAccount: () => Promise.resolve([]),
+        list: () => Promise.resolve([]),
         create: () => Promise.reject(new Error("workspace.create was not expected")),
         setArchived: (input) => {
           archivals.push(input);
@@ -54,9 +54,9 @@ function context(options: { record?: WorkspaceRecord } = {}): {
 }
 
 describe("workspace.archive", () => {
-  it("declares an `always` approval and takes only the run's workspace", () => {
+  it("declares an `always` approval and asks the model for the workspace", () => {
     expect(archiveWorkspace.approval).toBe("always");
-    expect(Object.keys(archiveWorkspace.modelSchema.shape)).toEqual([]);
+    expect(Object.keys(archiveWorkspace.modelSchema.shape)).toEqual(["workspaceId"]);
   });
 
   it("archives the workspace for the asking person", async () => {

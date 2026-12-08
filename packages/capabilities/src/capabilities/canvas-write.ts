@@ -1,19 +1,11 @@
 import { revisionString } from "@v2/contracts";
-import type {
-  CanvasAction,
-  CanvasBinding,
-  CanvasShape,
-  CanvasVerbPayload,
-  ContentOp,
-  InputSchema,
-  Result,
-  RoomRef,
-} from "@v2/contracts";
+import type { CanvasAction, CanvasVerbPayload, ContentOp, Result, RoomRef } from "@v2/contracts";
 import { z } from "zod";
 
 import { workspaceReadOnly } from "../can";
 import type { CapabilityContext, WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
+import type { ModelSchema } from "../define";
 import { refusal, roomRefusal, success } from "../result";
 
 import { idempotencyKeySchema } from "./doc-write";
@@ -91,24 +83,6 @@ const DISTRIBUTE_AXES = ["horizontal", "vertical"] as const;
 
 type CanvasRecords = Pick<CanvasAction, "shapes" | "bindings" | "remove">;
 
-export const canvasVerbOutputSchema = z.object({
-  revision: z.string(),
-  applied: z.number().int(),
-  mode: z.enum(["server", "client"]),
-  appliedOnBoard: z.boolean().optional(),
-  note: z.string().optional(),
-  actionId: z.string().optional(),
-  ackRevision: z.number().int().optional(),
-  shapeIds: z.array(z.string()).optional(),
-  records: z
-    .object({
-      shapes: z.custom<CanvasShape[]>(),
-      bindings: z.custom<CanvasBinding[]>(),
-      remove: z.array(z.string()),
-    })
-    .optional(),
-});
-
 export type CanvasVerbOutcome = {
   revision: string;
   applied: number;
@@ -175,10 +149,16 @@ async function applyCanvasVerb(
 
 type VerbKind = CanvasVerbPayload["kind"];
 
-type VerbInput<Shape extends z.ZodRawShape> = {
-  workspaceId: string;
-  idempotencyKey: string;
-} & z.infer<z.ZodObject<Shape>>;
+type VerbKeys = { workspaceId: string; idempotencyKey: string };
+
+const verbBaseShape = {
+  workspaceId: z.string().min(1),
+  idempotencyKey: idempotencyKeySchema,
+};
+
+function verbInput<Shape extends z.ZodRawShape>(fields: Shape) {
+  return z.object({ ...verbBaseShape, ...fields });
+}
 
 function payloadOf<Kind extends VerbKind>(kind: Kind, input: object): CanvasVerbPayload {
   const payload: Record<string, unknown> = { ...(input as Record<string, unknown>), kind };
@@ -187,22 +167,17 @@ function payloadOf<Kind extends VerbKind>(kind: Kind, input: object): CanvasVerb
   return payload as unknown as CanvasVerbPayload;
 }
 
-function writeVerb<Kind extends VerbKind, Shape extends z.ZodRawShape>(spec: {
-  kind: Kind;
+function writeVerb<Input extends VerbKeys>(spec: {
+  kind: VerbKind;
   name: string;
   description: string;
-  fields: Shape;
-  shapeIds: (input: VerbInput<Shape>, result: CanvasVerbOutcome) => string[];
+  input: z.ZodType<Input> & ModelSchema;
+  shapeIds: (input: Input, result: CanvasVerbOutcome) => string[];
 }) {
-  return defineCapability<VerbInput<Shape>, CanvasVerbOutcome, WorkspaceRecord>({
+  return defineCapability<Input, CanvasVerbOutcome, WorkspaceRecord>({
     name: spec.name,
     description: spec.description,
-    input: z.object({
-      workspaceId: z.string().min(1),
-      idempotencyKey: idempotencyKeySchema,
-      ...spec.fields,
-    }) as unknown as InputSchema<VerbInput<Shape>>,
-    output: canvasVerbOutputSchema,
+    input: spec.input,
     authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
     run: async (context, input, workspace) => {
       const result = await applyCanvasVerb(context, workspace, {
@@ -220,9 +195,8 @@ function writeVerb<Kind extends VerbKind, Shape extends z.ZodRawShape>(spec: {
 export const canvasCreate = writeVerb({
   kind: "create",
   name: "canvas.create",
-  description:
-    "Create shapes. An arrow names both ends in fromId/toId: ids on the board or ids it gives in this call. A line is the free stroke, and an id is never reused.",
-  fields: { shapes: z.array(focusedShapeSchema).min(1).max(50) },
+  description: "Create shapes; an arrow binds fromId to toId; ids are never reused.",
+  input: verbInput({ shapes: z.array(focusedShapeSchema).min(1).max(50) }),
   shapeIds: (input, result) =>
     result.records?.shapes.map((shape) => shape.id) ??
     input.shapes.flatMap((shape) => (shape.id === undefined ? [] : [shape.id])),
@@ -232,7 +206,7 @@ export const canvasUpdate = writeVerb({
   kind: "update",
   name: "canvas.update",
   description: "Change shapes by id: position, rotation, lock, opacity or props, once each.",
-  fields: { shapes: z.array(shapeUpdateSchema).min(1).max(50) },
+  input: verbInput({ shapes: z.array(shapeUpdateSchema).min(1).max(50) }),
   shapeIds: (input) => input.shapes.map((shape) => shape.id),
 });
 
@@ -240,7 +214,7 @@ export const canvasDelete = writeVerb({
   kind: "delete",
   name: "canvas.delete",
   description: "Delete shapes by id; an arrow's binding goes with it.",
-  fields: { ids: shapeIdsSchema },
+  input: verbInput({ ids: shapeIdsSchema }),
   shapeIds: (input) => input.ids,
 });
 
@@ -248,7 +222,7 @@ export const canvasLabel = writeVerb({
   kind: "label",
   name: "canvas.label",
   description: "Set one text on every shape named.",
-  fields: { ids: shapeIdsSchema, text: z.string().min(1).max(10_000) },
+  input: verbInput({ ids: shapeIdsSchema, text: z.string().min(1).max(10_000) }),
   shapeIds: (input) => input.ids,
 });
 
@@ -256,11 +230,11 @@ export const canvasMove = writeVerb({
   kind: "move",
   name: "canvas.move",
   description: "Shift shapes by dx, dy; positions are absolute, so a replay is safe.",
-  fields: {
+  input: verbInput({
     ids: shapeIdsSchema,
     dx: z.number().finite().min(-100_000).max(100_000),
     dy: z.number().finite().min(-100_000).max(100_000),
-  },
+  }),
   shapeIds: (input) => input.ids,
 });
 
@@ -268,19 +242,19 @@ export const canvasPlace = writeVerb({
   kind: "place",
   name: "canvas.place",
   description: "Move a set so its bounding box starts at x, y.",
-  fields: {
+  input: verbInput({
     ids: shapeIdsSchema,
     x: z.number().finite().min(-100_000).max(100_000),
     y: z.number().finite().min(-100_000).max(100_000),
-  },
+  }),
   shapeIds: (input) => input.ids,
 });
 
 export const canvasAlign = writeVerb({
   kind: "align",
   name: "canvas.align",
-  description: "Align shapes on their bounding box: left, right, top, bottom, center-h, center-v.",
-  fields: { ids: shapeIdsSchema.min(2), edge: z.enum(ALIGN_EDGES) },
+  description: "Align shapes on their bounding box edge.",
+  input: verbInput({ ids: shapeIdsSchema.min(2), edge: z.enum(ALIGN_EDGES) }),
   shapeIds: (input) => input.ids,
 });
 
@@ -288,11 +262,11 @@ export const canvasStack = writeVerb({
   kind: "stack",
   name: "canvas.stack",
   description: "Lay shapes in a row or column with a gap between them.",
-  fields: {
+  input: verbInput({
     ids: shapeIdsSchema.min(2),
     direction: z.enum(STACK_DIRECTIONS),
     gap: z.number().finite().min(0).max(10_000),
-  },
+  }),
   shapeIds: (input) => input.ids,
 });
 
@@ -300,6 +274,6 @@ export const canvasDistribute = writeVerb({
   kind: "distribute",
   name: "canvas.distribute",
   description: "Space shapes evenly on the horizontal or vertical axis.",
-  fields: { ids: shapeIdsSchema.min(2), axis: z.enum(DISTRIBUTE_AXES) },
+  input: verbInput({ ids: shapeIdsSchema.min(2), axis: z.enum(DISTRIBUTE_AXES) }),
   shapeIds: (input) => input.ids,
 });

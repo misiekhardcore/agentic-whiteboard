@@ -76,6 +76,22 @@ function contextOf(run: AgentRun): AgentRunContext {
   };
 }
 
+const FAILURE_COPY: Record<string, string> = {
+  "conversation-too-long":
+    "This request is more than the model can take right now: the conversation is long, or the model is close to its per-minute limit. Try again in a minute, or start a new conversation.",
+  "step-budget-exhausted": "That took more steps than one turn allows. Try a narrower request.",
+  "model-rate-limited": "The model is at its rate limit right now. Try again in a minute.",
+  "service-error": "The agent failed before it finished. Try again.",
+};
+
+export function failureCopy(reason: string | null | undefined): string {
+  if (reason !== null && reason !== undefined && FAILURE_COPY[reason] !== undefined) {
+    return FAILURE_COPY[reason];
+  }
+
+  return FAILURE_COPY["service-error"] as string;
+}
+
 export function createAgentServer(options: AgentServerOptions = {}): Server {
   let resolved: Resolved | null = null;
 
@@ -100,6 +116,8 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       if (databaseHandle === undefined) {
         return agentWorkspaces({
           findById: (id) => store.findWorkspace(id),
+          list: () => Promise.reject(new Error("workspace.list needs the database store")),
+          create: () => Promise.reject(new Error("workspace.create needs the database store")),
           setArchived: () =>
             Promise.reject(new Error("workspace.setArchived was not expected in this test")),
         });
@@ -119,6 +137,14 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
                 archived: row.archivedAt !== null,
               };
         },
+        list: async (accountId, options) => {
+          const rows = await workspaceStore.list(accountId, options);
+          return rows.map((row) => ({
+            ...row,
+            lastActivityAt: row.lastActivityAt.toISOString(),
+          }));
+        },
+        create: (input) => workspaceStore.create(input),
         setArchived: (input) => workspaceStore.setArchived(input),
       });
     }
@@ -304,6 +330,10 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
             (graph) => runAgentTurn(graph, text),
           );
           await closeRun(deps, run, outcome);
+
+          if (outcome.status === "failed") {
+            writer.write({ type: "error", errorText: failureCopy(outcome.reason) });
+          }
         } catch (error) {
           const current = await deps.store.getRun(run.id);
 
@@ -316,12 +346,9 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
             return;
           }
 
+          console.error("[agent] turn failed", error);
           await closeRun(deps, run, { status: "failed", reason: "service-error" });
-          writer.write({
-            type: "error",
-            errorText:
-              error instanceof Error ? error.message : "The run failed before it finished.",
-          });
+          writer.write({ type: "error", errorText: failureCopy("service-error") });
         }
       },
     });

@@ -30,7 +30,7 @@ export async function invoke<Input, Output extends object, Resource>(
   const output = await capability.run(context, parsed.data, resource);
   if (!output.ok) return output;
 
-  const result = { ok: true as const, ...capability.output.parse(output) };
+  const result = { ...output };
 
   if (capability.changes !== undefined) {
     const batches = changesByTopic(capability.changes(result), context.actor);

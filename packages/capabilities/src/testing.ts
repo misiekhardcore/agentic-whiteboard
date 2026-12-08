@@ -22,7 +22,7 @@ export const unusedBilling: BillingGateway = {
 
 export const unusedWorkspaces: WorkspaceReader = {
   findById: () => Promise.resolve(null),
-  listForAccount: () => Promise.resolve([]),
+  list: () => Promise.resolve([]),
   create: () => Promise.reject(new Error("workspace.create was not expected")),
   setArchived: () => Promise.reject(new Error("workspace.setArchived was not expected")),
 };

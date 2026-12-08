@@ -1,7 +1,7 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { describe, expect, it } from "vitest";
 
-import { cancelledToolResults, trimMessages, toUiMessages } from "./messages";
+import { cancelledToolResults, toUiMessages } from "./messages";
 
 describe("the checkpoint-to-UI converter", () => {
   it("renders a tool call and its result as parts of one assistant message", () => {
@@ -44,6 +44,26 @@ describe("the checkpoint-to-UI converter", () => {
     ]);
   });
 
+  it("shows the capability's name for the wire name the provider was offered", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [{ id: "call-1", name: "doc_read", args: { workspaceId: "ws-1" } }],
+      }),
+      new ToolMessage({
+        tool_call_id: "call-1",
+        name: "doc_read",
+        content: JSON.stringify({ revision: "rev-1", blocks: [] }),
+      }),
+    ];
+
+    const [rendered] = toUiMessages(messages);
+    if (rendered === undefined) throw new Error("the converter rendered no message");
+
+    expect(rendered.parts[0]).toMatchObject({ type: "tool-doc.read", toolName: "doc.read" });
+  });
+
   it("keeps the model's thinking ahead of its answer", () => {
     const messages = [
       new HumanMessage({ id: "m-1", content: "What does it say?" }),
@@ -84,35 +104,6 @@ describe("the checkpoint-to-UI converter", () => {
       state: "input-available",
       type: "tool-doc.read",
     });
-  });
-});
-
-describe("the model's view", () => {
-  it("keeps the newest messages within the budget", () => {
-    const messages = [
-      new HumanMessage("a".repeat(100)),
-      new AIMessage("b".repeat(100)),
-      new HumanMessage("newest"),
-    ];
-
-    expect(trimMessages(messages, 150).map((message) => message.content)).toEqual([
-      "b".repeat(100),
-      "newest",
-    ]);
-  });
-
-  it("never starts with a tool result whose call was trimmed", () => {
-    const messages = [
-      new HumanMessage("old"),
-      new AIMessage({
-        content: "",
-        tool_calls: [{ id: "call-1", name: "doc.read", args: {} }],
-      }),
-      new ToolMessage({ tool_call_id: "call-1", content: "x".repeat(200) }),
-      new HumanMessage("newest"),
-    ];
-
-    expect(trimMessages(messages, 10).map((message) => message.getType())).toEqual(["human"]);
   });
 });
 

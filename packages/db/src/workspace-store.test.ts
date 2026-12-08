@@ -68,8 +68,8 @@ describe("the workspace store's index read", () => {
       row({ id: "ws-other", accountId: "account-2", name: "Somebody else" }),
     ]);
 
-    const active = await store.listForAccount("account-1", { includeArchived: false });
-    const all = await store.listForAccount("account-1", { includeArchived: true });
+    const active = await store.list("account-1", { includeArchived: false });
+    const all = await store.list("account-1", { includeArchived: true });
 
     expect(active.map((item) => item.id)).toEqual(["ws-1"]);
     expect(all.map((item) => item.id).sort()).toEqual(["ws-1", "ws-archived"]);
@@ -96,14 +96,14 @@ describe("the workspace store's index read", () => {
       },
     ]);
 
-    const [workspaceRow] = await store.listForAccount("account-1", { includeArchived: false });
+    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
 
     expect(workspaceRow).toMatchObject({
       lastActivityAt: new Date("2026-11-24T09:00:00.000Z"),
       touchedBy: "Grace",
       status: "PLANNING",
       description: "The onboarding flow.",
-      surfaces: ["doc"],
+      surfaces: ["doc", "canvas"],
     });
   });
 
@@ -113,7 +113,7 @@ describe("the workspace store's index read", () => {
       .insert(workspace)
       .values(row({ updatedAt: new Date("2026-11-22T09:00:00.000Z") }));
 
-    const [workspaceRow] = await store.listForAccount("account-1", { includeArchived: false });
+    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
 
     expect(workspaceRow).toMatchObject({
       lastActivityAt: new Date("2026-11-22T09:00:00.000Z"),
@@ -163,7 +163,7 @@ describe("the workspace store's create", () => {
 
     expect(created).toMatchObject({ name: "Untitled workspace", status: "PLANNING" });
 
-    const [workspaceRow] = await store.listForAccount("account-1", { includeArchived: false });
+    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
     expect(workspaceRow).toMatchObject({
       id: created.id,
       name: "Untitled workspace",

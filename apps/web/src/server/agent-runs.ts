@@ -24,8 +24,8 @@ export function agentBaseUrl(): string {
   return url === undefined || url.length === 0 ? DEFAULT_AGENT_URL : url.replace(/\/+$/, "");
 }
 
-export function conversationFor(workspaceId: string, userId: string): string {
-  return `workspace:${workspaceId}:user:${userId}`;
+export function conversationFor(userId: string): string {
+  return `user:${userId}`;
 }
 
 export type OpenTurn =
@@ -36,23 +36,39 @@ export type OpenTurn =
 
 export async function openTurn(input: {
   session: SessionActor;
-  workspaceId: string;
+  workspaceId: string | null;
   messageId: string;
 }): Promise<OpenTurn> {
-  const workspace = await invoke(
-    readWorkspace,
-    { actor: input.session.actor, ...getDependencies() },
-    { workspaceId: input.workspaceId },
-  );
+  if (input.workspaceId !== null) {
+    const workspace = await invoke(
+      readWorkspace,
+      { actor: input.session.actor, ...getDependencies() },
+      { workspaceId: input.workspaceId },
+    );
 
-  if (!workspace.ok) {
-    return { state: "refused", code: workspace.code, message: workspace.error };
+    if (!workspace.ok) {
+      return { state: "refused", code: workspace.code, message: workspace.error };
+    }
   }
 
+  return openRun({
+    conversationId: conversationFor(input.session.actor.userId),
+    messageId: input.messageId,
+    workspaceId: input.workspaceId,
+    session: input.session,
+  });
+}
+
+async function openRun(input: {
+  conversationId: string;
+  messageId: string;
+  workspaceId: string | null;
+  session: SessionActor;
+}): Promise<OpenTurn> {
   const opened = await agentStore().openRun(
     {
       id: randomUUID(),
-      conversationId: conversationFor(input.workspaceId, input.session.actor.userId),
+      conversationId: input.conversationId,
       messageId: input.messageId,
       workspaceId: input.workspaceId,
       accountId: input.session.actor.accountId,
@@ -68,32 +84,51 @@ export async function openTurn(input: {
     : { state: "existing", runId: opened.run.id, status: opened.run.status };
 }
 
-async function readableWorkspace(session: SessionActor, workspaceId: string): Promise<boolean> {
-  const workspace = await invoke(
-    readWorkspace,
-    { actor: session.actor, ...getDependencies() },
-    { workspaceId },
-  );
+export type ThreadOutcome =
+  { state: "ready"; thread: AgentThread } | { state: "unavailable"; message: string };
 
-  return workspace.ok;
+export async function loadThread(session: SessionActor): Promise<ThreadOutcome> {
+  return readThread(conversationFor(session.actor.userId), session.actor.accountId);
 }
 
-export type ThreadOutcome =
-  | { state: "ready"; thread: AgentThread }
-  | { state: "refused" }
-  | { state: "unavailable"; message: string };
+export async function forwardTurn(runId: string, text: string): Promise<Response> {
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${agentBaseUrl()}/turns`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ runId, text }),
+      cache: "no-store",
+    });
+  } catch {
+    return Response.json(
+      { error: "The agent service is not answering. Try again in a moment." },
+      { status: 502 },
+    );
+  }
 
-export async function loadThread(
-  session: SessionActor,
-  workspaceId: string,
-): Promise<ThreadOutcome> {
-  if (!(await readableWorkspace(session, workspaceId))) return { state: "refused" };
+  if (upstream.ok && upstream.body !== null) {
+    const marker = upstream.headers.get("x-vercel-ai-ui-message-stream");
 
-  const conversationId = conversationFor(workspaceId, session.actor.userId);
-  const latest = await agentStore().latestRunForConversation(
-    conversationId,
-    session.actor.accountId,
-  );
+    return new Response(upstream.body, {
+      status: 200,
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-store, no-transform",
+        ...(marker === null ? {} : { "x-vercel-ai-ui-message-stream": marker }),
+      },
+    });
+  }
+
+  const failure = (await upstream.json().catch(() => ({
+    error: "The agent service refused the turn.",
+  }))) as unknown;
+
+  return Response.json(failure, { status: upstream.status });
+}
+
+async function readThread(conversationId: string, accountId: string): Promise<ThreadOutcome> {
+  const latest = await agentStore().latestRunForConversation(conversationId, accountId);
 
   try {
     const response = await fetch(

@@ -10,7 +10,6 @@ export type {
   ApprovalKind,
   Capability,
   InputSchema,
-  OutputSchema,
   Refusal,
   RefusalCode,
   Result,

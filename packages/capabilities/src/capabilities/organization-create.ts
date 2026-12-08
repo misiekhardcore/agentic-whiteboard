@@ -22,7 +22,6 @@ export const organizationCreate = defineCapability<
   input: z.object({
     name: z.string().max(ORGANIZATION_NAME_MAX, `Use at most ${ORGANIZATION_NAME_MAX} characters.`),
   }),
-  output: z.object({ slug: z.string() }),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;
     return context.organizations.facts(context.actor.userId);

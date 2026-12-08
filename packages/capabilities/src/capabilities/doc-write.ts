@@ -6,18 +6,24 @@ import { workspaceReadOnly } from "../can";
 import type { CapabilityContext, WorkspaceRecord } from "../context";
 import { refusal, roomRefusal, success } from "../result";
 
-export const blockWriteSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal("paragraph"),
-    level: z.null().default(null),
-    text: z.string().min(1).max(10_000),
-  }),
-  z.object({
-    kind: z.literal("heading"),
-    level: z.number().int().min(1).max(6),
-    text: z.string().min(1).max(10_000),
-  }),
-]);
+export const BLOCK_KINDS = ["paragraph", "heading"] as const;
+
+export const blockWriteSchema = z.object({
+  kind: z.enum(BLOCK_KINDS),
+  level: z.number().int().min(1).max(6).nullable().optional(),
+  text: z.string().min(1).max(10_000),
+});
+
+export type BlockWrite = z.infer<typeof blockWriteSchema>;
+
+export function docBlockOf(id: string, block: BlockWrite): DocBlockWrite {
+  return {
+    id,
+    kind: block.kind,
+    level: block.kind === "paragraph" ? null : (block.level ?? 1),
+    text: block.text,
+  };
+}
 
 export const idempotencyKeySchema = z.string().regex(IDEMPOTENCY_KEY_PATTERN);
 export const blockIdSchema = z.string().regex(BLOCK_ID_PATTERN);

@@ -5,7 +5,6 @@ import { defineCapability, success } from "./index";
 
 const shape = {
   input: z.object({ query: z.string().min(1) }),
-  output: z.object({ ok: z.boolean() }),
   run: () => success({ ok: true }),
 };
 
@@ -24,26 +23,24 @@ describe("defineCapability's tool projection", () => {
     });
   });
 
-  it("leaves both run fields out of the model's schema, without a declaration", () => {
+  it("leaves the replay key out of the model's schema, without a declaration", () => {
     const capability = defineCapability({
       input: z.object({
         workspaceId: z.string(),
         idempotencyKey: z.string(),
         view: z.string(),
       }),
-      output: z.object({ ok: z.boolean() }),
       run: () => success({ ok: true }),
       name: "test.supplied",
-      description: "Read the workspace the turn was opened for.",
+      description: "Read a workspace.",
     });
 
-    expect(Object.keys(capability.modelSchema.shape)).toEqual(["view"]);
+    expect(Object.keys(capability.modelSchema.shape)).toEqual(["workspaceId", "view"]);
   });
 
   it("keeps a limit the model can read on the model's schema", () => {
     const capability = defineCapability({
       input: z.object({ text: z.string().max(40) }),
-      output: z.object({ ok: z.boolean() }),
       run: () => success({ ok: true }),
       name: "test.limited",
       description: "Write something short.",

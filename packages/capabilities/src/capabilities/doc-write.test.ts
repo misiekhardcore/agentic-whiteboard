@@ -102,6 +102,53 @@ describe("doc.append", () => {
     });
   });
 
+  it("takes a paragraph the model sent without a level", async () => {
+    const rooms = roomOwner();
+
+    const result = await invoke(docAppend, context(person, rooms), {
+      workspaceId: "ws-1",
+      idempotencyKey: "tpl-3",
+      block: { kind: "paragraph" as const, text: "Launch in March" },
+    });
+
+    expect(result).toMatchObject({ ok: true, applied: 1 });
+    expect((await blocksOf(rooms))[1]).toEqual({
+      id: "block_tpl-3",
+      kind: "paragraph",
+      level: null,
+      text: "Launch in March",
+      updatedBy: "user:user-1",
+    });
+  });
+
+  it("defaults a heading's level to one when the model leaves it out", async () => {
+    const rooms = roomOwner();
+
+    await invoke(docAppend, context(person, rooms), {
+      workspaceId: "ws-1",
+      idempotencyKey: "tpl-4",
+      block: { kind: "heading" as const, text: "ARC-9" },
+    });
+
+    expect((await blocksOf(rooms))[1]).toMatchObject({
+      kind: "heading",
+      level: 1,
+      text: "ARC-9",
+    });
+  });
+
+  it("ignores a level a paragraph carries", async () => {
+    const rooms = roomOwner();
+
+    await invoke(docAppend, context(person, rooms), {
+      workspaceId: "ws-1",
+      idempotencyKey: "tpl-5",
+      block: { kind: "paragraph" as const, level: 3, text: "Plain" },
+    });
+
+    expect((await blocksOf(rooms))[1]).toMatchObject({ kind: "paragraph", level: null });
+  });
+
   it("applies a replayed request zero times and returns the first revision", async () => {
     const rooms = roomOwner();
     const input = {

@@ -1,12 +1,11 @@
-import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
+import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { capabilities } from "@v2/capabilities";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
 import { createToolCatalog } from "./tools";
-import type { AgentRunContext, AgentTool, PrepareOutcome, PreparedCall } from "./tools";
+import type { AgentRunContext, PrepareOutcome, PreparedCall } from "./tools";
 
 const run: AgentRunContext = {
   runId: "run-1",
@@ -38,14 +37,19 @@ function workspaces() {
     archived: false,
   };
   const archivals: { id: string; archived: boolean; actorUserId: string | null }[] = [];
+  const creations: { accountId: string; name: string; createdBy: string | null }[] = [];
 
   return {
     archivals,
+    creations,
     archived: () => record.archived,
     port: {
       findById: (id: string) => Promise.resolve(id === record.id ? record : null),
-      listForAccount: () => Promise.resolve([]),
-      create: () => Promise.reject(new Error("The agent does not create workspaces.")),
+      list: () => Promise.resolve([]),
+      create: (input: { accountId: string; name: string; createdBy: string | null }) => {
+        creations.push(input);
+        return Promise.resolve({ id: "ws-new", name: input.name, status: "PLANNING" as const });
+      },
       setArchived: (input: { id: string; archived: boolean; actorUserId: string | null }) => {
         archivals.push(input);
         record = { ...record, archived: input.archived };
@@ -72,8 +76,12 @@ function preparedOf(value: PrepareOutcome): PreparedCall {
   return value.prepared;
 }
 
-function shapeOf(definition: AgentTool): string[] {
-  return Object.keys((definition.schema as z.ZodObject<z.ZodRawShape>).shape);
+function fieldsOf(definition: ToolDefinition): string[] {
+  const parameters = definition.function.parameters as {
+    properties?: Record<string, unknown>;
+  };
+
+  return Object.keys(parameters.properties ?? {});
 }
 
 function canvasRooms(calls: ApplyInput[]): RoomOwnerPort {
@@ -94,10 +102,12 @@ describe("the agent's tool catalog", () => {
   it("has exactly one definition per capability in the registry, and no other", () => {
     const definitions = catalogFor().catalog.definitions();
 
-    expect(definitions.map((definition) => definition.name).sort()).toEqual(
-      capabilities.map((capability) => capability.name).sort(),
+    expect(definitions.map((definition) => definition.function.name).sort()).toEqual(
+      capabilities.map((capability) => capability.name.replaceAll(".", "_")).sort(),
     );
-    expect(new Set(definitions.map((definition) => definition.name)).size).toBe(definitions.length);
+    expect(new Set(definitions.map((definition) => definition.function.name)).size).toBe(
+      definitions.length,
+    );
   });
 
   it("answers an account-owned capability in run, without reading a port", async () => {
@@ -115,41 +125,58 @@ describe("the agent's tool catalog", () => {
     expect(String((result.output as { error: string }).error)).toContain("Settings → Billing");
   });
 
-  it("answers a capability the agent may not perform", async () => {
-    const { catalog } = catalogFor();
+  it("creates a workspace for the agent, naming no person as the creator", async () => {
+    const { catalog, creations } = catalogFor();
     const prepared = preparedOf(
-      await catalog.prepare({ id: "call-1", name: "workspace.create", args: {} }, run),
+      await catalog.prepare(
+        { id: "call-1", name: "workspace.create", args: { name: "Billing revamp" } },
+        run,
+      ),
     );
 
     const result = await catalog.execute(prepared, run);
 
-    expect(result).toMatchObject({ ok: false, output: { ok: false, code: "forbidden" } });
-    expect(String((result.output as { error: string }).error)).toContain("another container");
+    expect(result).toMatchObject({ ok: true, output: { ok: true } });
+    expect(creations).toEqual([
+      { accountId: "account-1", name: "Billing revamp", createdBy: null },
+    ]);
   });
 
-  it("does not ask the model for a workspace or a request key the run supplies", () => {
+  it("takes the provider-safe name it offered and answers with the capability's", async () => {
+    const { catalog, creations } = catalogFor();
+    const prepared = preparedOf(
+      await catalog.prepare(
+        { id: "call-1", name: "workspace_create", args: { name: "Wire naming" } },
+        run,
+      ),
+    );
+
+    expect(prepared.name).toBe("workspace.create");
+    expect(await catalog.execute(prepared, run)).toMatchObject({ ok: true, output: { ok: true } });
+    expect(creations).toEqual([{ accountId: "account-1", name: "Wire naming", createdBy: null }]);
+  });
+
+  it("asks the model for the workspace it acts on, and keeps only the request key for the run", () => {
     const definitions = catalogFor().catalog.definitions();
     const shapeOfDefinition = (name: string) =>
-      shapeOf(definitions.find((definition) => definition.name === name)!);
+      fieldsOf(definitions.find((definition) => definition.function.name === name)!);
 
-    expect(shapeOfDefinition("doc.read")).toEqual(["view"]);
-    expect(shapeOfDefinition("doc.append")).toEqual(["block"]);
-    expect(shapeOfDefinition("doc.replace")).toEqual(["blockId", "block"]);
-    expect(shapeOfDefinition("workspace.archive")).toEqual([]);
+    expect(shapeOfDefinition("doc_read")).toEqual(["workspaceId", "view", "limit", "cursor"]);
+    expect(shapeOfDefinition("doc_append")).toEqual(["workspaceId", "block"]);
+    expect(shapeOfDefinition("doc_replace")).toEqual(["workspaceId", "blockId", "block"]);
+    expect(shapeOfDefinition("workspace_archive")).toEqual(["workspaceId"]);
   });
 
-  it("sends the capability's own schema to the provider, limits and all", () => {
+  it("sends the provider the capability's own schema, limits included", () => {
     const definition = catalogFor()
       .catalog.definitions()
-      .find((candidate) => candidate.name === "canvas.create");
-    const parameters = JSON.stringify(
-      (convertToOpenAITool(definition!) as { function: { parameters: unknown } }).function
-        .parameters,
-    );
+      .find((candidate) => candidate.function.name === "canvas_create");
+    const parameters = JSON.stringify(definition?.function.parameters);
 
     expect(parameters).toContain('"maxLength":10000');
     expect(parameters).toContain('"maxItems":50');
-    expect(parameters).toContain('"pattern"');
+    expect(parameters).toContain('"pattern":"^(shape:)?[A-Za-z0-9_-]{1,120}$"');
+    expect(parameters).toContain('"enum":["geo","text","note","arrow","line","draw"]');
   });
 
   it("reads the model-only view of a canvas write and stamps the replay key", async () => {
@@ -164,7 +191,7 @@ describe("the agent's tool catalog", () => {
             docRoomId: "doc-1",
             archived: false,
           }),
-        listForAccount: () => Promise.reject(new Error("The agent does not list accounts.")),
+        list: () => Promise.reject(new Error("The agent does not list accounts.")),
         create: () => Promise.reject(new Error("The agent does not create workspaces.")),
         setArchived: () => Promise.resolve(),
       },
@@ -173,16 +200,16 @@ describe("the agent's tool catalog", () => {
 
     const definition = catalog
       .definitions()
-      .find((candidate) => candidate.name === "canvas.create");
+      .find((candidate) => candidate.function.name === "canvas_create");
     expect(definition).toBeDefined();
-    expect(shapeOf(definition!)).not.toContain("idempotencyKey");
+    expect(fieldsOf(definition!)).not.toContain("idempotencyKey");
 
     const prepared = preparedOf(
       await catalog.prepare(
         {
           id: "call-1",
           name: "canvas.create",
-          args: { shapes: [{ type: "note", id: "card-1" }] },
+          args: { workspaceId: "ws-run", shapes: [{ type: "note", id: "card-1" }] },
         },
         run,
       ),
@@ -197,13 +224,17 @@ describe("the agent's tool catalog", () => {
     });
   });
 
-  it("reads the run's workspace when the model supplies only the view", async () => {
+  it("reads the workspace the model names with the view", async () => {
     const { catalog } = catalogFor();
 
     const result = await catalog.execute(
       preparedOf(
         await catalog.prepare(
-          { id: "call-1", name: "doc.read", args: { view: { kind: "outline" } } },
+          {
+            id: "call-1",
+            name: "doc.read",
+            args: { workspaceId: "ws-run", view: { kind: "outline" } },
+          },
           run,
         ),
       ),
@@ -218,7 +249,7 @@ describe("the agent's tool catalog", () => {
     const call = {
       id: "call-1",
       name: "doc.append",
-      args: { block: { kind: "paragraph", level: null, text: "Risks" } },
+      args: { workspaceId: "ws-run", block: { kind: "paragraph", level: null, text: "Risks" } },
     };
 
     const first = preparedOf(await catalog.prepare(call, run));
@@ -237,7 +268,10 @@ describe("the agent's tool catalog", () => {
     const { catalog, archived } = catalogFor();
 
     const prepared = preparedOf(
-      await catalog.prepare({ id: "call-1", name: "workspace.archive", args: {} }, run),
+      await catalog.prepare(
+        { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-run" } },
+        run,
+      ),
     );
 
     expect(prepared.approval).toBe("always");
@@ -254,7 +288,10 @@ describe("the agent's tool catalog", () => {
   it("commits a prepared call as the person who approved it", async () => {
     const { catalog, archived, archivals } = catalogFor();
     const prepared = preparedOf(
-      await catalog.prepare({ id: "call-1", name: "workspace.archive", args: {} }, run),
+      await catalog.prepare(
+        { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-run" } },
+        run,
+      ),
     );
 
     const result = await catalog.commit({ prepared, approverUserId: "user-1", run });
@@ -267,7 +304,10 @@ describe("the agent's tool catalog", () => {
   it("refuses a commit the approver could not make themselves", async () => {
     const { catalog, archived } = catalogFor();
     const prepared = preparedOf(
-      await catalog.prepare({ id: "call-1", name: "workspace.archive", args: {} }, run),
+      await catalog.prepare(
+        { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-run" } },
+        run,
+      ),
     );
 
     const result = await catalog.commit({

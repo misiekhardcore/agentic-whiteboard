@@ -1,11 +1,5 @@
 import { canvasShapeName, isCanvasContent, sortCanvasShapes } from "@v2/contracts";
-import type {
-  CanvasBinding,
-  CanvasShape,
-  FocusedShapeOrUnknown,
-  OutputSchema,
-  Snapshot,
-} from "@v2/contracts";
+import type { CanvasBinding, CanvasShape, FocusedShapeOrUnknown, Snapshot } from "@v2/contracts";
 import { z } from "zod";
 
 import { can } from "../can";
@@ -13,15 +7,16 @@ import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
-import { canvasRoomFor, focusedShapeSchema } from "./canvas-write";
+import { canvasRoomFor } from "./canvas-write";
 
 const MAX_SHAPES = 200;
 
-const unknownShapeSchema = z.object({
-  type: z.literal("unknown"),
-  id: z.string(),
-  record: z.custom<CanvasShape>(),
-});
+type CanvasReadOutput = {
+  revision: string;
+  shapes: FocusedShapeOrUnknown[];
+  total: number;
+  truncated: boolean;
+};
 
 function textOf(richText: unknown): string | undefined {
   if (typeof richText !== "object" || richText === null) return undefined;
@@ -94,16 +89,12 @@ function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): Focu
 
 export const canvasRead = defineCapability<
   { workspaceId: string },
-  { revision: string; shapes: FocusedShapeOrUnknown[] },
+  CanvasReadOutput,
   WorkspaceRecord
 >({
   name: "canvas.read",
-  description: "Read the canvas as focused shapes; names the ids other verbs take.",
+  description: "Read canvas shapes in z-order with the ids the write verbs take.",
   input: z.object({ workspaceId: z.string().min(1) }),
-  output: z.object({
-    revision: z.string(),
-    shapes: z.array(z.union([focusedShapeSchema, unknownShapeSchema])),
-  }) as unknown as OutputSchema<{ revision: string; shapes: FocusedShapeOrUnknown[] }>,
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
@@ -121,12 +112,15 @@ export const canvasRead = defineCapability<
       return refusal("unavailable", "The canvas service returned no readable shapes.");
     }
 
-    const shapes = sortCanvasShapes(snapshot.content.shapes).slice(0, MAX_SHAPES);
+    const all = sortCanvasShapes(snapshot.content.shapes);
+    const shapes = all.slice(0, MAX_SHAPES);
     const bindings = snapshot.content.bindings;
 
     return success({
       revision: snapshot.revision,
       shapes: shapes.map((shape) => focusedOf(shape, bindings)),
+      total: all.length,
+      truncated: all.length > shapes.length,
     });
   },
 });

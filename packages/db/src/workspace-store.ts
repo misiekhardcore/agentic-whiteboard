@@ -31,14 +31,12 @@ export type CreatedWorkspaceRow = {
 
 export type WorkspaceStores = {
   findById(id: string): Promise<WorkspaceRow | null>;
-  listForAccount(
-    accountId: string,
-    options: { includeArchived: boolean },
-  ): Promise<WorkspaceSummaryRow[]>;
+  list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRow[]>;
   create(input: {
     accountId: string;
     name: string;
     createdBy: string | null;
+    status?: WorkspaceStatus;
   }): Promise<CreatedWorkspaceRow>;
   setArchived(input: { id: string; archived: boolean; actorUserId: string | null }): Promise<void>;
 };
@@ -54,7 +52,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       return rows.at(0) ?? null;
     },
 
-    async listForAccount(accountId, { includeArchived }) {
+    async list(accountId, { includeArchived }) {
       const rows = await database
         .select({
           id: workspace.id,
@@ -100,7 +98,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           name: row.name,
           description: row.description,
           status: isWorkspaceStatus(row.status) ? row.status : "PLANNING",
-          surfaces: ["doc"],
+          surfaces: ["doc", "canvas"],
           lastActivityAt: activity?.createdAt ?? row.updatedAt,
           touchedBy: activity?.actorName ?? null,
         };
@@ -125,7 +123,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       });
     },
 
-    async create({ accountId, name, createdBy }) {
+    async create({ accountId, name, createdBy, status = "PLANNING" }) {
       const id = randomUUID();
       const docRoomId = randomUUID();
 
@@ -134,7 +132,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           id,
           accountId,
           name,
-          status: "PLANNING",
+          status,
           docRoomId,
         });
 
@@ -148,7 +146,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
         });
       });
 
-      return { id, name, status: "PLANNING" };
+      return { id, name, status };
     },
   };
 }

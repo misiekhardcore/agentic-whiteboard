@@ -165,7 +165,7 @@ describe("the agent service's turn surface", () => {
           docRoomId: "doc-1",
           archived: archived.length > 0,
         }),
-      listForAccount: () => Promise.resolve([]),
+      list: () => Promise.resolve([]),
       create: () => Promise.reject(new Error("not expected")),
       setArchived: (input: { archived: boolean; actorUserId: string | null }) => {
         archived.push(input);
@@ -179,7 +179,7 @@ describe("the agent service's turn surface", () => {
     const { model, checkpointer } = scripted([
       new AIMessage({
         content: "",
-        tool_calls: [{ id: "call-1", name: "workspace.archive", args: {} }],
+        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
       }),
       new AIMessage("Archived."),
     ]);
@@ -233,8 +233,7 @@ describe("the agent service's turn surface", () => {
       toolCallId: "call-1",
       capability: "workspace.archive",
       input: { workspaceId: "ws-1" },
-      description:
-        "Archive a workspace: its document becomes read-only and it leaves the active workspace list.",
+      description: "Archive a workspace; its document becomes read-only.",
     });
 
     expect(archived).toEqual([{ id: "ws-1", archived: true, actorUserId: "user-ada" }]);
@@ -254,7 +253,7 @@ describe("the agent service's turn surface", () => {
           docRoomId: "doc-1",
           archived: false,
         }),
-      listForAccount: () => Promise.resolve([]),
+      list: () => Promise.resolve([]),
       create: () => Promise.reject(new Error("not expected")),
       setArchived: () => Promise.resolve(),
     };
@@ -265,7 +264,7 @@ describe("the agent service's turn surface", () => {
     const { model, checkpointer } = scripted([
       new AIMessage({
         content: "",
-        tool_calls: [{ id: "call-1", name: "workspace.archive", args: {} }],
+        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
       }),
       new AIMessage("Archived."),
     ]);
@@ -473,6 +472,54 @@ describe("the agent service's turn surface", () => {
     expect(memory.runs.get("run-1")).toMatchObject({
       status: "failed",
       abortReason: "model-not-configured",
+    });
+  });
+
+  it("tells the person a conversation is too long instead of relaying the provider's error", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+
+    class TooLargeModel extends ScriptedChatModel {
+      override _generate(
+        messages: BaseMessage[],
+        options?: { signal?: AbortSignal },
+      ): Promise<ChatResult> {
+        this.calls.push({ messages, signal: options?.signal });
+        return Promise.reject(
+          Object.assign(
+            new Error(
+              "Request too large for model `llama-3.3-70b-versatile` on tokens per minute (TPM): " +
+                "Limit 8000, Requested 8612, please reduce your message size and try again.",
+            ),
+            { status: 413 },
+          ),
+        );
+      }
+    }
+
+    const result = await withServer(
+      {
+        store: memory.store,
+        model: new TooLargeModel([]),
+        checkpointer: new MemorySaver(),
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        const response = await fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "What is on my board?" }),
+        });
+
+        return response.text();
+      },
+    );
+
+    expect(result).not.toContain("8612");
+    expect(result).toContain("more than the model can take");
+    expect(memory.runs.get("run-1")).toMatchObject({
+      status: "failed",
+      abortReason: "conversation-too-long",
     });
   });
 

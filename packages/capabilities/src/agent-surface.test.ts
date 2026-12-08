@@ -33,7 +33,7 @@ const context = (actor: Actor): CapabilityContext => ({
   actor,
   workspaces: {
     findById: untouchable,
-    listForAccount: untouchable,
+    list: untouchable,
     create: untouchable,
     setArchived: untouchable,
   },
@@ -65,7 +65,6 @@ const argsFor: Record<string, unknown> = {
   "member.invite": { email: "grace@example.com", role: "member" },
   "member.remove": { memberId: "member-2" },
   "member.changeRole": { memberId: "member-2", role: "admin" },
-  "workspace.create": {},
   "doc.connection": { workspaceId: "ws-1" },
   "doc.save": { workspaceId: "ws-1" },
 };

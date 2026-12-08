@@ -25,7 +25,6 @@ const readLength = defineCapability({
   name: "test.read-length",
   description: "Reads the length of a string it was authorized for.",
   input: z.object({ value: z.string() }),
-  output: z.object({ length: z.number() }),
   authorize: (_ctx, input) => ({ value: input.value }),
   run: (_ctx, _input, resource) => success({ length: resource.value.length }),
 });
@@ -63,7 +62,6 @@ describe("invoke", () => {
       name: "test.gated",
       description: "Only runs when its row is found.",
       input: z.object({}),
-      output: z.object({ ok: z.boolean() }),
       authorize: () => null,
       run: () => {
         ran = true;
@@ -82,7 +80,6 @@ const writer = defineCapability({
   name: "test.write",
   description: "Writes and declares the datasets the write changed.",
   input: z.object({}),
-  output: z.object({ saved: z.boolean() }),
   run: () => success({ saved: true }),
   changes: () => [
     { key: "workspaces", scope: "account" },
@@ -115,7 +112,6 @@ describe("invoke and the changes a call declared", () => {
       name: "test.refusing-write",
       description: "Declares a change but answers a refusal.",
       input: z.object({}),
-      output: z.object({ saved: z.boolean() }),
       run: () => ({ ok: false, code: "forbidden", error: "Not this time." }) as const,
       changes: () => [{ key: "workspaces", scope: "account" }],
     });

@@ -16,9 +16,10 @@ import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
 import { declineMessage } from "./approvals";
-import { cancelledToolResults, trimMessages } from "./messages";
+import { cancelledToolResults } from "./messages";
 import { reasoningTextOf } from "./reasoning";
 import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
+import { capabilityNameOf } from "./wire";
 
 export type AgentOutcome = {
   status: Exclude<AgentRunStatus, "running">;
@@ -51,9 +52,16 @@ export type AgentGraphDependencies = {
   now?: () => Date;
   signal?: AbortSignal;
   newId?: () => string;
-  recursionLimit?: number;
   approverUserId?: string | null;
+  pause?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  rateLimitWaits?: number;
 };
+
+export const RATE_LIMIT_WAITS = 3;
+
+const RATE_LIMIT_MAX_WAIT_MS = 60_000;
+
+const RATE_LIMIT_FALLBACK_MS = 10_000;
 
 const AgentState = Annotation.Root({
   messages: Annotation<BaseMessage[]>({
@@ -68,10 +76,33 @@ const AgentState = Annotation.Root({
 
 const SYSTEM_PROMPT = [
   "You are the agent inside a collaborative whiteboard workspace.",
-  "Read with `doc.read` before answering about the document, and with",
-  "`canvas.read` before changing the canvas. If a tool cannot find what was",
-  "asked for, say so plainly.",
+  "You act for one person.",
+  "Answer from what you actually read, and say plainly when something is missing.",
 ].join(" ");
+
+const DASHBOARD_PROMPT = [
+  SYSTEM_PROMPT,
+  "This conversation is on the dashboard and no workspace is open.",
+  "The board is the account's workspaces grouped by stage; it never holds a",
+  "document's headings.",
+  "Name only workspaces a tool returned.",
+  "Never describe a document's contents.",
+  "A tool that takes a workspaceId takes the id of a workspace you listed or",
+  "created in this conversation.",
+  "When the person asks to change something in a workspace without naming",
+  "one, ask which workspace they mean and call no tool until they answer.",
+].join(" ");
+
+function workspacePrompt(workspaceId: string): string {
+  return [
+    SYSTEM_PROMPT,
+    `This conversation is in the workspace ${workspaceId}.`,
+    "A tool that takes a workspaceId takes that id unless the person names",
+    "another workspace.",
+  ].join(" ");
+}
+
+export { DASHBOARD_PROMPT, SYSTEM_PROMPT };
 
 type ToolApproval = {
   id: string;
@@ -162,6 +193,111 @@ function modelFacing(output: unknown): unknown {
   return copy;
 }
 
+export type ProviderLimit = "size" | "rate";
+
+const SIZE_LIMIT =
+  /request too large|too many tokens|context length|maximum context|reduce the length|prompt is too long/i;
+const RATE_LIMIT =
+  /rate limit|tokens per minute|token per minute|too many requests|quota exceeded|exceeded your current quota|\btpm\b/i;
+
+export function limitKindOf(error: unknown): ProviderLimit | null {
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 6 && current !== null && typeof current === "object"; depth += 1) {
+    const record = current as {
+      status?: unknown;
+      statusCode?: unknown;
+      message?: unknown;
+      cause?: unknown;
+    };
+
+    const status = record.status ?? record.statusCode;
+    const message = typeof record.message === "string" ? record.message : "";
+
+    if (SIZE_LIMIT.test(message) || status === 413) return "size";
+    if (RATE_LIMIT.test(message) || status === 429) return "rate";
+
+    current = record.cause;
+  }
+
+  return null;
+}
+
+function headerFrom(error: unknown, name: string): string | null {
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 6 && current !== null && typeof current === "object"; depth += 1) {
+    const headers = (current as { headers?: unknown }).headers;
+
+    if (typeof headers === "object" && headers !== null) {
+      const read = (headers as { get?: unknown }).get;
+
+      if (typeof read === "function") {
+        const value = (read as (key: string) => unknown).call(headers, name);
+        if (typeof value === "string" && value.length > 0) return value;
+      }
+
+      const plain = headers as Record<string, unknown>;
+      const value = plain[name] ?? plain[name.toLowerCase()];
+      if (typeof value === "string" && value.length > 0) return value;
+    }
+
+    current = (current as { cause?: unknown }).cause;
+  }
+
+  return null;
+}
+
+function durationMsOf(text: string): number | null {
+  const match = /^(?:(\d+(?:\.\d+)?)m)?(\d+(?:\.\d+)?)s$/.exec(text.trim());
+  if (match === null) return null;
+
+  const minutes = match[1] === undefined ? 0 : Number(match[1]);
+  const seconds = Number(match[2]);
+  if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) return null;
+
+  return Math.round(minutes * 60_000 + seconds * 1_000);
+}
+
+export function rateLimitDelayMs(error: unknown): number | null {
+  const retryAfter = headerFrom(error, "retry-after");
+  if (retryAfter !== null) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds)) return Math.max(0, Math.round(seconds * 1_000));
+
+    const at = Date.parse(retryAfter);
+    if (Number.isFinite(at)) return Math.max(0, at - Date.now());
+  }
+
+  const reset = headerFrom(error, "x-ratelimit-reset-tokens");
+  if (reset !== null) {
+    const fromReset = durationMsOf(reset);
+    if (fromReset !== null) return fromReset;
+  }
+
+  const hint = /try again in ([\d.]+(?:m[\d.]+)?s)/i.exec(messageChain(error));
+  return hint === null ? null : durationMsOf(hint[1] ?? "");
+}
+
+function pauseFor(ms: number, signal?: AbortSignal): Promise<void> {
+  const timer = new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+  if (signal === undefined) return timer;
+
+  const cancelled = new Promise<void>((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+
+    signal.addEventListener("abort", () => resolve(), { once: true });
+  });
+
+  return Promise.race([timer, cancelled]);
+}
+
 function toolResult(call: { id: string; name: string }, result: ToolResult): ToolMessage {
   return new ToolMessage({
     tool_call_id: call.id,
@@ -225,7 +361,6 @@ function pendingOf(snapshot: Snapshot): ToolApproval[] {
 function configOf(dependencies: AgentGraphDependencies): Record<string, unknown> {
   return {
     configurable: { thread_id: dependencies.run.conversationId },
-    recursionLimit: dependencies.recursionLimit ?? 12,
   };
 }
 
@@ -240,8 +375,44 @@ function toolCallsOf(message: BaseMessage | undefined) {
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
-  const boundModel = definitions.length > 0 ? model.bindTools!(definitions) : model;
   const newId = dependencies.newId ?? (() => crypto.randomUUID());
+
+  async function ask(
+    bound: { invoke: typeof model.invoke },
+    system: string,
+    history: readonly BaseMessage[],
+  ): Promise<BaseMessage> {
+    const call = () => bound.invoke([new SystemMessage(system), ...history], { signal });
+    const pause = dependencies.pause ?? pauseFor;
+    const waits = dependencies.rateLimitWaits ?? RATE_LIMIT_WAITS;
+
+    let waited = 0;
+
+    for (;;) {
+      try {
+        return await call();
+      } catch (error) {
+        const limit = limitKindOf(error);
+        if (limit === null) throw error;
+
+        console.error("[agent] the model refused the call", limit, error);
+
+        if (limit === "size") {
+          throw new RunEnded({ status: "failed", reason: "conversation-too-long" });
+        }
+
+        const wait = rateLimitDelayMs(error) ?? RATE_LIMIT_FALLBACK_MS;
+
+        if (waited >= waits || wait > RATE_LIMIT_MAX_WAIT_MS) {
+          throw new RunEnded({ status: "failed", reason: "model-rate-limited" });
+        }
+
+        waited += 1;
+        console.error("[agent] waiting out the model's window", wait);
+        await pause(wait, signal);
+      }
+    }
+  }
 
   async function reason(state: typeof AgentState.State) {
     const verdict = await authority.check();
@@ -249,10 +420,10 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       return { outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome };
     }
 
-    const response = await boundModel.invoke(
-      [new SystemMessage(SYSTEM_PROMPT), ...trimMessages(state.messages)],
-      { signal },
-    );
+    const bound = definitions.length > 0 ? model.bindTools!(definitions) : model;
+    const system = run.workspaceId === null ? DASHBOARD_PROMPT : workspacePrompt(run.workspaceId);
+
+    const response = await ask(bound, system, state.messages);
 
     const usage = usageOf(response);
     if (usage !== null) dependencies.onUsage?.(usage);
@@ -306,6 +477,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
   }) {
     const call = payload.call;
     const toolCallId = call.id ?? "";
+    const capabilityName = capabilityNameOf(call.name);
 
     const verdict = await authority.check();
     if (!verdict.ok) {
@@ -318,7 +490,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     dependencies.emit?.({
       type: "tool-input-available",
       toolCallId,
-      toolName: call.name,
+      toolName: capabilityName,
       input: call.args,
     });
 
@@ -326,7 +498,10 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
 
     let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
     try {
-      prepared = await catalog.prepare({ id: toolCallId, name: call.name, args: call.args }, run);
+      prepared = await catalog.prepare(
+        { id: toolCallId, name: capabilityName, args: call.args },
+        run,
+      );
     } catch (error) {
       return finish(target, unavailable(error));
     }
@@ -342,7 +517,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     const value = {
       type: "tool_approval" as const,
       tool_call_id: toolCallId,
-      name: call.name,
+      name: pc.name,
       args: pc.args,
       description: pc.description,
     };

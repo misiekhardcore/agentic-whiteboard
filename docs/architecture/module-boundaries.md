@@ -50,8 +50,7 @@ which this app has. The question was which parts are worth adopting.
 The reference splits commands from queries and dispatches them through an
 application service. This app has no dispatcher to justify the classes: a
 capability record already carries the input schema, the authorization that loads
-and returns the row, the handler, the output schema, the presentation and the
-paths to revalidate. Those are the command and the application service in one
+and returns the row, the handler, the presentation and the paths to revalidate. Those are the command and the application service in one
 declaration, and `invoke()` is the single pipeline that cannot be skipped. A
 command class would add a second description of the same operation.
 

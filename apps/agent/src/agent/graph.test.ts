@@ -1,9 +1,7 @@
 import { AIMessage, HumanMessage, isToolMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import type { UIMessageChunk } from "ai";
-import { tool } from "langchain/tools";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
@@ -25,11 +23,14 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
 
   const port: ToolCatalog = {
     definitions: () => [
-      tool({
-        name: "doc.read",
-        description: "Read the document.",
-        schema: z.object({ view: z.object({ kind: z.string() }) }),
-      }),
+      {
+        type: "function" as const,
+        function: {
+          name: "doc.read",
+          description: "Read the document.",
+          parameters: { type: "object", properties: { view: { type: "object" } } },
+        },
+      },
     ],
     prepare: (call) =>
       Promise.resolve({
@@ -127,10 +128,9 @@ describe("the agent graph", () => {
 
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(2);
-    expect(model.boundTools[0]!.map((tool) => tool.name)).toEqual(["doc.read"]);
+    expect(model.boundTools[0]!.map((tool) => tool.function.name)).toEqual(["doc.read"]);
     expect(model.boundTools[0]![0]).toMatchObject({
-      name: "doc.read",
-      description: "Read the document.",
+      function: { name: "doc.read", description: "Read the document." },
     });
     expect(executed).toEqual([
       {
@@ -370,7 +370,7 @@ describe("the agent graph", () => {
           check: () => {
             checks += 1;
             return Promise.resolve<AuthorityVerdict>(
-              checks === 1
+              checks <= 1
                 ? { ok: true }
                 : { ok: false, status: "aborted", reason: "membership-removed" },
             );
@@ -400,31 +400,22 @@ describe("the agent graph", () => {
     ).rejects.toThrow();
   });
 
-  it("keeps the complete transcript while trimming only the model's view", async () => {
+  it("sends the transcript as it stands, however long it grew", async () => {
     const checkpointer = new MemorySaver();
     const long = "x".repeat(20_000);
-    const first = dependencies(new ScriptedChatModel([new AIMessage(long), new AIMessage(long)]), {
-      checkpointer,
-    });
+    const first = dependencies(new ScriptedChatModel([new AIMessage(long)]), { checkpointer });
 
     await runAgentTurn(first, "First.");
-    await runAgentTurn(
-      dependencies(new ScriptedChatModel([new AIMessage("Ok.")]), { checkpointer }),
-      "Second.",
-    );
 
     const second = new ScriptedChatModel([new AIMessage("Third.")]);
     await runAgentTurn(dependencies(second, { checkpointer }), "Third.");
 
-    expect((await readCheckpoint(dependencies(second, { checkpointer }))).length).toBeGreaterThan(
-      3,
-    );
     const shown = second.calls[0]?.messages ?? [];
-    const length = shown.reduce(
-      (total, message) =>
-        total + (typeof message.content === "string" ? message.content.length : 0),
-      0,
-    );
-    expect(length).toBeLessThan(30_000);
+
+    expect(
+      shown.filter((message) => message.content === long),
+      "the earlier answer reaches the model whole",
+    ).toHaveLength(1);
+    expect(JSON.stringify(shown)).not.toContain("truncated");
   });
 });

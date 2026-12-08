@@ -35,14 +35,12 @@ export type NewWorkspaceRecord = {
 
 export type WorkspaceReader = {
   findById(id: string): Promise<WorkspaceRecord | null>;
-  listForAccount(
-    accountId: string,
-    options: { includeArchived: boolean },
-  ): Promise<WorkspaceSummaryRecord[]>;
+  list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRecord[]>;
   create(input: {
     accountId: string;
     name: string;
     createdBy: string | null;
+    status?: WorkspaceStatus;
   }): Promise<NewWorkspaceRecord>;
   setArchived(input: { id: string; archived: boolean; actorUserId: string | null }): Promise<void>;
 };

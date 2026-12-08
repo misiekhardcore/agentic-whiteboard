@@ -32,12 +32,16 @@ import { Spinner } from "@konopskidev/ui/components/spinner";
 import type { AgentApprovalView, AgentThread, ApprovalDecision } from "@v2/contracts";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { actionTextOf, answerShowsContent } from "./agent-transcript";
 import { ApprovalCard } from "./ApprovalCard";
 import { canvasHandoversOf } from "./canvas-handover";
-import { useCanvasActions } from "./CanvasActions";
+import { useOptionalCanvasActions } from "./CanvasActions";
+
+import { routes } from "@/src/routes";
+import { createdWorkspacesOf, workspacesToEnter } from "@/src/ui/agent/createdWorkspace";
 
 function textOf(message: UIMessage): string {
   return message.parts
@@ -50,12 +54,13 @@ type RunState = Pick<AgentThread, "runId" | "status" | "abortReason">;
 
 const NO_RUN: RunState = { runId: null, status: "idle", abortReason: null };
 
-async function fetchThread(workspaceId: string): Promise<AgentThread | { error: string }> {
+const THREAD_URL = "/api/agent/thread";
+
+const TURNS_URL = "/api/agent/turns";
+
+async function fetchThread(): Promise<AgentThread | { error: string }> {
   try {
-    const response = await fetch(
-      `/api/agent/thread?workspaceId=${encodeURIComponent(workspaceId)}`,
-      { cache: "no-store" },
-    );
+    const response = await fetch(THREAD_URL, { cache: "no-store" });
 
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as { error?: unknown };
@@ -158,16 +163,16 @@ function MessageView({ message }: { message: UIMessage }) {
   );
 }
 
-export function AgentPanel({ workspaceId }: { workspaceId: string }) {
+export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
-        api: "/api/agent/turns",
+        api: TURNS_URL,
         prepareSendMessagesRequest: ({ messages, messageId }) => {
           const last = messages.at(-1);
           return {
             body: {
-              workspaceId,
+              ...(workspaceId === undefined ? {} : { workspaceId }),
               messageId: messageId ?? last?.id ?? "",
               text: last === undefined ? "" : textOf(last),
             },
@@ -190,16 +195,23 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const sent = useRef(false);
-  const { publish } = useCanvasActions();
+  const router = useRouter();
+  const canvasActions = useOptionalCanvasActions();
+  const publish = canvasActions?.publish;
   const published = useRef(new Set<string>());
+  const navigated = useRef(new Set<string>());
+  const known = useRef(new Set<string>());
 
   const streaming = status === "submitted" || status === "streaming";
 
   const remember = useCallback((loaded: readonly UIMessage[]) => {
     for (const handover of canvasHandoversOf(loaded)) published.current.add(handover.id);
+    for (const created of createdWorkspacesOf(loaded)) known.current.add(created.id);
   }, []);
 
   useEffect(() => {
+    if (publish === undefined) return;
+
     for (const handover of canvasHandoversOf(messages)) {
       if (published.current.has(handover.id)) continue;
 
@@ -208,8 +220,19 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
     }
   }, [messages, publish]);
 
+  useEffect(() => {
+    if (workspaceId !== undefined) return;
+
+    for (const created of workspacesToEnter(messages, known.current)) {
+      if (navigated.current.has(created.id)) continue;
+
+      navigated.current.add(created.id);
+      router.push(routes.workspace(created.id));
+    }
+  }, [messages, router, workspaceId]);
+
   const load = useCallback(async () => {
-    const thread = await fetchThread(workspaceId);
+    const thread = await fetchThread();
 
     if ("error" in thread) {
       setThreadError(thread.error);
@@ -223,12 +246,12 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
     setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
     setThreadError(null);
     setLoading(false);
-  }, [remember, setMessages, workspaceId]);
+  }, [remember, setMessages]);
 
   useEffect(() => {
     let active = true;
 
-    void fetchThread(workspaceId).then((thread) => {
+    void fetchThread().then((thread) => {
       if (!active) return;
 
       if ("error" in thread) {
@@ -248,13 +271,13 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
     return () => {
       active = false;
     };
-  }, [remember, setMessages, workspaceId]);
+  }, [remember, setMessages]);
 
   useEffect(() => {
     if (!sent.current || streaming) return;
     sent.current = false;
 
-    void fetchThread(workspaceId).then((thread) => {
+    void fetchThread().then((thread) => {
       if ("error" in thread) {
         setThreadError(thread.error);
         return;
@@ -266,7 +289,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
       setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
       setThreadError(null);
     });
-  }, [remember, setMessages, streaming, workspaceId]);
+  }, [remember, setMessages, streaming]);
 
   async function send(submission: { text: string; files: readonly File[] }): Promise<void> {
     if (submission.text.length === 0 || streaming) return;
@@ -359,7 +382,7 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
                     <EmptyHeader>
                       <EmptyTitle>Nothing asked yet</EmptyTitle>
                       <EmptyDescription>
-                        Ask the agent to read this workspace&apos;s document.
+                        Ask the agent to read a document or change something on the canvas.
                       </EmptyDescription>
                     </EmptyHeader>
                   </Empty>

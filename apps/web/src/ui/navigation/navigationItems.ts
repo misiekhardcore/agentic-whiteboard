@@ -35,6 +35,7 @@ export function navigationFor({
 
   return {
     primary: [
+      { href: routes.dashboard, label: "Dashboard" },
       { href: routes.workspaces, label: "Workspaces" },
       { href: routes.dashboardSettings, label: "Settings" },
     ],

@@ -6,51 +6,14 @@ import type { OrganizationView } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
-const roleSchema = z.enum(["owner", "admin", "member"]);
-
-const accountSummarySchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  role: roleSchema,
-  memberCount: z.number().int().nonnegative(),
-});
-
-const viewSchema = z.object({
-  account: z.object({ id: z.string(), name: z.string(), personal: z.boolean() }),
-  role: roleSchema.nullable(),
-  facts: z.object({ emailVerified: z.boolean(), ownedOrganizations: z.number().int() }),
-  owned: z.array(accountSummarySchema),
-  memberOf: z.array(accountSummarySchema),
-  members: z.array(
-    z.object({
-      memberId: z.string(),
-      organizationId: z.string(),
-      userId: z.string(),
-      role: roleSchema,
-      name: z.string(),
-      email: z.string(),
-    }),
-  ),
-  invitations: z.array(
-    z.object({
-      id: z.string(),
-      email: z.string(),
-      role: roleSchema,
-      expiresAt: z.string(),
-    }),
-  ),
-});
-
 export const organizationRead = defineCapability<
   Record<string, never>,
   { view: OrganizationView },
   OrganizationView | typeof AGENT_CALL
 >({
   name: "organization.read",
-  description:
-    "Read the active account's Organization section: role, members, pending invitations and the person's organizations.",
+  description: "Read the Organization section: role, members, invitations.",
   input: z.object({}),
-  output: z.object({ view: viewSchema }),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;
 

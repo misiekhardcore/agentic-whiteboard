@@ -1,4 +1,4 @@
-import type { StructuredToolInterface } from "@langchain/core/tools";
+import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { capabilities, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
 import type {
   CapabilityCall,
@@ -15,7 +15,8 @@ import type {
   RoomOwnerPort,
   UserActor,
 } from "@v2/contracts";
-import { tool } from "langchain/tools";
+
+import { capabilityNameOf, toolDefinitionOf } from "./wire";
 
 export type AgentRunContext = {
   runId: string;
@@ -27,8 +28,6 @@ export type AgentRunContext = {
 };
 
 export type ToolCall = { id: string; name: string; args: unknown };
-
-export type AgentTool = StructuredToolInterface;
 
 export type ToolResult = { ok: boolean; output: unknown };
 
@@ -49,7 +48,7 @@ export type PrepareOutcome =
   { kind: "ready"; prepared: PreparedCall } | { kind: "refused"; result: ToolResult };
 
 export type ToolCatalog = {
-  definitions(): AgentTool[];
+  definitions(): ToolDefinition[];
   prepare(call: ToolCall, run: AgentRunContext): Promise<PrepareOutcome>;
   execute(prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult>;
   commit(input: {
@@ -61,20 +60,8 @@ export type ToolCatalog = {
 
 type ToolCapability = (typeof capabilities)[number] & { modelSchema: ModelSchema };
 
-function agentTool(capability: ToolCapability) {
-  return tool({
-    name: capability.name,
-    description: capability.description,
-    schema: capability.modelSchema,
-  });
-}
-
-const suppliedValues: Record<
-  RunSuppliedField,
-  (run: AgentRunContext, callId: string) => string | null
-> = {
+const suppliedValues: Record<RunSuppliedField, (run: AgentRunContext, callId: string) => string> = {
   idempotencyKey: (run, callId) => idempotencyKeyFor(run.runId, callId),
-  workspaceId: (run) => run.workspaceId,
 };
 
 function runValuesOf(
@@ -88,8 +75,7 @@ function runValuesOf(
   for (const field of RUN_SUPPLIED_FIELDS) {
     if (!(field in shape)) continue;
 
-    const value = suppliedValues[field](run, callId);
-    if (value !== null) values[field] = value;
+    values[field] = suppliedValues[field](run, callId);
   }
 
   return values;
@@ -153,7 +139,8 @@ export function createToolCatalog(ports: {
   });
 
   function capabilityNamed(name: string): ToolCapability | undefined {
-    return capabilities.find((candidate) => candidate.name === name);
+    const capabilityName = capabilityNameOf(name);
+    return capabilities.find((candidate) => candidate.name === capabilityName);
   }
 
   const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
@@ -169,8 +156,8 @@ export function createToolCatalog(ports: {
   };
 
   return {
-    definitions(): AgentTool[] {
-      return capabilities.map(agentTool);
+    definitions(): ToolDefinition[] {
+      return capabilities.map(toolDefinitionOf);
     },
 
     async prepare(call, run): Promise<PrepareOutcome> {
@@ -250,21 +237,7 @@ export function createToolCatalog(ports: {
 }
 
 export function agentWorkspaces(
-  port: Pick<WorkspaceReader, "findById" | "setArchived">,
+  port: Pick<WorkspaceReader, "findById" | "list" | "create" | "setArchived">,
 ): WorkspaceReader {
-  return {
-    ...port,
-    listForAccount: () =>
-      Promise.reject(
-        new Error(
-          "The agent does not list accounts. This slice does not implement account listing.",
-        ),
-      ),
-    create: () =>
-      Promise.reject(
-        new Error(
-          "The agent does not create workspaces in this slice. This slice does not implement workspace creation.",
-        ),
-      ),
-  };
+  return { ...port };
 }

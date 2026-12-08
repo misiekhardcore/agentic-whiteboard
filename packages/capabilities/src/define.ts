@@ -1,10 +1,10 @@
-import type { Capability, Result } from "@v2/contracts";
+import type { Capability, InputSchema, Result } from "@v2/contracts";
 import { z } from "zod";
 
 import type { CapabilityContext } from "./context";
 import { invoke } from "./invoke";
 
-export const RUN_SUPPLIED_FIELDS = ["workspaceId", "idempotencyKey"] as const;
+export const RUN_SUPPLIED_FIELDS = ["idempotencyKey"] as const;
 
 export type RunSuppliedField = (typeof RUN_SUPPLIED_FIELDS)[number];
 
@@ -30,13 +30,12 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
 export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
   AppCapability<Input, Output, Resource>,
   "modelSchema" | "call"
->;
+> & { input: InputSchema<Input> & ModelSchema };
 
-function modelInputOf(input: unknown): ModelSchema {
-  const schema = input as ModelSchema;
-  const kept: Record<string, (typeof schema.shape)[string]> = {};
+function modelInputOf(input: ModelSchema): ModelSchema {
+  const kept: Record<string, (typeof input.shape)[string]> = {};
 
-  for (const [field, fieldSchema] of Object.entries(schema.shape)) {
+  for (const [field, fieldSchema] of Object.entries(input.shape)) {
     if (!runSupplied.has(field)) kept[field] = fieldSchema;
   }
 

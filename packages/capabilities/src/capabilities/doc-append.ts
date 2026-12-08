@@ -3,7 +3,13 @@ import { z } from "zod";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 
-import { blockIdFor, blockWriteSchema, idempotencyKeySchema, writeDoc } from "./doc-write";
+import {
+  blockIdFor,
+  blockWriteSchema,
+  docBlockOf,
+  idempotencyKeySchema,
+  writeDoc,
+} from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
 export const docAppend = defineCapability<
@@ -16,21 +22,15 @@ export const docAppend = defineCapability<
   WorkspaceRecord
 >({
   name: "doc.append",
-  description: "Append one block to a workspace document, exactly once per request key.",
+  description: "Append one block; a heading level defaults to 1.",
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,
     block: blockWriteSchema,
   }),
-  output: z.object({ revision: z.string(), applied: z.number().int(), blockId: z.string() }),
   authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
   run: (context, input, workspace) => {
-    const block = {
-      id: blockIdFor(input.idempotencyKey),
-      kind: input.block.kind,
-      level: input.block.kind === "paragraph" ? null : input.block.level,
-      text: input.block.text,
-    };
+    const block = docBlockOf(blockIdFor(input.idempotencyKey), input.block);
 
     return writeDoc(context, workspace, {
       idempotencyKey: input.idempotencyKey,

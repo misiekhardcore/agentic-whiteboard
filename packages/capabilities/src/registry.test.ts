@@ -29,14 +29,12 @@ describe("the capability registry's tool projection", () => {
     }
   });
 
-  it("leaves the workspace and the replay key to the run, in every capability", () => {
-    expect(capabilities.some((capability) => "workspaceId" in capability.modelSchema.shape)).toBe(
-      false,
-    );
+  it("asks the model for the workspace a tool acts on, and never for the replay key", () => {
+    const docRead = capabilities.find((capability) => capability.name === "doc.read");
+    expect(docRead?.modelSchema.shape).toHaveProperty("workspaceId");
 
     for (const capability of capabilities) {
       const projected = JSON.stringify(schemaOf(capability.name));
-      expect(projected, capability.name).not.toContain("workspaceId");
       expect(projected, capability.name).not.toContain("idempotencyKey");
     }
   });
@@ -79,7 +77,7 @@ describe("the capability registry's tool projection", () => {
       )
       .reduce((total, one) => total + one, 0);
 
-    expect(chars).toBeLessThan(13_000);
+    expect(chars).toBeLessThan(14_000);
   });
 
   it("says which shape field is drawn and which is hidden", () => {
@@ -89,7 +87,7 @@ describe("the capability registry's tool projection", () => {
     expect(shape?.note?.description).toBe("a hidden annotation, never drawn");
   });
 
-  it("sends a field's limits with the schema the model reads", () => {
+  it("keeps a field's limits in the schema the capability validates", () => {
     const create = JSON.stringify(schemaOf("canvas.create"));
 
     expect(create).toContain('"maxLength":10000');
@@ -121,9 +119,9 @@ describe("the capability registry's tool projection", () => {
 
   it("still enforces the limits its schema advertises", () => {
     const create = capabilities.find((candidate) => candidate.name === "canvas.create");
-    const input = create?.input as unknown as {
-      safeParse: (value: unknown) => { success: boolean };
-    };
+    if (create === undefined) throw new Error("canvas.create is not registered");
+
+    const input = create.input;
     const base = { workspaceId: "ws_demo", idempotencyKey: "run-1-call-1" };
 
     expect(
