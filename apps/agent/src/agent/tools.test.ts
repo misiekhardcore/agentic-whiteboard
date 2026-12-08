@@ -153,15 +153,15 @@ describe("the agent's tool catalog", () => {
     expect(shapeOfDefinition("workspace.archive")).toEqual(["workspaceId"]);
   });
 
-  it("sends the provider a compact schema, and leaves the limits to the capability", () => {
+  it("sends the provider the capability's own schema, limits included", () => {
     const definition = catalogFor()
       .catalog.definitions()
       .find((candidate) => candidate.function.name === "canvas.create");
     const parameters = JSON.stringify(definition?.function.parameters);
 
-    expect(parameters).not.toContain('"maxLength"');
-    expect(parameters).not.toContain('"maxItems"');
-    expect(parameters).not.toContain('"pattern"');
+    expect(parameters).toContain('"maxLength":10000');
+    expect(parameters).toContain('"maxItems":50');
+    expect(parameters).toContain('"pattern":"^(shape:)?[A-Za-z0-9_-]{1,120}$"');
     expect(parameters).toContain('"enum":["geo","text","note","arrow","line","draw"]');
   });
 

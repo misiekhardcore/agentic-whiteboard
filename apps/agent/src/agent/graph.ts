@@ -1,4 +1,3 @@
-import type { ToolDefinition } from "@langchain/core/language_models/base";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { HumanMessage, isAIMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
@@ -17,7 +16,7 @@ import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
 import { declineMessage } from "./approvals";
-import { cancelledToolResults, CHARS_PER_TOKEN, estimateTokens, trimMessages } from "./messages";
+import { cancelledToolResults } from "./messages";
 import { reasoningTextOf } from "./reasoning";
 import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
 
@@ -52,16 +51,16 @@ export type AgentGraphDependencies = {
   now?: () => Date;
   signal?: AbortSignal;
   newId?: () => string;
-  recursionLimit?: number;
   approverUserId?: string | null;
-  requestTokens?: number;
+  pause?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  rateLimitWaits?: number;
 };
 
-export const DEFAULT_REQUEST_TOKENS = 5_000;
+export const RATE_LIMIT_WAITS = 3;
 
-const MIN_MESSAGE_TOKENS = 500;
+const RATE_LIMIT_MAX_WAIT_MS = 60_000;
 
-const RESERVE_TOKENS = 100;
+const RATE_LIMIT_FALLBACK_MS = 10_000;
 
 const AgentState = Annotation.Root({
   messages: Annotation<BaseMessage[]>({
@@ -193,18 +192,12 @@ function modelFacing(output: unknown): unknown {
   return copy;
 }
 
-function toolSchemaTokens(definitions: readonly ToolDefinition[]): number {
-  return definitions.reduce(
-    (total, definition) => total + Math.ceil(JSON.stringify(definition).length / CHARS_PER_TOKEN),
-    0,
-  );
-}
-
 export type ProviderLimit = "size" | "rate";
 
 const SIZE_LIMIT =
   /request too large|too many tokens|context length|maximum context|reduce the length|prompt is too long/i;
-const RATE_LIMIT = /rate limit|tokens per minute|token per minute|too many requests|\btpm\b/i;
+const RATE_LIMIT =
+  /rate limit|tokens per minute|token per minute|too many requests|quota exceeded|exceeded your current quota|\btpm\b/i;
 
 export function limitKindOf(error: unknown): ProviderLimit | null {
   let current: unknown = error;
@@ -229,13 +222,79 @@ export function limitKindOf(error: unknown): ProviderLimit | null {
   return null;
 }
 
-function requestTokensFor(dependencies: AgentGraphDependencies): number {
-  if (dependencies.requestTokens !== undefined && dependencies.requestTokens > 0) {
-    return dependencies.requestTokens;
+function headerFrom(error: unknown, name: string): string | null {
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 6 && current !== null && typeof current === "object"; depth += 1) {
+    const headers = (current as { headers?: unknown }).headers;
+
+    if (typeof headers === "object" && headers !== null) {
+      const read = (headers as { get?: unknown }).get;
+
+      if (typeof read === "function") {
+        const value = (read as (key: string) => unknown).call(headers, name);
+        if (typeof value === "string" && value.length > 0) return value;
+      }
+
+      const plain = headers as Record<string, unknown>;
+      const value = plain[name] ?? plain[name.toLowerCase()];
+      if (typeof value === "string" && value.length > 0) return value;
+    }
+
+    current = (current as { cause?: unknown }).cause;
   }
 
-  const configured = Number(process.env.AGENT_REQUEST_TOKENS);
-  return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_REQUEST_TOKENS;
+  return null;
+}
+
+function durationMsOf(text: string): number | null {
+  const match = /^(?:(\d+(?:\.\d+)?)m)?(\d+(?:\.\d+)?)s$/.exec(text.trim());
+  if (match === null) return null;
+
+  const minutes = match[1] === undefined ? 0 : Number(match[1]);
+  const seconds = Number(match[2]);
+  if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) return null;
+
+  return Math.round(minutes * 60_000 + seconds * 1_000);
+}
+
+export function rateLimitDelayMs(error: unknown): number | null {
+  const retryAfter = headerFrom(error, "retry-after");
+  if (retryAfter !== null) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds)) return Math.max(0, Math.round(seconds * 1_000));
+
+    const at = Date.parse(retryAfter);
+    if (Number.isFinite(at)) return Math.max(0, at - Date.now());
+  }
+
+  const reset = headerFrom(error, "x-ratelimit-reset-tokens");
+  if (reset !== null) {
+    const fromReset = durationMsOf(reset);
+    if (fromReset !== null) return fromReset;
+  }
+
+  const hint = /try again in ([\d.]+(?:m[\d.]+)?s)/i.exec(messageChain(error));
+  return hint === null ? null : durationMsOf(hint[1] ?? "");
+}
+
+function pauseFor(ms: number, signal?: AbortSignal): Promise<void> {
+  const timer = new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+  if (signal === undefined) return timer;
+
+  const cancelled = new Promise<void>((resolve) => {
+    if (signal.aborted) {
+      resolve();
+      return;
+    }
+
+    signal.addEventListener("abort", () => resolve(), { once: true });
+  });
+
+  return Promise.race([timer, cancelled]);
 }
 
 function toolResult(call: { id: string; name: string }, result: ToolResult): ToolMessage {
@@ -301,7 +360,6 @@ function pendingOf(snapshot: Snapshot): ToolApproval[] {
 function configOf(dependencies: AgentGraphDependencies): Record<string, unknown> {
   return {
     configurable: { thread_id: dependencies.run.conversationId },
-    recursionLimit: dependencies.recursionLimit ?? 12,
   };
 }
 
@@ -317,42 +375,40 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
   const newId = dependencies.newId ?? (() => crypto.randomUUID());
-  const requestTokens = requestTokensFor(dependencies);
 
   async function ask(
     bound: { invoke: typeof model.invoke },
     system: string,
     history: readonly BaseMessage[],
-    budget: number,
   ): Promise<BaseMessage> {
-    const call = (maxTokens: number) =>
-      bound.invoke([new SystemMessage(system), ...trimMessages(history, { maxTokens })], {
-        signal,
-      });
+    const call = () => bound.invoke([new SystemMessage(system), ...history], { signal });
+    const pause = dependencies.pause ?? pauseFor;
+    const waits = dependencies.rateLimitWaits ?? RATE_LIMIT_WAITS;
 
-    try {
-      return await call(budget);
-    } catch (error) {
-      const limit = limitKindOf(error);
-      if (limit === null) throw error;
+    let waited = 0;
 
-      console.error("[agent] the model refused the call", limit, error);
-
-      if (limit === "rate") {
-        throw new RunEnded({ status: "failed", reason: "model-rate-limited" });
-      }
-
+    for (;;) {
       try {
-        return await call(Math.max(MIN_MESSAGE_TOKENS, Math.floor(budget / 2)));
-      } catch (retryError) {
-        const retryLimit = limitKindOf(retryError);
-        if (retryLimit === null) throw retryError;
-        console.error("[agent] the model refused the retry", retryLimit, retryError);
+        return await call();
+      } catch (error) {
+        const limit = limitKindOf(error);
+        if (limit === null) throw error;
 
-        throw new RunEnded({
-          status: "failed",
-          reason: retryLimit === "rate" ? "model-rate-limited" : "conversation-too-long",
-        });
+        console.error("[agent] the model refused the call", limit, error);
+
+        if (limit === "size") {
+          throw new RunEnded({ status: "failed", reason: "conversation-too-long" });
+        }
+
+        const wait = rateLimitDelayMs(error) ?? RATE_LIMIT_FALLBACK_MS;
+
+        if (waited >= waits || wait > RATE_LIMIT_MAX_WAIT_MS) {
+          throw new RunEnded({ status: "failed", reason: "model-rate-limited" });
+        }
+
+        waited += 1;
+        console.error("[agent] waiting out the model's window", wait);
+        await pause(wait, signal);
       }
     }
   }
@@ -366,15 +422,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     const bound = definitions.length > 0 ? model.bindTools!(definitions) : model;
     const system = run.workspaceId === null ? DASHBOARD_PROMPT : workspacePrompt(run.workspaceId);
 
-    const messageTokens = Math.max(
-      MIN_MESSAGE_TOKENS,
-      requestTokens -
-        estimateTokens(new SystemMessage(system)) -
-        toolSchemaTokens(definitions) -
-        RESERVE_TOKENS,
-    );
-
-    const response = await ask(bound, system, state.messages, messageTokens);
+    const response = await ask(bound, system, state.messages);
 
     const usage = usageOf(response);
     if (usage !== null) dependencies.onUsage?.(usage);

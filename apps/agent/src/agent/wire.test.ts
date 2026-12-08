@@ -1,45 +1,38 @@
 import { capabilities } from "@v2/capabilities";
 import { describe, expect, it } from "vitest";
 
-import { CATALOGUE_CHARS_BUDGET, toolWireOf } from "./wire";
+import { toolDefinitionOf } from "./wire";
 
-const wire = capabilities.map(toolWireOf);
+const definitions = capabilities.map(toolDefinitionOf);
 
 const parametersOf = (name: string) => {
-  const tool = wire.find((candidate) => candidate.function.name === name);
-  if (tool === undefined) throw new Error(`${name} is not on the wire`);
+  const tool = definitions.find((candidate) => candidate.function.name === name);
+  if (tool === undefined) throw new Error(`${name} is not offered to the model`);
 
   return tool.function.parameters as {
+    $schema?: string;
     required?: string[];
     properties?: Record<string, unknown>;
   };
 };
 
-describe("the catalogue the model reads", () => {
-  it("fits one minute's share of a two-tool turn", () => {
-    const characters = wire.reduce((total, tool) => total + JSON.stringify(tool).length, 0);
+describe("the definition the model reads", () => {
+  it("is the schema the capability declares, limit for limit", () => {
+    const parameters = parametersOf("canvas.create");
+    const shapes = parameters.properties?.shapes as {
+      minItems?: number;
+      maxItems?: number;
+      items?: { properties?: Record<string, { pattern?: string }> };
+    };
+    const json = JSON.stringify(parameters);
 
-    expect(characters).toBeLessThanOrEqual(CATALOGUE_CHARS_BUDGET);
-  });
-
-  it("leaves out the limits only the capability validates", () => {
-    const json = JSON.stringify(wire);
-
-    for (const keyword of [
-      "$schema",
-      "additionalProperties",
-      "maxLength",
-      "maxItems",
-      "minItems",
-      "minLength",
-      "exclusiveMinimum",
-      "exclusiveMaximum",
-      "pattern",
-      "minimum",
-      "maximum",
-    ]) {
-      expect(json, keyword).not.toContain(`"${keyword}"`);
-    }
+    expect(parameters.$schema).toBe("https://json-schema.org/draft/2020-12/schema");
+    expect(shapes.minItems).toBe(1);
+    expect(shapes.maxItems).toBe(50);
+    expect(shapes.items?.properties?.id?.pattern).toBe("^(shape:)?[A-Za-z0-9_-]{1,120}$");
+    expect(json).toContain('"minLength"');
+    expect(json).toContain('"exclusiveMinimum"');
+    expect(json).toContain('"additionalProperties"');
   });
 
   it("still names every required field and every choice", () => {
@@ -67,15 +60,5 @@ describe("the catalogue the model reads", () => {
 
     expect(shapes.items?.properties?.text?.description).toBe("the text drawn on the shape");
     expect(shapes.items?.properties?.note?.description).toBe("a hidden annotation, never drawn");
-  });
-
-  it("describes every tool in one short line", () => {
-    for (const tool of wire) {
-      const description = tool.function.description ?? "";
-
-      expect(description.length, tool.function.name).toBeGreaterThan(0);
-      expect(description.length, tool.function.name).toBeLessThanOrEqual(80);
-      expect(description, tool.function.name).not.toContain("\n");
-    }
   });
 });

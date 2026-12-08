@@ -16,7 +16,7 @@ import type {
   UserActor,
 } from "@v2/contracts";
 
-import { toolWireOf } from "./wire";
+import { toolDefinitionOf } from "./wire";
 
 export type AgentRunContext = {
   runId: string;
@@ -156,7 +156,7 @@ export function createToolCatalog(ports: {
 
   return {
     definitions(): ToolDefinition[] {
-      return capabilities.map(toolWireOf);
+      return capabilities.map(toolDefinitionOf);
     },
 
     async prepare(call, run): Promise<PrepareOutcome> {
