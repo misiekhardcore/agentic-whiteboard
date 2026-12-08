@@ -24,12 +24,8 @@ export function agentBaseUrl(): string {
   return url === undefined || url.length === 0 ? DEFAULT_AGENT_URL : url.replace(/\/+$/, "");
 }
 
-export function conversationFor(workspaceId: string, userId: string): string {
-  return `workspace:${workspaceId}:user:${userId}`;
-}
-
-export function dashboardConversationFor(userId: string): string {
-  return `dashboard:user:${userId}`;
+export function conversationFor(userId: string): string {
+  return `user:${userId}`;
 }
 
 export type OpenTurn =
@@ -40,35 +36,25 @@ export type OpenTurn =
 
 export async function openTurn(input: {
   session: SessionActor;
-  workspaceId: string;
+  workspaceId: string | null;
   messageId: string;
 }): Promise<OpenTurn> {
-  const workspace = await invoke(
-    readWorkspace,
-    { actor: input.session.actor, ...getDependencies() },
-    { workspaceId: input.workspaceId },
-  );
+  if (input.workspaceId !== null) {
+    const workspace = await invoke(
+      readWorkspace,
+      { actor: input.session.actor, ...getDependencies() },
+      { workspaceId: input.workspaceId },
+    );
 
-  if (!workspace.ok) {
-    return { state: "refused", code: workspace.code, message: workspace.error };
+    if (!workspace.ok) {
+      return { state: "refused", code: workspace.code, message: workspace.error };
+    }
   }
 
   return openRun({
-    conversationId: conversationFor(input.workspaceId, input.session.actor.userId),
+    conversationId: conversationFor(input.session.actor.userId),
     messageId: input.messageId,
     workspaceId: input.workspaceId,
-    session: input.session,
-  });
-}
-
-export async function openDashboardTurn(input: {
-  session: SessionActor;
-  messageId: string;
-}): Promise<OpenTurn> {
-  return openRun({
-    conversationId: dashboardConversationFor(input.session.actor.userId),
-    messageId: input.messageId,
-    workspaceId: null,
     session: input.session,
   });
 }
@@ -98,32 +84,11 @@ async function openRun(input: {
     : { state: "existing", runId: opened.run.id, status: opened.run.status };
 }
 
-async function readableWorkspace(session: SessionActor, workspaceId: string): Promise<boolean> {
-  const workspace = await invoke(
-    readWorkspace,
-    { actor: session.actor, ...getDependencies() },
-    { workspaceId },
-  );
-
-  return workspace.ok;
-}
-
 export type ThreadOutcome =
-  | { state: "ready"; thread: AgentThread }
-  | { state: "refused" }
-  | { state: "unavailable"; message: string };
+  { state: "ready"; thread: AgentThread } | { state: "unavailable"; message: string };
 
-export async function loadThread(
-  session: SessionActor,
-  workspaceId: string,
-): Promise<ThreadOutcome> {
-  if (!(await readableWorkspace(session, workspaceId))) return { state: "refused" };
-
-  return readThread(conversationFor(workspaceId, session.actor.userId), session.actor.accountId);
-}
-
-export async function loadDashboardThread(session: SessionActor): Promise<ThreadOutcome> {
-  return readThread(dashboardConversationFor(session.actor.userId), session.actor.accountId);
+export async function loadThread(session: SessionActor): Promise<ThreadOutcome> {
+  return readThread(conversationFor(session.actor.userId), session.actor.accountId);
 }
 
 export async function forwardTurn(runId: string, text: string): Promise<Response> {

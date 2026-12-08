@@ -11,7 +11,7 @@ import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools
 
 const dashboardRun: AgentRunContext = {
   runId: "run-1",
-  conversationId: "dashboard:user:user-ada",
+  conversationId: "user:user-ada",
   messageId: "message-1",
   workspaceId: null,
   accountId: "account-1",
@@ -172,5 +172,14 @@ describe("the dashboard conversation", () => {
 
     expect(promptOf(model)).toBe(DASHBOARD_PROMPT);
     expect(promptOf(model)).toContain("workspaceId");
+  });
+
+  it("asks which workspace the person means before changing anything workspace-related", async () => {
+    const model = new ScriptedChatModel([new AIMessage("Which workspace should I change?")]);
+    const { port } = catalog();
+
+    await runAgentTurn(dependencies(model, { catalog: port }), "Rename it.");
+
+    expect(promptOf(model)).toContain("ask which workspace");
   });
 });

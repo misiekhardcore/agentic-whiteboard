@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { decideApproval } from "./agent-runs";
+import { conversationFor, decideApproval } from "./agent-runs";
 import type { SessionActor } from "./identity/types";
 
 type Seen = { method: string; path: string; body: unknown };
@@ -60,6 +60,13 @@ beforeEach(() => {
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ status: "idle" }));
   };
+});
+
+describe("the conversation identity", () => {
+  it("is the person's own conversation, the same on every page", () => {
+    expect(conversationFor("user-ada")).toBe("user:user-ada");
+    expect(conversationFor("user-ada")).toBe(conversationFor("user-ada"));
+  });
 });
 
 describe("answering a parked card from the app", () => {

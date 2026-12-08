@@ -1,22 +1,13 @@
 import { loadThread } from "@/src/server/agent-runs";
 import { requireActor } from "@/src/server/identity/actor";
 
-export async function GET(request: Request): Promise<Response> {
+export async function GET(): Promise<Response> {
   const session = await requireActor();
   if (session === null) {
     return Response.json({ error: "Sign in to read the conversation." }, { status: 401 });
   }
 
-  const workspaceId = new URL(request.url).searchParams.get("workspaceId");
-  if (workspaceId === null || workspaceId.length === 0) {
-    return Response.json({ error: "Name the workspace." }, { status: 400 });
-  }
-
-  const outcome = await loadThread(session, workspaceId);
-
-  if (outcome.state === "refused") {
-    return Response.json({ error: "That workspace could not be found." }, { status: 404 });
-  }
+  const outcome = await loadThread(session);
 
   if (outcome.state === "unavailable") {
     return Response.json({ error: outcome.message }, { status: 503 });

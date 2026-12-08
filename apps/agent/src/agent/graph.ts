@@ -89,6 +89,8 @@ const DASHBOARD_PROMPT = [
   "Never describe a document's contents.",
   "A tool that takes a workspaceId takes the id of a workspace you listed or",
   "created in this conversation.",
+  "When the person asks to change something in a workspace without naming",
+  "one, ask which workspace they mean and call no tool until they answer.",
 ].join(" ");
 
 function workspacePrompt(workspaceId: string): string {

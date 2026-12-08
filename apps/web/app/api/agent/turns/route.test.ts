@@ -2,10 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionActor } from "@/src/server/identity/types";
 
-const state = vi.hoisted(() => ({
-  session: null as SessionActor | null,
+type State = {
+  session: SessionActor | null;
+  opened: Record<string, unknown>;
+  openedWith: { workspaceId: string | null }[];
+  forwarded: { runId: string; text: string }[];
+};
+
+const state = vi.hoisted((): State => ({
+  session: null,
   opened: {},
-  forwarded: [] as { runId: string; text: string }[],
+  openedWith: [],
+  forwarded: [],
 }));
 
 vi.mock("@/src/server/identity/actor", () => ({
@@ -13,7 +21,10 @@ vi.mock("@/src/server/identity/actor", () => ({
 }));
 
 vi.mock("@/src/server/agent-runs", () => ({
-  openDashboardTurn: () => Promise.resolve(state.opened),
+  openTurn: (input: { workspaceId: string | null }) => {
+    state.openedWith.push({ workspaceId: input.workspaceId });
+    return Promise.resolve(state.opened);
+  },
   forwardTurn: (runId: string, text: string) => {
     state.forwarded.push({ runId, text });
     return Promise.resolve(new Response("stream", { status: 200 }));
@@ -31,7 +42,7 @@ const ada: SessionActor = {
 
 function post(body: unknown): Promise<Response> {
   return POST(
-    new Request("http://app.test/api/agent/dashboard/turns", {
+    new Request("http://app.test/api/agent/turns", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
@@ -42,10 +53,11 @@ function post(body: unknown): Promise<Response> {
 beforeEach(() => {
   state.session = ada;
   state.opened = { state: "opened", runId: "run-1" };
+  state.openedWith.length = 0;
   state.forwarded.length = 0;
 });
 
-describe("the dashboard turn route", () => {
+describe("the turn route", () => {
   it("refuses a signed-out turn before it reaches the agent", async () => {
     state.session = null;
 
@@ -59,11 +71,23 @@ describe("the dashboard turn route", () => {
     expect(state.forwarded).toEqual([]);
   });
 
-  it("opens the dashboard conversation and forwards the turn to the agent", async () => {
+  it("opens the person's conversation with no workspace when the dashboard sends the turn", async () => {
     const response = await post({ messageId: "m-1", text: " Plan a launch. " });
 
     expect(response.status).toBe(200);
+    expect(state.openedWith).toEqual([{ workspaceId: null }]);
     expect(state.forwarded).toEqual([{ runId: "run-1", text: "Plan a launch." }]);
+  });
+
+  it("records the workspace a workspace page sent with the turn", async () => {
+    await post({ workspaceId: "ws-1", messageId: "m-1", text: "Rename this workspace." });
+
+    expect(state.openedWith).toEqual([{ workspaceId: "ws-1" }]);
+  });
+
+  it("refuses a workspace that is not a name", async () => {
+    expect((await post({ workspaceId: 7, messageId: "m-1", text: "Hello." })).status).toBe(400);
+    expect(state.forwarded).toEqual([]);
   });
 
   it("answers a busy conversation with 409 and forwards nothing", async () => {

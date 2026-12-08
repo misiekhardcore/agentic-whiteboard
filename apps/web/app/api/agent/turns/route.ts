@@ -1,4 +1,4 @@
-import { agentBaseUrl, openTurn } from "@/src/server/agent-runs";
+import { forwardTurn, openTurn } from "@/src/server/agent-runs";
 import { requireActor } from "@/src/server/identity/actor";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -12,16 +12,13 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const body: unknown = await request.json().catch(() => null);
-  if (
-    !isRecord(body) ||
-    typeof body.workspaceId !== "string" ||
-    typeof body.messageId !== "string" ||
-    typeof body.text !== "string"
-  ) {
-    return Response.json(
-      { error: "A turn needs a workspace, a message id and text." },
-      { status: 400 },
-    );
+  if (!isRecord(body) || typeof body.messageId !== "string" || typeof body.text !== "string") {
+    return Response.json({ error: "A turn needs a message id and text." }, { status: 400 });
+  }
+
+  const workspaceId = body.workspaceId === undefined ? null : body.workspaceId;
+  if (workspaceId !== null && typeof workspaceId !== "string") {
+    return Response.json({ error: "A workspace is named by its id." }, { status: 400 });
   }
 
   const text = body.text.trim();
@@ -34,7 +31,7 @@ export async function POST(request: Request): Promise<Response> {
 
   const opened = await openTurn({
     session,
-    workspaceId: body.workspaceId,
+    workspaceId,
     messageId: body.messageId,
   });
 
@@ -47,7 +44,7 @@ export async function POST(request: Request): Promise<Response> {
 
   if (opened.state === "busy") {
     return Response.json(
-      { status: "running", error: "This workspace's agent is already running." },
+      { status: "running", error: "The agent is already running in this conversation." },
       { status: 409 },
     );
   }
@@ -56,37 +53,5 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ runId: opened.runId, status: opened.status });
   }
 
-  let upstream: Response;
-  try {
-    upstream = await fetch(`${agentBaseUrl()}/turns`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ runId: opened.runId, text }),
-      cache: "no-store",
-    });
-  } catch {
-    return Response.json(
-      { error: "The agent service is not answering. Try again in a moment." },
-      { status: 502 },
-    );
-  }
-
-  if (upstream.ok && upstream.body !== null) {
-    const marker = upstream.headers.get("x-vercel-ai-ui-message-stream");
-
-    return new Response(upstream.body, {
-      status: 200,
-      headers: {
-        "content-type": "text/event-stream; charset=utf-8",
-        "cache-control": "no-store, no-transform",
-        ...(marker === null ? {} : { "x-vercel-ai-ui-message-stream": marker }),
-      },
-    });
-  }
-
-  const failure = (await upstream.json().catch(() => ({
-    error: "The agent service refused the turn.",
-  }))) as unknown;
-
-  return Response.json(failure, { status: upstream.status });
+  return forwardTurn(opened.runId, text);
 }

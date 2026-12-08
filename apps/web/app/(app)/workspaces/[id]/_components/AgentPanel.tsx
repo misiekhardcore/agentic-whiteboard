@@ -54,21 +54,13 @@ type RunState = Pick<AgentThread, "runId" | "status" | "abortReason">;
 
 const NO_RUN: RunState = { runId: null, status: "idle", abortReason: null };
 
-function threadUrl(workspaceId: string | undefined): string {
-  return workspaceId === undefined
-    ? "/api/agent/dashboard/thread"
-    : `/api/agent/thread?workspaceId=${encodeURIComponent(workspaceId)}`;
-}
+const THREAD_URL = "/api/agent/thread";
 
-function turnsUrl(workspaceId: string | undefined): string {
-  return workspaceId === undefined ? "/api/agent/dashboard/turns" : "/api/agent/turns";
-}
+const TURNS_URL = "/api/agent/turns";
 
-async function fetchThread(
-  workspaceId: string | undefined,
-): Promise<AgentThread | { error: string }> {
+async function fetchThread(): Promise<AgentThread | { error: string }> {
   try {
-    const response = await fetch(threadUrl(workspaceId), { cache: "no-store" });
+    const response = await fetch(THREAD_URL, { cache: "no-store" });
 
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as { error?: unknown };
@@ -175,7 +167,7 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
-        api: turnsUrl(workspaceId),
+        api: TURNS_URL,
         prepareSendMessagesRequest: ({ messages, messageId }) => {
           const last = messages.at(-1);
           return {
@@ -240,7 +232,7 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
   }, [messages, router, workspaceId]);
 
   const load = useCallback(async () => {
-    const thread = await fetchThread(workspaceId);
+    const thread = await fetchThread();
 
     if ("error" in thread) {
       setThreadError(thread.error);
@@ -254,12 +246,12 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
     setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
     setThreadError(null);
     setLoading(false);
-  }, [remember, setMessages, workspaceId]);
+  }, [remember, setMessages]);
 
   useEffect(() => {
     let active = true;
 
-    void fetchThread(workspaceId).then((thread) => {
+    void fetchThread().then((thread) => {
       if (!active) return;
 
       if ("error" in thread) {
@@ -279,13 +271,13 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
     return () => {
       active = false;
     };
-  }, [remember, setMessages, workspaceId]);
+  }, [remember, setMessages]);
 
   useEffect(() => {
     if (!sent.current || streaming) return;
     sent.current = false;
 
-    void fetchThread(workspaceId).then((thread) => {
+    void fetchThread().then((thread) => {
       if ("error" in thread) {
         setThreadError(thread.error);
         return;
@@ -297,7 +289,7 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
       setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
       setThreadError(null);
     });
-  }, [remember, setMessages, streaming, workspaceId]);
+  }, [remember, setMessages, streaming]);
 
   async function send(submission: { text: string; files: readonly File[] }): Promise<void> {
     if (submission.text.length === 0 || streaming) return;
@@ -390,7 +382,7 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
                     <EmptyHeader>
                       <EmptyTitle>Nothing asked yet</EmptyTitle>
                       <EmptyDescription>
-                        Ask the agent to read this workspace&apos;s document.
+                        Ask the agent to read a document or change something on the canvas.
                       </EmptyDescription>
                     </EmptyHeader>
                   </Empty>

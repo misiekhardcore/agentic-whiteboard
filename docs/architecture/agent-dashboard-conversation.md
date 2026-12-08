@@ -31,7 +31,7 @@ plan-shaped create is a second write path beside the atomic ones.
 
 | Area | Decision | Why |
 | --- | --- | --- |
-| Conversation identity | `dashboard:user:<userId>` and `workspace_id = null` on the run row. | A conversation is per person in the active account. The dashboard has no workspace to name, and the run row still says who asked and which account pays. |
+| Conversation identity | `user:<userId>`, one conversation per person in the active account, on every page. A run records the workspace its page sent, or `workspace_id = null` from the dashboard. | The agent is the same agent on the board and on the dashboard, so its thread is the same thread: a person who plans on the dashboard and then opens a workspace finds the conversation they were having. The workspace is a property of the turn, not of the conversation, because it changes without the transcript changing. |
 | One catalogue | Every run binds every capability in the registry. There is no classification step, no per-surface slice and no refusal for a call outside a set. | The side panel and the dashboard are the same agent. A slice is a rule that the model may not do from one page what it may do from another, which is the opposite of what the product promises. It also made the dashboard prompt carry the workspace's vocabulary without the tools to use it. |
 | Workspace addressing | `workspaceId` is an ordinary tool input, drawn in every model schema. A workspace run's system prompt names the workspace it is in; a dashboard prompt says the id is one the model listed or created in this conversation. | The model says which workspace it means. The old run-supplied field only worked while every conversation had a workspace; on the dashboard it was `null`, so the tool was never bound and a create-then-write answer had nothing to address. |
 | Creating a workspace | `workspace.create` admits the agent and takes the blank name. A described project is a create and then a `doc.append` for each block the person asked for. | Atomic capabilities: each call names one change, and the create that also wrote a document would be a second writer beside `doc.append` and `doc.replace`. The cost is one model call per block — accepted, because the alternative hid two writes behind one name and knew the row id the first call generated. |
@@ -41,11 +41,11 @@ plan-shaped create is a second write path beside the atomic ones.
 
 ## Flow
 
-1. The dashboard mounts the conversation with no workspace. The panel reads
-   `/api/agent/dashboard/thread`; a new message posts
-   `/api/agent/dashboard/turns` with its message id and text.
-2. The app opens the run row under `dashboard:user:<userId>` with
-   `workspace_id = null`, then proxies the agent's stream.
+1. Every page mounts the same conversation. The panel reads
+   `/api/agent/thread`; a new message posts `/api/agent/turns` with its message
+   id and text, and the workspace its page is on, if any.
+2. The app opens the run row under `user:<userId>`, with the page's workspace
+   or `workspace_id = null` from the dashboard, then proxies the agent's stream.
 3. The reasoning step binds the whole catalogue. The dashboard prompt says the
    board is the account's workspaces and that a `workspaceId` comes from a list
    or a create in this conversation.
@@ -58,6 +58,10 @@ plan-shaped create is a second write path beside the atomic ones.
 
 ## Consequences
 
+- The conversation id changed from `workspace:<workspaceId>:user:<userId>` and
+  `dashboard:user:<userId>` to `user:<userId>`. A transcript recorded under an
+  old id is not carried over: this is a pre-release branch and no migration is
+  written for it.
 - A dashboard run can reach a document in any workspace the person may read,
   because the tool is bound and the id is the model's input. That is the point;
   `authorize` still decides per call, and a workspace the person may not write
