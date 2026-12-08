@@ -1,20 +1,5 @@
 #!/usr/bin/env node
 /* global process, console, URL */
-/**
- * Stands in for the gateway's broadcast endpoint in the cheap end-to-end run.
- *
- * Publication is not delivery: a sink can prove that a capability published the
- * right keys to the right topic, but only a real socket proves the policy, the
- * channel name and the gateway route. The default suite points
- * `REALTIME_BROADCAST_URL` here, so a capability that stops publishing - or a
- * topic that drifts from `supabase/utils/realtime-rls.sql` - fails without a
- * stack. `pnpm test:e2e:realtime` starts no sink and expects the real stack.
- *
- *   POST /realtime/v1/api/broadcast   record the messages, answer 202
- *   GET  /messages                    read what was recorded
- *   DELETE /messages                  forget it, so a spec can assert one action
- *   GET  /health                      readiness
- */
 import { createServer } from "node:http";
 
 const port = Number(process.env.BROADCAST_SINK_PORT ?? 3300);

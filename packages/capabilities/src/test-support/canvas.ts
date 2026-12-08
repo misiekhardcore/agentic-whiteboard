@@ -3,7 +3,6 @@ import type { ApplyInput, ApplyResult, CanvasAction, RoomOwnerPort, RoomRef } fr
 import type { CapabilityContext } from "../context";
 import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "../testing";
 
-/** The kernel context a verb test needs: one workspace and the canvas port. */
 export function contextFor(
   rooms: RoomOwnerPort,
   options: { archived?: boolean } = {},
@@ -28,11 +27,6 @@ export function contextFor(
   };
 }
 
-/**
- * The seam a verb capability is tested at is `RoomOwnerPort`: the capability
- * owns the intent it sends and the result it maps, not the records. Tests open
- * a real room in `apps/collab`; this double stands in for the wire.
- */
 export type CanvasPort = {
   port: RoomOwnerPort;
   calls: ApplyInput[];

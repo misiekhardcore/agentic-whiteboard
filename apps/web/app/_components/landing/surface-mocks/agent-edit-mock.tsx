@@ -2,11 +2,6 @@ import { Check, X } from "lucide-react";
 
 import { MockFrame } from "./mock-frame";
 
-/**
- * An agent edit as the product shows it: a proposed block with its before and
- * after, and the two decisions that can be made about it. Markup, not a
- * screenshot, so it follows both themes and the width of its column.
- */
 export function AgentEditMock() {
   return (
     <MockFrame file="checkout-spec.doc">

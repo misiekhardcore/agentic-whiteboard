@@ -1,6 +1,5 @@
 import { routes, signInPath, signUpPath } from "@/src/routes";
 
-/** Footer copy. */
 export const footer = {
   tagline:
     "An infinite canvas where you and your agents map ideas together, from the first sketch to the shipped plan.",

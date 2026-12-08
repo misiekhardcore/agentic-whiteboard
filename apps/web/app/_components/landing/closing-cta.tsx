@@ -5,10 +5,6 @@ import { BrandLockup } from "./brand-lockup";
 
 import { landing } from "@/app/_data/landing";
 
-/**
- * The last stop on the page: the mark over the topographic contours, then a
- * single clear invitation. Same two calls to action as the hero.
- */
 export function ClosingCta() {
   const { id, title, lead, primaryCta, secondaryCta } = landing.closing;
 

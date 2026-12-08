@@ -9,11 +9,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * The open board's confirmation that it applied the records it was handed.
- * The browser cannot present the service secret, so the app forwards the ack
- * after authorizing the session against the same workspace.
- */
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ workspaceId: string }> },

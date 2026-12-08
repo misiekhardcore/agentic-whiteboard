@@ -1,18 +1,10 @@
 import type { CanvasShape } from "./canvas";
 import type { JsonValue } from "./json";
 
-/**
- * What a model sends and what a read answers: focused shapes, one intent per
- * action. There is no second editor in the vocabulary; the room builds the
- * tldraw records from these.
- */
-
 type FocusedBase = {
-  /** The id the model chose, or nothing so the room mints a `shape:` id. */
   id?: string;
   x?: number;
   y?: number;
-  /** Why the shape exists, carried on its record. */
   note?: string;
 };
 
@@ -40,9 +32,7 @@ export type FocusedNoteShape = FocusedBase & {
 
 export type FocusedArrowShape = FocusedBase & {
   type: "arrow";
-  /** The shape the arrow starts on; the arrow's binding follows from it. */
   fromId?: string;
-  /** The shape the arrow ends on. */
   toId?: string;
   start?: { x: number; y: number };
   end?: { x: number; y: number };
@@ -62,7 +52,6 @@ export type FocusedDrawShape = FocusedBase & {
   color?: string;
 };
 
-/** A record whose type this build does not focus; a read reports it whole. */
 export type FocusedUnknownShape = {
   type: "unknown";
   id: string;
@@ -79,7 +68,6 @@ export type FocusedShape =
 
 export type FocusedShapeOrUnknown = FocusedShape | FocusedUnknownShape;
 
-/** What an update names: the record id and the fields it changes. */
 export type FocusedShapeUpdate = {
   id: string;
   x?: number;
@@ -96,7 +84,6 @@ export type CanvasAlignEdge =
 export type CanvasStackDirection = "row" | "column";
 export type CanvasDistributeAxis = "horizontal" | "vertical";
 
-/** One verb payload; `kind` names the verb, so a verb is one shape of body. */
 export type CanvasVerbPayload =
   | { kind: "create"; shapes: FocusedShape[] }
   | { kind: "update"; shapes: FocusedShapeUpdate[] }
@@ -120,14 +107,12 @@ export class CanvasIntentError extends Error {
   }
 }
 
-/** One shape's absolute position: what every verb answers, never a delta. */
 export type CanvasPosition = { id: string; x: number; y: number };
 
 export type CanvasLabel = { id: string; text: string };
 
 type Box = { x: number; y: number; w: number; h: number };
 
-/** tldraw's default footprint, used only when a record declares no width. */
 function footprint(shape: CanvasShape): { w: number; h: number } {
   const w = typeof shape.props.w === "number" ? shape.props.w : null;
   const h = typeof shape.props.h === "number" ? shape.props.h : null;
@@ -158,7 +143,6 @@ function boxOf(shape: CanvasShape): Box {
   return { x: shape.x, y: shape.y, ...size };
 }
 
-/** The box around every shape in the set. */
 export function canvasBounds(shapes: readonly CanvasShape[]): Box {
   if (shapes.length === 0) return { x: 0, y: 0, w: 0, h: 0 };
 
@@ -184,7 +168,6 @@ function positionsOf(
   return shapes.map((shape) => ({ id: shape.id, ...next(boxOf(shape)) }));
 }
 
-/** Move the set by a delta, answered as the positions it lands on. */
 export function moveShapes(
   shapes: readonly CanvasShape[],
   input: { dx: number; dy: number },
@@ -192,7 +175,6 @@ export function moveShapes(
   return shapes.map((shape) => ({ id: shape.id, x: shape.x + input.dx, y: shape.y + input.dy }));
 }
 
-/** Move the set so its bounding box sits at the requested point. */
 export function placeShapes(
   shapes: readonly CanvasShape[],
   input: { x: number; y: number },
@@ -204,7 +186,6 @@ export function placeShapes(
   }));
 }
 
-/** Set the same text on each shape. */
 export function labelShapes(
   shapes: readonly CanvasShape[],
   input: { text: string },
@@ -212,7 +193,6 @@ export function labelShapes(
   return shapes.map((shape) => ({ id: shape.id, text: input.text }));
 }
 
-/** Align every shape against the set's own bounding box. */
 export function alignShapes(
   shapes: readonly CanvasShape[],
   input: { edge: CanvasAlignEdge },
@@ -238,7 +218,6 @@ export function alignShapes(
   });
 }
 
-/** Lay the set out in a row or a column, from its own top-left corner. */
 export function stackShapes(
   shapes: readonly CanvasShape[],
   input: { direction: CanvasStackDirection; gap: number },
@@ -256,7 +235,6 @@ export function stackShapes(
   });
 }
 
-/** Spread the set's shapes so the gaps between them are equal. */
 export function distributeShapes(
   shapes: readonly CanvasShape[],
   input: { axis: CanvasDistributeAxis },

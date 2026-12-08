@@ -4,7 +4,6 @@ import { IDEMPOTENCY_KEY_PATTERN } from "./doc-content";
 import type { JsonValue } from "./json";
 import type { ApplyMode, ContentOp } from "./room-owner";
 
-/** The body a service door forwards to a room owner's `apply`. */
 export type ApplyRequest = {
   actor: Actor;
   idempotencyKey: string;
@@ -20,10 +19,6 @@ function isApplyMode(value: unknown): value is ApplyMode {
   return value === "auto" || value === "server" || value === "client";
 }
 
-/**
- * Reads the apply body both room owners accept. The mode is optional and
- * defaults to `auto`; an unknown mode is refused rather than coerced.
- */
 export function readApplyRequest(value: unknown): ApplyRequest | null {
   if (!isRecord(value)) return null;
   if (!isActor(value.actor)) return null;

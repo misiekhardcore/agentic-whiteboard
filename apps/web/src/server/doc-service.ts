@@ -12,16 +12,10 @@ const DOC_SERVICE_KEYS = {
   secret: "DOC_SERVICE_SECRET",
 };
 
-/**
- * The app's view of the document room owner. A deployment without it is a
- * supported state: the workspace renders, and only the document surface is
- * unavailable.
- */
 export function resolveDocService(
   env: Record<string, string | undefined> = process.env,
 ): DocService | null {
   return resolveWebRoomService(env, DOC_SERVICE_KEYS);
 }
 
-/** A dead service reads as an unavailable surface, never a page that hangs. */
 export const probeDocService = probeService;

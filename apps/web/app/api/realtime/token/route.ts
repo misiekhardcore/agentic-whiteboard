@@ -4,13 +4,6 @@ import { realtimeTokenFor } from "@/src/server/realtime/token";
 
 export const dynamic = "force-dynamic";
 
-/**
- * The one thing a browser needs to open its channels: the stack's URL, the
- * browser-safe key, a token signed for this session and the topics it may join.
- *
- * Everything comes from the session, so the route has no input to tamper with.
- * A personalized answer is never cached.
- */
 export async function GET(): Promise<Response> {
   const session = await requireActor();
   const config = readAppConfig();

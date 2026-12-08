@@ -1,4 +1,3 @@
-/** How-it-works section copy. */
 export const howItWorks = {
   id: "how-it-works",
   eyebrow: "How it works",

@@ -13,7 +13,6 @@ describe("safeRedirectTo", () => {
     "/\\evil.example",
     "javascript:alert(1)",
     "",
-    // A browser drops the tab, so this would otherwise become "//evil.example".
     "/\t/evil.example",
     "/\n/evil.example",
     "/\r\n/evil.example",

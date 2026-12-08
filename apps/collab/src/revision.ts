@@ -9,10 +9,6 @@ import {
   REVISION_ORIGIN,
 } from "./doc-blocks";
 
-/**
- * How long the room waits after the last content change before it counts that
- * burst as one revision. A keystroke is not a revision; a paragraph is.
- */
 export const DEFAULT_REVISION_DEBOUNCE_MS = 1_000;
 
 type Tracked = {
@@ -23,23 +19,13 @@ type Tracked = {
 };
 
 export type RevisionTracker = {
-  /** Starts counting this room's changes; safe to call twice for one room. */
   watch(roomId: string, document: Y.Doc): void;
-  /** Counts pending changes now and returns the revision; never double counts. */
   flush(roomId: string, document: Y.Doc): number;
-  /** An apply already counted the current state, so drop the pending count. */
   markClean(roomId: string): void;
-  /** Stops counting a room that unloaded. */
   forget(roomId: string): void;
-  /** Stops every timer; the service calls this on shutdown. */
   dispose(): void;
 };
 
-/**
- * One revision per quiet period. The revision lives in the document, so it
- * travels with the state it describes and every open editor sees the bump over
- * the socket that delivered the change.
- */
 export function createRevisionTracker({
   debounceMs = DEFAULT_REVISION_DEBOUNCE_MS,
 }: {
@@ -69,9 +55,6 @@ export function createRevisionTracker({
     watch(roomId, document) {
       if (tracked.has(roomId)) return;
 
-      // Only the block fragment is content. The meta map carries the revision
-      // itself, and a connection's sync of state the room already holds is not
-      // an edit, so neither can count.
       const fragment = document.getXmlFragment(DOC_BLOCKS_FIELD);
       const entry: Tracked = {
         fragment,

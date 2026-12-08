@@ -4,7 +4,6 @@ import { identityStore } from "./identityStore";
 import { invitationRefusal } from "./invitationRefusal";
 import type { InvitationForDecision, SessionActor } from "./types";
 
-/** What the accept page names before anyone decides. */
 export type InvitationView = {
   id: string;
   email: string;
@@ -32,12 +31,6 @@ export async function loadInvitation(id: string, now = new Date()): Promise<Invi
   };
 }
 
-/**
- * Accepting an invitation is the invited person's own act. The rule is decided
- * from the invitation row and the session's verified address; better-auth then
- * writes the member with the invited role and marks the invitation accepted, so
- * a replay finds no pending invitation and is refused without a write.
- */
 export async function acceptInvitation({
   invitationId,
   session,

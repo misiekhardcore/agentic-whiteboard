@@ -1,18 +1,6 @@
 import { accountFor } from "./accountFor";
 import type { IdentityDeps, SessionActor } from "./types";
 
-/**
- * The one place a session becomes the actor every capability takes.
- *
- * The person, the account, the account's name and the role all come from the
- * session row and the membership it names. Nothing here reads a body, a query
- * string or a header other than the cookie the session API already consumed, so
- * a request cannot choose the tenant it acts in.
- *
- * `null` means signed out. A caller with a UI redirects to sign-in; a route
- * handler answers 401. Refusing is the caller's job, and it is the only way to
- * reach data.
- */
 export async function resolveSessionActor(
   headers: Headers,
   deps: IdentityDeps,

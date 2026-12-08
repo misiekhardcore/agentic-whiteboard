@@ -6,10 +6,6 @@ export type DocConnection = {
   expiresAt: number;
 };
 
-/**
- * One connection attempt's token, freshly minted. Called for the first
- * connection and again after a reconnect, so an expired token is never reused.
- */
 export async function requestDocConnection(workspaceId: string): Promise<DocConnection> {
   const response = await fetch(`/api/doc/${encodeURIComponent(workspaceId)}/token`, {
     cache: "no-store",

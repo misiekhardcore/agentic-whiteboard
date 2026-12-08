@@ -1,10 +1,5 @@
 import type { Plan, PlanDifference } from "@v2/capabilities";
 
-/**
- * The one place a plan's money, credits and dates become text. The billing page
- * and the payment banner import these instead of restating a number, so the
- * catalog stays the only definition of what a plan costs and grants.
- */
 export function formatMoney(cents: number, currency = "usd"): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",

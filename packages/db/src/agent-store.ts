@@ -37,12 +37,6 @@ export type NewRun = {
 
 export type Usage = { inputTokens: number; outputTokens: number };
 
-/**
- * Opening a turn answers one of three things: this message opened the run, the
- * same message was already posted (a resend), or another turn in this
- * conversation is still running. The partial unique index makes the third
- * answer a fact of the schema rather than a read-then-write race.
- */
 export type OpenRunResult =
   { state: "opened"; run: AgentRun } | { state: "existing"; run: AgentRun } | { state: "busy" };
 
@@ -65,17 +59,12 @@ export type AgentStore = {
     ttlSeconds: number;
   }): Promise<boolean>;
   releaseLease(runId: string, holder: string): Promise<void>;
-  /** Writes the terminal state only while the run is still `running`. */
   finishRun(input: {
     runId: string;
     status: Exclude<AgentRunStatus, "running">;
     reason?: string | null;
     now: Date;
   }): Promise<boolean>;
-  /**
-   * Puts a parked run back in flight so an approval can resume it. It only
-   * matches `awaiting_approval`, so a run that was stopped meanwhile stays stopped.
-   */
   reopenRun(runId: string, now: Date): Promise<AgentRun | null>;
   addUsage(runId: string, usage: Usage, now: Date): Promise<void>;
   reapExpired(now: Date, graceSeconds?: number): Promise<AgentRun[]>;
@@ -87,7 +76,6 @@ export type AgentStore = {
     docRoomId: string;
     archived: boolean;
   } | null>;
-  /** The person's row still exists and they still belong to the account. */
   actorStillValid(input: { userId: string; accountId: string }): Promise<boolean>;
 };
 
@@ -99,16 +87,11 @@ function asRun(row: AgentRunRow): AgentRun {
   return { ...row, status: row.status as AgentRunStatus };
 }
 
-/**
- * Row access only. The graph, the lease and the authority rules live in the
- * agent service; this store owns the statements that make them durable.
- */
 export function agentStores(database: AgentDatabase): AgentStores {
   const expiryOf = (now: Date, ttlSeconds: number) => new Date(now.getTime() + ttlSeconds * 1_000);
 
   return {
     async openRun(input, now) {
-      // Reap expired runs first so new turns don't get blocked by stale rows.
       const graceSeconds = 60;
       const cutoff = new Date(now.getTime() - graceSeconds * 1_000);
       const noLeaseCutoff = new Date(now.getTime() - Math.max(graceSeconds, 30) * 1_000);
@@ -232,8 +215,6 @@ export function agentStores(database: AgentDatabase): AgentStores {
     },
 
     async finishRun({ runId, status, reason = null, now }) {
-      // The terminal state is written once: a stop that arrived first is not
-      // overwritten by the wrapper that observed the cancellation.
       const updated = await database
         .update(agentRun)
         .set({ status, abortReason: reason, updatedAt: now })
@@ -267,9 +248,6 @@ export function agentStores(database: AgentDatabase): AgentStores {
 
     async reapExpired(now, graceSeconds = 0) {
       const cutoff = new Date(now.getTime() - graceSeconds * 1_000);
-      // A run that has not yet claimed a lease (freshly opened) gets at
-      // least one lease TTL (30s) of grace before being reaped, so the
-      // reaper does not retire the turn it just opened.
       const noLeaseCutoff = new Date(now.getTime() - Math.max(graceSeconds, 30) * 1_000);
 
       const reaped = await database
@@ -330,10 +308,6 @@ export function agentStores(database: AgentDatabase): AgentStores {
     },
 
     async actorStillValid({ userId, accountId }) {
-      // A personal account's id is the person's own, so it has no membership
-      // row to read: the person row is the whole answer. An organization
-      // account is the membership, read fresh, because a role can be removed
-      // while a run waits.
       if (accountId === userId) {
         const people = await database
           .select({ id: user.id })
@@ -354,9 +328,7 @@ export function agentStores(database: AgentDatabase): AgentStores {
       return rows.length > 0;
     },
 
-    async close() {
-      // A store built from a shared handle never closes the caller's pool.
-    },
+    async close() {},
   };
 }
 

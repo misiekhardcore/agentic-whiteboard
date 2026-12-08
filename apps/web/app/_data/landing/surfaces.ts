@@ -1,4 +1,3 @@
-/** Inside-the-workspace section copy. */
 export const surfaces = {
   id: "surfaces",
   eyebrow: "Inside the workspace",

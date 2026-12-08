@@ -1,11 +1,6 @@
 import type { BillingGateway } from "./billing/types";
 import type { OrganizationGateway, WorkspaceReader } from "./context";
 
-/**
- * A gateway that answers nothing. Tests of capabilities that never touch an
- * organization spread this into their context, so adding an account operation
- * cannot make them construct a fake they do not use.
- */
 export const unusedOrganizations: OrganizationGateway = {
   facts: () => Promise.resolve(null),
   view: () => Promise.resolve(null),
@@ -17,10 +12,6 @@ export const unusedOrganizations: OrganizationGateway = {
   changeRole: () => Promise.reject(new Error("organization.changeRole was not expected")),
 };
 
-/**
- * A billing port that finds nothing and opens nothing. A test of a capability
- * that never touches billing spreads this into its context.
- */
 export const unusedBilling: BillingGateway = {
   account: () => Promise.resolve(null),
   records: () =>
@@ -29,11 +20,6 @@ export const unusedBilling: BillingGateway = {
   portal: () => Promise.reject(new Error("billing.portal was not expected")),
 };
 
-/**
- * A workspace port that finds nothing and writes nothing. A test overlays the
- * one method its capability uses, so a new method on the port never leaves a
- * fake describing behaviour the test did not ask for.
- */
 export const unusedWorkspaces: WorkspaceReader = {
   findById: () => Promise.resolve(null),
   listForAccount: () => Promise.resolve([]),

@@ -6,11 +6,6 @@ import { useEffect } from "react";
 
 import { routes } from "@/src/routes";
 
-/**
- * The signed-in error boundary. It sits inside the `(app)` layout, so the shell
- * stays mounted: retrying re-renders the failed page and the session, the header
- * and the account are already resolved around it.
- */
 export default function AppError({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error("[app] rendering failed:", error);

@@ -9,7 +9,6 @@ export type CheckoutResult =
 
 export type PortalResult = { ok: true; url: string } | { ok: false; error: string };
 
-/** Opens the provider's checkout through the capability; grants nothing. */
 export async function startCheckout({
   planId,
   seats,
@@ -38,7 +37,6 @@ export async function startCheckout({
   return { ok: true, url: result.url };
 }
 
-/** Opens the provider's portal, where the card and the cancellation live. */
 export async function openPortal({
   session,
   headers,

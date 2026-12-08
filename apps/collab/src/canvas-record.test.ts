@@ -82,8 +82,6 @@ describe("building a create action", () => {
       meta,
     );
 
-    // The tool schema lets a model name the record the way tldraw does; the
-    // prefix must not be doubled, and it must not be rejected either.
     expect(action.shapes[0]).toMatchObject({ id: "shape:card-1" });
   });
 
@@ -134,9 +132,6 @@ describe("building a create action", () => {
   });
 
   it("refuses an arrow that names no shape to connect", () => {
-    // A floating arrow is a line with a head: tldraw draws its default
-    // 0→200 body wherever the intent put it, and nothing follows the blocks it
-    // was meant to join. The refusal tells the model to name the ends.
     expect(
       refusal(() =>
         buildCanvasAction(
@@ -149,8 +144,6 @@ describe("building a create action", () => {
   });
 
   it("refuses an arrow that names only one end", () => {
-    // The other end keeps tldraw's default 0→200 body, so half a binding draws
-    // the same floating stroke the model was told not to make.
     expect(
       refusal(() =>
         buildCanvasAction(
@@ -163,9 +156,6 @@ describe("building a create action", () => {
   });
 
   it("refuses an arrow that names itself as an end", () => {
-    // The arrow exists by the time the ends are read, so an unguarded id check
-    // would write a binding whose two ends are the same record: one the content
-    // validator rejects, leaving an arrow that reads as unbound.
     expect(
       refusal(() =>
         buildCanvasAction(

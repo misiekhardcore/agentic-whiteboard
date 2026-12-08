@@ -29,8 +29,6 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
   const { id } = await props.params;
 
   const session = await requireActor();
-  // The layout answers this too; the page keeps the guarantee if it is ever
-  // rendered on its own, and remembers the exact route for afterwards.
   if (session === null) redirect(signInPath(routes.workspace(id)));
 
   const docService = resolveDocService();
@@ -47,8 +45,6 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
     probeCanvasService(canvasService),
   ]);
 
-  // A workspace that does not exist — or belongs to another account — is the
-  // not-found page, never a page that explains which of the two it was.
   if (view.state === "refused" && view.code === "not-found") notFound();
 
   return (
@@ -71,8 +67,6 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 <Badge variant="destructive">Document service unavailable</Badge>
               ) : null}
 
-              {/* The person's own archive is their decision; the agent's waits
-                  for a card. Both reach the same capability. */}
               <form action={setArchivedAction.bind(null, id, !view.readOnly)}>
                 <Button type="submit" variant="outline" size="sm" data-testid="workspace-archive">
                   {view.readOnly ? "Restore workspace" : "Archive workspace"}
@@ -121,10 +115,6 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 </section>
               </div>
 
-              {/* A chat needs a box of its own: on a phone it takes most of the
-                viewport so the composer stays within reach, and on a wide screen
-                it sticks at the page's own 3rem padding and fills what is left
-                of the viewport, so it never runs past the content box. */}
               <aside
                 aria-label="Agent"
                 className="flex h-[60dvh] min-h-0 flex-col lg:sticky lg:top-12 lg:h-[calc(100dvh-6rem)]"

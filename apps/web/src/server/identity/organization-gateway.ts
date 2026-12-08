@@ -16,7 +16,6 @@ import { auth } from "./auth";
 
 let cached: OrganizationStore | null = null;
 
-/** The organization reads, over the process's one connection pool. */
 function organizationStore(): OrganizationStore {
   if (cached !== null) return cached;
 
@@ -24,10 +23,6 @@ function organizationStore(): OrganizationStore {
   return cached;
 }
 
-/**
- * The schema stores a role as text because better-auth does. An unknown value
- * is read as `member`, the least privileged role, rather than trusted.
- */
 function roleOf(value: string | null): Role {
   return isRole(value) ? value : "member";
 }
@@ -95,10 +90,6 @@ function providerCode(error: unknown): string | undefined {
   return typeof body.code === "string" ? body.code : undefined;
 }
 
-/**
- * A provider refusal becomes one sentence. Everything unrecognised is logged
- * and answered as unavailable, so a provider code is never shown raw.
- */
 function providerError(error: unknown): AccountActionError {
   const code = providerCode(error);
   if (code !== undefined) {
@@ -113,11 +104,6 @@ function providerError(error: unknown): AccountActionError {
   return new AccountActionError("unavailable", "That change could not be saved right now.");
 }
 
-/**
- * The organization port over better-auth and the identity store. The app owns
- * the request's headers here, so the kernel never holds a session: a write
- * either has the request-scoped port or cannot be called.
- */
 export function organizationGateway(headers?: Headers): OrganizationGateway {
   function requireHeaders(): Headers {
     if (headers === undefined) {

@@ -3,7 +3,6 @@ import Link from "next/link";
 
 import { routes } from "@/src/routes";
 
-/** A workspace id that exists for nobody this person may see is a page, not a stack trace. */
 export default function WorkspaceNotFound() {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col items-start gap-4 px-4 py-16">

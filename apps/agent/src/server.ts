@@ -25,15 +25,12 @@ export const HEALTH_PATH = "/health";
 const LEASE_SECONDS = 30;
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const REAP_INTERVAL_MS = 30_000;
-// A run the web app has opened carries no lease until this service claims it,
-// so a reap with no window would retire the very turn the request just brought.
 const REAP_GRACE_SECONDS = 60;
 
 export type AgentServerOptions = {
   store?: AgentStores;
   model?: BaseChatModel | null;
   catalog?: ToolCatalog;
-  /** The workspace port; production builds it over the same pool as the store. */
   workspaces?: WorkspaceReader;
   checkpointer?: BaseCheckpointSaver;
   now?: () => Date;
@@ -52,12 +49,10 @@ type Resolved = {
   newId: () => string;
 };
 
-/** A run's answers are private to it, so every one is `no-store`. */
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
   sendJsonResponse(response, status, body, { "cache-control": "no-store" });
 }
 
-/** A malformed or oversized turn body is a refusal the route reports, not a throw. */
 async function readJson(request: IncomingMessage): Promise<unknown> {
   try {
     return await readJsonBody(request, 64 * 1024);
@@ -81,11 +76,6 @@ function contextOf(run: AgentRun): AgentRunContext {
   };
 }
 
-/**
- * The model and its dialect live behind this boundary; the web app only proxies
- * the AI SDK UI message stream. The run row, not the request body, says who the
- * run acts for.
- */
 export function createAgentServer(options: AgentServerOptions = {}): Server {
   let resolved: Resolved | null = null;
 
@@ -100,17 +90,10 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       }
     }
 
-    // A production process opens one pool and every store shares it; the test
-    // store owns no connection at all.
     const databaseHandle =
       options.store === undefined ? createDatabase(databaseUrl as string) : undefined;
     const store = options.store ?? createAgentStore(databaseHandle!);
 
-    /**
-     * The agent reaches the same room services the app writes through: the
-     * workspace row is read from the workspace store, and the rooms are the
-     * servers' own doors.
-     */
     function workspaces(): WorkspaceReader {
       if (options.workspaces !== undefined) return options.workspaces;
 
@@ -172,8 +155,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       newId,
     };
 
-    // Any process may retire a run whose lease expired; a rolling deploy leaves
-    // rows behind that an in-process registry could never notice.
     const reaper = setInterval(() => {
       void resolved?.store.reapExpired(resolved.now(), REAP_GRACE_SECONDS).catch(() => undefined);
     }, options.reapIntervalMs ?? REAP_INTERVAL_MS);
@@ -203,7 +184,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     };
   }
 
-  /** The graph as one run's step reads it, whichever process advances it. */
   function graphFor(deps: Resolved, run: AgentRun): AgentGraphDependencies {
     return {
       model: deps.model as BaseChatModel,
@@ -214,11 +194,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     };
   }
 
-  /**
-   * Claims the run's lease, holds its heartbeat and advances the graph once.
-   * A new turn and a resumed approval differ only in the graph step they run,
-   * so the lease, the stop signal and the terminal write live here once.
-   */
   async function advance(
     deps: Resolved,
     run: AgentRun,
@@ -244,8 +219,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           now: deps.now(),
           ttlSeconds: options.leaseSeconds ?? LEASE_SECONDS,
         });
-        // The person's stop is written by whichever process received it; this
-        // heartbeat is what cancels the in-flight model call within one tick.
         if (!alive) controller.abort();
       })().catch(() => undefined);
     }, options.heartbeatIntervalMs ?? HEARTBEAT_INTERVAL_MS);
@@ -340,8 +313,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           }
 
           if (current !== null && current.status !== "running") {
-            // A stop or a lost membership ended the run; the row already says
-            // so and the cancellation is the expected outcome.
             return;
           }
 
@@ -358,11 +329,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     void pipeUIMessageStreamToResponse({ response, stream });
   }
 
-  /**
-   * Answers one parked card. The checkpoint holds what is parked; the answer is
-   * found there by its `(run, tool call)`, recorded once, and the graph is then
-   * resumed from the checkpoint it suspended, whichever process holds it.
-   */
   async function answerApproval(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const body = await readJson(request);
     const record = isRecord(body) ? body : {};
@@ -435,16 +401,12 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
     const now = deps.now();
 
-    // The conversation may have moved on to another turn while the card waited;
-    // only a run that is still the parked one can be reopened.
     const reopened = await deps.store.reopenRun(run.id, now).catch(() => null);
     if (reopened === null) {
       sendJson(response, 409, { status: run.status });
       return;
     }
 
-    // The graph composes what the model reads on a decline; the answer carries
-    // only the decision and the person's own words.
     const answer = {
       toolCallId: target.toolCallId,
       decision,
@@ -459,8 +421,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         (graph) => resumeAgentTurn(graph, answer),
       );
     } catch (error) {
-      // A resume that fails is a support ticket unless the cause is recorded;
-      // the row says the run failed, and this says why.
       console.error("[agent] approval resume failed", error);
       await closeRun(deps, reopened, { status: "failed", reason: "service-error" });
       sendJson(response, 500, { error: "The approval could not be resumed." });
@@ -471,7 +431,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     sendJson(response, 200, { status: outcome.status });
   }
 
-  /** The parked call as the person reads it, rebuilt from the checkpoint. */
   async function pendingView(
     deps: Resolved,
     run: AgentRun,
@@ -528,10 +487,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       const graph = graphFor(deps, run);
       messages = toUiMessages(await readCheckpoint(graph));
 
-      // The card is the checkpoint's interrupt, not a second row: a reload, a
-      // second process and the resume all read the same suspended call. A call
-      // that already has a decision is not offered again, even while the same
-      // superstep still holds its sibling.
       if (run.status === "awaiting_approval") {
         const parked = await pendingApprovals(graph);
         approvals = await Promise.all(parked.map((call) => pendingView(deps, run, call)));
@@ -609,8 +564,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     })();
 
     void route.catch((error: unknown) => {
-      // An answered 500 must leave a trace: a turn that fails silently is a
-      // support ticket nobody can act on.
       console.error("[agent] request failed", error);
       if (response.headersSent) {
         if (!response.writableEnded) response.end();

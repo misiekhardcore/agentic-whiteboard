@@ -12,7 +12,6 @@ function issuesOf(error: unknown): Issue[] {
   return issues.filter((issue): issue is Issue => typeof issue === "object" && issue !== null);
 }
 
-/** The first message per field, keyed by the input field the form shows. */
 export function inputFieldErrors(error: unknown): Record<string, string> {
   const fieldErrors: Record<string, string> = {};
 
@@ -27,11 +26,6 @@ export function inputFieldErrors(error: unknown): Record<string, string> {
   return fieldErrors;
 }
 
-/**
- * The person a human-only capability acts for. `callers: ["human"]` keeps the
- * agent out — `invoke` refuses it before `authorize` — so this is the type
- * catching up with the caller list, not a second decision about who may call.
- */
 export function personOf(actor: Actor): UserActor {
   if (actor.type !== "user") {
     throw new Error(`personOf can only be called with a human actor, got ${actor.type}`);

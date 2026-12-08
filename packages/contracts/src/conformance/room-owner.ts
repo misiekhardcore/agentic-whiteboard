@@ -13,7 +13,6 @@ export type RoomOwnerFixture = {
   seedContent: JsonValue;
   applyOps: readonly ContentOp[];
   appliedContent: JsonValue;
-  /** A batch the owner must reject as a whole. */
   invalidOps: readonly ContentOp[];
 };
 
@@ -28,10 +27,6 @@ async function expectRefusal(promise: Promise<unknown>, code: RoomOwnerErrorCode
   throw new Error(`Expected the room owner to refuse with ${code}`);
 }
 
-/**
- * The contract every room owner is held to, fake or real. `createFixture` is
- * called per test so one case cannot leak applied state into the next.
- */
 export function describeRoomOwnerContract(
   name: string,
   createFixture: () => RoomOwnerFixture,

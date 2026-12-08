@@ -1,10 +1,5 @@
 import type { AgentRun, AgentStores, OpenRunResult, Usage } from "@v2/db";
 
-/**
- * The service's view of its rows, in memory. The HTTP tests exercise the
- * surface and the graph's composition; the SQL store is tested against PGlite
- * in `@v2/db`.
- */
 export function memoryAgentStore(options: { member?: boolean } = {}) {
   const runs = new Map<string, AgentRun>();
   let membership = options.member ?? true;

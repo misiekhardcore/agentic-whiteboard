@@ -27,15 +27,10 @@ import type { CanvasRoom } from "./canvas-owner";
 import { authorizeServiceRequest } from "./service-secret";
 
 export type CanvasSyncOptions = {
-  /** Where the per-room SQLite files live. Created when it is missing. */
   dataDir?: string;
-  /** Signs and verifies browser tokens and service requests. */
   secret?: string;
-  /** The name other instances see when this one holds a room. */
   instanceId?: string;
-  /** How long a room lease stays live without a renewal. */
   leaseSeconds?: number;
-  /** A port to bind; 0 asks the operating system for a free one. */
   port?: number;
 };
 
@@ -54,11 +49,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * The canvas room owner: tldraw's `TLSocketRoom`, persisted with the SQLite
- * adapter and reached over `ws`. The service owns the token gate, the lease,
- * presence from its own sockets, and the service-authenticated apply.
- */
 export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
   const dataDir = options.dataDir ?? DEFAULT_DATA_DIR;
   const secret = options.secret ?? DEFAULT_SECRET;
@@ -68,7 +58,6 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
 
   const rooms = new Map<string, RoomEntry>();
   const writeQueues = new Map<string, Promise<unknown>>();
-  /** Boards connected per room, counted from the sockets this service owns. */
   const openBoards = new Map<string, number>();
 
   function boardsIn(roomId: string): number {
@@ -89,14 +78,12 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
     acquireLease(db, roomId, instanceId, leaseSeconds);
     const created = createCanvasRoom({ db, roomId, accountId });
 
-    // A lease that is never renewed would expire under a person who is still
-    // drawing, letting a second instance take the room. Renew at half the TTL.
     const leaseTimer = setInterval(
       () => {
         try {
           claimCanvasLease(db, roomId, instanceId, Date.now() + leaseSeconds * 1000);
-        } catch {
-          // The room is being closed; the release path handles the row.
+        } catch (error) {
+          console.error("[collab] canvas lease renewal failed", error);
         }
       },
       Math.max(1, Math.floor((leaseSeconds * 1000) / 2)),
@@ -108,7 +95,6 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
     return entry;
   }
 
-  /** Two applies to one room must not read the same revision and overwrite each other. */
   async function withRoom(
     roomId: string,
     accountId: string,
@@ -177,7 +163,6 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
 
     const presenceMatch = request.method === "GET" ? ROOM_ROUTES.presence.exec(path) : null;
     if (presenceMatch?.[1] !== undefined) {
-      // Presence is the socket count, so asking must not open the room.
       sendJson(response, 200, { boards: boardsIn(presenceMatch[1]) });
       return;
     }
@@ -337,8 +322,8 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
       clearInterval(entry.leaseTimer);
       try {
         releaseCanvasLease(entry.db, roomId, instanceId);
-      } catch {
-        // A room that never created the lease table has nothing to release.
+      } catch (error) {
+        console.error("[collab] canvas lease release failed", error);
       }
       entry.close();
       rooms.delete(roomId);
@@ -359,10 +344,6 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
   };
 }
 
-/**
- * The mode the room applies in: an agent's write goes to an open board, and
- * everything else is the server's, including a person's own writes.
- */
 export function effectiveMode(
   requested: ApplyMode,
   caller: "user" | "agent",
@@ -372,10 +353,6 @@ export function effectiveMode(
   return caller === "agent" && boards > 0 ? "client" : "server";
 }
 
-/**
- * A second instance must not open a room another instance is already holding.
- * The row lives in the room's own SQLite file, so the claim survives a restart.
- */
 export function acquireLease(
   db: DatabaseSync,
   roomId: string,

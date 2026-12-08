@@ -10,14 +10,8 @@ export type ModelCall = {
   signal: AbortSignal | undefined;
 };
 
-/**
- * A chat model that answers with the scripted messages in order and records
- * what the graph showed it. It never talks to a provider, so the graph's
- * behaviour is tested through its own seam.
- */
 export class ScriptedChatModel extends BaseChatModel {
   readonly calls: ModelCall[] = [];
-  /** The tools as the graph bound them, for the tool-binding tests. */
   boundTools: AgentTool[][] = [];
   private readonly replies: AIMessage[];
 

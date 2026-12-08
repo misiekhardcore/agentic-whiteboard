@@ -5,16 +5,6 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AgentThread } from "@v2/contracts";
 import { createDatabase } from "@v2/db";
 
-/**
- * A stand-in for the agent service in the end-to-end stack: the panel needs a
- * real AI SDK message stream carrying a real canvas tool result, and a model
- * would make that run nondeterministic and cost credits. This script opens a
- * run's turn, asks the canvas room for one `create` action the way the
- * capability would, and streams the result back.
- *
- * The room still builds the records; only the model is replaced.
- */
-
 const port = Number(process.env.E2E_AGENT_PORT ?? "3200");
 const databaseUrl = process.env.DATABASE_URL;
 const canvasUrl = (process.env.CANVAS_SERVICE_INTERNAL_URL ?? "http://127.0.0.1:3104").replace(
@@ -129,7 +119,6 @@ async function createOnCanvas(runId: string, text: string): Promise<ApplyAnswer>
   return (await response.json()) as ApplyAnswer;
 }
 
-/** The AI SDK UI message stream the panel consumes, with one canvas tool call. */
 function writeTurn(response: ServerResponse, answer: ApplyAnswer): void {
   response.writeHead(200, {
     "content-type": "text/event-stream; charset=utf-8",
@@ -156,8 +145,6 @@ function writeTurn(response: ServerResponse, answer: ApplyAnswer): void {
     input: { shapes: [{ type: "geo", text: "e2e" }] },
   });
 
-  // A room with no open board applied the action itself; there is nothing for
-  // the panel to hand over, so the result never claims client mode.
   send({
     type: "tool-output-available",
     toolCallId,
@@ -186,8 +173,8 @@ const LOG = process.env.E2E_AGENT_STUB_LOG ?? "/tmp/e2e-agent-stub.log";
 function log(line: string): void {
   try {
     appendFileSync(LOG, `${new Date().toISOString()} ${line}\n`);
-  } catch {
-    // A log is a convenience; the turn must not fail because of it.
+  } catch (error) {
+    process.stderr.write(`e2e agent stub could not log: ${String(error)}\n`);
   }
 }
 
@@ -201,8 +188,6 @@ const server = createServer((request, response) => {
   }
 
   if (request.method === "GET" && url.pathname.startsWith("/threads/")) {
-    // Typed against the real contract: the panel reads this body, so a field
-    // added there must be added here too.
     const thread: AgentThread = {
       runId: null,
       messages: [],

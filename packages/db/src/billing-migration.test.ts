@@ -13,7 +13,6 @@ afterEach(async () => {
   await Promise.all(clients.splice(0).map((client) => client.close()));
 });
 
-/** Migrations are plain SQL; the test executes them in order so it can stop at billing. */
 async function statements(file: string): Promise<string[]> {
   const sql = await readFile(join(migrationsFolder, file), "utf8");
   return sql
@@ -57,7 +56,6 @@ it("gives every existing and every new account the free plan, once", async () =>
   const client = new PGlite();
   clients.push(client);
 
-  // The rows that already exist when the billing slice ships.
   await apply(client, before);
   await client.exec(
     `insert into "user" (id, name, email) values ('user-old', 'Old person', 'old@example.com')`,
@@ -73,8 +71,6 @@ it("gives every existing and every new account the free plan, once", async () =>
     { owner_type: "person", owner_id: "user-old", plan_id: "free", seats: 1 },
   ]);
 
-  // A brand-new person and organization get the same default without the
-  // identity code naming billing.
   await client.exec(
     `insert into "user" (id, name, email) values ('user-new', 'New person', 'new@example.com')`,
   );
@@ -84,7 +80,6 @@ it("gives every existing and every new account the free plan, once", async () =>
 
   expect(await entitlements(client)).toHaveLength(4);
 
-  // Re-running the backfill is a no-op, not a second grant.
   const backfill = (await statements(billing)).filter((statement) =>
     statement.startsWith("INSERT INTO entitlement"),
   );

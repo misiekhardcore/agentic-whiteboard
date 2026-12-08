@@ -1,10 +1,5 @@
 import { landing } from "@/app/_data/landing";
 
-/**
- * The route through the product in three steps, drawn as waypoints on a dashed
- * path: vertical down the left on phones, horizontal across the row on wide
- * screens.
- */
 export function HowItWorks() {
   const { id, eyebrow, title, lead, steps } = landing.howItWorks;
 

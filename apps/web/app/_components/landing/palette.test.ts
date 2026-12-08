@@ -7,23 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { compositeOver, contrastRatio, parseColor, type Rgba } from "@/src/ui/a11y/contrast";
 
-/**
- * The landing page's colour audit.
- *
- * Nothing here restates a colour: both themes are read from the stylesheets
- * that ship them — the UI package's `tokens.css` for the palette, this app's
- * `globals.css` for the brand gradient — so a token change moves the numbers
- * with it. The pairs below are the text/background combinations the landing
- * page actually renders; `min` is the WCAG 2.x floor for that role, normal text
- * at 4.5:1, large text and non-text UI at 3:1.
- *
- * A pair is measured after compositing any alpha the component applies, which
- * is how `text-foreground/80` or `text-foreground/90` reach the screen.
- */
-
 const require = createRequire(import.meta.url);
-// Resolved from the package's own stylesheet entry, so the audit reads the
-// same file the app imports rather than a copy of its values.
 const resolvedStyles = require.resolve("@konopskidev/ui/styles.css");
 const stylesDirectory = dirname(
   resolvedStyles.startsWith("file:") ? fileURLToPath(resolvedStyles) : resolvedStyles,
@@ -37,7 +21,6 @@ const appTokens = readFileSync(
 type Theme = "light" | "dark";
 type Token = string;
 
-/** Every `--name: value;` declaration inside one block, in source order. */
 function block(source: string, selector: string): Map<string, string> {
   const start = source.indexOf(`${selector} {`);
   if (start === -1) throw new Error(`No ${selector} block in the stylesheet`);
@@ -69,7 +52,6 @@ function block(source: string, selector: string): Map<string, string> {
   return declarations;
 }
 
-/** One theme's palette: the UI package's tokens plus this app's brand stops. */
 function palette(theme: Theme): Map<string, string> {
   const base = block(uiTokens, ":root");
   const overrides = theme === "dark" ? block(uiTokens, ".dark") : new Map<string, string>();
@@ -88,7 +70,6 @@ function palette(theme: Theme): Map<string, string> {
   return merged;
 }
 
-/** Follows `var(--x)` references so a token defined by reference measures. */
 function resolve(tokens: Map<string, string>, name: Token): string {
   let value = tokens.get(name);
   if (value === undefined) throw new Error(`The palette has no ${name}`);
@@ -109,7 +90,6 @@ type Pair = {
   role: string;
   text: Token;
   background: Token;
-  /** Alpha the component applies to the text colour, e.g. `text-foreground/80`. */
   alpha?: number;
   min: number;
 };
@@ -164,8 +144,6 @@ describe.each<Theme>(["light", "dark"])("the landing page palette in %s", (theme
   });
 
   it("rejects a pair that is known to sit just below AA", () => {
-    // Guards the checker itself, with a worked example rather than a token: a
-    // broken measurement cannot pass a pair the WCAG tables call out as 4.48:1.
     const ratio = contrastRatio(parseColor("#777777"), parseColor("#ffffff"));
 
     expect(ratio).toBeLessThan(4.5);

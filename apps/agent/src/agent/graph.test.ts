@@ -128,8 +128,6 @@ describe("the agent graph", () => {
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(2);
     expect(model.boundTools[0]!.map((tool) => tool.name)).toEqual(["doc.read"]);
-    // The graph binds the catalog's tools themselves; LangChain builds the wire
-    // shape for the provider from each one, so there is no second shape here.
     expect(model.boundTools[0]![0]).toMatchObject({
       name: "doc.read",
       description: "Read the document.",
@@ -200,7 +198,6 @@ describe("the agent graph", () => {
     expect(toolMessage?.content).toContain("shape:card-1");
     expect(toolMessage?.content).not.toContain("records");
 
-    // The panel still gets the records: they are the board's to apply.
     expect(JSON.stringify(deps.emitted)).toContain('"records"');
     expect(JSON.stringify(deps.emitted)).toContain("shape:card-1");
   });
@@ -249,8 +246,6 @@ describe("the agent graph", () => {
   });
 
   it("records the usage a streamed response reports in its provider metadata", async () => {
-    // LangGraph streams the model call, so the provider answers with a chunk
-    // aggregate: its counts are in `response_metadata`, not `usage_metadata`.
     const model = new ScriptedChatModel([
       new AIMessage({
         content: "Hello.",
@@ -273,8 +268,6 @@ describe("the agent graph", () => {
     await runAgentTurn(first, "What is this?");
 
     const second = new ScriptedChatModel([new AIMessage("It is still a product brief.")]);
-    // A turn's message id is its run's, so a resent turn replaces its own message
-    // instead of duplicating it; a new turn is a new run.
     await runAgentTurn(
       dependencies(second, { checkpointer, run: { ...run, messageId: "message-2" } }),
       "And now?",
@@ -357,8 +350,6 @@ describe("the agent graph", () => {
 
   it("closes a tool call left without a result before the next model call", async () => {
     const checkpointer = new MemorySaver();
-    // A run that ended between the model call and its tools: the assistant tool
-    // call was checkpointed, its result never was.
     let checks = 0;
     const crashing = dependencies(
       new ScriptedChatModel([
@@ -425,7 +416,6 @@ describe("the agent graph", () => {
     const second = new ScriptedChatModel([new AIMessage("Third.")]);
     await runAgentTurn(dependencies(second, { checkpointer }), "Third.");
 
-    // The model's view is bounded; the checkpoint still holds every message.
     expect((await readCheckpoint(dependencies(second, { checkpointer }))).length).toBeGreaterThan(
       3,
     );

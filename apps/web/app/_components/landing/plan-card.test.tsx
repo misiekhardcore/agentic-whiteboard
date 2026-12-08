@@ -14,11 +14,6 @@ function textOf(plan: Plan): string {
     .replace(/\s+/g, " ");
 }
 
-/**
- * The independent source of truth is the catalog, not a literal in the test:
- * every number the card prints has to be one the catalog defines, so a
- * hard-coded price in the markup fails here.
- */
 function catalogNumbers(plan: Plan): Set<string> {
   const derived = `${formatPrice(plan)} ${formatCreditsPerMonth(plan.creditsPerMonth)} ${plan.seatsIncluded}`;
   return new Set(derived.match(/\d[\d,]*/g) ?? []);

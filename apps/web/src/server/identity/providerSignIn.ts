@@ -8,7 +8,6 @@ export function isOAuthProvider(value: string): value is OAuthProvider {
   return (PROVIDERS as readonly string[]).includes(value);
 }
 
-/** The providers this deployment has credentials for. */
 export function enabledProviders(): OAuthProvider[] {
   return PROVIDERS.filter((provider) =>
     provider === "github"
@@ -17,11 +16,6 @@ export function enabledProviders(): OAuthProvider[] {
   );
 }
 
-/**
- * Starts an OAuth flow. better-auth returns the provider's authorize URL and
- * stores the state/PKCE cookies through the `nextCookies` plugin, so the caller
- * only sends the browser there.
- */
 export async function startProviderSignIn({
   provider,
   redirectTo,
@@ -36,8 +30,6 @@ export async function startProviderSignIn({
       body: {
         provider,
         callbackURL: redirectTo,
-        // Better Auth appends ?error=<code> when the provider rejects the
-        // callback, so the sign-in page can explain what happened.
         errorCallbackURL: "/sign-in",
       },
       headers,

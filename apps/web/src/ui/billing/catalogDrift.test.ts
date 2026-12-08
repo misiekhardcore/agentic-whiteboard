@@ -4,12 +4,6 @@ import { join, relative } from "node:path";
 import { PLANS } from "@v2/capabilities";
 import { describe, expect, it } from "vitest";
 
-/**
- * The fail-if-hard-coded gate the billing ticket asks for. A price, a credit
- * count or an included seat count written into the Billing section would let
- * the catalog and the page disagree; this walks the real page files and fails
- * on any number the catalog already defines.
- */
 const BILLING_PAGES = join(import.meta.dirname, "../../../app/(app)/dashboard/(settings)/billing");
 
 function pageFiles(directory: string): string[] {
@@ -20,7 +14,6 @@ function pageFiles(directory: string): string[] {
   });
 }
 
-/** Markup classes and imports are not copy; strip them before looking for numbers. */
 function copyOf(source: string): string {
   return source
     .replace(/className=(?:"[^"]*"|'[^']*'|\{`[^`]*`\})/g, "")

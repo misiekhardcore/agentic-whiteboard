@@ -1,6 +1,5 @@
 "use client";
 
-/** What the document area says while it is opening, or when it cannot open. */
 export function DocNotice({ title, description }: { title: string; description: string }) {
   return (
     <div

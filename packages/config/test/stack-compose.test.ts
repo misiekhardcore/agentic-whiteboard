@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 
 const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
-/** Every compose file in the tree, ignoring dependencies and Git internals. */
 function composeFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
     if (name === "node_modules" || name === ".git" || name === ".next") return [];
@@ -18,10 +17,6 @@ function composeFiles(directory: string): string[] {
   });
 }
 
-/**
- * The named volumes a compose file declares: the two-space children of its
- * top-level `volumes:` block.
- */
 function volumesOf(compose: string): string[] {
   const lines = compose.split("\n");
   const start = lines.findIndex((line) => line === "volumes:");
@@ -33,11 +28,6 @@ function volumesOf(compose: string): string[] {
     .map((line) => line.trim().replace(":", ""));
 }
 
-/**
- * The service names of a compose file: the two-space-indented keys under
- * `services:`, up to the next top-level key (the `volumes:` block also has
- * two-space children).
- */
 function servicesOf(compose: string): string[] {
   const lines = compose.split("\n");
   const start = lines.findIndex((line) => line === "services:");
@@ -73,9 +63,6 @@ describe("the repository's compose files", () => {
   });
 
   it("wires only the new key generation, in compose and in the gateway", () => {
-    // The gateway has exactly one key to accept. A substituted legacy name would
-    // reach the RBAC principals as `exact: ''`, where a request without an
-    // apikey header would match the admin policy on /pg/ and /rest/v1/.
     const template = readFileSync(
       join(repositoryRoot, "supabase", "volumes", "api", "envoy", "lds.template.yaml"),
       "utf8",
@@ -96,17 +83,10 @@ describe("the repository's compose files", () => {
 
     expect(smoke).toContain("signEs256");
     expect(smoke).toMatch(/legacy/i);
-    // Realtime's management API and health check still take HS256, so the token
-    // they use is derived from the internal secret, never from a client key.
     expect(stackEnv).toContain("REALTIME_MANAGEMENT_TOKEN");
   });
 
   it("turns public channel access off on every db:up, where the seed cannot undo it", () => {
-    // Private channels only hold while the tenant setting is off: with it on,
-    // Realtime skips the `realtime.messages` policy and accepts any public join.
-    // It is tenant configuration rather than SQL - the self-host seed writes the
-    // permissive default on every boot - so `db:up` (and therefore `db:reset`)
-    // sets it through Realtime's API.
     const dbUp = readFileSync(join(repositoryRoot, "scripts/db-up.ts"), "utf8");
     const stackEnv = readFileSync(join(repositoryRoot, "scripts/stack-env.ts"), "utf8");
 
@@ -115,10 +95,6 @@ describe("the repository's compose files", () => {
   });
 
   it("keeps the cluster in a named volume, so `down -v` really drops it", () => {
-    // A host path (`./volumes/db/data`) survives `docker compose down -v`, which
-    // only removes named volumes: the database then outlives the command that
-    // promises to drop it, and the next `db:up` starts on yesterday's cluster -
-    // its `jwks` row still encrypted with the secret that generated it.
     const source = /^\s+-\s+([^:\s]+):\/var\/lib\/postgresql\/data/m.exec(stackCompose)?.[1];
 
     expect(source).toBeDefined();
@@ -133,8 +109,6 @@ describe("the commands the README and CI promise", () => {
   };
   const workflow = readFileSync(join(repositoryRoot, ".github/workflows/ci.yml"), "utf8");
 
-  // The issue names the first three; the rest are the stack's table in the
-  // README. A missing one is a CI step that fails in under a second.
   const promised = ["db:up", "db:down", "db:setup", "db:reset", "db:policies", "stack:check"];
 
   it.each(promised)("package.json defines %s", (name) => {
@@ -152,8 +126,6 @@ describe("the commands the README and CI promise", () => {
 });
 
 describe("the one connection string", () => {
-  // Every place a default exists must name the stack's database on its port:
-  // a second default pointing anywhere else would be a second database.
   const files = [
     ".env.example",
     "apps/web/playwright.config.ts",

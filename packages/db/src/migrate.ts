@@ -5,8 +5,6 @@ import { loadEnvironment } from "@v2/config/env";
 import { setupCheckpointSchema } from "./checkpoint-migration";
 import { migrateDatabase } from "./migrations";
 
-// The repository keeps its environment files at its root, so this script loads
-// them itself. Values the environment already exports still win.
 loadEnvironment(fileURLToPath(new URL("../../../", import.meta.url)));
 
 const url = process.env.DATABASE_URL;

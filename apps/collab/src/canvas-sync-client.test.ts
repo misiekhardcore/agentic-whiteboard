@@ -9,10 +9,6 @@ import WebSocket from "ws";
 
 import { createCanvasSyncService } from "./canvas-sync";
 
-/**
- * The browser's client adapter needs `window`; this is the same protocol over
- * Node's WebSocket, so the test can hold a real connection to the room.
- */
 type StatusEvent = { status: "online" | "offline" } | { status: "error"; reason: string };
 
 class NodeSyncSocket {
@@ -124,8 +120,6 @@ describe("a canvas board that is already open", () => {
     });
 
     const client = new TLSyncClient({
-      // The store is the public surface a board renders from, so the assertion
-      // is about what the open board would draw, not a server-side read.
       store,
       socket: socket as never,
       presence: atom("presence", null),
@@ -168,11 +162,8 @@ describe("a canvas board that is already open", () => {
       }),
     });
     expect(applied.status).toBe(200);
-    // Four shapes and the arrow's two bindings: one record per attached end.
     expect(await applied.json()).toMatchObject({ revision: 2, applied: 6, mode: "server" });
 
-    // No reload, no new socket, no snapshot request: the diff arrives on the
-    // connection this board already holds.
     await vi.waitFor(
       () => {
         expect(store.get("shape:card-1" as never)).toBeDefined();

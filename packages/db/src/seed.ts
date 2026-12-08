@@ -6,8 +6,6 @@ import { createDatabase } from "./database";
 import { DEMO_WORKSPACE_ACTIVITIES, DEMO_WORKSPACES } from "./demo";
 import { docRoom, organization, workspace, workspaceActivity } from "./schema";
 
-// See `migrate.ts`: the seed runs from the same root command and needs the
-// repository's environment files when the shell has not exported the settings.
 loadEnvironment(fileURLToPath(new URL("../../../", import.meta.url)));
 
 const url = process.env.DATABASE_URL;
@@ -19,8 +17,6 @@ if (url === undefined || url.length === 0) {
 const { database, pool } = createDatabase(url);
 
 try {
-  // The demo workspaces belong to this account. A person joins it by being
-  // invited; the seed only creates the tenant the rows name.
   await database
     .insert(organization)
     .values({ id: "acct_demo", name: "Demo account", slug: "demo-account" })

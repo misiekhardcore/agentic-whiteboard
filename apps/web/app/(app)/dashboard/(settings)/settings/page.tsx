@@ -14,11 +14,6 @@ import { requireActor } from "@/src/server/identity/actor";
 export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
 
-/**
- * The settings section's landing. Editing the person and the account arrives
- * with the account settings slice; until then this states what the session
- * actually holds, so the route is a real answer rather than an empty shell.
- */
 export default async function SettingsPage() {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardSettings));

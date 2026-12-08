@@ -12,11 +12,6 @@ const SURFACE_ICONS: Record<SurfaceId, LucideIcon> = {
   agent: Wand2,
 };
 
-/**
- * The three surfaces that make up a workspace, each paired with a rendering of
- * the surface itself. Rows alternate sides so the section has a rhythm on wide
- * screens; on mobile the copy always comes first.
- */
 export function FeatureShowcase() {
   const { id, eyebrow, title, lead, items } = landing.surfaces;
 

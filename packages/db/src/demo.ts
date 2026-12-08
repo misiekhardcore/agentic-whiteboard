@@ -1,11 +1,5 @@
 import type { WorkspaceStatus } from "@v2/contracts";
 
-/**
- * The workspaces this slice renders. They are deliberately known, seeded rows:
- * accounts and workspace creation arrive in later slices, and the page needs
- * something to read until then. One is archived so the read-only path is
- * reachable in a browser rather than only in a test.
- */
 export type DemoWorkspace = {
   id: string;
   accountId: string;
@@ -40,7 +34,6 @@ export const DEMO_ARCHIVED_WORKSPACE: DemoWorkspace = {
 
 export const DEMO_WORKSPACES: DemoWorkspace[] = [DEMO_WORKSPACE, DEMO_ARCHIVED_WORKSPACE];
 
-/** The activity the seeded workspaces own, so the index has a last activity to show. */
 export const DEMO_WORKSPACE_ACTIVITIES = [
   {
     id: "wa_demo",

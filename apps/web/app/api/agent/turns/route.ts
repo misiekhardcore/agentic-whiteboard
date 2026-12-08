@@ -5,12 +5,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/**
- * One posted message, keyed by its identity. The app opens the run row (a
- * resend is the same turn), then proxies the agent's AI SDK UI message stream.
- * The browser never learns the agent's address, and the actor comes from the
- * session.
- */
 export async function POST(request: Request): Promise<Response> {
   const session = await requireActor();
   if (session === null) {
@@ -78,9 +72,6 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (upstream.ok && upstream.body !== null) {
-    // The browser's chat transport only parses an AI SDK UI message stream when
-    // it carries the stream's own marker; rebuilding the headers without it
-    // turns a good answer into an unreadable one.
     const marker = upstream.headers.get("x-vercel-ai-ui-message-stream");
 
     return new Response(upstream.body, {

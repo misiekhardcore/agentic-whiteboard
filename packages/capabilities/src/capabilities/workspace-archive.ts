@@ -6,12 +6,6 @@ import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
 
-/**
- * Archiving closes every open editor on the workspace, so an agent's call parks
- * for a person even though it can be undone. A person's own click is their
- * decision and lands immediately; the gate is a property of the agent's call,
- * never of the capability's callers.
- */
 export const archiveWorkspace = defineCapability<
   { workspaceId: string },
   { workspaceId: string; archived: true },

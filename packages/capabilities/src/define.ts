@@ -4,33 +4,16 @@ import { z } from "zod";
 import type { CapabilityContext } from "./context";
 import { invoke } from "./invoke";
 
-/**
- * How a capability appears to the model. Only a capability the agent may call
- * declares one, and then it is either a tool or the reason it is withheld. A
- * capability only people may call declares nothing: its `callers` already say
- * the model cannot reach it.
- */
-/** A field the run supplies, so the model is never asked for it. */
 export type ToolSuppliedField = "workspaceId" | "idempotencyKey";
 
 export type ToolProjection = {
   kind: "tool";
-  /** Input fields the run fills in, so they are not the model's to guess. */
   runSupplies?: readonly ToolSuppliedField[];
 };
 
-/** The schema the model is bound to: the capability's own input, minus run fields. */
 export type ModelSchema = z.ZodObject<z.ZodRawShape>;
 
-/**
- * A capability's own call path, bound where its input type is known. The
- * registry holds capabilities with different inputs, so a lookup by name cannot
- * know which one it found; it reaches the handler through this seam instead of
- * casting the capability to a wider type. `invoke` still validates the raw
- * arguments against that capability's own schema.
- */
 export type CapabilityCall = {
-  /** `null` when the capability's `authorize` found nothing; otherwise its row. */
   authorize(context: CapabilityContext, raw: unknown): Promise<unknown>;
   invoke(context: CapabilityContext, raw: unknown): Promise<Result<object>>;
 };
@@ -42,27 +25,16 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
   Resource
 > & {
   tool?: ToolProjection;
-  /** The schema the model is bound to; absent for a capability that is no tool. */
   modelSchema?: ModelSchema;
   call: CapabilityCall;
 };
 
-/** What an author writes; the derived fields are added at definition. */
 export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
   AppCapability<Input, Output, Resource>,
   "modelSchema" | "call"
 >;
 
-/**
- * The input the model fills in: the capability's own schema, minus the fields
- * the run supplies. A field the run fills in — the workspace the turn was
- * opened for — is not the model's to guess, so it is not in the schema the
- * model is bound to. Every limit stays: the schema the model reads is the one
- * `invoke` validates, and LangChain sends it as it stands.
- */
 function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): ModelSchema {
-  // `InputSchema` is structural so `@v2/contracts` stays dependency-free, which
-  // is why the one Zod object a tool needs is named here.
   const input = capability.input as ModelSchema;
   const supplied = new Set<string>(
     capability.tool?.kind === "tool" ? (capability.tool.runSupplies ?? []) : [],
@@ -79,17 +51,9 @@ function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): Mo
   return z.object(kept);
 }
 
-/**
- * Identity at runtime, plus the derived facts a caller needs. The model's
- * schema comes from the capability's own input schema, so the model's arguments
- * and the handler's validation cannot drift apart; the call path is bound here,
- * where the capability's input type is still known.
- */
 export function defineCapability<Input, Output extends object, Resource = undefined>(
   capability: CapabilityDefinition<Input, Output, Resource>,
 ): AppCapability<Input, Output, Resource> {
-  // Present only for a capability that is a tool, and by omission rather than
-  // `null`: one fact, one representation.
   const modelSchema = capability.tool?.kind === "tool" ? modelInputOf(capability) : undefined;
 
   return {

@@ -14,7 +14,6 @@ import {
 
 export type BillingOwnerType = "person" | "organization";
 
-/** The active account as a billing owner, with the facts authorization needs. */
 export type BillingOwnerRecord = {
   ownerType: BillingOwnerType;
   ownerId: string;
@@ -78,7 +77,6 @@ export type NewEntitlement = {
 export type BillingStore = {
   account(input: { userId: string; accountId: string }): Promise<BillingOwnerRecord | null>;
   records(owner: BillingOwnerRef): Promise<BillingRecordsRow>;
-  /** `true` when this provider event id is new; `false` when it was already applied. */
   claimEvent(input: { id: string; type: string }): Promise<boolean>;
   resolveOwner(input: {
     providerSubscriptionId: string | null;
@@ -162,11 +160,6 @@ function subscriptionOf(
   };
 }
 
-/**
- * The billing rows and the writes a verified provider event needs. The rules
- * live in `@v2/capabilities`; this store answers what the rows say, so a rule
- * can change without a query moving.
- */
 export function createBillingStore(source: DatabaseSource): BillingStore {
   const { database, pool } = resolveDatabase(source);
 
@@ -357,8 +350,6 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
             seats: sql`excluded.seats`,
             periodStart: sql`excluded.period_start`,
             periodEnd: sql`excluded.period_end`,
-            // A new period starts its own usage; an update of the same period
-            // keeps the credits already spent.
             creditsUsed: sql`case when ${entitlement.periodStart} = excluded.period_start then ${entitlement.creditsUsed} else 0 end`,
             updatedAt: new Date(),
           },

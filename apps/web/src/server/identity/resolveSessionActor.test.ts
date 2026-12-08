@@ -43,8 +43,6 @@ describe("resolveSessionActor", () => {
   });
 
   it("never reads an account from a request header", async () => {
-    // Only the session names the account. A header that a proxy or a test
-    // sends must change nothing.
     const headers = new Headers({
       "x-account-id": "org-somebody-else",
       "x-organization-id": "org-somebody-else",

@@ -122,11 +122,6 @@ function providerRefusal(error: unknown): AccountActionError {
   return new AccountActionError("unavailable", "Billing is unavailable right now. Try again.");
 }
 
-/**
- * The billing port over Postgres and Stripe. The kernel holds neither, so the
- * entitlement rules, seat arithmetic and period boundaries are testable with a
- * fake port.
- */
 export function billingGateway(): BillingGateway {
   return {
     async account({ userId, accountId }) {

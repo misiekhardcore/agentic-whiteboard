@@ -10,16 +10,6 @@ import { defineCapability } from "../define";
 import { personOf } from "../internals";
 import { refusal, success } from "../result";
 
-/**
- * Buying a plan opens the provider's hosted checkout, with the price the
- * catalog names and the seats the account actually has. Nothing is granted
- * here: the provider's verified webhook is the only writer of an entitlement,
- * so returning from checkout proves nothing.
- *
- * A free plan cannot be bought, a plan from the other audience is refused, and
- * an account that already has a live subscription is sent to Manage rather than
- * starting a second one.
- */
 export const billingCheckout = defineCapability<
   { planId: (typeof PLAN_IDS)[number]; seats?: number },
   { url: string },

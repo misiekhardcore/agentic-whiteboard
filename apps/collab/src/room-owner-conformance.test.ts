@@ -70,18 +70,17 @@ function seedState(): Uint8Array {
 async function errorFor(response: Response): Promise<RoomOwnerError> {
   let code: RoomOwnerErrorCode = "unavailable";
 
-  try {
-    const body = (await response.json()) as { code?: unknown };
-    if (
-      body.code === "invalid-input" ||
-      body.code === "not-found" ||
-      body.code === "read-only" ||
-      body.code === "unavailable"
-    ) {
-      code = body.code;
-    }
-  } catch {
-    // The status still reports the refusal.
+  const body = await response
+    .json()
+    .then((value) => (value as { code?: unknown }).code)
+    .catch(() => null);
+  if (
+    body === "invalid-input" ||
+    body === "not-found" ||
+    body === "read-only" ||
+    body === "unavailable"
+  ) {
+    code = body;
   }
 
   return new RoomOwnerError(code, `The document service answered ${response.status}.`);

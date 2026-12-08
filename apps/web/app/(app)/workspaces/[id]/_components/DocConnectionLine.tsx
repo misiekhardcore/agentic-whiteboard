@@ -2,11 +2,6 @@ import { Badge } from "@konopskidev/ui/components/badge";
 
 export type DocConnectionStatus = "connecting" | "connected" | "disconnected";
 
-/**
- * The line above the editor. Read-only is the strongest state: an archived
- * workspace says so even while the socket is healthy, because the room refuses
- * writes regardless of what the page shows.
- */
 export function DocConnectionLine({
   status,
   readOnly,

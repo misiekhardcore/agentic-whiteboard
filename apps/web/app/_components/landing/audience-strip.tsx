@@ -1,9 +1,5 @@
 import { landing } from "@/app/_data/landing";
 
-/**
- * A narrow band under the hero naming the people the product is for. The small
- * diamonds echo the map-legend marker used in the hero eyebrow.
- */
 export function AudienceStrip() {
   const { eyebrow, headline, groups } = landing.audience;
 

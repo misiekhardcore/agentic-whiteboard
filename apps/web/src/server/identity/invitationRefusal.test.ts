@@ -27,8 +27,6 @@ describe("invitationRefusal", () => {
   });
 
   it("refuses an address that has not been verified", () => {
-    // Registering the invited address is not the same as controlling it: without
-    // a verified address, the link alone claims the seat.
     expect(invitationRefusal(invitation, { ...invited, emailVerified: false }, now)).toBe(
       "Verify your email address before accepting. The link is in that inbox.",
     );

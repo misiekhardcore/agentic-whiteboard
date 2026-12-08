@@ -9,7 +9,6 @@ import type { BillingFormState } from "../actions";
 
 const EMPTY_FORM_STATE: BillingFormState = { error: null };
 
-/** Opens checkout for one plan. The button says Upgrade unless the person already chose this plan. */
 export function UpgradeForm({ planId, label = "Upgrade" }: { planId: string; label?: string }) {
   const [state, formAction, pending] = useActionState(checkoutAction, EMPTY_FORM_STATE);
 
@@ -29,7 +28,6 @@ export function UpgradeForm({ planId, label = "Upgrade" }: { planId: string; lab
   );
 }
 
-/** Opens the provider's portal: the card, the invoices and the cancellation. */
 export function ManageForm({ label = "Manage" }: { label?: string }) {
   const [state, formAction, pending] = useActionState(portalAction, EMPTY_FORM_STATE);
 

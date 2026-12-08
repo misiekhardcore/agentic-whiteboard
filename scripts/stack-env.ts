@@ -17,7 +17,6 @@ import {
   type EnvironmentEntry,
 } from "../packages/config/stack/env";
 
-/** The two files this module owns: the stack's secrets and the app's values. */
 export const repositoryRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const stackEnvPath = join(repositoryRoot, "supabase", ".env");
 export const workspaceEnvPath = join(repositoryRoot, ".env");
@@ -30,20 +29,10 @@ export const STACK_ENV_HEADER = [
   "# rely on, and needs a fresh cluster (`pnpm db:reset`).",
 ].join("\n");
 
-/**
- * One line for the stack's env file. Compose reads a single-quoted value
- * literally, which is what a JSON value such as `JWT_JWKS` needs: left bare it
- * would keep the quotes and still parse as JSON, but a value with a space or a
- * `#` would not survive at all.
- */
 export function stackEnvLine([name, value]: EnvironmentEntry): string {
   return /[\s{}#"']/.test(value) ? `${name}='${value}'` : `${name}=${value}`;
 }
 
-/**
- * Writes the stack's own values, once: an existing file is kept because the
- * stack keeps the keys its cluster was initialised with.
- */
 export function ensureStackEnvironment(options: { force?: boolean } = {}): void {
   if (existsSync(stackEnvPath) && options.force !== true) {
     console.log(`[stack] keeping ${stackEnvPath} (pass --force to regenerate)`);
@@ -63,7 +52,6 @@ export function ensureStackEnvironment(options: { force?: boolean } = {}): void 
   console.log(`[stack] wrote ${stackEnvPath}`);
 }
 
-/** Whether something is listening; a refused or timed-out connection is not. */
 export function isListening(port: string): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = connect({ host: "127.0.0.1", port: Number(port) });
@@ -78,11 +66,6 @@ export function isListening(port: string): Promise<boolean> {
   });
 }
 
-/**
- * Writes the app's values once the stack answers. It refuses while the stack is
- * down: the workspace env would otherwise point at a database nobody is
- * serving, and the first symptom would be a confusing connection error later.
- */
 export async function writeAppEnvironment(): Promise<void> {
   const stack = parseEnv(readFileSync(stackEnvPath, "utf8")) as Record<string, string>;
 
@@ -101,16 +84,11 @@ export async function writeAppEnvironment(): Promise<void> {
     );
   }
 
-  // The values go where they win: a personal `.env.local` overrides `.env` per
-  // variable, so writing `.env` while one exists would leave the app reading
-  // whatever that file says (usually blanks copied from `.env.example`).
   const target = join(repositoryRoot, appEnvFile(readdirSync(repositoryRoot)));
   const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
   const existingValues = parseEnv(existing);
   const entries = appEnvironment(stack);
 
-  // A session secret is the app's, not the stack's, so an existing value always
-  // wins; a fresh checkout only gets the one it cannot boot without.
   if (existingValues.BETTER_AUTH_SECRET === undefined || existingValues.BETTER_AUTH_SECRET === "") {
     entries.push(["BETTER_AUTH_SECRET", randomBytes(32).toString("base64")]);
   }
@@ -121,33 +99,12 @@ export async function writeAppEnvironment(): Promise<void> {
   console.log(`[stack] wrote the app values into ${target}`);
 }
 
-/** The tenant `SEED_SELF_HOST` creates; `SELF_HOST_TENANT_NAME`'s default. */
 const REALTIME_TENANT = "realtime-dev";
 
-/**
- * Turns public channel access off, which is what makes the `realtime.messages`
- * policy from `supabase/utils/realtime-rls.sql` the only way in. The setting is
- * Realtime tenant configuration, not SQL: the self-host seed writes the default
- * (public allowed) on every boot, so a row poked into `_realtime.tenants`
- * survives neither a restart nor the node's 30-second tenant cache.
- *
- * The API is the path that invalidates that cache, and it is idempotent, so this
- * runs on every `db:up` - including the one `pnpm db:reset` performs.
- * `pnpm stack:check` then proves both halves: a private join is delivered, a
- * public one is refused with `PrivateOnly`.
- *
- * Realtime's management API verifies an HS256 token against the tenant's
- * `API_JWT_SECRET`, so the request authenticates with the token `db:up` derived
- * from that internal secret. The ES256 service key would be refused here.
- */
 export async function enforcePrivateChannels(): Promise<void> {
   const stack = parseEnv(readFileSync(stackEnvPath, "utf8")) as Record<string, string>;
   const values = new Map(appEnvironment(stack));
   const url = values.get("SUPABASE_URL")?.replace(/\/$/, "");
-  // The gateway only accepts the opaque keys as `apikey`, and Realtime only
-  // accepts an HS256 token as the bearer, so each header carries what its
-  // verifier expects. Sending the management token as `apikey` is a 401 at the
-  // gateway before Realtime ever sees it.
   const apikey = values.get("SUPABASE_SECRET_KEY");
   const token = stack.REALTIME_MANAGEMENT_TOKEN;
 
@@ -161,8 +118,6 @@ export async function enforcePrivateChannels(): Promise<void> {
   const endpoint = `${url}/realtime/v1/api/tenants/${REALTIME_TENANT}`;
   let last = "no answer";
 
-  // Realtime answers before its tenant is readable on a cold start, so the
-  // first attempts legitimately miss; `--wait` only covers container health.
   for (let attempt = 0; attempt < 15; attempt += 1) {
     const response = await fetch(endpoint, {
       method: "PATCH",

@@ -3,17 +3,10 @@ import { join, relative } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-/**
- * The package's promise is that it is a pure verifier: a signed token becomes an
- * `Actor`, and nothing else. A session store, database client or framework
- * import here would make the room owner and the agent service depend on the web
- * app, so the boundary is asserted rather than remembered.
- */
 const SOURCE = import.meta.dirname;
 
 const ALLOWED_DEPENDENCIES = ["@v2/contracts", "jose"];
 
-/** Imports that would put a runtime, a database or a framework in the kernel. */
 const FORBIDDEN_IMPORTS = [
   /from\s+"next(\/|")/,
   /from\s+"next-[a-z-]+"/,

@@ -9,14 +9,6 @@ import {
   publicSiteUrl,
 } from "@/src/brand";
 
-/**
- * Everything the root layout declares once: the origin relative URLs resolve
- * against, the title template child pages inherit, and the social defaults.
- *
- * Open Graph and Twitter images are intentionally absent: the
- * `opengraph-image` and `twitter-image` file conventions own them, and naming
- * `images` here would override those files.
- */
 export const siteMetadata: Metadata = {
   metadataBase: new URL(publicSiteUrl()),
   title: {

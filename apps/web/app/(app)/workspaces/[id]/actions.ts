@@ -8,11 +8,6 @@ import { routes } from "@/src/routes";
 import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
 
-/**
- * A person archiving or restoring their own workspace. Approval gates agent
- * calls, never people: this is the same capability the agent's tool calls, and
- * the person's own click is the decision, so it lands without a card.
- */
 export async function setArchivedAction(workspaceId: string, archived: boolean): Promise<void> {
   const session = await requireActor();
   if (session === null) return;

@@ -1,14 +1,3 @@
-/**
- * The configuration the app reads, and the variables it cannot start without.
- *
- * The check runs once, when the server boots (`src/instrumentation.ts`), so a
- * deployment that forgot a stack value says which one on the first request
- * instead of failing at the first upload or the first broadcast.
- *
- * Optional settings are not listed here: `WEB_URL` falls back to the local
- * origin and `MEDIA_STORAGE_URL` to the gateway, which is where the stack
- * serves Storage from anyway.
- */
 export const REQUIRED_VARIABLES = [
   "DATABASE_URL",
   "BETTER_AUTH_SECRET",
@@ -25,22 +14,12 @@ export type AppConfig = {
   webUrl: string;
   authSecret: string;
   supabase: {
-    /** The gateway, as the server dials it. */
     url: string;
-    /** Server-side only: bypasses row-level security. */
     secretKey: string;
-    /** The key the app may hand to a browser. */
     publishableKey: string;
-    /** The gateway as a browser dials it. */
     browserUrl: string;
     browserKey: string;
-    /** The EC private key the app signs Realtime tokens with; server-only. */
     jwtPrivateKey: string;
-    /**
-     * Where the server posts change broadcasts. It is the gateway unless a
-     * deployment or the e2e run points it elsewhere; the browser still dials
-     * `browserUrl`.
-     */
     realtimeUrl: string;
   };
   media: { storageUrl: string; bucket: string };
@@ -62,7 +41,6 @@ export function readAppConfig(env: Record<string, string | undefined> = process.
     );
   }
 
-  // Non-empty by the check above; the fallback only lets the type say so.
   const read = (name: string): string => value(env, name) ?? "";
   const supabaseUrl = read("SUPABASE_URL");
   const publishableKey = read("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");

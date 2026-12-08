@@ -17,14 +17,6 @@ function asRoomService(service: { httpUrl: string; secret: string } | null): Roo
   return service === null ? null : { httpUrl: service.httpUrl, secret: service.secret };
 }
 
-/**
- * The ports a capability context needs. The actor is not here: it comes from
- * the request's session through `requireActor`, so a caller cannot choose the
- * tenant a capability acts in.
- *
- * The store reads over the process's one connection pool, so adding a reader
- * never adds a pool.
- */
 export function getDependencies(): AppDependencies {
   if (cached !== null) return cached;
 
@@ -56,13 +48,9 @@ export function getDependencies(): AppDependencies {
       workspaceStore.setArchived(input),
   };
 
-  // A document room and a canvas room are owned by their own services; the
-  // client chooses one by the room's kind.
   const doc = resolveDocService();
   const canvas = resolveCanvasService();
 
-  // The document paths never touch an organization; the headerless gateway
-  // answers their context and refuses a write it is asked for.
   const dependencies: AppDependencies = {
     workspaces,
     rooms: createRoomClient({

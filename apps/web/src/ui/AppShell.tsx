@@ -5,19 +5,12 @@ import { navigationFor } from "./navigation/navigationItems";
 
 import type { SessionActor } from "@/src/server/identity/types";
 
-/**
- * The signed-in container. It is mounted once by the `(app)` layout, so a page
- * states its content and never its header, navigation or account. The skip link
- * is the first thing in the tab order, `main` owns the one content landmark,
- * and the focus ring comes from the global `:focus-visible` rule.
- */
 export function AppShell({
   session,
   banner,
   children,
 }: {
   session: SessionActor;
-  /** A page-independent notice, such as a failed payment, rendered under the header. */
   banner?: ReactNode;
   children: ReactNode;
 }) {

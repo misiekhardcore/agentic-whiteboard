@@ -1,8 +1,3 @@
-/**
- * The sentences an authentication form may show. A wrong password and an
- * unknown address deliberately share one message, so the form never becomes an
- * account-existence oracle. Unknown codes keep the caller's fallback.
- */
 const MESSAGES: Record<string, string> = {
   INVALID_EMAIL: "Enter a valid email address.",
   INVALID_EMAIL_OR_PASSWORD: "Incorrect email or password.",

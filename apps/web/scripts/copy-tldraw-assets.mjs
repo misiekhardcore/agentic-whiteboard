@@ -3,26 +3,12 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/**
- * Copies tldraw's static assets into the app's `public/` folder, so the editor
- * loads its fonts, icons, embed icons and translations from this deployment
- * rather than from `cdn.tldraw.com`. Without it the canvas draws shapes with
- * unlabelled text, because the label fonts are never fetched.
- *
- * The tldraw docs describe the same steps by hand: put the `fonts`, `icons`,
- * `embed-icons` and `translations` folders in the public path, then point the
- * editor at them with `assetUrls`. This script keeps that copy in step with
- * the installed package, and refuses to run when `@tldraw/assets` is not the
- * same version as `tldraw` itself — the versions must match.
- */
-
 const appDirectory = join(dirname(fileURLToPath(import.meta.url)), "..");
 const requireFromApp = createRequire(join(appDirectory, "package.json"));
 
 const assetFolders = ["fonts", "icons", "embed-icons", "translations"];
 const marker = ".copied-version";
 
-/** The installed package directory, found from one of its files. */
 function packageRoot(entry) {
   let directory = dirname(requireFromApp.resolve(entry));
   while (!existsSync(join(directory, "package.json"))) {

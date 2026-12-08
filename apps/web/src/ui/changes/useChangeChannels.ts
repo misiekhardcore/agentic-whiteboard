@@ -14,7 +14,6 @@ import {
   socketUrl,
 } from "./realtime-protocol";
 
-/** The route that mints this session's token and names its topics. */
 export const REALTIME_TOKEN_PATH = "/api/realtime/token";
 
 type TokenResponse = {
@@ -24,12 +23,6 @@ type TokenResponse = {
   topics: string[];
 };
 
-/**
- * Owns the socket: joins the two topics the server named, renews the token
- * before it expires, retries a failed join three times, and reconnects with a
- * fresh token after a drop. It never subscribes on a page that did not ask, so a
- * public page opens nothing that could only answer 401.
- */
 export function useChangeChannels({
   enabled,
   onKeys,
@@ -81,7 +74,6 @@ export function useChangeChannels({
     const retryJoin = (topic: string): void => {
       const attempt = retries.get(topic) ?? 0;
       const delay = JOIN_RETRY_DELAYS_MS[attempt];
-      // Three tries, then the topic stays lost rather than looping forever.
       if (delay === undefined) return;
       retries.set(topic, attempt + 1);
       later(() => join(topic), delay);
@@ -90,8 +82,6 @@ export function useChangeChannels({
     const renew = async (): Promise<void> => {
       try {
         const response = await fetch(REALTIME_TOKEN_PATH, { cache: "no-store" });
-        // A token past its expiry without renewal loses the topic: the socket is
-        // closed rather than left subscribed with a credential it cannot prove.
         if (response.status !== 200) {
           stop();
           return;
@@ -109,8 +99,6 @@ export function useChangeChannels({
     const connect = async (): Promise<void> => {
       try {
         const response = await fetch(REALTIME_TOKEN_PATH, { cache: "no-store" });
-        // No session (401) or no stack (204): there is nothing to join, and
-        // every page still renders from the database on navigation.
         if (stopped || response.status !== 200) return;
 
         const config = (await response.json()) as TokenResponse;
@@ -154,12 +142,10 @@ export function useChangeChannels({
           const delay = JOIN_RETRY_DELAYS_MS[reconnects];
           if (delay === undefined) return;
           reconnects += 1;
-          // A fresh token, because the dropped socket's may have expired too.
           later(() => void connect(), delay);
         });
-      } catch {
-        // An unreachable stack is not an error: the app is honest without a
-        // socket instead of logging failed requests on every page.
+      } catch (error) {
+        console.error("[changes] channel join failed", error);
       }
     };
 

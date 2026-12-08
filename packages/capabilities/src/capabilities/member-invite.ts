@@ -8,12 +8,6 @@ import { defineCapability } from "../define";
 import { personOf } from "../internals";
 import { refusal, success } from "../result";
 
-/**
- * Inviting is an account-management write, so the rule is `member.invite` in
- * the one table: an owner or admin may invite, and only an owner may create
- * another owner. The membership the rule reads is the one loaded by
- * `authorize`, never the session's copy.
- */
 export const memberInvite = defineCapability<
   { email: string; role: "owner" | "admin" | "member" },
   { invited: true },

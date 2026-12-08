@@ -10,7 +10,6 @@ const shape = {
   run: () => success({ ok: true }),
 };
 
-/** The schema the model is bound to, for a capability that declares one. */
 function schemaOf(capability: { modelSchema?: ModelSchema }): ModelSchema {
   if (capability.modelSchema === undefined) {
     throw new Error("expected the capability to declare a model schema");
@@ -31,8 +30,6 @@ describe("defineCapability's tool projection", () => {
 
     expect(capability.tool).toBeUndefined();
     expect(capability.modelSchema).toBeUndefined();
-    // Absent, not `null`: a capability that is no tool simply has no model
-    // schema, so a reader asks one question instead of two.
     expect("modelSchema" in capability).toBe(false);
   });
 
@@ -54,9 +51,6 @@ describe("defineCapability's tool projection", () => {
   });
 
   it("keeps a limit the model can read on the model's schema", () => {
-    // LangChain sends a tool's schema to the provider as it stands, so nothing
-    // trims a bound away: the schema the model reads is the one `invoke`
-    // enforces.
     const capability = defineCapability({
       input: z.object({ text: z.string().max(40) }),
       output: z.object({ ok: z.boolean() }),

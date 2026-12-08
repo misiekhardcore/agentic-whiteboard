@@ -10,11 +10,6 @@ import Stripe from "stripe";
 
 import { routes } from "@/src/routes";
 
-/**
- * A provider fact the caller cannot fix by retrying: a signature that does not
- * match, a deployment without the provider configured, or a provider call that
- * failed. Mapped to a refused capability or an HTTP status by the caller.
- */
 export class BillingProviderError extends Error {
   readonly code: "invalid-signature" | "unconfigured" | "unavailable";
 
@@ -33,11 +28,9 @@ export type BillingProvider = {
     customerId: string | null;
   }): Promise<{ url: string }>;
   portal(input: { owner: BillingOwner; customerId: string }): Promise<{ url: string }>;
-  /** Verifies the provider's signature and translates the event. Throws `invalid-signature`. */
   parseWebhook(input: { payload: string; signature: string }): BillingEvent;
 };
 
-/** The slice of the Stripe client this adapter uses; tests inject a double. */
 export type StripeClient = {
   webhooks: {
     constructEvent(payload: string, signature: string, secret: string): Stripe.Event;
@@ -115,12 +108,6 @@ function planIdForPrice(
   return null;
 }
 
-/**
- * The Stripe adapter behind the billing port. The kernel never imports it: it
- * verifies the webhook signature, maps a price id to a catalog plan, and hands
- * the kernel a normalized event. The plan catalog stays the one definition of
- * what a price buys; this module only names the deployment's price ids.
- */
 export function createStripeProvider(options: StripeProviderOptions): BillingProvider {
   let client: StripeClient | null = options.client ?? null;
 
@@ -142,8 +129,6 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
     if (options.client !== undefined) return options.client;
     if (options.secretKey !== undefined && options.secretKey.length > 0) return stripe();
 
-    // Signature verification is local; a placeholder key lets a deployment
-    // report an invalid webhook instead of a missing checkout key.
     client = new Stripe("sk_webhook_verification_only");
     return client;
   }
@@ -313,7 +298,6 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
   };
 }
 
-/** The deployment's price ids, read from the variables the catalog names. */
 export function priceIdsFromEnvironment(
   env: Record<string, string | undefined> = process.env,
 ): Partial<Record<PlanId, string>> {

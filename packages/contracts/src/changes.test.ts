@@ -34,8 +34,6 @@ describe("changesByTopic", () => {
   });
 
   it("sends an account change to the person when the account is personal", () => {
-    // A personal account's id is the person's, so there is no organization
-    // topic to publish to and the person's own topic is the account topic.
     expect(
       changesByTopic([{ key: CHANGE_KEYS.workspaces, scope: "account" }], personInPersonalAccount),
     ).toEqual([{ topic: "app:user:user-1", keys: [CHANGE_KEYS.workspaces] }]);

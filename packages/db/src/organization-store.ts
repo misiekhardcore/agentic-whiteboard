@@ -4,7 +4,6 @@ import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
 import { invitation, member, organization, user } from "./schema";
 
-/** A person's membership, in the terms authorization needs it. */
 export type MembershipRow = {
   memberId: string;
   organizationId: string;
@@ -12,13 +11,11 @@ export type MembershipRow = {
   role: string;
 };
 
-/** A member with the person fields the members list shows. */
 export type MemberRowDetails = MembershipRow & {
   name: string;
   email: string;
 };
 
-/** An organization the person belongs to, with its size. */
 export type AccountSummaryRow = {
   id: string;
   name: string;
@@ -26,13 +23,11 @@ export type AccountSummaryRow = {
   memberCount: number;
 };
 
-/** What creating an organization is gated on. */
 export type OrganizationFactsRow = {
   emailVerified: boolean;
   ownedOrganizations: number;
 };
 
-/** The Organization section's read. */
 export type OrganizationViewRow = {
   account: { id: string; name: string; personal: boolean };
   role: string | null;
@@ -51,13 +46,6 @@ export type OrganizationStore = {
   close(): Promise<void>;
 };
 
-/**
- * The organization reads, as rows. The role rules live in the capability
- * table; this store only answers what the rows say, so a rule can change
- * without a query changing and a query can change without a rule moving.
- *
- * `close` ends the pool, including one the store was handed.
- */
 export function createOrganizationStore(source: DatabaseSource): OrganizationStore {
   const { database, pool } = resolveDatabase(source);
 

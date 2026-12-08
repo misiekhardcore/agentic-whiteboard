@@ -9,10 +9,6 @@ type Options = {
 
 const DEFAULT_AGENT_URL = "http://127.0.0.1:3002";
 
-/**
- * The footer's status. A down agent is information, not an error page: the rest
- * of the workspace still works without it.
- */
 export async function readAgentHealth(options: Options = {}): Promise<AgentHealth> {
   const url = options.url ?? process.env.AGENT_URL ?? DEFAULT_AGENT_URL;
   const fetchImpl = options.fetchImpl ?? fetch;

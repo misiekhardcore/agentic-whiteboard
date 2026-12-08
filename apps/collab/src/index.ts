@@ -7,9 +7,6 @@ import { createCanvasSyncService } from "./canvas-sync";
 import { resolveCanvasServiceConfig, resolveDocServiceConfig } from "./config";
 import { createDocService } from "./service";
 
-// The process reads the repository's environment files itself: nothing in this
-// service imports the Next app or its configuration loader. The path is the
-// same from `src/` and from the bundled `dist/` entry point.
 loadEnvironment(fileURLToPath(new URL("../../../", import.meta.url)));
 
 const config = resolveDocServiceConfig();

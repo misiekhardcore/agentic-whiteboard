@@ -42,7 +42,6 @@ function GoogleIcon() {
   );
 }
 
-/** `useFormStatus` only sees the form it sits in, so the spinner lives here. */
 export function ProviderButton({ provider }: { provider: OAuthProvider }) {
   const { pending } = useFormStatus();
 

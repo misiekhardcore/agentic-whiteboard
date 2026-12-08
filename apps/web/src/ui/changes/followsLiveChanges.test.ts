@@ -20,8 +20,6 @@ describe("followsLiveChanges", () => {
     "/dashboard/settings",
     "/dashboard/billing",
   ])("opens no socket on %s", (pathname) => {
-    // A public page has no session to mint a token from, and a page that shows
-    // no live dataset would hold a socket open for nothing.
     expect(followsLiveChanges(pathname)).toBe(false);
   });
 

@@ -49,7 +49,6 @@ describe("signIn", () => {
 
     expect(refused.ok).toBe(false);
     expect(!refused.ok && refused.error).toContain("Too many attempts");
-    // The sixth attempt never reached better-auth.
     expect(calls.signInEmail).toHaveBeenCalledTimes(5);
   });
 

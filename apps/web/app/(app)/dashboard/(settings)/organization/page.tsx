@@ -27,7 +27,6 @@ export const dynamic = "force-dynamic";
 
 export default async function OrganizationSettingsPage() {
   const session = await requireActor();
-  // The app layout already refused a signed-out visit; this narrows the type.
   if (session === null) return null;
 
   const view = await loadOrganizationView(session, await headers());
@@ -35,8 +34,6 @@ export default async function OrganizationSettingsPage() {
 
   return (
     <>
-      {/* Members and invitations are the organization dataset; a broadcast
-          re-reads this route for every member, not only the one who acted. */}
       <RefreshOnChanges keys={[CHANGE_KEYS.organization]} />
       {view.account.personal ? (
         <PersonalAccountSection view={view} />
@@ -96,7 +93,6 @@ function OrganizationList({
   );
 }
 
-/** The personal account: create one organization, and manage the ones joined. */
 function PersonalAccountSection({ view }: { view: OrganizationView }) {
   const atCap = view.facts.ownedOrganizations >= 1;
 
@@ -147,7 +143,6 @@ function PersonalAccountSection({ view }: { view: OrganizationView }) {
   );
 }
 
-/** A shared account: its members, its invitations and the invite form. */
 function SharedAccountSection({
   view,
   personUserId,

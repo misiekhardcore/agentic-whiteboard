@@ -30,7 +30,6 @@ test("the index searches names and preview text, and explains an empty result", 
 
   await expect(card).toBeVisible();
 
-  // The description, matched without regard to case.
   await search.fill("ROOM OWNER");
   await expect(card).toBeVisible();
   await expect(page.getByText("1 of 1 match", { exact: false })).toBeVisible();

@@ -8,7 +8,6 @@ export type MemoryStores = {
   holders: Map<string, string>;
 };
 
-/** The document service's stores without a database, for tests. */
 export function memoryStores(): MemoryStores {
   const state = new Map<string, Uint8Array>();
   const rooms = new Set<string>();

@@ -8,10 +8,6 @@ import { BRAND_COLORS, BRAND_DESCRIPTION, BRAND_HOME_TITLE, BRAND_OG_ALT } from 
 export const OG_SIZE = { width: 1200, height: 630 };
 export const OG_ALT = BRAND_OG_ALT;
 
-/**
- * The social card both `opengraph-image` and `twitter-image` serve. The mark is
- * embedded from the icon set, so the card cannot drift from the favicon.
- */
 export function renderBrandOgImage() {
   const mark = readFileSync(join(process.cwd(), "public/brand/icons/icon-192.png")).toString(
     "base64",

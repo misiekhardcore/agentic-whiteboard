@@ -2,10 +2,6 @@ import type { BillingLedger } from "@v2/capabilities";
 
 import { billingStore } from "./store";
 
-/**
- * The writes a verified provider event needs. The store answers rows; the rules
- * in `@v2/capabilities` decide which writes an event produces.
- */
 export function billingLedger(): BillingLedger {
   const store = billingStore();
 

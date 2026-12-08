@@ -1,6 +1,5 @@
 import { signUpPath } from "@/src/routes";
 
-/** Closing call to action copy. */
 export const closing = {
   id: "start",
   title: {

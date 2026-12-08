@@ -11,19 +11,12 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 
-/** Raw Yjs updates and other binary projections. */
 const bytea = customType<{ data: Buffer; notNull: false; default: false }>({
   dataType() {
     return "bytea";
   },
 });
 
-/**
- * Identity is better-auth's, so these tables use its model and field names; the
- * drizzle adapter looks a table up by model name (`user`, `session`, …) and a
- * field up by its camelCase name. A session is a row: signing out deletes it,
- * so a copied cookie has nothing left to authenticate.
- */
 export const user = pgTable("user", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -133,28 +126,19 @@ export const invitation = pgTable(
   },
   (table) => [
     index("invitation_org_id_idx").on(table.organizationId),
-    // One live invitation per address per organization. better-auth refuses a
-    // second invite for the same address, but two admins inviting at once would
-    // otherwise race past that check and leave two pending rows for one seat.
     uniqueIndex("invitation_pending_org_email_idx")
       .on(table.organizationId, sql`lower(${table.email})`)
       .where(sql`status = 'pending'`),
   ],
 );
 
-/**
- * The skeleton's metadata row. It is what `workspace.read` authorizes against;
- * the document itself lives in the room owner, never in this table.
- */
 export const workspace = pgTable(
   "workspace",
   {
     id: text("id").primaryKey(),
     accountId: text("account_id").notNull(),
     name: text("name").notNull(),
-    /** The card's preview sentence and what the index searches besides the name. */
     description: text("description"),
-    /** The stage; archiving is separate, so an archived row keeps its stage. */
     status: text("status").notNull().default("PLANNING"),
     docRoomId: text("doc_room_id").notNull(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
@@ -164,12 +148,6 @@ export const workspace = pgTable(
   (table) => [index("workspace_account_id_idx").on(table.accountId)],
 );
 
-/**
- * One recorded change to a workspace, append-only. The index reads the newest
- * row per workspace as its "last activity"; lifecycle writes record the row in
- * the same transaction as the change, so a card cannot claim an edit that never
- * committed. Content writes join as their own kinds with the surfaces slice.
- */
 export const workspaceActivity = pgTable(
   "workspace_activity",
   {
@@ -177,7 +155,6 @@ export const workspaceActivity = pgTable(
     workspaceId: text("workspace_id")
       .notNull()
       .references(() => workspace.id, { onDelete: "cascade" }),
-    /** The person; null when the row records the account rather than a person. */
     actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }),
     kind: text("kind").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -187,23 +164,12 @@ export const workspaceActivity = pgTable(
   ],
 );
 
-/**
- * The durable copy of a document room: the Yjs state a room loads when it
- * opens. Only the document room owner writes this table; nothing else may
- * update a document body. The content revision lives inside the Yjs state, not
- * in a second column that could disagree with it.
- */
 export const docRoom = pgTable("doc_room", {
   roomId: text("room_id").primaryKey(),
   yjsState: bytea("yjs_state"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/**
- * Which document service instance holds a room. A live lease is exclusive, so a
- * second instance refuses the room instead of letting two owners overwrite each
- * other; an expired lease can be taken over by the next instance.
- */
 export const docRoomLease = pgTable(
   "doc_room_lease",
   {
@@ -214,12 +180,6 @@ export const docRoomLease = pgTable(
   (table) => [index("doc_room_lease_expires_at_idx").on(table.expiresAt)],
 );
 
-/**
- * The key set better-auth's `jwt` plugin signs identity tokens with. The private
- * half never leaves the auth database and is stored encrypted with the auth
- * secret; the public half is what `/api/auth/jwks` publishes, and what every
- * verifier — `@v2/identity` — reads. Ed25519 only.
- */
 export const jwks = pgTable("jwks", {
   id: text("id").primaryKey(),
   publicKey: text("public_key").notNull(),
@@ -230,13 +190,6 @@ export const jwks = pgTable("jwks", {
   crv: text("crv"),
 });
 
-/**
- * What one billing owner may use right now. The key is `(owner_type, owner_id)`,
- * so a person's own plan and every organization's plan are independent rows;
- * `owner_type` is `person` or `organization`. Only the webhook path writes it,
- * and a trigger grants the free plan when a person or an organization is
- * created.
- */
 export const entitlement = pgTable(
   "entitlement",
   {
@@ -244,7 +197,6 @@ export const entitlement = pgTable(
     ownerId: text("owner_id").notNull(),
     planId: text("plan_id").notNull(),
     seats: integer("seats").notNull().default(1),
-    /** Credits consumed in the stored period; a new period starts again at zero. */
     creditsUsed: integer("credits_used").notNull().default(0),
     periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
     periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
@@ -254,10 +206,6 @@ export const entitlement = pgTable(
   (table) => [primaryKey({ columns: [table.ownerType, table.ownerId] })],
 );
 
-/**
- * Our mirror of the provider's subscription, one row per billing owner. The
- * provider's event id is the only writer; a checkout return proves nothing.
- */
 export const billingSubscription = pgTable(
   "billing_subscription",
   {
@@ -280,14 +228,12 @@ export const billingSubscription = pgTable(
   (table) => [primaryKey({ columns: [table.ownerType, table.ownerId] })],
 );
 
-/** One provider delivery already applied, keyed by the provider's event id. */
 export const billingEvent = pgTable("billing_event", {
   eventId: text("event_id").primaryKey(),
   type: text("type").notNull(),
   receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** One billed period, with the provider's hosted copy of the invoice. */
 export const billingInvoice = pgTable(
   "billing_invoice",
   {
@@ -315,16 +261,6 @@ export type EntitlementRow = typeof entitlement.$inferSelect;
 export type BillingSubscriptionRow = typeof billingSubscription.$inferSelect;
 export type BillingInvoiceRow = typeof billingInvoice.$inferSelect;
 
-/**
- * One turn of an agent conversation. The row is the control plane: it names the
- * person the run acts for, the account and workspace it is scoped to, the lease
- * that says which process may advance it, its token usage and its terminal
- * state. The transcript is never here — the LangGraph checkpointer owns it.
- *
- * `(conversation_id, message_id)` is unique because a resend is the same turn.
- * The partial unique index on a running conversation makes "one live turn per
- * conversation" a fact of the schema rather than a read-then-write race.
- */
 export const agentRun = pgTable(
   "agent_run",
   {

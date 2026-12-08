@@ -8,11 +8,6 @@ import { changeMemberRoleAction, removeMemberAction } from "../actions";
 
 import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 
-/**
- * The role and removal controls sit on forms, so a refused change answers a
- * sentence instead of silently doing nothing. The capability refuses the same
- * request when it is sent without the interface.
- */
 export function ChangeRoleForm({ memberId, role }: { memberId: string; role: "admin" | "member" }) {
   const [state, formAction, pending] = useActionState(
     changeMemberRoleAction,

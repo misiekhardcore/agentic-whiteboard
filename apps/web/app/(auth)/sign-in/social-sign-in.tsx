@@ -6,11 +6,6 @@ import { ProviderButton } from "./provider-button";
 
 import { enabledProviders } from "@/src/server/identity/providerSignIn";
 
-/**
- * Only the providers this deployment holds credentials for. A button is a form
- * posting to the server action, so the provider's URL is built server-side and
- * the state cookie is written where it belongs.
- */
 export function SocialSignIn({ redirectTo }: { redirectTo?: string }) {
   const providers = enabledProviders();
   if (providers.length === 0) return null;

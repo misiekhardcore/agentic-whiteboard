@@ -67,14 +67,6 @@ const viewSchema = z.object({
   invoices: z.array(invoiceSchema),
 });
 
-/**
- * The Billing section for the active account. Any member may read it, because
- * a person needs to know what their account may use; only an owner or admin is
- * offered the controls, and `billing.manage` refuses a direct call.
- *
- * The plan here is the one in effect, not the last one written: an ended period
- * reads as the free plan, so the view and the entitlement rules cannot disagree.
- */
 export const billingRead = defineCapability<
   Record<string, never>,
   { view: BillingView },

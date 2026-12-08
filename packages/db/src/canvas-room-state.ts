@@ -1,15 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
-/**
- * The canvas room's bookkeeping, in the room's own SQLite file beside the
- * lease: the revision an action produced, which actions were applied, and
- * whether the room was revoked. Content stays in tldraw's records; this table
- * never holds a shape.
- */
-
 export type CanvasRoomStateRecord = {
   revision: number;
-  /** Action id -> the revision it produced; `0` means handed to a board. */
   applied: Record<string, number>;
   revoked: boolean;
 };
@@ -53,7 +45,6 @@ function readRevoked(value: unknown): boolean {
   }
 }
 
-/** Writes the whole row: the owner reads it, changes it and writes it back. */
 export function writeCanvasRoomState(
   db: DatabaseSync,
   roomId: string,
@@ -75,11 +66,6 @@ export function writeCanvasRoomState(
   );
 }
 
-/**
- * The owner's only way to change the row: it reads the state, lets the owner
- * change it and writes the result back, so no caller can write a stale copy.
- * A change that throws (a stale ack, say) writes nothing.
- */
 export function updateCanvasRoomState(
   db: DatabaseSync,
   roomId: string,

@@ -3,11 +3,6 @@ import type { PaymentFailure } from "@v2/capabilities";
 import { ManageForm } from "@/app/(app)/dashboard/(settings)/billing/_components/plan-actions";
 import { formatDay, formatMoney } from "@/src/ui/billing/formatPlan";
 
-/**
- * The failed-payment notice on every signed-in page. It names the amount and
- * the date and offers the one action that fixes it, and it does not block the
- * work the account already paid for.
- */
 export function PaymentBanner({ failure }: { failure: PaymentFailure }) {
   return (
     <div role="status" className="border-b border-destructive/40 bg-destructive/5">

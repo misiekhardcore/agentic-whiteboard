@@ -65,8 +65,6 @@ describe("mergeEnvironmentText", () => {
   });
 
   it("quotes a JSON value so the env loader reads it back as the same JSON", () => {
-    // `parseEnv` does not unescape `\"` inside double quotes: a quoted JWK would
-    // reach the app as invalid JSON, so JSON values are written single-quoted.
     const json = JSON.stringify({ kty: "EC", crv: "P-256", d: "a-private-value" });
     const written = mergeEnvironmentText("", [
       ["SUPABASE_JWT_PRIVATE_KEY", json],
@@ -87,7 +85,6 @@ describe("mergeEnvironmentText", () => {
   });
 });
 
-/** Decodes a JWT part the way the stack's verifier reads it. */
 function decode(part: string): Record<string, unknown> {
   return JSON.parse(Buffer.from(part, "base64url").toString()) as Record<string, unknown>;
 }
@@ -136,9 +133,6 @@ describe("es256Key", () => {
   });
 
   it("is issued in the past, which the verifiers require", () => {
-    // PostgREST refuses a token whose `iat` is ahead of its clock with
-    // 401 PGRST303 "JWT issued at future". The stack mints its keys once and
-    // keeps them, so `iat` has to sit behind the moment they are minted.
     const [, payload = ""] = es256Key("anon", key).split(".");
 
     expect(decode(payload).iat).toBeLessThanOrEqual(Date.now() / 1000);
@@ -163,12 +157,9 @@ describe("stackSecrets", () => {
   it("shapes the values the stack refuses to boot without", () => {
     const secrets = stackSecrets();
 
-    // Realtime refuses any other length, and fewer than 64 characters.
     expect(secrets.realtimeEncKey).toHaveLength(16);
     expect(secrets.secretKeyBase.length).toBeGreaterThanOrEqual(64);
     expect(secrets.dashboardPassword.length).toBeGreaterThanOrEqual(16);
-    // The internal boot secrets: every service that still needs one gets its
-    // own, so rotating one cannot silently rotate another.
     const internal = [
       secrets.realtimeApiSecret,
       secrets.realtimeMetricsSecret,
@@ -233,8 +224,6 @@ describe("stackEnvironment", () => {
       kid: secrets.signingKey.kid,
     });
     expect(jwks.keys[0]?.d).toBeUndefined();
-    // An oct key here would keep HS256 tokens verifiable, which is exactly what
-    // a complete replacement must not do.
     expect(jwks.keys.some((key) => key.kty === "oct")).toBe(false);
   });
 
@@ -262,9 +251,6 @@ describe("stackEnvironment", () => {
   });
 
   it("mints the management token from the Realtime secret, never from a client key", () => {
-    // Realtime's management API and health check take an HS256 token, and the
-    // tenant row carries `API_JWT_SECRET` as its verification secret. The token
-    // is derived from that internal value and used only inside the stack.
     const token = stack.REALTIME_MANAGEMENT_TOKEN ?? "";
     const [header = "", payload = "", signature = ""] = token.split(".");
 
@@ -280,9 +266,6 @@ describe("stackEnvironment", () => {
 
 describe("appEnvFile", () => {
   it("writes the values where they win, never into a file that overrides them", () => {
-    // Next reads `.env.local` after `.env`, per variable. A machine that keeps a
-    // personal copy - typically one copied from `.env.example`, stack keys
-    // blank - would otherwise shadow the generated values with empty strings.
     expect(appEnvFile([".env", ".env.local"])).toBe(".env.local");
     expect(appEnvFile([".env.local"])).toBe(".env.local");
     expect(appEnvFile([".env"])).toBe(".env");

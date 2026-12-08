@@ -1,7 +1,6 @@
 import { stopRun } from "@/src/server/agent-runs";
 import { requireActor } from "@/src/server/identity/actor";
 
-/** Stopping is the person's own act, checked against the run row they own. */
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ runId: string }> },

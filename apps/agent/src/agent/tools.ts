@@ -28,46 +28,30 @@ export type AgentRunContext = {
 
 export type ToolCall = { id: string; name: string; args: unknown };
 
-/** The tool the catalog hands the graph: LangChain's own tool interface. */
 export type AgentTool = StructuredToolInterface;
 
 export type ToolResult = { ok: boolean; output: unknown };
 
-/**
- * The replay key is the run's and the call's, never the model's. It is stable
- * across a retry of the same call, so the room applies the action once.
- */
 export function idempotencyKeyFor(runId: string, callId: string): string {
   return `${runId}-${callId}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80);
 }
 
-/** A call that passed the kernel's caller, input and authorization checks. */
 export type PreparedCall = {
   toolCallId: string;
   name: string;
   args: Record<string, unknown>;
-  /** The capability's own call path, bound where its input type was known. */
   call: CapabilityCall;
-  /** The capability's description: what the model reads, and what the card shows. */
   description: string;
-  /** The declaration, straight from the capability. */
   approval: ApprovalKind | null;
 };
 
 export type PrepareOutcome =
   { kind: "ready"; prepared: PreparedCall } | { kind: "refused"; result: ToolResult };
 
-/**
- * Tools are executed through the capability kernel, never directly. A gated
- * capability has no ordinary execute: it is prepared (authorized), parked, and
- * committed only once a person answers.
- */
 export type ToolCatalog = {
-  /** What the model is bound to, one per capability the registry projects. */
   definitions(): AgentTool[];
   prepare(call: ToolCall, run: AgentRunContext): Promise<PrepareOutcome>;
   execute(prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult>;
-  /** Applies a prepared call, re-authorized as the person who approved it. */
   commit(input: {
     prepared: PreparedCall;
     approverUserId: string;
@@ -75,26 +59,15 @@ export type ToolCatalog = {
   }): Promise<ToolResult>;
 };
 
-/** A capability the registry projects as a tool, narrowed to its projection. */
 type ProjectedCapability = (typeof agentCapabilities)[number] & {
   tool: { kind: "tool"; runSupplies?: readonly ToolSuppliedField[] };
   modelSchema: ModelSchema;
 };
 
-/**
- * The capabilities the model may call. A model schema is present exactly when a
- * capability declares a tool projection, so its presence is the whole question.
- */
 export const projectedCapabilities = agentCapabilities.filter(
   (capability): capability is ProjectedCapability => capability.modelSchema !== undefined,
 );
 
-/**
- * A tool is a LangChain definition and nothing more: the capability's name, the
- * description the model reads and the schema it fills in. There is no
- * implementation here because no tool executes itself — the catalog prepares,
- * authorizes and commits every call through the kernel.
- */
 function agentTool(capability: ProjectedCapability) {
   return tool({
     name: capability.name,
@@ -103,11 +76,6 @@ function agentTool(capability: ProjectedCapability) {
   });
 }
 
-/**
- * What the run supplies for each field it withholds from the model. The record
- * is keyed by the same union the capabilities declare, so every named field has
- * a value here and a misspelled one cannot compile.
- */
 const suppliedValues: Record<
   ToolSuppliedField,
   (run: AgentRunContext, callId: string) => string | null
@@ -156,11 +124,6 @@ function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
   } satisfies Result<object>;
 }
 
-/**
- * The agent's tool catalog is the registry, not a second list. A tool's schema
- * is the capability's own input schema, and its execution is `invoke`, so the
- * agent reaches the same kernel a person's click does.
- */
 export function createToolCatalog(ports: {
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
@@ -198,8 +161,6 @@ export function createToolCatalog(ports: {
   }
 
   const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
-    // A gated change never runs through the ordinary path, not even with the
-    // capability in hand: only `commit`, after a person answers, may apply it.
     if (prepared.approval !== null) {
       return {
         ok: false,
@@ -213,8 +174,6 @@ export function createToolCatalog(ports: {
 
   return {
     definitions(): AgentTool[] {
-      // The tool carries the capability's own schema. LangChain is what turns a
-      // tool into a provider's wire shape, so nothing is projected twice.
       return projectedCapabilities.map(agentTool);
     },
 
@@ -235,15 +194,11 @@ export function createToolCatalog(ports: {
         };
       }
 
-      // The run names the workspace and stamps the replay key; a model argument
-      // can only fill a field the capability did not hand it.
       const args = {
         ...(call.args as Record<string, unknown>),
         ...runValuesOf(capability, run, call.id),
       };
 
-      // `authorize` is the capability's own, reached through its bound call so
-      // its input type does not have to be known here.
       const allowed = await capability.call.authorize(contextFor(run), args);
 
       if (allowed === null) {
@@ -276,13 +231,8 @@ export function createToolCatalog(ports: {
     execute,
 
     async commit({ prepared, approverUserId, run }): Promise<ToolResult> {
-      // The call was prepared when it parked, so its capability and arguments
-      // come from the checkpoint's interrupt, never from the model's second
-      // attempt.
       const approver = personFor(approverUserId, run.accountId);
 
-      // The approval lends no authority: the person who answered it must be able
-      // to make this change themselves, re-read fresh at commit time.
       const allowed = await prepared.call.authorize(
         { ...contextFor(run), actor: approver },
         prepared.args,

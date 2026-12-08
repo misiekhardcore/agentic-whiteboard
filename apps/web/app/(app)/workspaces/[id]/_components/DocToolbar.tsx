@@ -3,11 +3,6 @@
 import { Button } from "@konopskidev/ui/components/button";
 import type { Editor } from "@tiptap/react";
 
-/**
- * Formatting for the document. In a read-only workspace every control is
- * disabled; the room refuses the write anyway, so this is honesty rather than
- * the enforcement.
- */
 export function DocToolbar({ editor, readOnly }: { editor: Editor | null; readOnly: boolean }) {
   const disabled = readOnly || editor === null;
 

@@ -8,7 +8,6 @@ import { resendVerificationAction, switchAccountAction } from "../actions";
 
 import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 
-/** Opens another account the person belongs to by changing the session only. */
 export function SwitchAccountForm({
   organizationId,
   label = "Manage",
@@ -33,7 +32,6 @@ export function SwitchAccountForm({
   );
 }
 
-/** One resend per ten minutes per address; the refusal names the wait. */
 export function ResendVerificationForm() {
   const [state, formAction, pending] = useActionState(
     resendVerificationAction,

@@ -7,12 +7,6 @@ import { joinFrame, socketUrl } from "../src/ui/changes/realtime-protocol";
 
 import { enterDemoWorkspace, queryDb, signUp } from "./support";
 
-/**
- * Delivery, not publication: this suite starts no sink and expects the stack
- * behind it (`pnpm db:up`, `pnpm db:setup`, `realtime-rls.sql`). The default
- * suite proves a capability publishes the right keys; only a real socket proves
- * the policy, the channel names and the gateway route.
- */
 test.describe("live changes over a real stack", () => {
   test.skip(
     process.env.E2E_REALTIME !== "1",
@@ -42,7 +36,6 @@ test.describe("live changes over a real stack", () => {
     expect(body.url).toBe(process.env.NEXT_PUBLIC_SUPABASE_URL);
     expect(body.key).toBe(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
     expect(body.token.split(".")).toHaveLength(3);
-    // A personal account's id is the person's, so there is one topic.
     expect(body.topics).toEqual([`app:user:${userId}`]);
 
     const signedOut = await request.get("/api/realtime/token");
@@ -61,7 +54,6 @@ test.describe("live changes over a real stack", () => {
     await page.getByRole("button", { name: "Create your first workspace" }).click();
     await page.waitForURL(/\/workspaces\/[^/]+$/);
 
-    // No reload and no focus: only the broadcast could bring this heading in.
     await expect(second.getByRole("heading", { name: "Untitled workspace" })).toBeVisible({
       timeout: 20_000,
     });
@@ -94,8 +86,6 @@ test.describe("live changes over a real stack", () => {
   }) => {
     const owner = await enterDemoWorkspace(page);
 
-    // A separate context, so signing the outsider up cannot replace the
-    // member's session that the control join depends on.
     const outsiderContext = await browser.newContext();
     const outsiderPage = await outsiderContext.newPage();
 
@@ -113,13 +103,10 @@ test.describe("live changes over a real stack", () => {
 
       const privateJwk = JSON.parse(process.env.SUPABASE_JWT_PRIVATE_KEY ?? "") as Jwk;
 
-      // The control: a member may join the account's topic.
       expect(await joinStatus("app:org:acct_demo", token(privateJwk, ownerId, 60))).toBe("ok");
-      // A person outside the account may not.
       expect(await joinStatus("app:org:acct_demo", token(privateJwk, outsiderId, 60))).toBe(
         "error",
       );
-      // A token past its expiry loses the topic rather than staying subscribed.
       expect(await joinStatus(`app:user:${outsiderId}`, token(privateJwk, outsiderId, -60))).toBe(
         "error",
       );
@@ -142,11 +129,6 @@ function token(privateJwk: Jwk, userId: string, ttlSeconds: number): string {
   );
 }
 
-/**
- * Joins a private topic on a real socket and answers the gateway's verdict.
- * It speaks the same frames the browser does, so an accepted join here is the
- * same join `useChangeChannels` makes.
- */
 async function joinStatus(topic: string, accessToken: string): Promise<"ok" | "error"> {
   const url = socketUrl({
     url: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "",

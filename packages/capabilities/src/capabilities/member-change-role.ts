@@ -13,11 +13,6 @@ export type ChangeRoleResource = {
   target: MemberRecord;
 };
 
-/**
- * Changing a role reads both rows first: the caller's role decides whether they
- * may, and the target's decides whether that person is touchable. Nobody edits
- * their own role, and only an owner grants or changes the owner role.
- */
 export const memberChangeRole = defineCapability<
   { memberId: string; role: "owner" | "admin" | "member" },
   { role: "owner" | "admin" | "member" },

@@ -2,10 +2,6 @@ import { PricingTabs } from "./pricing-tabs";
 
 import { landing } from "@/app/_data/landing";
 
-/**
- * The plans section. Prices, credits and limits are read from the catalog, so
- * this file holds layout and the section's own copy only.
- */
 export function Pricing() {
   const { id, eyebrow, title, lead, note } = landing.pricing;
 

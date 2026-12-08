@@ -23,7 +23,6 @@ test("two tabs edit the same document and a reload restores it", async ({ contex
   const editor = await openDocument(first, "ws_demo");
   await expect(editor).toHaveAttribute("contenteditable", "true");
 
-  // Start from empty so the assertion can only pass with this test's text.
   await editor.click();
   await first.keyboard.press(`${modifier}+a`);
   await first.keyboard.press("Backspace");
@@ -84,7 +83,6 @@ test("a failed token request leaves the rest of the workspace usable", async ({ 
 
   await expect(page.getByRole("heading", { name: "Demo workspace" })).toBeVisible();
   await expect(page.getByTestId("doc-notice")).toContainText("The document is unavailable");
-  // The document's door failed; the canvas beside it still drew.
   await expect(page.getByRole("region", { name: "Canvas" })).toBeVisible();
   await expect(page.locator(".tl-container")).toBeVisible({ timeout: 30_000 });
 });

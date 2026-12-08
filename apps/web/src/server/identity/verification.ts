@@ -7,11 +7,6 @@ export type VerificationResult = { ok: true } | { ok: false; error: string };
 
 const TEN_MINUTES = 10 * 60 * 1_000;
 
-/**
- * A verification email can be resent at most once per ten minutes per address,
- * with the IP budget from the rest of identity alongside it. Without the
- * address window, a button on a page would be a mail amplifier.
- */
 const resendByAddress = createSlidingWindowLimiter({ limit: 1, windowMs: TEN_MINUTES });
 const resendByIp = createSlidingWindowLimiter({ limit: 5, windowMs: TEN_MINUTES });
 
