@@ -1,4 +1,6 @@
-import type { Actor, Caller, Role } from "@v2/contracts";
+import type { Actor, Role } from "@v2/contracts";
+
+type Caller = Actor["type"];
 
 export const WORKSPACE_ACTIONS = ["workspace.read", "workspace.write"] as const;
 
@@ -43,11 +45,11 @@ type BillingPolicy = (actor: Actor, resource: BillingResource) => boolean;
 
 const POLICY: Record<WorkspaceAction, Record<Caller, Policy>> = {
   "workspace.read": {
-    human: (actor, resource) => actor.accountId === resource.accountId,
+    user: (actor, resource) => actor.accountId === resource.accountId,
     agent: (actor, resource) => actor.accountId === resource.accountId,
   },
   "workspace.write": {
-    human: (actor, resource) => actor.accountId === resource.accountId,
+    user: (actor, resource) => actor.accountId === resource.accountId,
     agent: (actor, resource) => actor.accountId === resource.accountId,
   },
 };
@@ -58,18 +60,18 @@ function manager(role: Role): boolean {
 
 const ACCOUNT_POLICY: Record<AccountAction, Record<Caller, AccountPolicy>> = {
   "member.read": {
-    human: (actor, resource) => actor.type === "user" && manager(resource.role),
+    user: (actor, resource) => actor.type === "user" && manager(resource.role),
     agent: () => false,
   },
   "member.invite": {
-    human: (actor, resource) =>
+    user: (actor, resource) =>
       actor.type === "user" &&
       manager(resource.role) &&
       (resource.assignedRole !== "owner" || resource.role === "owner"),
     agent: () => false,
   },
   "member.remove": {
-    human: (actor, resource) =>
+    user: (actor, resource) =>
       actor.type === "user" &&
       manager(resource.role) &&
       resource.targetUserId !== actor.userId &&
@@ -77,7 +79,7 @@ const ACCOUNT_POLICY: Record<AccountAction, Record<Caller, AccountPolicy>> = {
     agent: () => false,
   },
   "member.changeRole": {
-    human: (actor, resource) =>
+    user: (actor, resource) =>
       actor.type === "user" &&
       manager(resource.role) &&
       resource.targetUserId !== actor.userId &&
@@ -86,21 +88,21 @@ const ACCOUNT_POLICY: Record<AccountAction, Record<Caller, AccountPolicy>> = {
     agent: () => false,
   },
   "organization.rename": {
-    human: (_actor, resource) => resource.role === "owner",
+    user: (_actor, resource) => resource.role === "owner",
     agent: () => false,
   },
 };
 
 const BILLING_POLICY: Record<BillingAction, Record<Caller, BillingPolicy>> = {
   "billing.read": {
-    human: (actor, resource) =>
+    user: (actor, resource) =>
       resource.ownerType === "person"
         ? actor.type === "user" && actor.userId === resource.ownerId
         : resource.role !== null,
     agent: () => false,
   },
   "billing.manage": {
-    human: (actor, resource) =>
+    user: (actor, resource) =>
       resource.ownerType === "person"
         ? actor.type === "user" && actor.userId === resource.ownerId
         : resource.role !== null && manager(resource.role),
@@ -116,7 +118,7 @@ export function can(
   action: WorkspaceAction | AccountAction | BillingAction,
   resource: WorkspaceResource | AccountResource | BillingResource,
 ): boolean {
-  const caller: Caller = actor.type === "user" ? "human" : "agent";
+  const caller = actor.type;
 
   if ((BILLING_ACTIONS as readonly string[]).includes(action)) {
     return BILLING_POLICY[action as BillingAction][caller](actor, resource as BillingResource);

@@ -99,9 +99,6 @@ export const canvasRead = defineCapability<
 >({
   name: "canvas.read",
   description: "Read the canvas as focused shapes; names the ids other verbs take.",
-  effect: "read",
-  callers: ["human", "agent"],
-  tool: { kind: "tool", runSupplies: ["workspaceId"] },
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({
     revision: z.string(),

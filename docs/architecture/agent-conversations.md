@@ -165,7 +165,7 @@ an approval lands in exactly one of them:
 - `turn.ts` — one dashboard turn: who pays, the allowance, the recording, the
   stream.
 - `capabilities.ts` / `actions.ts` — the thread's one operation that is not a
-  prompt (branching), declared as a human-only capability and exposed as the
+  prompt (branching), declared as a capability the agent answers instead of acting and exposed as the
   action the browser calls.
 
 The direction is one-way: `rules.ts` imports no database, no reader imports a

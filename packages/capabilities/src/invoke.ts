@@ -1,4 +1,4 @@
-import { callerOf, changesByTopic } from "@v2/contracts";
+import { changesByTopic } from "@v2/contracts";
 import type { Capability, Result } from "@v2/contracts";
 
 import type { CapabilityContext } from "./context";
@@ -10,10 +10,6 @@ export async function invoke<Input, Output extends object, Resource>(
   context: CapabilityContext,
   raw: unknown,
 ): Promise<Result<Output>> {
-  if (!capability.callers.includes(callerOf(context.actor))) {
-    return refusal("not-a-caller", "That operation is not available here.");
-  }
-
   const parsed = capability.input.safeParse(raw);
   if (!parsed.success) {
     return refusal("invalid-input", "Check the details and try again.", {
@@ -36,7 +32,7 @@ export async function invoke<Input, Output extends object, Resource>(
 
   const result = { ok: true as const, ...capability.output.parse(output) };
 
-  if (capability.effect === "write" && capability.changes !== undefined) {
+  if (capability.changes !== undefined) {
     const batches = changesByTopic(capability.changes(result), context.actor);
     if (batches.length > 0 && context.publishChanges !== undefined) {
       try {

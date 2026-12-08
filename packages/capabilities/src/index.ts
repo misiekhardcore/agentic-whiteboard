@@ -98,10 +98,11 @@ export type {
   WorkspaceRecord,
   WorkspaceSummaryRecord,
 } from "./context";
-export { defineCapability } from "./define";
-export type { CapabilityCall, ModelSchema, ToolProjection, ToolSuppliedField } from "./define";
+export { defineCapability, RUN_SUPPLIED_FIELDS } from "./define";
+export type { CapabilityCall, ModelSchema, RunSuppliedField } from "./define";
 export { approvalGatedCapabilities } from "./registry";
 export type { AppCapability } from "./define";
+export { AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
 export { invoke } from "./invoke";
-export { agentCapabilities, capabilities } from "./registry";
+export { capabilities } from "./registry";
 export { refusal, success } from "./result";

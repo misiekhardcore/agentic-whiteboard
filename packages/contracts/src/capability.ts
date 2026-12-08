@@ -1,7 +1,4 @@
-import type { Caller } from "./actor";
 import type { Change } from "./changes";
-
-export type Effect = "read" | "write";
 
 export const APPROVAL_KINDS = ["destructive", "always"] as const;
 
@@ -19,13 +16,7 @@ export type OutputSchema<Output> = {
 };
 
 export type RefusalCode =
-  | "not-found"
-  | "invalid-input"
-  | "not-a-caller"
-  | "read-only"
-  | "forbidden"
-  | "conflict"
-  | "unavailable";
+  "not-found" | "invalid-input" | "read-only" | "forbidden" | "conflict" | "unavailable";
 
 export type Refusal = {
   ok: false;
@@ -42,8 +33,6 @@ export type Result<Output> = Success<Output> | Refusal;
 export type Capability<Context, Input, Output, Resource> = {
   name: string;
   description: string;
-  effect: Effect;
-  callers: readonly Caller[];
   input: InputSchema<Input>;
   output: OutputSchema<Output>;
   approval?: ApprovalKind;

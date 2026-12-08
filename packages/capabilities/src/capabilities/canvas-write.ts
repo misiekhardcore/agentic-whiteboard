@@ -197,9 +197,6 @@ function writeVerb<Kind extends VerbKind, Shape extends z.ZodRawShape>(spec: {
   return defineCapability<VerbInput<Shape>, CanvasVerbOutcome, WorkspaceRecord>({
     name: spec.name,
     description: spec.description,
-    effect: "write",
-    callers: ["human", "agent"],
-    tool: { kind: "tool", runSupplies: ["workspaceId", "idempotencyKey"] },
     input: z.object({
       workspaceId: z.string().min(1),
       idempotencyKey: idempotencyKeySchema,

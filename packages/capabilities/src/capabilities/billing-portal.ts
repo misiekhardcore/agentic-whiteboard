@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { accountRefusal } from "../account-error";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { customerOf } from "../billing/subscription";
 import type { BillingAccount } from "../billing/types";
 import { can } from "../can";
@@ -11,15 +12,15 @@ import { refusal, success } from "../result";
 export const billingPortal = defineCapability<
   Record<string, never>,
   { url: string },
-  BillingAccount
+  BillingAccount | typeof AGENT_CALL
 >({
   name: "billing.portal",
   description: "Open the provider's billing portal for the active account's subscription.",
-  effect: "write",
-  callers: ["human"],
   input: z.object({}),
   output: z.object({ url: z.string().url() }),
   authorize: async (context) => {
+    if (context.actor.type === "agent") return AGENT_CALL;
+
     const person = personOf(context.actor);
 
     return context.billing.account({
@@ -28,6 +29,8 @@ export const billingPortal = defineCapability<
     });
   },
   run: async (context, _input, account) => {
+    if (account === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing.portal"]);
+
     if (
       !can(context.actor, "billing.manage", {
         ownerType: account.owner.ownerType,

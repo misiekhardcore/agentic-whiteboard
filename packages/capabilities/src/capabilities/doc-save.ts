@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
@@ -10,16 +11,19 @@ import { authorizeWorkspaceWrite } from "./workspace-write";
 export const docSave = defineCapability<
   { workspaceId: string },
   { revision: string },
-  WorkspaceRecord
+  WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "doc.save",
   description: "Persist a workspace document now and return the revision it holds.",
-  effect: "write",
-  callers: ["human"],
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({ revision: z.string() }),
-  authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
+  authorize: (context, input) =>
+    context.actor.type === "agent"
+      ? AGENT_CALL
+      : authorizeWorkspaceWrite(context, input.workspaceId),
   run: async (context, _input, workspace) => {
+    if (workspace === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["doc.save"]);
+
     if (workspaceReadOnly(workspace)) {
       return refusal("read-only", "This workspace is archived and the document refuses writes.");
     }

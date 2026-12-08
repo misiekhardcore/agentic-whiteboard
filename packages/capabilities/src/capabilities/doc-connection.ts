@@ -1,29 +1,32 @@
 import { z } from "zod";
 
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can, workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
-import { success } from "../result";
+import { refusal, success } from "../result";
 
 export const docConnection = defineCapability<
   { workspaceId: string },
   { documentName: string; readOnly: boolean },
-  WorkspaceRecord
+  WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "doc.connection",
   description: "Authorize one connection attempt to a workspace's document room.",
-  effect: "read",
-  callers: ["human"],
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({ documentName: z.string(), readOnly: z.boolean() }),
   authorize: async (context, input) => {
+    if (context.actor.type === "agent") return AGENT_CALL;
+
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
     return can(context.actor, "workspace.read", workspace) ? workspace : null;
   },
   run: (_context, _input, workspace) =>
-    success({
-      documentName: workspace.docRoomId,
-      readOnly: workspaceReadOnly(workspace),
-    }),
+    workspace === AGENT_CALL
+      ? refusal("forbidden", AGENT_ANSWERS["doc.connection"])
+      : success({
+          documentName: workspace.docRoomId,
+          readOnly: workspaceReadOnly(workspace),
+        }),
 });

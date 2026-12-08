@@ -4,12 +4,11 @@ import { z } from "zod";
 import type { CapabilityContext } from "./context";
 import { invoke } from "./invoke";
 
-export type ToolSuppliedField = "workspaceId" | "idempotencyKey";
+export const RUN_SUPPLIED_FIELDS = ["workspaceId", "idempotencyKey"] as const;
 
-export type ToolProjection = {
-  kind: "tool";
-  runSupplies?: readonly ToolSuppliedField[];
-};
+export type RunSuppliedField = (typeof RUN_SUPPLIED_FIELDS)[number];
+
+const runSupplied: ReadonlySet<string> = new Set(RUN_SUPPLIED_FIELDS);
 
 export type ModelSchema = z.ZodObject<z.ZodRawShape>;
 
@@ -24,8 +23,7 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
   Output,
   Resource
 > & {
-  tool?: ToolProjection;
-  modelSchema?: ModelSchema;
+  modelSchema: ModelSchema;
   call: CapabilityCall;
 };
 
@@ -34,18 +32,12 @@ export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
   "modelSchema" | "call"
 >;
 
-function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): ModelSchema {
-  const input = capability.input as ModelSchema;
-  const supplied = new Set<string>(
-    capability.tool?.kind === "tool" ? (capability.tool.runSupplies ?? []) : [],
-  );
-  if (supplied.size === 0) return input;
+function modelInputOf(input: unknown): ModelSchema {
+  const schema = input as ModelSchema;
+  const kept: Record<string, (typeof schema.shape)[string]> = {};
 
-  const shape = input.shape;
-  const kept: Record<string, (typeof shape)[string]> = {};
-
-  for (const [field, fieldSchema] of Object.entries(shape)) {
-    if (!supplied.has(field)) kept[field] = fieldSchema;
+  for (const [field, fieldSchema] of Object.entries(schema.shape)) {
+    if (!runSupplied.has(field)) kept[field] = fieldSchema;
   }
 
   return z.object(kept);
@@ -54,11 +46,9 @@ function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): Mo
 export function defineCapability<Input, Output extends object, Resource = undefined>(
   capability: CapabilityDefinition<Input, Output, Resource>,
 ): AppCapability<Input, Output, Resource> {
-  const modelSchema = capability.tool?.kind === "tool" ? modelInputOf(capability) : undefined;
-
   return {
     ...capability,
-    ...(modelSchema === undefined ? {} : { modelSchema }),
+    modelSchema: modelInputOf(capability.input),
     call: {
       authorize: async (context, raw) => {
         const parsed = capability.input.safeParse(raw);

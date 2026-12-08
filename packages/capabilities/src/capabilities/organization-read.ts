@@ -1,9 +1,10 @@
 import { z } from "zod";
 
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { OrganizationView } from "../context";
 import { defineCapability } from "../define";
-import { success } from "../result";
+import { refusal, success } from "../result";
 
 const roleSchema = z.enum(["owner", "admin", "member"]);
 
@@ -43,17 +44,15 @@ const viewSchema = z.object({
 export const organizationRead = defineCapability<
   Record<string, never>,
   { view: OrganizationView },
-  OrganizationView
+  OrganizationView | typeof AGENT_CALL
 >({
   name: "organization.read",
   description:
     "Read the active account's Organization section: role, members, pending invitations and the person's organizations.",
-  effect: "read",
-  callers: ["human"],
   input: z.object({}),
   output: z.object({ view: viewSchema }),
   authorize: async (context) => {
-    if (context.actor.type !== "user") return null;
+    if (context.actor.type === "agent") return AGENT_CALL;
 
     const view = await context.organizations.view({
       userId: context.actor.userId,
@@ -69,5 +68,8 @@ export const organizationRead = defineCapability<
       ? view
       : null;
   },
-  run: (_context, _input, view) => success({ view }),
+  run: (_context, _input, view) =>
+    view === AGENT_CALL
+      ? refusal("forbidden", AGENT_ANSWERS["organization.read"])
+      : success({ view }),
 });

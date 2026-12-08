@@ -13,7 +13,8 @@ Read the relevant record before changing a boundary.
    record behind it. For anything Next.js-specific, read the guides in
    `apps/web/node_modules/next/dist/docs/` first — this version differs from
    older releases.
-2. **Model the domain.** Name the capability, its effect, its callers and the
+2. **Model the domain.** Name the capability, the datasets its `changes` names
+   (or none, for a read), what the agent is answered instead of acting, and the
    row its `authorize` step returns. A behaviour change is a capability change.
 3. **Implement test-first.** Red, green, refactor. The room owner's conformance
    suite is the example: the fake passes it, and every real owner must too.
@@ -30,8 +31,9 @@ Read the relevant record before changing a boundary.
 - **One authorization function.** `can(actor, action, resource)` is
   table-driven for people and agents alike. A capability never checks policy
   itself, and a route never re-implements it.
-- **Effects, not risk flags.** `effect: "read"` runs during reasoning;
-  `effect: "write"` is collected and committed through the approval path.
+- **Changes, not risk flags.** A capability that declares `changes` is a write,
+  collected and committed through the approval path; one that declares none is a
+  read and runs during reasoning.
 - **The kernel stays pure.** `packages/capabilities` imports no framework, no
   database client and no app. `packages/db` alone may name a database client or
   contain DDL/SQL.
@@ -68,7 +70,7 @@ Every task also reaches one target from the root, so no `cd` and no
 
 ## Definition of done
 
-- The behaviour lives in a capability with a named effect and a tested
+- The behaviour lives in a capability with the changes it names and a tested
   authorization rule.
 - A test failed first, then passed; no assertion was weakened.
 - `pnpm verify` passes.

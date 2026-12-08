@@ -13,12 +13,6 @@ export type AgentActor = {
 
 export type Actor = UserActor | AgentActor;
 
-export type Caller = "human" | "agent";
-
-export function callerOf(actor: Actor): Caller {
-  return actor.type === "user" ? "human" : "agent";
-}
-
 export function actorReference(actor: Actor): string {
   return actor.type === "user" ? `user:${actor.userId}` : `agent:${actor.runId}`;
 }

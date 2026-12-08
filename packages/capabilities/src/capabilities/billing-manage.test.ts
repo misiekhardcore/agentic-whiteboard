@@ -188,10 +188,12 @@ describe("billing.checkout", () => {
     expect(checkout).not.toHaveBeenCalled();
   });
 
-  it("is not available to the agent", async () => {
+  it("answers the agent with its answer instead of opening checkout", async () => {
     const result = await invoke(billingCheckout, context(agent, unusedBilling), { planId: "pro" });
 
-    expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    if (result.ok) throw new Error("expected the agent to be answered");
+    expect(result.error).toContain("Settings → Billing");
   });
 });
 

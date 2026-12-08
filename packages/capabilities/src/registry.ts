@@ -60,10 +60,6 @@ export const capabilities = [
   memberChangeRole,
 ] as const;
 
-export const agentCapabilities = capabilities.filter((capability) =>
-  capability.callers.includes("agent"),
-);
-
-export const approvalGatedCapabilities = agentCapabilities.filter(
+export const approvalGatedCapabilities = capabilities.filter(
   (capability) => capability.approval !== undefined,
 );

@@ -1,10 +1,10 @@
 import type { StructuredToolInterface } from "@langchain/core/tools";
-import { agentCapabilities } from "@v2/capabilities";
+import { capabilities, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
 import type {
   CapabilityCall,
   CapabilityContext,
   ModelSchema,
-  ToolSuppliedField,
+  RunSuppliedField,
   WorkspaceReader,
 } from "@v2/capabilities";
 import type {
@@ -59,16 +59,9 @@ export type ToolCatalog = {
   }): Promise<ToolResult>;
 };
 
-type ProjectedCapability = (typeof agentCapabilities)[number] & {
-  tool: { kind: "tool"; runSupplies?: readonly ToolSuppliedField[] };
-  modelSchema: ModelSchema;
-};
+type ToolCapability = (typeof capabilities)[number] & { modelSchema: ModelSchema };
 
-export const projectedCapabilities = agentCapabilities.filter(
-  (capability): capability is ProjectedCapability => capability.modelSchema !== undefined,
-);
-
-function agentTool(capability: ProjectedCapability) {
+function agentTool(capability: ToolCapability) {
   return tool({
     name: capability.name,
     description: capability.description,
@@ -77,7 +70,7 @@ function agentTool(capability: ProjectedCapability) {
 }
 
 const suppliedValues: Record<
-  ToolSuppliedField,
+  RunSuppliedField,
   (run: AgentRunContext, callId: string) => string | null
 > = {
   idempotencyKey: (run, callId) => idempotencyKeyFor(run.runId, callId),
@@ -85,13 +78,16 @@ const suppliedValues: Record<
 };
 
 function runValuesOf(
-  capability: ProjectedCapability,
+  capability: Pick<ToolCapability, "input">,
   run: AgentRunContext,
   callId: string,
 ): Record<string, unknown> {
+  const shape = (capability.input as ModelSchema).shape;
   const values: Record<string, unknown> = {};
 
-  for (const field of capability.tool.runSupplies ?? []) {
+  for (const field of RUN_SUPPLIED_FIELDS) {
+    if (!(field in shape)) continue;
+
     const value = suppliedValues[field](run, callId);
     if (value !== null) values[field] = value;
   }
@@ -156,8 +152,8 @@ export function createToolCatalog(ports: {
     },
   });
 
-  function capabilityNamed(name: string): ProjectedCapability | undefined {
-    return projectedCapabilities.find((candidate) => candidate.name === name);
+  function capabilityNamed(name: string): ToolCapability | undefined {
+    return capabilities.find((candidate) => candidate.name === name);
   }
 
   const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
@@ -174,7 +170,7 @@ export function createToolCatalog(ports: {
 
   return {
     definitions(): AgentTool[] {
-      return projectedCapabilities.map(agentTool);
+      return capabilities.map(agentTool);
     },
 
     async prepare(call, run): Promise<PrepareOutcome> {

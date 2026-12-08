@@ -63,8 +63,8 @@ This section is what `main` contains today, and what happens to each part. It is
 | Area                        | Today                                                                                                                                                                                                                                                      | This design                                                                                                                                                         |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Agent loop                  | `ToolLoopAgent` in `lib/ai/runtime/agent/createAgent.ts` — `stopWhen: isStepCount(...)`, `maxRetries`, instructions, a per-request tool map, plus `toolApproval` + `experimental_toolApprovalSecret` when approval tools are offered                       | **Deleted.** Replaced by an explicit `reason → act` cycle in the graph (§7)                                                                                         |
-| Tool adapter                | `lib/ai/tools/createWorkspaceTools.ts` returns AI SDK `ToolSet` entries whose `execute` closes over the actor and calls `capability.invoke`                                                                                                                | **Deleted.** Replaced by a projection of the registry into read tools and write proposals (§6.2)                                                                    |
-| Capability kernel           | `lib/capabilities/` — `define`, `invoke`, `registry`, `presentations`, `action`, `changes`, `describe`. Every capability declares `name`, `description`, zod `input`/`output`, `callers`, optional `approval: "always"`, `authorize`, `handler`, `changes` | **Kept.** The strongest part of the current design; the only addition is an optional expected-version argument (§6.3)                                               |
+| Tool adapter                | `lib/ai/tools/createWorkspaceTools.ts` returns AI SDK `ToolSet` entries whose `execute` closes over the actor and calls `capability.invoke`                                                                                                                | **Deleted.** Replaced by a catalog that binds every registry capability as a tool (§6.2)                                                                    |
+| Capability kernel           | `lib/capabilities/` — `define`, `invoke`, `registry`, `presentations`, `action`, `changes`, `describe`. Every capability declares `name`, `description`, zod `input`/`output`, `callers`, optional `approval: "always"`, `authorize`, `handler`, `changes` | **Kept.** The strongest part of the current design; it gains an optional expected-version argument and drops `callers`: every capability is a tool, and one the agent may not perform answers it from its own `run` (§6.3, [agent-surface](architecture/agent-surface.md)) |
 | Thread store                | `lib/ai/thread/{rules,prompts,turn,conversations,branches,messages,parts,allowance,orphans,live}` — prompt rows, stored messages, retry, rewind, branch, approval parking, orphan retirement, an in-process "streaming" registry                           | **Deleted.** Checkpoints own history; a thread row owns identity and a run row owns execution (§9)                                                                  |
 | Agent tables                | `agentConversation`, `agentPrompt` (prompt + execution + billing in one row), `agentMessage` (a second copy of the transcript)                                                                                                                             | **Dropped** in the same migration. Replaced by `agentThread`, `agentRun`, `agentRunEvent`, `agentProposal`, `agentApproval`, `agentOperation`, `agentUsage*` (§9.2) |
 | Transport                   | `POST /api/agent/prompts` → `runDashboardTurn` → `createAgentUIStreamResponse`; the whole conversation is posted on every send                                                                                                                             | **Replaced.** `POST /threads/[id]/turns` posts one message; the reply streams from graph events (§10)                                                               |
@@ -143,7 +143,6 @@ type Capability<I, T, R> = {
   description: string;
   input: z.ZodType<I>;
   output: z.ZodType<CapabilityOutput<T>>;
-  callers: readonly ("human" | "agent")[];
   approval?: "always"; // an agent proposal waits for a person
   client?: ClientToolHandler; // the browser performs it
   changes?: (output) => Change[];
@@ -152,24 +151,20 @@ type Capability<I, T, R> = {
 };
 ```
 
-### 6.1 Reads and writes are a declared property, not a guess
+v1's `callers` field is not carried over: every capability is a tool, and the
+capability's own `authorize` and `run` decide what the agent is answered instead
+of acting ([agent-surface](architecture/agent-surface.md)).
 
-The graph has to know, before the model is asked, which calls it may run inline and which must become proposals. Inferring that from the tool name, or from the absence of `approval`, is the kind of convention that silently breaks when a capability is added.
+### 6.1 Reads and writes follow from the changes a capability names
 
-A capability gains one field:
-
-```ts
-effect: "read" | "write";
-```
-
-`effects` are enforced by a registry test: every capability has one, every `write` has `authorize`, no `read` has `changes`, and `approval: "always"` implies `write`. That test is the thing that stops a new capability from being accidentally agent-executable.
+The graph has to know, before the model is asked, which calls it may run inline and which must become proposals. Inferring that from the tool name would be the kind of convention that silently breaks when a capability is added, so the capability states it instead: the one that declares `changes(output)` is a write, and the one that declares none is a read. `registry.test.ts` enforces the consequence — a capability that declares an `approval` names at least one change — so a new capability cannot ship with a guessed kind.
 
 ### 6.2 The registry's two projections
 
 ```ts
 // lib/ai/agent/tools/projectCapabilities.ts
-for (const capability of agentCapabilities) {
-  if (capability.effect === "read") readTools[capability.name] = schemaOnly(capability);
+for (const capability of capabilities) {
+  if (capability.changes === undefined) readTools[capability.name] = schemaOnly(capability);
   else writeCalls[capability.name] = schemaOnly(capability);
 }
 ```
@@ -197,7 +192,7 @@ A handler that mutates a versioned row compares it inside the same transaction t
 | Capability group                                                          | State                                                           |
 | ------------------------------------------------------------------------- | --------------------------------------------------------------- |
 | `workspace.*` — create, list, get, update, restore, open, archive, delete | shipped; archive and delete are `approval: "always"`            |
-| `conversation.*` — branch                                                 | replaced by checkpoint branching, so this becomes human-only UI |
+| `conversation.*` — branch                                                 | replaced by checkpoint branching, so this becomes UI the agent does not perform |
 | `doc.*`, `canvas.*`                                                       | not built; the registry shape already fits them                 |
 | `team.*`, `billing.*`                                                     | shipped as human capabilities; not exposed to the agent in v1   |
 
@@ -797,7 +792,7 @@ lib/ai/agent/
 lib/ai/thread/      composer + read-aloud only; everything else deleted
 lib/ai/providers/   unchanged
 lib/ai/titles/      unchanged
-lib/capabilities/   kernel; gains `effect` and `expectedVersion`
+lib/capabilities/   kernel; gains `expectedVersion`
 lib/db/schema/      agentThread, agentRun, agentRunEvent, agentProposal, agentApproval, agentOperation, agentUsage, agentUsagePeriod
 scripts/agent-setup.ts, scripts/agent-reap.ts
 app/api/agent/      threads, turns, stream, proposals/[id]/decisions, runs/[id]/cancel, branches

@@ -78,12 +78,14 @@ describe("workspace.create", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("is not available to the agent: its own creation path is the conversion run", async () => {
+  it("answers the agent with the recorded reason: its own creation path is the conversion run", async () => {
     const create = vi.fn(() => Promise.resolve(created));
 
     const result = await invoke(createWorkspace, context(agent, { create }), {});
 
-    expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    if (result.ok) throw new Error("expected the agent to be refused");
+    expect(result.error).toContain("another container");
     expect(create).not.toHaveBeenCalled();
   });
 
