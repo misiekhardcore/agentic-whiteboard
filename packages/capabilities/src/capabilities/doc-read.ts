@@ -7,14 +7,6 @@ import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
-const blockSchema = z.object({
-  id: z.string(),
-  kind: z.string(),
-  level: z.number().nullable(),
-  text: z.string(),
-  updatedBy: z.string().nullable(),
-});
-
 export const DEFAULT_READ_PAGE = 40;
 
 export const MAX_READ_PAGE = 100;
@@ -58,12 +50,6 @@ export const docRead = defineCapability<
     view: viewSchema,
     limit: z.number().int().min(1).max(MAX_READ_PAGE).optional(),
     cursor: z.string().min(1).optional(),
-  }),
-  output: z.object({
-    revision: z.string(),
-    blocks: z.array(blockSchema),
-    nextCursor: z.string().nullable(),
-    total: z.number().int().nonnegative(),
   }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);

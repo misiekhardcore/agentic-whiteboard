@@ -1,20 +1,9 @@
-import { WORKSPACE_STATUSES, WORKSPACE_SURFACES } from "@v2/contracts";
 import { z } from "zod";
 
 import { can } from "../can";
 import type { WorkspaceSummaryRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
-
-const summarySchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string().nullable(),
-  status: z.enum(WORKSPACE_STATUSES),
-  surfaces: z.array(z.enum(WORKSPACE_SURFACES)),
-  lastActivityAt: z.string(),
-  touchedBy: z.string().nullable(),
-});
 
 export const DEFAULT_LIST_PAGE = 20;
 
@@ -33,11 +22,6 @@ export const listWorkspaces = defineCapability<
     includeArchived: z.boolean().optional(),
     limit: z.number().int().min(1).max(MAX_LIST_PAGE).optional(),
     cursor: z.string().min(1).optional(),
-  }),
-  output: z.object({
-    workspaces: z.array(summarySchema),
-    nextCursor: z.string().nullable(),
-    total: z.number().int().nonnegative(),
   }),
   authorize: (context) => {
     const resource = { accountId: context.actor.accountId, archived: false };

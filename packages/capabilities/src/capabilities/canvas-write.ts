@@ -1,13 +1,5 @@
 import { revisionString } from "@v2/contracts";
-import type {
-  CanvasAction,
-  CanvasBinding,
-  CanvasShape,
-  CanvasVerbPayload,
-  ContentOp,
-  Result,
-  RoomRef,
-} from "@v2/contracts";
+import type { CanvasAction, CanvasVerbPayload, ContentOp, Result, RoomRef } from "@v2/contracts";
 import { z } from "zod";
 
 import { workspaceReadOnly } from "../can";
@@ -90,24 +82,6 @@ const STACK_DIRECTIONS = ["row", "column"] as const;
 const DISTRIBUTE_AXES = ["horizontal", "vertical"] as const;
 
 type CanvasRecords = Pick<CanvasAction, "shapes" | "bindings" | "remove">;
-
-export const canvasVerbOutputSchema = z.object({
-  revision: z.string(),
-  applied: z.number().int(),
-  mode: z.enum(["server", "client"]),
-  appliedOnBoard: z.boolean().optional(),
-  note: z.string().optional(),
-  actionId: z.string().optional(),
-  ackRevision: z.number().int().optional(),
-  shapeIds: z.array(z.string()).optional(),
-  records: z
-    .object({
-      shapes: z.custom<CanvasShape[]>(),
-      bindings: z.custom<CanvasBinding[]>(),
-      remove: z.array(z.string()),
-    })
-    .optional(),
-});
 
 export type CanvasVerbOutcome = {
   revision: string;
@@ -204,7 +178,6 @@ function writeVerb<Input extends VerbKeys>(spec: {
     name: spec.name,
     description: spec.description,
     input: spec.input,
-    output: canvasVerbOutputSchema,
     authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
     run: async (context, input, workspace) => {
       const result = await applyCanvasVerb(context, workspace, {

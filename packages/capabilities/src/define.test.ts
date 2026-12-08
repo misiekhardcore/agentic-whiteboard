@@ -5,7 +5,6 @@ import { defineCapability, success } from "./index";
 
 const shape = {
   input: z.object({ query: z.string().min(1) }),
-  output: z.object({ ok: z.boolean() }),
   run: () => success({ ok: true }),
 };
 
@@ -31,7 +30,6 @@ describe("defineCapability's tool projection", () => {
         idempotencyKey: z.string(),
         view: z.string(),
       }),
-      output: z.object({ ok: z.boolean() }),
       run: () => success({ ok: true }),
       name: "test.supplied",
       description: "Read a workspace.",
@@ -43,7 +41,6 @@ describe("defineCapability's tool projection", () => {
   it("keeps a limit the model can read on the model's schema", () => {
     const capability = defineCapability({
       input: z.object({ text: z.string().max(40) }),
-      output: z.object({ ok: z.boolean() }),
       run: () => success({ ok: true }),
       name: "test.limited",
       description: "Write something short.",

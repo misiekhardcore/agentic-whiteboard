@@ -22,7 +22,6 @@ export const billingCheckout = defineCapability<
     planId: z.enum(PLAN_IDS),
     seats: z.number().int().positive().max(10_000).optional(),
   }),
-  output: z.object({ url: z.string().url() }),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;
 

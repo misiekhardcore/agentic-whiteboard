@@ -14,7 +14,6 @@ export const docConnection = defineCapability<
   name: "doc.connection",
   description: "Authorize one connection attempt to a workspace's document room.",
   input: z.object({ workspaceId: z.string().min(1) }),
-  output: z.object({ documentName: z.string(), readOnly: z.boolean() }),
   authorize: async (context, input) => {
     if (context.actor.type === "agent") return AGENT_CALL;
 

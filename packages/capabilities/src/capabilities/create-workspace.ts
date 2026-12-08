@@ -1,4 +1,4 @@
-import { CHANGE_KEYS, WORKSPACE_STATUSES } from "@v2/contracts";
+import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { can } from "../can";
@@ -18,13 +18,6 @@ export const createWorkspace = defineCapability<
   name: "workspace.create",
   description: "Create a blank workspace in the account, named or default.",
   input: z.object({ name: z.string().trim().max(WORKSPACE_NAME_MAX).optional() }),
-  output: z.object({
-    workspace: z.object({
-      id: z.string(),
-      name: z.string(),
-      status: z.enum(WORKSPACE_STATUSES),
-    }),
-  }),
   authorize: (context) => {
     const resource = { accountId: context.actor.accountId, archived: false };
     return can(context.actor, "workspace.write", resource)

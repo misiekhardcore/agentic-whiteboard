@@ -17,7 +17,6 @@ export const billingPortal = defineCapability<
   name: "billing.portal",
   description: "Open the billing portal for the account subscription.",
   input: z.object({}),
-  output: z.object({ url: z.string().url() }),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;
 

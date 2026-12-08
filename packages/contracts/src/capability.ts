@@ -11,10 +11,6 @@ export type InputSchema<Input> = {
 export type SafeParseResult<Input> =
   { success: true; data: Input } | { success: false; error: unknown };
 
-export type OutputSchema<Output> = {
-  parse(value: unknown): Output;
-};
-
 export type RefusalCode =
   "not-found" | "invalid-input" | "read-only" | "forbidden" | "conflict" | "unavailable";
 
@@ -34,7 +30,6 @@ export type Capability<Context, Input, Output, Resource> = {
   name: string;
   description: string;
   input: InputSchema<Input>;
-  output: OutputSchema<Output>;
   approval?: ApprovalKind;
   authorize?: (context: Context, input: Input) => Promise<Resource | null> | Resource | null;
   run: (

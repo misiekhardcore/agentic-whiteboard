@@ -2,71 +2,12 @@ import { z } from "zod";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { creditsInEffect, planInEffect, seatsInEffect } from "../billing/access";
-import { PLAN_IDS, planDifference, plansFor } from "../billing/plans";
+import { planDifference, plansFor } from "../billing/plans";
 import type { BillingAccount, BillingView } from "../billing/types";
 import { can } from "../can";
 import { defineCapability } from "../define";
 import { personOf } from "../internals";
 import { refusal, success } from "../result";
-
-const planSchema = z.object({
-  id: z.enum(PLAN_IDS),
-  name: z.string(),
-  audiences: z.array(z.enum(["person", "organization"])),
-  priceMonthlyCents: z.number().int().nonnegative(),
-  currency: z.literal("usd"),
-  creditsPerMonth: z.number().int().nonnegative(),
-  seatsIncluded: z.number().int().positive(),
-  perSeat: z.boolean(),
-  features: z.array(z.string()),
-  providerPriceEnv: z.string().nullable(),
-});
-
-const invoiceSchema = z.object({
-  id: z.string(),
-  periodStart: z.string(),
-  periodEnd: z.string(),
-  amountCents: z.number().int(),
-  currency: z.string(),
-  status: z.string(),
-  hostedUrl: z.string(),
-});
-
-const viewSchema = z.object({
-  account: z.object({
-    ownerType: z.enum(["person", "organization"]),
-    ownerId: z.string(),
-    name: z.string(),
-    personal: z.boolean(),
-  }),
-  role: z.enum(["owner", "admin", "member"]).nullable(),
-  canManage: z.boolean(),
-  plan: planSchema,
-  seats: z.number().int().positive(),
-  periodEnd: z.string().nullable(),
-  credits: z.object({ included: z.number().int(), used: z.number().int() }),
-  subscription: z
-    .object({
-      status: z.enum(["active", "trialing", "past_due", "canceled", "incomplete", "unpaid"]),
-      cancelAtPeriodEnd: z.boolean(),
-      currentPeriodEnd: z.string(),
-    })
-    .nullable(),
-  paymentFailure: z
-    .object({ amountCents: z.number().int(), currency: z.string(), failedAt: z.string() })
-    .nullable(),
-  plans: z.array(
-    z.object({
-      plan: planSchema,
-      current: z.boolean(),
-      difference: z.object({
-        creditsPerMonth: z.number().int(),
-        priceMonthlyCents: z.number().int(),
-      }),
-    }),
-  ),
-  invoices: z.array(invoiceSchema),
-});
 
 export const billingRead = defineCapability<
   Record<string, never>,
@@ -76,7 +17,6 @@ export const billingRead = defineCapability<
   name: "billing.read",
   description: "Read the account plan, seats, period end, credits and invoices.",
   input: z.object({}),
-  output: z.object({ view: viewSchema }),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;
 

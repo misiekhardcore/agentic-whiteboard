@@ -28,7 +28,6 @@ export const docAppend = defineCapability<
     idempotencyKey: idempotencyKeySchema,
     block: blockWriteSchema,
   }),
-  output: z.object({ revision: z.string(), applied: z.number().int(), blockId: z.string() }),
   authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
   run: (context, input, workspace) => {
     const block = docBlockOf(blockIdFor(input.idempotencyKey), input.block);

@@ -20,7 +20,6 @@ export const memberInvite = defineCapability<
     email: z.string().trim().min(3).max(320),
     role: z.enum(["owner", "admin", "member"]),
   }),
-  output: z.object({ invited: z.literal(true) }),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;
 

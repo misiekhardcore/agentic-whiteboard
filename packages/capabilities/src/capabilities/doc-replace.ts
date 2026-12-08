@@ -30,7 +30,6 @@ export const docReplace = defineCapability<
     blockId: blockIdSchema,
     block: blockWriteSchema,
   }),
-  output: z.object({ revision: z.string(), applied: z.number().int(), blockId: z.string() }),
   authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
   run: (context, input, workspace) => {
     const block = docBlockOf(input.blockId, input.block);

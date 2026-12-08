@@ -7,26 +7,16 @@ import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
-import { canvasRoomFor, focusedShapeSchema } from "./canvas-write";
+import { canvasRoomFor } from "./canvas-write";
 
 const MAX_SHAPES = 200;
 
-const unknownShapeSchema = z.object({
-  type: z.literal("unknown"),
-  id: z.string(),
-  record: z.custom<CanvasShape>(),
-});
-
-const storedShapeSchema = focusedShapeSchema.extend({ color: z.string().optional() });
-
-const canvasReadOutputSchema = z.object({
-  revision: z.string(),
-  shapes: z.array(z.union([storedShapeSchema, unknownShapeSchema])),
-  total: z.number().int().nonnegative(),
-  truncated: z.boolean(),
-});
-
-type CanvasReadOutput = z.infer<typeof canvasReadOutputSchema>;
+type CanvasReadOutput = {
+  revision: string;
+  shapes: FocusedShapeOrUnknown[];
+  total: number;
+  truncated: boolean;
+};
 
 function textOf(richText: unknown): string | undefined {
   if (typeof richText !== "object" || richText === null) return undefined;
@@ -105,7 +95,6 @@ export const canvasRead = defineCapability<
   name: "canvas.read",
   description: "Read canvas shapes in z-order with the ids the write verbs take.",
   input: z.object({ workspaceId: z.string().min(1) }),
-  output: canvasReadOutputSchema,
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
