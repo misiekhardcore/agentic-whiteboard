@@ -181,3 +181,97 @@ describe("the workspace store's create", () => {
     expect(rooms).toHaveLength(1);
   });
 });
+
+describe("the workspace store's update", () => {
+  async function kindsOf(database: Awaited<ReturnType<typeof stores>>["database"]) {
+    const rows = await database
+      .select({ kind: workspaceActivity.kind, actorUserId: workspaceActivity.actorUserId })
+      .from(workspaceActivity)
+      .where(eq(workspaceActivity.workspaceId, "ws-1"));
+
+    return rows;
+  }
+
+  it("writes the renamed row and its activity together", async () => {
+    const { store, database } = await stores();
+    await database.insert(user).values(ada);
+    await database.insert(workspace).values(row());
+
+    const updated = await store.update({ id: "ws-1", name: "Activation v2", actorUserId: ada.id });
+
+    expect(updated).toEqual({
+      id: "ws-1",
+      name: "Activation v2",
+      description: "The onboarding flow.",
+      status: "PLANNING",
+    });
+
+    const [stored] = await database.select().from(workspace).where(eq(workspace.id, "ws-1"));
+    expect(stored?.name).toBe("Activation v2");
+    expect(stored?.updatedAt.getTime()).toBeGreaterThan(
+      new Date("2026-11-20T09:00:00.000Z").getTime(),
+    );
+
+    expect(await kindsOf(database)).toEqual([{ kind: "renamed", actorUserId: ada.id }]);
+  });
+
+  it("records a stage move and a description change as their own rows", async () => {
+    const { store, database } = await stores();
+    await database.insert(user).values(ada);
+    await database.insert(workspace).values(row());
+
+    await store.update({
+      id: "ws-1",
+      status: "IN_REVIEW",
+      description: "Ready for review.",
+      actorUserId: ada.id,
+    });
+
+    const [stored] = await database.select().from(workspace).where(eq(workspace.id, "ws-1"));
+    expect(stored).toMatchObject({ status: "IN_REVIEW", description: "Ready for review." });
+
+    const activities = await kindsOf(database);
+    expect(activities.map((activity) => activity.kind).sort()).toEqual([
+      "described",
+      "stage-moved",
+    ]);
+    expect(new Set(activities.map((activity) => activity.actorUserId))).toEqual(new Set([ada.id]));
+  });
+
+  it("writes nothing and records nothing when the named fields already hold those values", async () => {
+    const { store, database } = await stores();
+    await database.insert(user).values(ada);
+    await database.insert(workspace).values(row());
+    const before = await store.findById("ws-1");
+
+    const updated = await store.update({
+      id: "ws-1",
+      name: "Activation",
+      description: "The onboarding flow.",
+      status: "PLANNING",
+      actorUserId: ada.id,
+    });
+
+    expect(updated).toEqual({
+      id: "ws-1",
+      name: "Activation",
+      description: "The onboarding flow.",
+      status: "PLANNING",
+    });
+
+    const after = await store.findById("ws-1");
+    expect(after?.updatedAt.getTime()).toBe(before?.updatedAt.getTime());
+    expect(await kindsOf(database)).toEqual([]);
+  });
+
+  it("clears the description when the caller sends null", async () => {
+    const { store, database } = await stores();
+    await database.insert(user).values(ada);
+    await database.insert(workspace).values(row());
+
+    const updated = await store.update({ id: "ws-1", description: null, actorUserId: ada.id });
+
+    expect(updated.description).toBeNull();
+    expect((await kindsOf(database)).map((activity) => activity.kind)).toEqual(["described"]);
+  });
+});

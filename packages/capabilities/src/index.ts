@@ -81,6 +81,7 @@ export { memberRemove } from "./capabilities/member-remove";
 export { organizationCreate, ORGANIZATION_NAME_MAX } from "./capabilities/organization-create";
 export { organizationRead } from "./capabilities/organization-read";
 export { readWorkspace } from "./capabilities/read-workspace";
+export { updateWorkspace, WORKSPACE_DESCRIPTION_MAX } from "./capabilities/update-workspace";
 export { archiveWorkspace } from "./capabilities/workspace-archive";
 export { restoreWorkspace } from "./capabilities/workspace-restore";
 export type {
@@ -94,9 +95,11 @@ export type {
   OrganizationView,
   NewWorkspaceRecord,
   PendingInvitation,
+  UpdatedWorkspaceRecord,
   WorkspaceReader,
   WorkspaceRecord,
   WorkspaceSummaryRecord,
+  WorkspaceUpdateRecord,
 } from "./context";
 export { defineCapability, RUN_SUPPLIED_FIELDS } from "./define";
 export type { CapabilityCall, ModelSchema, RunSuppliedField } from "./define";

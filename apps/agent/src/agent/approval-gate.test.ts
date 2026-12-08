@@ -52,6 +52,7 @@ function workspaces() {
         record = { ...record, archived: input.archived };
         return Promise.resolve();
       },
+      update: () => Promise.reject(new Error("not expected")),
     },
   };
 }

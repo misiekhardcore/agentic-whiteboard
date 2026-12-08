@@ -45,6 +45,7 @@ function context(options: { record?: WorkspaceRecord } = {}): {
           record = { ...record, archived: input.archived };
           return Promise.resolve();
         },
+        update: () => Promise.reject(new Error("workspace.update was not expected")),
       },
       rooms,
       organizations: unusedOrganizations,

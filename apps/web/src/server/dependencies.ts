@@ -51,6 +51,14 @@ export function getDependencies(): AppDependencies {
 
     setArchived: (input: { id: string; archived: boolean; actorUserId: string | null }) =>
       workspaceStore.setArchived(input),
+
+    update: (input: {
+      id: string;
+      name?: string;
+      description?: string | null;
+      status?: WorkspaceStatus;
+      actorUserId: string | null;
+    }) => workspaceStore.update(input),
   };
 
   const doc = resolveDocService();
