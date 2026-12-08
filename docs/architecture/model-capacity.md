@@ -57,8 +57,9 @@ Two behaviours stay, because neither shapes the app's own record:
 - A free tier with an eight-thousand-token minute cannot finish a multi-tool
   turn; the run records that reason. A provider with a larger minute finishes it
   with no app-side change, and pointing at one is configuration:
-  `AGENT_MODEL_BASE_URL`, `AGENT_MODEL_NAME`, `AGENT_MODEL_API_KEY`, including
-  Gemini's OpenAI-compatible endpoint.
+  `OPENROUTER_API_KEY` with `OPENROUTER_MODEL_NAME`, or `AGENT_MODEL_BASE_URL`,
+  `AGENT_MODEL_NAME`, `AGENT_MODEL_API_KEY`, including Gemini's
+  OpenAI-compatible endpoint.
 - The catalogue is larger and carries constraints the model previously never
   saw. A provider whose schema validator refuses a construct the app
   legitimately authors now refuses it visibly; that is a provider choice to
