@@ -103,7 +103,7 @@ describe("the workspace store's index read", () => {
       touchedBy: "Grace",
       status: "PLANNING",
       description: "The onboarding flow.",
-      surfaces: ["doc"],
+      surfaces: ["doc", "canvas"],
     });
   });
 

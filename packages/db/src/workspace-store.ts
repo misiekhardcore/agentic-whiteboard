@@ -98,7 +98,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           name: row.name,
           description: row.description,
           status: isWorkspaceStatus(row.status) ? row.status : "PLANNING",
-          surfaces: ["doc"],
+          surfaces: ["doc", "canvas"],
           lastActivityAt: activity?.createdAt ?? row.updatedAt,
           touchedBy: activity?.actorName ?? null,
         };
