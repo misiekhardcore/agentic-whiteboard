@@ -235,9 +235,9 @@ function payloadOf<Kind extends VerbKind>(kind: Kind, input: object): CanvasVerb
 }
 
 /**
- * Every write verb is the same capability around a different body: the tool
- * projection, the room reference, the archived check and the output are shared,
- * and a verb supplies only its name, its fields and the shape ids it reports.
+ * Every write verb is the same capability around a different body: the room
+ * reference, the archived check and the output are shared, and a verb supplies
+ * only its name, its fields and the shape ids it reports.
  */
 function writeVerb<Kind extends VerbKind, Shape extends z.ZodRawShape>(spec: {
   kind: Kind;
@@ -249,9 +249,6 @@ function writeVerb<Kind extends VerbKind, Shape extends z.ZodRawShape>(spec: {
   return defineCapability<VerbInput<Shape>, CanvasVerbOutcome, WorkspaceRecord>({
     name: spec.name,
     description: spec.description,
-    effect: "write",
-    callers: ["human", "agent"],
-    tool: { kind: "tool", runSupplies: ["workspaceId", "idempotencyKey"] },
     // The schema is the verb's fields plus the two the run supplies; the cast
     // only tells TypeScript what zod already infers at runtime.
     input: z.object({

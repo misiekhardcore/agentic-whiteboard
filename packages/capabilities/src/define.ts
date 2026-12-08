@@ -5,19 +5,16 @@ import type { CapabilityContext } from "./context";
 import { invoke } from "./invoke";
 
 /**
- * How a capability appears to the model. Only a capability the agent may call
- * declares one, and then it is either a tool or the reason it is withheld. A
- * capability only people may call declares nothing: its `callers` already say
- * the model cannot reach it.
+ * The fields a run fills in, in every capability that names one: the workspace
+ * the turn was opened for, and the replay key stamped from the run and the call.
+ * The names are one convention rather than a declaration per capability, so the
+ * model is never asked for either and a new capability needs no projection.
  */
-/** A field the run supplies, so the model is never asked for it. */
-export type ToolSuppliedField = "workspaceId" | "idempotencyKey";
+export const RUN_SUPPLIED_FIELDS = ["workspaceId", "idempotencyKey"] as const;
 
-export type ToolProjection = {
-  kind: "tool";
-  /** Input fields the run fills in, so they are not the model's to guess. */
-  runSupplies?: readonly ToolSuppliedField[];
-};
+export type RunSuppliedField = (typeof RUN_SUPPLIED_FIELDS)[number];
+
+const runSupplied: ReadonlySet<string> = new Set(RUN_SUPPLIED_FIELDS);
 
 /** The schema the model is bound to: the capability's own input, minus run fields. */
 export type ModelSchema = z.ZodObject<z.ZodRawShape>;
@@ -41,9 +38,8 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
   Output,
   Resource
 > & {
-  tool?: ToolProjection;
-  /** The schema the model is bound to; absent for a capability that is no tool. */
-  modelSchema?: ModelSchema;
+  /** The schema the model is bound to; every capability has one. */
+  modelSchema: ModelSchema;
   call: CapabilityCall;
 };
 
@@ -55,25 +51,19 @@ export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
 
 /**
  * The input the model fills in: the capability's own schema, minus the fields
- * the run supplies. A field the run fills in — the workspace the turn was
- * opened for — is not the model's to guess, so it is not in the schema the
- * model is bound to. Every limit stays: the schema the model reads is the one
- * `invoke` validates, and LangChain sends it as it stands.
+ * the run fills in. A field the run fills in — the workspace the turn was opened
+ * for, the replay key — is not the model's to guess, so it is not in the schema
+ * the model is bound to. Every limit stays: the schema the model reads is the
+ * one `invoke` validates, and LangChain sends it as it stands.
  */
-function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): ModelSchema {
+function modelInputOf(input: unknown): ModelSchema {
   // `InputSchema` is structural so `@v2/contracts` stays dependency-free, which
   // is why the one Zod object a tool needs is named here.
-  const input = capability.input as ModelSchema;
-  const supplied = new Set<string>(
-    capability.tool?.kind === "tool" ? (capability.tool.runSupplies ?? []) : [],
-  );
-  if (supplied.size === 0) return input;
+  const schema = input as ModelSchema;
+  const kept: Record<string, (typeof schema.shape)[string]> = {};
 
-  const shape = input.shape;
-  const kept: Record<string, (typeof shape)[string]> = {};
-
-  for (const [field, fieldSchema] of Object.entries(shape)) {
-    if (!supplied.has(field)) kept[field] = fieldSchema;
+  for (const [field, fieldSchema] of Object.entries(schema.shape)) {
+    if (!runSupplied.has(field)) kept[field] = fieldSchema;
   }
 
   return z.object(kept);
@@ -88,13 +78,9 @@ function modelInputOf(capability: { input: unknown; tool?: ToolProjection }): Mo
 export function defineCapability<Input, Output extends object, Resource = undefined>(
   capability: CapabilityDefinition<Input, Output, Resource>,
 ): AppCapability<Input, Output, Resource> {
-  // Present only for a capability that is a tool, and by omission rather than
-  // `null`: one fact, one representation.
-  const modelSchema = capability.tool?.kind === "tool" ? modelInputOf(capability) : undefined;
-
   return {
     ...capability,
-    ...(modelSchema === undefined ? {} : { modelSchema }),
+    modelSchema: modelInputOf(capability.input),
     call: {
       authorize: async (context, raw) => {
         const parsed = capability.input.safeParse(raw);

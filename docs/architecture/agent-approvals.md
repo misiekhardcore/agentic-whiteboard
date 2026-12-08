@@ -23,7 +23,8 @@ consults.
 
 | Area | Decision | Why |
 | --- | --- | --- |
-| Declaration | `approval: "destructive" \| "always"` on the capability, beside `callers`. The declaration is the only source of approval. | A prompt, a model message or a tool argument cannot promote an ordinary write into a gate or demote a gated one. |
+| Declaration | `approval: "destructive" \| "always"` on the capability. The declaration is the only source of approval. | A prompt, a model message or a tool argument cannot promote an ordinary write into a gate or demote a gated one. |
+| What can be gated | Only a capability the agent may perform. A capability the agent answers instead declares no approval; it performs nothing to approve. | Parking an answer that never runs would promise an action the agent cannot take. |
 | Card | The panel draws the parked call with the kit's `ToolApproval`, using the capability's own description and the call's arguments. | One card component for every tool call, and the words on it are the words the model reads. |
 | Ordinary writes | A write that declares neither value runs in the `tools` node. | "Add a risks section" should appear in the document, not behind a card. |
 | Parking | The graph's `tools` node calls `interrupt` for a call whose prepared declaration names an approval, so the gate is the capability's and the loop keeps its own shape. | The policy cannot drift from the capabilities, and a capability added with an approval cannot ship ungated. |
@@ -37,7 +38,7 @@ consults.
 | Decision order | The answer is recorded before the run is resumed. | The row is an honest record of what the person answered, not of what the resume then managed to apply; a resume that dies still leaves the answer on record. |
 | Revise | A revision is a rejection carrying the person's note, which the graph hands the model as the call's result; the decline handler composes that text from the interrupt's description. There is no replan budget. | The person's answer is the answer. Counting declines to stop the third one is a product guess the requester did not ask for. |
 | Expiry | None. A card is answerable for as long as its run is `awaiting_approval`. | A parked run can be stopped, and a stop is the person's own act; a timer would silently retire work nobody was told about. |
-| People | A person's own archive or restore invokes the capability directly, with no decision record. | The gate is a property of the agent's call, not of the capability's callers. |
+| People | A person's own archive or restore invokes the capability directly, with no decision record. | The gate is a property of the agent's call, not of the capability: both actors reach the same `authorize` and `run`. |
 
 ## Flow
 

@@ -54,10 +54,9 @@ function context(options: { record?: WorkspaceRecord } = {}): {
 }
 
 describe("workspace.archive", () => {
-  it("declares an `always` approval and is callable by a person and the agent", () => {
+  it("declares an `always` approval and takes only the run's workspace", () => {
     expect(archiveWorkspace.approval).toBe("always");
-    expect(archiveWorkspace.callers).toContain("agent");
-    expect(archiveWorkspace.tool).toEqual({ kind: "tool", runSupplies: ["workspaceId"] });
+    expect(Object.keys(archiveWorkspace.modelSchema.shape)).toEqual([]);
   });
 
   it("archives the workspace for the asking person", async () => {
@@ -94,7 +93,6 @@ describe("workspace.archive", () => {
 describe("workspace.restore", () => {
   it("declares no approval: a restore is the undo of an archive", () => {
     expect(restoreWorkspace.approval).toBeUndefined();
-    expect(restoreWorkspace.callers).toContain("agent");
   });
 
   it("brings an archived workspace back for the agent", async () => {

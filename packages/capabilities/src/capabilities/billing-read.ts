@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { creditsInEffect, planInEffect, seatsInEffect } from "../billing/access";
 import { PLAN_IDS, planDifference, plansFor } from "../billing/plans";
 import type { BillingAccount, BillingView } from "../billing/types";
@@ -78,16 +79,16 @@ const viewSchema = z.object({
 export const billingRead = defineCapability<
   Record<string, never>,
   { view: BillingView },
-  BillingAccount
+  BillingAccount | typeof AGENT_CALL
 >({
   name: "billing.read",
   description:
     "Read the active account's plan, seats, period end, credits, invoices and available plans.",
-  effect: "read",
-  callers: ["human"],
   input: z.object({}),
   output: z.object({ view: viewSchema }),
   authorize: async (context) => {
+    if (context.actor.type === "agent") return AGENT_CALL;
+
     const person = personOf(context.actor);
 
     return context.billing.account({
@@ -96,6 +97,8 @@ export const billingRead = defineCapability<
     });
   },
   run: async (context, _input, account) => {
+    if (account === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing.read"]);
+
     const resource = {
       ownerType: account.owner.ownerType,
       ownerId: account.owner.ownerId,

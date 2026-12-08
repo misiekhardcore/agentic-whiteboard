@@ -2,6 +2,7 @@ import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { accountRefusal } from "../account-error";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { MemberRecord, MembershipRecord } from "../context";
 import { defineCapability } from "../define";
@@ -22,15 +23,15 @@ export type MemberActionResource = {
 export const memberRemove = defineCapability<
   { memberId: string },
   { removed: true },
-  MemberActionResource
+  MemberActionResource | typeof AGENT_CALL
 >({
   name: "member.remove",
   description: "Remove a member from the active organization.",
-  effect: "write",
-  callers: ["human"],
   input: z.object({ memberId: z.string().min(1) }),
   output: z.object({ removed: z.literal(true) }),
   authorize: async (context, input) => {
+    if (context.actor.type === "agent") return AGENT_CALL;
+
     const person = personOf(context.actor);
 
     const membership = await context.organizations.membership({
@@ -47,7 +48,10 @@ export const memberRemove = defineCapability<
 
     return { membership, target };
   },
-  run: async (context, _input, { membership, target }) => {
+  run: async (context, _input, resource) => {
+    if (resource === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member.remove"]);
+
+    const { membership, target } = resource;
     const allowed = can(context.actor, "member.remove", {
       accountId: membership.organizationId,
       role: membership.role,

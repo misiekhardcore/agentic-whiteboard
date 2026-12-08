@@ -1,4 +1,5 @@
 import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
+import { capabilities } from "@v2/capabilities";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -91,6 +92,45 @@ function canvasRooms(calls: ApplyInput[]): RoomOwnerPort {
 }
 
 describe("the agent's tool catalog", () => {
+  it("has exactly one definition per capability in the registry, and no other", () => {
+    const definitions = catalogFor().catalog.definitions();
+
+    expect(definitions.map((definition) => definition.name).sort()).toEqual(
+      capabilities.map((capability) => capability.name).sort(),
+    );
+    expect(new Set(definitions.map((definition) => definition.name)).size).toBe(definitions.length);
+  });
+
+  it("answers an account-owned capability in run, without reading a port", async () => {
+    // The agent's billing port finds nothing, so a load would answer "that item
+    // could not be found". Authorization admits the call and the handler answers
+    // it, so the answer survives whatever the port would have said.
+    const { catalog } = catalogFor();
+    const prepared = preparedOf(
+      await catalog.prepare(
+        { id: "call-1", name: "billing.checkout", args: { planId: "pro" } },
+        run,
+      ),
+    );
+
+    const result = await catalog.execute(prepared, run);
+
+    expect(result).toMatchObject({ ok: false, output: { ok: false, code: "forbidden" } });
+    expect(String((result.output as { error: string }).error)).toContain("Settings → Billing");
+  });
+
+  it("answers a capability the agent may not perform", async () => {
+    const { catalog } = catalogFor();
+    const prepared = preparedOf(
+      await catalog.prepare({ id: "call-1", name: "workspace.create", args: {} }, run),
+    );
+
+    const result = await catalog.execute(prepared, run);
+
+    expect(result).toMatchObject({ ok: false, output: { ok: false, code: "forbidden" } });
+    expect(String((result.output as { error: string }).error)).toContain("another container");
+  });
+
   it("does not ask the model for a workspace or a request key the run supplies", () => {
     const definitions = catalogFor().catalog.definitions();
     const shapeOfDefinition = (name: string) =>

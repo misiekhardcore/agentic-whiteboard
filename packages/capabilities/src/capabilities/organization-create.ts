@@ -2,8 +2,10 @@ import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { accountRefusal, AccountActionError } from "../account-error";
+import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import type { OrganizationFacts } from "../context";
 import { defineCapability } from "../define";
+import { personOf } from "../internals";
 import { refusal, success } from "../result";
 
 /** A name is trimmed and shown as typed; two organizations may share one. */
@@ -25,24 +27,22 @@ const SLUG_ATTEMPTS = 3;
 export const organizationCreate = defineCapability<
   { name: string },
   { slug: string },
-  OrganizationFacts
+  OrganizationFacts | typeof AGENT_CALL
 >({
   name: "organization.create",
   description: "Create an organization owned by the signed-in person, with a generated slug.",
-  effect: "write",
-  callers: ["human"],
   input: z.object({
     name: z.string().max(ORGANIZATION_NAME_MAX, `Use at most ${ORGANIZATION_NAME_MAX} characters.`),
   }),
   output: z.object({ slug: z.string() }),
   authorize: async (context) => {
-    if (context.actor.type !== "user") return null;
+    if (context.actor.type === "agent") return AGENT_CALL;
     return context.organizations.facts(context.actor.userId);
   },
   run: async (context, input, facts) => {
-    if (context.actor.type !== "user") {
-      return refusal("not-found", "That person could not be found.");
-    }
+    if (facts === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["organization.create"]);
+
+    const person = personOf(context.actor);
 
     const name = input.name.trim();
     if (name.length === 0) {
@@ -69,7 +69,7 @@ export const organizationCreate = defineCapability<
 
       try {
         await context.organizations.create({
-          userId: context.actor.userId,
+          userId: person.userId,
           name,
           slug,
         });

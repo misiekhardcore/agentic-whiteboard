@@ -1,10 +1,10 @@
 import type { StructuredToolInterface } from "@langchain/core/tools";
-import { agentCapabilities } from "@v2/capabilities";
+import { capabilities, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
 import type {
   CapabilityCall,
   CapabilityContext,
   ModelSchema,
-  ToolSuppliedField,
+  RunSuppliedField,
   WorkspaceReader,
 } from "@v2/capabilities";
 import type {
@@ -75,19 +75,8 @@ export type ToolCatalog = {
   }): Promise<ToolResult>;
 };
 
-/** A capability the registry projects as a tool, narrowed to its projection. */
-type ProjectedCapability = (typeof agentCapabilities)[number] & {
-  tool: { kind: "tool"; runSupplies?: readonly ToolSuppliedField[] };
-  modelSchema: ModelSchema;
-};
-
-/**
- * The capabilities the model may call. A model schema is present exactly when a
- * capability declares a tool projection, so its presence is the whole question.
- */
-export const projectedCapabilities = agentCapabilities.filter(
-  (capability): capability is ProjectedCapability => capability.modelSchema !== undefined,
-);
+/** One capability in the registry, with the schema the model is bound to. */
+type ToolCapability = (typeof capabilities)[number] & { modelSchema: ModelSchema };
 
 /**
  * A tool is a LangChain definition and nothing more: the capability's name, the
@@ -95,7 +84,7 @@ export const projectedCapabilities = agentCapabilities.filter(
  * implementation here because no tool executes itself — the catalog prepares,
  * authorizes and commits every call through the kernel.
  */
-function agentTool(capability: ProjectedCapability) {
+function agentTool(capability: ToolCapability) {
   return tool({
     name: capability.name,
     description: capability.description,
@@ -105,11 +94,11 @@ function agentTool(capability: ProjectedCapability) {
 
 /**
  * What the run supplies for each field it withholds from the model. The record
- * is keyed by the same union the capabilities declare, so every named field has
- * a value here and a misspelled one cannot compile.
+ * is keyed by the one list the kernel strips from a tool's schema, so every
+ * named field has a value here and a misspelled one cannot compile.
  */
 const suppliedValues: Record<
-  ToolSuppliedField,
+  RunSuppliedField,
   (run: AgentRunContext, callId: string) => string | null
 > = {
   idempotencyKey: (run, callId) => idempotencyKeyFor(run.runId, callId),
@@ -117,13 +106,16 @@ const suppliedValues: Record<
 };
 
 function runValuesOf(
-  capability: ProjectedCapability,
+  capability: Pick<ToolCapability, "input">,
   run: AgentRunContext,
   callId: string,
 ): Record<string, unknown> {
+  const shape = (capability.input as ModelSchema).shape;
   const values: Record<string, unknown> = {};
 
-  for (const field of capability.tool.runSupplies ?? []) {
+  for (const field of RUN_SUPPLIED_FIELDS) {
+    if (!(field in shape)) continue;
+
     const value = suppliedValues[field](run, callId);
     if (value !== null) values[field] = value;
   }
@@ -193,8 +185,8 @@ export function createToolCatalog(ports: {
     },
   });
 
-  function capabilityNamed(name: string): ProjectedCapability | undefined {
-    return projectedCapabilities.find((candidate) => candidate.name === name);
+  function capabilityNamed(name: string): ToolCapability | undefined {
+    return capabilities.find((candidate) => candidate.name === name);
   }
 
   const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
@@ -213,9 +205,11 @@ export function createToolCatalog(ports: {
 
   return {
     definitions(): AgentTool[] {
-      // The tool carries the capability's own schema. LangChain is what turns a
-      // tool into a provider's wire shape, so nothing is projected twice.
-      return projectedCapabilities.map(agentTool);
+      // Every capability is a tool: the model may ask for any of them, and a
+      // capability the agent may not perform answers through its own `run`.
+      // The tool carries the capability's own schema; LangChain is what turns
+      // it into a provider's wire shape, so nothing is projected twice.
+      return capabilities.map(agentTool);
     },
 
     async prepare(call, run): Promise<PrepareOutcome> {

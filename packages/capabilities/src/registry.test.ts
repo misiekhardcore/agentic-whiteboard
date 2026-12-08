@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { agentCapabilities, approvalGatedCapabilities, capabilities } from "./registry";
+import { approvalGatedCapabilities, capabilities } from "./registry";
 
 /** One model-facing field, where a shape declares it. */
 type ShapeField = { description?: string; enum?: readonly string[] };
@@ -9,7 +9,7 @@ type ShapeField = { description?: string; enum?: readonly string[] };
 /** The model's schema for a tool: the capability's own input, limits and all. */
 function schemaOf(name: string): Record<string, unknown> {
   const capability = capabilities.find((candidate) => candidate.name === name);
-  if (capability?.modelSchema === undefined) throw new Error(`${name} is not a tool`);
+  if (capability === undefined) throw new Error(`${name} is not registered`);
 
   return z.toJSONSchema(capability.modelSchema, { io: "input" });
 }
@@ -24,55 +24,28 @@ function shapePropertiesOf(name: string) {
 }
 
 describe("the capability registry's tool projection", () => {
-  it("declares a projection exactly for the capabilities the agent may call", () => {
+  it("binds the model to every capability in the registry", () => {
+    // Every capability is a tool: there is no projection flag and no second
+    // inventory. Adding one edits no test; it simply appears with its schema.
+    expect(capabilities.length).toBeGreaterThan(0);
+
     for (const capability of capabilities) {
-      const projection = capability.tool;
-
-      if (projection === undefined) {
-        // A capability without a tool projection may still be agent-callable;
-        // it is simply not exposed as a tool.
-        continue;
-      }
-
-      expect(capability.callers, capability.name).toContain("agent");
-
       expect(capability.modelSchema, capability.name).toBeDefined();
     }
   });
 
-  it("exposes the document and canvas operations as the agent's tools", () => {
-    const tools = capabilities.filter((capability) => capability.tool?.kind === "tool");
+  it("leaves the workspace and the replay key to the run, in every capability", () => {
+    // The two names are one convention in the kernel, so no capability declares
+    // them and no tool asks the model to fill one in.
+    expect(capabilities.some((capability) => "workspaceId" in capability.modelSchema.shape)).toBe(
+      false,
+    );
 
-    expect(tools.map((capability) => capability.name)).toEqual([
-      "doc.read",
-      "doc.append",
-      "doc.replace",
-      "canvas.read",
-      "canvas.create",
-      "canvas.update",
-      "canvas.delete",
-      "canvas.label",
-      "canvas.move",
-      "canvas.place",
-      "canvas.align",
-      "canvas.stack",
-      "canvas.distribute",
-      "workspace.archive",
-      "workspace.restore",
-    ]);
-
-    for (const tool of tools) {
-      expect(tool.tool?.runSupplies, tool.name).toContain("workspaceId");
-      if (tool.effect === "write" && !tool.name.startsWith("workspace.")) {
-        // The run stamps the replay key; the model never sees the field.
-        expect(tool.tool?.runSupplies, tool.name).toContain("idempotencyKey");
-      }
-      expect(tool.callers).toContain("agent");
-      expect(agentCapabilities).toContain(tool);
+    for (const capability of capabilities) {
+      const projected = JSON.stringify(schemaOf(capability.name));
+      expect(projected, capability.name).not.toContain("workspaceId");
+      expect(projected, capability.name).not.toContain("idempotencyKey");
     }
-
-    const reads = tools.filter((tool) => tool.effect === "read");
-    expect(reads.map((tool) => tool.name)).toEqual(["doc.read", "canvas.read"]);
   });
 
   it("sends one shape object per kind, not a six-branch union", () => {
@@ -110,7 +83,6 @@ describe("the capability registry's tool projection", () => {
     // paragraph creeps back in, not when a new field is added deliberately. It
     // counts the schema the model reads, limits included.
     const chars = capabilities
-      .filter((capability) => capability.tool?.kind === "tool")
       .map(
         (capability) =>
           JSON.stringify({
@@ -121,7 +93,7 @@ describe("the capability registry's tool projection", () => {
       )
       .reduce((total, one) => total + one, 0);
 
-    expect(chars).toBeLessThan(8_600);
+    expect(chars).toBeLessThan(13_000);
   });
 
   it("says which shape field is drawn and which is hidden", () => {
@@ -188,19 +160,6 @@ describe("the capability registry's tool projection", () => {
     ).toBe(false);
     expect(input.safeParse({ ...base, shapes: [{ type: "note", text: "ok" }] }).success).toBe(true);
   });
-
-  it("never asks the model for the workspace or the replay key", () => {
-    for (const capability of capabilities.filter(
-      (candidate) =>
-        candidate.name.startsWith("canvas.") ||
-        candidate.name === "doc.append" ||
-        candidate.name === "doc.replace",
-    )) {
-      const projected = JSON.stringify(schemaOf(capability.name));
-      expect(projected).not.toContain("workspaceId");
-      expect(projected).not.toContain("idempotencyKey");
-    }
-  });
 });
 
 describe("approval declarations", () => {
@@ -209,9 +168,11 @@ describe("approval declarations", () => {
       "workspace.archive",
     ]);
 
+    // What makes a call a write is the datasets it declares, so a gated call
+    // must name at least one: a gate on a capability that changes nothing would
+    // park an agent for no reason.
     for (const capability of approvalGatedCapabilities) {
-      expect(capability.effect).toBe("write");
-      expect(capability.callers).toContain("agent");
+      expect(capability.changes, capability.name).toBeDefined();
     }
   });
 

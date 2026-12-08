@@ -24,8 +24,6 @@ const context = (actor: Actor = person): CapabilityContext => {
 const readLength = defineCapability({
   name: "test.read-length",
   description: "Reads the length of a string it was authorized for.",
-  effect: "read",
-  callers: ["human"],
   input: z.object({ value: z.string() }),
   output: z.object({ length: z.number() }),
   authorize: (_ctx, input) => ({ value: input.value }),
@@ -39,6 +37,20 @@ describe("invoke", () => {
     expect(result).toEqual({ ok: true, length: 5 });
   });
 
+  it("runs a capability for either actor", async () => {
+    const agent: Actor = {
+      type: "agent",
+      runId: "run-1",
+      accountId: "account-1",
+      requestedByUserId: "user-1",
+    };
+
+    await expect(invoke(readLength, context(agent), { value: "hello" })).resolves.toEqual({
+      ok: true,
+      length: 5,
+    });
+  });
+
   it("returns invalid input as a value instead of throwing", async () => {
     const result = await invoke(readLength, context(), { value: 42 });
 
@@ -50,8 +62,6 @@ describe("invoke", () => {
     const gated = defineCapability({
       name: "test.gated",
       description: "Only runs when its row is found.",
-      effect: "read",
-      callers: ["human"],
       input: z.object({}),
       output: z.object({ ok: z.boolean() }),
       authorize: () => null,
@@ -66,34 +76,11 @@ describe("invoke", () => {
     expect(result).toMatchObject({ ok: false, code: "not-found" });
     expect(ran).toBe(false);
   });
-
-  it("refuses a caller the capability does not declare", async () => {
-    let ran = false;
-    const agentOnly = defineCapability({
-      name: "test.agent-only",
-      description: "Only the agent may call this.",
-      effect: "read",
-      callers: ["agent"],
-      input: z.object({}),
-      output: z.object({ ok: z.boolean() }),
-      run: () => {
-        ran = true;
-        return success({ ok: true });
-      },
-    });
-
-    const result = await invoke(agentOnly, context(), {});
-
-    expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
-    expect(ran).toBe(false);
-  });
 });
 
 const writer = defineCapability({
   name: "test.write",
   description: "Writes and declares the datasets the write changed.",
-  effect: "write",
-  callers: ["human"],
   input: z.object({}),
   output: z.object({ saved: z.boolean() }),
   run: () => success({ saved: true }),
@@ -127,8 +114,6 @@ describe("invoke and the changes a call declared", () => {
     const refusing = defineCapability({
       name: "test.refusing-write",
       description: "Declares a change but answers a refusal.",
-      effect: "write",
-      callers: ["human"],
       input: z.object({}),
       output: z.object({ saved: z.boolean() }),
       run: () => ({ ok: false, code: "forbidden", error: "Not this time." }) as const,
@@ -139,24 +124,6 @@ describe("invoke and the changes a call declared", () => {
     const result = await invoke(refusing, { ...context(), publishChanges }, {});
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
-    expect(publishChanges).not.toHaveBeenCalled();
-  });
-
-  it("publishes nothing from a read, even when it names a dataset", async () => {
-    const read = defineCapability({
-      name: "test.read-with-keys",
-      description: "A read that names a dataset anyway.",
-      effect: "read",
-      callers: ["human"],
-      input: z.object({}),
-      output: z.object({ saved: z.boolean() }),
-      run: () => success({ saved: false }),
-      changes: () => [{ key: "workspaces", scope: "account" }],
-    });
-    const publishChanges = vi.fn();
-
-    await invoke(read, { ...context(), publishChanges }, {});
-
     expect(publishChanges).not.toHaveBeenCalled();
   });
 

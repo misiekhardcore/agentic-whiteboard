@@ -25,7 +25,7 @@ keeps a second place from re-deciding reachability.
 
 ### Why the latest-items read is not a capability
 
-The kernel makes one _mutation_ safe for two callers. A read has no
+The kernel makes one _mutation_ safe for both actors. A read has no
 authorization to remember, no revalidation to schedule and no approval to pause,
 so a capability record would wrap a function the dashboard calls once.
 

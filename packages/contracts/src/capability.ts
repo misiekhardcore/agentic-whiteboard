@@ -1,12 +1,4 @@
-import type { Caller } from "./actor";
 import type { Change } from "./changes";
-
-/**
- * Whether a capability reads or writes. The effect decides the approval path:
- * reads run during reasoning, ordinary writes are committed, and a declared
- * approval parks the call until a person answers.
- */
-export type Effect = "read" | "write";
 
 /**
  * The two kinds of write that wait for a person, declared on the capability and
@@ -40,13 +32,7 @@ export type OutputSchema<Output> = {
  * model has to be able to read it and a person has to see it in the interface.
  */
 export type RefusalCode =
-  | "not-found"
-  | "invalid-input"
-  | "not-a-caller"
-  | "read-only"
-  | "forbidden"
-  | "conflict"
-  | "unavailable";
+  "not-found" | "invalid-input" | "read-only" | "forbidden" | "conflict" | "unavailable";
 
 export type Refusal = {
   ok: false;
@@ -70,9 +56,6 @@ export type Capability<Context, Input, Output, Resource> = {
   name: string;
   /** Model-facing copy: when to call it and what it returns. */
   description: string;
-  effect: Effect;
-  /** Who may call it. Exposure is decided here, not by the caller. */
-  callers: readonly Caller[];
   input: InputSchema<Input>;
   /** The success payload. The kernel owns the `ok` envelope, not the schema. */
   output: OutputSchema<Output>;
@@ -85,7 +68,8 @@ export type Capability<Context, Input, Output, Resource> = {
   /**
    * Loads and authorizes the row the handler then uses. `null` reports the
    * resource as missing rather than forbidden, so an answer never confirms that
-   * another tenant's id exists.
+   * another tenant's id exists. A capability the agent may not perform returns
+   * its answer's sentinel here, and `run` returns the words.
    */
   authorize?: (context: Context, input: Input) => Promise<Resource | null> | Resource | null;
   run: (
@@ -93,6 +77,9 @@ export type Capability<Context, Input, Output, Resource> = {
     input: Input,
     resource: Resource,
   ) => Promise<Result<Output>> | Result<Output>;
-  /** The datasets a successful write changed. A read declares none. */
+  /**
+   * The datasets a successful write changed. Declaring one is the only thing
+   * that makes a call publish, so a read declares none.
+   */
   changes?: (output: Output) => readonly Change[];
 };

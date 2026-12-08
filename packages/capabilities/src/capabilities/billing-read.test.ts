@@ -231,9 +231,11 @@ describe("billing.read", () => {
     expect(result).toMatchObject({ ok: false, code: "not-found" });
   });
 
-  it("is not available to the agent", async () => {
+  it("answers the agent with its answer instead of reading billing", async () => {
     const result = await invoke(billingRead, context(agent, gateway()), {});
 
-    expect(result).toMatchObject({ ok: false, code: "not-a-caller" });
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    if (result.ok) throw new Error("expected the agent to be answered");
+    expect(result.error).toContain("I cannot do this for you.");
   });
 });
