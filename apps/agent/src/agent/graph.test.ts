@@ -1,9 +1,7 @@
 import { AIMessage, HumanMessage, isToolMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import type { UIMessageChunk } from "ai";
-import { tool } from "langchain/tools";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
@@ -25,11 +23,14 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
 
   const port: ToolCatalog = {
     definitions: () => [
-      tool({
-        name: "doc.read",
-        description: "Read the document.",
-        schema: z.object({ view: z.object({ kind: z.string() }) }),
-      }),
+      {
+        type: "function" as const,
+        function: {
+          name: "doc.read",
+          description: "Read the document.",
+          parameters: { type: "object", properties: { view: { type: "object" } } },
+        },
+      },
     ],
     prepare: (call) =>
       Promise.resolve({
@@ -127,10 +128,9 @@ describe("the agent graph", () => {
 
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(2);
-    expect(model.boundTools[0]!.map((tool) => tool.name)).toEqual(["doc.read"]);
+    expect(model.boundTools[0]!.map((tool) => tool.function.name)).toEqual(["doc.read"]);
     expect(model.boundTools[0]![0]).toMatchObject({
-      name: "doc.read",
-      description: "Read the document.",
+      function: { name: "doc.read", description: "Read the document." },
     });
     expect(executed).toEqual([
       {

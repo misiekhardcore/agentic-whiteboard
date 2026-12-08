@@ -52,8 +52,7 @@ export const docRead = defineCapability<
   WorkspaceRecord
 >({
   name: "doc.read",
-  description:
-    "Read a workspace document before quoting or changing it: its outline, an identity-addressed range of blocks, or the blocks matching a search. One call returns one page with `nextCursor` for the rest, and `total` says how many blocks matched.",
+  description: "Read a document: outline, id range or search; one page, nextCursor, total.",
   input: z.object({
     workspaceId: z.string().min(1),
     view: viewSchema,

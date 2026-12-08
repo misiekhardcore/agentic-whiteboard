@@ -103,8 +103,7 @@ export const canvasRead = defineCapability<
   WorkspaceRecord
 >({
   name: "canvas.read",
-  description:
-    "Read the canvas before describing or changing it: focused shapes in z-order, naming the ids the write verbs take. `total` is how many shapes the canvas holds; `truncated` means only the first page was returned.",
+  description: "Read canvas shapes in z-order with the ids the write verbs take.",
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({
     revision: z.string(),

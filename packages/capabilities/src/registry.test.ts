@@ -87,7 +87,7 @@ describe("the capability registry's tool projection", () => {
     expect(shape?.note?.description).toBe("a hidden annotation, never drawn");
   });
 
-  it("sends a field's limits with the schema the model reads", () => {
+  it("keeps a field's limits in the schema the capability validates", () => {
     const create = JSON.stringify(schemaOf("canvas.create"));
 
     expect(create).toContain('"maxLength":10000');

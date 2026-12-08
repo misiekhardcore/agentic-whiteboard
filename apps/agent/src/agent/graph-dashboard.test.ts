@@ -1,9 +1,7 @@
 import { AIMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import type { UIMessageChunk } from "ai";
-import { tool } from "langchain/tools";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
@@ -22,6 +20,10 @@ const dashboardRun: AgentRunContext = {
 
 const catalogue = ["billing.read", "doc.append", "doc.read", "workspace.create", "workspace.list"];
 
+function toolDefinition(name: string, description: string) {
+  return { type: "function" as const, function: { name, description, parameters: {} } };
+}
+
 const outputs: Record<string, unknown> = {
   "workspace.create": {
     workspace: { id: "ws-new", name: "Billing revamp", status: "PLANNING" },
@@ -33,10 +35,7 @@ function catalog() {
   const executed: { call: ToolCall; run: AgentRunContext }[] = [];
 
   const port: ToolCatalog = {
-    definitions: () =>
-      catalogue.map((name) =>
-        tool({ name, description: `${name}'s description`, schema: z.object({}) }),
-      ),
+    definitions: () => catalogue.map((name) => toolDefinition(name, `${name}'s description`)),
     prepare: (call) =>
       Promise.resolve({
         kind: "ready" as const,
@@ -85,7 +84,7 @@ function dependencies(
 }
 
 function offeredNames(model: ScriptedChatModel, call = 0): string[] {
-  return model.boundTools[call]!.map((bound) => bound.name).sort();
+  return model.boundTools[call]!.map((bound) => bound.function.name).sort();
 }
 
 function promptOf(model: ScriptedChatModel, call = 0): string {

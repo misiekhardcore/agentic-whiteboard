@@ -1,4 +1,4 @@
-import type { StructuredToolInterface } from "@langchain/core/tools";
+import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { capabilities, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
 import type {
   CapabilityCall,
@@ -15,7 +15,8 @@ import type {
   RoomOwnerPort,
   UserActor,
 } from "@v2/contracts";
-import { tool } from "langchain/tools";
+
+import { toolWireOf } from "./wire";
 
 export type AgentRunContext = {
   runId: string;
@@ -27,8 +28,6 @@ export type AgentRunContext = {
 };
 
 export type ToolCall = { id: string; name: string; args: unknown };
-
-export type AgentTool = StructuredToolInterface;
 
 export type ToolResult = { ok: boolean; output: unknown };
 
@@ -49,7 +48,7 @@ export type PrepareOutcome =
   { kind: "ready"; prepared: PreparedCall } | { kind: "refused"; result: ToolResult };
 
 export type ToolCatalog = {
-  definitions(): AgentTool[];
+  definitions(): ToolDefinition[];
   prepare(call: ToolCall, run: AgentRunContext): Promise<PrepareOutcome>;
   execute(prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult>;
   commit(input: {
@@ -60,14 +59,6 @@ export type ToolCatalog = {
 };
 
 type ToolCapability = (typeof capabilities)[number] & { modelSchema: ModelSchema };
-
-function agentTool(capability: ToolCapability) {
-  return tool({
-    name: capability.name,
-    description: capability.description,
-    schema: capability.modelSchema,
-  });
-}
 
 const suppliedValues: Record<RunSuppliedField, (run: AgentRunContext, callId: string) => string> = {
   idempotencyKey: (run, callId) => idempotencyKeyFor(run.runId, callId),
@@ -164,8 +155,8 @@ export function createToolCatalog(ports: {
   };
 
   return {
-    definitions(): AgentTool[] {
-      return capabilities.map(agentTool);
+    definitions(): ToolDefinition[] {
+      return capabilities.map(toolWireOf);
     },
 
     async prepare(call, run): Promise<PrepareOutcome> {

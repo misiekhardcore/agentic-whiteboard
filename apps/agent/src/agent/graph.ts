@@ -1,7 +1,7 @@
+import type { ToolDefinition } from "@langchain/core/language_models/base";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { HumanMessage, isAIMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
-import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import {
   Annotation,
@@ -19,7 +19,7 @@ import type { UIMessageChunk } from "ai";
 import { declineMessage } from "./approvals";
 import { cancelledToolResults, CHARS_PER_TOKEN, estimateTokens, trimMessages } from "./messages";
 import { reasoningTextOf } from "./reasoning";
-import type { AgentRunContext, AgentTool, ToolCatalog, ToolResult } from "./tools";
+import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
 
 export type AgentOutcome = {
   status: Exclude<AgentRunStatus, "running">;
@@ -85,6 +85,7 @@ const DASHBOARD_PROMPT = [
   "This conversation is on the dashboard and no workspace is open.",
   "The board is the account's workspaces grouped by stage; it never holds a",
   "document's headings.",
+  "Name only workspaces a tool returned.",
   "Never describe a document's contents.",
   "A tool that takes a workspaceId takes the id of a workspace you listed or",
   "created in this conversation.",
@@ -190,11 +191,11 @@ function modelFacing(output: unknown): unknown {
   return copy;
 }
 
-function toolSchemaTokens(definitions: readonly AgentTool[]): number {
-  return definitions.reduce((total, definition) => {
-    const wire = JSON.stringify(convertToOpenAITool(definition as never));
-    return total + Math.ceil(wire.length / CHARS_PER_TOKEN);
-  }, 0);
+function toolSchemaTokens(definitions: readonly ToolDefinition[]): number {
+  return definitions.reduce(
+    (total, definition) => total + Math.ceil(JSON.stringify(definition).length / CHARS_PER_TOKEN),
+    0,
+  );
 }
 
 export type ProviderLimit = "size" | "rate";

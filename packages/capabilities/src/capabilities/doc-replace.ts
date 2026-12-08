@@ -23,8 +23,7 @@ export const docReplace = defineCapability<
   WorkspaceRecord
 >({
   name: "doc.replace",
-  description:
-    "Replace one block in a workspace document by its identity, exactly once per key. A paragraph has no level; a heading's level defaults to 1.",
+  description: "Replace one block by id; a heading level defaults to 1.",
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,

@@ -28,8 +28,7 @@ export const listWorkspaces = defineCapability<
   { accountId: string }
 >({
   name: "workspace.list",
-  description:
-    "List the active account's workspaces, newest activity first: the board's cards. One call returns one page (20 rows unless `limit` names fewer or more, 50 at most), `nextCursor` for the rest and `total`. Pass `includeArchived` to see archived ones. Answer board questions from these rows; never name a workspace they do not contain.",
+  description: "List workspaces, newest first: one page with nextCursor and total.",
   input: z.object({
     includeArchived: z.boolean().optional(),
     limit: z.number().int().min(1).max(MAX_LIST_PAGE).optional(),

@@ -47,8 +47,7 @@ export const organizationRead = defineCapability<
   OrganizationView | typeof AGENT_CALL
 >({
   name: "organization.read",
-  description:
-    "Read the active account's Organization section: role, members, pending invitations and the person's organizations.",
+  description: "Read the Organization section: role, members, invitations.",
   input: z.object({}),
   output: z.object({ view: viewSchema }),
   authorize: async (context) => {

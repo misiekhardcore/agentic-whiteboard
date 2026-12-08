@@ -15,7 +15,7 @@ export const billingPortal = defineCapability<
   BillingAccount | typeof AGENT_CALL
 >({
   name: "billing.portal",
-  description: "Open the provider's billing portal for the active account's subscription.",
+  description: "Open the billing portal for the account subscription.",
   input: z.object({}),
   output: z.object({ url: z.string().url() }),
   authorize: async (context) => {

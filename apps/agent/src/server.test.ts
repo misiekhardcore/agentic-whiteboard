@@ -233,8 +233,7 @@ describe("the agent service's turn surface", () => {
       toolCallId: "call-1",
       capability: "workspace.archive",
       input: { workspaceId: "ws-1" },
-      description:
-        "Archive a workspace: its document becomes read-only and it leaves the active workspace list.",
+      description: "Archive a workspace; its document becomes read-only.",
     });
 
     expect(archived).toEqual([{ id: "ws-1", archived: true, actorUserId: "user-ada" }]);

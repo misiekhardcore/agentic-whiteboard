@@ -22,8 +22,7 @@ export const docAppend = defineCapability<
   WorkspaceRecord
 >({
   name: "doc.append",
-  description:
-    "Append one block to a workspace document, exactly once per request key. A paragraph has no level; a heading's level defaults to 1.",
+  description: "Append one block; a heading level defaults to 1.",
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,

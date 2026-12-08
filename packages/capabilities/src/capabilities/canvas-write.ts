@@ -220,8 +220,7 @@ function writeVerb<Kind extends VerbKind, Shape extends z.ZodRawShape>(spec: {
 export const canvasCreate = writeVerb({
   kind: "create",
   name: "canvas.create",
-  description:
-    "Create shapes. An arrow names both ends in fromId/toId: ids on the board or ids it gives in this call. A line is the free stroke, and an id is never reused.",
+  description: "Create shapes; an arrow binds fromId to toId; ids are never reused.",
   fields: { shapes: z.array(focusedShapeSchema).min(1).max(50) },
   shapeIds: (input, result) =>
     result.records?.shapes.map((shape) => shape.id) ??
@@ -279,7 +278,7 @@ export const canvasPlace = writeVerb({
 export const canvasAlign = writeVerb({
   kind: "align",
   name: "canvas.align",
-  description: "Align shapes on their bounding box: left, right, top, bottom, center-h, center-v.",
+  description: "Align shapes on their bounding box edge.",
   fields: { ids: shapeIdsSchema.min(2), edge: z.enum(ALIGN_EDGES) },
   shapeIds: (input) => input.ids,
 });

@@ -1,8 +1,7 @@
+import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import type { AIMessage, BaseMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
-
-import type { AgentTool } from "../agent/tools";
 
 export type ModelCall = {
   messages: BaseMessage[];
@@ -11,7 +10,7 @@ export type ModelCall = {
 
 export class ScriptedChatModel extends BaseChatModel {
   readonly calls: ModelCall[] = [];
-  boundTools: AgentTool[][] = [];
+  boundTools: ToolDefinition[][] = [];
   private readonly replies: AIMessage[];
 
   constructor(replies: AIMessage[]) {
@@ -23,7 +22,7 @@ export class ScriptedChatModel extends BaseChatModel {
     return "scripted";
   }
 
-  override bindTools(tools: AgentTool[]) {
+  override bindTools(tools: ToolDefinition[]) {
     this.boundTools.push(tools);
     return this;
   }

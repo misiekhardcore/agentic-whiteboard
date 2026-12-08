@@ -1,12 +1,11 @@
-import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
+import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { capabilities } from "@v2/capabilities";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
 import { createToolCatalog } from "./tools";
-import type { AgentRunContext, AgentTool, PrepareOutcome, PreparedCall } from "./tools";
+import type { AgentRunContext, PrepareOutcome, PreparedCall } from "./tools";
 
 const run: AgentRunContext = {
   runId: "run-1",
@@ -77,8 +76,12 @@ function preparedOf(value: PrepareOutcome): PreparedCall {
   return value.prepared;
 }
 
-function shapeOf(definition: AgentTool): string[] {
-  return Object.keys((definition.schema as z.ZodObject<z.ZodRawShape>).shape);
+function fieldsOf(definition: ToolDefinition): string[] {
+  const parameters = definition.function.parameters as {
+    properties?: Record<string, unknown>;
+  };
+
+  return Object.keys(parameters.properties ?? {});
 }
 
 function canvasRooms(calls: ApplyInput[]): RoomOwnerPort {
@@ -99,10 +102,12 @@ describe("the agent's tool catalog", () => {
   it("has exactly one definition per capability in the registry, and no other", () => {
     const definitions = catalogFor().catalog.definitions();
 
-    expect(definitions.map((definition) => definition.name).sort()).toEqual(
+    expect(definitions.map((definition) => definition.function.name).sort()).toEqual(
       capabilities.map((capability) => capability.name).sort(),
     );
-    expect(new Set(definitions.map((definition) => definition.name)).size).toBe(definitions.length);
+    expect(new Set(definitions.map((definition) => definition.function.name)).size).toBe(
+      definitions.length,
+    );
   });
 
   it("answers an account-owned capability in run, without reading a port", async () => {
@@ -140,7 +145,7 @@ describe("the agent's tool catalog", () => {
   it("asks the model for the workspace it acts on, and keeps only the request key for the run", () => {
     const definitions = catalogFor().catalog.definitions();
     const shapeOfDefinition = (name: string) =>
-      shapeOf(definitions.find((definition) => definition.name === name)!);
+      fieldsOf(definitions.find((definition) => definition.function.name === name)!);
 
     expect(shapeOfDefinition("doc.read")).toEqual(["workspaceId", "view", "limit", "cursor"]);
     expect(shapeOfDefinition("doc.append")).toEqual(["workspaceId", "block"]);
@@ -148,18 +153,16 @@ describe("the agent's tool catalog", () => {
     expect(shapeOfDefinition("workspace.archive")).toEqual(["workspaceId"]);
   });
 
-  it("sends the capability's own schema to the provider, limits and all", () => {
+  it("sends the provider a compact schema, and leaves the limits to the capability", () => {
     const definition = catalogFor()
       .catalog.definitions()
-      .find((candidate) => candidate.name === "canvas.create");
-    const parameters = JSON.stringify(
-      (convertToOpenAITool(definition!) as { function: { parameters: unknown } }).function
-        .parameters,
-    );
+      .find((candidate) => candidate.function.name === "canvas.create");
+    const parameters = JSON.stringify(definition?.function.parameters);
 
-    expect(parameters).toContain('"maxLength":10000');
-    expect(parameters).toContain('"maxItems":50');
-    expect(parameters).toContain('"pattern"');
+    expect(parameters).not.toContain('"maxLength"');
+    expect(parameters).not.toContain('"maxItems"');
+    expect(parameters).not.toContain('"pattern"');
+    expect(parameters).toContain('"enum":["geo","text","note","arrow","line","draw"]');
   });
 
   it("reads the model-only view of a canvas write and stamps the replay key", async () => {
@@ -183,9 +186,9 @@ describe("the agent's tool catalog", () => {
 
     const definition = catalog
       .definitions()
-      .find((candidate) => candidate.name === "canvas.create");
+      .find((candidate) => candidate.function.name === "canvas.create");
     expect(definition).toBeDefined();
-    expect(shapeOf(definition!)).not.toContain("idempotencyKey");
+    expect(fieldsOf(definition!)).not.toContain("idempotencyKey");
 
     const prepared = preparedOf(
       await catalog.prepare(

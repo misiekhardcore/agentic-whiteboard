@@ -2,9 +2,7 @@ import type { BaseMessage } from "@langchain/core/messages";
 import { AIMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
-import { tool } from "langchain/tools";
 import { describe, expect, it } from "vitest";
-import { z } from "zod";
 
 import type { ModelCall } from "../test-support/scripted-model";
 import { ScriptedChatModel } from "../test-support/scripted-model";
@@ -27,11 +25,14 @@ const body = (tokens: number) => "x".repeat(Math.ceil(tokens * CHARS_PER_TOKEN))
 
 function catalog(description = "Read the document."): ToolCatalog {
   const definitions = [
-    tool({
-      name: "doc.read",
-      description,
-      schema: z.object({ view: z.object({ kind: z.string() }) }),
-    }),
+    {
+      type: "function" as const,
+      function: {
+        name: "doc.read",
+        description,
+        parameters: { type: "object", properties: { view: { type: "object" } } },
+      },
+    },
   ];
 
   return {

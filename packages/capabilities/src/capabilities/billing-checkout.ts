@@ -17,7 +17,7 @@ export const billingCheckout = defineCapability<
   BillingAccount | typeof AGENT_CALL
 >({
   name: "billing.checkout",
-  description: "Open the provider's checkout for a paid plan and the account's seat count.",
+  description: "Open checkout for a paid plan and the account seat count.",
   input: z.object({
     planId: z.enum(PLAN_IDS),
     seats: z.number().int().positive().max(10_000).optional(),
