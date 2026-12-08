@@ -36,6 +36,7 @@ const context = (actor: Actor): CapabilityContext => ({
     list: untouchable,
     create: untouchable,
     setArchived: untouchable,
+    update: untouchable,
   },
   rooms: createInMemoryRoomOwner(),
   organizations: {

@@ -1,5 +1,6 @@
 import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { capabilities } from "@v2/capabilities";
+import type { WorkspaceReader } from "@v2/capabilities";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -38,10 +39,12 @@ function workspaces() {
   };
   const archivals: { id: string; archived: boolean; actorUserId: string | null }[] = [];
   const creations: { accountId: string; name: string; createdBy: string | null }[] = [];
+  const updates: Parameters<WorkspaceReader["update"]>[0][] = [];
 
   return {
     archivals,
     creations,
+    updates,
     archived: () => record.archived,
     port: {
       findById: (id: string) => Promise.resolve(id === record.id ? record : null),
@@ -54,6 +57,16 @@ function workspaces() {
         archivals.push(input);
         record = { ...record, archived: input.archived };
         return Promise.resolve();
+      },
+      update: (input: Parameters<WorkspaceReader["update"]>[0]) => {
+        updates.push(input);
+        record = { ...record, name: input.name ?? record.name };
+        return Promise.resolve({
+          id: record.id,
+          name: record.name,
+          description: input.description === undefined ? null : input.description,
+          status: input.status ?? "PLANNING",
+        });
       },
     },
   };
@@ -165,6 +178,31 @@ describe("the agent's tool catalog", () => {
     expect(shapeOfDefinition("doc_append")).toEqual(["workspaceId", "block"]);
     expect(shapeOfDefinition("doc_replace")).toEqual(["workspaceId", "blockId", "block"]);
     expect(shapeOfDefinition("workspace_archive")).toEqual(["workspaceId"]);
+    expect(shapeOfDefinition("workspace_update")).toEqual([
+      "workspaceId",
+      "name",
+      "description",
+      "status",
+    ]);
+  });
+
+  it("renames a workspace for the agent, naming the person who asked", async () => {
+    const { catalog, updates } = catalogFor();
+    const prepared = preparedOf(
+      await catalog.prepare(
+        {
+          id: "call-1",
+          name: "workspace.update",
+          args: { workspaceId: "ws-run", name: "Demo workspace v2" },
+        },
+        run,
+      ),
+    );
+
+    const result = await catalog.execute(prepared, run);
+
+    expect(result).toMatchObject({ ok: true, output: { ok: true, name: "Demo workspace v2" } });
+    expect(updates).toEqual([{ id: "ws-run", name: "Demo workspace v2", actorUserId: "user-1" }]);
   });
 
   it("sends the provider the capability's own schema, limits included", () => {
@@ -194,6 +232,7 @@ describe("the agent's tool catalog", () => {
         list: () => Promise.reject(new Error("The agent does not list accounts.")),
         create: () => Promise.reject(new Error("The agent does not create workspaces.")),
         setArchived: () => Promise.resolve(),
+        update: () => Promise.reject(new Error("The agent does not rename in this test.")),
       },
       rooms: canvasRooms(calls),
     });
