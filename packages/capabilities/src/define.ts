@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { CapabilityContext } from "./context";
 import { invoke } from "./invoke";
 
-export const RUN_SUPPLIED_FIELDS = ["workspaceId", "idempotencyKey"] as const;
+export const RUN_SUPPLIED_FIELDS = ["idempotencyKey"] as const;
 
 export type RunSuppliedField = (typeof RUN_SUPPLIED_FIELDS)[number];
 

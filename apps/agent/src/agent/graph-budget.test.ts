@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { ModelCall } from "../test-support/scripted-model";
-import { classified, ScriptedChatModel } from "../test-support/scripted-model";
+import { ScriptedChatModel } from "../test-support/scripted-model";
 
 import { runAgentTurn } from "./graph";
 import type { AgentGraphDependencies } from "./graph";
@@ -129,7 +129,7 @@ async function withHistory(tokens: number, overrides: Partial<AgentGraphDependen
   const checkpointer = new MemorySaver();
 
   await runAgentTurn(
-    dependencies(new ScriptedChatModel(classified("content", new AIMessage(body(tokens)))), {
+    dependencies(new ScriptedChatModel([new AIMessage(body(tokens))]), {
       checkpointer,
       ...overrides,
     }),
@@ -144,7 +144,7 @@ describe("the request budget", () => {
     const bigSchema = "d".repeat(1_400);
     const checkpointer = await withHistory(900, { catalog: catalog(bigSchema) });
 
-    const second = new ScriptedChatModel(classified("content", new AIMessage("Ok.")));
+    const second = new ScriptedChatModel([new AIMessage("Ok.")]);
     await runAgentTurn(
       dependencies(second, {
         checkpointer,
@@ -155,7 +155,7 @@ describe("the request budget", () => {
       "Second.",
     );
 
-    const shown = (second.calls[1]?.messages ?? []).filter(
+    const shown = (second.calls[0]?.messages ?? []).filter(
       (message) => message.getType() !== "system",
     );
 
@@ -168,7 +168,7 @@ describe("the request budget", () => {
   it("retries once with half the budget when the provider refuses the size", async () => {
     const checkpointer = await withHistory(1_200);
 
-    const model = new RefusingModel(1, classified("content", new AIMessage("Ok.")));
+    const model = new RefusingModel(1, [new AIMessage("Ok.")]);
     const outcome = await runAgentTurn(
       dependencies(model, {
         checkpointer,
@@ -179,13 +179,13 @@ describe("the request budget", () => {
     );
 
     expect(outcome).toEqual({ status: "idle" });
-    expect(model.calls).toHaveLength(3);
-    expect(tokensOf(model.calls[2]!)).toBeLessThan(tokensOf(model.calls[1]!));
+    expect(model.calls).toHaveLength(2);
+    expect(tokensOf(model.calls[1]!)).toBeLessThan(tokensOf(model.calls[0]!));
   });
 
   it("ends the turn as conversation-too-long when the retry is refused too", async () => {
     const checkpointer = await withHistory(1_200);
-    const model = new RefusingModel(2, classified("content", new AIMessage("Never reached.")));
+    const model = new RefusingModel(2, [new AIMessage("Never reached.")]);
 
     const outcome = await runAgentTurn(
       dependencies(model, { checkpointer, run: { ...run, messageId: "message-2" } }),
@@ -193,7 +193,7 @@ describe("the request budget", () => {
     );
 
     expect(outcome).toEqual({ status: "failed", reason: "conversation-too-long" });
-    expect(model.calls).toHaveLength(3);
+    expect(model.calls).toHaveLength(2);
   });
 
   it("does not retry an error that is not about a provider limit", async () => {
@@ -209,7 +209,7 @@ describe("the request budget", () => {
     const checkpointer = await withHistory(400);
     const model = new RateLimitedModel(
       "Rate limit reached for model `llama-3.3-70b-versatile` in organization `org_x` on tokens per minute (TPM): Limit 8000, Used 7900, Requested 420.",
-      classified("content", new AIMessage("Never reached.")),
+      [new AIMessage("Never reached.")],
     );
 
     const outcome = await runAgentTurn(
@@ -218,6 +218,6 @@ describe("the request budget", () => {
     );
 
     expect(outcome).toEqual({ status: "failed", reason: "model-rate-limited" });
-    expect(model.calls).toHaveLength(2);
+    expect(model.calls).toHaveLength(1);
   });
 });

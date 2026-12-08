@@ -29,14 +29,12 @@ describe("the capability registry's tool projection", () => {
     }
   });
 
-  it("leaves the workspace and the replay key to the run, in every capability", () => {
-    expect(capabilities.some((capability) => "workspaceId" in capability.modelSchema.shape)).toBe(
-      false,
-    );
+  it("asks the model for the workspace a tool acts on, and never for the replay key", () => {
+    const docRead = capabilities.find((capability) => capability.name === "doc.read");
+    expect(docRead?.modelSchema.shape).toHaveProperty("workspaceId");
 
     for (const capability of capabilities) {
       const projected = JSON.stringify(schemaOf(capability.name));
-      expect(projected, capability.name).not.toContain("workspaceId");
       expect(projected, capability.name).not.toContain("idempotencyKey");
     }
   });

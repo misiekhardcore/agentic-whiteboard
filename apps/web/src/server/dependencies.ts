@@ -37,8 +37,8 @@ export function getDependencies(): AppDependencies {
       };
     },
 
-    listForAccount: async (accountId: string, options: { includeArchived: boolean }) => {
-      const rows = await workspaceStore.listForAccount(accountId, options);
+    list: async (accountId: string, options: { includeArchived: boolean }) => {
+      const rows = await workspaceStore.list(accountId, options);
       return rows.map((row) => ({ ...row, lastActivityAt: row.lastActivityAt.toISOString() }));
     },
 

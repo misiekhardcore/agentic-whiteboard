@@ -5,7 +5,7 @@ import { tool } from "langchain/tools";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { classified, ScriptedChatModel } from "../test-support/scripted-model";
+import { ScriptedChatModel } from "../test-support/scripted-model";
 
 import { readCheckpoint, runAgentTurn } from "./graph";
 import type { AgentGraphDependencies, AuthorityVerdict } from "./graph";
@@ -101,22 +101,19 @@ function dependencies(
 
 describe("the agent graph", () => {
   it("answers from the document, with the read shown as a tool call", async () => {
-    const model = new ScriptedChatModel(
-      classified(
-        "content",
-        new AIMessage({
-          content: "",
-          tool_calls: [
-            {
-              id: "call-1",
-              name: "doc.read",
-              args: { workspaceId: "ws-1", view: { kind: "outline" } },
-            },
-          ],
-        }),
-        new AIMessage("The document says hello."),
-      ),
-    );
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          {
+            id: "call-1",
+            name: "doc.read",
+            args: { workspaceId: "ws-1", view: { kind: "outline" } },
+          },
+        ],
+      }),
+      new AIMessage("The document says hello."),
+    ]);
     const { port, executed } = catalog({
       ok: true,
       output: {
@@ -129,7 +126,7 @@ describe("the agent graph", () => {
     const outcome = await runAgentTurn(deps, "What does the document say?");
 
     expect(outcome).toEqual({ status: "idle" });
-    expect(model.calls).toHaveLength(3);
+    expect(model.calls).toHaveLength(2);
     expect(model.boundTools[0]!.map((tool) => tool.name)).toEqual(["doc.read"]);
     expect(model.boundTools[0]![0]).toMatchObject({
       name: "doc.read",
@@ -171,16 +168,13 @@ describe("the agent graph", () => {
   });
 
   it("keeps the board's records out of the model's transcript", async () => {
-    const model = new ScriptedChatModel(
-      classified(
-        "content",
-        new AIMessage({
-          content: "",
-          tool_calls: [{ id: "call-1", name: "canvas.create", args: { shapes: [] } }],
-        }),
-        new AIMessage("Drawn."),
-      ),
-    );
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: "call-1", name: "canvas.create", args: { shapes: [] } }],
+      }),
+      new AIMessage("Drawn."),
+    ]);
     const records = {
       shapes: [{ id: "shape:card-1", type: "geo" }],
       bindings: [],
@@ -200,7 +194,7 @@ describe("the agent graph", () => {
 
     await runAgentTurn(deps, "Add a card.");
 
-    const toolMessage = model.calls[2]!.messages.find((message) => message.getType() === "tool");
+    const toolMessage = model.calls[1]!.messages.find((message) => message.getType() === "tool");
     expect(toolMessage?.content).toContain("shape:card-1");
     expect(toolMessage?.content).not.toContain("records");
 
@@ -209,15 +203,12 @@ describe("the agent graph", () => {
   });
 
   it("streams the model's thinking before the answer it produces", async () => {
-    const model = new ScriptedChatModel(
-      classified(
-        "content",
-        new AIMessage({
-          content: "The document says hello.",
-          additional_kwargs: { reasoning_content: "I should read the document." },
-        }),
-      ),
-    );
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "The document says hello.",
+        additional_kwargs: { reasoning_content: "I should read the document." },
+      }),
+    ]);
     const deps = dependencies(model);
 
     await runAgentTurn(deps, "What does the document say?");
@@ -233,9 +224,7 @@ describe("the agent graph", () => {
   });
 
   it("sends no reasoning parts for a model that sends none", async () => {
-    const deps = dependencies(
-      new ScriptedChatModel(classified("content", new AIMessage("Hello."))),
-    );
+    const deps = dependencies(new ScriptedChatModel([new AIMessage("Hello.")]));
 
     await runAgentTurn(deps, "Hi.");
 
@@ -243,15 +232,12 @@ describe("the agent graph", () => {
   });
 
   it("records the token usage of every model call", async () => {
-    const model = new ScriptedChatModel(
-      classified(
-        "content",
-        new AIMessage({
-          content: "Hello.",
-          usage_metadata: { input_tokens: 12, output_tokens: 5, total_tokens: 17 },
-        }),
-      ),
-    );
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "Hello.",
+        usage_metadata: { input_tokens: 12, output_tokens: 5, total_tokens: 17 },
+      }),
+    ]);
     const usages: { inputTokens: number; outputTokens: number }[] = [];
 
     await runAgentTurn(dependencies(model, { onUsage: (usage) => usages.push(usage) }), "Hi.");
@@ -260,15 +246,12 @@ describe("the agent graph", () => {
   });
 
   it("records the usage a streamed response reports in its provider metadata", async () => {
-    const model = new ScriptedChatModel(
-      classified(
-        "content",
-        new AIMessage({
-          content: "Hello.",
-          response_metadata: { usage: { input_tokens: 21, output_tokens: 7, total_tokens: 28 } },
-        }),
-      ),
-    );
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "Hello.",
+        response_metadata: { usage: { input_tokens: 21, output_tokens: 7, total_tokens: 28 } },
+      }),
+    ]);
     const usages: { inputTokens: number; outputTokens: number }[] = [];
 
     await runAgentTurn(dependencies(model, { onUsage: (usage) => usages.push(usage) }), "Hi.");
@@ -278,28 +261,25 @@ describe("the agent graph", () => {
 
   it("carries the thread's history from the checkpoint into the next turn", async () => {
     const checkpointer = new MemorySaver();
-    const first = dependencies(
-      new ScriptedChatModel(classified("content", new AIMessage("A product brief."))),
-      { checkpointer },
-    );
+    const first = dependencies(new ScriptedChatModel([new AIMessage("A product brief.")]), {
+      checkpointer,
+    });
 
     await runAgentTurn(first, "What is this?");
 
-    const second = new ScriptedChatModel(
-      classified("content", new AIMessage("It is still a product brief.")),
-    );
+    const second = new ScriptedChatModel([new AIMessage("It is still a product brief.")]);
     await runAgentTurn(
       dependencies(second, { checkpointer, run: { ...run, messageId: "message-2" } }),
       "And now?",
     );
 
-    expect(second.calls[1]?.messages.map((message) => message.getType())).toEqual([
+    expect(second.calls[0]?.messages.map((message) => message.getType())).toEqual([
       "system",
       "human",
       "ai",
       "human",
     ]);
-    expect(second.calls[1]?.messages.at(-1)).toBeInstanceOf(HumanMessage);
+    expect(second.calls[0]?.messages.at(-1)).toBeInstanceOf(HumanMessage);
   });
 
   it("aborts at the next model call when the person can no longer act", async () => {
@@ -317,22 +297,19 @@ describe("the agent graph", () => {
   });
 
   it("aborts a read-only tool under the same check, before it runs", async () => {
-    const model = new ScriptedChatModel(
-      classified(
-        "content",
-        new AIMessage({
-          content: "",
-          tool_calls: [
-            {
-              id: "call-1",
-              name: "doc.read",
-              args: { workspaceId: "ws-1", view: { kind: "outline" } },
-            },
-          ],
-        }),
-        new AIMessage("Unused."),
-      ),
-    );
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          {
+            id: "call-1",
+            name: "doc.read",
+            args: { workspaceId: "ws-1", view: { kind: "outline" } },
+          },
+        ],
+      }),
+      new AIMessage("Unused."),
+    ]);
     const { port, executed } = catalog();
     const authority = scriptedAuthority();
     let checks = 0;
@@ -375,28 +352,25 @@ describe("the agent graph", () => {
     const checkpointer = new MemorySaver();
     let checks = 0;
     const crashing = dependencies(
-      new ScriptedChatModel(
-        classified(
-          "content",
-          new AIMessage({
-            content: "",
-            tool_calls: [
-              {
-                id: "call-orphan",
-                name: "doc.read",
-                args: { workspaceId: "ws-1", view: { kind: "outline" } },
-              },
-            ],
-          }),
-        ),
-      ),
+      new ScriptedChatModel([
+        new AIMessage({
+          content: "",
+          tool_calls: [
+            {
+              id: "call-orphan",
+              name: "doc.read",
+              args: { workspaceId: "ws-1", view: { kind: "outline" } },
+            },
+          ],
+        }),
+      ]),
       {
         checkpointer,
         authority: {
           check: () => {
             checks += 1;
             return Promise.resolve<AuthorityVerdict>(
-              checks <= 2
+              checks <= 1
                 ? { ok: true }
                 : { ok: false, status: "aborted", reason: "membership-removed" },
             );
@@ -406,10 +380,10 @@ describe("the agent graph", () => {
     );
     await runAgentTurn(crashing, "Read the document.");
 
-    const next = new ScriptedChatModel(classified("content", new AIMessage("Here it is.")));
+    const next = new ScriptedChatModel([new AIMessage("Here it is.")]);
     await runAgentTurn(dependencies(next, { checkpointer }), "Try again.");
 
-    const shown = next.calls[1]?.messages ?? [];
+    const shown = next.calls[0]?.messages ?? [];
     const cancelled = shown.find(isToolMessage);
 
     expect(cancelled?.content).toContain("cancelled");
@@ -429,26 +403,25 @@ describe("the agent graph", () => {
   it("keeps the complete transcript while trimming only the model's view", async () => {
     const checkpointer = new MemorySaver();
     const long = "x".repeat(20_000);
-    const first = dependencies(
-      new ScriptedChatModel(classified("content", new AIMessage(long), new AIMessage(long))),
-      { checkpointer },
-    );
+    const first = dependencies(new ScriptedChatModel([new AIMessage(long), new AIMessage(long)]), {
+      checkpointer,
+    });
 
     await runAgentTurn(first, "First.");
     await runAgentTurn(
-      dependencies(new ScriptedChatModel(classified("content", new AIMessage("Ok."))), {
+      dependencies(new ScriptedChatModel([new AIMessage("Ok.")]), {
         checkpointer,
       }),
       "Second.",
     );
 
-    const second = new ScriptedChatModel(classified("content", new AIMessage("Third.")));
+    const second = new ScriptedChatModel([new AIMessage("Third.")]);
     await runAgentTurn(dependencies(second, { checkpointer }), "Third.");
 
     expect((await readCheckpoint(dependencies(second, { checkpointer }))).length).toBeGreaterThan(
       3,
     );
-    const shown = second.calls[1]?.messages ?? [];
+    const shown = second.calls[0]?.messages ?? [];
     const length = shown.reduce(
       (total, message) =>
         total + (typeof message.content === "string" ? message.content.length : 0),

@@ -69,10 +69,6 @@ export {
   DEFAULT_WORKSPACE_NAME,
   WORKSPACE_NAME_MAX,
 } from "./capabilities/create-workspace";
-export {
-  createWorkspaceFromPlan,
-  MAX_PLAN_BLOCKS,
-} from "./capabilities/create-workspace-from-plan";
 export { docAppend } from "./capabilities/doc-append";
 export { docConnection } from "./capabilities/doc-connection";
 export { docRead } from "./capabilities/doc-read";

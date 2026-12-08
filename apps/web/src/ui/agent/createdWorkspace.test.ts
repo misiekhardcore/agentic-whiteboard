@@ -12,7 +12,7 @@ describe("the workspace a conversation created", () => {
     const messages = [
       message([
         {
-          type: "tool-workspace.createFromPlan",
+          type: "tool-workspace.create",
           toolCallId: "call-1",
           state: "output-available",
           output: { workspace: { id: "ws-new", name: "Billing revamp", status: "PLANNING" } },
@@ -28,7 +28,7 @@ describe("the workspace a conversation created", () => {
       createdWorkspacesOf([
         message([
           {
-            type: "tool-workspace.createFromPlan",
+            type: "tool-workspace.create",
             toolCallId: "call-1",
             state: "input-available",
             input: { name: "Billing revamp" },
@@ -39,7 +39,7 @@ describe("the workspace a conversation created", () => {
             output: { workspace: { id: "ws-other", name: "Other" } },
           },
           {
-            type: "tool-workspace.createFromPlan",
+            type: "tool-workspace.create",
             state: "output-available",
             output: { ok: false, code: "forbidden", error: "No." },
           },
@@ -52,13 +52,13 @@ describe("the workspace a conversation created", () => {
     const messages = [
       message([
         {
-          type: "tool-workspace.createFromPlan",
+          type: "tool-workspace.create",
           toolCallId: "call-1",
           state: "output-available",
           output: { workspace: { id: "ws-old", name: "Earlier project" } },
         },
         {
-          type: "tool-workspace.createFromPlan",
+          type: "tool-workspace.create",
           toolCallId: "call-2",
           state: "output-available",
           output: { workspace: { id: "ws-new", name: "Billing revamp" } },
@@ -75,7 +75,7 @@ describe("the workspace a conversation created", () => {
     const messages = [
       message([
         {
-          type: "tool-workspace.createFromPlan",
+          type: "tool-workspace.create",
           toolCallId: "call-1",
           state: "output-available",
           output: { workspace: { id: "ws-old", name: "Earlier project" } },
@@ -92,7 +92,7 @@ describe("the workspace a conversation created", () => {
         message([
           {
             type: "dynamic-tool",
-            toolName: "workspace.createFromPlan",
+            toolName: "workspace.create",
             state: "output-available",
             output: { workspace: { id: "ws-new", name: "Billing revamp" } },
           },

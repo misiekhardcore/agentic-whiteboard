@@ -1,39 +1,43 @@
-# The dashboard conversation: classify, dispatch, and convert
+# The dashboard conversation: one catalogue, no open workspace
 
-Status: accepted · Date: 2026-12-06 · Revised 2026-12-07 for #125
+Status: accepted · Date: 2026-12-06 · Revised 2026-12-08
 
 ## Context
 
-The agent conversation so far lived only beside a workspace. A workspace run has
-its subject already — the document and the canvas the person opened — so one
-reasoning step bound the whole catalogue and one tools node executed whatever
-the model asked for.
+The agent conversation lived only beside a workspace. A workspace run has its
+subject already — the document and the canvas the person opened — so one
+reasoning step bound the catalogue and one tools node executed whatever the
+model asked for.
 
-The dashboard is different. A request there may be a project to set up, a
-question about the board, something about a document that does not exist yet, or
-an account action the agent must not take. Binding every tool to one reasoning
-step puts the conversion, the content writes and the lifecycle operations in the
-same prompt, and there is no workspace to supply `workspaceId` for most of them.
+The dashboard is different: a request there may be a project to set up, a
+question about the board, or something about a document that exists in another
+workspace. #88 asked for that conversation, and the run row is opened with
+`workspace_id = null`.
 
-An earlier revision of this record answered account requests with a `guidance`
-record rendered as a steps card. #125 rejected that shape and landed its own:
-every capability is a tool, an account-owned capability answers the agent from
-its own `run`, and the answer is an ordinary refusal the model relays
-([agent-surface.md](agent-surface.md)). This record follows it; the record table,
-the card and the save affordance are gone.
+An earlier revision of this record split the run. A tool-less model call
+classified the newest message into `workspace`, `content` or `account`; the
+reasoning step bound only that slice's tools and refused a call outside it; and
+`account` requests were answered from `AGENT_ANSWERS` without a call. It also
+added `workspace.createFromPlan`, which created the workspace and wrote its
+outline in one call.
+
+Review rejected all three. The product offers the same agent from the side panel
+and from the dashboard, so a dashboard run may do anything a side-panel run may;
+a slice left the dashboard unable to touch a document that exists. `workspaceId`
+is the model's to name, so a run has no business filling it in. And a
+plan-shaped create is a second write path beside the atomic ones.
 
 ## Decisions
 
 | Area | Decision | Why |
 | --- | --- | --- |
 | Conversation identity | `dashboard:user:<userId>` and `workspace_id = null` on the run row. | A conversation is per person in the active account. The dashboard has no workspace to name, and the run row still says who asked and which account pays. |
-| Classification | One tool-less model call at the start of a dashboard run, answering JSON with one intent: `workspace`, `content` or `account`. | Dispatch needs a decision before a tool set exists. No tools are bound for that call, so it cannot write. An unreadable answer falls back to the workspace target, whose tools are safe for any request. |
-| Workspace runs | The same classification, with its own slices: `content` is the document and the canvas the person opened, `workspace` is the workspace's metadata and lifecycle. The reads (`workspace.list`, `workspace.read`, `doc.read`, `canvas.read`) are in both. | Binding the catalogue re-sent twenty-eight schemas on every call — 13.6k characters, a fixed cost the conversation then had to fit beside, and the review of a 413 showed the history paying for it. The reads stay in both slices: a target that cannot look at the document it was opened for is worse than a larger prompt, and the writes are what grow. |
-| Dispatch | The reasoning step binds only its target's tools, and the tools node refuses a call outside that set with a refusal the model can read. | Narrowing the prompt is the point; refusing the call is the belt. The write path is untouched — the same catalog prepares, authorizes and executes. |
-| Specialists | On the dashboard, `workspace` → `workspace.list` and the conversion, and `content` → `workspace.list`. On a workspace run the two names mean the workspace's own tools, and the document and canvas verbs. | A dashboard run has no open document or canvas, so a content request there is a request about content that is not open; the honest answer names the workspaces that hold one. A workspace run has the opposite problem, and its slices say so. |
-| Account requests | The classifier names one capability from the closed account list (`billing.*`, `organization.*`, `member.*`), and the run answers with `AGENT_ANSWERS[name]` as text. No tool is bound and no call is attempted. | #125 decides the words (one markdown answer per capability, held in code) and the surface (text in the transcript). #88 asks for "no attempt to invoke the excluded capability", so the run does not rely on the capability refusing after a call — a phrase like "Invite Dana" carries no address and would never reach the answer. |
-| Conversion | A new capability, `workspace.createFromPlan`, takes the name, the stage and the outline, creates the row through `workspaces.create`, then appends each block through the document room owner. | `workspace.create` stays the person's blank create and answers an agent call (#125). Two capabilities would need the second to know the id the first generated. This is a dispatch over the same two writers, not a second write path. |
-| Navigating in | The panel follows the `workspace.createFromPlan` tool's own output, not the model's sentence, and pushes the workspace route once. Only a create the live turn produced counts: every create already in the loaded transcript is recorded as known, so a reload stays on the dashboard and a follow-up turn does not open the same workspace again. | The output is the row the capability answered. The model writes prose, not routes. A conversation is history; opening it is not an instruction to leave it. |
+| One catalogue | Every run binds every capability in the registry. There is no classification step, no per-surface slice and no refusal for a call outside a set. | The side panel and the dashboard are the same agent. A slice is a rule that the model may not do from one page what it may do from another, which is the opposite of what the product promises. It also made the dashboard prompt carry the workspace's vocabulary without the tools to use it. |
+| Workspace addressing | `workspaceId` is an ordinary tool input, drawn in every model schema. A workspace run's system prompt names the workspace it is in; a dashboard prompt says the id is one the model listed or created in this conversation. | The model says which workspace it means. The old run-supplied field only worked while every conversation had a workspace; on the dashboard it was `null`, so the tool was never bound and a create-then-write answer had nothing to address. |
+| Creating a workspace | `workspace.create` admits the agent and takes the blank name. A described project is a create and then a `doc.append` for each block the person asked for. | Atomic capabilities: each call names one change, and the create that also wrote a document would be a second writer beside `doc.append` and `doc.replace`. The cost is one model call per block — accepted, because the alternative hid two writes behind one name and knew the row id the first call generated. |
+| Block writes | `doc.append` and `doc.replace` take one block object: `kind` (`paragraph` or `heading`), `text`, and an optional `level` the capability derives — a paragraph has none, a heading defaults to 1. | The provider's strict tool validation cannot express a discriminated union: it validated every call against the heading branch alone, so a paragraph was refused before the capability saw it. One object per block is the rule `canvas.create` already follows for shapes. |
+| Account requests | No classifier. The capability itself answers the agent from its own `run` with its `AGENT_ANSWERS` text, and the model relays that refusal. | #125's shape, one surface for both conversations. The attempt is safe: the capability refuses before it reads a port, and the words come from the capability, never from the model. |
+| Navigating in | The panel follows the `workspace.create` tool's own output, not the model's sentence, and pushes the workspace route once. Only a create the live turn produced counts: every create already in the loaded transcript is recorded as known, so a reload stays on the dashboard and a follow-up turn does not open the same workspace again. | The output is the row the capability answered. The model writes prose, not routes. A conversation is history; opening it is not an instruction to leave it. |
 
 ## Flow
 
@@ -42,33 +46,36 @@ the card and the save affordance are gone.
    `/api/agent/dashboard/turns` with its message id and text.
 2. The app opens the run row under `dashboard:user:<userId>` with
    `workspace_id = null`, then proxies the agent's stream.
-3. The graph classifies the newest human message into one dispatch target.
-4. The target's tools are bound for the reasoning step. Anything outside them is
-   a refusal result, not a write.
-5. An account request ends without a model answer: the classifier names the
-   capability the person's words are about, and the run streams that
-   capability's own text. No tool is bound, no row is loaded, no write is
-   attempted and no second surface exists.
-6. `workspace.createFromPlan` creates the workspace and writes the outline
-   through the document room owner. The stream carries the tool's output; the
-   panel walks into the workspace the row says exists.
+3. The reasoning step binds the whole catalogue. The dashboard prompt says the
+   board is the account's workspaces and that a `workspaceId` comes from a list
+   or a create in this conversation.
+4. A create is `workspace.create`; the row it answers carries the id the next
+   call addresses a document with.
+5. An account request goes through the same catalogue: the capability refuses in
+   its own `run`, and the model relays the answer it was given.
+6. A workspace conversation binds the same catalogue, and its prompt names the
+   workspace, so a tool that takes a `workspaceId` has the id without a read.
 
 ## Consequences
 
-- A dashboard run with no workspace cannot content-write by accident: the tools
-  that need a `workspaceId` are not bound, and a call to one is refused.
-- The conversion is not gated. Creating a workspace is not destructive, and the
-  ticket that owns destructive gates (#79) remains the only source of approval.
-- The agent's view of the workspace port now includes `listForAccount` and
-  `create`. Both were rejected by the service's guard before: a tool that the
-  registry bound could not list, and the conversion had no way to write the row.
-  `workspace.create` itself is unchanged and still answers an agent call.
-- There is no card, no `data-guidance` part and no save button. An account answer
-  is markdown in the transcript, rendered by the same message component as every
-  other answer, with its link.
-- Every run classifies now, so a workspace turn pays for one tool-less call. What
-  it stops paying for is the rest of the catalogue on every model call, each
-  definition re-sent with the whole schema the model reads.
+- A dashboard run can reach a document in any workspace the person may read,
+  because the tool is bound and the id is the model's input. That is the point;
+  `authorize` still decides per call, and a workspace the person may not write
+  refuses as it does on the board page.
+- Nothing is answered before it is attempted. An account capability still writes
+  nothing: `authorize` returns `AGENT_CALL` and `run` returns the recorded
+  answer, so the refusal is the same value the dashboard showed before.
+- `workspace.create` is ungated. Creating a workspace is not destructive, and
+  the ticket that owns destructive gates (#79) remains the only source of
+  approval.
+- Every model call now carries all twenty-seven tool schemas — about 13.6k
+  characters, a fixed cost the conversation has to fit beside. The request
+  budget trims the transcript to fit and asks once more with half when a
+  provider refuses the size, and the reads answer in pages rather than whole
+  documents.
+- There is no card, no `data-guidance` part and no save button. An account
+  answer is markdown in the transcript, rendered by the same message component
+  as every other answer, with its link.
 
 ## Deferred
 
@@ -82,7 +89,13 @@ the card and the save affordance are gone.
 
 ## Removal
 
+`workspace.createFromPlan`, `MAX_PLAN_BLOCKS`, the classifier prompt,
+`SPECIALISTS`, `SPECIALIST_TOOLS`, `ACCOUNT_CAPABILITIES`, `parseClassification`,
+the `classify` node and the `specialist` and `answer` state fields were deleted
+with this revision. `AGENT_ANSWERS["workspace.create"]` went with them: the
+capability now creates for the agent.
+
 `guidance.ts`, `GUIDANCE_FAMILIES`, `AgentGuidance`, `GuidanceCard`, the
 `data-guidance` stream part, its checkpoint replay and `savePlanAction` were
-deleted with this revision. The account answers live in
+deleted with the #125 revision. The account answers live in
 `packages/capabilities/src/agent-answer.ts` and the words are #125's.

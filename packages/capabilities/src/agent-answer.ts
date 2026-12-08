@@ -73,8 +73,6 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "workspace.create":
-    "A run is opened inside one workspace. Creating another container would let the model leave the scope the person started it in, so the person creates workspaces from the index.",
   "doc.connection":
     "Opening a document socket is the browser's handshake with the room owner. The agent reads and writes the document through the capabilities, never by holding a socket of its own.",
   "doc.save":

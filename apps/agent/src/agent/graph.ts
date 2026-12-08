@@ -1,12 +1,5 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import {
-  AIMessage,
-  HumanMessage,
-  isAIMessage,
-  isHumanMessage,
-  SystemMessage,
-  ToolMessage,
-} from "@langchain/core/messages";
+import { HumanMessage, isAIMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
@@ -20,7 +13,6 @@ import {
   interrupt,
   isGraphInterrupt,
 } from "@langchain/langgraph";
-import { AGENT_ANSWERS, capabilities } from "@v2/capabilities";
 import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
@@ -71,95 +63,12 @@ const MIN_MESSAGE_TOKENS = 500;
 
 const RESERVE_TOKENS = 100;
 
-export const SPECIALISTS = ["workspace", "content"] as const;
-export type Specialist = (typeof SPECIALISTS)[number];
-
-export const ACCOUNT_CAPABILITIES = [
-  "billing.read",
-  "billing.checkout",
-  "billing.portal",
-  "organization.read",
-  "organization.create",
-  "member.invite",
-  "member.remove",
-  "member.changeRole",
-] as const;
-export type AccountCapability = (typeof ACCOUNT_CAPABILITIES)[number];
-
-type Classification = { intent: Specialist } | { intent: "account"; capability: AccountCapability };
-
-const SPECIALIST_TOOLS: Record<"dashboard" | "workspace", Record<Specialist, readonly string[]>> = {
-  dashboard: {
-    workspace: ["workspace.list", "workspace.createFromPlan"],
-    content: ["workspace.list"],
-  },
-  workspace: {
-    workspace: [
-      "workspace.list",
-      "workspace.read",
-      "doc.read",
-      "canvas.read",
-      "workspace.create",
-      "workspace.createFromPlan",
-      "workspace.archive",
-      "workspace.restore",
-    ],
-    content: [
-      "workspace.read",
-      "doc.read",
-      "canvas.read",
-      "doc.connection",
-      "doc.read",
-      "doc.append",
-      "doc.replace",
-      "doc.save",
-      "canvas.read",
-      "canvas.create",
-      "canvas.update",
-      "canvas.delete",
-      "canvas.label",
-      "canvas.move",
-      "canvas.place",
-      "canvas.align",
-      "canvas.stack",
-      "canvas.distribute",
-    ],
-  },
-};
-
-const ACCOUNT_MENU = ACCOUNT_CAPABILITIES.map((name) => {
-  const capability = capabilities.find((one) => one.name === name);
-  return `${name} (${capability?.description ?? ""})`;
-}).join("; ");
-
-const CLASSIFIER_PROMPT = [
-  "Classify the person's newest request for the workspace product's agent.",
-  'Answer with JSON and nothing else: {"intent":"workspace"} when the person',
-  "describes a project or workspace to set up with a name, a stage or an",
-  "outline, or asks about the workspaces that already exist, the board or a",
-  'workspace\'s metadata; {"intent":"content"} when it is about a document or',
-  'a canvas; and {"intent":"account","capability":C} when it is about billing,',
-  "the team or its members, the person's profile or preferences, or",
-  `credentials. C is one of: ${ACCOUNT_MENU}.`,
-  "A change to a subscription that already exists — upgrade, downgrade or",
-  "cancel — is billing.portal; billing.checkout starts one that does not exist",
-  "yet.",
-].join(" ");
-
 const AgentState = Annotation.Root({
   messages: Annotation<BaseMessage[]>({
     reducer: (left, right) => left.concat(right),
     default: () => [],
   }),
   outcome: Annotation<AgentOutcome | null>({
-    reducer: (_left, right) => right,
-    default: () => null,
-  }),
-  specialist: Annotation<Specialist | null>({
-    reducer: (_left, right) => right,
-    default: () => null,
-  }),
-  answer: Annotation<AccountCapability | null>({
     reducer: (_left, right) => right,
     default: () => null,
   }),
@@ -177,7 +86,18 @@ const DASHBOARD_PROMPT = [
   "The board is the account's workspaces grouped by stage; it never holds a",
   "document's headings.",
   "Never describe a document's contents.",
+  "A tool that takes a workspaceId takes the id of a workspace you listed or",
+  "created in this conversation.",
 ].join(" ");
+
+function workspacePrompt(workspaceId: string): string {
+  return [
+    SYSTEM_PROMPT,
+    `This conversation is in the workspace ${workspaceId}.`,
+    "A tool that takes a workspaceId takes that id unless the person names",
+    "another workspace.",
+  ].join(" ");
+}
 
 export { DASHBOARD_PROMPT, SYSTEM_PROMPT };
 
@@ -390,58 +310,6 @@ function toolCallsOf(message: BaseMessage | undefined) {
   );
 }
 
-function newestRequest(messages: readonly BaseMessage[]): string {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index];
-    if (message !== undefined && isHumanMessage(message)) {
-      return typeof message.content === "string" ? message.content : "";
-    }
-  }
-
-  return "";
-}
-
-function answerObjectIn(text: string): { intent?: unknown; capability?: unknown } | null {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-
-  if (start === -1 || end <= start) return null;
-
-  try {
-    return JSON.parse(text.slice(start, end + 1)) as { intent?: unknown; capability?: unknown };
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-    return null;
-  }
-}
-
-export function parseClassification(
-  text: string,
-  fallback: Classification = { intent: "workspace" },
-): Classification {
-  const parsed = answerObjectIn(text);
-  const intent = parsed?.intent;
-
-  if (intent === "account") {
-    const capability = parsed?.capability;
-
-    if (
-      typeof capability === "string" &&
-      (ACCOUNT_CAPABILITIES as readonly string[]).includes(capability)
-    ) {
-      return { intent: "account", capability: capability as AccountCapability };
-    }
-
-    return fallback;
-  }
-
-  if (intent === "workspace" || intent === "content") {
-    return { intent };
-  }
-
-  return fallback;
-}
-
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
@@ -486,77 +354,20 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     }
   }
 
-  function toolNamesFor(specialist: Specialist): readonly string[] {
-    return SPECIALIST_TOOLS[run.workspaceId === null ? "dashboard" : "workspace"][specialist];
-  }
-
-  function definitionsFor(state: typeof AgentState.State) {
-    if (state.specialist === null) return [];
-    const allowed = new Set(toolNamesFor(state.specialist));
-    return definitions.filter((definition) => allowed.has(definition.name));
-  }
-
-  function allowedFor(specialist: Specialist | null, name: string): boolean {
-    if (specialist === null) return false;
-    return toolNamesFor(specialist).includes(name);
-  }
-
-  async function classify(state: typeof AgentState.State) {
-    const verdict = await authority.check();
-    if (!verdict.ok) {
-      return { outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome };
-    }
-
-    const request = newestRequest(state.messages);
-    const classifierTokens = Math.max(
-      MIN_MESSAGE_TOKENS,
-      requestTokens - estimateTokens(new SystemMessage(CLASSIFIER_PROMPT)) - RESERVE_TOKENS,
-    );
-    const response = await ask(
-      model,
-      CLASSIFIER_PROMPT,
-      [new HumanMessage({ content: request })],
-      classifierTokens,
-    );
-
-    const usage = usageOf(response);
-    if (usage !== null) dependencies.onUsage?.(usage);
-
-    const text = typeof response.content === "string" ? response.content : "";
-    const classification = parseClassification(
-      text,
-      run.workspaceId === null ? { intent: "workspace" } : { intent: "content" },
-    );
-
-    return classification.intent === "account"
-      ? { specialist: null, answer: classification.capability }
-      : { specialist: classification.intent, answer: null };
-  }
-
   async function reason(state: typeof AgentState.State) {
     const verdict = await authority.check();
     if (!verdict.ok) {
       return { outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome };
     }
 
-    if (state.answer !== null) {
-      const text = AGENT_ANSWERS[state.answer];
-      const id = newId();
-      dependencies.emit?.({ type: "text-start", id });
-      dependencies.emit?.({ type: "text-delta", id, delta: text });
-      dependencies.emit?.({ type: "text-end", id });
-
-      return { messages: [new AIMessage({ content: text })] };
-    }
-    const tools = definitionsFor(state);
-    const bound = tools.length > 0 ? model.bindTools!(tools) : model;
-    const system = run.workspaceId === null ? DASHBOARD_PROMPT : SYSTEM_PROMPT;
+    const bound = definitions.length > 0 ? model.bindTools!(definitions) : model;
+    const system = run.workspaceId === null ? DASHBOARD_PROMPT : workspacePrompt(run.workspaceId);
 
     const messageTokens = Math.max(
       MIN_MESSAGE_TOKENS,
       requestTokens -
         estimateTokens(new SystemMessage(system)) -
-        toolSchemaTokens(tools) -
+        toolSchemaTokens(definitions) -
         RESERVE_TOKENS,
     );
 
@@ -611,7 +422,6 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
 
   async function tools(payload: {
     call: { id?: string; name: string; args: Record<string, unknown> };
-    specialist: Specialist | null;
   }) {
     const call = payload.call;
     const toolCallId = call.id ?? "";
@@ -632,15 +442,6 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     });
 
     const target = { id: toolCallId, name: call.name };
-
-    if (!allowedFor(payload.specialist, call.name)) {
-      return finish(target, {
-        ok: false,
-        output: refused(
-          `${call.name} is not one of this request's tools. Use the tools you were offered, or ask the person to open the workspace it belongs to.`,
-        ),
-      });
-    }
 
     let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
     try {
@@ -702,15 +503,13 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     const last = state.messages.at(-1);
     const calls = toolCallsOf(last);
     if (calls.length === 0) return END;
-    return calls.map((call) => new Send("tools", { call, specialist: state.specialist }));
+    return calls.map((call) => new Send("tools", { call }));
   }
 
   return new StateGraph(AgentState)
-    .addNode("classify", classify)
     .addNode("reason", reason)
     .addNode("tools", tools)
-    .addEdge(START, "classify")
-    .addEdge("classify", "reason")
+    .addEdge(START, "reason")
     .addConditionalEdges("reason", routeReason)
     .addEdge("tools", "reason")
     .compile({ checkpointer: dependencies.checkpointer }) as unknown as AgentGraph;

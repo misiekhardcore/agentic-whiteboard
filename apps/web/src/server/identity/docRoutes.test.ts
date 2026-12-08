@@ -19,7 +19,7 @@ vi.mock("@/src/server/identity/actor", () => ({
 vi.mock("@/src/server/dependencies", () => ({
   getDependencies: () => ({
     workspaces: {
-      listForAccount: () => Promise.resolve([]),
+      list: () => Promise.resolve([]),
       create: () => Promise.reject(new Error("create was not expected")),
       findById: (id: string) =>
         Promise.resolve(

@@ -48,7 +48,7 @@ export const listWorkspaces = defineCapability<
   },
   run: async (context, input, scope) => {
     const workspaces = newestActivityFirst(
-      await context.workspaces.listForAccount(scope.accountId, {
+      await context.workspaces.list(scope.accountId, {
         includeArchived: input.includeArchived === true,
       }),
     );

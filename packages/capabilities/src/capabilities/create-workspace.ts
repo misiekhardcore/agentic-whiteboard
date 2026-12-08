@@ -1,11 +1,10 @@
 import { CHANGE_KEYS, WORKSPACE_STATUSES } from "@v2/contracts";
 import { z } from "zod";
 
-import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { NewWorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
-import { refusal, success } from "../result";
+import { success } from "../result";
 
 export const DEFAULT_WORKSPACE_NAME = "Untitled workspace";
 
@@ -14,7 +13,7 @@ export const WORKSPACE_NAME_MAX = 120;
 export const createWorkspace = defineCapability<
   { name?: string },
   { workspace: Pick<NewWorkspaceRecord, "id" | "name" | "status"> },
-  { accountId: string } | typeof AGENT_CALL
+  { accountId: string }
 >({
   name: "workspace.create",
   description:
@@ -28,16 +27,12 @@ export const createWorkspace = defineCapability<
     }),
   }),
   authorize: (context) => {
-    if (context.actor.type === "agent") return AGENT_CALL;
-
     const resource = { accountId: context.actor.accountId, archived: false };
     return can(context.actor, "workspace.write", resource)
       ? { accountId: resource.accountId }
       : null;
   },
   run: async (context, input, scope) => {
-    if (scope === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["workspace.create"]);
-
     const name =
       input.name === undefined || input.name === "" ? DEFAULT_WORKSPACE_NAME : input.name;
 

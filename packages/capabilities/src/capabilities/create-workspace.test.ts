@@ -18,7 +18,6 @@ const created = {
   id: "ws-new",
   name: "Untitled workspace",
   status: "PLANNING" as const,
-  docRoomId: "doc-new",
 };
 
 function context(actor: Actor, workspaces: Partial<WorkspaceReader> = {}): CapabilityContext {
@@ -86,15 +85,19 @@ describe("workspace.create", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("answers the agent with the recorded reason: its own creation path is the conversion run", async () => {
+  it("creates for the agent too, naming no person as the creator", async () => {
     const create = vi.fn(() => Promise.resolve(created));
 
-    const result = await invoke(createWorkspace, context(agent, { create }), {});
+    const result = await invoke(createWorkspace, context(agent, { create }), {
+      name: "Billing revamp",
+    });
 
-    expect(result).toMatchObject({ ok: false, code: "forbidden" });
-    if (result.ok) throw new Error("expected the agent to be refused");
-    expect(result.error).toContain("another container");
-    expect(create).not.toHaveBeenCalled();
+    expect(create).toHaveBeenCalledWith({
+      accountId: "account-1",
+      name: "Billing revamp",
+      createdBy: null,
+    });
+    expect(result).toMatchObject({ ok: true, workspace: { id: "ws-new" } });
   });
 
   it("declares the dataset a caller must re-read after the write", () => {

@@ -69,12 +69,8 @@ function agentTool(capability: ToolCapability) {
   });
 }
 
-const suppliedValues: Record<
-  RunSuppliedField,
-  (run: AgentRunContext, callId: string) => string | null
-> = {
+const suppliedValues: Record<RunSuppliedField, (run: AgentRunContext, callId: string) => string> = {
   idempotencyKey: (run, callId) => idempotencyKeyFor(run.runId, callId),
-  workspaceId: (run) => run.workspaceId,
 };
 
 function runValuesOf(
@@ -88,8 +84,7 @@ function runValuesOf(
   for (const field of RUN_SUPPLIED_FIELDS) {
     if (!(field in shape)) continue;
 
-    const value = suppliedValues[field](run, callId);
-    if (value !== null) values[field] = value;
+    values[field] = suppliedValues[field](run, callId);
   }
 
   return values;
@@ -250,7 +245,7 @@ export function createToolCatalog(ports: {
 }
 
 export function agentWorkspaces(
-  port: Pick<WorkspaceReader, "findById" | "listForAccount" | "create" | "setArchived">,
+  port: Pick<WorkspaceReader, "findById" | "list" | "create" | "setArchived">,
 ): WorkspaceReader {
   return { ...port };
 }

@@ -31,15 +31,11 @@ export type NewWorkspaceRecord = {
   id: string;
   name: string;
   status: WorkspaceStatus;
-  docRoomId: string;
 };
 
 export type WorkspaceReader = {
   findById(id: string): Promise<WorkspaceRecord | null>;
-  listForAccount(
-    accountId: string,
-    options: { includeArchived: boolean },
-  ): Promise<WorkspaceSummaryRecord[]>;
+  list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRecord[]>;
   create(input: {
     accountId: string;
     name: string;

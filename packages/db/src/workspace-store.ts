@@ -27,15 +27,11 @@ export type CreatedWorkspaceRow = {
   id: string;
   name: string;
   status: WorkspaceStatus;
-  docRoomId: string;
 };
 
 export type WorkspaceStores = {
   findById(id: string): Promise<WorkspaceRow | null>;
-  listForAccount(
-    accountId: string,
-    options: { includeArchived: boolean },
-  ): Promise<WorkspaceSummaryRow[]>;
+  list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRow[]>;
   create(input: {
     accountId: string;
     name: string;
@@ -56,7 +52,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       return rows.at(0) ?? null;
     },
 
-    async listForAccount(accountId, { includeArchived }) {
+    async list(accountId, { includeArchived }) {
       const rows = await database
         .select({
           id: workspace.id,
@@ -150,7 +146,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
         });
       });
 
-      return { id, name, status, docRoomId };
+      return { id, name, status };
     },
   };
 }

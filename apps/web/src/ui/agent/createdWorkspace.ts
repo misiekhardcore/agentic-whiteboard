@@ -28,7 +28,7 @@ export function createdWorkspacesOf(messages: readonly UIMessage[]): CreatedWork
         candidate.toolName ??
         (candidate.type.startsWith("tool-") ? candidate.type.slice("tool-".length) : undefined);
 
-      if (toolName !== "workspace.createFromPlan") continue;
+      if (toolName !== "workspace.create") continue;
       if (candidate.state !== "output-available") continue;
 
       const workspace = workspaceOf(candidate.output);

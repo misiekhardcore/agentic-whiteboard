@@ -1,6 +1,5 @@
 import { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { AIMessage } from "@langchain/core/messages";
-import type { BaseMessage } from "@langchain/core/messages";
+import type { AIMessage, BaseMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
 
 import type { AgentTool } from "../agent/tools";
@@ -9,10 +8,6 @@ export type ModelCall = {
   messages: BaseMessage[];
   signal: AbortSignal | undefined;
 };
-
-export function classified(intent: "workspace" | "content", ...replies: AIMessage[]): AIMessage[] {
-  return [new AIMessage(JSON.stringify({ intent })), ...replies];
-}
 
 export class ScriptedChatModel extends BaseChatModel {
   readonly calls: ModelCall[] = [];
