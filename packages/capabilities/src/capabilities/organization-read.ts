@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { agentAnswer, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { OrganizationView } from "../context";
 import { defineCapability } from "../define";
@@ -49,33 +50,15 @@ const viewSchema = z.object({
 export const organizationRead = defineCapability<
   Record<string, never>,
   { view: OrganizationView },
-  OrganizationView
+  OrganizationView | typeof AGENT_CALL
 >({
   name: "organization.read",
   description:
     "Read the active account's Organization section: role, members, pending invitations and the person's organizations.",
-  effect: "read",
-  guidance: {
-    family: "organization",
-    route: "/dashboard/organization",
-    action: "Open Organization",
-    steps: [
-      {
-        page: "Settings → Organization → Members",
-        control: "the members list",
-        outcome: "shows everyone in the account and the role each one holds.",
-      },
-      {
-        page: "Settings → Organization",
-        control: "Pending invitations",
-        outcome: "shows the offers that have not been accepted yet and when each one expires.",
-      },
-    ],
-  },
   input: z.object({}),
   output: z.object({ view: viewSchema }),
   authorize: async (context) => {
-    if (context.actor.type !== "user") return null;
+    if (context.actor.type === "agent") return AGENT_CALL;
 
     const view = await context.organizations.view({
       userId: context.actor.userId,
@@ -94,5 +77,6 @@ export const organizationRead = defineCapability<
       ? view
       : null;
   },
-  run: (_context, _input, view) => success({ view }),
+  run: (_context, _input, view) =>
+    view === AGENT_CALL ? agentAnswer("organization.read") : success({ view }),
 });

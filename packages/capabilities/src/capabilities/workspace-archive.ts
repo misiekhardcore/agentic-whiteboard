@@ -20,8 +20,6 @@ export const archiveWorkspace = defineCapability<
   name: "workspace.archive",
   description:
     "Archive a workspace: its document becomes read-only and it leaves the active workspace list.",
-  effect: "write",
-  tool: { runSupplies: ["workspaceId"] },
   approval: "always",
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({ workspaceId: z.string(), archived: z.literal(true) }),

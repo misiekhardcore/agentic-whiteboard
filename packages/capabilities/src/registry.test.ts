@@ -34,28 +34,17 @@ describe("the capability registry's tool projection", () => {
     }
   });
 
-  it("leaves the run's fields to the run, and the replay key with every agent write", () => {
-    const supplied = capabilities.filter(
-      (capability) => capability.tool?.runSupplies !== undefined,
+  it("leaves the workspace and the replay key to the run, in every capability", () => {
+    // The two names are one convention in the kernel, so no capability declares
+    // them and no tool asks the model to fill one in.
+    expect(capabilities.some((capability) => "workspaceId" in capability.modelSchema.shape)).toBe(
+      false,
     );
 
-    expect(supplied.length).toBeGreaterThan(0);
-
-    for (const capability of supplied) {
-      expect(capability.tool?.runSupplies, capability.name).toContain("workspaceId");
-    }
-
-    // A content write the agent may make carries the replay key the run stamps;
-    // a workspace write is its own idempotency, and the run only names it.
-    for (const capability of capabilities.filter(
-      (candidate) =>
-        candidate.effect === "write" &&
-        !candidate.name.startsWith("workspace.") &&
-        candidate.guidance === undefined &&
-        candidate.humanOnly === undefined &&
-        candidate.tool?.runSupplies !== undefined,
-    )) {
-      expect(capability.tool?.runSupplies, capability.name).toContain("idempotencyKey");
+    for (const capability of capabilities) {
+      const projected = JSON.stringify(schemaOf(capability.name));
+      expect(projected, capability.name).not.toContain("workspaceId");
+      expect(projected, capability.name).not.toContain("idempotencyKey");
     }
   });
 
@@ -171,19 +160,6 @@ describe("the capability registry's tool projection", () => {
     ).toBe(false);
     expect(input.safeParse({ ...base, shapes: [{ type: "note", text: "ok" }] }).success).toBe(true);
   });
-
-  it("never asks the model for the workspace or the replay key", () => {
-    for (const capability of capabilities.filter(
-      (candidate) =>
-        candidate.name.startsWith("canvas.") ||
-        candidate.name === "doc.append" ||
-        candidate.name === "doc.replace",
-    )) {
-      const projected = JSON.stringify(schemaOf(capability.name));
-      expect(projected).not.toContain("workspaceId");
-      expect(projected).not.toContain("idempotencyKey");
-    }
-  });
 });
 
 describe("approval declarations", () => {
@@ -192,10 +168,11 @@ describe("approval declarations", () => {
       "workspace.archive",
     ]);
 
+    // What makes a call a write is the datasets it declares, so a gated call
+    // must name at least one: a gate on a capability that changes nothing would
+    // park an agent for no reason.
     for (const capability of approvalGatedCapabilities) {
-      expect(capability.effect).toBe("write");
-      expect(capability.guidance).toBeUndefined();
-      expect(capability.humanOnly).toBeUndefined();
+      expect(capability.changes, capability.name).toBeDefined();
     }
   });
 

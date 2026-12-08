@@ -101,37 +101,34 @@ describe("the agent's tool catalog", () => {
     expect(new Set(definitions.map((definition) => definition.name)).size).toBe(definitions.length);
   });
 
-  it("answers a guidance capability with its record before authorizing", async () => {
-    // The agent's billing port finds nothing, so an authorization attempt would
-    // answer "that item could not be found". Getting the record proves the
-    // treatment is resolved first and the guidance is never lost.
-    const outcome = await catalogFor().catalog.prepare(
-      { id: "call-1", name: "billing.checkout", args: { planId: "pro" } },
-      run,
+  it("answers an account-owned capability in run, without reading a port", async () => {
+    // The agent's billing port finds nothing, so a load would answer "that item
+    // could not be found". Authorization admits the call and the handler answers
+    // it, so the answer survives whatever the port would have said.
+    const { catalog } = catalogFor();
+    const prepared = preparedOf(
+      await catalog.prepare(
+        { id: "call-1", name: "billing.checkout", args: { planId: "pro" } },
+        run,
+      ),
     );
 
-    expect(outcome.kind).toBe("refused");
-    if (outcome.kind !== "refused") throw new Error("expected the call to be refused");
+    const result = await catalog.execute(prepared, run);
 
-    const output = outcome.result.output as { ok: boolean; code?: string; hint?: string };
-
-    expect(output).toMatchObject({ ok: false, code: "forbidden" });
-    expect(output.hint).toContain("Settings → Billing");
+    expect(result).toMatchObject({ ok: false, output: { ok: false, code: "forbidden" } });
+    expect(String((result.output as { error: string }).error)).toContain("Settings → Billing");
   });
 
-  it("answers a human-only capability with its recorded reason", async () => {
-    const outcome = await catalogFor().catalog.prepare(
-      { id: "call-1", name: "workspace.create", args: {} },
-      run,
+  it("answers a capability the agent may not perform", async () => {
+    const { catalog } = catalogFor();
+    const prepared = preparedOf(
+      await catalog.prepare({ id: "call-1", name: "workspace.create", args: {} }, run),
     );
 
-    expect(outcome.kind).toBe("refused");
-    if (outcome.kind !== "refused") throw new Error("expected the call to be refused");
+    const result = await catalog.execute(prepared, run);
 
-    const output = outcome.result.output as { ok: boolean; hint?: string };
-
-    expect(output).toMatchObject({ ok: false, code: "forbidden" });
-    expect(output.hint).toContain("another container");
+    expect(result).toMatchObject({ ok: false, output: { ok: false, code: "forbidden" } });
+    expect(String((result.output as { error: string }).error)).toContain("another container");
   });
 
   it("does not ask the model for a workspace or a request key the run supplies", () => {

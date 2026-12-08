@@ -1,6 +1,7 @@
 import { CHANGE_KEYS, WORKSPACE_STATUSES } from "@v2/contracts";
 import { z } from "zod";
 
+import { agentAnswer, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { NewWorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
@@ -13,9 +14,9 @@ export const DEFAULT_WORKSPACE_NAME = "Untitled workspace";
 export const WORKSPACE_NAME_MAX = 120;
 
 /**
- * Creates a blank workspace in the actor's account and answers the row it
+ * Creates a blank workspace in the person's account and answers the row it
  * wrote. It exists so the product is usable without an agent; the conversion
- * run has its own path and the agent is deliberately not a caller here.
+ * run has its own path, so an agent's call is answered rather than performed.
  *
  * A blank workspace is its name, stage and creator. Its document room belongs
  * to the room owner and is opened on the first visit, so creating one does not
@@ -24,13 +25,11 @@ export const WORKSPACE_NAME_MAX = 120;
 export const createWorkspace = defineCapability<
   { name?: string },
   { workspace: NewWorkspaceRecord },
-  { accountId: string }
+  { accountId: string } | typeof AGENT_CALL
 >({
   name: "workspace.create",
   description:
     "Create a blank workspace in the person's active account with the given name, or the default name when none is given.",
-  effect: "write",
-  humanOnly: { reason: "workspace-create" },
   input: z.object({ name: z.string().trim().max(WORKSPACE_NAME_MAX).optional() }),
   output: z.object({
     workspace: z.object({
@@ -40,12 +39,16 @@ export const createWorkspace = defineCapability<
     }),
   }),
   authorize: (context) => {
+    if (context.actor.type === "agent") return AGENT_CALL;
+
     const resource = { accountId: context.actor.accountId, archived: false };
     return can(context.actor, "workspace.write", resource)
       ? { accountId: resource.accountId }
       : null;
   },
   run: async (context, input, scope) => {
+    if (scope === AGENT_CALL) return agentAnswer("workspace.create");
+
     const name =
       input.name === undefined || input.name === "" ? DEFAULT_WORKSPACE_NAME : input.name;
 

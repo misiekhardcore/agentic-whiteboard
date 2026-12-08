@@ -158,12 +158,12 @@ describe("organization.create", () => {
     expect(result).toMatchObject({ ok: false, code: "invalid-input" });
   });
 
-  it("answers the agent with its guidance instead of creating the organization", async () => {
+  it("answers the agent with its answer instead of creating the organization", async () => {
     const result = await invoke(organizationCreate, context(agent, gateway()), { name: "Orbit" });
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
-    if (result.ok) throw new Error("expected the agent to be answered with guidance");
-    expect(result.hint).toContain("I cannot do this for you.");
+    if (result.ok) throw new Error("expected the agent to be answered");
+    expect(result.error).toContain("I cannot do this for you.");
   });
 });
 

@@ -231,11 +231,11 @@ describe("billing.read", () => {
     expect(result).toMatchObject({ ok: false, code: "not-found" });
   });
 
-  it("answers the agent with its guidance instead of reading billing", async () => {
+  it("answers the agent with its answer instead of reading billing", async () => {
     const result = await invoke(billingRead, context(agent, gateway()), {});
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
-    if (result.ok) throw new Error("expected the agent to be answered with guidance");
-    expect(result.hint).toContain("I cannot do this for you.");
+    if (result.ok) throw new Error("expected the agent to be answered");
+    expect(result.error).toContain("I cannot do this for you.");
   });
 });

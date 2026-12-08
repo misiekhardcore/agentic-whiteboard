@@ -68,8 +68,9 @@ undo stack.
 
 ## Capabilities and the port
 
-The ten verbs live in `packages/capabilities`, one module per verb, all
-`callers: ["human", "agent"]`, each one `apply` per call. They reach the room
+The ten verbs live in `packages/capabilities`, one module per verb, each one
+`apply` per call. Every one is a tool the agent may perform, so the board and the
+agent reach the same `authorize` and `run`. They reach the room
 through `RoomOwnerPort`, whose canvas door is the workspace id — the same room
 the browser's token names. The workspace and the replay key come from the run,
 never from the model.

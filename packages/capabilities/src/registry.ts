@@ -31,9 +31,8 @@ import { restoreWorkspace } from "./capabilities/workspace-restore";
 
 /**
  * Every capability the app offers. The list is the single place that says what
- * exists, and every one of them is a tool: the treatment on the capability
- * decides whether the agent acts, answers with a steps card or names the
- * control and stops.
+ * exists, and every one of them is a tool: what the agent does with a call is
+ * the capability's own `authorize` and `run`, never a declaration beside it.
  */
 export const capabilities = [
   billingRead,
@@ -69,8 +68,7 @@ export const capabilities = [
 /**
  * The capabilities whose agent calls wait for a person, straight from the
  * registry. The agent service does not keep a second list: the declaration is
- * the only source of approval, and only a capability the agent may act through
- * can declare one.
+ * the only source of approval.
  */
 export const approvalGatedCapabilities = capabilities.filter(
   (capability) => capability.approval !== undefined,

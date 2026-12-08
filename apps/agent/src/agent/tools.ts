@@ -1,10 +1,10 @@
 import type { StructuredToolInterface } from "@langchain/core/tools";
-import { agentAnswerFor, capabilities } from "@v2/capabilities";
+import { capabilities, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
 import type {
   CapabilityCall,
   CapabilityContext,
   ModelSchema,
-  ToolSuppliedField,
+  RunSuppliedField,
   WorkspaceReader,
 } from "@v2/capabilities";
 import type {
@@ -94,11 +94,11 @@ function agentTool(capability: ToolCapability) {
 
 /**
  * What the run supplies for each field it withholds from the model. The record
- * is keyed by the same union the capabilities declare, so every named field has
- * a value here and a misspelled one cannot compile.
+ * is keyed by the one list the kernel strips from a tool's schema, so every
+ * named field has a value here and a misspelled one cannot compile.
  */
 const suppliedValues: Record<
-  ToolSuppliedField,
+  RunSuppliedField,
   (run: AgentRunContext, callId: string) => string | null
 > = {
   idempotencyKey: (run, callId) => idempotencyKeyFor(run.runId, callId),
@@ -106,13 +106,16 @@ const suppliedValues: Record<
 };
 
 function runValuesOf(
-  capability: Pick<ToolCapability, "tool">,
+  capability: Pick<ToolCapability, "input">,
   run: AgentRunContext,
   callId: string,
 ): Record<string, unknown> {
+  const shape = (capability.input as ModelSchema).shape;
   const values: Record<string, unknown> = {};
 
-  for (const field of capability.tool?.runSupplies ?? []) {
+  for (const field of RUN_SUPPLIED_FIELDS) {
+    if (!(field in shape)) continue;
+
     const value = suppliedValues[field](run, callId);
     if (value !== null) values[field] = value;
   }
@@ -202,11 +205,10 @@ export function createToolCatalog(ports: {
 
   return {
     definitions(): AgentTool[] {
-      // Every capability is a tool: the model may ask for any of them, and the
-      // capability's treatment decides whether the answer is an action, a
-      // steps card or the recorded reason it cannot act. The tool carries the
-      // capability's own schema; LangChain is what turns it into a provider's
-      // wire shape, so nothing is projected twice.
+      // Every capability is a tool: the model may ask for any of them, and a
+      // capability the agent may not perform answers through its own `run`.
+      // The tool carries the capability's own schema; LangChain is what turns
+      // it into a provider's wire shape, so nothing is projected twice.
       return capabilities.map(agentTool);
     },
 
@@ -222,26 +224,6 @@ export function createToolCatalog(ports: {
               ok: false,
               code: "not-found",
               error: `There is no tool called ${call.name}.`,
-            } satisfies Result<object>,
-          },
-        };
-      }
-
-      // The treatment is resolved before authorization: an account-owned
-      // action has no row for the agent to load, and the ports an agent run
-      // stubs would turn the guidance into "that item could not be found".
-      // The answer is ordinary text the model relays, not a card to render.
-      const answer = agentAnswerFor(capability);
-      if (answer !== null) {
-        return {
-          kind: "refused",
-          result: {
-            ok: false,
-            output: {
-              ok: false,
-              code: "forbidden",
-              error: "That operation is not available here.",
-              hint: answer,
             } satisfies Result<object>,
           },
         };

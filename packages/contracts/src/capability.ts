@@ -1,13 +1,6 @@
 import type { Change } from "./changes";
 
 /**
- * Whether a capability reads or writes. The effect decides the approval path:
- * reads run during reasoning, ordinary writes are committed, and a declared
- * approval parks the call until a person answers.
- */
-export type Effect = "read" | "write";
-
-/**
  * The two kinds of write that wait for a person, declared on the capability and
  * nowhere else. `destructive` removes something the product cannot restore;
  * `always` is reversible but must not happen silently. A prompt, a model
@@ -25,50 +18,6 @@ export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
  */
 export type InputSchema<Input> = {
   safeParse(value: unknown): SafeParseResult<Input>;
-};
-
-/**
- * The closed families whose actions the agent may not take. Who owns the action
- * decides the family, not risk: each one acts on the account rather than inside
- * a workspace, so an approval cannot lend the authority it needs.
- */
-export const GUIDANCE_FAMILIES = ["billing", "organization", "profile", "credentials"] as const;
-
-export type GuidanceFamily = (typeof GUIDANCE_FAMILIES)[number];
-
-/** One instruction: the page, the control and what pressing it will do. */
-export type GuidanceStep = {
-  /** The page as the interface names it, such as "Settings → Members". */
-  page: string;
-  /** The control as it is labelled. */
-  control: string;
-  /** What will happen once it is pressed. */
-  outcome: string;
-};
-
-/**
- * What the agent answers when a person asks for an account-level action. It is
- * content, held in code beside the capability and versioned with the routes,
- * never written by the model.
- */
-export type GuidanceRecord = {
-  /** The closed family the action belongs to; its reason lives there. */
-  family: GuidanceFamily;
-  /** The in-app route the card's button opens. */
-  route: string;
-  /** The button's label. */
-  action: string;
-  /** The ordered instructions the card lists. */
-  steps: readonly GuidanceStep[];
-};
-
-/**
- * Why a capability the agent must not call gets no card: it names the control
- * and stops, because a card would imply it could arrange the action.
- */
-export type HumanOnlyDeclaration = {
-  /** A key into the recorded reasons; the reason itself is held once, there. */
-  reason: string;
 };
 
 export type SafeParseResult<Input> =
@@ -107,34 +56,20 @@ export type Capability<Context, Input, Output, Resource> = {
   name: string;
   /** Model-facing copy: when to call it and what it returns. */
   description: string;
-  effect: Effect;
   input: InputSchema<Input>;
   /** The success payload. The kernel owns the `ok` envelope, not the schema. */
   output: OutputSchema<Output>;
   /**
    * When set, an agent call stops before it runs and waits for a person's
    * answer. The declaration is the only source of approval, and the tool's own
-   * description is what the person reads. Only a capability the agent acts
-   * through declares one: a guidance or human-only capability performs
-   * nothing, so it has nothing to approve.
+   * description is what the person reads.
    */
   approval?: ApprovalKind;
   /**
-   * The answer the agent gives instead of acting: the page, the controls and
-   * what will happen. Held on the capability, never written by the model. A
-   * person's click still performs the operation; the record is only what the
-   * agent answers with.
-   */
-  guidance?: GuidanceRecord;
-  /**
-   * The record that the agent must not take this action and cannot usefully
-   * route it: it names the control and stops, with no card.
-   */
-  humanOnly?: HumanOnlyDeclaration;
-  /**
    * Loads and authorizes the row the handler then uses. `null` reports the
    * resource as missing rather than forbidden, so an answer never confirms that
-   * another tenant's id exists.
+   * another tenant's id exists. A capability the agent may not perform returns
+   * its answer's sentinel here, and `run` returns the words.
    */
   authorize?: (context: Context, input: Input) => Promise<Resource | null> | Resource | null;
   run: (
@@ -142,6 +77,9 @@ export type Capability<Context, Input, Output, Resource> = {
     input: Input,
     resource: Resource,
   ) => Promise<Result<Output>> | Result<Output>;
-  /** The datasets a successful write changed. A read declares none. */
+  /**
+   * The datasets a successful write changed. Declaring one is the only thing
+   * that makes a call publish, so a read declares none.
+   */
   changes?: (output: Output) => readonly Change[];
 };

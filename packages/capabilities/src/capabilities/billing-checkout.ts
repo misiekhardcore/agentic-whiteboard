@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { accountRefusal } from "../account-error";
+import { agentAnswer, AGENT_CALL } from "../agent-answer";
 import { planById, PLAN_IDS } from "../billing/plans";
 import { resolveSeats } from "../billing/seats";
 import { customerOf, subscriptionIsLive } from "../billing/subscription";
@@ -23,35 +24,18 @@ import { refusal, success } from "../result";
 export const billingCheckout = defineCapability<
   { planId: (typeof PLAN_IDS)[number]; seats?: number },
   { url: string },
-  BillingAccount
+  BillingAccount | typeof AGENT_CALL
 >({
   name: "billing.checkout",
   description: "Open the provider's checkout for a paid plan and the account's seat count.",
-  effect: "write",
-  guidance: {
-    family: "billing",
-    route: "/dashboard/billing",
-    action: "Open Billing",
-    steps: [
-      {
-        page: "Settings → Billing",
-        control: "Upgrade",
-        outcome: "opens the provider's checkout for the plan and the account's seats.",
-      },
-      {
-        page: "Checkout",
-        control: "Pay",
-        outcome:
-          "starts the subscription; the plan changes only when the provider confirms the payment.",
-      },
-    ],
-  },
   input: z.object({
     planId: z.enum(PLAN_IDS),
     seats: z.number().int().positive().max(10_000).optional(),
   }),
   output: z.object({ url: z.string().url() }),
   authorize: async (context) => {
+    if (context.actor.type === "agent") return AGENT_CALL;
+
     const person = personOf(context.actor);
 
     return context.billing.account({
@@ -60,6 +44,8 @@ export const billingCheckout = defineCapability<
     });
   },
   run: async (context, input, account) => {
+    if (account === AGENT_CALL) return agentAnswer("billing.checkout");
+
     const resource = {
       ownerType: account.owner.ownerType,
       ownerId: account.owner.ownerId,

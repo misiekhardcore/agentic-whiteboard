@@ -98,21 +98,12 @@ export type {
   WorkspaceRecord,
   WorkspaceSummaryRecord,
 } from "./context";
-export { defineCapability } from "./define";
-export type { CapabilityCall, ModelSchema, ToolProjection, ToolSuppliedField } from "./define";
+export { defineCapability, RUN_SUPPLIED_FIELDS } from "./define";
+export type { CapabilityCall, ModelSchema, RunSuppliedField } from "./define";
 export { approvalGatedCapabilities } from "./registry";
 export type { AppCapability } from "./define";
-export {
-  GUIDANCE_FAMILIES,
-  GUIDANCE_FAMILY_REASONS,
-  guidanceReason,
-  guidanceText,
-} from "./guidance";
-export { guidanceRecords } from "./guidance-records";
-export type { GuidanceCapabilityRecord } from "./guidance-records";
-export { HUMAN_ONLY_REASONS, humanOnlyReasonOf } from "./human-only";
-export type { HumanOnlyReason } from "./human-only";
+export { agentAnswer, AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
+export type { AgentAnswer } from "./agent-answer";
 export { invoke } from "./invoke";
 export { capabilities } from "./registry";
 export { refusal, success } from "./result";
-export { agentAnswerFor } from "./treatment";

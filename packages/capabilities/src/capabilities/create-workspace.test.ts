@@ -85,7 +85,7 @@ describe("workspace.create", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be refused");
-    expect(result.hint).toContain("another container");
+    expect(result.error).toContain("another container");
     expect(create).not.toHaveBeenCalled();
   });
 

@@ -65,6 +65,6 @@ describe("doc.connection", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be refused");
-    expect(result.hint).toContain("socket");
+    expect(result.error).toContain("socket");
   });
 });

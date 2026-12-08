@@ -105,8 +105,6 @@ export const canvasRead = defineCapability<
 >({
   name: "canvas.read",
   description: "Read the canvas as focused shapes; names the ids other verbs take.",
-  effect: "read",
-  tool: { runSupplies: ["workspaceId"] },
   input: z.object({ workspaceId: z.string().min(1) }),
   // The flat shape schema is the model-facing contract; the read output is
   // validated against it and stays narrowed to the focused union for callers.

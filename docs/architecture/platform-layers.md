@@ -12,8 +12,9 @@ v1 proved four ideas that v2 keeps, and it buried each of them inside a single
 Next process:
 
 - **The capability kernel.** One record per semantic operation, one `invoke`,
-  `authorize` returning the row it authorized, the treatment deciding what the
-  agent answers, and `changes` naming the datasets a successful write touched
+  `authorize` returning the row it authorized, the capability's own `run`
+  answering an agent that may not perform it, and `changes` naming the datasets a
+  successful write touched
   ([capabilities](capabilities.md), [live-updates](live-updates.md)).
 - **The actor as a participant.** `UserActor | AgentActor` with `onBehalfOf`, so
   the agent is a member of the room rather than a service account with a bypass.
@@ -199,15 +200,14 @@ duplicated in a route handler.
 
 ### L3 — Capability layer
 
-A capability declares: `name`, `description`, `effect` (`read` | `write`), an
-optional `guidance` or `humanOnly` treatment, an optional `approval`, Zod
-`input`/`output`, `authorize`, `run`, and `changes(output)`. All of it is in
+A capability declares: `name`, `description`, Zod `input`/`output`, an optional
+`approval`, `authorize`, `run`, and `changes(output)`. All of it is in
 `packages/capabilities`, and the registry is the single source for the action
-wrappers, the agent's tool schemas and the thread's presentation of a call.
+wrappers and the agent's tool schemas. A capability that names changes is a
+write, one that names none is a read, and a capability the agent may not perform
+answers it from its own `run` (see [agent-surface](agent-surface.md)).
 
 ```ts
-export type Effect = "read" | "write";
-
 export type RoomOwnerPort = {
   snapshot(room: RoomRef): Promise<Snapshot>;
   apply(input: {
@@ -222,8 +222,9 @@ export type RoomOwnerPort = {
 };
 ```
 
-**`effect` decides the approval path, not a "risk" flag.** `read` runs during
-reasoning. `write` is collected, gated, optionally approved, then committed. A
+**A capability declares that it writes by naming its changes, not by a "risk"
+flag.** A capability that declares `changes` is collected, gated, optionally
+approved, then committed; one that declares none runs during reasoning. A
 capability that writes content and one that writes a database row use the same
 path; only the port behind `run` differs.
 
@@ -362,10 +363,10 @@ sequenceDiagram
   participant V as verify
   M->>G: toolCalls as data, nothing executed
   G->>G: resolve capability, authorize(actor, input)
-  alt effect = read
+  alt capability declares no changes
     G->>R: snapshot
     R-->>M: tool result
-  else effect = write
+  else capability declares changes
     G->>A: proposal row (diff, target, op ids)
     A-->>G: resume(approve or deny, actor from the resuming session)
     G->>C: invoke(capability)
@@ -386,7 +387,7 @@ v1 is reference material, so this table is the whole migration:
 
 | v1                                                                                                       | v2                                                                                                         |
 | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `lib/capabilities` kernel (`define`, `invoke`, `registry`, `presentation`, `changes`)                    | **carried** into `packages/capabilities`; adds `effect` and the treatment, keeps `authorize` returning the row |
+| `lib/capabilities` kernel (`define`, `invoke`, `registry`, `presentation`, `changes`)                    | **carried** into `packages/capabilities`; keeps `authorize` returning the row, and a write is the capability that declares `changes` |
 | `lib/collab/contracts` (`ActorRef`, `WorkspaceGateway`, realtime events)                                 | **carried** into `packages/contracts`; `WorkspaceGateway` becomes `RoomOwnerPort`                          |
 | `canvas-service/*`, `lib/canvas/*` (#53)                                                                 | **carried**, as the reference room owner; gains the internal `apply` endpoint                              |
 | [live-updates](live-updates.md) change keys + Supabase Realtime                                          | **carried** unchanged in shape                                                                             |

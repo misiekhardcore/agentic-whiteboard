@@ -33,7 +33,6 @@ export const listWorkspaces = defineCapability<
 >({
   name: "workspace.list",
   description: "List the active account's workspaces, newest first; archived need includeArchived.",
-  effect: "read",
   input: z.object({ includeArchived: z.boolean().optional() }),
   output: z.object({ workspaces: z.array(summarySchema) }),
   authorize: (context) => {

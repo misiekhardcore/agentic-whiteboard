@@ -4,7 +4,7 @@ import { z } from "zod";
 import { defineCapability, success } from "./index";
 
 const shape = {
-  input: z.object({ workspaceId: z.string().min(1) }),
+  input: z.object({ query: z.string().min(1) }),
   output: z.object({ ok: z.boolean() }),
   run: () => success({ ok: true }),
 };
@@ -15,33 +15,31 @@ describe("defineCapability's tool projection", () => {
       ...shape,
       name: "test.tool",
       description: "Read something.",
-      effect: "read",
     });
 
     expect(z.toJSONSchema(capability.modelSchema)).toMatchObject({
       type: "object",
-      required: ["workspaceId"],
-      properties: { workspaceId: { type: "string" } },
+      required: ["query"],
+      properties: { query: { type: "string" } },
     });
   });
 
-  it("binds a capability that answers with guidance to the same schema", () => {
-    // The model calls it like any other tool; the answer is the record, so the
-    // schema it fills in is still the capability's own input.
+  it("leaves both run fields out of the model's schema, without a declaration", () => {
+    // The two names are the kernel's convention: a capability that takes either
+    // is bound to the rest of its input, and the run supplies the value.
     const capability = defineCapability({
-      ...shape,
-      name: "test.account-owned",
-      description: "An account-level action.",
-      effect: "write",
-      guidance: {
-        family: "billing",
-        route: "/dashboard/billing",
-        action: "Open Billing",
-        steps: [],
-      },
+      input: z.object({
+        workspaceId: z.string(),
+        idempotencyKey: z.string(),
+        view: z.string(),
+      }),
+      output: z.object({ ok: z.boolean() }),
+      run: () => success({ ok: true }),
+      name: "test.supplied",
+      description: "Read the workspace the turn was opened for.",
     });
 
-    expect(Object.keys(capability.modelSchema.shape)).toEqual(["workspaceId"]);
+    expect(Object.keys(capability.modelSchema.shape)).toEqual(["view"]);
   });
 
   it("keeps a limit the model can read on the model's schema", () => {
@@ -54,23 +52,10 @@ describe("defineCapability's tool projection", () => {
       run: () => success({ ok: true }),
       name: "test.limited",
       description: "Write something short.",
-      effect: "write",
     });
 
     expect(z.toJSONSchema(capability.modelSchema, { io: "input" })).toMatchObject({
       properties: { text: { maxLength: 40 } },
     });
-  });
-
-  it("leaves the fields the run supplies out of the model's schema", () => {
-    const capability = defineCapability({
-      ...shape,
-      name: "test.supplied",
-      description: "Read the workspace the turn was opened for.",
-      effect: "read",
-      tool: { runSupplies: ["workspaceId"] },
-    });
-
-    expect(Object.keys(capability.modelSchema.shape)).toEqual([]);
   });
 });

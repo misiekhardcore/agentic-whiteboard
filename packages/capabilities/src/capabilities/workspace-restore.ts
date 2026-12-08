@@ -18,8 +18,6 @@ export const restoreWorkspace = defineCapability<
 >({
   name: "workspace.restore",
   description: "Restore an archived workspace so its document accepts writes again.",
-  effect: "write",
-  tool: { runSupplies: ["workspaceId"] },
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({ workspaceId: z.string(), archived: z.literal(false) }),
   authorize: async (context, input) => {

@@ -56,7 +56,7 @@ function context(options: { record?: WorkspaceRecord } = {}): {
 describe("workspace.archive", () => {
   it("declares an `always` approval and takes only the run's workspace", () => {
     expect(archiveWorkspace.approval).toBe("always");
-    expect(archiveWorkspace.tool).toEqual({ runSupplies: ["workspaceId"] });
+    expect(Object.keys(archiveWorkspace.modelSchema.shape)).toEqual([]);
   });
 
   it("archives the workspace for the asking person", async () => {

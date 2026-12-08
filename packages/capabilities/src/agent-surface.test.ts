@@ -1,83 +1,146 @@
+import type { Actor } from "@v2/contracts";
+import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
-import { GUIDANCE_FAMILIES } from "./guidance";
-import { HUMAN_ONLY_REASONS } from "./human-only";
+import { AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
+import type { CapabilityContext } from "./context";
 import { capabilities } from "./registry";
+import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "./testing";
 
-const treated = capabilities.filter(
-  (capability) => capability.guidance !== undefined || capability.humanOnly !== undefined,
+const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const agent: Actor = {
+  type: "agent",
+  runId: "run-1",
+  accountId: "account-1",
+  requestedByUserId: "user-1",
+};
+
+type AnsweringCapability = (typeof capabilities)[number] & { name: keyof typeof AGENT_ANSWERS };
+
+const answering = capabilities.filter(
+  (capability): capability is AnsweringCapability => capability.name in AGENT_ANSWERS,
 );
 
-/**
- * Every capability is a tool, and every capability is reachable by both a person
- * and the agent. What differs is the treatment: the agent acts, says a guidance
- * record back as one ordinary message, or names the control and stops. There is
- * no `callers` list to fall back on, so the declaration is the whole decision —
- * and a treatment never carries an approval, because nothing is performed.
- */
-describe("how the agent treats every capability", () => {
-  it("declares at most one treatment", () => {
-    for (const capability of capabilities) {
-      expect(
-        capability.guidance !== undefined && capability.humanOnly !== undefined,
-        capability.name,
-      ).toBe(false);
+const accountOwned = capabilities.filter((capability) =>
+  /^(billing|organization|member)\./.test(capability.name),
+);
+
+/** A port that fails the test if an answered call reaches it. */
+function untouchable(): never {
+  throw new Error("An answered agent call reached a port");
+}
+
+const context = (actor: Actor): CapabilityContext => ({
+  actor,
+  workspaces: {
+    findById: untouchable,
+    listForAccount: untouchable,
+    create: untouchable,
+    setArchived: untouchable,
+  },
+  rooms: createInMemoryRoomOwner(),
+  organizations: {
+    facts: untouchable,
+    view: untouchable,
+    membership: untouchable,
+    member: untouchable,
+    create: untouchable,
+    invite: untouchable,
+    remove: untouchable,
+    changeRole: untouchable,
+  },
+  billing: {
+    account: untouchable,
+    records: untouchable,
+    checkout: untouchable,
+    portal: untouchable,
+  },
+});
+
+/** The smallest input each answered capability accepts. */
+const argsFor: Record<string, unknown> = {
+  "billing.read": {},
+  "billing.checkout": { planId: "pro" },
+  "billing.portal": {},
+  "organization.read": {},
+  "organization.create": { name: "Orbit" },
+  "member.invite": { email: "grace@example.com", role: "member" },
+  "member.remove": { memberId: "member-2" },
+  "member.changeRole": { memberId: "member-2", role: "admin" },
+  "workspace.create": {},
+  "doc.connection": { workspaceId: "ws-1" },
+  "doc.save": { workspaceId: "ws-1" },
+};
+
+describe("how the agent is answered instead of acting", () => {
+  it("admits the agent's call in authorize and answers it in run", async () => {
+    for (const capability of answering) {
+      const input = argsFor[capability.name];
+      expect(input, capability.name).toBeDefined();
+
+      // Authorization admits the call and carries no row for it, so no port is
+      // read: the answer is what the handler returns.
+      await expect(capability.call.authorize(context(agent), input), capability.name).resolves.toBe(
+        AGENT_CALL,
+      );
+
+      const result = await capability.call.invoke(context(agent), input);
+
+      expect(result, capability.name).toMatchObject({ ok: false, code: "forbidden" });
+      if (result.ok) throw new Error(`expected ${capability.name} to be answered`);
+      expect(result.error, capability.name).toBe(AGENT_ANSWERS[capability.name]);
     }
   });
 
   it("answers every account-owned capability instead of acting", () => {
     // The account-owned families are named by their prefix: a new billing,
-    // organization or member capability must carry the record the agent answers
-    // with. The prefix stands in for "who owns the action", which `callers`
-    // used to say.
-    const accountOwned = capabilities.filter((capability) =>
-      /^(billing|organization|member)\./.test(capability.name),
-    );
-
+    // organization or member capability must carry the answer the agent relays.
     expect(accountOwned.length).toBeGreaterThan(0);
 
     for (const capability of accountOwned) {
-      expect(capability.guidance, capability.name).toBeDefined();
+      expect(Object.keys(AGENT_ANSWERS), capability.name).toContain(capability.name);
     }
   });
 
-  it("never gives a treatment an approval", () => {
-    // An approval is a person answering for a call the agent can make. A
-    // guidance or human-only capability performs nothing, so it has nothing to
-    // approve.
-    for (const capability of treated) {
-      expect(capability.approval, capability.name).toBeUndefined();
-    }
+  it("answers a person's call with the operation, never the agent's text", async () => {
+    // A person's path authorizes normally and finds nothing; that is a different
+    // answer from the one an agent gets.
+    const docSave = capabilities.find((candidate) => candidate.name === "doc.save")!;
+    const result = await docSave.call.invoke(
+      { ...context(person), workspaces: { ...unusedWorkspaces } },
+      { workspaceId: "ws-1" },
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+    if (result.ok) throw new Error("expected the save to find nothing");
+    expect(result.error).not.toBe(AGENT_ANSWERS["doc.save"]);
   });
 
-  it("declares an approval only on a write", () => {
-    for (const capability of capabilities.filter((candidate) => candidate.approval !== undefined)) {
-      expect(capability.effect, capability.name).toBe("write");
-    }
-  });
+  it("keeps every answer as one reviewed paragraph that names its way out", () => {
+    const answerable = Object.values(AGENT_ANSWERS);
 
-  it("names a closed family on every guidance record", () => {
-    for (const capability of capabilities.filter((candidate) => candidate.guidance !== undefined)) {
-      expect(GUIDANCE_FAMILIES, capability.name).toContain(capability.guidance?.family);
-    }
-  });
+    expect(answerable.length).toBeGreaterThan(0);
 
-  it("records why a human-only capability stops", () => {
-    for (const capability of capabilities.filter(
-      (candidate) => candidate.humanOnly !== undefined,
-    )) {
-      expect(Object.keys(HUMAN_ONLY_REASONS), capability.name).toContain(
-        capability.humanOnly?.reason,
+    for (const answer of answerable) {
+      expect(answer.trim().length).toBeGreaterThan(0);
+      expect(answer).not.toContain("\n");
+    }
+
+    // The account-owned answers name the settings route the person opens, so a
+    // moved page breaks a test rather than sending somebody to a 404.
+    for (const capability of accountOwned) {
+      expect(AGENT_ANSWERS[capability.name as keyof typeof AGENT_ANSWERS]).toMatch(
+        /\/dashboard\/(billing|organization)/,
       );
     }
   });
+});
 
-  it("records the chat-thread family as human-only before its capability lands", () => {
-    // #128 adds the chat-thread capabilities and declares them with this
-    // reason; the kind and its reason are recorded now so the first one cannot
-    // ship as a guidance answer or as a gate.
-    expect(HUMAN_ONLY_REASONS["chat-threads"].length).toBeGreaterThan(0);
-    expect(capabilities.map((capability) => capability.name)).not.toContain("chat.thread");
-    expect(GUIDANCE_FAMILIES).not.toContain("chat-threads");
+describe("the fakes the other suites spread in", () => {
+  it("still answers nothing, so a port a test does not use never runs", async () => {
+    await expect(unusedOrganizations.facts("user-1")).resolves.toBeNull();
+    await expect(
+      unusedBilling.account({ userId: "user-1", accountId: "account-1" }),
+    ).resolves.toBeNull();
   });
 });

@@ -33,7 +33,7 @@ which this app has. The question was which parts are worth adopting.
 | Contexts             | One folder per bounded context under `lib/<context>/`: `identity`, `organizations`, `workspace`, `collab`, `ai`, `billing`, `notifications`            | `lib/<context>` is already the documented layout; a second `modules/` tree would give one concept two homes                                                                  |
 | Layering             | Layers are folders inside a context: `status`/`forms`/`contracts`/`presentation` → `rules` → `queries`/`access`/`service` → `capabilities` → `actions` | The order is what matters and it stays enforced; [module-layout](module-layout.md) records the move to one behaviour per file and the barrels that keep the lint zones valid |
 | No `src/` move       | The repo root stays the Next app                                                                                                                       | A move rewrites every import and gains nothing; Next's file conventions are already satisfied                                                                                |
-| Mutations            | Every user-facing mutation is a capability, including the account-owned ones the agent answers with guidance instead of acting                        | One validation/authorization/revalidation pipeline; the agent and the person reach the same record, and only the answer differs                                              |
+| Mutations            | Every user-facing mutation is a capability, including the account-owned ones the agent answers instead of acting                        | One validation/authorization/revalidation pipeline; the agent and the person reach the same record, and only the answer differs                                              |
 | Pre-auth flows       | Sign-in, sign-up, password reset and OAuth stay thin server actions over `identity/authentication.ts`                                                  | A capability is invoked with an authenticated actor; there is no actor before sign-in, so forcing them through `humanContext()` would fake one                               |
 | Result contract      | Domain services return the kernel's failure shape; capabilities add the success payload                                                                | One refusal shape removes a translation layer per context and keeps `{ ok: false, error, hint?, fieldErrors?, limitReached? }` as the only refusal a caller handles          |
 | One rule, one module | Quota copy, roles, slugs and lifecycle invariants each live in one module and are imported                                                             | Three copies of the slug rule and two role checks is how a permissive path appears                                                                                           |
@@ -62,11 +62,11 @@ route or a capability handler calls.
 ### Why both actors share one capability
 
 Handling the two actors is a property of the operation, not of a second
-surface. Every capability is a tool; a `guidance` or `humanOnly` treatment says
-what the agent answers instead of acting, while a person's click performs the
-operation. There is no `callers` list to promote: the programmer writes the
-behaviour for each actor, and the same handler still validates, authorizes and
-revalidates identically on both paths.
+surface. Every capability is a tool; the capability's own `authorize` and `run`
+decide what the agent is answered instead of acting, while a person's click
+performs the operation. There is no `callers` list and no declaration to
+promote: the programmer writes the behaviour for each actor, and the same
+handler still validates, authorizes and revalidates identically on both paths.
 
 ### Why settings live with the owner, not with the feature
 
@@ -154,4 +154,5 @@ lib/capabilities (kernel)        other contexts' published functions
 - An event bus or outbox. The first genuine cross-context side effect beyond a
   direct call gets its own record.
 - Per-workspace RBAC. `workspace/access.ts` is the one place it will narrow.
-- Share links as a capability with `callers: ["human"]` and a narrower token.
+- Share links as a capability the agent answers instead of acting, and a
+  narrower token.
