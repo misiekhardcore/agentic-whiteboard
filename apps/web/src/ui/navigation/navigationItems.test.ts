@@ -36,6 +36,32 @@ describe("navigationFor", () => {
     expect(settingsFor("member")).toEqual(["General", "Billing"]);
   });
 
+  it("groups the sidebar after v1, without the entries that have no page", () => {
+    const navigation = navigationFor({ actor: person, role: "member", accountId: "org-1" });
+
+    expect(navigation.sidebar).toEqual([
+      {
+        label: null,
+        items: [{ href: "/dashboard", label: "Dashboard" }],
+      },
+      {
+        label: "My workspaces",
+        items: [
+          { href: "/workspaces", label: "All workspaces" },
+          { href: "/workspaces/archive", label: "Archived" },
+        ],
+      },
+      {
+        label: "Others",
+        items: [
+          { href: "/dashboard/organization", label: "Organizations" },
+          { href: "/dashboard/billing", label: "Billing" },
+          { href: "/dashboard/settings", label: "Settings" },
+        ],
+      },
+    ]);
+  });
+
   it("names the Organization section on a personal account, which has no member list", () => {
     expect(settingsFor(null)).toEqual(["General", "Billing", "Organization"]);
   });

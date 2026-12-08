@@ -1,9 +1,11 @@
 "use client";
 
+import { Badge } from "@konopskidev/ui/components/badge";
 import { Button } from "@konopskidev/ui/components/button";
 import { Input } from "@konopskidev/ui/components/input";
 import { useState } from "react";
 
+import { groupWorkspacesByStatus } from "./groupWorkspacesByStatus";
 import { matchesWorkspace } from "./matchesWorkspace";
 import { WorkspaceCard } from "./WorkspaceCard";
 import type { WorkspaceCardWorkspace } from "./WorkspaceCard";
@@ -12,6 +14,7 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
   const [query, setQuery] = useState("");
   const visible = workspaces.filter((workspace) => matchesWorkspace(query, workspace));
   const searching = query.trim() !== "";
+  const columns = groupWorkspacesByStatus(visible);
 
   return (
     <div className="flex flex-col gap-4">
@@ -47,11 +50,34 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
           </Button>
         </div>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {visible.map((workspace) => (
-            <WorkspaceCard key={workspace.id} workspace={workspace} />
-          ))}
-        </ul>
+        <div className="overflow-x-auto pb-2" data-testid="workspace-board">
+          <div className="grid grid-cols-[repeat(4,minmax(15rem,1fr))] gap-4">
+            {columns.map((column) => (
+              <section
+                key={column.status}
+                aria-label={column.label}
+                className="flex min-w-0 flex-col gap-3"
+              >
+                <h2 className="flex items-center gap-2 text-sm font-medium">
+                  {column.label}
+                  <Badge variant="secondary">{column.workspaces.length}</Badge>
+                </h2>
+
+                {column.workspaces.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No workspaces in {column.label.toLowerCase()} yet.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-3">
+                    {column.workspaces.map((workspace) => (
+                      <WorkspaceCard key={workspace.id} workspace={workspace} />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

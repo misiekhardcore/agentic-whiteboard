@@ -6,16 +6,18 @@ import type { SessionActor } from "./identity/types";
 
 const MAX_PAGES = 20;
 
-export async function loadWorkspaceIndex(session: SessionActor): Promise<WorkspaceSummaryRecord[]> {
+export async function loadWorkspaceIndex(
+  session: SessionActor,
+  options: { includeArchived?: boolean } = {},
+): Promise<WorkspaceSummaryRecord[]> {
   const workspaces: WorkspaceSummaryRecord[] = [];
   let cursor: string | undefined;
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
-    const result = await invoke(
-      listWorkspaces,
-      capabilityContext(session),
-      cursor === undefined ? {} : { cursor },
-    );
+    const result = await invoke(listWorkspaces, capabilityContext(session), {
+      ...(options.includeArchived === true ? { includeArchived: true } : {}),
+      ...(cursor === undefined ? {} : { cursor }),
+    });
 
     if (!result.ok) {
       throw new Error(`[workspace] the index was refused: ${result.error}`);

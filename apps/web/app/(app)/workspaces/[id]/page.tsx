@@ -117,7 +117,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
 
               <aside
                 aria-label="Agent"
-                className="flex h-[60dvh] min-h-0 flex-col lg:sticky lg:top-12 lg:h-[calc(100dvh-6rem)]"
+                className="flex h-[60dvh] min-h-0 flex-col lg:sticky lg:top-4 lg:h-[calc(100svh-var(--app-header-height)-2rem)]"
               >
                 <AgentPanel workspaceId={id} />
               </aside>
