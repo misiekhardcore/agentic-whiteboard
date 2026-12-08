@@ -92,7 +92,98 @@ describe("workspace.list", () => {
     expect(listForAccount).toHaveBeenCalledWith("account-1", { includeArchived: false });
   });
 
+  it("returns one page, the cursor for the rest and how many rows there are", async () => {
+    const rows = many(25);
+    const contextWith = context(person, { listForAccount: () => Promise.resolve(rows) });
+
+    const first = await invoke(listWorkspaces, contextWith, {});
+
+    if (!first.ok) throw new Error("expected the index to be read");
+    expect(first.workspaces).toHaveLength(20);
+    expect(first.total).toBe(25);
+    expect(first.workspaces[0]?.id).toBe("ws-24");
+    expect(typeof first.nextCursor).toBe("string");
+
+    const second = await invoke(listWorkspaces, contextWith, { cursor: first.nextCursor ?? "" });
+
+    if (!second.ok) throw new Error("expected the second page to be read");
+    expect(second.workspaces.map((workspace) => workspace.id)).toEqual([
+      "ws-4",
+      "ws-3",
+      "ws-2",
+      "ws-1",
+      "ws-0",
+    ]);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it("honours a page size the caller names, up to the cap", async () => {
+    const contextWith = context(person, { listForAccount: () => Promise.resolve(many(25)) });
+
+    const five = await invoke(listWorkspaces, contextWith, { limit: 5 });
+    const tooBig = await invoke(listWorkspaces, contextWith, { limit: 51 });
+
+    if (!five.ok) throw new Error("expected the page to be read");
+    expect(five.workspaces).toHaveLength(5);
+    expect(tooBig).toMatchObject({ ok: false, code: "invalid-input" });
+  });
+
+  it("continues after a cursor whose row is gone", async () => {
+    const rows = many(25);
+    let read: WorkspaceSummaryRecord[] = rows;
+    const contextWith = context(person, { listForAccount: () => Promise.resolve(read) });
+
+    const first = await invoke(listWorkspaces, contextWith, {});
+    if (!first.ok) throw new Error("expected the index to be read");
+
+    read = rows.filter((row) => row.id !== "ws-5");
+    const second = await invoke(listWorkspaces, contextWith, { cursor: first.nextCursor ?? "" });
+
+    if (!second.ok) throw new Error("expected the second page to be read");
+    expect(second.workspaces.map((workspace) => workspace.id)).toEqual([
+      "ws-4",
+      "ws-3",
+      "ws-2",
+      "ws-1",
+      "ws-0",
+    ]);
+  });
+
+  it("abbreviates a description longer than a card's line", async () => {
+    const long = summary({ description: "d".repeat(400) });
+
+    const result = await invoke(
+      listWorkspaces,
+      context(person, { listForAccount: () => Promise.resolve([long]) }),
+      {},
+    );
+
+    if (!result.ok) throw new Error("expected the index to be read");
+    expect(result.workspaces[0]?.description).toHaveLength(280);
+    expect(result.workspaces[0]?.description?.endsWith("…")).toBe(true);
+  });
+
+  it("refuses a cursor it cannot read", async () => {
+    const result = await invoke(
+      listWorkspaces,
+      context(person, { listForAccount: () => Promise.resolve(many(3)) }),
+      { cursor: "nonsense" },
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+
   it("declares no change of its own: publishing belongs to the write", () => {
     expect(listWorkspaces.changes).toBeUndefined();
   });
 });
+
+function many(count: number): WorkspaceSummaryRecord[] {
+  return Array.from({ length: count }, (_, index) =>
+    summary({
+      id: `ws-${index}`,
+      name: `Workspace ${index}`,
+      lastActivityAt: new Date(Date.UTC(2026, 10, 1 + index)).toISOString(),
+    }),
+  );
+}

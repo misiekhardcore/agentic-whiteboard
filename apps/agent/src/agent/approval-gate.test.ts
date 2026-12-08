@@ -5,7 +5,7 @@ import type { DocProjection } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
-import { ScriptedChatModel } from "../test-support/scripted-model";
+import { classified, ScriptedChatModel } from "../test-support/scripted-model";
 
 import { declineMessage } from "./approvals";
 import type { AgentGraphDependencies } from "./graph";
@@ -129,7 +129,7 @@ describe("what the model reads after a decline", () => {
 describe("a parked call", () => {
   it("parks before anything changes, with the call held by the checkpoint alone", async () => {
     const scrub = gate();
-    const first = new ScriptedChatModel([archiveCall()]);
+    const first = new ScriptedChatModel(classified("workspace", archiveCall()));
     const dependencies = scrub.dependencies(first);
 
     const parked = await runAgentTurn(dependencies, "Archive this workspace");
@@ -149,7 +149,10 @@ describe("a parked call", () => {
 
   it("commits once when the person approves", async () => {
     const scrub = gate();
-    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    await runAgentTurn(
+      scrub.dependencies(new ScriptedChatModel(classified("workspace", archiveCall()))),
+      "Archive it",
+    );
 
     const second = new ScriptedChatModel([new AIMessage("Archived.")]);
     const resumed = await resumeAgentTurn(scrub.dependencies(second), {
@@ -169,7 +172,10 @@ describe("a parked call", () => {
 
   it("writes nothing when the person declines, and hands the model the note", async () => {
     const scrub = gate();
-    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    await runAgentTurn(
+      scrub.dependencies(new ScriptedChatModel(classified("workspace", archiveCall()))),
+      "Archive it",
+    );
 
     const resumed = await resumeAgentTurn(
       scrub.dependencies(new ScriptedChatModel([new AIMessage("I did not archive it.")])),
@@ -187,7 +193,10 @@ describe("a parked call", () => {
 
   it("runs a read in a resumed turn, which is not the call that was approved", async () => {
     const scrub = gate();
-    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    await runAgentTurn(
+      scrub.dependencies(new ScriptedChatModel(classified("workspace", archiveCall()))),
+      "Archive it",
+    );
 
     const model = new ScriptedChatModel([
       new AIMessage({
@@ -212,16 +221,19 @@ describe("a parked call", () => {
 
   it("parks two gated calls separately, so each is answered on its own", async () => {
     const scrub = gate();
-    const model = new ScriptedChatModel([
-      new AIMessage({
-        content: "",
-        tool_calls: [
-          { id: "call-1", name: "workspace.archive", args: {} },
-          { id: "call-2", name: "workspace.archive", args: {} },
-        ],
-      }),
-      new AIMessage("Archived the first."),
-    ]);
+    const model = new ScriptedChatModel(
+      classified(
+        "workspace",
+        new AIMessage({
+          content: "",
+          tool_calls: [
+            { id: "call-1", name: "workspace.archive", args: {} },
+            { id: "call-2", name: "workspace.archive", args: {} },
+          ],
+        }),
+        new AIMessage("Archived the first."),
+      ),
+    );
     const dependencies = scrub.dependencies(model);
 
     const parked = await runAgentTurn(dependencies, "Archive both workspaces");
@@ -249,7 +261,9 @@ describe("a parked call", () => {
 
   it("parks the next proposal after a revise", async () => {
     const scrub = gate();
-    const model = new ScriptedChatModel([archiveCall("call-1"), archiveCall("call-2")]);
+    const model = new ScriptedChatModel(
+      classified("workspace", archiveCall("call-1"), archiveCall("call-2")),
+    );
     const composed = scrub.dependencies(model);
 
     await runAgentTurn(composed, "Archive this workspace");
@@ -270,7 +284,10 @@ describe("a parked call", () => {
 
   it("answers a second resume with nothing, so one card commits once", async () => {
     const scrub = gate();
-    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    await runAgentTurn(
+      scrub.dependencies(new ScriptedChatModel(classified("workspace", archiveCall()))),
+      "Archive it",
+    );
 
     const answer = {
       toolCallId: "call-1",
@@ -288,13 +305,16 @@ describe("a parked call", () => {
 
   it("does not park a capability that declares no approval", async () => {
     const scrub = gate();
-    const model = new ScriptedChatModel([
-      new AIMessage({
-        content: "",
-        tool_calls: [{ id: "call-restore", name: "workspace.restore", args: {} }],
-      }),
-      new AIMessage("Restored."),
-    ]);
+    const model = new ScriptedChatModel(
+      classified(
+        "workspace",
+        new AIMessage({
+          content: "",
+          tool_calls: [{ id: "call-restore", name: "workspace.restore", args: {} }],
+        }),
+        new AIMessage("Restored."),
+      ),
+    );
 
     const outcome = await runAgentTurn(scrub.dependencies(model), "Restore ws-1");
 

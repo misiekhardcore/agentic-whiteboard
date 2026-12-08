@@ -10,6 +10,10 @@ export type ModelCall = {
   signal: AbortSignal | undefined;
 };
 
+export function classified(intent: "workspace" | "content", ...replies: AIMessage[]): AIMessage[] {
+  return [new AIMessage(JSON.stringify({ intent })), ...replies];
+}
+
 export class ScriptedChatModel extends BaseChatModel {
   readonly calls: ModelCall[] = [];
   boundTools: AgentTool[][] = [];

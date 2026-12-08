@@ -132,7 +132,7 @@ describe("the agent's tool catalog", () => {
     const shapeOfDefinition = (name: string) =>
       shapeOf(definitions.find((definition) => definition.name === name)!);
 
-    expect(shapeOfDefinition("doc.read")).toEqual(["view"]);
+    expect(shapeOfDefinition("doc.read")).toEqual(["view", "limit", "cursor"]);
     expect(shapeOfDefinition("doc.append")).toEqual(["block"]);
     expect(shapeOfDefinition("doc.replace")).toEqual(["blockId", "block"]);
     expect(shapeOfDefinition("workspace.archive")).toEqual([]);

@@ -217,8 +217,11 @@ describe("the dashboard conversation's classify and dispatch", () => {
     expect(refusal?.output?.error).toContain("not one of this request's tools");
   });
 
-  it("keeps the whole catalogue on a workspace run, without classifying", async () => {
-    const model = new ScriptedChatModel([new AIMessage("Here is the document.")]);
+  it("classifies a workspace run and binds only its target's tools", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage('{"intent":"content"}'),
+      new AIMessage("Here is the document."),
+    ]);
     const { port } = catalog();
     const deps = dependencies(model, {
       catalog: port,
@@ -227,8 +230,45 @@ describe("the dashboard conversation's classify and dispatch", () => {
 
     await runAgentTurn(deps, "Summarise this document.");
 
+    expect(model.calls).toHaveLength(2);
+    expect(offeredNames(model)).toEqual(["doc.read", "workspace.read"]);
+  });
+
+  it("binds the workspace target's tools on a workspace run, not the document's", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage('{"intent":"workspace"}'),
+      new AIMessage("Renamed."),
+    ]);
+    const { port } = catalog();
+    const deps = dependencies(model, {
+      catalog: port,
+      run: { ...dashboardRun, workspaceId: "ws-1" },
+    });
+
+    await runAgentTurn(deps, "Rename this workspace.");
+
+    expect(offeredNames(model)).toEqual([
+      "doc.read",
+      "workspace.createFromPlan",
+      "workspace.list",
+      "workspace.read",
+    ]);
+  });
+
+  it("answers an account request in a workspace run without binding a tool", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage('{"intent":"account","capability":"member.invite"}'),
+    ]);
+    const { port, prepared } = catalog();
+
+    const outcome = await runAgentTurn(
+      dependencies(model, { catalog: port, run: { ...dashboardRun, workspaceId: "ws-1" } }),
+      "Invite Dana to the team",
+    );
+
+    expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(1);
-    expect(offeredNames(model)).toEqual([...allTools].sort());
+    expect(prepared).toEqual([]);
   });
 
   it("falls back to the workspace specialist when the classifier's answer is unreadable", () => {
@@ -241,5 +281,11 @@ describe("the dashboard conversation's classify and dispatch", () => {
       intent: "workspace",
     });
     expect(parseClassification('{"intent":"nonsense"}')).toEqual({ intent: "workspace" });
+    expect(
+      parseClassification("I think this is about the document.", { intent: "content" }),
+    ).toEqual({ intent: "content" });
+    expect(
+      parseClassification('{"intent":"account","capability":"chat.thread"}', { intent: "content" }),
+    ).toEqual({ intent: "content" });
   });
 });

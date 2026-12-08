@@ -61,6 +61,31 @@ function context(actor: Actor, rooms?: RoomOwnerPort): CapabilityContext {
   };
 }
 
+const longProjection: DocProjection = {
+  blocks: Array.from({ length: 5 }, (_, index) => ({
+    id: `block-${index + 1}`,
+    kind: "paragraph" as const,
+    level: null,
+    text: `Paragraph ${index + 1}`,
+    updatedBy: null,
+  })),
+};
+
+function withProjection(content: DocProjection): CapabilityContext {
+  return {
+    ...context(person),
+    rooms: createInMemoryRoomOwner({
+      rooms: [
+        {
+          room: { kind: "doc", id: workspace.docRoomId, accountId: workspace.accountId },
+          content,
+          revision: "rev-4",
+        },
+      ],
+    }),
+  };
+}
+
 describe("doc.read", () => {
   it("returns the outline with the room's revision", async () => {
     const result = await invoke(docRead, context(person), {
@@ -68,7 +93,13 @@ describe("doc.read", () => {
       view: { kind: "outline" },
     });
 
-    expect(result).toEqual({ ok: true, revision: "rev-4", blocks: projection.blocks });
+    expect(result).toMatchObject({
+      ok: true,
+      revision: "rev-4",
+      blocks: projection.blocks,
+      nextCursor: null,
+      total: 3,
+    });
   });
 
   it("returns a range addressed by block identity", async () => {
@@ -99,6 +130,57 @@ describe("doc.read", () => {
     });
 
     expect(result).toMatchObject({ ok: true, blocks: [{ id: "block-2" }, { id: "block-3" }] });
+  });
+
+  it("returns one page of the outline and the cursor for the rest", async () => {
+    const result = await invoke(docRead, withProjection(longProjection), {
+      workspaceId: "ws-1",
+      view: { kind: "outline" },
+      limit: 2,
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      total: 5,
+      nextCursor: "block-2",
+      blocks: [{ id: "block-1" }, { id: "block-2" }],
+    });
+  });
+
+  it("continues the outline from its cursor", async () => {
+    const result = await invoke(docRead, withProjection(longProjection), {
+      workspaceId: "ws-1",
+      view: { kind: "outline" },
+      limit: 2,
+      cursor: "block-2",
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      total: 5,
+      nextCursor: "block-4",
+      blocks: [{ id: "block-3" }, { id: "block-4" }],
+    });
+  });
+
+  it("refuses a page cursor the document no longer has", async () => {
+    const result = await invoke(docRead, withProjection(longProjection), {
+      workspaceId: "ws-1",
+      view: { kind: "outline" },
+      cursor: "block-gone",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+
+  it("refuses a page larger than one read may ask for", async () => {
+    const result = await invoke(docRead, withProjection(longProjection), {
+      workspaceId: "ws-1",
+      view: { kind: "outline" },
+      limit: 101,
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "invalid-input" });
   });
 
   it("lets an agent read the same document", async () => {

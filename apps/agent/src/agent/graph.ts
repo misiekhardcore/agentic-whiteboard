@@ -8,6 +8,7 @@ import {
   ToolMessage,
 } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
+import { convertToOpenAITool } from "@langchain/core/utils/function_calling";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import {
   Annotation,
@@ -24,9 +25,9 @@ import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
 import { declineMessage } from "./approvals";
-import { cancelledToolResults, trimMessages } from "./messages";
+import { cancelledToolResults, CHARS_PER_TOKEN, estimateTokens, trimMessages } from "./messages";
 import { reasoningTextOf } from "./reasoning";
-import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
+import type { AgentRunContext, AgentTool, ToolCatalog, ToolResult } from "./tools";
 
 export type AgentOutcome = {
   status: Exclude<AgentRunStatus, "running">;
@@ -61,7 +62,14 @@ export type AgentGraphDependencies = {
   newId?: () => string;
   recursionLimit?: number;
   approverUserId?: string | null;
+  requestTokens?: number;
 };
+
+export const DEFAULT_REQUEST_TOKENS = 5_000;
+
+const MIN_MESSAGE_TOKENS = 500;
+
+const RESERVE_TOKENS = 100;
 
 export const SPECIALISTS = ["workspace", "content"] as const;
 export type Specialist = (typeof SPECIALISTS)[number];
@@ -80,9 +88,43 @@ export type AccountCapability = (typeof ACCOUNT_CAPABILITIES)[number];
 
 type Classification = { intent: Specialist } | { intent: "account"; capability: AccountCapability };
 
-const SPECIALIST_TOOLS: Record<Specialist, readonly string[]> = {
-  workspace: ["workspace.list", "workspace.createFromPlan"],
-  content: ["workspace.list"],
+const SPECIALIST_TOOLS: Record<"dashboard" | "workspace", Record<Specialist, readonly string[]>> = {
+  dashboard: {
+    workspace: ["workspace.list", "workspace.createFromPlan"],
+    content: ["workspace.list"],
+  },
+  workspace: {
+    workspace: [
+      "workspace.list",
+      "workspace.read",
+      "doc.read",
+      "canvas.read",
+      "workspace.create",
+      "workspace.createFromPlan",
+      "workspace.archive",
+      "workspace.restore",
+    ],
+    content: [
+      "workspace.read",
+      "doc.read",
+      "canvas.read",
+      "doc.connection",
+      "doc.read",
+      "doc.append",
+      "doc.replace",
+      "doc.save",
+      "canvas.read",
+      "canvas.create",
+      "canvas.update",
+      "canvas.delete",
+      "canvas.label",
+      "canvas.move",
+      "canvas.place",
+      "canvas.align",
+      "canvas.stack",
+      "canvas.distribute",
+    ],
+  },
 };
 
 const ACCOUNT_MENU = ACCOUNT_CAPABILITIES.map((name) => {
@@ -125,21 +167,19 @@ const AgentState = Annotation.Root({
 
 const SYSTEM_PROMPT = [
   "You are the agent inside a collaborative whiteboard workspace.",
-  "Read with `doc.read` before answering about the document, and with",
-  "`canvas.read` before changing the canvas. If a tool cannot find what was",
-  "asked for, say so plainly.",
+  "You act for one person.",
+  "Answer from what you actually read, and say plainly when something is missing.",
 ].join(" ");
 
 const DASHBOARD_PROMPT = [
   SYSTEM_PROMPT,
   "This conversation is on the dashboard and no workspace is open.",
   "The board is the account's workspaces grouped by stage; it never holds a",
-  "document's headings. Call `workspace.list` before answering any question",
-  "about the person's workspaces or the board, even when the transcript",
-  "already mentions one, and answer only with the rows it returns. Call",
-  "`workspace.createFromPlan` when the person describes a project to set up.",
+  "document's headings.",
   "Never describe a document's contents.",
 ].join(" ");
+
+export { DASHBOARD_PROMPT, SYSTEM_PROMPT };
 
 type ToolApproval = {
   id: string;
@@ -228,6 +268,51 @@ function modelFacing(output: unknown): unknown {
   const copy = { ...(output as Record<string, unknown>) };
   delete copy.records;
   return copy;
+}
+
+function toolSchemaTokens(definitions: readonly AgentTool[]): number {
+  return definitions.reduce((total, definition) => {
+    const wire = JSON.stringify(convertToOpenAITool(definition as never));
+    return total + Math.ceil(wire.length / CHARS_PER_TOKEN);
+  }, 0);
+}
+
+export type ProviderLimit = "size" | "rate";
+
+const SIZE_LIMIT =
+  /request too large|too many tokens|context length|maximum context|reduce the length|prompt is too long/i;
+const RATE_LIMIT = /rate limit|tokens per minute|token per minute|too many requests|\btpm\b/i;
+
+export function limitKindOf(error: unknown): ProviderLimit | null {
+  let current: unknown = error;
+
+  for (let depth = 0; depth < 6 && current !== null && typeof current === "object"; depth += 1) {
+    const record = current as {
+      status?: unknown;
+      statusCode?: unknown;
+      message?: unknown;
+      cause?: unknown;
+    };
+
+    const status = record.status ?? record.statusCode;
+    const message = typeof record.message === "string" ? record.message : "";
+
+    if (SIZE_LIMIT.test(message) || status === 413) return "size";
+    if (RATE_LIMIT.test(message) || status === 429) return "rate";
+
+    current = record.cause;
+  }
+
+  return null;
+}
+
+function requestTokensFor(dependencies: AgentGraphDependencies): number {
+  if (dependencies.requestTokens !== undefined && dependencies.requestTokens > 0) {
+    return dependencies.requestTokens;
+  }
+
+  const configured = Number(process.env.AGENT_REQUEST_TOKENS);
+  return Number.isFinite(configured) && configured > 0 ? configured : DEFAULT_REQUEST_TOKENS;
 }
 
 function toolResult(call: { id: string; name: string }, result: ToolResult): ToolMessage {
@@ -330,7 +415,10 @@ function answerObjectIn(text: string): { intent?: unknown; capability?: unknown 
   }
 }
 
-export function parseClassification(text: string): Classification {
+export function parseClassification(
+  text: string,
+  fallback: Classification = { intent: "workspace" },
+): Classification {
   const parsed = answerObjectIn(text);
   const intent = parsed?.intent;
 
@@ -344,32 +432,73 @@ export function parseClassification(text: string): Classification {
       return { intent: "account", capability: capability as AccountCapability };
     }
 
-    return { intent: "workspace" };
+    return fallback;
   }
 
   if (intent === "workspace" || intent === "content") {
     return { intent };
   }
 
-  return { intent: "workspace" };
+  return fallback;
 }
 
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
-  const boundModel =
-    run.workspaceId !== null && definitions.length > 0 ? model.bindTools!(definitions) : model;
   const newId = dependencies.newId ?? (() => crypto.randomUUID());
+  const requestTokens = requestTokensFor(dependencies);
+
+  async function ask(
+    bound: { invoke: typeof model.invoke },
+    system: string,
+    history: readonly BaseMessage[],
+    budget: number,
+  ): Promise<BaseMessage> {
+    const call = (maxTokens: number) =>
+      bound.invoke([new SystemMessage(system), ...trimMessages(history, { maxTokens })], {
+        signal,
+      });
+
+    try {
+      return await call(budget);
+    } catch (error) {
+      const limit = limitKindOf(error);
+      if (limit === null) throw error;
+
+      console.error("[agent] the model refused the call", limit, error);
+
+      if (limit === "rate") {
+        throw new RunEnded({ status: "failed", reason: "model-rate-limited" });
+      }
+
+      try {
+        return await call(Math.max(MIN_MESSAGE_TOKENS, Math.floor(budget / 2)));
+      } catch (retryError) {
+        const retryLimit = limitKindOf(retryError);
+        if (retryLimit === null) throw retryError;
+        console.error("[agent] the model refused the retry", retryLimit, retryError);
+
+        throw new RunEnded({
+          status: "failed",
+          reason: retryLimit === "rate" ? "model-rate-limited" : "conversation-too-long",
+        });
+      }
+    }
+  }
+
+  function toolNamesFor(specialist: Specialist): readonly string[] {
+    return SPECIALIST_TOOLS[run.workspaceId === null ? "dashboard" : "workspace"][specialist];
+  }
 
   function definitionsFor(state: typeof AgentState.State) {
-    if (state.specialist === null) return definitions;
-    const allowed = new Set(SPECIALIST_TOOLS[state.specialist]);
+    if (state.specialist === null) return [];
+    const allowed = new Set(toolNamesFor(state.specialist));
     return definitions.filter((definition) => allowed.has(definition.name));
   }
 
   function allowedFor(specialist: Specialist | null, name: string): boolean {
-    if (specialist === null) return true;
-    return SPECIALIST_TOOLS[specialist].includes(name);
+    if (specialist === null) return false;
+    return toolNamesFor(specialist).includes(name);
   }
 
   async function classify(state: typeof AgentState.State) {
@@ -379,16 +508,25 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     }
 
     const request = newestRequest(state.messages);
-    const response = await model.invoke([
-      new SystemMessage(CLASSIFIER_PROMPT),
-      new HumanMessage({ content: request }),
-    ]);
+    const classifierTokens = Math.max(
+      MIN_MESSAGE_TOKENS,
+      requestTokens - estimateTokens(new SystemMessage(CLASSIFIER_PROMPT)) - RESERVE_TOKENS,
+    );
+    const response = await ask(
+      model,
+      CLASSIFIER_PROMPT,
+      [new HumanMessage({ content: request })],
+      classifierTokens,
+    );
 
     const usage = usageOf(response);
     if (usage !== null) dependencies.onUsage?.(usage);
 
     const text = typeof response.content === "string" ? response.content : "";
-    const classification = parseClassification(text);
+    const classification = parseClassification(
+      text,
+      run.workspaceId === null ? { intent: "workspace" } : { intent: "content" },
+    );
 
     return classification.intent === "account"
       ? { specialist: null, answer: classification.capability }
@@ -411,16 +549,18 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       return { messages: [new AIMessage({ content: text })] };
     }
     const tools = definitionsFor(state);
-    const bound =
-      state.specialist === null ? boundModel : tools.length > 0 ? model.bindTools!(tools) : model;
+    const bound = tools.length > 0 ? model.bindTools!(tools) : model;
+    const system = run.workspaceId === null ? DASHBOARD_PROMPT : SYSTEM_PROMPT;
 
-    const response = await bound.invoke(
-      [
-        new SystemMessage(run.workspaceId === null ? DASHBOARD_PROMPT : SYSTEM_PROMPT),
-        ...trimMessages(state.messages),
-      ],
-      { signal },
+    const messageTokens = Math.max(
+      MIN_MESSAGE_TOKENS,
+      requestTokens -
+        estimateTokens(new SystemMessage(system)) -
+        toolSchemaTokens(tools) -
+        RESERVE_TOKENS,
     );
+
+    const response = await ask(bound, system, state.messages, messageTokens);
 
     const usage = usageOf(response);
     if (usage !== null) dependencies.onUsage?.(usage);
@@ -569,7 +709,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     .addNode("classify", classify)
     .addNode("reason", reason)
     .addNode("tools", tools)
-    .addConditionalEdges(START, () => (run.workspaceId === null ? "classify" : "reason"))
+    .addEdge(START, "classify")
     .addEdge("classify", "reason")
     .addConditionalEdges("reason", routeReason)
     .addEdge("tools", "reason")

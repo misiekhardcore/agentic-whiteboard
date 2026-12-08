@@ -11,7 +11,7 @@ import { createToolCatalog } from "./agent/tools";
 import { createAgentServer } from "./server";
 import type { AgentServerOptions } from "./server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
-import { ScriptedChatModel } from "./test-support/scripted-model";
+import { classified, ScriptedChatModel } from "./test-support/scripted-model";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
 
@@ -64,7 +64,9 @@ describe("the agent service's turn surface", () => {
   it("streams the AI SDK UI message stream and closes the run idle", async () => {
     const memory = memoryAgentStore();
     memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
-    const { model, checkpointer } = scripted([new AIMessage("Hello from the document.")]);
+    const { model, checkpointer } = scripted(
+      classified("content", new AIMessage("Hello from the document.")),
+    );
 
     const result = await withServer(
       { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
@@ -131,7 +133,7 @@ describe("the agent service's turn surface", () => {
       },
     };
 
-    const { model, checkpointer } = scripted([new AIMessage("Read it.")]);
+    const { model, checkpointer } = scripted(classified("content", new AIMessage("Read it.")));
 
     const result = await withServer(
       { store, model, checkpointer, heartbeatIntervalMs: 60_000 },
@@ -176,13 +178,16 @@ describe("the agent service's turn surface", () => {
       workspaces,
       rooms: createInMemoryRoomOwner({ rooms: [] }),
     });
-    const { model, checkpointer } = scripted([
-      new AIMessage({
-        content: "",
-        tool_calls: [{ id: "call-1", name: "workspace.archive", args: {} }],
-      }),
-      new AIMessage("Archived."),
-    ]);
+    const { model, checkpointer } = scripted(
+      classified(
+        "workspace",
+        new AIMessage({
+          content: "",
+          tool_calls: [{ id: "call-1", name: "workspace.archive", args: {} }],
+        }),
+        new AIMessage("Archived."),
+      ),
+    );
 
     const result = await withServer(
       {
@@ -262,13 +267,16 @@ describe("the agent service's turn surface", () => {
       workspaces,
       rooms: createInMemoryRoomOwner({ rooms: [] }),
     });
-    const { model, checkpointer } = scripted([
-      new AIMessage({
-        content: "",
-        tool_calls: [{ id: "call-1", name: "workspace.archive", args: {} }],
-      }),
-      new AIMessage("Archived."),
-    ]);
+    const { model, checkpointer } = scripted(
+      classified(
+        "workspace",
+        new AIMessage({
+          content: "",
+          tool_calls: [{ id: "call-1", name: "workspace.archive", args: {} }],
+        }),
+        new AIMessage("Archived."),
+      ),
+    );
 
     const result = await withServer(
       {
@@ -319,7 +327,7 @@ describe("the agent service's turn surface", () => {
   it("has no second copy of the transcript: a new process reads the checkpoint", async () => {
     const memory = memoryAgentStore();
     memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
-    const { model, checkpointer } = scripted([new AIMessage("Remembered.")]);
+    const { model, checkpointer } = scripted(classified("content", new AIMessage("Remembered.")));
     const shared = { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 };
 
     await withServer(shared, async (url) => {
@@ -349,7 +357,7 @@ describe("the agent service's turn surface", () => {
   it("answers a resend of a finished run with its terminal state", async () => {
     const memory = memoryAgentStore();
     memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
-    const { model, checkpointer } = scripted([new AIMessage("Done.")]);
+    const { model, checkpointer } = scripted(classified("content", new AIMessage("Done.")));
 
     const status = await withServer(
       { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
@@ -473,6 +481,54 @@ describe("the agent service's turn surface", () => {
     expect(memory.runs.get("run-1")).toMatchObject({
       status: "failed",
       abortReason: "model-not-configured",
+    });
+  });
+
+  it("tells the person a conversation is too long instead of relaying the provider's error", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+
+    class TooLargeModel extends ScriptedChatModel {
+      override _generate(
+        messages: BaseMessage[],
+        options?: { signal?: AbortSignal },
+      ): Promise<ChatResult> {
+        this.calls.push({ messages, signal: options?.signal });
+        return Promise.reject(
+          Object.assign(
+            new Error(
+              "Request too large for model `llama-3.3-70b-versatile` on tokens per minute (TPM): " +
+                "Limit 8000, Requested 8612, please reduce your message size and try again.",
+            ),
+            { status: 413 },
+          ),
+        );
+      }
+    }
+
+    const result = await withServer(
+      {
+        store: memory.store,
+        model: new TooLargeModel([]),
+        checkpointer: new MemorySaver(),
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        const response = await fetch(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "What is on my board?" }),
+        });
+
+        return response.text();
+      },
+    );
+
+    expect(result).not.toContain("8612");
+    expect(result).toContain("more than the model can take");
+    expect(memory.runs.get("run-1")).toMatchObject({
+      status: "failed",
+      abortReason: "conversation-too-long",
     });
   });
 

@@ -15,6 +15,10 @@ const blockSchema = z.object({
   updatedBy: z.string().nullable(),
 });
 
+export const DEFAULT_READ_PAGE = 40;
+
+export const MAX_READ_PAGE = 100;
+
 const viewSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("outline") }),
   z.object({
@@ -43,15 +47,25 @@ function selectBlocks(blocks: readonly DocBlock[], view: DocView): DocBlock[] | 
 }
 
 export const docRead = defineCapability<
-  { workspaceId: string; view: DocView },
-  { revision: string; blocks: DocBlock[] },
+  { workspaceId: string; view: DocView; limit?: number; cursor?: string },
+  { revision: string; blocks: DocBlock[]; nextCursor: string | null; total: number },
   WorkspaceRecord
 >({
   name: "doc.read",
   description:
-    "Read a workspace document's outline, a range of blocks, or blocks matching a search.",
-  input: z.object({ workspaceId: z.string().min(1), view: viewSchema }),
-  output: z.object({ revision: z.string(), blocks: z.array(blockSchema) }),
+    "Read a workspace document before quoting or changing it: its outline, an identity-addressed range of blocks, or the blocks matching a search. One call returns one page with `nextCursor` for the rest, and `total` says how many blocks matched.",
+  input: z.object({
+    workspaceId: z.string().min(1),
+    view: viewSchema,
+    limit: z.number().int().min(1).max(MAX_READ_PAGE).optional(),
+    cursor: z.string().min(1).optional(),
+  }),
+  output: z.object({
+    revision: z.string(),
+    blocks: z.array(blockSchema),
+    nextCursor: z.string().nullable(),
+    total: z.number().int().nonnegative(),
+  }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
@@ -78,6 +92,23 @@ export const docRead = defineCapability<
       return refusal("not-found", "That block is no longer in the document.");
     }
 
-    return success({ revision: snapshot.revision, blocks });
+    const start = input.cursor === undefined ? 0 : indexAfter(blocks, input.cursor);
+    if (start === null) return refusal("not-found", "That page is no longer in the document.");
+
+    const limit = input.limit ?? DEFAULT_READ_PAGE;
+    const page = blocks.slice(start, start + limit);
+    const last = page.at(-1);
+
+    return success({
+      revision: snapshot.revision,
+      blocks: page,
+      nextCursor: last === undefined || start + limit >= blocks.length ? null : last.id,
+      total: blocks.length,
+    });
   },
 });
+
+function indexAfter(blocks: readonly DocBlock[], cursor: string): number | null {
+  const index = blocks.findIndex((block) => block.id === cursor);
+  return index === -1 ? null : index + 1;
+}

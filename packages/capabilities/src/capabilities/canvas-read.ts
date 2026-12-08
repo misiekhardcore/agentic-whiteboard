@@ -94,16 +94,29 @@ function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): Focu
 
 export const canvasRead = defineCapability<
   { workspaceId: string },
-  { revision: string; shapes: FocusedShapeOrUnknown[] },
+  {
+    revision: string;
+    shapes: FocusedShapeOrUnknown[];
+    total: number;
+    truncated: boolean;
+  },
   WorkspaceRecord
 >({
   name: "canvas.read",
-  description: "Read the canvas as focused shapes; names the ids other verbs take.",
+  description:
+    "Read the canvas before describing or changing it: focused shapes in z-order, naming the ids the write verbs take. `total` is how many shapes the canvas holds; `truncated` means only the first page was returned.",
   input: z.object({ workspaceId: z.string().min(1) }),
   output: z.object({
     revision: z.string(),
     shapes: z.array(z.union([focusedShapeSchema, unknownShapeSchema])),
-  }) as unknown as OutputSchema<{ revision: string; shapes: FocusedShapeOrUnknown[] }>,
+    total: z.number().int().nonnegative(),
+    truncated: z.boolean(),
+  }) as unknown as OutputSchema<{
+    revision: string;
+    shapes: FocusedShapeOrUnknown[];
+    total: number;
+    truncated: boolean;
+  }>,
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
@@ -121,12 +134,15 @@ export const canvasRead = defineCapability<
       return refusal("unavailable", "The canvas service returned no readable shapes.");
     }
 
-    const shapes = sortCanvasShapes(snapshot.content.shapes).slice(0, MAX_SHAPES);
+    const all = sortCanvasShapes(snapshot.content.shapes);
+    const shapes = all.slice(0, MAX_SHAPES);
     const bindings = snapshot.content.bindings;
 
     return success({
       revision: snapshot.revision,
       shapes: shapes.map((shape) => focusedOf(shape, bindings)),
+      total: all.length,
+      truncated: all.length > shapes.length,
     });
   },
 });

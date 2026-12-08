@@ -1,7 +1,14 @@
-import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
+import { AIMessage, HumanMessage, isToolMessage, ToolMessage } from "@langchain/core/messages";
 import { describe, expect, it } from "vitest";
 
-import { cancelledToolResults, trimMessages, toUiMessages } from "./messages";
+import {
+  cancelledToolResults,
+  CHARS_PER_TOKEN,
+  estimateTokens,
+  MESSAGE_OVERHEAD,
+  trimMessages,
+  toUiMessages,
+} from "./messages";
 
 describe("the checkpoint-to-UI converter", () => {
   it("renders a tool call and its result as parts of one assistant message", () => {
@@ -88,31 +95,141 @@ describe("the checkpoint-to-UI converter", () => {
 });
 
 describe("the model's view", () => {
-  it("keeps the newest messages within the budget", () => {
-    const messages = [
-      new HumanMessage("a".repeat(100)),
-      new AIMessage("b".repeat(100)),
-      new HumanMessage("newest"),
-    ];
+  const body = (tokens: number) => "x".repeat(Math.ceil(tokens * CHARS_PER_TOKEN));
 
-    expect(trimMessages(messages, 150).map((message) => message.content)).toEqual([
-      "b".repeat(100),
-      "newest",
-    ]);
+  it("counts tokens, not characters", () => {
+    expect(estimateTokens(new HumanMessage(body(1_000)))).toBe(1_000 + MESSAGE_OVERHEAD);
+    expect(estimateTokens(new HumanMessage(body(8_000)))).toBeGreaterThan(7_000);
   });
 
-  it("never starts with a tool result whose call was trimmed", () => {
+  it("counts a tool call's arguments and the model's own reasoning", () => {
+    const call = new AIMessage({
+      content: "",
+      tool_calls: [{ id: "call-1", name: "doc.read", args: { view: { query: body(100) } } }],
+    });
+    const reasoning = new AIMessage({
+      content: "",
+      additional_kwargs: { reasoning_content: body(200) },
+    });
+
+    expect(estimateTokens(call)).toBeGreaterThan(estimateTokens(new AIMessage("")));
+    expect(estimateTokens(reasoning)).toBeGreaterThan(150);
+  });
+
+  it("keeps the longest suffix that starts a turn within the budget", () => {
     const messages = [
-      new HumanMessage("old"),
+      new HumanMessage(body(100)),
+      new AIMessage(body(100)),
+      new HumanMessage(body(100)),
+      new AIMessage(body(100)),
+    ];
+
+    const kept = trimMessages(messages, { maxTokens: 220 });
+
+    expect(kept.map((message) => message.getType())).toEqual(["human", "ai"]);
+    expect(kept.map((message) => message.content)).toEqual([body(100), body(100)]);
+  });
+
+  it("never starts the view in the middle of a turn", () => {
+    const messages = [
+      new HumanMessage(body(2)),
       new AIMessage({
         content: "",
         tool_calls: [{ id: "call-1", name: "doc.read", args: {} }],
       }),
-      new ToolMessage({ tool_call_id: "call-1", content: "x".repeat(200) }),
-      new HumanMessage("newest"),
+      new ToolMessage({ tool_call_id: "call-1", content: body(100) }),
+      new HumanMessage(body(2)),
     ];
 
-    expect(trimMessages(messages, 10).map((message) => message.getType())).toEqual(["human"]);
+    const kept = trimMessages(messages, { maxTokens: 60 });
+
+    expect(kept.map((message) => message.getType())).toEqual(["human"]);
+  });
+
+  it("digests every tool result older than the newest two", () => {
+    const result = (toolCallId: string) =>
+      new ToolMessage({
+        tool_call_id: toolCallId,
+        name: "doc.read",
+        content: JSON.stringify({ ok: true, blocks: body(40) }),
+      });
+    const messages = [
+      new HumanMessage("Read it."),
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          { id: "call-1", name: "doc.read", args: {} },
+          { id: "call-2", name: "doc.read", args: {} },
+          { id: "call-3", name: "doc.read", args: {} },
+        ],
+      }),
+      result("call-1"),
+      result("call-2"),
+      result("call-3"),
+    ];
+
+    const kept = trimMessages(messages, { maxTokens: 5_000, keepResults: 2 }).filter(isToolMessage);
+
+    expect(kept[0]?.content).toContain("result omitted");
+    expect(kept[0]?.content).toContain("doc.read");
+    expect(kept[1]?.content).toBe(messages[3]?.content);
+    expect(kept[2]?.content).toBe(messages[4]?.content);
+  });
+
+  it("keeps a failed tool result readable instead of digesting it", () => {
+    const failed = new ToolMessage({
+      tool_call_id: "call-1",
+      name: "doc.read",
+      content: JSON.stringify({
+        ok: false,
+        code: "unavailable",
+        error: "The document is unavailable right now.",
+      }),
+      status: "error",
+    });
+    const messages = [
+      new HumanMessage("Read it."),
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          { id: "call-1", name: "doc.read", args: {} },
+          { id: "call-2", name: "doc.read", args: {} },
+          { id: "call-3", name: "doc.read", args: {} },
+        ],
+      }),
+      failed,
+      new ToolMessage({ tool_call_id: "call-2", name: "doc.read", content: "{}" }),
+      new ToolMessage({ tool_call_id: "call-3", name: "doc.read", content: "{}" }),
+    ];
+
+    const kept = trimMessages(messages, { maxTokens: 5_000, keepResults: 2 }).filter(isToolMessage);
+
+    expect(kept[0]?.content).toContain("unavailable");
+  });
+
+  it("cuts a single tool result down to the per-result cap", () => {
+    const huge = new ToolMessage({
+      tool_call_id: "call-1",
+      name: "doc.read",
+      content: JSON.stringify({ ok: true, blocks: body(5_000) }),
+    });
+
+    const kept = trimMessages([new HumanMessage("Read it."), huge], {
+      maxTokens: 3_000,
+      resultTokens: 1_200,
+    }).filter(isToolMessage);
+
+    expect(estimateTokens(kept[0]!)).toBeLessThan(1_300);
+    expect(kept[0]?.content).toContain('"truncated":true');
+  });
+
+  it("cuts a request longer than the whole budget and says where", () => {
+    const kept = trimMessages([new HumanMessage(body(5_000))], { maxTokens: 1_000 });
+
+    expect(kept).toHaveLength(1);
+    const content = kept[0]?.content;
+    expect(typeof content === "string" && content.includes("…[truncated]")).toBe(true);
+    expect(estimateTokens(kept[0]!)).toBeLessThan(1_020);
   });
 });
 
