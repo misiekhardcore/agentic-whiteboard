@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import {
   enterDemoWorkspace,
@@ -10,22 +11,35 @@ import {
   signUp,
 } from "./support";
 
+async function openAccountMenu(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Account menu" }).click();
+}
+
+async function signOut(page: Page): Promise<void> {
+  await openAccountMenu(page);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+}
+
 test("signing up lands in the new account's index and survives a reload", async ({ page }) => {
   const person = await signUp(page);
 
   await expect(page.getByRole("heading", { name: "Workspaces", exact: true })).toBeVisible();
+  await openAccountMenu(page);
   await expect(page.getByText(person.email)).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "No workspaces yet" })).toBeVisible();
 
   await page.reload();
 
+  await openAccountMenu(page);
   await expect(page.getByText(person.email)).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "Workspaces", exact: true })).toBeVisible();
 });
 
 test("a wrong password and an unknown address answer the same sentence", async ({ page }) => {
   const person = await signUp(page);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await page.waitForURL((url) => url.pathname === "/sign-in");
 
   async function attempt(email: string) {
@@ -48,7 +62,7 @@ test("a signed-out workspace visit returns to that exact route after sign-in", a
   const person = await signUp(page);
   await joinDemoAccount(person.email);
   await setActiveDemoAccount(page);
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await page.waitForURL((url) => url.pathname === "/sign-in");
 
   await page.goto("/workspaces/ws_demo?from=e2e");
@@ -71,7 +85,7 @@ test("signing out deletes the session row, so an old cookie is unauthenticated",
   await signUp(page);
   const oldCookie = await page.context().storageState();
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await page.waitForURL((url) => url.pathname === "/sign-in");
 
   const replayed = await browser.newContext({ storageState: oldCookie });

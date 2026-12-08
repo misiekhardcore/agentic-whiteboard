@@ -8,9 +8,15 @@ export type NavigationItem = {
   label: string;
 };
 
+export type NavigationGroup = {
+  label: string | null;
+  items: NavigationItem[];
+};
+
 export type Navigation = {
   primary: NavigationItem[];
   settings: NavigationItem[];
+  sidebar: NavigationGroup[];
 };
 
 export function navigationFor({
@@ -40,5 +46,26 @@ export function navigationFor({
       { href: routes.dashboardSettings, label: "Settings" },
     ],
     settings,
+    sidebar: [
+      {
+        label: null,
+        items: [{ href: routes.dashboard, label: "Dashboard" }],
+      },
+      {
+        label: "My workspaces",
+        items: [
+          { href: routes.workspaces, label: "All workspaces" },
+          { href: routes.workspacesArchive, label: "Archived" },
+        ],
+      },
+      {
+        label: "Others",
+        items: [
+          { href: routes.dashboardOrganization, label: "Organizations" },
+          { href: routes.dashboardBilling, label: "Billing" },
+          { href: routes.dashboardSettings, label: "Settings" },
+        ],
+      },
+    ],
   };
 }

@@ -9,8 +9,7 @@ import { routes, signInPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceIndex } from "@/src/server/workspace-index";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
-import { activityLabel } from "@/src/ui/workspaces/activityLabel";
-import { WORKSPACE_STATUS_LABELS } from "@/src/ui/workspaces/statusLabels";
+import { toWorkspaceCard } from "@/src/ui/workspaces/toWorkspaceCard";
 import { WorkspaceIndex } from "@/src/ui/workspaces/WorkspaceIndex";
 
 export const metadata: Metadata = { title: "Workspaces" };
@@ -22,15 +21,7 @@ export default async function WorkspacesPage() {
 
   const workspaces = await loadWorkspaceIndex(session);
   const now = new Date();
-  const cards = workspaces.map((workspace) => ({
-    id: workspace.id,
-    name: workspace.name,
-    description: workspace.description,
-    statusLabel: WORKSPACE_STATUS_LABELS[workspace.status],
-    surfaces: workspace.surfaces,
-    lastActivity: activityLabel(workspace.lastActivityAt, now),
-    touchedBy: workspace.touchedBy,
-  }));
+  const cards = workspaces.map((workspace) => toWorkspaceCard(workspace, now));
 
   return (
     <section className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
