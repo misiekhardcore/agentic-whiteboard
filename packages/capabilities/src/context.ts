@@ -31,6 +31,7 @@ export type NewWorkspaceRecord = {
   id: string;
   name: string;
   status: WorkspaceStatus;
+  docRoomId: string;
 };
 
 export type WorkspaceReader = {
@@ -43,6 +44,7 @@ export type WorkspaceReader = {
     accountId: string;
     name: string;
     createdBy: string | null;
+    status?: WorkspaceStatus;
   }): Promise<NewWorkspaceRecord>;
   setArchived(input: { id: string; archived: boolean; actorUserId: string | null }): Promise<void>;
 };

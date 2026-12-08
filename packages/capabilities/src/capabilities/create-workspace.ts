@@ -13,7 +13,7 @@ export const WORKSPACE_NAME_MAX = 120;
 
 export const createWorkspace = defineCapability<
   { name?: string },
-  { workspace: NewWorkspaceRecord },
+  { workspace: Pick<NewWorkspaceRecord, "id" | "name" | "status"> },
   { accountId: string } | typeof AGENT_CALL
 >({
   name: "workspace.create",

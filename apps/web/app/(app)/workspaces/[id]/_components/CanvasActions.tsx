@@ -53,3 +53,7 @@ export function useCanvasActions(): CanvasActionsValue {
   }
   return value;
 }
+
+export function useOptionalCanvasActions(): CanvasActionsValue | null {
+  return useContext(CanvasActionsContext);
+}

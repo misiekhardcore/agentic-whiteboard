@@ -250,21 +250,7 @@ export function createToolCatalog(ports: {
 }
 
 export function agentWorkspaces(
-  port: Pick<WorkspaceReader, "findById" | "setArchived">,
+  port: Pick<WorkspaceReader, "findById" | "listForAccount" | "create" | "setArchived">,
 ): WorkspaceReader {
-  return {
-    ...port,
-    listForAccount: () =>
-      Promise.reject(
-        new Error(
-          "The agent does not list accounts. This slice does not implement account listing.",
-        ),
-      ),
-    create: () =>
-      Promise.reject(
-        new Error(
-          "The agent does not create workspaces in this slice. This slice does not implement workspace creation.",
-        ),
-      ),
-  };
+  return { ...port };
 }

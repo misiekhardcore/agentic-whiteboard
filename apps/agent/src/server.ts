@@ -100,6 +100,9 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       if (databaseHandle === undefined) {
         return agentWorkspaces({
           findById: (id) => store.findWorkspace(id),
+          listForAccount: () =>
+            Promise.reject(new Error("workspace.listForAccount needs the database store")),
+          create: () => Promise.reject(new Error("workspace.create needs the database store")),
           setArchived: () =>
             Promise.reject(new Error("workspace.setArchived was not expected in this test")),
         });
@@ -119,6 +122,14 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
                 archived: row.archivedAt !== null,
               };
         },
+        listForAccount: async (accountId, options) => {
+          const rows = await workspaceStore.listForAccount(accountId, options);
+          return rows.map((row) => ({
+            ...row,
+            lastActivityAt: row.lastActivityAt.toISOString(),
+          }));
+        },
+        create: (input) => workspaceStore.create(input),
         setArchived: (input) => workspaceStore.setArchived(input),
       });
     }

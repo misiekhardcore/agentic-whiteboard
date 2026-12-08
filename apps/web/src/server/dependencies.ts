@@ -1,3 +1,4 @@
+import type { WorkspaceStatus } from "@v2/contracts";
 import { createWorkspaceStore } from "@v2/db";
 import type { WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
@@ -41,8 +42,12 @@ export function getDependencies(): AppDependencies {
       return rows.map((row) => ({ ...row, lastActivityAt: row.lastActivityAt.toISOString() }));
     },
 
-    create: (input: { accountId: string; name: string; createdBy: string | null }) =>
-      workspaceStore.create(input),
+    create: (input: {
+      accountId: string;
+      name: string;
+      createdBy: string | null;
+      status?: WorkspaceStatus;
+    }) => workspaceStore.create(input),
 
     setArchived: (input: { id: string; archived: boolean; actorUserId: string | null }) =>
       workspaceStore.setArchived(input),

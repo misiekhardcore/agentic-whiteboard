@@ -27,6 +27,7 @@ export type CreatedWorkspaceRow = {
   id: string;
   name: string;
   status: WorkspaceStatus;
+  docRoomId: string;
 };
 
 export type WorkspaceStores = {
@@ -39,6 +40,7 @@ export type WorkspaceStores = {
     accountId: string;
     name: string;
     createdBy: string | null;
+    status?: WorkspaceStatus;
   }): Promise<CreatedWorkspaceRow>;
   setArchived(input: { id: string; archived: boolean; actorUserId: string | null }): Promise<void>;
 };
@@ -125,7 +127,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       });
     },
 
-    async create({ accountId, name, createdBy }) {
+    async create({ accountId, name, createdBy, status = "PLANNING" }) {
       const id = randomUUID();
       const docRoomId = randomUUID();
 
@@ -134,7 +136,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           id,
           accountId,
           name,
-          status: "PLANNING",
+          status,
           docRoomId,
         });
 
@@ -148,7 +150,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
         });
       });
 
-      return { id, name, status: "PLANNING" };
+      return { id, name, status, docRoomId };
     },
   };
 }

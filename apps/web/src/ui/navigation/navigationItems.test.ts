@@ -12,11 +12,16 @@ function settingsFor(role: Role | null) {
 }
 
 describe("navigationFor", () => {
-  it("names the two top-level destinations", () => {
+  it("names the top-level destinations, the dashboard first", () => {
     const navigation = navigationFor({ actor: person, role: "member", accountId: "org-1" });
 
-    expect(navigation.primary.map((item) => item.label)).toEqual(["Workspaces", "Settings"]);
+    expect(navigation.primary.map((item) => item.label)).toEqual([
+      "Dashboard",
+      "Workspaces",
+      "Settings",
+    ]);
     expect(navigation.primary.map((item) => item.href)).toEqual([
+      "/dashboard",
       "/workspaces",
       "/dashboard/settings",
     ]);

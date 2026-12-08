@@ -14,6 +14,7 @@ import {
   canvasUpdate,
 } from "./capabilities/canvas-write";
 import { createWorkspace } from "./capabilities/create-workspace";
+import { createWorkspaceFromPlan } from "./capabilities/create-workspace-from-plan";
 import { docAppend } from "./capabilities/doc-append";
 import { docConnection } from "./capabilities/doc-connection";
 import { docRead } from "./capabilities/doc-read";
@@ -36,6 +37,7 @@ export const capabilities = [
   listWorkspaces,
   readWorkspace,
   createWorkspace,
+  createWorkspaceFromPlan,
   docConnection,
   docRead,
   docAppend,

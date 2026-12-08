@@ -14,7 +14,12 @@ const agent: Actor = {
   requestedByUserId: "user-1",
 };
 
-const created = { id: "ws-new", name: "Untitled workspace", status: "PLANNING" as const };
+const created = {
+  id: "ws-new",
+  name: "Untitled workspace",
+  status: "PLANNING" as const,
+  docRoomId: "doc-new",
+};
 
 function context(actor: Actor, workspaces: Partial<WorkspaceReader> = {}): CapabilityContext {
   return {
@@ -41,7 +46,10 @@ describe("workspace.create", () => {
       name: "Untitled workspace",
       createdBy: "user-1",
     });
-    expect(result).toEqual({ ok: true, workspace: created });
+    expect(result).toEqual({
+      ok: true,
+      workspace: { id: created.id, name: created.name, status: created.status },
+    });
   });
 
   it("keeps the name the person gave, trimmed", async () => {

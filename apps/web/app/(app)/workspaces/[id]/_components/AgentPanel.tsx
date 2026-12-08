@@ -32,12 +32,16 @@ import { Spinner } from "@konopskidev/ui/components/spinner";
 import type { AgentApprovalView, AgentThread, ApprovalDecision } from "@v2/contracts";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { actionTextOf, answerShowsContent } from "./agent-transcript";
 import { ApprovalCard } from "./ApprovalCard";
 import { canvasHandoversOf } from "./canvas-handover";
-import { useCanvasActions } from "./CanvasActions";
+import { useOptionalCanvasActions } from "./CanvasActions";
+
+import { routes } from "@/src/routes";
+import { createdWorkspacesOf, workspacesToEnter } from "@/src/ui/agent/createdWorkspace";
 
 function textOf(message: UIMessage): string {
   return message.parts
@@ -50,12 +54,21 @@ type RunState = Pick<AgentThread, "runId" | "status" | "abortReason">;
 
 const NO_RUN: RunState = { runId: null, status: "idle", abortReason: null };
 
-async function fetchThread(workspaceId: string): Promise<AgentThread | { error: string }> {
+function threadUrl(workspaceId: string | undefined): string {
+  return workspaceId === undefined
+    ? "/api/agent/dashboard/thread"
+    : `/api/agent/thread?workspaceId=${encodeURIComponent(workspaceId)}`;
+}
+
+function turnsUrl(workspaceId: string | undefined): string {
+  return workspaceId === undefined ? "/api/agent/dashboard/turns" : "/api/agent/turns";
+}
+
+async function fetchThread(
+  workspaceId: string | undefined,
+): Promise<AgentThread | { error: string }> {
   try {
-    const response = await fetch(
-      `/api/agent/thread?workspaceId=${encodeURIComponent(workspaceId)}`,
-      { cache: "no-store" },
-    );
+    const response = await fetch(threadUrl(workspaceId), { cache: "no-store" });
 
     if (!response.ok) {
       const body = (await response.json().catch(() => ({}))) as { error?: unknown };
@@ -158,16 +171,16 @@ function MessageView({ message }: { message: UIMessage }) {
   );
 }
 
-export function AgentPanel({ workspaceId }: { workspaceId: string }) {
+export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
-        api: "/api/agent/turns",
+        api: turnsUrl(workspaceId),
         prepareSendMessagesRequest: ({ messages, messageId }) => {
           const last = messages.at(-1);
           return {
             body: {
-              workspaceId,
+              ...(workspaceId === undefined ? {} : { workspaceId }),
               messageId: messageId ?? last?.id ?? "",
               text: last === undefined ? "" : textOf(last),
             },
@@ -190,16 +203,23 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const sent = useRef(false);
-  const { publish } = useCanvasActions();
+  const router = useRouter();
+  const canvasActions = useOptionalCanvasActions();
+  const publish = canvasActions?.publish;
   const published = useRef(new Set<string>());
+  const navigated = useRef(new Set<string>());
+  const known = useRef(new Set<string>());
 
   const streaming = status === "submitted" || status === "streaming";
 
   const remember = useCallback((loaded: readonly UIMessage[]) => {
     for (const handover of canvasHandoversOf(loaded)) published.current.add(handover.id);
+    for (const created of createdWorkspacesOf(loaded)) known.current.add(created.id);
   }, []);
 
   useEffect(() => {
+    if (publish === undefined) return;
+
     for (const handover of canvasHandoversOf(messages)) {
       if (published.current.has(handover.id)) continue;
 
@@ -207,6 +227,17 @@ export function AgentPanel({ workspaceId }: { workspaceId: string }) {
       publish(handover);
     }
   }, [messages, publish]);
+
+  useEffect(() => {
+    if (workspaceId !== undefined) return;
+
+    for (const created of workspacesToEnter(messages, known.current)) {
+      if (navigated.current.has(created.id)) continue;
+
+      navigated.current.add(created.id);
+      router.push(routes.workspace(created.id));
+    }
+  }, [messages, router, workspaceId]);
 
   const load = useCallback(async () => {
     const thread = await fetchThread(workspaceId);
