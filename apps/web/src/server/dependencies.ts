@@ -1,4 +1,4 @@
-import type { WorkspaceArchiveScope, WorkspaceStatus } from "@v2/contracts";
+import type { WorkspaceStatus } from "@v2/contracts";
 import { createWorkspaceStore } from "@v2/db";
 import type { WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
@@ -37,7 +37,7 @@ export function getDependencies(): AppDependencies {
       };
     },
 
-    list: async (accountId: string, options: { archived: WorkspaceArchiveScope }) => {
+    list: async (accountId: string, options: { includeArchived: boolean }) => {
       const rows = await workspaceStore.list(accountId, options);
       return rows.map((row) => ({
         ...row,

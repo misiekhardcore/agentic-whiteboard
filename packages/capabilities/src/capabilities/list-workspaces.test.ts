@@ -51,7 +51,7 @@ describe("workspace.list", () => {
     const result = await invoke(listWorkspaces, context(person, { list }), {});
 
     if (!result.ok) throw new Error("expected the index to be read");
-    expect(list).toHaveBeenCalledWith("account-1", { archived: "exclude" });
+    expect(list).toHaveBeenCalledWith("account-1", { includeArchived: false });
     expect(result.workspaces.map((workspace) => workspace.id)).toEqual(["new", "middle", "old"]);
   });
 
@@ -82,30 +82,28 @@ describe("workspace.list", () => {
         list: () =>
           Promise.resolve([summary({ id: "archived-1", archivedAt: "2026-11-01T09:00:00.000Z" })]),
       }),
-      { archived: "include" },
+      { includeArchived: true },
     );
 
     if (!result.ok) throw new Error("expected the index to be read");
     expect(result.workspaces[0]?.archivedAt).toBe("2026-11-01T09:00:00.000Z");
   });
 
-  it("passes the archive scope to the reader, and leaves archived workspaces out by default", async () => {
+  it("passes includeArchived to the reader, and leaves archived workspaces out by default", async () => {
     const list = vi.fn(() => Promise.resolve([]));
 
     await invoke(listWorkspaces, context(person, { list }), {});
-    await invoke(listWorkspaces, context(person, { list }), { archived: "include" });
-    await invoke(listWorkspaces, context(person, { list }), { archived: "only" });
+    await invoke(listWorkspaces, context(person, { list }), { includeArchived: true });
 
-    expect(list).toHaveBeenNthCalledWith(1, "account-1", { archived: "exclude" });
-    expect(list).toHaveBeenNthCalledWith(2, "account-1", { archived: "include" });
-    expect(list).toHaveBeenNthCalledWith(3, "account-1", { archived: "only" });
+    expect(list).toHaveBeenNthCalledWith(1, "account-1", { includeArchived: false });
+    expect(list).toHaveBeenNthCalledWith(2, "account-1", { includeArchived: true });
   });
 
-  it("refuses an archive scope it does not know", async () => {
+  it("refuses an includeArchived flag that is not a boolean", async () => {
     const result = await invoke(
       listWorkspaces,
       context(person, { list: () => Promise.resolve([]) }),
-      { archived: "some" },
+      { includeArchived: "only" },
     );
 
     expect(result).toMatchObject({ ok: false, code: "invalid-input" });
@@ -117,7 +115,7 @@ describe("workspace.list", () => {
     const result = await invoke(listWorkspaces, context(agent, { list }), {});
 
     expect(result.ok).toBe(true);
-    expect(list).toHaveBeenCalledWith("account-1", { archived: "exclude" });
+    expect(list).toHaveBeenCalledWith("account-1", { includeArchived: false });
   });
 
   it("returns one page, the cursor for the rest and how many rows there are", async () => {

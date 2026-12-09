@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 
 import { isWorkspaceStatus } from "@v2/contracts";
-import type { WorkspaceArchiveScope, WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
-import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import type { WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { resolveDatabase } from "./database";
@@ -39,10 +39,7 @@ export type UpdatedWorkspaceRow = {
 
 export type WorkspaceStores = {
   findById(id: string): Promise<WorkspaceRow | null>;
-  list(
-    accountId: string,
-    options: { archived: WorkspaceArchiveScope },
-  ): Promise<WorkspaceSummaryRow[]>;
+  list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRow[]>;
   create(input: {
     accountId: string;
     name: string;
@@ -70,7 +67,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       return rows.at(0) ?? null;
     },
 
-    async list(accountId, { archived }) {
+    async list(accountId, { includeArchived }) {
       const rows = await database
         .select({
           id: workspace.id,
@@ -84,11 +81,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
         .where(
           and(
             eq(workspace.accountId, accountId),
-            archived === "only"
-              ? isNotNull(workspace.archivedAt)
-              : archived === "include"
-                ? undefined
-                : isNull(workspace.archivedAt),
+            includeArchived ? undefined : isNull(workspace.archivedAt),
           ),
         )
         .orderBy(desc(workspace.updatedAt));

@@ -68,14 +68,12 @@ describe("the workspace store's index read", () => {
       row({ id: "ws-other", accountId: "account-2", name: "Somebody else" }),
     ]);
 
-    const active = await store.list("account-1", { archived: "exclude" });
-    const all = await store.list("account-1", { archived: "include" });
-    const archivedOnly = await store.list("account-1", { archived: "only" });
+    const active = await store.list("account-1", { includeArchived: false });
+    const all = await store.list("account-1", { includeArchived: true });
 
     expect(active.map((item) => item.id)).toEqual(["ws-1"]);
     expect(active[0]?.archivedAt).toBeNull();
     expect(all.map((item) => item.id).sort()).toEqual(["ws-1", "ws-archived"]);
-    expect(archivedOnly.map((item) => item.id)).toEqual(["ws-archived"]);
     expect(all.find((item) => item.id === "ws-archived")?.archivedAt).toEqual(
       new Date("2026-11-01T09:00:00.000Z"),
     );
@@ -102,7 +100,7 @@ describe("the workspace store's index read", () => {
       },
     ]);
 
-    const [workspaceRow] = await store.list("account-1", { archived: "exclude" });
+    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
 
     expect(workspaceRow).toMatchObject({
       lastActivityAt: new Date("2026-11-24T09:00:00.000Z"),
@@ -119,7 +117,7 @@ describe("the workspace store's index read", () => {
       .insert(workspace)
       .values(row({ updatedAt: new Date("2026-11-22T09:00:00.000Z") }));
 
-    const [workspaceRow] = await store.list("account-1", { archived: "exclude" });
+    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
 
     expect(workspaceRow).toMatchObject({
       lastActivityAt: new Date("2026-11-22T09:00:00.000Z"),
@@ -169,7 +167,7 @@ describe("the workspace store's create", () => {
 
     expect(created).toMatchObject({ name: "Untitled workspace", status: "PLANNING" });
 
-    const [workspaceRow] = await store.list("account-1", { archived: "exclude" });
+    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
     expect(workspaceRow).toMatchObject({
       id: created.id,
       name: "Untitled workspace",
