@@ -1,3 +1,4 @@
+import type { AuditSurface } from "./audit";
 import type { Change } from "./changes";
 
 export const APPROVAL_KINDS = ["destructive", "always"] as const;
@@ -31,6 +32,8 @@ export type Capability<Context, Input, Output, Resource> = {
   description: string;
   input: InputSchema<Input>;
   approval?: ApprovalKind;
+  surface?: AuditSurface;
+  ownerRecordsChange?: boolean;
   authorize?: (context: Context, input: Input) => Promise<Resource | null> | Resource | null;
   run: (
     context: Context,

@@ -1,6 +1,7 @@
 import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
+import { auditSubjectOf } from "../audit";
 import { can } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
@@ -14,6 +15,7 @@ export const archiveWorkspace = defineCapability<
   name: "workspace.archive",
   description: "Archive a workspace; its document becomes read-only.",
   approval: "always",
+  ownerRecordsChange: true,
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
@@ -26,6 +28,7 @@ export const archiveWorkspace = defineCapability<
       archived: true,
       actorUserId:
         context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId,
+      audit: auditSubjectOf(context, _input),
     });
 
     return success({ workspaceId: workspace.id, archived: true as const });

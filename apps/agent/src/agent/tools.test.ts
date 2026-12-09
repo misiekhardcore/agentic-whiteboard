@@ -1,6 +1,7 @@
 import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { capabilities } from "@v2/capabilities";
 import type { WorkspaceReader } from "@v2/capabilities";
+import { auditMatching } from "@v2/capabilities/testing";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -138,7 +139,7 @@ describe("the agent's tool catalog", () => {
     expect(String((result.output as { error: string }).error)).toContain("Settings → Billing");
   });
 
-  it("creates a workspace for the agent, naming no person as the creator", async () => {
+  it("creates a workspace for the agent, naming the person who asked", async () => {
     const { catalog, creations } = catalogFor();
     const prepared = preparedOf(
       await catalog.prepare(
@@ -151,7 +152,16 @@ describe("the agent's tool catalog", () => {
 
     expect(result).toMatchObject({ ok: true, output: { ok: true } });
     expect(creations).toEqual([
-      { accountId: "account-1", name: "Billing revamp", createdBy: null },
+      {
+        accountId: "account-1",
+        name: "Billing revamp",
+        createdBy: "user-1",
+        audit: auditMatching({
+          actorType: "AGENT",
+          requestedByUserId: "user-1",
+          runId: "run-1",
+        }),
+      },
     ]);
   });
 
@@ -166,7 +176,14 @@ describe("the agent's tool catalog", () => {
 
     expect(prepared.name).toBe("workspace.create");
     expect(await catalog.execute(prepared, run)).toMatchObject({ ok: true, output: { ok: true } });
-    expect(creations).toEqual([{ accountId: "account-1", name: "Wire naming", createdBy: null }]);
+    expect(creations).toEqual([
+      {
+        accountId: "account-1",
+        name: "Wire naming",
+        createdBy: "user-1",
+        audit: auditMatching({ actorType: "AGENT", requestedByUserId: "user-1" }),
+      },
+    ]);
   });
 
   it("asks the model for the workspace it acts on, and keeps only the request key for the run", () => {
@@ -202,7 +219,18 @@ describe("the agent's tool catalog", () => {
     const result = await catalog.execute(prepared, run);
 
     expect(result).toMatchObject({ ok: true, output: { ok: true, name: "Demo workspace v2" } });
-    expect(updates).toEqual([{ id: "ws-run", name: "Demo workspace v2", actorUserId: "user-1" }]);
+    expect(updates).toEqual([
+      {
+        id: "ws-run",
+        name: "Demo workspace v2",
+        actorUserId: "user-1",
+        audit: auditMatching({
+          actorType: "AGENT",
+          requestedByUserId: "user-1",
+          runId: "run-1",
+        }),
+      },
+    ]);
   });
 
   it("sends the provider the capability's own schema, limits included", () => {

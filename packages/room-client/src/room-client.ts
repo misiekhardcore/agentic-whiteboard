@@ -145,6 +145,8 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
             idempotencyKey: input.idempotencyKey,
             ops: input.ops,
             mode: input.mode ?? "auto",
+            proposalId: input.proposalId ?? null,
+            approvedByUserId: input.approvedByUserId ?? null,
           },
         }),
       );

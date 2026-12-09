@@ -1,6 +1,7 @@
 import { AIMessage, isToolMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import { approvalGatedCapabilities } from "@v2/capabilities";
+import { auditMatching } from "@v2/capabilities/testing";
 import type { DocProjection } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -161,7 +162,17 @@ describe("a parked call", () => {
     expect(resumed).toEqual({ status: "idle" });
     expect(scrub.workspacesPort.archived()).toBe(true);
     expect(scrub.workspacesPort.archivals).toEqual([
-      { id: "ws-1", archived: true, actorUserId: "user-ada" },
+      {
+        id: "ws-1",
+        archived: true,
+        actorUserId: "user-ada",
+        audit: auditMatching({
+          actorType: "AGENT",
+          requestedByUserId: "user-ada",
+          runId: "run-1",
+          approvedByUserId: "user-ada",
+        }),
+      },
     ]);
 
     const results = toolResults(await readCheckpoint(scrub.dependencies(second)));

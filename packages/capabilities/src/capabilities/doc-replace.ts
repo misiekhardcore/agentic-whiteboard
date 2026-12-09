@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { WorkspaceRecord } from "../context";
-import { defineCapability } from "../define";
+import { defineDocCapability } from "../define";
 
 import {
   blockIdSchema,
@@ -12,7 +12,7 @@ import {
 } from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
-export const docReplace = defineCapability<
+export const docReplace = defineDocCapability<
   {
     workspaceId: string;
     idempotencyKey: string;
@@ -24,6 +24,7 @@ export const docReplace = defineCapability<
 >({
   name: "doc.replace",
   description: "Replace one block by id; a heading level defaults to 1.",
+  ownerRecordsChange: true,
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,

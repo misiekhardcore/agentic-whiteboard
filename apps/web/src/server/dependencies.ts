@@ -1,4 +1,4 @@
-import type { WorkspaceStatus } from "@v2/contracts";
+import type { WorkspaceReader } from "@v2/capabilities";
 import { createWorkspaceStore } from "@v2/db";
 import type { WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
@@ -25,8 +25,8 @@ export function getDependencies(): AppDependencies {
   const workspaceStore = store ?? createWorkspaceStore(databaseHandle);
   store = workspaceStore;
 
-  const workspaces = {
-    async findById(id: string) {
+  const workspaces: WorkspaceReader = {
+    async findById(id) {
       const row = await workspaceStore.findById(id);
       if (row === null) return null;
       return {
@@ -38,7 +38,7 @@ export function getDependencies(): AppDependencies {
       };
     },
 
-    list: async (accountId: string, options: { includeArchived: boolean }) => {
+    list: async (accountId, options) => {
       const rows = await workspaceStore.list(accountId, options);
       return rows.map((row) => ({
         ...row,
@@ -47,23 +47,11 @@ export function getDependencies(): AppDependencies {
       }));
     },
 
-    create: (input: {
-      accountId: string;
-      name: string;
-      createdBy: string | null;
-      status?: WorkspaceStatus;
-    }) => workspaceStore.create(input),
+    create: (input) => workspaceStore.create(input),
 
-    setArchived: (input: { id: string; archived: boolean; actorUserId: string | null }) =>
-      workspaceStore.setArchived(input),
+    setArchived: (input) => workspaceStore.setArchived(input),
 
-    update: (input: {
-      id: string;
-      name?: string;
-      description?: string | null;
-      status?: WorkspaceStatus;
-      actorUserId: string | null;
-    }) => workspaceStore.update(input),
+    update: (input) => workspaceStore.update(input),
   };
 
   const doc = resolveDocService();
@@ -78,6 +66,7 @@ export function getDependencies(): AppDependencies {
     organizations: organizationGateway(),
     billing: billingGateway(),
     threads: threadGateway(),
+    audit: workspaceStore.audit,
   };
   cached = dependencies;
   return dependencies;

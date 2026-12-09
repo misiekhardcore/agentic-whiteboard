@@ -3,18 +3,19 @@ import { z } from "zod";
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
-import { defineCapability } from "../define";
+import { defineDocCapability } from "../define";
 import { refusal, roomRefusal, success } from "../result";
 
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
-export const docSave = defineCapability<
+export const docSave = defineDocCapability<
   { workspaceId: string },
   { revision: string },
   WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "doc.save",
   description: "Persist a workspace document now and return the revision it holds.",
+  ownerRecordsChange: true,
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: (context, input) =>
     context.actor.type === "agent"

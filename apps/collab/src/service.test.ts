@@ -20,15 +20,15 @@ afterEach(async () => {
 function serviceWith(
   stores: ReturnType<typeof memoryStores>,
   instanceId: string,
-  options: { revisionDebounceMs?: number } = {},
+  options: { revisionDebounceMs?: number; debounceMs?: number } = {},
 ): DocService {
   const service = createDocService({
     snapshots: stores.snapshots,
     leaseStore: stores.leaseStore,
     secret,
     instanceId,
-    debounceMs: 50,
-    maxDebounceMs: 200,
+    debounceMs: options.debounceMs ?? 50,
+    maxDebounceMs: options.debounceMs ?? 200,
     revisionDebounceMs: options.revisionDebounceMs ?? 25,
     renewMs: 60_000,
     log: () => undefined,
@@ -364,6 +364,147 @@ describe("the document room owner", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(xmlOf(client.document)).not.toContain("Must not land");
+  });
+
+  it("records one content row per actor beside the stored snapshot", async () => {
+    const stores = memoryStores();
+    const service = serviceWith(stores, "instance-a");
+    const port = await service.listen(0);
+
+    const client = connect(port, "doc-1");
+    await until(() => client.provider.synced);
+
+    client.document
+      .getXmlFragment(DOC_BLOCKS_FIELD)
+      .push([
+        createBlockElement({ id: "block-a", kind: "paragraph", level: null, text: "Typed" }, null),
+      ]);
+
+    await until(() => stores.changes.some((row) => row.kind === "DOC_EDITED"));
+    const row = stores.changes.find((change) => change.kind === "DOC_EDITED");
+
+    expect(row).toMatchObject({
+      surface: "DOC",
+      actorType: "PERSON",
+      actorUserId: "user-1",
+      accountId: "account-1",
+      workspaceId: "ws-1",
+      targetSurfaceId: "doc-1",
+      outcome: "SUCCEEDED",
+      summary: { added: 1, modified: 0, removed: 0 },
+    });
+    expect(row?.summary?.ids).toContain("block-a");
+  });
+
+  it("records an explicit save as its own kind before the debounce lands", async () => {
+    const stores = memoryStores();
+    await stores.snapshots.ensure("doc-saved");
+    const service = serviceWith(stores, "instance-a", { debounceMs: 5_000 });
+    const port = await service.listen(0);
+    const base = `http://127.0.0.1:${port}`;
+
+    const client = connect(port, "doc-saved");
+    await until(() => client.provider.synced);
+
+    client.document
+      .getXmlFragment(DOC_BLOCKS_FIELD)
+      .push([
+        createBlockElement(
+          { id: "block-save", kind: "paragraph", level: null, text: "Saved" },
+          null,
+        ),
+      ]);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    const response = await fetch(`${base}/save/doc-saved`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${secret}` },
+    });
+
+    expect(response.status).toBe(200);
+    await until(() => stores.changes.some((row) => row.kind === "DOC_SAVED"));
+    const row = stores.changes.find((change) => change.kind === "DOC_SAVED");
+    expect(row).toMatchObject({ actorUserId: "user-1", targetSurfaceId: "doc-saved" });
+    expect(row?.summary?.ids).toContain("block-save");
+  });
+
+  it("records an agent's applied change with its run and the asking person", async () => {
+    const stores = memoryStores();
+    await stores.snapshots.ensure("doc-1");
+    const service = serviceWith(stores, "instance-a");
+    const port = await service.listen(0);
+    const base = `http://127.0.0.1:${port}`;
+    const headers = {
+      authorization: `Bearer ${secret}`,
+      "content-type": "application/json",
+    };
+
+    const body = JSON.stringify({
+      actor: {
+        type: "agent",
+        runId: "run-1",
+        accountId: "account-1",
+        requestedByUserId: "user-1",
+      },
+      idempotencyKey: "op-agent",
+      ops: [appendBlock("block-agent", "From the run")],
+    });
+
+    const response = await fetch(`${base}/apply/doc-1`, { method: "POST", headers, body });
+    expect(response.status).toBe(200);
+
+    expect(stores.changes).toHaveLength(1);
+    expect(stores.changes[0]).toMatchObject({
+      surface: "DOC",
+      kind: "DOC_EDITED",
+      actorType: "AGENT",
+      actorUserId: null,
+      requestedByUserId: "user-1",
+      runId: "run-1",
+      workspaceId: "ws-1",
+      transactionId: "op-agent",
+    });
+    expect(stores.changes[0]?.summary?.ids).toEqual(["block-agent"]);
+  });
+
+  it("records the proposal and the approving person of an applied change", async () => {
+    const stores = memoryStores();
+    await stores.snapshots.ensure("doc-1");
+    const service = serviceWith(stores, "instance-a");
+    const port = await service.listen(0);
+    const headers = {
+      authorization: `Bearer ${secret}`,
+      "content-type": "application/json",
+    };
+
+    const body = JSON.stringify({
+      actor: {
+        type: "agent",
+        runId: "run-1",
+        accountId: "account-1",
+        requestedByUserId: "user-1",
+      },
+      idempotencyKey: "op-approved",
+      proposalId: "proposal-1",
+      approvedByUserId: "user-2",
+      ops: [appendBlock("block-approved", "Approved")],
+    });
+
+    const response = await fetch(`http://127.0.0.1:${port}/apply/doc-1`, {
+      method: "POST",
+      headers,
+      body,
+    });
+    expect(response.status).toBe(200);
+
+    expect(stores.changes).toHaveLength(1);
+    expect(stores.changes[0]).toMatchObject({
+      kind: "DOC_EDITED",
+      proposalId: "proposal-1",
+      approvedByUserId: "user-2",
+      requestedByUserId: "user-1",
+      runId: "run-1",
+    });
   });
 
   it("counts one revision per quiet burst of typing", async () => {

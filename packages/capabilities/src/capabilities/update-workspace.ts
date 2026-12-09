@@ -2,6 +2,7 @@ import { CHANGE_KEYS, WORKSPACE_STATUSES } from "@v2/contracts";
 import type { WorkspaceStatus } from "@v2/contracts";
 import { z } from "zod";
 
+import { auditSubjectOf } from "../audit";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
@@ -23,6 +24,7 @@ export const updateWorkspace = defineCapability<
 >({
   name: "workspace.update",
   description: "Change a workspace's name, description or stage; fields left out keep their value.",
+  ownerRecordsChange: true,
   input: z.object({
     workspaceId: z.string().min(1),
     name: z.string().trim().min(1).max(WORKSPACE_NAME_MAX).optional(),
@@ -42,6 +44,7 @@ export const updateWorkspace = defineCapability<
       status: input.status,
       actorUserId:
         context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId,
+      audit: auditSubjectOf(context, input),
     });
 
     return success({

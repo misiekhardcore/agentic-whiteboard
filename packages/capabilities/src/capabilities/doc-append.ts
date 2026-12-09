@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { WorkspaceRecord } from "../context";
-import { defineCapability } from "../define";
+import { defineDocCapability } from "../define";
 
 import {
   blockIdFor,
@@ -12,7 +12,7 @@ import {
 } from "./doc-write";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
-export const docAppend = defineCapability<
+export const docAppend = defineDocCapability<
   {
     workspaceId: string;
     idempotencyKey: string;
@@ -23,6 +23,7 @@ export const docAppend = defineCapability<
 >({
   name: "doc.append",
   description: "Append one block; a heading level defaults to 1.",
+  ownerRecordsChange: true,
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,

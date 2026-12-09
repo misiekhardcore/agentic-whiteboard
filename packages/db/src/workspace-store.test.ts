@@ -87,15 +87,17 @@ describe("the workspace store's index read", () => {
       {
         id: "wa-1",
         workspaceId: "ws-1",
+        accountId: "account-1",
         actorUserId: ada.id,
-        kind: "created",
+        kind: "CREATED",
         createdAt: new Date("2026-11-10T09:00:00.000Z"),
       },
       {
         id: "wa-2",
         workspaceId: "ws-1",
+        accountId: "account-1",
         actorUserId: grace.id,
-        kind: "renamed",
+        kind: "RENAMED",
         createdAt: new Date("2026-11-24T09:00:00.000Z"),
       },
     ]);
@@ -144,13 +146,13 @@ describe("the workspace store's archive stamp", () => {
           .from(workspaceActivity)
           .where(eq(workspaceActivity.workspaceId, "ws-1"))
       ).map((activity) => activity.kind);
-    expect(await kinds()).toEqual(["archived"]);
+    expect(await kinds()).toEqual(["ARCHIVED"]);
 
     await store.setArchived({ id: "ws-1", archived: false, actorUserId: ada.id });
 
     const restored = await store.findById("ws-1");
     expect(restored?.archivedAt).toBeNull();
-    expect(await kinds()).toEqual(["archived", "restored"]);
+    expect(await kinds()).toEqual(["ARCHIVED", "RESTORED"]);
   });
 });
 
@@ -216,7 +218,7 @@ describe("the workspace store's update", () => {
       new Date("2026-11-20T09:00:00.000Z").getTime(),
     );
 
-    expect(await kindsOf(database)).toEqual([{ kind: "renamed", actorUserId: ada.id }]);
+    expect(await kindsOf(database)).toEqual([{ kind: "RENAMED", actorUserId: ada.id }]);
   });
 
   it("records a stage move and a description change as their own rows", async () => {
@@ -236,8 +238,8 @@ describe("the workspace store's update", () => {
 
     const activities = await kindsOf(database);
     expect(activities.map((activity) => activity.kind).sort()).toEqual([
-      "described",
-      "stage-moved",
+      "DESCRIBED",
+      "STAGE_MOVED",
     ]);
     expect(new Set(activities.map((activity) => activity.actorUserId))).toEqual(new Set([ada.id]));
   });
@@ -268,6 +270,56 @@ describe("the workspace store's update", () => {
     expect(await kindsOf(database)).toEqual([]);
   });
 
+  it("records the prior value, the account and the asking person on the row", async () => {
+    const { store, database } = await stores();
+    await database.insert(user).values([ada, grace]);
+    await database.insert(workspace).values(row());
+
+    await store.update({
+      id: "ws-1",
+      name: "Activation v2",
+      actorUserId: ada.id,
+      audit: {
+        actorType: "AGENT",
+        actorUserId: null,
+        requestedByUserId: ada.id,
+        approvedByUserId: grace.id,
+        runId: "run-1",
+        proposalId: "proposal-1",
+        startedAt: Date.now(),
+        input: { name: "Activation v2" },
+      },
+    });
+
+    const rows = await database.select().from(workspaceActivity);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      surface: "WORKSPACE",
+      kind: "RENAMED",
+      accountId: "account-1",
+      actorType: "AGENT",
+      actorUserId: null,
+      requestedByUserId: ada.id,
+      approvedByUserId: grace.id,
+      runId: "run-1",
+      proposalId: "proposal-1",
+      details: { from: "Activation", to: "Activation v2" },
+    });
+    expect(rows[0]?.inputHash).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("writes nothing when the stage already holds the asked value", async () => {
+    const { store, database } = await stores();
+    await database.insert(user).values(ada);
+    await database
+      .insert(workspace)
+      .values(row({ archivedAt: new Date("2026-11-01T09:00:00.000Z") }));
+
+    await store.setArchived({ id: "ws-1", archived: true, actorUserId: ada.id });
+
+    expect(await kindsOf(database)).toEqual([]);
+  });
+
   it("clears the description when the caller sends null", async () => {
     const { store, database } = await stores();
     await database.insert(user).values(ada);
@@ -276,6 +328,6 @@ describe("the workspace store's update", () => {
     const updated = await store.update({ id: "ws-1", description: null, actorUserId: ada.id });
 
     expect(updated.description).toBeNull();
-    expect((await kindsOf(database)).map((activity) => activity.kind)).toEqual(["described"]);
+    expect((await kindsOf(database)).map((activity) => activity.kind)).toEqual(["DESCRIBED"]);
   });
 });

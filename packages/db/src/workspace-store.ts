@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 
 import { isWorkspaceStatus } from "@v2/contracts";
-import type { WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import type { AuditRecorder, JsonValue, WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
+import { recordChange } from "./audit-store";
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
 import { ensureDocRoom } from "./doc-room";
@@ -12,6 +13,17 @@ import { user, workspace, workspaceActivity } from "./schema";
 import type { WorkspaceRow } from "./schema";
 
 export type WorkspaceDatabase = NodePgDatabase<Record<string, never>>;
+
+export type WorkspaceAudit = {
+  actorType: "PERSON" | "AGENT";
+  actorUserId: string | null;
+  requestedByUserId: string | null;
+  approvedByUserId: string | null;
+  runId: string | null;
+  proposalId: string | null;
+  startedAt: number;
+  input: unknown;
+};
 
 export type WorkspaceSummaryRow = {
   id: string;
@@ -45,23 +57,79 @@ export type WorkspaceStores = {
     name: string;
     createdBy: string | null;
     status?: WorkspaceStatus;
+    audit?: WorkspaceAudit;
   }): Promise<CreatedWorkspaceRow>;
-  setArchived(input: { id: string; archived: boolean; actorUserId: string | null }): Promise<void>;
+  setArchived(input: {
+    id: string;
+    archived: boolean;
+    actorUserId: string | null;
+    audit?: WorkspaceAudit;
+  }): Promise<void>;
   update(input: {
     id: string;
     name?: string;
     description?: string | null;
     status?: WorkspaceStatus;
     actorUserId: string | null;
+    audit?: WorkspaceAudit;
   }): Promise<UpdatedWorkspaceRow>;
+  audit: AuditRecorder;
 };
 
 export type WorkspaceStore = WorkspaceStores & {
   close(): Promise<void>;
 };
 
+function subjectOf(audit: WorkspaceAudit | undefined, actorUserId: string | null): WorkspaceAudit {
+  return (
+    audit ?? {
+      actorType: "PERSON",
+      actorUserId,
+      requestedByUserId: null,
+      approvedByUserId: null,
+      runId: null,
+      proposalId: null,
+      startedAt: Date.now(),
+      input: undefined,
+    }
+  );
+}
+
+function auditRow(input: {
+  audit: WorkspaceAudit;
+  accountId: string;
+  workspaceId: string;
+  kind: string;
+  details: Record<string, JsonValue>;
+}) {
+  return {
+    surface: "WORKSPACE" as const,
+    kind: input.kind,
+    accountId: input.accountId,
+    workspaceId: input.workspaceId,
+    targetSurfaceId: null,
+    actorType: input.audit.actorType,
+    actorUserId: input.audit.actorUserId,
+    requestedByUserId: input.audit.requestedByUserId,
+    approvedByUserId: input.audit.approvedByUserId,
+    outcome: "SUCCEEDED" as const,
+    durationMs: Math.max(0, Date.now() - input.audit.startedAt),
+    runId: input.audit.runId,
+    proposalId: input.audit.proposalId,
+    input: input.audit.input,
+    summary: null,
+    details: input.details,
+    reverts: null,
+    transactionId: null,
+  };
+}
+
 export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
   return {
+    audit: {
+      record: (change) => recordChange(database, change),
+    },
+
     async findById(id) {
       const rows = await database.select().from(workspace).where(eq(workspace.id, id)).limit(1);
       return rows.at(0) ?? null;
@@ -95,14 +163,21 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           actorName: user.name,
         })
         .from(workspaceActivity)
-        .leftJoin(user, eq(user.id, workspaceActivity.actorUserId))
+        .leftJoin(
+          user,
+          sql`${user.id} = coalesce(${workspaceActivity.actorUserId}, ${workspaceActivity.requestedByUserId})`,
+        )
         .where(
           inArray(
             workspaceActivity.workspaceId,
             rows.map((row) => row.id),
           ),
         )
-        .orderBy(workspaceActivity.workspaceId, desc(workspaceActivity.createdAt));
+        .orderBy(
+          workspaceActivity.workspaceId,
+          desc(workspaceActivity.createdAt),
+          desc(workspaceActivity.sequence),
+        );
 
       const newest = new Map(activities.map((activity) => [activity.workspaceId, activity]));
 
@@ -122,25 +197,34 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       });
     },
 
-    async setArchived({ id, archived, actorUserId }) {
+    async setArchived({ id, archived, actorUserId, audit }) {
       const now = new Date();
 
       await database.transaction(async (tx) => {
+        const [current] = await tx.select().from(workspace).where(eq(workspace.id, id)).limit(1);
+
+        if (current === undefined) throw new Error(`No workspace has the id ${id}.`);
+        if ((current.archivedAt !== null) === archived) return;
+
         await tx
           .update(workspace)
           .set({ archivedAt: archived ? now : null, updatedAt: now })
           .where(eq(workspace.id, id));
 
-        await tx.insert(workspaceActivity).values({
-          id: randomUUID(),
-          workspaceId: id,
-          actorUserId,
-          kind: archived ? "archived" : "restored",
-        });
+        await recordChange(
+          tx,
+          auditRow({
+            audit: subjectOf(audit, actorUserId),
+            accountId: current.accountId,
+            workspaceId: id,
+            kind: archived ? "ARCHIVED" : "RESTORED",
+            details: { archived },
+          }),
+        );
       });
     },
 
-    async update({ id, name, description, status, actorUserId }) {
+    async update({ id, name, description, status, actorUserId, audit }) {
       const now = new Date();
 
       return database.transaction(async (tx) => {
@@ -153,12 +237,24 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
         const nextStatus =
           status ?? (isWorkspaceStatus(current.status) ? current.status : "PLANNING");
 
-        const kinds: string[] = [];
-        if (nextName !== current.name) kinds.push("renamed");
-        if (nextDescription !== current.description) kinds.push("described");
-        if (nextStatus !== current.status) kinds.push("stage-moved");
+        const changes: { kind: string; details: Record<string, JsonValue> }[] = [];
+        if (nextName !== current.name) {
+          changes.push({ kind: "RENAMED", details: { from: current.name, to: nextName } });
+        }
+        if (nextDescription !== current.description) {
+          changes.push({
+            kind: "DESCRIBED",
+            details: { from: current.description, to: nextDescription },
+          });
+        }
+        if (nextStatus !== current.status) {
+          changes.push({
+            kind: "STAGE_MOVED",
+            details: { from: current.status, to: nextStatus },
+          });
+        }
 
-        if (kinds.length > 0) {
+        if (changes.length > 0) {
           await tx
             .update(workspace)
             .set({
@@ -169,14 +265,19 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
             })
             .where(eq(workspace.id, id));
 
-          await tx.insert(workspaceActivity).values(
-            kinds.map((kind) => ({
-              id: randomUUID(),
-              workspaceId: id,
-              actorUserId,
-              kind,
-            })),
-          );
+          const subject = subjectOf(audit, actorUserId);
+          for (const change of changes) {
+            await recordChange(
+              tx,
+              auditRow({
+                audit: subject,
+                accountId: current.accountId,
+                workspaceId: id,
+                kind: change.kind,
+                details: change.details,
+              }),
+            );
+          }
         }
 
         return {
@@ -188,7 +289,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       });
     },
 
-    async create({ accountId, name, createdBy, status = "PLANNING" }) {
+    async create({ accountId, name, createdBy, status = "PLANNING", audit }) {
       const id = randomUUID();
       const docRoomId = randomUUID();
 
@@ -203,12 +304,16 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
 
         await ensureDocRoom(tx, docRoomId);
 
-        await tx.insert(workspaceActivity).values({
-          id: randomUUID(),
-          workspaceId: id,
-          actorUserId: createdBy,
-          kind: "created",
-        });
+        await recordChange(
+          tx,
+          auditRow({
+            audit: subjectOf(audit, createdBy),
+            accountId,
+            workspaceId: id,
+            kind: "CREATED",
+            details: { name },
+          }),
+        );
       });
 
       return { id, name, status };

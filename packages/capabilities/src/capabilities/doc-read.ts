@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { can } from "../can";
 import type { WorkspaceRecord } from "../context";
-import { defineCapability } from "../define";
+import { defineDocCapability } from "../define";
 import { refusal, success } from "../result";
 
 export const DEFAULT_READ_PAGE = 40;
@@ -38,7 +38,7 @@ function selectBlocks(blocks: readonly DocBlock[], view: DocView): DocBlock[] | 
   return blocks.slice(from, to + 1);
 }
 
-export const docRead = defineCapability<
+export const docRead = defineDocCapability<
   { workspaceId: string; view: DocView; limit?: number; cursor?: string },
   { revision: string; blocks: DocBlock[]; nextCursor: string | null; total: number },
   WorkspaceRecord

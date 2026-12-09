@@ -1,0 +1,122 @@
+import type { JsonValue } from "./json";
+
+export const AUDIT_SURFACES = ["WORKSPACE", "DOC", "CANVAS"] as const;
+
+export type AuditSurface = (typeof AUDIT_SURFACES)[number];
+
+export const AUDIT_OUTCOMES = [
+  "SUCCEEDED",
+  "REFUSED",
+  "INVALID_INPUT",
+  "NOT_FOUND",
+  "FAILED",
+] as const;
+
+export type AuditOutcome = (typeof AUDIT_OUTCOMES)[number];
+
+export const AUDIT_ACTOR_TYPES = ["PERSON", "AGENT"] as const;
+
+export type AuditActorType = (typeof AUDIT_ACTOR_TYPES)[number];
+
+export const WORKSPACE_CHANGE_KINDS = [
+  "CREATED",
+  "RENAMED",
+  "DESCRIBED",
+  "STAGE_MOVED",
+  "ARCHIVED",
+  "RESTORED",
+  "DELETED",
+] as const;
+
+export type WorkspaceChangeKind = (typeof WORKSPACE_CHANGE_KINDS)[number];
+
+export const CONTENT_CHANGE_KINDS = [
+  "DOC_EDITED",
+  "DOC_SAVED",
+  "CANVAS_EDITED",
+  "CANVAS_SAVED",
+] as const;
+
+export type ContentChangeKind = (typeof CONTENT_CHANGE_KINDS)[number];
+
+export const MAX_AUDIT_IDS = 50;
+
+export type AuditSummary = {
+  added: number;
+  modified: number;
+  removed: number;
+  ids: string[];
+  totalIds: number;
+};
+
+export type AuditChange = {
+  surface: AuditSurface;
+  kind: string;
+  accountId: string;
+  workspaceId: string | null;
+  targetSurfaceId: string | null;
+  actorType: AuditActorType;
+  actorUserId: string | null;
+  requestedByUserId: string | null;
+  approvedByUserId: string | null;
+  outcome: AuditOutcome;
+  durationMs: number | null;
+  runId: string | null;
+  proposalId: string | null;
+  input?: unknown;
+  summary: AuditSummary | null;
+  details: Record<string, JsonValue> | null;
+  reverts: string | null;
+  transactionId: string | null;
+};
+
+export type AuditRecorder = {
+  record(change: AuditChange): Promise<void>;
+};
+
+function countOf(value: number | undefined): number {
+  if (value === undefined || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.trunc(value));
+}
+
+export function auditSummary(input: {
+  added?: number;
+  modified?: number;
+  removed?: number;
+  ids?: readonly string[];
+}): AuditSummary | null {
+  const added = countOf(input.added);
+  const modified = countOf(input.modified);
+  const removed = countOf(input.removed);
+  const unique = [...new Set(input.ids ?? [])].filter((id) => id.length > 0);
+
+  if (added === 0 && modified === 0 && removed === 0 && unique.length === 0) return null;
+
+  return {
+    added,
+    modified,
+    removed,
+    ids: unique.slice(0, MAX_AUDIT_IDS),
+    totalIds: unique.length,
+  };
+}
+
+export function isAuditSurface(value: unknown): value is AuditSurface {
+  return AUDIT_SURFACES.some((surface) => surface === value);
+}
+
+export function isAuditOutcome(value: unknown): value is AuditOutcome {
+  return AUDIT_OUTCOMES.some((outcome) => outcome === value);
+}
+
+export function isAuditActorType(value: unknown): value is AuditActorType {
+  return AUDIT_ACTOR_TYPES.some((actorType) => actorType === value);
+}
+
+export function isWorkspaceChangeKind(value: unknown): value is WorkspaceChangeKind {
+  return WORKSPACE_CHANGE_KINDS.some((kind) => kind === value);
+}
+
+export function isContentChangeKind(value: unknown): value is ContentChangeKind {
+  return CONTENT_CHANGE_KINDS.some((kind) => kind === value);
+}

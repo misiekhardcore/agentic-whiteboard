@@ -3,10 +3,10 @@ import { z } from "zod";
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can, workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
-import { defineCapability } from "../define";
+import { defineDocCapability } from "../define";
 import { refusal, success } from "../result";
 
-export const docConnection = defineCapability<
+export const docConnection = defineDocCapability<
   { workspaceId: string },
   { documentName: string; readOnly: boolean },
   WorkspaceRecord | typeof AGENT_CALL

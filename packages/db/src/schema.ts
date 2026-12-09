@@ -1,9 +1,12 @@
+import type { AuditSummary, JsonValue } from "@v2/contracts";
 import { sql } from "drizzle-orm";
 import {
+  bigserial,
   boolean,
   customType,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -152,15 +155,35 @@ export const workspaceActivity = pgTable(
   "workspace_activity",
   {
     id: text("id").primaryKey(),
-    workspaceId: text("workspace_id")
-      .notNull()
-      .references(() => workspace.id, { onDelete: "cascade" }),
-    actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }),
+    sequence: bigserial("sequence", { mode: "number" }).notNull(),
+    workspaceId: text("workspace_id"),
+    accountId: text("account_id").notNull(),
+    surface: text("surface").notNull().default("WORKSPACE"),
     kind: text("kind").notNull(),
+    actorType: text("actor_type").notNull().default("PERSON"),
+    actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }),
+    requestedByUserId: text("requested_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    approvedByUserId: text("approved_by_user_id").references(() => user.id, {
+      onDelete: "set null",
+    }),
+    outcome: text("outcome").notNull().default("SUCCEEDED"),
+    durationMs: integer("duration_ms"),
+    runId: text("run_id"),
+    proposalId: text("proposal_id"),
+    inputHash: text("input_hash"),
+    targetSurfaceId: text("target_surface_id"),
+    summary: jsonb("summary").$type<AuditSummary>(),
+    details: jsonb("details").$type<Record<string, JsonValue>>(),
+    reverts: text("reverts"),
+    transactionId: text("transaction_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("workspace_activity_workspace_created_idx").on(table.workspaceId, table.createdAt),
+    index("workspace_activity_account_created_idx").on(table.accountId, table.createdAt),
+    index("workspace_activity_transaction_idx").on(table.transactionId),
   ],
 );
 

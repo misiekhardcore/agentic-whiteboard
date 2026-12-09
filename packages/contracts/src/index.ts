@@ -1,4 +1,28 @@
 export { actorReference, isActor } from "./actor";
+export {
+  AUDIT_ACTOR_TYPES,
+  AUDIT_OUTCOMES,
+  AUDIT_SURFACES,
+  auditSummary,
+  CONTENT_CHANGE_KINDS,
+  isAuditActorType,
+  isAuditOutcome,
+  isAuditSurface,
+  isContentChangeKind,
+  isWorkspaceChangeKind,
+  MAX_AUDIT_IDS,
+  WORKSPACE_CHANGE_KINDS,
+} from "./audit";
+export type {
+  AuditActorType,
+  AuditChange,
+  AuditOutcome,
+  AuditRecorder,
+  AuditSummary,
+  AuditSurface,
+  ContentChangeKind,
+  WorkspaceChangeKind,
+} from "./audit";
 export { readApplyRequest } from "./apply-request";
 export type { ApplyRequest } from "./apply-request";
 export { AGENT_RUN_STATUSES, isAgentRunStatus } from "./agent";

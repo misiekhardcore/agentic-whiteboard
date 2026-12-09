@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { archiveWorkspace, invoke, restoreWorkspace } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { unusedBilling, unusedOrganizations, unusedThreads } from "../testing";
+import { auditMatching, unusedBilling, unusedOrganizations, unusedThreads } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -25,12 +25,14 @@ const workspace: WorkspaceRecord = {
 
 const rooms: RoomOwnerPort = createInMemoryRoomOwner({ rooms: [] });
 
+type Archival = Parameters<CapabilityContext["workspaces"]["setArchived"]>[0];
+
 function context(options: { record?: WorkspaceRecord } = {}): {
   context: CapabilityContext;
-  archivals: { id: string; archived: boolean; actorUserId: string | null }[];
+  archivals: Archival[];
 } {
   let record = options.record ?? workspace;
-  const archivals: { id: string; archived: boolean; actorUserId: string | null }[] = [];
+  const archivals: Archival[] = [];
 
   return {
     archivals,
@@ -67,7 +69,14 @@ describe("workspace.archive", () => {
     const result = await invoke(archiveWorkspace, capabilityContext, { workspaceId: "ws-1" });
 
     expect(result).toEqual({ ok: true, workspaceId: "ws-1", archived: true });
-    expect(archivals).toEqual([{ id: "ws-1", archived: true, actorUserId: "user-1" }]);
+    expect(archivals).toEqual([
+      {
+        id: "ws-1",
+        archived: true,
+        actorUserId: "user-1",
+        audit: auditMatching({ actorType: "PERSON", actorUserId: "user-1" }),
+      },
+    ]);
   });
 
   it("records the asking person, not the agent's run, as the actor", async () => {
@@ -109,6 +118,18 @@ describe("workspace.restore", () => {
     );
 
     expect(result).toEqual({ ok: true, workspaceId: "ws-1", archived: false });
-    expect(archivals).toEqual([{ id: "ws-1", archived: false, actorUserId: "user-1" }]);
+    expect(archivals).toEqual([
+      {
+        id: "ws-1",
+        archived: false,
+        actorUserId: "user-1",
+        audit: auditMatching({
+          actorType: "AGENT",
+          actorUserId: null,
+          requestedByUserId: "user-1",
+          runId: "run-1",
+        }),
+      },
+    ]);
   });
 });

@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { workspaceReadOnly } from "../can";
 import type { CapabilityContext, WorkspaceRecord } from "../context";
-import { defineCapability } from "../define";
+import { defineCanvasCapability } from "../define";
 import type { ModelSchema } from "../define";
 import { refusal, roomRefusal, success } from "../result";
 
@@ -179,7 +179,7 @@ function writeVerb<Input extends VerbKeys>(spec: {
   input: z.ZodType<Input> & ModelSchema;
   shapeIds: (input: Input, result: CanvasVerbOutcome) => string[];
 }) {
-  return defineCapability<Input, CanvasVerbOutcome, WorkspaceRecord>({
+  return defineCanvasCapability<Input, CanvasVerbOutcome, WorkspaceRecord>({
     name: spec.name,
     description: spec.description,
     input: spec.input,

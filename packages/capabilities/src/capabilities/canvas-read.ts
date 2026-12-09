@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { can } from "../can";
 import type { WorkspaceRecord } from "../context";
-import { defineCapability } from "../define";
+import { defineCanvasCapability } from "../define";
 import { refusal, success } from "../result";
 
 import { canvasRoomFor } from "./canvas-write";
@@ -103,7 +103,7 @@ function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): Focu
   }
 }
 
-export const canvasRead = defineCapability<
+export const canvasRead = defineCanvasCapability<
   { workspaceId: string },
   CanvasReadOutput,
   WorkspaceRecord

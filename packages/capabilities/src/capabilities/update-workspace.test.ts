@@ -4,7 +4,13 @@ import { describe, expect, it } from "vitest";
 
 import type { CapabilityContext, WorkspaceReader } from "../context";
 import { invoke, updateWorkspace } from "../index";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces, unusedThreads } from "../testing";
+import {
+  auditMatching,
+  unusedBilling,
+  unusedOrganizations,
+  unusedThreads,
+  unusedWorkspaces,
+} from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -72,7 +78,14 @@ describe("workspace.update", () => {
       name: "  Launch plan v2  ",
     });
 
-    expect(updates).toEqual([{ id: "ws-1", name: "Launch plan v2", actorUserId: "user-1" }]);
+    expect(updates).toEqual([
+      {
+        id: "ws-1",
+        name: "Launch plan v2",
+        actorUserId: "user-1",
+        audit: auditMatching({ actorType: "PERSON", actorUserId: "user-1" }),
+      },
+    ]);
     expect(result).toEqual({
       ok: true,
       workspaceId: "ws-1",
@@ -97,6 +110,7 @@ describe("workspace.update", () => {
         status: "IN_PROGRESS",
         description: "Ship the onboarding flow.",
         actorUserId: "user-1",
+        audit: auditMatching({ actorUserId: "user-1" }),
       },
     ]);
     expect(result).toMatchObject({
@@ -112,6 +126,11 @@ describe("workspace.update", () => {
     await invoke(updateWorkspace, capabilityContext, { workspaceId: "ws-1", name: "Renamed" });
 
     expect(updates[0]?.actorUserId).toBe("user-1");
+    expect(updates[0]?.audit).toMatchObject({
+      actorType: "AGENT",
+      requestedByUserId: "user-1",
+      runId: "run-1",
+    });
   });
 
   it("refuses a workspace in another account without writing anything", async () => {
