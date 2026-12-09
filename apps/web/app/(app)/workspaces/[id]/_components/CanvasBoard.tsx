@@ -1,5 +1,6 @@
 "use client";
 
+import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -30,6 +31,7 @@ const assetUrls = getAssetUrls({ baseUrl: "/tldraw" });
 
 export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; readOnly: boolean }) {
   const { actions, ack } = useCanvasActions();
+  const { resolvedTheme } = useTheme();
   const [editor, setEditor] = useState<Editor | null>(null);
   const container = useRef<HTMLDivElement | null>(null);
   const applied = useRef(new Set<string>());
@@ -48,6 +50,13 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
   }, [workspaceId]);
 
   const store = useSync({ uri: connect, assets });
+
+  useEffect(() => {
+    if (editor === null) return;
+    editor.user.updateUserPreferences({
+      colorScheme: resolvedTheme === "dark" ? "dark" : "light",
+    });
+  }, [editor, resolvedTheme]);
 
   useEffect(() => {
     if (editor === null) return;

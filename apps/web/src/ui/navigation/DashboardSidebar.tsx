@@ -98,7 +98,7 @@ export function DashboardSidebar({
                 {sidebarGroup.items.map((item) => {
                   const Icon = ICONS[item.href];
                   return (
-                    <SidebarMenuLink key={item.href} href={item.href}>
+                    <SidebarMenuLink key={item.href} href={item.href} exclude={item.exclude}>
                       {Icon !== undefined ? <Icon aria-hidden /> : null}
                       {item.label}
                     </SidebarMenuLink>
