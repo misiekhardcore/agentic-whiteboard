@@ -1,6 +1,7 @@
 import type {
   Actor,
   ChangeBatch,
+  ChatThreadContext,
   Role,
   RoomOwnerPort,
   WorkspaceStatus,
@@ -116,11 +117,61 @@ export type OrganizationGateway = {
 
 export type ChangesPublisher = (batches: readonly ChangeBatch[]) => void;
 
+export type ChatThreadRecord = {
+  id: string;
+  userId: string;
+  accountId: string;
+  workspaceId: string | null;
+  workspaceName: string | null;
+  title: string;
+  archivedAt: string | null;
+  deleteAfter: string | null;
+  updatedAt: string;
+};
+
+export type ChatThreadSummaryRecord = {
+  id: string;
+  title: string;
+  context: ChatThreadContext | null;
+  lastActivityAt: string;
+  archivedAt: string | null;
+};
+
+export type ChatThreadPageRecord = {
+  threads: ChatThreadSummaryRecord[];
+  nextCursor: string | null;
+  total: number;
+};
+
+export type ChatThreadReader = {
+  findById(id: string): Promise<ChatThreadRecord | null>;
+  list(input: {
+    userId: string;
+    includeArchived: boolean;
+    limit: number;
+    cursor?: string;
+  }): Promise<ChatThreadPageRecord>;
+  create(input: {
+    userId: string;
+    accountId: string;
+    workspaceId: string | null;
+    title?: string;
+  }): Promise<ChatThreadRecord>;
+  rename(input: { id: string; title: string }): Promise<ChatThreadRecord>;
+  setArchived(input: {
+    id: string;
+    archived: boolean;
+    deleteAfter: string | null;
+  }): Promise<ChatThreadRecord>;
+  remove(id: string): Promise<void>;
+};
+
 export type CapabilityContext = {
   actor: Actor;
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
   organizations: OrganizationGateway;
   billing: BillingGateway;
+  threads: ChatThreadReader;
   publishChanges?: ChangesPublisher;
 };

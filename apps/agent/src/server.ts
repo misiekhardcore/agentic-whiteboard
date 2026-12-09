@@ -5,8 +5,8 @@ import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import type { WorkspaceReader } from "@v2/capabilities";
 import { isApprovalDecision } from "@v2/contracts";
 import type { AgentApprovalView, AgentRunStatus, AgentThread } from "@v2/contracts";
-import { createAgentStore, createDatabase, createWorkspaceStore } from "@v2/db";
-import type { AgentRun, AgentStores } from "@v2/db";
+import { createAgentStore, createDatabase, createThreadStore, createWorkspaceStore } from "@v2/db";
+import type { AgentRun, AgentStores, ThreadStores } from "@v2/db";
 import { readJson as readJsonBody, sendJson as sendJsonResponse } from "@v2/http";
 import { createRoomClient, serviceFromEnvironment } from "@v2/room-client";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
@@ -33,6 +33,7 @@ export type AgentServerOptions = {
   catalog?: ToolCatalog;
   workspaces?: WorkspaceReader;
   checkpointer?: BaseCheckpointSaver;
+  threads?: ThreadStores;
   now?: () => Date;
   newId?: () => string;
   heartbeatIntervalMs?: number;
@@ -45,6 +46,7 @@ type Resolved = {
   model: BaseChatModel | null;
   catalog: ToolCatalog;
   checkpointer: BaseCheckpointSaver | null;
+  threads: ThreadStores | null;
   now: () => Date;
   newId: () => string;
 };
@@ -172,20 +174,25 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
     const now = options.now ?? (() => new Date());
     const newId = options.newId ?? (() => crypto.randomUUID());
+    const checkpointer =
+      options.checkpointer ??
+      (options.store === undefined ? createPostgresCheckpointer(databaseUrl!) : null);
+    const threads =
+      options.threads ?? (databaseHandle === undefined ? null : createThreadStore(databaseHandle));
 
     resolved = {
       store,
       model: options.model !== undefined ? options.model : modelFromEnvironment(),
       catalog,
-      checkpointer:
-        options.checkpointer ??
-        (options.store === undefined ? createPostgresCheckpointer(databaseUrl!) : null),
+      checkpointer,
+      threads,
       now,
       newId,
     };
 
     const reaper = setInterval(() => {
       void resolved?.store.reapExpired(resolved.now(), REAP_GRACE_SECONDS).catch(() => undefined);
+      void purgeExpiredThreads(resolved).catch(() => undefined);
     }, options.reapIntervalMs ?? REAP_INTERVAL_MS);
     reaper.unref();
 
@@ -532,6 +539,49 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     } satisfies AgentThread);
   }
 
+  async function purgeExpiredThreads(deps: Resolved | null): Promise<void> {
+    if (deps === null || deps.threads === null) return;
+
+    const due = await deps.threads.expired(deps.now());
+
+    for (const thread of due) {
+      try {
+        await deps.checkpointer?.deleteThread(thread.id);
+        await deps.threads.remove(thread.id);
+      } catch (error) {
+        void error;
+      }
+    }
+  }
+
+  async function deleteThread(response: ServerResponse, threadId: string): Promise<void> {
+    const deps = dependencies();
+
+    if (deps.threads === null) {
+      sendJson(response, 503, { error: "The thread store is not configured." });
+      return;
+    }
+
+    const thread = await deps.threads.findById(threadId);
+    if (thread === null) {
+      sendJson(response, 404, { error: "That chat could not be found." });
+      return;
+    }
+
+    try {
+      await deps.checkpointer?.deleteThread(thread.id);
+      await deps.threads.remove(thread.id);
+    } catch (error) {
+      void error;
+      sendJson(response, 500, {
+        error: "The chat could not be deleted. Nothing was removed; try again.",
+      });
+      return;
+    }
+
+    sendJson(response, 200, { deleted: true, threadId: thread.id });
+  }
+
   async function stopRun(response: ServerResponse, runId: string): Promise<void> {
     const deps = dependencies();
     const run = await deps.store.getRun(runId);
@@ -577,6 +627,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
       if (request.method === "GET" && thread !== null) {
         await readThread(response, decodeURIComponent(thread[1] ?? ""));
+        return;
+      }
+
+      if (request.method === "DELETE" && thread !== null) {
+        await deleteThread(response, decodeURIComponent(thread[1] ?? ""));
         return;
       }
 

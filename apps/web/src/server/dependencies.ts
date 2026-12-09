@@ -9,6 +9,7 @@ import { resolveCanvasService } from "./canvas-service";
 import { databaseHandle } from "./database";
 import { resolveDocService } from "./doc-service";
 import { organizationGateway } from "./identity/organization-gateway";
+import { threadReader } from "./thread-gateway";
 import type { AppDependencies } from "./workspace-view";
 
 let store: WorkspaceStore | null = null;
@@ -76,6 +77,7 @@ export function getDependencies(): AppDependencies {
     }),
     organizations: organizationGateway(),
     billing: billingGateway(),
+    threads: threadReader,
   };
   cached = dependencies;
   return dependencies;

@@ -136,6 +136,14 @@ export function createToolCatalog(ports: {
       checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
       portal: () => Promise.reject(new Error("billing.portal was not expected")),
     },
+    threads: {
+      findById: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+      list: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+      create: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+      rename: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+      setArchived: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+      remove: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+    },
   });
 
   function capabilityNamed(name: string): ToolCapability | undefined {

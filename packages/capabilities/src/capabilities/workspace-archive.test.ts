@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { archiveWorkspace, invoke, restoreWorkspace } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { unusedBilling, unusedOrganizations } from "../testing";
+import { unusedBilling, unusedOrganizations, unusedThreads } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -50,6 +50,7 @@ function context(options: { record?: WorkspaceRecord } = {}): {
       rooms,
       organizations: unusedOrganizations,
       billing: unusedBilling,
+      threads: unusedThreads,
     },
   };
 }

@@ -16,6 +16,13 @@ export type {
   SafeParseResult,
   Success,
 } from "./capability";
+export {
+  ARCHIVED_THREAD_LIFETIME_DAYS,
+  CHAT_TITLE_MAX,
+  DEFAULT_CHAT_TITLE,
+  threadTitleFromMessage,
+} from "./chat";
+export type { ChatThreadContext, ChatThreadPage, ChatThreadSummary } from "./chat";
 export type { Change, ChangeBatch } from "./changes";
 export {
   ACCOUNT_TOPIC_PREFIX,

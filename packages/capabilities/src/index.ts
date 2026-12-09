@@ -40,18 +40,38 @@ export type {
   Subscription,
   SubscriptionStatus,
 } from "./billing/types";
-export { ACCOUNT_ACTIONS, BILLING_ACTIONS, can, WORKSPACE_ACTIONS, workspaceReadOnly } from "./can";
+export {
+  ACCOUNT_ACTIONS,
+  BILLING_ACTIONS,
+  can,
+  THREAD_ACTIONS,
+  WORKSPACE_ACTIONS,
+  workspaceReadOnly,
+} from "./can";
 export type {
   AccountAction,
   AccountResource,
   BillingAction,
   BillingResource,
+  ThreadAction,
+  ThreadResource,
   WorkspaceAction,
   WorkspaceResource,
 } from "./can";
 export { billingCheckout } from "./capabilities/billing-checkout";
 export { billingPortal } from "./capabilities/billing-portal";
 export { billingRead } from "./capabilities/billing-read";
+export {
+  archiveChatThread,
+  createChatThread,
+  DEFAULT_THREAD_PAGE,
+  deleteChatThread,
+  listChatThreads,
+  MAX_THREAD_PAGE,
+  readChatThread,
+  renameChatThread,
+  restoreChatThread,
+} from "./capabilities/chat-thread";
 export { canvasRead } from "./capabilities/canvas-read";
 export {
   canvasAlign,
@@ -87,6 +107,10 @@ export { restoreWorkspace } from "./capabilities/workspace-restore";
 export type {
   AccountSummary,
   CapabilityContext,
+  ChatThreadPageRecord,
+  ChatThreadReader,
+  ChatThreadRecord,
+  ChatThreadSummaryRecord,
   ChangesPublisher,
   MemberRecord,
   MembershipRecord,

@@ -1,5 +1,10 @@
 import type { CapabilityContext, WorkspaceRecord } from "@v2/capabilities";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "@v2/capabilities/testing";
+import {
+  unusedBilling,
+  unusedOrganizations,
+  unusedThreads,
+  unusedWorkspaces,
+} from "@v2/capabilities/testing";
 import type { Actor } from "@v2/contracts";
 import { verifyRoomToken } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
@@ -34,6 +39,7 @@ function context(record: WorkspaceRecord = workspace): CapabilityContext {
     rooms: createInMemoryRoomOwner(),
     organizations: unusedOrganizations,
     billing: unusedBilling,
+    threads: unusedThreads,
   };
 }
 

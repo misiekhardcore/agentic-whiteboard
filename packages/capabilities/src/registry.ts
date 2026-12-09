@@ -13,6 +13,15 @@ import {
   canvasStack,
   canvasUpdate,
 } from "./capabilities/canvas-write";
+import {
+  archiveChatThread,
+  createChatThread,
+  deleteChatThread,
+  listChatThreads,
+  readChatThread,
+  renameChatThread,
+  restoreChatThread,
+} from "./capabilities/chat-thread";
 import { createWorkspace } from "./capabilities/create-workspace";
 import { docAppend } from "./capabilities/doc-append";
 import { docConnection } from "./capabilities/doc-connection";
@@ -60,6 +69,13 @@ export const capabilities = [
   memberInvite,
   memberRemove,
   memberChangeRole,
+  createChatThread,
+  listChatThreads,
+  readChatThread,
+  renameChatThread,
+  archiveChatThread,
+  restoreChatThread,
+  deleteChatThread,
 ] as const;
 
 export const approvalGatedCapabilities = capabilities.filter(

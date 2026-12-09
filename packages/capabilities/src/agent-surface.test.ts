@@ -55,6 +55,14 @@ const context = (actor: Actor): CapabilityContext => ({
     checkout: untouchable,
     portal: untouchable,
   },
+  threads: {
+    findById: untouchable,
+    list: untouchable,
+    create: untouchable,
+    rename: untouchable,
+    setArchived: untouchable,
+    remove: untouchable,
+  },
 });
 
 const argsFor: Record<string, unknown> = {
@@ -68,7 +76,18 @@ const argsFor: Record<string, unknown> = {
   "member.changeRole": { memberId: "member-2", role: "admin" },
   "doc.connection": { workspaceId: "ws-1" },
   "doc.save": { workspaceId: "ws-1" },
+  "chat.thread.create": { workspaceId: "ws-1" },
+  "chat.thread.list": {},
+  "chat.thread.read": { threadId: "thread-1" },
+  "chat.thread.rename": { threadId: "thread-1", title: "Plan" },
+  "chat.thread.archive": { threadId: "thread-1" },
+  "chat.thread.restore": { threadId: "thread-1" },
+  "chat.thread.delete": { threadId: "thread-1" },
 };
+
+const chatThreadCapabilities = capabilities.filter((capability) =>
+  capability.name.startsWith("chat.thread."),
+);
 
 describe("how the agent is answered instead of acting", () => {
   it("admits the agent's call in authorize and answers it in run", async () => {
@@ -106,6 +125,15 @@ describe("how the agent is answered instead of acting", () => {
     expect(result).toMatchObject({ ok: false, code: "not-found" });
     if (result.ok) throw new Error("expected the save to find nothing");
     expect(result.error).not.toBe(AGENT_ANSWERS["doc.save"]);
+  });
+
+  it("answers every chat thread capability with the chat menu", () => {
+    expect(chatThreadCapabilities).toHaveLength(7);
+
+    for (const capability of chatThreadCapabilities) {
+      expect(AGENT_ANSWERS[capability.name as keyof typeof AGENT_ANSWERS]).toContain("chat menu");
+      expect(capability.approval, capability.name).toBeUndefined();
+    }
   });
 
   it("keeps every answer as markdown text that links its way out", () => {

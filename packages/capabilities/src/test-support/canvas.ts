@@ -1,7 +1,7 @@
 import type { ApplyInput, ApplyResult, CanvasAction, RoomOwnerPort, RoomRef } from "@v2/contracts";
 
 import type { CapabilityContext } from "../context";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "../testing";
+import { unusedBilling, unusedOrganizations, unusedThreads, unusedWorkspaces } from "../testing";
 
 export function contextFor(
   rooms: RoomOwnerPort,
@@ -24,6 +24,7 @@ export function contextFor(
     rooms,
     organizations: unusedOrganizations,
     billing: unusedBilling,
+    threads: unusedThreads,
   };
 }
 

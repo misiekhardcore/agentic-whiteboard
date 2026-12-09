@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { canvasRead, invoke } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "../testing";
+import { unusedBilling, unusedOrganizations, unusedWorkspaces, unusedThreads } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 
@@ -50,6 +50,7 @@ function context(content: CanvasContent): CapabilityContext {
     }),
     organizations: unusedOrganizations,
     billing: unusedBilling,
+    threads: unusedThreads,
   };
 }
 
