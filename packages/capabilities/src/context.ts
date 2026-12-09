@@ -3,6 +3,7 @@ import type {
   ChangeBatch,
   Role,
   RoomOwnerPort,
+  WorkspaceArchiveScope,
   WorkspaceStatus,
   WorkspaceSurface,
 } from "@v2/contracts";
@@ -51,7 +52,10 @@ export type UpdatedWorkspaceRecord = {
 
 export type WorkspaceReader = {
   findById(id: string): Promise<WorkspaceRecord | null>;
-  list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRecord[]>;
+  list(
+    accountId: string,
+    options: { archived: WorkspaceArchiveScope },
+  ): Promise<WorkspaceSummaryRecord[]>;
   create(input: {
     accountId: string;
     name: string;

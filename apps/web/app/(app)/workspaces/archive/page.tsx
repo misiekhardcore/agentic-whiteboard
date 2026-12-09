@@ -17,11 +17,9 @@ export default async function ArchivedWorkspacesPage() {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.workspacesArchive));
 
-  const workspaces = await loadWorkspaceIndex(session, { includeArchived: true });
+  const workspaces = await loadWorkspaceIndex(session, { archived: "only" });
   const now = new Date();
-  const cards = workspaces
-    .filter((workspace) => workspace.archivedAt !== null)
-    .map((workspace) => toWorkspaceCard(workspace, now));
+  const cards = workspaces.map((workspace) => toWorkspaceCard(workspace, now));
 
   return (
     <section className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">

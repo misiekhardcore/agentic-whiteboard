@@ -1,3 +1,4 @@
+import { WORKSPACE_ARCHIVE_SCOPES } from "@v2/contracts";
 import { z } from "zod";
 
 import { can } from "../can";
@@ -12,14 +13,14 @@ export const MAX_LIST_PAGE = 50;
 const DESCRIPTION_CHARS = 280;
 
 export const listWorkspaces = defineCapability<
-  { includeArchived?: boolean; limit?: number; cursor?: string },
+  { archived?: (typeof WORKSPACE_ARCHIVE_SCOPES)[number]; limit?: number; cursor?: string },
   { workspaces: WorkspaceSummaryRecord[]; nextCursor: string | null; total: number },
   { accountId: string }
 >({
   name: "workspace.list",
   description: "List workspaces, newest first: one page with nextCursor and total.",
   input: z.object({
-    includeArchived: z.boolean().optional(),
+    archived: z.enum(WORKSPACE_ARCHIVE_SCOPES).optional(),
     limit: z.number().int().min(1).max(MAX_LIST_PAGE).optional(),
     cursor: z.string().min(1).optional(),
   }),
@@ -32,7 +33,7 @@ export const listWorkspaces = defineCapability<
   run: async (context, input, scope) => {
     const workspaces = newestActivityFirst(
       await context.workspaces.list(scope.accountId, {
-        includeArchived: input.includeArchived === true,
+        archived: input.archived ?? "exclude",
       }),
     );
 
