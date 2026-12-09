@@ -119,7 +119,7 @@ export function createToolCatalog(ports: {
     actor: actorFor(run),
     workspaces: ports.workspaces,
     rooms: ports.rooms,
-    ...(ports.audit === undefined ? {} : { audit: ports.audit }),
+    audit: ports.audit,
     ...(approvedByUserId === null ? {} : { approvedByUserId }),
     organizations: {
       facts: () => Promise.resolve(null),
