@@ -36,7 +36,12 @@ export function isRevisionOrigin(origin: unknown): boolean {
   return typeof origin === "string" && origin.startsWith("apply:");
 }
 
-type ApplyOutcome = { revision: number; applied: number };
+type ApplyOutcome = {
+  revision: number;
+  applied: number;
+  added: string[];
+  modified: string[];
+};
 
 export function revisionOf(doc: Y.Doc): number {
   const revision = doc.getMap(DOC_META).get(META_REVISION);
@@ -192,11 +197,11 @@ export function applyDocOps(
 
   const appliedOps = doc.getMap<number>(DOC_APPLIED_OPS);
   if (appliedOps.has(input.idempotencyKey)) {
-    return { revision: revisionOf(doc), applied: 0 };
+    return { revision: revisionOf(doc), applied: 0, added: [], modified: [] };
   }
 
   if (input.ops.length === 0) {
-    return { revision: revisionOf(doc), applied: 0 };
+    return { revision: revisionOf(doc), applied: 0, added: [], modified: [] };
   }
 
   const fragment = doc.getXmlFragment(DOC_BLOCKS_FIELD);
@@ -212,5 +217,10 @@ export function applyDocOps(
     appliedOps.set(input.idempotencyKey, revision);
   }, `apply:${writtenBy}`);
 
-  return { revision, applied: plan.length };
+  return {
+    revision,
+    applied: plan.length,
+    added: plan.flatMap((step) => (step.kind === "append" ? [step.block.id] : [])),
+    modified: plan.flatMap((step) => (step.kind === "replace" ? [step.blockId] : [])),
+  };
 }

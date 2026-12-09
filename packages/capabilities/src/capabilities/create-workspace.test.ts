@@ -14,6 +14,9 @@ const agent: Actor = {
   requestedByUserId: "user-1",
 };
 
+const auditMatching = (subject: Record<string, unknown>): unknown =>
+  expect.objectContaining(subject);
+
 const created = {
   id: "ws-new",
   name: "Untitled workspace",
@@ -45,6 +48,12 @@ describe("workspace.create", () => {
       accountId: "account-1",
       name: "Untitled workspace",
       createdBy: "user-1",
+      audit: auditMatching({
+        actorType: "PERSON",
+        actorUserId: "user-1",
+        requestedByUserId: null,
+        startedAt: expect.any(Number),
+      }),
     });
     expect(result).toEqual({
       ok: true,
@@ -63,6 +72,7 @@ describe("workspace.create", () => {
       accountId: "account-1",
       name: "Activation",
       createdBy: "user-1",
+      audit: auditMatching({ actorUserId: "user-1" }),
     });
     expect(result).toMatchObject({ ok: true, workspace: { name: "Activation" } });
   });
@@ -86,7 +96,7 @@ describe("workspace.create", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("creates for the agent too, naming no person as the creator", async () => {
+  it("creates for the agent too, naming the person who asked", async () => {
     const create = vi.fn(() => Promise.resolve(created));
 
     const result = await invoke(createWorkspace, context(agent, { create }), {
@@ -96,7 +106,13 @@ describe("workspace.create", () => {
     expect(create).toHaveBeenCalledWith({
       accountId: "account-1",
       name: "Billing revamp",
-      createdBy: null,
+      createdBy: "user-1",
+      audit: auditMatching({
+        actorType: "AGENT",
+        actorUserId: null,
+        requestedByUserId: "user-1",
+        runId: "run-1",
+      }),
     });
     expect(result).toMatchObject({ ok: true, workspace: { id: "ws-new" } });
   });

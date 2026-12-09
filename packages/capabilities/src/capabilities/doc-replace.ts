@@ -24,6 +24,8 @@ export const docReplace = defineCapability<
 >({
   name: "doc.replace",
   description: "Replace one block by id; a heading level defaults to 1.",
+  surface: "DOC",
+  recordsOwnChange: true,
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,

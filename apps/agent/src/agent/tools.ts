@@ -10,6 +10,7 @@ import type {
 import type {
   AgentActor,
   ApprovalKind,
+  AuditRecorder,
   Refusal,
   Result,
   RoomOwnerPort,
@@ -109,11 +110,17 @@ function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
 export function createToolCatalog(ports: {
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
+  audit?: AuditRecorder;
 }): ToolCatalog {
-  const contextFor = (run: AgentRunContext): CapabilityContext => ({
+  const contextFor = (
+    run: AgentRunContext,
+    approvedByUserId: string | null = null,
+  ): CapabilityContext => ({
     actor: actorFor(run),
     workspaces: ports.workspaces,
     rooms: ports.rooms,
+    ...(ports.audit === undefined ? {} : { audit: ports.audit }),
+    ...(approvedByUserId === null ? {} : { approvedByUserId }),
     organizations: {
       facts: () => Promise.resolve(null),
       view: () => Promise.resolve(null),
@@ -238,7 +245,7 @@ export function createToolCatalog(ports: {
         };
       }
 
-      const result = await prepared.call.invoke(contextFor(run), prepared.args);
+      const result = await prepared.call.invoke(contextFor(run, approverUserId), prepared.args);
       return { ok: result.ok, output: result };
     },
   };

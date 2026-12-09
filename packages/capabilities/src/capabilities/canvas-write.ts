@@ -182,6 +182,7 @@ function writeVerb<Input extends VerbKeys>(spec: {
   return defineCapability<Input, CanvasVerbOutcome, WorkspaceRecord>({
     name: spec.name,
     description: spec.description,
+    surface: "CANVAS",
     input: spec.input,
     authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
     run: async (context, input, workspace) => {

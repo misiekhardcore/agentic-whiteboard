@@ -1,4 +1,10 @@
-import type { DocSnapshotStore, LeaseClaim, RoomLeaseStore } from "@v2/db/doc-room";
+import type { AuditChange } from "@v2/contracts";
+import type {
+  DocSnapshotStore,
+  DocWorkspaceTarget,
+  LeaseClaim,
+  RoomLeaseStore,
+} from "@v2/db/doc-room";
 
 export type MemoryStores = {
   snapshots: DocSnapshotStore;
@@ -6,17 +12,23 @@ export type MemoryStores = {
   state: Map<string, Uint8Array>;
   rooms: Set<string>;
   holders: Map<string, string>;
+  changes: AuditChange[];
+  targets: Map<string, DocWorkspaceTarget>;
 };
 
 export function memoryStores(): MemoryStores {
   const state = new Map<string, Uint8Array>();
   const rooms = new Set<string>();
   const holders = new Map<string, string>();
+  const changes: AuditChange[] = [];
+  const targets = new Map<string, DocWorkspaceTarget>();
 
   return {
     state,
     rooms,
     holders,
+    changes,
+    targets,
 
     snapshots: {
       load(roomId) {
@@ -39,6 +51,19 @@ export function memoryStores(): MemoryStores {
         rooms.add(roomId);
         state.set(roomId, Uint8Array.from(update));
         return Promise.resolve();
+      },
+
+      saveWithChanges(roomId, update, rows) {
+        rooms.add(roomId);
+        state.set(roomId, Uint8Array.from(update));
+        changes.push(...rows);
+        return Promise.resolve();
+      },
+
+      workspaceOf(roomId) {
+        return Promise.resolve(
+          targets.get(roomId) ?? { workspaceId: "ws-1", accountId: "account-1" },
+        );
       },
     },
 

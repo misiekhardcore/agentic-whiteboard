@@ -1,5 +1,10 @@
 import type {
   Actor,
+  AuditActorType,
+  AuditChange,
+  AuditRecorder,
+  AuditSurface,
+  AuditSummary,
   ChangeBatch,
   ChatThreadContext,
   Role,
@@ -9,6 +14,19 @@ import type {
 } from "@v2/contracts";
 
 import type { BillingGateway } from "./billing/types";
+
+export type AuditSubject = {
+  actorType: AuditActorType;
+  actorUserId: string | null;
+  requestedByUserId: string | null;
+  approvedByUserId: string | null;
+  runId: string | null;
+  proposalId: string | null;
+  startedAt: number;
+  input: unknown;
+};
+
+export type AuditRecorderPort = AuditRecorder;
 
 export type WorkspaceRecord = {
   id: string;
@@ -41,6 +59,7 @@ export type WorkspaceUpdateRecord = {
   description?: string | null;
   status?: WorkspaceStatus;
   actorUserId: string | null;
+  audit?: AuditSubject;
 };
 
 export type UpdatedWorkspaceRecord = {
@@ -58,8 +77,14 @@ export type WorkspaceReader = {
     name: string;
     createdBy: string | null;
     status?: WorkspaceStatus;
+    audit?: AuditSubject;
   }): Promise<NewWorkspaceRecord>;
-  setArchived(input: { id: string; archived: boolean; actorUserId: string | null }): Promise<void>;
+  setArchived(input: {
+    id: string;
+    archived: boolean;
+    actorUserId: string | null;
+    audit?: AuditSubject;
+  }): Promise<void>;
   update(input: WorkspaceUpdateRecord): Promise<UpdatedWorkspaceRecord>;
 };
 
@@ -173,5 +198,10 @@ export type CapabilityContext = {
   organizations: OrganizationGateway;
   billing: BillingGateway;
   threads: ChatThreadReader;
+  audit?: AuditRecorderPort;
+  approvedByUserId?: string | null;
+  proposalId?: string | null;
   publishChanges?: ChangesPublisher;
 };
+
+export type { AuditActorType, AuditChange, AuditRecorder, AuditSurface, AuditSummary };

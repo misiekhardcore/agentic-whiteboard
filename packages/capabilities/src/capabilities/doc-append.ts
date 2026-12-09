@@ -23,6 +23,8 @@ export const docAppend = defineCapability<
 >({
   name: "doc.append",
   description: "Append one block; a heading level defaults to 1.",
+  surface: "DOC",
+  recordsOwnChange: true,
   input: z.object({
     workspaceId: z.string().min(1),
     idempotencyKey: idempotencyKeySchema,

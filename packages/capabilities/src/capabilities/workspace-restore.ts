@@ -1,6 +1,7 @@
 import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
+import { auditSubjectOf } from "../audit";
 import { can } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
@@ -13,6 +14,7 @@ export const restoreWorkspace = defineCapability<
 >({
   name: "workspace.restore",
   description: "Restore an archived workspace so its document accepts writes again.",
+  recordsOwnChange: true,
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
@@ -25,6 +27,7 @@ export const restoreWorkspace = defineCapability<
       archived: false,
       actorUserId:
         context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId,
+      audit: auditSubjectOf(context, _input),
     });
 
     return success({ workspaceId: workspace.id, archived: false as const });

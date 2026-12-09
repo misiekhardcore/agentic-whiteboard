@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { Server } from "@hocuspocus/server";
-import { readApplyRequest, RoomOwnerError } from "@v2/contracts";
+import { auditSummary, readApplyRequest, RoomOwnerError } from "@v2/contracts";
+import type { Actor, AuditChange, AuditSummary } from "@v2/contracts";
 import type { DocSnapshotStore, RoomLeaseStore } from "@v2/db/doc-room";
 import { readJson, ROOM_ROUTES, sendJson, sendRoomOwnerError } from "@v2/http";
 import * as Y from "yjs";
@@ -13,6 +14,8 @@ import {
   revisionOf,
   revokeDoc,
 } from "./doc-blocks";
+import { createDocChangeTracker } from "./doc-changes";
+import type { DocChange, DocChangeTracker } from "./doc-changes";
 import { createRoomLeases } from "./lease";
 import type { RoomLeases } from "./lease";
 import { createRevisionTracker, DEFAULT_REVISION_DEBOUNCE_MS } from "./revision";
@@ -22,6 +25,7 @@ import { authorizeDocConnection, connectionIsReadOnly } from "./token-gate";
 
 export type DocContext = {
   userId: string;
+  accountId: string;
   readOnly: boolean;
 };
 
@@ -34,7 +38,7 @@ export type DocService = {
 
 const HEALTH_PATH = "/health";
 const DEFAULT_RENEW_MS = 10_000;
-const SERVICE_ACTOR: DocContext = { userId: "service", readOnly: false };
+const SERVICE_ACTOR: DocContext = { userId: "service", accountId: "", readOnly: false };
 
 type OpenedRoom = {
   document: Y.Doc | null;
@@ -53,8 +57,8 @@ export function createDocService({
   secret,
   instanceId,
   log,
-  debounceMs = 1_000,
-  maxDebounceMs = 5_000,
+  debounceMs = 5_000,
+  maxDebounceMs = 30_000,
   leaseSeconds = 30,
   renewMs = DEFAULT_RENEW_MS,
   revisionDebounceMs = DEFAULT_REVISION_DEBOUNCE_MS,
@@ -77,6 +81,7 @@ export function createDocService({
     log,
   });
   const revisions = createRevisionTracker({ debounceMs: revisionDebounceMs });
+  const changes = createDocChangeTracker();
 
   const server = new Server<DocContext>({
     port: 0,
@@ -87,7 +92,16 @@ export function createDocService({
 
     onRequest({ request, response, instance }) {
       return new Promise<void>((resolve, reject) => {
-        void handleRequest({ request, response, instance, snapshots, secret, log, revisions }).then(
+        void handleRequest({
+          request,
+          response,
+          instance,
+          snapshots,
+          secret,
+          log,
+          revisions,
+          changes,
+        }).then(
           // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
           () => reject(),
           (error: unknown) => {
@@ -109,7 +123,11 @@ export function createDocService({
 
       connectionConfig.readOnly = connectionIsReadOnly(decision.claims);
 
-      return { userId: decision.claims.userId, readOnly: connectionConfig.readOnly };
+      return {
+        userId: decision.claims.userId,
+        accountId: decision.claims.accountId,
+        readOnly: connectionConfig.readOnly,
+      };
     },
 
     async onLoadDocument({ documentName }) {
@@ -143,22 +161,30 @@ export function createDocService({
     },
 
     async onStoreDocument({ documentName, document }) {
-      await snapshots.save(documentName, Y.encodeStateAsUpdate(document));
+      await saveDocument({
+        snapshots,
+        roomId: documentName,
+        state: Y.encodeStateAsUpdate(document),
+        pending: personChanges(changes.flush(documentName, "DOC_EDITED")),
+      });
       log(`stored ${documentName} at revision ${revisionOf(document)}`);
     },
 
     // eslint-disable-next-line @typescript-eslint/require-await
     async afterLoadDocument({ documentName, document }) {
       revisions.watch(documentName, document);
+      changes.watch(documentName, document);
     },
 
     async afterUnloadDocument({ documentName }) {
       revisions.forget(documentName);
+      changes.forget(documentName);
       await leases.release(documentName);
     },
 
     async onDestroy() {
       revisions.dispose();
+      changes.dispose();
       await leases.releaseAll();
     },
   });
@@ -192,6 +218,89 @@ export function createDocService({
   };
 }
 
+type PendingDocChange = {
+  kind: "DOC_EDITED" | "DOC_SAVED";
+  accountId: string;
+  actorType: "PERSON" | "AGENT";
+  actorUserId: string | null;
+  requestedByUserId: string | null;
+  approvedByUserId: string | null;
+  runId: string | null;
+  proposalId: string | null;
+  transactionId: string | null;
+  summary: AuditSummary;
+};
+
+function personChanges(changes: readonly DocChange[]): PendingDocChange[] {
+  return changes.map((change) => ({
+    kind: change.kind,
+    accountId: change.accountId,
+    actorType: "PERSON",
+    actorUserId: change.actorUserId,
+    requestedByUserId: null,
+    approvedByUserId: null,
+    runId: null,
+    proposalId: null,
+    transactionId: null,
+    summary: change.summary,
+  }));
+}
+
+function actorChange(input: {
+  actor: Actor;
+  kind: PendingDocChange["kind"];
+  summary: AuditSummary;
+  transactionId: string;
+}): PendingDocChange {
+  return {
+    kind: input.kind,
+    accountId: input.actor.accountId,
+    actorType: input.actor.type === "user" ? "PERSON" : "AGENT",
+    actorUserId: input.actor.type === "user" ? input.actor.userId : null,
+    requestedByUserId: input.actor.type === "agent" ? input.actor.requestedByUserId : null,
+    approvedByUserId: null,
+    runId: input.actor.type === "agent" ? input.actor.runId : null,
+    proposalId: null,
+    transactionId: input.transactionId,
+    summary: input.summary,
+  };
+}
+
+async function saveDocument(input: {
+  snapshots: DocSnapshotStore;
+  roomId: string;
+  state: Uint8Array;
+  pending: readonly PendingDocChange[];
+}): Promise<void> {
+  if (input.pending.length === 0) {
+    await input.snapshots.save(input.roomId, input.state);
+    return;
+  }
+
+  const target = await input.snapshots.workspaceOf(input.roomId);
+  const rows: AuditChange[] = input.pending.map((entry) => ({
+    surface: "DOC",
+    kind: entry.kind,
+    accountId: target?.accountId ?? entry.accountId,
+    workspaceId: target?.workspaceId ?? null,
+    targetSurfaceId: input.roomId,
+    actorType: entry.actorType,
+    actorUserId: entry.actorUserId,
+    requestedByUserId: entry.requestedByUserId,
+    approvedByUserId: entry.approvedByUserId,
+    outcome: "SUCCEEDED",
+    durationMs: null,
+    runId: entry.runId,
+    proposalId: entry.proposalId,
+    summary: entry.summary,
+    details: null,
+    reverts: null,
+    transactionId: entry.transactionId,
+  }));
+
+  await input.snapshots.saveWithChanges(input.roomId, input.state, rows);
+}
+
 async function handleRequest({
   request,
   response,
@@ -200,6 +309,7 @@ async function handleRequest({
   secret,
   log,
   revisions,
+  changes,
 }: {
   request: IncomingMessage;
   response: ServerResponse;
@@ -208,6 +318,7 @@ async function handleRequest({
   secret: string;
   log: (message: string) => void;
   revisions: RevisionTracker;
+  changes: DocChangeTracker;
 }): Promise<void> {
   const path = request.url ?? "/";
 
@@ -275,7 +386,9 @@ async function handleRequest({
     }
 
     await withRoom(instance, applyRoomId, response, async (room) => {
-      const box: { outcome?: { revision: number; applied: number } } = {};
+      const box: {
+        outcome?: { revision: number; applied: number; added: string[]; modified: string[] };
+      } = {};
 
       try {
         await room.transact((document) => {
@@ -294,7 +407,28 @@ async function handleRequest({
 
       if (outcome.applied > 0) revisions.markClean(applyRoomId);
 
-      await snapshots.save(applyRoomId, Y.encodeStateAsUpdate(room.document));
+      const summary = auditSummary({
+        added: outcome.added.length,
+        modified: outcome.modified.length,
+        ids: [...outcome.added, ...outcome.modified],
+      });
+
+      await saveDocument({
+        snapshots,
+        roomId: applyRoomId,
+        state: Y.encodeStateAsUpdate(room.document),
+        pending:
+          summary === null
+            ? []
+            : [
+                actorChange({
+                  actor: body.actor,
+                  kind: "DOC_EDITED",
+                  summary,
+                  transactionId: body.idempotencyKey,
+                }),
+              ],
+      });
       log(`applied ${outcome.applied} operation(s) to ${applyRoomId}`);
       sendJson(response, 200, outcome);
     });
@@ -320,7 +454,12 @@ async function handleRequest({
 
     await withRoom(instance, saveRoomId, response, async (room) => {
       const revision = revisions.flush(saveRoomId, room.document);
-      await snapshots.save(saveRoomId, Y.encodeStateAsUpdate(room.document));
+      await saveDocument({
+        snapshots,
+        roomId: saveRoomId,
+        state: Y.encodeStateAsUpdate(room.document),
+        pending: personChanges(changes.flush(saveRoomId, "DOC_SAVED")),
+      });
       log(`saved ${saveRoomId} at revision ${revision}`);
       sendJson(response, 200, { revision });
     });

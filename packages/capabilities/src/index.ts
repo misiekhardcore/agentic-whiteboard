@@ -106,6 +106,8 @@ export { archiveWorkspace } from "./capabilities/workspace-archive";
 export { restoreWorkspace } from "./capabilities/workspace-restore";
 export type {
   AccountSummary,
+  AuditRecorderPort,
+  AuditSubject,
   CapabilityContext,
   ChatThreadPageRecord,
   ChatThreadReader,
@@ -129,6 +131,7 @@ export { defineCapability, RUN_SUPPLIED_FIELDS } from "./define";
 export type { CapabilityCall, ModelSchema, RunSuppliedField } from "./define";
 export { approvalGatedCapabilities } from "./registry";
 export type { AppCapability } from "./define";
+export { auditSubjectOf, personOf, requestedByOf, runOf } from "./audit";
 export { AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
 export { invoke } from "./invoke";
 export { capabilities } from "./registry";

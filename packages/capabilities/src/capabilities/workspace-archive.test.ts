@@ -25,12 +25,17 @@ const workspace: WorkspaceRecord = {
 
 const rooms: RoomOwnerPort = createInMemoryRoomOwner({ rooms: [] });
 
+type Archival = Parameters<CapabilityContext["workspaces"]["setArchived"]>[0];
+
+const auditMatching = (subject: Record<string, unknown>): unknown =>
+  expect.objectContaining(subject);
+
 function context(options: { record?: WorkspaceRecord } = {}): {
   context: CapabilityContext;
-  archivals: { id: string; archived: boolean; actorUserId: string | null }[];
+  archivals: Archival[];
 } {
   let record = options.record ?? workspace;
-  const archivals: { id: string; archived: boolean; actorUserId: string | null }[] = [];
+  const archivals: Archival[] = [];
 
   return {
     archivals,
@@ -67,7 +72,14 @@ describe("workspace.archive", () => {
     const result = await invoke(archiveWorkspace, capabilityContext, { workspaceId: "ws-1" });
 
     expect(result).toEqual({ ok: true, workspaceId: "ws-1", archived: true });
-    expect(archivals).toEqual([{ id: "ws-1", archived: true, actorUserId: "user-1" }]);
+    expect(archivals).toEqual([
+      {
+        id: "ws-1",
+        archived: true,
+        actorUserId: "user-1",
+        audit: auditMatching({ actorType: "PERSON", actorUserId: "user-1" }),
+      },
+    ]);
   });
 
   it("records the asking person, not the agent's run, as the actor", async () => {
@@ -109,6 +121,18 @@ describe("workspace.restore", () => {
     );
 
     expect(result).toEqual({ ok: true, workspaceId: "ws-1", archived: false });
-    expect(archivals).toEqual([{ id: "ws-1", archived: false, actorUserId: "user-1" }]);
+    expect(archivals).toEqual([
+      {
+        id: "ws-1",
+        archived: false,
+        actorUserId: "user-1",
+        audit: auditMatching({
+          actorType: "AGENT",
+          actorUserId: null,
+          requestedByUserId: "user-1",
+          runId: "run-1",
+        }),
+      },
+    ]);
   });
 });

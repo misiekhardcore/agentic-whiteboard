@@ -13,6 +13,9 @@ import type { AgentServerOptions } from "./server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 import { ScriptedChatModel } from "./test-support/scripted-model";
 
+const auditMatching = (subject: Record<string, unknown>): unknown =>
+  expect.objectContaining(subject);
+
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
 
 afterEach(async () => {
@@ -237,7 +240,19 @@ describe("the agent service's turn surface", () => {
       description: "Archive a workspace; its document becomes read-only.",
     });
 
-    expect(archived).toEqual([{ id: "ws-1", archived: true, actorUserId: "user-ada" }]);
+    expect(archived).toEqual([
+      {
+        id: "ws-1",
+        archived: true,
+        actorUserId: "user-ada",
+        audit: auditMatching({
+          actorType: "AGENT",
+          requestedByUserId: "user-ada",
+          runId: "run-1",
+          approvedByUserId: "user-ada",
+        }),
+      },
+    ]);
     expect(result.answer).toEqual({ status: 200, body: { status: "idle" } });
     expect(result.after).toBe("idle");
   });

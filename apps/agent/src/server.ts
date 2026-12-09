@@ -4,7 +4,12 @@ import type { BaseChatModel } from "@langchain/core/language_models/chat_models"
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import type { WorkspaceReader } from "@v2/capabilities";
 import { isApprovalDecision } from "@v2/contracts";
-import type { AgentApprovalView, AgentRunStatus, AgentThread } from "@v2/contracts";
+import type {
+  AgentApprovalView,
+  AgentRunStatus,
+  AgentThread,
+  AuditRecorder,
+} from "@v2/contracts";
 import { createAgentStore, createDatabase, createThreadStore, createWorkspaceStore } from "@v2/db";
 import type { AgentRun, AgentStores, ThreadStores } from "@v2/db";
 import { readJson as readJsonBody, sendJson as sendJsonResponse } from "@v2/http";
@@ -111,6 +116,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const databaseHandle =
       options.store === undefined ? createDatabase(databaseUrl as string) : undefined;
     const store = options.store ?? createAgentStore(databaseHandle!);
+    let audit: AuditRecorder | undefined;
 
     function workspaces(): WorkspaceReader {
       if (options.workspaces !== undefined) return options.workspaces;
@@ -127,6 +133,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       }
 
       const workspaceStore = createWorkspaceStore(databaseHandle);
+      audit = workspaceStore.audit;
       return agentWorkspaces({
         findById: async (id) => {
           const row = await workspaceStore.findById(id);
@@ -170,6 +177,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
             secret: "CANVAS_SERVICE_SECRET",
           }),
         }),
+        ...(audit === undefined ? {} : { audit }),
       });
 
     const now = options.now ?? (() => new Date());

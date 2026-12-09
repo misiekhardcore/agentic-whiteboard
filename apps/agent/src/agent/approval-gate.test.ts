@@ -30,6 +30,9 @@ function textOf(content: unknown): string {
   return typeof content === "string" ? content : JSON.stringify(content);
 }
 
+const auditMatching = (subject: Record<string, unknown>): unknown =>
+  expect.objectContaining(subject);
+
 function workspaces() {
   let record = {
     id: "ws-1",
@@ -161,7 +164,17 @@ describe("a parked call", () => {
     expect(resumed).toEqual({ status: "idle" });
     expect(scrub.workspacesPort.archived()).toBe(true);
     expect(scrub.workspacesPort.archivals).toEqual([
-      { id: "ws-1", archived: true, actorUserId: "user-ada" },
+      {
+        id: "ws-1",
+        archived: true,
+        actorUserId: "user-ada",
+        audit: auditMatching({
+          actorType: "AGENT",
+          requestedByUserId: "user-ada",
+          runId: "run-1",
+          approvedByUserId: "user-ada",
+        }),
+      },
     ]);
 
     const results = toolResults(await readCheckpoint(scrub.dependencies(second)));

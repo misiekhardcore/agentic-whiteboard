@@ -5,7 +5,7 @@ import type {
   OrganizationGateway,
   WorkspaceReader,
 } from "@v2/capabilities";
-import type { Actor, RefusalCode, RoomOwnerPort } from "@v2/contracts";
+import type { Actor, AuditRecorder, RefusalCode, RoomOwnerPort } from "@v2/contracts";
 
 export type AppDependencies = {
   workspaces: WorkspaceReader;
@@ -13,6 +13,7 @@ export type AppDependencies = {
   organizations: OrganizationGateway;
   billing: BillingGateway;
   threads: ChatThreadReader;
+  audit?: AuditRecorder;
 };
 
 export type WorkspaceView =

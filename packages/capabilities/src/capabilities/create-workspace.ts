@@ -1,6 +1,7 @@
 import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
+import { auditSubjectOf } from "../audit";
 import { can } from "../can";
 import type { NewWorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
@@ -17,6 +18,7 @@ export const createWorkspace = defineCapability<
 >({
   name: "workspace.create",
   description: "Create a blank workspace in the account, named or default.",
+  recordsOwnChange: true,
   input: z.object({ name: z.string().trim().max(WORKSPACE_NAME_MAX).optional() }),
   authorize: (context) => {
     const resource = { accountId: context.actor.accountId, archived: false };
@@ -31,7 +33,9 @@ export const createWorkspace = defineCapability<
     const workspace = await context.workspaces.create({
       accountId: scope.accountId,
       name,
-      createdBy: context.actor.type === "user" ? context.actor.userId : null,
+      createdBy:
+        context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId,
+      audit: auditSubjectOf(context, input),
     });
 
     return success({ workspace });

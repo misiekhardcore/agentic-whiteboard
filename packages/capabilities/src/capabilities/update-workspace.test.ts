@@ -15,6 +15,9 @@ const agent: Actor = {
   requestedByUserId: "user-1",
 };
 
+const auditMatching = (subject: Record<string, unknown>): unknown =>
+  expect.objectContaining(subject);
+
 const workspace = {
   id: "ws-1",
   name: "Launch plan",
@@ -72,7 +75,14 @@ describe("workspace.update", () => {
       name: "  Launch plan v2  ",
     });
 
-    expect(updates).toEqual([{ id: "ws-1", name: "Launch plan v2", actorUserId: "user-1" }]);
+    expect(updates).toEqual([
+      {
+        id: "ws-1",
+        name: "Launch plan v2",
+        actorUserId: "user-1",
+        audit: auditMatching({ actorType: "PERSON", actorUserId: "user-1" }),
+      },
+    ]);
     expect(result).toEqual({
       ok: true,
       workspaceId: "ws-1",
@@ -97,6 +107,7 @@ describe("workspace.update", () => {
         status: "IN_PROGRESS",
         description: "Ship the onboarding flow.",
         actorUserId: "user-1",
+        audit: auditMatching({ actorUserId: "user-1" }),
       },
     ]);
     expect(result).toMatchObject({
@@ -112,6 +123,11 @@ describe("workspace.update", () => {
     await invoke(updateWorkspace, capabilityContext, { workspaceId: "ws-1", name: "Renamed" });
 
     expect(updates[0]?.actorUserId).toBe("user-1");
+    expect(updates[0]?.audit).toMatchObject({
+      actorType: "AGENT",
+      requestedByUserId: "user-1",
+      runId: "run-1",
+    });
   });
 
   it("refuses a workspace in another account without writing anything", async () => {

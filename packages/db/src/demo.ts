@@ -38,13 +38,15 @@ export const DEMO_WORKSPACE_ACTIVITIES = [
   {
     id: "wa_demo",
     workspaceId: DEMO_WORKSPACE.id,
-    kind: "created",
+    accountId: DEMO_WORKSPACE.accountId,
+    kind: "CREATED",
     createdAt: DEMO_WORKSPACE.updatedAt,
   },
   {
     id: "wa_demo_archived",
     workspaceId: DEMO_ARCHIVED_WORKSPACE.id,
-    kind: "created",
+    accountId: DEMO_ARCHIVED_WORKSPACE.accountId,
+    kind: "CREATED",
     createdAt: DEMO_ARCHIVED_WORKSPACE.updatedAt,
   },
 ];

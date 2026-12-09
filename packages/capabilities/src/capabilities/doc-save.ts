@@ -15,6 +15,8 @@ export const docSave = defineCapability<
 >({
   name: "doc.save",
   description: "Persist a workspace document now and return the revision it holds.",
+  surface: "DOC",
+  recordsOwnChange: true,
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: (context, input) =>
     context.actor.type === "agent"

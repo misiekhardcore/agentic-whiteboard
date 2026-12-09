@@ -1,6 +1,8 @@
+import type { AuditChange } from "@v2/contracts";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
+import { recordChange } from "./audit-store";
 import { createDatabase } from "./database";
 import { docRoom } from "./schema";
 
@@ -11,10 +13,21 @@ export type DocSnapshot = {
   state: Uint8Array | null;
 };
 
+export type DocWorkspaceTarget = {
+  workspaceId: string;
+  accountId: string;
+};
+
 export type DocSnapshotStore = {
   load(roomId: string): Promise<DocSnapshot>;
   ensure(roomId: string): Promise<void>;
   save(roomId: string, state: Uint8Array): Promise<void>;
+  saveWithChanges(
+    roomId: string,
+    state: Uint8Array,
+    changes: readonly AuditChange[],
+  ): Promise<void>;
+  workspaceOf(roomId: string): Promise<DocWorkspaceTarget | null>;
 };
 
 export type LeaseClaim =
@@ -46,6 +59,21 @@ export async function ensureDocRoom(
   `);
 }
 
+async function saveSnapshot(
+  executor: Pick<DocRoomDatabase, "execute">,
+  roomId: string,
+  state: Uint8Array,
+): Promise<void> {
+  const encoded = Buffer.from(state).toString("base64");
+  await executor.execute(sql`
+    insert into "doc_room" ("room_id", "yjs_state")
+    values (${roomId}, decode(${encoded}, 'base64'))
+    on conflict ("room_id") do update
+      set "yjs_state" = excluded."yjs_state",
+          "updated_at" = now()
+  `);
+}
+
 function createSnapshotStore(database: DocRoomDatabase): DocSnapshotStore {
   return {
     async load(roomId) {
@@ -70,14 +98,28 @@ function createSnapshotStore(database: DocRoomDatabase): DocSnapshotStore {
     },
 
     async save(roomId, state) {
-      const encoded = Buffer.from(state).toString("base64");
-      await database.execute(sql`
-        insert into "doc_room" ("room_id", "yjs_state")
-        values (${roomId}, decode(${encoded}, 'base64'))
-        on conflict ("room_id") do update
-          set "yjs_state" = excluded."yjs_state",
-              "updated_at" = now()
+      await saveSnapshot(database, roomId, state);
+    },
+
+    async saveWithChanges(roomId, state, changes) {
+      await database.transaction(async (tx) => {
+        await saveSnapshot(tx, roomId, state);
+        for (const change of changes) await recordChange(tx, change);
+      });
+    },
+
+    async workspaceOf(roomId) {
+      const result = await database.execute<{ workspace_id: string; account_id: string }>(sql`
+        select "id" as "workspace_id", "account_id"
+        from "workspace"
+        where "doc_room_id" = ${roomId}
+        limit 1
       `);
+      const row = result.rows.at(0);
+
+      return row === undefined
+        ? null
+        : { workspaceId: row.workspace_id, accountId: row.account_id };
     },
   };
 }

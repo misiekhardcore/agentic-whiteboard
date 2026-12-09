@@ -166,6 +166,18 @@ is a defect.
 | broadcast      | The at-most-once delivery of a change over a private Realtime channel. A hint to re-read, so a lost message costs freshness and never truth.                                           | `lib/capabilities` |
 | realtime token | The short-lived JWT the browser shows Realtime, minted from the session and signed with the stack's secret. It carries the person as `sub`, and RLS decides what that person may read. | `lib/identity`     |
 
+## Audit
+
+| Term             | Definition                                                                                                                                                                                                                                                              | Owner                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| audit row        | One append-only row in `workspace_activity`: what happened, on which surface, to which target, by which actor, with what outcome and how long it took. Capability calls, workspace changes and content commits share the shape; no row stores content or an input payload. | `packages/db` |
+| audit surface    | `WORKSPACE`, `DOC` or `CANVAS`: what the row happened on. A workspace row names its lifecycle change as the kind; a content row names `DOC_EDITED`, `DOC_SAVED`, `CANVAS_EDITED` or `CANVAS_SAVED`; a capability row names the capability. | `packages/contracts` |
+| audit outcome    | `SUCCEEDED`, `REFUSED`, `INVALID_INPUT`, `NOT_FOUND` or `FAILED`. Every call writes one, so a refusal is as visible as a success. | `packages/contracts` |
+| input hash       | A SHA-256 of the input, stored instead of the input. Two equal inputs hash the same; the log cannot be replayed from it. | `packages/db` |
+| change summary   | The counts a content row carries (`added`, `modified`, `removed`), at most 50 block or shape ids and the full total. | `packages/contracts` |
+| records its own change | A capability declaration that its successful write is recorded by the store or the room owner, not by the kernel. A refusal is still the kernel's row. | `packages/capabilities` |
+| content commit   | Writing a document or canvas snapshot together with its audit row in one transaction. A commit lands 5 seconds after the last update, 30 seconds into continuous editing, or on an explicit save. | `apps/collab` |
+
 ## Platform layers
 
 | Term       | Definition                                                                                                                                                                                                                                                                                                | Owner                  |
