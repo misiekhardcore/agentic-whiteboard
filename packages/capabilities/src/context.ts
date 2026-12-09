@@ -34,6 +34,21 @@ export type NewWorkspaceRecord = {
   status: WorkspaceStatus;
 };
 
+export type WorkspaceUpdateRecord = {
+  id: string;
+  name?: string;
+  description?: string | null;
+  status?: WorkspaceStatus;
+  actorUserId: string | null;
+};
+
+export type UpdatedWorkspaceRecord = {
+  id: string;
+  name: string;
+  description: string | null;
+  status: WorkspaceStatus;
+};
+
 export type WorkspaceReader = {
   findById(id: string): Promise<WorkspaceRecord | null>;
   list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRecord[]>;
@@ -44,6 +59,7 @@ export type WorkspaceReader = {
     status?: WorkspaceStatus;
   }): Promise<NewWorkspaceRecord>;
   setArchived(input: { id: string; archived: boolean; actorUserId: string | null }): Promise<void>;
+  update(input: WorkspaceUpdateRecord): Promise<UpdatedWorkspaceRecord>;
 };
 
 export type MembershipRecord = {

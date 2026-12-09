@@ -2,6 +2,8 @@ import { Alert, AlertDescription, AlertTitle } from "@konopskidev/ui/components/
 import { Badge } from "@konopskidev/ui/components/badge";
 import { Button } from "@konopskidev/ui/components/button";
 import { Card } from "@konopskidev/ui/components/card";
+import { Input } from "@konopskidev/ui/components/input";
+import { WORKSPACE_NAME_MAX } from "@v2/capabilities";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -10,7 +12,7 @@ import { CanvasActions } from "./_components/CanvasActions";
 import { CanvasBoard } from "./_components/CanvasBoardMount";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
-import { setArchivedAction } from "./actions";
+import { setArchivedAction, updateWorkspaceAction } from "./actions";
 
 import { routes, signInPath } from "@/src/routes";
 import { readAgentHealth } from "@/src/server/agent-health";
@@ -66,6 +68,24 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
               {view.revision === null ? (
                 <Badge variant="destructive">Document service unavailable</Badge>
               ) : null}
+
+              <form
+                action={updateWorkspaceAction.bind(null, id)}
+                className="flex items-center gap-2"
+              >
+                <Input
+                  name="name"
+                  defaultValue={view.title}
+                  aria-label="Workspace name"
+                  maxLength={WORKSPACE_NAME_MAX}
+                  required
+                  disabled={view.readOnly}
+                  className="h-8 w-44"
+                />
+                <Button type="submit" variant="outline" size="sm" disabled={view.readOnly}>
+                  Rename
+                </Button>
+              </form>
 
               <form action={setArchivedAction.bind(null, id, !view.readOnly)}>
                 <Button type="submit" variant="outline" size="sm" data-testid="workspace-archive">

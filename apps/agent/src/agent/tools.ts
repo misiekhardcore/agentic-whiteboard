@@ -237,7 +237,7 @@ export function createToolCatalog(ports: {
 }
 
 export function agentWorkspaces(
-  port: Pick<WorkspaceReader, "findById" | "list" | "create" | "setArchived">,
+  port: Pick<WorkspaceReader, "findById" | "list" | "create" | "setArchived" | "update">,
 ): WorkspaceReader {
   return { ...port };
 }

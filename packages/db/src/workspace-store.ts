@@ -30,6 +30,13 @@ export type CreatedWorkspaceRow = {
   status: WorkspaceStatus;
 };
 
+export type UpdatedWorkspaceRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  status: WorkspaceStatus;
+};
+
 export type WorkspaceStores = {
   findById(id: string): Promise<WorkspaceRow | null>;
   list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRow[]>;
@@ -40,6 +47,13 @@ export type WorkspaceStores = {
     status?: WorkspaceStatus;
   }): Promise<CreatedWorkspaceRow>;
   setArchived(input: { id: string; archived: boolean; actorUserId: string | null }): Promise<void>;
+  update(input: {
+    id: string;
+    name?: string;
+    description?: string | null;
+    status?: WorkspaceStatus;
+    actorUserId: string | null;
+  }): Promise<UpdatedWorkspaceRow>;
 };
 
 export type WorkspaceStore = WorkspaceStores & {
@@ -123,6 +137,54 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           actorUserId,
           kind: archived ? "archived" : "restored",
         });
+      });
+    },
+
+    async update({ id, name, description, status, actorUserId }) {
+      const now = new Date();
+
+      return database.transaction(async (tx) => {
+        const [current] = await tx.select().from(workspace).where(eq(workspace.id, id)).limit(1);
+
+        if (current === undefined) throw new Error(`No workspace has the id ${id}.`);
+
+        const nextName = name ?? current.name;
+        const nextDescription = description === undefined ? current.description : description;
+        const nextStatus =
+          status ?? (isWorkspaceStatus(current.status) ? current.status : "PLANNING");
+
+        const kinds: string[] = [];
+        if (nextName !== current.name) kinds.push("renamed");
+        if (nextDescription !== current.description) kinds.push("described");
+        if (nextStatus !== current.status) kinds.push("stage-moved");
+
+        if (kinds.length > 0) {
+          await tx
+            .update(workspace)
+            .set({
+              name: nextName,
+              description: nextDescription,
+              status: nextStatus,
+              updatedAt: now,
+            })
+            .where(eq(workspace.id, id));
+
+          await tx.insert(workspaceActivity).values(
+            kinds.map((kind) => ({
+              id: randomUUID(),
+              workspaceId: id,
+              actorUserId,
+              kind,
+            })),
+          );
+        }
+
+        return {
+          id,
+          name: nextName,
+          description: nextDescription,
+          status: nextStatus,
+        };
       });
     },
 

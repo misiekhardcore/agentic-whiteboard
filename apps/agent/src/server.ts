@@ -120,6 +120,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           create: () => Promise.reject(new Error("workspace.create needs the database store")),
           setArchived: () =>
             Promise.reject(new Error("workspace.setArchived was not expected in this test")),
+          update: () => Promise.reject(new Error("workspace.update needs the database store")),
         });
       }
 
@@ -146,6 +147,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         },
         create: (input) => workspaceStore.create(input),
         setArchived: (input) => workspaceStore.setArchived(input),
+        update: (input) => workspaceStore.update(input),
       });
     }
 
