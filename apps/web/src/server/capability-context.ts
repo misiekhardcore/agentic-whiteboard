@@ -14,6 +14,7 @@ export function capabilityContext(session: SessionActor, headers?: Headers): Cap
     rooms: dependencies.rooms,
     organizations: organizationGateway(headers),
     billing: dependencies.billing,
+    threads: dependencies.threads,
     publishChanges: changesPublisher(),
   };
 }

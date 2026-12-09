@@ -12,8 +12,16 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const body: unknown = await request.json().catch(() => null);
-  if (!isRecord(body) || typeof body.messageId !== "string" || typeof body.text !== "string") {
-    return Response.json({ error: "A turn needs a message id and text." }, { status: 400 });
+  if (
+    !isRecord(body) ||
+    typeof body.threadId !== "string" ||
+    typeof body.messageId !== "string" ||
+    typeof body.text !== "string"
+  ) {
+    return Response.json(
+      { error: "A turn needs a thread, a message id and text." },
+      { status: 400 },
+    );
   }
 
   const workspaceId = body.workspaceId === undefined ? null : body.workspaceId;
@@ -31,8 +39,10 @@ export async function POST(request: Request): Promise<Response> {
 
   const opened = await openTurn({
     session,
+    threadId: body.threadId,
     workspaceId,
     messageId: body.messageId,
+    text,
   });
 
   if (opened.state === "refused") {

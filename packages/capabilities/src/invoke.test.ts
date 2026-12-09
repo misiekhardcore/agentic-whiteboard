@@ -3,7 +3,7 @@ import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "./testing";
+import { unusedBilling, unusedOrganizations, unusedWorkspaces, unusedThreads } from "./testing";
 
 import { defineCapability, invoke, success } from "./index";
 import type { CapabilityContext } from "./index";
@@ -18,6 +18,7 @@ const context = (actor: Actor = person): CapabilityContext => {
     rooms: createInMemoryRoomOwner(),
     organizations: unusedOrganizations,
     billing: unusedBilling,
+    threads: unusedThreads,
   };
 };
 

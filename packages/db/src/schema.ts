@@ -164,6 +164,29 @@ export const workspaceActivity = pgTable(
   ],
 );
 
+export const chatThread = pgTable(
+  "chat_thread",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    accountId: text("account_id").notNull(),
+    workspaceId: text("workspace_id"),
+    title: text("title").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("chat_thread_user_updated_idx").on(table.userId, table.updatedAt),
+    index("chat_thread_deleted_at_idx").on(table.deletedAt),
+  ],
+);
+
+export type ChatThreadRow = typeof chatThread.$inferSelect;
+
 export const docRoom = pgTable("doc_room", {
   roomId: text("room_id").primaryKey(),
   yjsState: bytea("yjs_state"),

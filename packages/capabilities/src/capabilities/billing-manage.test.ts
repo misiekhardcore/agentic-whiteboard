@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { billingCheckout, billingPortal, invoke } from "../index";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "../testing";
+import { unusedBilling, unusedOrganizations, unusedThreads, unusedWorkspaces } from "../testing";
 
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
@@ -51,6 +51,7 @@ function context(actor: Actor, billing: BillingGateway): CapabilityContext {
     rooms: createInMemoryRoomOwner(),
     organizations: unusedOrganizations,
     billing,
+    threads: unusedThreads,
   };
 }
 

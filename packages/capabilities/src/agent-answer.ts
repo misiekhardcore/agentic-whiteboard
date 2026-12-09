@@ -73,6 +73,69 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
+  "chat.thread.create": `I cannot do this for you. I answer inside a conversation, so I cannot create the chat I am running in. A thread is the container this turn happens in, and only the person it belongs to creates one.
+
+What you can do:
+
+1. Open the **chat menu** in the chat header.
+2. Press **New chat** to start a thread in the workspace you are looking at, or with no workspace.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.thread.list": `I cannot do this for you. I answer inside a conversation, so I cannot list the chats around the one I am running in. The history belongs to the person, and only they read it.
+
+What you can do:
+
+1. Open the **chat menu** in the chat header and read the **History** list, newest first.
+2. Open a thread to continue it, or the **Archived** section to restore one.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.thread.read": `I cannot do this for you. I answer inside a conversation, so I cannot open a different chat for you. A transcript belongs to the person whose chat it is.
+
+What you can do:
+
+1. Open the **chat menu** in the chat header.
+2. Pick a thread in the **History** list to load it from its checkpoint.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.thread.rename": `I cannot do this for you. I answer inside a conversation, so I cannot rename the chat I am running in. The name is the person's label for their own thread.
+
+What you can do:
+
+1. Open the **chat menu** in the chat header.
+2. Press **Rename**, type the new title and save it.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.thread.archive": `I cannot do this for you. I answer inside a conversation, so I cannot archive the chat I am running in. Archiving hides a thread and schedules its deletion thirty days later.
+
+What you can do:
+
+1. Open the **chat menu** in the chat header.
+2. Press **Archive** to hide the thread; the **Archived** section keeps it readable for thirty days.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.thread.restore": `I cannot do this for you. I answer inside a conversation, so I cannot restore the chat I am running in. Restoring clears the archive and the deletion date it scheduled.
+
+What you can do:
+
+1. Open the **chat menu** in the chat header.
+2. In the **Archived** section, press **Restore** on the thread you want back.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.thread.delete": `I cannot do this for you. I answer inside a conversation, so I cannot delete the chat I am running in. Deleting removes the thread and its transcript together, with no undo.
+
+What you can do:
+
+1. Open the **chat menu** in the chat header.
+2. Press **Delete**, then confirm the thread it names.
+
+Open [Dashboard](/dashboard).`,
+
   "doc.connection":
     "Opening a document socket is the browser's handshake with the room owner. The agent reads and writes the document through the capabilities, never by holding a socket of its own.",
   "doc.save":

@@ -1,0 +1,72 @@
+# Chat threads: a row for identity, a checkpoint for the transcript
+
+Status: accepted · Date: 2026-12-09 · Scope: chat lifecycle (issue #128)
+
+## Context
+
+The agent's transcript lives in the LangGraph checkpoint, keyed by a
+`conversationId`. Until this slice that key was derived from the person alone
+(`user:<id>`), so a person had exactly one conversation, no name to show, nothing
+to list, and no way to start again without carrying the previous task in the
+model's context.
+
+A thread must be a stored fact if it is to be listed, renamed, archived and
+deleted. It must not become a second transcript: messages stay in the
+checkpoint, which the agent service alone writes.
+
+## Decision
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Identity | One `chat_thread` row per person per account. Its `id` is the checkpoint's `thread_id`. | The row is the identity the checkpoint is keyed by. A run's `conversation_id`, the checkpoint's `thread_id` and the thread's `id` are the same string. |
+| Content | The row carries identity and metadata only: person, account, workspace context, title, last activity, archive state. No message column. | One owner per fact: the checkpoint owns the transcript, Postgres owns the metadata. |
+| Context | `workspace_id` is a nullable hint with no foreign key and no cascade. | A thread is not owned by a workspace. Archiving or deleting a workspace leaves the chat and its checkpoint untouched, and the run still decides what the workspace allows. |
+| Title | Created as "New chat"; the first accepted message replaces it once; a person can rename it. Renaming changes nothing else, including last activity. | A thread exists before it has a message, so its title cannot wait for one. `nameFromFirstMessage` only writes while the title is still the default, so an explicit rename is never overwritten. |
+| Last activity | `updated_at`, advanced when a turn is opened, never by a rename, archive or restore. | The history shows when the conversation was last used, not when its label changed. |
+| Archive | `archived_at` plus `deleted_at = now + 30 days`. Restoring clears both. | Archiving is reversible for thirty days, and the deletion date is a stored fact rather than a query's arithmetic. |
+| Deletion | The agent service deletes the checkpoint thread first, then the row, and answers 500 without touching the row when the checkpoint delete fails. The thirty-day purge does the same for every due row. | The transcript and the row must not drift apart. Deleting the checkpoint first means a failure leaves both; a row without a checkpoint is never the outcome of a failed attempt. |
+| Lifecycle is human-only | `chat.thread.create|list|read|rename|archive|restore|delete` answer an agent actor with `AGENT_CALL` from `authorize` and a markdown answer from `run`. | The agent answers inside a conversation, so it cannot create, list or remove the container it runs in. That is an authority limit, not a risk gate, so no approval is involved. |
+| Authorization | `can(actor, "thread.read"|"thread.write", { userId, accountId })`: a person acts only on their own thread in the account it belongs to. `authorize` loads the row first and returns it. | One authorization function for people and agents, and a foreign thread is refused as not found rather than confirmed to exist. |
+| Title source | The web app derives the first title from the message text, in `threadTitleFromMessage`, and writes it through the store when the thread's first run opens. | The rule is content, not a model call, and it belongs where the message already is. |
+| Changes | Every write publishes the `threads` key on the person's topic. | A second tab re-reads the history without a second delivery channel. |
+
+## Flow
+
+1. `POST /api/agent/threads` invokes `chat.thread.create`; the row is written with
+   the active account and, on a workspace page, that workspace as its context.
+2. The panel selects the thread and posts `{ threadId, workspaceId, messageId,
+   text }` to `/api/agent/turns`.
+3. The app invokes `chat.thread.read` to authorize the thread, then opens the run
+   with the thread's id as `conversationId`. The run's workspace is the one the
+   page sent, else the thread's context.
+4. When the thread has no earlier run, the app writes the derived title; otherwise
+   it only advances last activity.
+5. `GET /api/agent/thread?threadId=` authorizes the thread and reads its
+   checkpoint through the agent service.
+6. Rename, archive, restore and delete go through the capabilities. Delete calls
+   the agent service, which removes the checkpoint and the row together.
+7. The agent service's reaper removes every archived thread whose `deleted_at`
+   has passed, checkpoint first and row second.
+
+## What this does not add
+
+- **One panel on every surface** is #130. This slice adds the header, menu,
+  history and archived list to the existing panel; it does not mount a second
+  surface.
+- **Branching from an earlier message** is #131. A branch copies turns; it does
+  not change how a thread is managed.
+- **A generated title** is not introduced. The title is the first message's
+  first line, then the person's own rename.
+- **Sharing a thread with a teammate** is refused by construction: a thread's
+  authorization names one person, not an account role.
+
+## Consequences
+
+- A person can hold several chats, switch between them, rename one, archive it,
+  restore it before the thirty days end, or delete it.
+- Deleting the container never leaves one half behind: the failure path keeps the
+  row and the transcript together.
+- The workspace is context, never ownership: nothing cascades from it, and the
+  run still checks every workspace tool against the actor.
+- The agent's tool list gains seven capabilities that always answer, and the
+  registry stays the one inventory.

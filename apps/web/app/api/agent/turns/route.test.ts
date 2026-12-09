@@ -5,7 +5,7 @@ import type { SessionActor } from "@/src/server/identity/types";
 type State = {
   session: SessionActor | null;
   opened: Record<string, unknown>;
-  openedWith: { workspaceId: string | null }[];
+  openedWith: { threadId: string; workspaceId: string | null; text: string }[];
   forwarded: { runId: string; text: string }[];
 };
 
@@ -21,8 +21,12 @@ vi.mock("@/src/server/identity/actor", () => ({
 }));
 
 vi.mock("@/src/server/agent-runs", () => ({
-  openTurn: (input: { workspaceId: string | null }) => {
-    state.openedWith.push({ workspaceId: input.workspaceId });
+  openTurn: (input: { threadId: string; workspaceId: string | null; text: string }) => {
+    state.openedWith.push({
+      threadId: input.threadId,
+      workspaceId: input.workspaceId,
+      text: input.text,
+    });
     return Promise.resolve(state.opened);
   },
   forwardTurn: (runId: string, text: string) => {
@@ -61,46 +65,71 @@ describe("the turn route", () => {
   it("refuses a signed-out turn before it reaches the agent", async () => {
     state.session = null;
 
-    expect((await post({ messageId: "m-1", text: "Plan a launch." })).status).toBe(401);
+    expect(
+      (await post({ threadId: "thread-1", messageId: "m-1", text: "Plan a launch." })).status,
+    ).toBe(401);
     expect(state.forwarded).toEqual([]);
   });
 
-  it("refuses a body without a message id or text", async () => {
-    expect((await post({ text: "Plan a launch." })).status).toBe(400);
-    expect((await post({ messageId: "m-1", text: "   " })).status).toBe(400);
+  it("refuses a body without a thread, a message id or text", async () => {
+    expect((await post({ messageId: "m-1", text: "Plan a launch." })).status).toBe(400);
+    expect((await post({ threadId: "thread-1", text: "Plan a launch." })).status).toBe(400);
+    expect((await post({ threadId: "thread-1", messageId: "m-1", text: "   " })).status).toBe(400);
     expect(state.forwarded).toEqual([]);
   });
 
-  it("opens the person's conversation with no workspace when the dashboard sends the turn", async () => {
-    const response = await post({ messageId: "m-1", text: " Plan a launch. " });
+  it("opens the named thread with no workspace when the dashboard sends the turn", async () => {
+    const response = await post({
+      threadId: "thread-1",
+      messageId: "m-1",
+      text: " Plan a launch. ",
+    });
 
     expect(response.status).toBe(200);
-    expect(state.openedWith).toEqual([{ workspaceId: null }]);
+    expect(state.openedWith).toEqual([
+      { threadId: "thread-1", workspaceId: null, text: "Plan a launch." },
+    ]);
     expect(state.forwarded).toEqual([{ runId: "run-1", text: "Plan a launch." }]);
   });
 
   it("records the workspace a workspace page sent with the turn", async () => {
-    await post({ workspaceId: "ws-1", messageId: "m-1", text: "Rename this workspace." });
+    await post({
+      threadId: "thread-1",
+      workspaceId: "ws-1",
+      messageId: "m-1",
+      text: "Rename this workspace.",
+    });
 
-    expect(state.openedWith).toEqual([{ workspaceId: "ws-1" }]);
+    expect(state.openedWith).toEqual([
+      { threadId: "thread-1", workspaceId: "ws-1", text: "Rename this workspace." },
+    ]);
   });
 
   it("refuses a workspace that is not a name", async () => {
-    expect((await post({ workspaceId: 7, messageId: "m-1", text: "Hello." })).status).toBe(400);
+    expect(
+      (await post({ threadId: "thread-1", workspaceId: 7, messageId: "m-1", text: "Hello." }))
+        .status,
+    ).toBe(400);
     expect(state.forwarded).toEqual([]);
   });
 
   it("answers a busy conversation with 409 and forwards nothing", async () => {
     state.opened = { state: "busy" };
 
-    expect((await post({ messageId: "m-1", text: "Plan a launch." })).status).toBe(409);
+    expect(
+      (await post({ threadId: "thread-1", messageId: "m-1", text: "Plan a launch." })).status,
+    ).toBe(409);
     expect(state.forwarded).toEqual([]);
   });
 
   it("answers a resent message with the run it already opened", async () => {
     state.opened = { state: "existing", runId: "run-1", status: "running" };
 
-    const response = await post({ messageId: "m-1", text: "Plan a launch." });
+    const response = await post({
+      threadId: "thread-1",
+      messageId: "m-1",
+      text: "Plan a launch.",
+    });
 
     expect(await response.json()).toEqual({ runId: "run-1", status: "running" });
     expect(state.forwarded).toEqual([]);

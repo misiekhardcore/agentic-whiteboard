@@ -77,7 +77,7 @@ describe("the capability registry's tool projection", () => {
       )
       .reduce((total, one) => total + one, 0);
 
-    expect(chars).toBeLessThan(14_000);
+    expect(chars).toBeLessThan(18_000);
   });
 
   it("says which shape field is drawn and which is hidden", () => {

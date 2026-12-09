@@ -25,6 +25,15 @@ export const BILLING_ACTIONS = ["billing.read", "billing.manage"] as const;
 
 export type BillingAction = (typeof BILLING_ACTIONS)[number];
 
+export const THREAD_ACTIONS = ["thread.read", "thread.write"] as const;
+
+export type ThreadAction = (typeof THREAD_ACTIONS)[number];
+
+export type ThreadResource = {
+  userId: string;
+  accountId: string;
+};
+
 export type BillingResource = {
   ownerType: "person" | "organization";
   ownerId: string;
@@ -42,6 +51,7 @@ export type AccountResource = {
 type Policy = (actor: Actor, resource: WorkspaceResource) => boolean;
 type AccountPolicy = (actor: Actor, resource: AccountResource) => boolean;
 type BillingPolicy = (actor: Actor, resource: BillingResource) => boolean;
+type ThreadPolicy = (actor: Actor, resource: ThreadResource) => boolean;
 
 const POLICY: Record<WorkspaceAction, Record<Caller, Policy>> = {
   "workspace.read": {
@@ -110,15 +120,37 @@ const BILLING_POLICY: Record<BillingAction, Record<Caller, BillingPolicy>> = {
   },
 };
 
+const THREAD_POLICY: Record<ThreadAction, Record<Caller, ThreadPolicy>> = {
+  "thread.read": {
+    user: (actor, resource) =>
+      actor.type === "user" &&
+      actor.userId === resource.userId &&
+      actor.accountId === resource.accountId,
+    agent: () => false,
+  },
+  "thread.write": {
+    user: (actor, resource) =>
+      actor.type === "user" &&
+      actor.userId === resource.userId &&
+      actor.accountId === resource.accountId,
+    agent: () => false,
+  },
+};
+
 export function can(actor: Actor, action: WorkspaceAction, resource: WorkspaceResource): boolean;
 export function can(actor: Actor, action: AccountAction, resource: AccountResource): boolean;
 export function can(actor: Actor, action: BillingAction, resource: BillingResource): boolean;
+export function can(actor: Actor, action: ThreadAction, resource: ThreadResource): boolean;
 export function can(
   actor: Actor,
-  action: WorkspaceAction | AccountAction | BillingAction,
-  resource: WorkspaceResource | AccountResource | BillingResource,
+  action: WorkspaceAction | AccountAction | BillingAction | ThreadAction,
+  resource: WorkspaceResource | AccountResource | BillingResource | ThreadResource,
 ): boolean {
   const caller = actor.type;
+
+  if ((THREAD_ACTIONS as readonly string[]).includes(action)) {
+    return THREAD_POLICY[action as ThreadAction][caller](actor, resource as ThreadResource);
+  }
 
   if ((BILLING_ACTIONS as readonly string[]).includes(action)) {
     return BILLING_POLICY[action as BillingAction][caller](actor, resource as BillingResource);

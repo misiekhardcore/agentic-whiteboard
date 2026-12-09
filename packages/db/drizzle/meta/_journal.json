@@ -64,6 +64,13 @@
       "when": 1796084754019,
       "tag": "0008_furry_midnight",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796842928759,
+      "tag": "0009_bright_shen",
+      "breakpoints": true
     }
   ]
 }

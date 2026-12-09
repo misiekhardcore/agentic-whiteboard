@@ -34,6 +34,7 @@ export type {
 } from "./organization-store";
 export * as schema from "./schema";
 export { workspace, workspaceActivity } from "./schema";
+export type { ChatThreadRow } from "./schema";
 export type {
   InvitationRow,
   MemberRow,
@@ -41,5 +42,13 @@ export type {
   WorkspaceActivityRow,
   WorkspaceRow,
 } from "./schema";
+export { createThreadStore, threadStores } from "./thread-store";
+export type {
+  ThreadDatabase,
+  ThreadPage,
+  ThreadRecord,
+  ThreadStore,
+  ThreadStores,
+} from "./thread-store";
 export { createWorkspaceStore } from "./workspace-store";
 export type { CreatedWorkspaceRow, WorkspaceStore, WorkspaceSummaryRow } from "./workspace-store";

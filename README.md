@@ -50,12 +50,16 @@ the agent status and the rest of the page render, and only the document area
 reports itself as unavailable.
 
 The workspace also reports the agent service's health, and a chat panel beside
-the document talks to it. A turn is one posted message keyed by its identity;
-the agent runs a LangGraph `reason`/`tools` graph with `doc.read` as its one
-tool, and the conversation is the LangGraph checkpoint with
-`thread_id = <workspace>:<person>`. The panel renders the AI SDK UI message
-stream with `useChat`, so a reload, a restarted agent process and a fresh
-browser all read the same thread from the checkpoint. The run row records who
+the document talks to it. A chat is a thread row: its title, person, account,
+optional workspace context and archive state live in Postgres, and its id is the
+LangGraph checkpoint's `thread_id`. The header carries New chat and a menu with
+Rename, Archive and Delete; History lists the person's chats, and Archived keeps
+a removed one readable for thirty days. A turn is one posted message keyed by its
+identity; the agent runs a LangGraph `reason`/`tools` graph with `doc.read` as
+its one tool. The panel renders the AI SDK UI message stream with `useChat`, so a
+reload, a restarted agent process and a fresh browser all read the same thread
+from the checkpoint. The agent is refused on every thread capability and names
+the chat menu. The run row records who
 asked, the lease, the token usage and the terminal state (`idle`, `stopped`,
 `aborted`, `failed` or the reaper's `interrupted`). Configure the model with
 `OPENROUTER_API_KEY` and `OPENROUTER_MODEL_NAME`, with `GROQ_API_KEY` and

@@ -13,7 +13,14 @@ import { TypingIndicator } from "@konopskidev/ui/components/ai/typing-indicator"
 import { Bubble, BubbleContent } from "@konopskidev/ui/components/bubble";
 import { Button } from "@konopskidev/ui/components/button";
 import { Card } from "@konopskidev/ui/components/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@konopskidev/ui/components/dropdown-menu";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@konopskidev/ui/components/empty";
+import { Input } from "@konopskidev/ui/components/input";
 import {
   Message,
   MessageContent,
@@ -29,6 +36,7 @@ import {
   MessageScrollerViewport,
 } from "@konopskidev/ui/components/message-scroller";
 import { Spinner } from "@konopskidev/ui/components/spinner";
+import { CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentApprovalView, AgentThread, ApprovalDecision } from "@v2/contracts";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
@@ -39,8 +47,11 @@ import { actionTextOf, answerShowsContent } from "./agent-transcript";
 import { ApprovalCard } from "./ApprovalCard";
 import { canvasHandoversOf } from "./canvas-handover";
 import { useOptionalCanvasActions } from "./CanvasActions";
+import { activeThreads, archivedThreads, contextLabel } from "./thread-list";
+import { useChatThreads } from "./useChatThreads";
 
 import { routes } from "@/src/routes";
+import { AGENT_TURNS_URL, answerApproval, stopAgentRun } from "@/src/ui/agent/chat-client";
 import { createdWorkspacesOf, workspacesToEnter } from "@/src/ui/agent/createdWorkspace";
 
 function textOf(message: UIMessage): string {
@@ -53,29 +64,6 @@ function textOf(message: UIMessage): string {
 type RunState = Pick<AgentThread, "runId" | "status" | "abortReason">;
 
 const NO_RUN: RunState = { runId: null, status: "idle", abortReason: null };
-
-const THREAD_URL = "/api/agent/thread";
-
-const TURNS_URL = "/api/agent/turns";
-
-async function fetchThread(): Promise<AgentThread | { error: string }> {
-  try {
-    const response = await fetch(THREAD_URL, { cache: "no-store" });
-
-    if (!response.ok) {
-      const body = (await response.json().catch(() => ({}))) as { error?: unknown };
-      return {
-        error: typeof body.error === "string" ? body.error : "The conversation could not be read.",
-      };
-    }
-
-    const thread = (await response.json()) as AgentThread;
-
-    return { ...thread, approvals: thread.approvals ?? [] };
-  } catch {
-    return { error: "The conversation could not be read." };
-  }
-}
 
 function statusLine(state: RunState, streaming: boolean): string {
   if (streaming && state.status !== "aborted") return "Working…";
@@ -163,23 +151,27 @@ function MessageView({ message }: { message: UIMessage }) {
   );
 }
 
+function lastActivityLabel(iso: string): string {
+  return iso.slice(0, 10);
+}
+
 export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
-        api: TURNS_URL,
-        prepareSendMessagesRequest: ({ messages, messageId }) => {
+        api: AGENT_TURNS_URL,
+        prepareSendMessagesRequest: ({ messages, messageId, body }) => {
           const last = messages.at(-1);
           return {
             body: {
-              ...(workspaceId === undefined ? {} : { workspaceId }),
+              ...body,
               messageId: messageId ?? last?.id ?? "",
               text: last === undefined ? "" : textOf(last),
             },
           };
         },
       }),
-    [workspaceId],
+    [],
   );
 
   const { messages, sendMessage, setMessages, status, stop, error } = useChat({
@@ -187,13 +179,12 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
   });
 
   const [run, setRun] = useState<RunState>(NO_RUN);
-  const [loading, setLoading] = useState(true);
-  const [threadError, setThreadError] = useState<string | null>(null);
   const [composerNotice, setComposerNotice] = useState<string | null>(null);
   const [approvals, setApprovals] = useState<AgentApprovalView[]>([]);
   const [deciding, setDeciding] = useState<string | null>(null);
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
+  const pendingSend = useRef<string | null>(null);
   const sent = useRef(false);
   const router = useRouter();
   const canvasActions = useOptionalCanvasActions();
@@ -231,65 +222,78 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
     }
   }, [messages, router, workspaceId]);
 
-  const load = useCallback(async () => {
-    const thread = await fetchThread();
-
-    if ("error" in thread) {
-      setThreadError(thread.error);
-      setLoading(false);
-      return;
-    }
-
-    remember(thread.messages);
-    setMessages(thread.messages);
-    setApprovals(thread.approvals);
-    setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
-    setThreadError(null);
-    setLoading(false);
-  }, [remember, setMessages]);
-
-  useEffect(() => {
-    let active = true;
-
-    void fetchThread().then((thread) => {
-      if (!active) return;
-
-      if ("error" in thread) {
-        setThreadError(thread.error);
-        setLoading(false);
-        return;
-      }
-
+  const showThread = useCallback(
+    (thread: AgentThread) => {
       remember(thread.messages);
       setMessages(thread.messages);
       setApprovals(thread.approvals);
       setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
-      setThreadError(null);
-      setLoading(false);
-    });
+    },
+    [remember, setMessages],
+  );
 
-    return () => {
-      active = false;
-    };
-  }, [remember, setMessages]);
+  const clearThread = useCallback(() => {
+    setMessages([]);
+    setApprovals([]);
+    setRun(NO_RUN);
+  }, [setMessages]);
+
+  const {
+    threads,
+    selected,
+    selectedId,
+    loading,
+    error: threadError,
+    notice: threadNotice,
+    listError: threadsError,
+    historyOpen,
+    renaming,
+    titleDraft,
+    confirmDelete,
+    openThread,
+    load,
+    reloadThreads,
+    startNewChat,
+    createThread,
+    saveRename,
+    setArchived,
+    removeSelected,
+    removeArchived,
+    toggleHistory,
+    startRename,
+    cancelRename,
+    setTitleDraft,
+    askDelete,
+    cancelDelete,
+    clearAlerts,
+  } = useChatThreads({ workspaceId, showThread, clearThread });
+
+  const sendText = useCallback(
+    async (text: string, threadId: string) => {
+      sent.current = true;
+
+      await sendMessage({ text }, { body: { workspaceId, threadId } });
+    },
+    [sendMessage, workspaceId],
+  );
+
+  useEffect(() => {
+    const text = pendingSend.current;
+    if (text === null || selectedId === null) return;
+
+    pendingSend.current = null;
+    void sendText(text, selectedId);
+  }, [selectedId, sendText]);
 
   useEffect(() => {
     if (!sent.current || streaming) return;
     sent.current = false;
 
-    void fetchThread().then((thread) => {
-      if ("error" in thread) {
-        setThreadError(thread.error);
-        return;
-      }
-
-      remember(thread.messages);
-      setMessages(thread.messages);
-      setApprovals(thread.approvals);
-      setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
-      setThreadError(null);
-    });
-  }, [remember, setMessages, streaming]);
+    void (async () => {
+      await load();
+      await reloadThreads();
+    })();
+  }, [load, reloadThreads, streaming]);
 
   async function send(submission: { text: string; files: readonly File[] }): Promise<void> {
     if (submission.text.length === 0 || streaming) return;
@@ -299,11 +303,21 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
       return;
     }
 
+    if (selectedId === null) {
+      const created = await createThread();
+      if (!created) return;
+
+      setDraft("");
+      setComposerNotice(null);
+      clearAlerts();
+      pendingSend.current = submission.text;
+      return;
+    }
+
     setDraft("");
     setComposerNotice(null);
-    setThreadError(null);
-    sent.current = true;
-    await sendMessage({ text: submission.text });
+    clearAlerts();
+    await sendText(submission.text, selectedId);
   }
 
   async function decide(approval: AgentApprovalView, decision: ApprovalDecision): Promise<void> {
@@ -313,57 +327,190 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
     setDecisionError(null);
 
     try {
-      const response = await fetch("/api/agent/approvals/decision", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          ...decision,
-          runId: approval.runId,
-          toolCallId: approval.toolCallId,
-        }),
-        cache: "no-store",
-      });
-      const body = (await response.json().catch(() => ({}))) as { error?: unknown };
+      const answer = await answerApproval(approval, decision);
 
-      if (!response.ok) {
-        setDecisionError(
-          typeof body.error === "string" ? body.error : "The approval could not be answered.",
-        );
+      if ("error" in answer) {
+        setDecisionError(answer.error);
         return;
       }
 
       await load();
-    } catch {
-      setDecisionError("The approval could not reach the server.");
     } finally {
       setDeciding(null);
     }
   }
 
   async function stopRun(): Promise<void> {
-    if (run.runId !== null) {
-      await fetch(`/api/agent/runs/${encodeURIComponent(run.runId)}/stop`, {
-        method: "POST",
-      }).catch(() => undefined);
-    }
+    if (run.runId !== null) await stopAgentRun(run.runId);
 
     await stop();
     await load();
   }
 
+  const current = activeThreads(threads);
+  const archived = archivedThreads(threads);
+
   return (
     <Card className="flex h-full flex-col overflow-hidden p-0">
       <header className="flex items-start justify-between gap-3 border-b border-border px-4 py-3">
-        <div>
-          <p className="text-sm font-medium">Agent</p>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium" data-testid="thread-title">
+            {selected?.title ?? "New chat"}
+          </p>
           <p className="text-xs text-muted-foreground">{statusLine(run, streaming)}</p>
         </div>
-        {run.status === "running" && !streaming ? (
-          <Button variant="outline" size="xs" onClick={() => void stopRun()}>
-            Stop
+
+        <div className="flex shrink-0 items-center gap-1">
+          <Button variant="outline" size="xs" onClick={() => void startNewChat()}>
+            New chat
           </Button>
-        ) : null}
+
+          {selected === null ? null : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="xs" aria-label="Chat menu">
+                  ⋯
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={startRename}>Rename</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void setArchived(selected.id, true)}>
+                  Archive
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={askDelete}>Delete</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </header>
+
+      {renaming && selected !== null ? (
+        <form
+          className="flex items-center gap-2 border-b border-border px-4 py-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveRename();
+          }}
+        >
+          <Input
+            value={titleDraft}
+            onChange={(event) => setTitleDraft(event.target.value)}
+            aria-label="Chat title"
+            maxLength={CHAT_TITLE_MAX}
+            autoFocus
+            className="h-8"
+          />
+          <Button type="submit" size="xs">
+            Save
+          </Button>
+          <Button type="button" variant="ghost" size="xs" onClick={cancelRename}>
+            Cancel
+          </Button>
+        </form>
+      ) : null}
+
+      {confirmDelete && selected !== null ? (
+        <div className="flex flex-col gap-2 border-b border-border px-4 py-2 text-sm">
+          <p>
+            Delete <span className="font-medium">“{selected.title}”</span>? This removes its
+            transcript too.
+          </p>
+          <div className="flex gap-2">
+            <Button variant="destructive" size="xs" onClick={() => void removeSelected()}>
+              Delete
+            </Button>
+            <Button variant="ghost" size="xs" onClick={cancelDelete}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="border-b border-border px-4 py-2">
+        <button
+          type="button"
+          className="flex w-full items-center justify-between text-xs font-medium text-muted-foreground"
+          onClick={toggleHistory}
+          aria-expanded={historyOpen}
+        >
+          <span>History</span>
+          <span aria-hidden="true">{historyOpen ? "−" : "+"}</span>
+        </button>
+
+        {!historyOpen ? null : (
+          <div
+            className="mt-2 flex max-h-56 flex-col gap-2 overflow-y-auto"
+            data-testid="chat-history"
+          >
+            {threadsError === null ? null : (
+              <p className="text-xs text-destructive">{threadsError}</p>
+            )}
+
+            {current.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No chats yet. Send a message to start one.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {current.map((thread) => (
+                  <li key={thread.id}>
+                    <button
+                      type="button"
+                      onClick={() => void openThread(thread.id)}
+                      aria-current={thread.id === selectedId ? "true" : undefined}
+                      className={
+                        thread.id === selectedId
+                          ? "flex w-full flex-col rounded px-2 py-1 text-left text-sm outline-none ring-1 ring-border"
+                          : "flex w-full flex-col rounded px-2 py-1 text-left text-sm outline-none hover:bg-accent"
+                      }
+                    >
+                      <span className="truncate">{thread.title}</span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {contextLabel(thread.context)} · {lastActivityLabel(thread.lastActivityAt)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {archived.length === 0 ? null : (
+              <div className="flex flex-col gap-1 border-t border-border pt-2">
+                <p className="text-xs font-medium text-muted-foreground">Archived</p>
+                {archived.map((thread) => (
+                  <div
+                    key={thread.id}
+                    className="flex items-center justify-between gap-2 rounded px-2 py-1 text-sm"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate">{thread.title}</span>
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {contextLabel(thread.context)}
+                      </span>
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => void setArchived(thread.id, false)}
+                    >
+                      Restore
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => void removeArchived(thread.id)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {threadNotice === null ? null : <ChatError error={threadNotice} />}
 
       <MessageScrollerProvider autoScroll>
         <div className="min-h-0 flex-1">

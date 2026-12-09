@@ -1,31 +1,22 @@
 import { randomUUID } from "node:crypto";
 
-import { invoke, readWorkspace } from "@v2/capabilities";
+import { invoke, readChatThread, readWorkspace } from "@v2/capabilities";
 import type { AgentRunStatus, AgentThread, ApprovalDecision, RefusalCode } from "@v2/contracts";
-import { isAgentRunStatus } from "@v2/contracts";
+import { isAgentRunStatus, threadTitleFromMessage } from "@v2/contracts";
 import { createAgentStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
 
+import { agentBaseUrl } from "./agent-url";
 import { databaseHandle } from "./database";
 import { getDependencies } from "./dependencies";
 import type { SessionActor } from "./identity/types";
-
-const DEFAULT_AGENT_URL = process.env.AGENT_URL_DEFAULT ?? "http://127.0.0.1:3002";
+import { threadStoreHandle } from "./thread-gateway";
 
 let store: AgentStores | null = null;
 
 function agentStore(): AgentStores {
   store ??= createAgentStore(databaseHandle);
   return store;
-}
-
-export function agentBaseUrl(): string {
-  const url = process.env.AGENT_URL;
-  return url === undefined || url.length === 0 ? DEFAULT_AGENT_URL : url.replace(/\/+$/, "");
-}
-
-export function conversationFor(userId: string): string {
-  return `user:${userId}`;
 }
 
 export type OpenTurn =
@@ -36,14 +27,29 @@ export type OpenTurn =
 
 export async function openTurn(input: {
   session: SessionActor;
+  threadId: string;
   workspaceId: string | null;
   messageId: string;
+  text: string;
 }): Promise<OpenTurn> {
-  if (input.workspaceId !== null) {
+  const thread = await invoke(
+    readChatThread,
+    { actor: input.session.actor, ...getDependencies() },
+    { threadId: input.threadId },
+  );
+
+  if (!thread.ok) {
+    return { state: "refused", code: thread.code, message: thread.error };
+  }
+
+  const contextWorkspaceId = thread.thread.context?.workspaceId ?? null;
+  const workspaceId = input.workspaceId ?? contextWorkspaceId;
+
+  if (workspaceId !== null) {
     const workspace = await invoke(
       readWorkspace,
       { actor: input.session.actor, ...getDependencies() },
-      { workspaceId: input.workspaceId },
+      { workspaceId },
     );
 
     if (!workspace.ok) {
@@ -51,12 +57,28 @@ export async function openTurn(input: {
     }
   }
 
-  return openRun({
-    conversationId: conversationFor(input.session.actor.userId),
+  const firstTurn = (await agentStore().latestRun(input.threadId)) === null;
+
+  const opened = await openRun({
+    conversationId: input.threadId,
     messageId: input.messageId,
-    workspaceId: input.workspaceId,
+    workspaceId,
     session: input.session,
   });
+
+  if (opened.state === "opened") {
+    await threadStoreHandle()
+      .touch(input.threadId)
+      .catch(() => undefined);
+
+    if (firstTurn) {
+      await threadStoreHandle()
+        .nameFromFirstMessage(input.threadId, threadTitleFromMessage(input.text))
+        .catch(() => undefined);
+    }
+  }
+
+  return opened;
 }
 
 async function openRun(input: {
@@ -85,10 +107,22 @@ async function openRun(input: {
 }
 
 export type ThreadOutcome =
-  { state: "ready"; thread: AgentThread } | { state: "unavailable"; message: string };
+  | { state: "ready"; thread: AgentThread }
+  | { state: "refused"; code: RefusalCode; message: string }
+  | { state: "unavailable"; message: string };
 
-export async function loadThread(session: SessionActor): Promise<ThreadOutcome> {
-  return readThread(conversationFor(session.actor.userId), session.actor.accountId);
+export async function loadThread(session: SessionActor, threadId: string): Promise<ThreadOutcome> {
+  const thread = await invoke(
+    readChatThread,
+    { actor: session.actor, ...getDependencies() },
+    { threadId },
+  );
+
+  if (!thread.ok) {
+    return { state: "refused", code: thread.code, message: thread.error };
+  }
+
+  return readThread(threadId, session.actor.accountId);
 }
 
 export async function forwardTurn(runId: string, text: string): Promise<Response> {
