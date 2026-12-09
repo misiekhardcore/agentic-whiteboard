@@ -20,7 +20,7 @@ export default async function ArchivedWorkspacesPage() {
   const workspaces = await loadWorkspaceIndex(session, { includeArchived: true });
   const now = new Date();
   const cards = workspaces
-    .filter((workspace) => workspace.archived)
+    .filter((workspace) => workspace.archivedAt !== null)
     .map((workspace) => toWorkspaceCard(workspace, now));
 
   return (

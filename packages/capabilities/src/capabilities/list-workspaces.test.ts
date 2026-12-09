@@ -23,7 +23,7 @@ function summary(overrides: Partial<WorkspaceSummaryRecord> = {}): WorkspaceSumm
     surfaces: ["doc"],
     lastActivityAt: "2026-11-20T09:00:00.000Z",
     touchedBy: "Ada",
-    archived: false,
+    archivedAt: null,
     ...overrides,
   };
 }
@@ -71,7 +71,7 @@ describe("workspace.list", () => {
       surfaces: ["doc"],
       lastActivityAt: "2026-11-20T09:00:00.000Z",
       touchedBy: "Ada",
-      archived: false,
+      archivedAt: null,
     });
   });
 
@@ -79,13 +79,14 @@ describe("workspace.list", () => {
     const result = await invoke(
       listWorkspaces,
       context(person, {
-        list: () => Promise.resolve([summary({ id: "archived-1", archived: true })]),
+        list: () =>
+          Promise.resolve([summary({ id: "archived-1", archivedAt: "2026-11-01T09:00:00.000Z" })]),
       }),
       { includeArchived: true },
     );
 
     if (!result.ok) throw new Error("expected the index to be read");
-    expect(result.workspaces[0]?.archived).toBe(true);
+    expect(result.workspaces[0]?.archivedAt).toBe("2026-11-01T09:00:00.000Z");
   });
 
   it("leaves archived workspaces out unless the caller asks for them", async () => {

@@ -21,7 +21,7 @@ export type WorkspaceSummaryRow = {
   surfaces: WorkspaceSurface[];
   lastActivityAt: Date;
   touchedBy: string | null;
-  archived: boolean;
+  archivedAt: Date | null;
 };
 
 export type CreatedWorkspaceRow = {
@@ -117,7 +117,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           surfaces: ["doc", "canvas"],
           lastActivityAt: activity?.createdAt ?? row.updatedAt,
           touchedBy: activity?.actorName ?? null,
-          archived: row.archivedAt !== null,
+          archivedAt: row.archivedAt,
         };
       });
     },

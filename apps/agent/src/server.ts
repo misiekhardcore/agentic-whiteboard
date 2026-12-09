@@ -143,6 +143,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           return rows.map((row) => ({
             ...row,
             lastActivityAt: row.lastActivityAt.toISOString(),
+            archivedAt: row.archivedAt?.toISOString() ?? null,
           }));
         },
         create: (input) => workspaceStore.create(input),

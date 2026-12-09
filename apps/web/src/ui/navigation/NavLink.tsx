@@ -12,7 +12,7 @@ export function NavLink({
   label: string;
   exact?: boolean;
 }) {
-  const pathname = usePathname() ?? "";
+  const pathname = usePathname();
   const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
   return (

@@ -25,7 +25,7 @@ export type WorkspaceSummaryRecord = {
   surfaces: WorkspaceSurface[];
   lastActivityAt: string;
   touchedBy: string | null;
-  archived: boolean;
+  archivedAt: string | null;
 };
 
 export type NewWorkspaceRecord = {
