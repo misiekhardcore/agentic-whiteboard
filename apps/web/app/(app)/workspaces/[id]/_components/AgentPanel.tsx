@@ -272,10 +272,7 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
     async (text: string, threadId: string) => {
       sent.current = true;
 
-      await sendMessage(
-        { text },
-        { body: { ...(workspaceId === undefined ? {} : { workspaceId }), threadId } },
-      );
+      await sendMessage({ text }, { body: { workspaceId, threadId } });
     },
     [sendMessage, workspaceId],
   );

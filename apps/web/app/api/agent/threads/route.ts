@@ -17,13 +17,12 @@ export async function GET(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const archived = url.searchParams.get("archived") === "1";
   const cursor = url.searchParams.get("cursor") ?? undefined;
-  const limitParam = url.searchParams.get("limit");
-  const limit = limitParam === null ? undefined : Number(limitParam);
+  const limit = Number(url.searchParams.get("limit") ?? Number.NaN);
 
   const outcome = await listThreads(session, {
     includeArchived: archived,
-    ...(cursor === undefined ? {} : { cursor }),
-    ...(limit === undefined || Number.isNaN(limit) ? {} : { limit }),
+    cursor,
+    limit: Number.isNaN(limit) ? undefined : limit,
   });
 
   if (outcome.state === "refused") {
