@@ -105,7 +105,9 @@ async function applyCanvasVerb(
   input: { idempotencyKey: string; payload: CanvasVerbPayload },
 ): Promise<Result<CanvasVerbOutcome>> {
   if (workspaceReadOnly(workspace)) {
-    return refusal("read-only", "This workspace is archived and the canvas refuses writes.");
+    return refusal("read-only", "This workspace is archived and the canvas refuses writes.", {
+      hint: "The workspace is archived; restore it before you change its canvas.",
+    });
   }
 
   const room = canvasRoomFor(workspace);
@@ -143,7 +145,10 @@ async function applyCanvasVerb(
       mode: "server",
     });
   } catch (error) {
-    return roomRefusal(error, "canvas");
+    return {
+      ...roomRefusal(error, "canvas"),
+      hint: "Tell the person the canvas is unavailable; do not claim the drawing was made.",
+    };
   }
 }
 
