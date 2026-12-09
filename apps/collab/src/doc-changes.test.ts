@@ -94,6 +94,19 @@ describe("the document change tracker", () => {
     expect(flushed.map((entry) => entry.actorUserId).sort()).toEqual(["user-ada", "user-grace"]);
   });
 
+  it("writes nothing for a connection that names no account", () => {
+    const changes = tracker();
+    const document = new Y.Doc();
+    changes.watch("doc-1", document);
+
+    insertBlock(document, "block-a", "No account", {
+      source: "connection",
+      connection: { context: { userId: "user-ada", accountId: "" } },
+    });
+
+    expect(changes.flush("doc-1", "DOC_EDITED")).toEqual([]);
+  });
+
   it("writes nothing for a block inserted and removed again", () => {
     const changes = tracker();
     const document = new Y.Doc();

@@ -25,7 +25,7 @@ import { authorizeDocConnection, connectionIsReadOnly } from "./token-gate";
 
 export type DocContext = {
   userId: string;
-  accountId: string;
+  accountId: string | null;
   readOnly: boolean;
 };
 
@@ -38,7 +38,7 @@ export type DocService = {
 
 const HEALTH_PATH = "/health";
 const DEFAULT_RENEW_MS = 10_000;
-const SERVICE_ACTOR: DocContext = { userId: "service", accountId: "", readOnly: false };
+const SERVICE_ACTOR: DocContext = { userId: "service", accountId: null, readOnly: false };
 
 type OpenedRoom = {
   document: Y.Doc | null;

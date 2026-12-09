@@ -53,8 +53,9 @@ function actorOf(origin: unknown): { userId: string; accountId: string } | null 
 
   const { userId, accountId } = context as Record<string, unknown>;
   if (typeof userId !== "string" || userId.length === 0) return null;
+  if (typeof accountId !== "string" || accountId.length === 0) return null;
 
-  return { userId, accountId: typeof accountId === "string" ? accountId : "" };
+  return { userId, accountId };
 }
 
 function diffOf(
