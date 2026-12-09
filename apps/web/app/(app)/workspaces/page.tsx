@@ -13,7 +13,6 @@ import { toWorkspaceCard } from "@/src/ui/workspaces/toWorkspaceCard";
 import { WorkspaceIndex } from "@/src/ui/workspaces/WorkspaceIndex";
 
 export const metadata: Metadata = { title: "Workspaces" };
-export const dynamic = "force-dynamic";
 
 export default async function WorkspacesPage() {
   const session = await requireActor();
