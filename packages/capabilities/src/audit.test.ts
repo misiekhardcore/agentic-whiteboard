@@ -4,7 +4,13 @@ import { z } from "zod";
 
 import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "./testing";
 
-import { defineCapability, invoke, success } from "./index";
+import {
+  defineCanvasCapability,
+  defineCapability,
+  defineDocCapability,
+  invoke,
+  success,
+} from "./index";
 import type { AuditRecorderPort, CapabilityContext } from "./index";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
@@ -142,14 +148,35 @@ describe("invoke records one audit row per call", () => {
     expect(rows[0]?.outcome).toBe("FAILED");
   });
 
-  it("suppresses the row when the capability records its own change, but not its refusal", async () => {
+  it("names the surface a document or canvas capability belongs to", async () => {
+    const { context: ctx, rows } = context();
+    const readsDoc = defineDocCapability({
+      name: "test.read-doc",
+      description: "Reads a document.",
+      input: z.object({}),
+      run: () => success({}),
+    });
+    const readsCanvas = defineCanvasCapability({
+      name: "test.read-canvas",
+      description: "Reads a canvas.",
+      input: z.object({}),
+      run: () => success({}),
+    });
+
+    await invoke(readsDoc, ctx, {});
+    await invoke(readsCanvas, ctx, {});
+
+    expect(rows.map((row) => row.surface)).toEqual(["DOC", "CANVAS"]);
+  });
+
+  it("suppresses the row when the owner records the change, but not its refusal", async () => {
     const { context: ctx, rows } = context();
     const ownChange = defineCapability({
       name: "test.own-change",
       description: "The store writes the row.",
       input: z.object({ workspaceId: z.string() }),
       surface: "DOC",
-      recordsOwnChange: true,
+      ownerRecordsChange: true,
       run: () => success({}),
     });
 

@@ -18,7 +18,7 @@ export const createWorkspace = defineCapability<
 >({
   name: "workspace.create",
   description: "Create a blank workspace in the account, named or default.",
-  recordsOwnChange: true,
+  ownerRecordsChange: true,
   input: z.object({ name: z.string().trim().max(WORKSPACE_NAME_MAX).optional() }),
   authorize: (context) => {
     const resource = { accountId: context.actor.accountId, archived: false };

@@ -127,7 +127,12 @@ export type {
   WorkspaceSummaryRecord,
   WorkspaceUpdateRecord,
 } from "./context";
-export { defineCapability, RUN_SUPPLIED_FIELDS } from "./define";
+export {
+  defineCanvasCapability,
+  defineCapability,
+  defineDocCapability,
+  RUN_SUPPLIED_FIELDS,
+} from "./define";
 export type { CapabilityCall, ModelSchema, RunSuppliedField } from "./define";
 export { approvalGatedCapabilities } from "./registry";
 export type { AppCapability } from "./define";

@@ -3,6 +3,12 @@ import { describe, expect, it } from "vitest";
 import { readApplyRequest } from "./apply-request";
 
 const actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const agent = {
+  type: "agent",
+  runId: "run-1",
+  accountId: "account-1",
+  requestedByUserId: "user-1",
+};
 
 describe("reading an apply request", () => {
   it("reads the actor, the request key and the operations", () => {
@@ -17,7 +23,30 @@ describe("reading an apply request", () => {
       idempotencyKey: "op-1",
       ops: [{ kind: "append-block", payload: {} }],
       mode: "auto",
+      proposalId: null,
+      approvedByUserId: null,
     });
+  });
+
+  it("reads the proposal and the approving person of an applied change", () => {
+    const request = readApplyRequest({
+      actor: agent,
+      idempotencyKey: "op-1",
+      proposalId: "proposal-1",
+      approvedByUserId: "user-2",
+      ops: [],
+    });
+
+    expect(request).toMatchObject({ proposalId: "proposal-1", approvedByUserId: "user-2" });
+  });
+
+  it("refuses an attribution that is not text", () => {
+    expect(
+      readApplyRequest({ actor: agent, idempotencyKey: "op-1", proposalId: 7, ops: [] }),
+    ).toBeNull();
+    expect(
+      readApplyRequest({ actor: agent, idempotencyKey: "op-1", approvedByUserId: {}, ops: [] }),
+    ).toBeNull();
   });
 
   it("reads the apply mode the service decides by", () => {

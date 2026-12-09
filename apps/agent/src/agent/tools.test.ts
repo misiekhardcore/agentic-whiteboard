@@ -1,6 +1,7 @@
 import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { capabilities } from "@v2/capabilities";
 import type { WorkspaceReader } from "@v2/capabilities";
+import { auditMatching } from "@v2/capabilities/testing";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -28,9 +29,6 @@ const brief: DocProjection = {
     },
   ],
 };
-
-const auditMatching = (subject: Record<string, unknown>): unknown =>
-  expect.objectContaining(subject);
 
 function workspaces() {
   let record = {

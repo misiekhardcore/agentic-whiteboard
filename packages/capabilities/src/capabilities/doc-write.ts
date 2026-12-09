@@ -54,6 +54,8 @@ export async function writeDoc(
       actor: context.actor,
       idempotencyKey: input.idempotencyKey,
       ops: [input.op],
+      proposalId: context.proposalId ?? null,
+      approvedByUserId: context.approvedByUserId ?? null,
     });
 
     return success({

@@ -33,7 +33,7 @@ export type Capability<Context, Input, Output, Resource> = {
   input: InputSchema<Input>;
   approval?: ApprovalKind;
   surface?: AuditSurface;
-  recordsOwnChange?: boolean;
+  ownerRecordsChange?: boolean;
   authorize?: (context: Context, input: Input) => Promise<Resource | null> | Resource | null;
   run: (
     context: Context,

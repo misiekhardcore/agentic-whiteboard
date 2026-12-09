@@ -136,7 +136,7 @@ export async function invoke<Input, Output extends object, Resource>(
     }
   }
 
-  if (capability.recordsOwnChange !== true) {
+  if (capability.ownerRecordsChange !== true) {
     const surface = capability.surface ?? "WORKSPACE";
     const workspaceId =
       workspaceIdOf(parsed.data) ?? workspaceIdOf(result) ?? createdWorkspaceIdOf(result);

@@ -251,6 +251,8 @@ function actorChange(input: {
   kind: PendingDocChange["kind"];
   summary: AuditSummary;
   transactionId: string;
+  proposalId: string | null;
+  approvedByUserId: string | null;
 }): PendingDocChange {
   return {
     kind: input.kind,
@@ -258,9 +260,9 @@ function actorChange(input: {
     actorType: input.actor.type === "user" ? "PERSON" : "AGENT",
     actorUserId: input.actor.type === "user" ? input.actor.userId : null,
     requestedByUserId: input.actor.type === "agent" ? input.actor.requestedByUserId : null,
-    approvedByUserId: null,
+    approvedByUserId: input.actor.type === "agent" ? input.approvedByUserId : null,
     runId: input.actor.type === "agent" ? input.actor.runId : null,
-    proposalId: null,
+    proposalId: input.proposalId,
     transactionId: input.transactionId,
     summary: input.summary,
   };
@@ -426,6 +428,8 @@ async function handleRequest({
                   kind: "DOC_EDITED",
                   summary,
                   transactionId: body.idempotencyKey,
+                  proposalId: body.proposalId,
+                  approvedByUserId: body.approvedByUserId,
                 }),
               ],
       });

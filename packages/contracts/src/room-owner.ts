@@ -30,6 +30,8 @@ export type ApplyInput = {
   idempotencyKey: string;
   ops: readonly ContentOp[];
   mode?: ApplyMode;
+  proposalId?: string | null;
+  approvedByUserId?: string | null;
 };
 
 export type ApplyResult = {

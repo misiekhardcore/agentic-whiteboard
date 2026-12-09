@@ -42,6 +42,23 @@ function modelInputOf(input: ModelSchema): ModelSchema {
   return z.object(kept);
 }
 
+type FamilyDefinition<Input, Output extends object, Resource> = Omit<
+  CapabilityDefinition<Input, Output, Resource>,
+  "surface"
+>;
+
+export function defineDocCapability<Input, Output extends object, Resource = undefined>(
+  capability: FamilyDefinition<Input, Output, Resource>,
+): AppCapability<Input, Output, Resource> {
+  return defineCapability({ ...capability, surface: "DOC" });
+}
+
+export function defineCanvasCapability<Input, Output extends object, Resource = undefined>(
+  capability: FamilyDefinition<Input, Output, Resource>,
+): AppCapability<Input, Output, Resource> {
+  return defineCapability({ ...capability, surface: "CANVAS" });
+}
+
 export function defineCapability<Input, Output extends object, Resource = undefined>(
   capability: CapabilityDefinition<Input, Output, Resource>,
 ): AppCapability<Input, Output, Resource> {

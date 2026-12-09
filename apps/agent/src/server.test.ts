@@ -2,6 +2,7 @@ import { AIMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
+import { auditMatching } from "@v2/capabilities/testing";
 import type { AgentThread } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import type { AgentStores } from "@v2/db";
@@ -12,9 +13,6 @@ import { createAgentServer } from "./server";
 import type { AgentServerOptions } from "./server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 import { ScriptedChatModel } from "./test-support/scripted-model";
-
-const auditMatching = (subject: Record<string, unknown>): unknown =>
-  expect.objectContaining(subject);
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
 

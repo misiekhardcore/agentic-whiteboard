@@ -4,7 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { CapabilityContext, WorkspaceReader } from "../context";
 import { createWorkspace, invoke } from "../index";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces, unusedThreads } from "../testing";
+import {
+  auditMatching,
+  unusedBilling,
+  unusedOrganizations,
+  unusedThreads,
+  unusedWorkspaces,
+} from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const agent: Actor = {
@@ -13,9 +19,6 @@ const agent: Actor = {
   accountId: "account-1",
   requestedByUserId: "user-1",
 };
-
-const auditMatching = (subject: Record<string, unknown>): unknown =>
-  expect.objectContaining(subject);
 
 const created = {
   id: "ws-new",

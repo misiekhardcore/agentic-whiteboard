@@ -467,6 +467,46 @@ describe("the document room owner", () => {
     expect(stores.changes[0]?.summary?.ids).toEqual(["block-agent"]);
   });
 
+  it("records the proposal and the approving person of an applied change", async () => {
+    const stores = memoryStores();
+    await stores.snapshots.ensure("doc-1");
+    const service = serviceWith(stores, "instance-a");
+    const port = await service.listen(0);
+    const headers = {
+      authorization: `Bearer ${secret}`,
+      "content-type": "application/json",
+    };
+
+    const body = JSON.stringify({
+      actor: {
+        type: "agent",
+        runId: "run-1",
+        accountId: "account-1",
+        requestedByUserId: "user-1",
+      },
+      idempotencyKey: "op-approved",
+      proposalId: "proposal-1",
+      approvedByUserId: "user-2",
+      ops: [appendBlock("block-approved", "Approved")],
+    });
+
+    const response = await fetch(`http://127.0.0.1:${port}/apply/doc-1`, {
+      method: "POST",
+      headers,
+      body,
+    });
+    expect(response.status).toBe(200);
+
+    expect(stores.changes).toHaveLength(1);
+    expect(stores.changes[0]).toMatchObject({
+      kind: "DOC_EDITED",
+      proposalId: "proposal-1",
+      approvedByUserId: "user-2",
+      requestedByUserId: "user-1",
+      runId: "run-1",
+    });
+  });
+
   it("counts one revision per quiet burst of typing", async () => {
     const stores = memoryStores();
     await stores.snapshots.ensure("doc-1");

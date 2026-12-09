@@ -1,5 +1,10 @@
+import { expect } from "vitest";
+
 import type { BillingGateway } from "./billing/types";
 import type { ChatThreadReader, OrganizationGateway, WorkspaceReader } from "./context";
+
+export const auditMatching = (subject: Record<string, unknown>): unknown =>
+  expect.objectContaining(subject);
 
 export const unusedOrganizations: OrganizationGateway = {
   facts: () => Promise.resolve(null),

@@ -1,6 +1,7 @@
 import { AIMessage, isToolMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import { approvalGatedCapabilities } from "@v2/capabilities";
+import { auditMatching } from "@v2/capabilities/testing";
 import type { DocProjection } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -29,9 +30,6 @@ const brief: DocProjection = {
 function textOf(content: unknown): string {
   return typeof content === "string" ? content : JSON.stringify(content);
 }
-
-const auditMatching = (subject: Record<string, unknown>): unknown =>
-  expect.objectContaining(subject);
 
 function workspaces() {
   let record = {

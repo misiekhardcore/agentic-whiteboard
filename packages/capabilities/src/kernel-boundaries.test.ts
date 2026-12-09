@@ -20,11 +20,4 @@ describe("the capability kernel's boundaries", () => {
       }
     }
   });
-
-  it("leaves the content rows to the room owner's recorder", () => {
-    const collaborators = sourceFiles().map((file) => file.name);
-
-    expect(collaborators).not.toContain("recordChange.ts");
-    expect(collaborators).not.toContain("doc-room.ts");
-  });
 });

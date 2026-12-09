@@ -212,6 +212,27 @@ describe("doc.append", () => {
     expect(applied).toBe(false);
   });
 
+  it("names the proposal and the approver it applies under", async () => {
+    const applied: unknown[] = [];
+    const rooms: RoomOwnerPort = {
+      snapshot: () => Promise.reject(new RoomOwnerError("not-found", "No room")),
+      apply: (input) => {
+        applied.push(input);
+        return Promise.resolve({ revision: "rev-2", applied: 1, mode: "server" });
+      },
+      save: () => Promise.resolve({ revision: "rev-1" }),
+      revoke: () => Promise.resolve(),
+    };
+
+    await invoke(
+      docAppend,
+      { ...context(agent, rooms), proposalId: "proposal-1", approvedByUserId: "user-2" },
+      { workspaceId: "ws-1", idempotencyKey: "tpl-1", block: template },
+    );
+
+    expect(applied[0]).toMatchObject({ proposalId: "proposal-1", approvedByUserId: "user-2" });
+  });
+
   it("behaves the same for a person and an agent, except for the recorded actor", async () => {
     const personRooms = roomOwner();
     const agentRooms = roomOwner();

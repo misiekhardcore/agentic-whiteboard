@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { archiveWorkspace, invoke, restoreWorkspace } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { unusedBilling, unusedOrganizations, unusedThreads } from "../testing";
+import { auditMatching, unusedBilling, unusedOrganizations, unusedThreads } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -26,9 +26,6 @@ const workspace: WorkspaceRecord = {
 const rooms: RoomOwnerPort = createInMemoryRoomOwner({ rooms: [] });
 
 type Archival = Parameters<CapabilityContext["workspaces"]["setArchived"]>[0];
-
-const auditMatching = (subject: Record<string, unknown>): unknown =>
-  expect.objectContaining(subject);
 
 function context(options: { record?: WorkspaceRecord } = {}): {
   context: CapabilityContext;

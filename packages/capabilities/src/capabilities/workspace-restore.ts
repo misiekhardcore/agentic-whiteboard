@@ -14,7 +14,7 @@ export const restoreWorkspace = defineCapability<
 >({
   name: "workspace.restore",
   description: "Restore an archived workspace so its document accepts writes again.",
-  recordsOwnChange: true,
+  ownerRecordsChange: true,
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
