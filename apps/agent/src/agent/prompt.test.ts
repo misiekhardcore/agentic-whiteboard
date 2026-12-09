@@ -14,6 +14,13 @@ describe("the agent's prompts", () => {
     }
   });
 
+  it("tells the model how to read and change a canvas safely", () => {
+    expect(SYSTEM_PROMPT).toContain("Before you change a canvas, read it.");
+    expect(SYSTEM_PROMPT).toContain("Use only shape ids a tool returned");
+    expect(SYSTEM_PROMPT).toContain("Say a drawing is done only when a tool confirmed it.");
+    expect(SYSTEM_PROMPT).toContain("When the canvas is unavailable");
+  });
+
   it("keep the dashboard's scope: no open workspace, and no document to describe", () => {
     expect(DASHBOARD_PROMPT).toContain("no workspace is open");
     expect(DASHBOARD_PROMPT).toContain("Never describe a document's contents");

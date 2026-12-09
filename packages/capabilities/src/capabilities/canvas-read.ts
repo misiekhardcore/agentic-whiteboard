@@ -13,10 +13,26 @@ const MAX_SHAPES = 200;
 
 type CanvasReadOutput = {
   revision: string;
+  summary: string;
   shapes: FocusedShapeOrUnknown[];
   total: number;
   truncated: boolean;
 };
+
+function summaryOf(shapes: readonly CanvasShape[]): string {
+  if (shapes.length === 0) return "The canvas is empty.";
+
+  const counts = new Map<string, number>();
+  for (const shape of shapes) counts.set(shape.type, (counts.get(shape.type) ?? 0) + 1);
+
+  const parts = [...counts.entries()]
+    .sort(([leftType, leftCount], [rightType, rightCount]) =>
+      leftCount === rightCount ? leftType.localeCompare(rightType) : rightCount - leftCount,
+    )
+    .map(([type, count]) => `${count} ${type}`);
+
+  return `${shapes.length} ${shapes.length === 1 ? "shape" : "shapes"}: ${parts.join(", ")}.`;
+}
 
 function textOf(richText: unknown): string | undefined {
   if (typeof richText !== "object" || richText === null) return undefined;
@@ -105,11 +121,15 @@ export const canvasRead = defineCapability<
     try {
       snapshot = await context.rooms.snapshot(canvasRoomFor(workspace));
     } catch {
-      return refusal("unavailable", "The canvas is unavailable right now.");
+      return refusal("unavailable", "The canvas is unavailable right now.", {
+        hint: "Tell the person the canvas is unavailable; do not describe shapes you did not read.",
+      });
     }
 
     if (!isCanvasContent(snapshot.content)) {
-      return refusal("unavailable", "The canvas service returned no readable shapes.");
+      return refusal("unavailable", "The canvas service returned no readable shapes.", {
+        hint: "Read the canvas again before you describe or change it.",
+      });
     }
 
     const all = sortCanvasShapes(snapshot.content.shapes);
@@ -118,6 +138,7 @@ export const canvasRead = defineCapability<
 
     return success({
       revision: snapshot.revision,
+      summary: summaryOf(all),
       shapes: shapes.map((shape) => focusedOf(shape, bindings)),
       total: all.length,
       truncated: all.length > shapes.length,
