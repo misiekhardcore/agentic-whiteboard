@@ -23,7 +23,7 @@ checkpoint, which the agent service alone writes.
 | Context | `workspace_id` is a nullable hint with no foreign key and no cascade. | A thread is not owned by a workspace. Archiving or deleting a workspace leaves the chat and its checkpoint untouched, and the run still decides what the workspace allows. |
 | Title | Created as "New chat"; the first accepted message replaces it once; a person can rename it. Renaming changes nothing else, including last activity. | A thread exists before it has a message, so its title cannot wait for one. `nameFromFirstMessage` only writes while the title is still the default, so an explicit rename is never overwritten. |
 | Last activity | `updated_at`, advanced when a turn is opened, never by a rename, archive or restore. | The history shows when the conversation was last used, not when its label changed. |
-| Archive | `archived_at` plus `delete_after = now + 30 days`. Restoring clears both. | Archiving is reversible for thirty days, and the deletion date is a stored fact rather than a query's arithmetic. |
+| Archive | `archived_at` plus `deleted_at = now + 30 days`. Restoring clears both. | Archiving is reversible for thirty days, and the deletion date is a stored fact rather than a query's arithmetic. |
 | Deletion | The agent service deletes the checkpoint thread first, then the row, and answers 500 without touching the row when the checkpoint delete fails. The thirty-day purge does the same for every due row. | The transcript and the row must not drift apart. Deleting the checkpoint first means a failure leaves both; a row without a checkpoint is never the outcome of a failed attempt. |
 | Lifecycle is human-only | `chat.thread.create|list|read|rename|archive|restore|delete` answer an agent actor with `AGENT_CALL` from `authorize` and a markdown answer from `run`. | The agent answers inside a conversation, so it cannot create, list or remove the container it runs in. That is an authority limit, not a risk gate, so no approval is involved. |
 | Authorization | `can(actor, "thread.read"|"thread.write", { userId, accountId })`: a person acts only on their own thread in the account it belongs to. `authorize` loads the row first and returns it. | One authorization function for people and agents, and a foreign thread is refused as not found rather than confirmed to exist. |
@@ -45,7 +45,7 @@ checkpoint, which the agent service alone writes.
    checkpoint through the agent service.
 6. Rename, archive, restore and delete go through the capabilities. Delete calls
    the agent service, which removes the checkpoint and the row together.
-7. The agent service's reaper removes every archived thread whose `delete_after`
+7. The agent service's reaper removes every archived thread whose `deleted_at`
    has passed, checkpoint first and row second.
 
 ## What this does not add

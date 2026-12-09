@@ -608,8 +608,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "delete_after": {
-          "name": "delete_after",
+        "deleted_at": {
+          "name": "deleted_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -651,11 +651,11 @@
           "method": "btree",
           "with": {}
         },
-        "chat_thread_delete_after_idx": {
-          "name": "chat_thread_delete_after_idx",
+        "chat_thread_deleted_at_idx": {
+          "name": "chat_thread_deleted_at_idx",
           "columns": [
             {
-              "expression": "delete_after",
+              "expression": "deleted_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

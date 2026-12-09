@@ -29,7 +29,7 @@ function recordOf(row: ThreadRecord) {
     workspaceName: row.workspaceName,
     title: row.title,
     archivedAt: asIso(row.archivedAt),
-    deleteAfter: asIso(row.deleteAfter),
+    deletedAt: asIso(row.deletedAt),
     updatedAt: row.updatedAt.toISOString(),
   };
 }
@@ -54,35 +54,37 @@ async function deleteTranscriptAndRow(id: string): Promise<void> {
   }
 }
 
-export const threadReader: ChatThreadReader = {
-  async findById(id) {
-    const row = await threadStore().findById(id);
-    return row === null ? null : recordOf(row);
-  },
+export function threadGateway(): ChatThreadReader {
+  return {
+    async findById(id) {
+      const row = await threadStore().findById(id);
+      return row === null ? null : recordOf(row);
+    },
 
-  async list(input) {
-    return threadStore().listForUser(input);
-  },
+    async list(input) {
+      return threadStore().listForUser(input);
+    },
 
-  async create(input) {
-    const row = await threadStore().create(input);
-    return recordOf(row);
-  },
+    async create(input) {
+      const row = await threadStore().create(input);
+      return recordOf(row);
+    },
 
-  async rename(input) {
-    const row = await threadStore().rename(input.id, input.title);
-    return recordOf(row);
-  },
+    async rename(input) {
+      const row = await threadStore().rename(input.id, input.title);
+      return recordOf(row);
+    },
 
-  async setArchived(input) {
-    const row = await threadStore().setArchived({
-      id: input.id,
-      archived: input.archived,
-      deleteAfter: input.deleteAfter === null ? null : new Date(input.deleteAfter),
-    });
+    async setArchived(input) {
+      const row = await threadStore().setArchived({
+        id: input.id,
+        archived: input.archived,
+        deletedAt: input.deletedAt === null ? null : new Date(input.deletedAt),
+      });
 
-    return recordOf(row);
-  },
+      return recordOf(row);
+    },
 
-  remove: deleteTranscriptAndRow,
-};
+    remove: deleteTranscriptAndRow,
+  };
+}

@@ -8,21 +8,11 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { DatabaseSource } from "./database";
 import { resolveDatabase } from "./database";
 import { chatThread, workspace } from "./schema";
+import type { ChatThreadRow } from "./schema";
 
 export type ThreadDatabase = NodePgDatabase<Record<string, never>>;
 
-export type ThreadRecord = {
-  id: string;
-  userId: string;
-  accountId: string;
-  workspaceId: string | null;
-  workspaceName: string | null;
-  title: string;
-  archivedAt: Date | null;
-  deleteAfter: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-};
+export type ThreadRecord = ChatThreadRow & { workspaceName: string | null };
 
 export type ThreadPage = {
   threads: ChatThreadSummary[];
@@ -48,7 +38,7 @@ export type ThreadStore = {
   setArchived(input: {
     id: string;
     archived: boolean;
-    deleteAfter: Date | null;
+    deletedAt: Date | null;
   }): Promise<ThreadRecord>;
   touch(id: string, now?: Date): Promise<void>;
   nameFromFirstMessage(id: string, title: string): Promise<void>;
@@ -68,7 +58,7 @@ const threadColumns = {
   workspaceName: workspace.name,
   title: chatThread.title,
   archivedAt: chatThread.archivedAt,
-  deleteAfter: chatThread.deleteAfter,
+  deletedAt: chatThread.deletedAt,
   createdAt: chatThread.createdAt,
   updatedAt: chatThread.updatedAt,
 };
@@ -196,12 +186,12 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
       return renamed;
     },
 
-    async setArchived({ id, archived, deleteAfter }) {
+    async setArchived({ id, archived, deletedAt }) {
       await database
         .update(chatThread)
         .set({
           archivedAt: archived ? new Date() : null,
-          deleteAfter: archived ? deleteAfter : null,
+          deletedAt: archived ? deletedAt : null,
         })
         .where(eq(chatThread.id, id));
 
@@ -236,8 +226,8 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
             eq(workspace.accountId, chatThread.accountId),
           ),
         )
-        .where(and(isNotNull(chatThread.deleteAfter), lt(chatThread.deleteAfter, now)))
-        .orderBy(chatThread.deleteAfter);
+        .where(and(isNotNull(chatThread.deletedAt), lt(chatThread.deletedAt, now)))
+        .orderBy(chatThread.deletedAt);
 
       return rows.map(asRecord);
     },

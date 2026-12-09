@@ -46,7 +46,7 @@ function aThread(overrides: Partial<ThreadRecord> = {}): ThreadRecord {
     workspaceName: null,
     title: "New chat",
     archivedAt: null,
-    deleteAfter: null,
+    deletedAt: null,
     createdAt: new Date("2026-11-30T12:00:00.000Z"),
     updatedAt: new Date("2026-11-30T12:00:00.000Z"),
     ...overrides,
@@ -72,7 +72,7 @@ function memoryThreads(initial: ThreadRecord[], events: string[] = []) {
     },
     expired: (now) =>
       Promise.resolve(
-        rows.filter((row) => row.deleteAfter !== null && row.deleteAfter.getTime() < now.getTime()),
+        rows.filter((row) => row.deletedAt !== null && row.deletedAt.getTime() < now.getTime()),
       ),
     close: () => Promise.resolve(),
   };
@@ -148,7 +148,7 @@ describe("deleting a chat thread", () => {
 describe("the thread purge", () => {
   it("removes a thread whose thirty days are over, with its transcript", async () => {
     const events: string[] = [];
-    const due = aThread({ deleteAfter: new Date("2026-12-01T00:00:00.000Z") });
+    const due = aThread({ deletedAt: new Date("2026-12-01T00:00:00.000Z") });
     const threads = memoryThreads([due], events);
 
     const checkpointer = new MemorySaver();

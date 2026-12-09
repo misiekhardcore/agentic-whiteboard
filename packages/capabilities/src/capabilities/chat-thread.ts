@@ -167,14 +167,14 @@ export const archiveChatThread = defineCapability<
   run: async (context, _input, thread) => {
     if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.archive"]);
 
-    const deleteAfter = new Date(
+    const deletedAt = new Date(
       Date.now() + ARCHIVED_THREAD_LIFETIME_DAYS * 24 * 60 * 60 * 1_000,
     ).toISOString();
 
     const archived = await context.threads.setArchived({
       id: thread.id,
       archived: true,
-      deleteAfter,
+      deletedAt,
     });
 
     return success({ thread: summaryOf(archived) });
@@ -204,7 +204,7 @@ export const restoreChatThread = defineCapability<
     const restored = await context.threads.setArchived({
       id: thread.id,
       archived: false,
-      deleteAfter: null,
+      deletedAt: null,
     });
 
     return success({ thread: summaryOf(restored) });

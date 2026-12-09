@@ -27,7 +27,7 @@ const thread: ChatThreadRecord = {
   workspaceName: "Launch plan",
   title: "New chat",
   archivedAt: null,
-  deleteAfter: null,
+  deletedAt: null,
   updatedAt: "2026-12-09T10:00:00.000Z",
 };
 
@@ -74,7 +74,7 @@ function port(initial: ChatThreadRecord[] = [thread]): {
         workspaceName: input.workspaceId === null ? null : "Launch plan",
         title: input.title ?? "New chat",
         archivedAt: null,
-        deleteAfter: null,
+        deletedAt: null,
         updatedAt: "2026-12-09T11:00:00.000Z",
       };
       records.push(created);
@@ -90,7 +90,7 @@ function port(initial: ChatThreadRecord[] = [thread]): {
       const found = records.find((one) => one.id === input.id);
       if (found === undefined) return Promise.reject(new Error("missing"));
       found.archivedAt = input.archived ? "2026-12-09T11:00:00.000Z" : null;
-      found.deleteAfter = input.deleteAfter;
+      found.deletedAt = input.deletedAt;
       return Promise.resolve(found);
     },
     remove: (id) => {
@@ -256,7 +256,7 @@ describe("chat.thread.archive and restore", () => {
     const result = await invoke(archiveChatThread, context(ada, threads), { threadId: "thread-1" });
 
     expect(result).toMatchObject({ ok: true, thread: { archivedAt: "2026-12-09T11:00:00.000Z" } });
-    expect(records[0]?.deleteAfter).toBe(
+    expect(records[0]?.deletedAt).toBe(
       new Date(
         Date.parse("2026-12-09T12:00:00.000Z") +
           ARCHIVED_THREAD_LIFETIME_DAYS * 24 * 60 * 60 * 1_000,
@@ -269,14 +269,14 @@ describe("chat.thread.archive and restore", () => {
       {
         ...thread,
         archivedAt: "2026-12-01T10:00:00.000Z",
-        deleteAfter: "2026-12-31T10:00:00.000Z",
+        deletedAt: "2026-12-31T10:00:00.000Z",
       },
     ]);
 
     const result = await invoke(restoreChatThread, context(ada, threads), { threadId: "thread-1" });
 
     expect(result).toMatchObject({ ok: true, thread: { archivedAt: null } });
-    expect(records[0]?.deleteAfter).toBeNull();
+    expect(records[0]?.deletedAt).toBeNull();
   });
 });
 

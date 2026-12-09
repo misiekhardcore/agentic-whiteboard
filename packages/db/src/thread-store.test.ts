@@ -64,7 +64,7 @@ describe("the chat thread store", () => {
       workspaceId: "ws-1",
       workspaceName: "Launch plan",
       archivedAt: null,
-      deleteAfter: null,
+      deletedAt: null,
     });
     await expect(store.findById(thread.id)).resolves.toMatchObject({ id: thread.id });
   });
@@ -83,7 +83,7 @@ describe("the chat thread store", () => {
     await store.setArchived({
       id: first.id,
       archived: true,
-      deleteAfter: new Date("2027-01-08T10:00:00.000Z"),
+      deletedAt: new Date("2027-01-08T10:00:00.000Z"),
     });
 
     const active = await store.listForUser({
@@ -159,19 +159,19 @@ describe("the chat thread store", () => {
     await store.setArchived({
       id: thread.id,
       archived: true,
-      deleteAfter: new Date("2027-01-08T10:00:00.000Z"),
+      deletedAt: new Date("2027-01-08T10:00:00.000Z"),
     });
     await expect(store.expired(now)).resolves.toEqual([]);
 
     await store.setArchived({
       id: thread.id,
       archived: true,
-      deleteAfter: new Date("2026-12-08T10:00:00.000Z"),
+      deletedAt: new Date("2026-12-08T10:00:00.000Z"),
     });
     const due = await store.expired(now);
     expect(due.map((one) => one.id)).toEqual([thread.id]);
 
-    await store.setArchived({ id: thread.id, archived: false, deleteAfter: null });
+    await store.setArchived({ id: thread.id, archived: false, deletedAt: null });
     await expect(store.expired(now)).resolves.toEqual([]);
   });
 

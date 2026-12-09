@@ -175,13 +175,13 @@ export const chatThread = pgTable(
     workspaceId: text("workspace_id"),
     title: text("title").notNull(),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
-    deleteAfter: timestamp("delete_after", { withTimezone: true }),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("chat_thread_user_updated_idx").on(table.userId, table.updatedAt),
-    index("chat_thread_delete_after_idx").on(table.deleteAfter),
+    index("chat_thread_deleted_at_idx").on(table.deletedAt),
   ],
 );
 

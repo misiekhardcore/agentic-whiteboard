@@ -125,7 +125,7 @@ export type ChatThreadRecord = {
   workspaceName: string | null;
   title: string;
   archivedAt: string | null;
-  deleteAfter: string | null;
+  deletedAt: string | null;
   updatedAt: string;
 };
 
@@ -161,7 +161,7 @@ export type ChatThreadReader = {
   setArchived(input: {
     id: string;
     archived: boolean;
-    deleteAfter: string | null;
+    deletedAt: string | null;
   }): Promise<ChatThreadRecord>;
   remove(id: string): Promise<void>;
 };
