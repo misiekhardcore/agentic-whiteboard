@@ -47,7 +47,11 @@ describe("navigationFor", () => {
       {
         label: "My workspaces",
         items: [
-          { href: "/workspaces", label: "All workspaces" },
+          {
+            href: "/workspaces",
+            label: "All workspaces",
+            exclude: ["/workspaces/archive"],
+          },
           { href: "/workspaces/archive", label: "Archived" },
         ],
       },

@@ -7,7 +7,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { AgentPanel } from "./_components/AgentPanel";
 import { CanvasActions } from "./_components/CanvasActions";
-import { CanvasBoard } from "./_components/CanvasBoard";
+import { CanvasBoard } from "./_components/CanvasBoardMount";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
 import { setArchivedAction } from "./actions";

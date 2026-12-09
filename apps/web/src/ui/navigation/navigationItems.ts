@@ -6,6 +6,7 @@ import { routes } from "@/src/routes";
 export type NavigationItem = {
   href: string;
   label: string;
+  exclude?: readonly string[];
 };
 
 export type NavigationGroup = {
@@ -54,7 +55,11 @@ export function navigationFor({
       {
         label: "My workspaces",
         items: [
-          { href: routes.workspaces, label: "All workspaces" },
+          {
+            href: routes.workspaces,
+            label: "All workspaces",
+            exclude: [routes.workspacesArchive],
+          },
           { href: routes.workspacesArchive, label: "Archived" },
         ],
       },
