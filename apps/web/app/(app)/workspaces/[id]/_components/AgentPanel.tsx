@@ -37,12 +37,7 @@ import {
 } from "@konopskidev/ui/components/message-scroller";
 import { Spinner } from "@konopskidev/ui/components/spinner";
 import { CHAT_TITLE_MAX } from "@v2/contracts";
-import type {
-  AgentApprovalView,
-  AgentThread,
-  ApprovalDecision,
-  ChatThreadSummary,
-} from "@v2/contracts";
+import type { AgentApprovalView, AgentThread, ApprovalDecision } from "@v2/contracts";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
 import { useRouter } from "next/navigation";
@@ -52,20 +47,11 @@ import { actionTextOf, answerShowsContent } from "./agent-transcript";
 import { ApprovalCard } from "./ApprovalCard";
 import { canvasHandoversOf } from "./canvas-handover";
 import { useOptionalCanvasActions } from "./CanvasActions";
-import { activeThreads, archivedThreads, contextLabel, nextThreadId } from "./thread-list";
+import { activeThreads, archivedThreads, contextLabel } from "./thread-list";
+import { useChatThreads } from "./useChatThreads";
 
 import { routes } from "@/src/routes";
-import {
-  AGENT_TURNS_URL,
-  answerApproval,
-  changeThread,
-  fetchThread,
-  fetchThreads,
-  newThread,
-  removeThread,
-  renameThread,
-  stopAgentRun,
-} from "@/src/ui/agent/chat-client";
+import { AGENT_TURNS_URL, answerApproval, stopAgentRun } from "@/src/ui/agent/chat-client";
 import { createdWorkspacesOf, workspacesToEnter } from "@/src/ui/agent/createdWorkspace";
 
 function textOf(message: UIMessage): string {
@@ -170,34 +156,22 @@ function lastActivityLabel(iso: string): string {
 }
 
 export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
-  const [threads, setThreads] = useState<ChatThreadSummary[]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [renaming, setRenaming] = useState(false);
-  const [titleDraft, setTitleDraft] = useState("");
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [threadNotice, setThreadNotice] = useState<string | null>(null);
-  const [threadsError, setThreadsError] = useState<string | null>(null);
-
-  const selected = threads.find((thread) => thread.id === selectedId) ?? null;
-
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
         api: AGENT_TURNS_URL,
-        prepareSendMessagesRequest: ({ messages, messageId }) => {
+        prepareSendMessagesRequest: ({ messages, messageId, body }) => {
           const last = messages.at(-1);
           return {
             body: {
-              ...(workspaceId === undefined ? {} : { workspaceId }),
-              threadId: selectedId ?? "",
+              ...body,
               messageId: messageId ?? last?.id ?? "",
               text: last === undefined ? "" : textOf(last),
             },
           };
         },
       }),
-    [selectedId, workspaceId],
+    [],
   );
 
   const { messages, sendMessage, setMessages, status, stop, error } = useChat({
@@ -205,8 +179,6 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
   });
 
   const [run, setRun] = useState<RunState>(NO_RUN);
-  const [loading, setLoading] = useState(true);
-  const [threadError, setThreadError] = useState<string | null>(null);
   const [composerNotice, setComposerNotice] = useState<string | null>(null);
   const [approvals, setApprovals] = useState<AgentApprovalView[]>([]);
   const [deciding, setDeciding] = useState<string | null>(null);
@@ -256,109 +228,65 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
       setMessages(thread.messages);
       setApprovals(thread.approvals);
       setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
-      setThreadError(null);
-      setLoading(false);
     },
     [remember, setMessages],
   );
 
-  const openThread = useCallback(
-    async (threadId: string) => {
-      setSelectedId(threadId);
-      setRun(NO_RUN);
-      setApprovals([]);
-      setThreadError(null);
-      setConfirmDelete(false);
-      setRenaming(false);
-      setLoading(true);
+  const clearThread = useCallback(() => {
+    setMessages([]);
+    setApprovals([]);
+    setRun(NO_RUN);
+  }, [setMessages]);
 
-      const thread = await fetchThread(threadId);
-      if ("error" in thread) {
-        setThreadError(thread.error);
-        setLoading(false);
-        return;
-      }
+  const {
+    threads,
+    selected,
+    selectedId,
+    loading,
+    error: threadError,
+    notice: threadNotice,
+    listError: threadsError,
+    historyOpen,
+    renaming,
+    titleDraft,
+    confirmDelete,
+    openThread,
+    load,
+    reloadThreads,
+    startNewChat,
+    createThread,
+    saveRename,
+    setArchived,
+    removeSelected,
+    removeArchived,
+    toggleHistory,
+    startRename,
+    cancelRename,
+    setTitleDraft,
+    askDelete,
+    cancelDelete,
+    clearAlerts,
+  } = useChatThreads({ workspaceId, showThread, clearThread });
 
-      showThread(thread);
+  const sendText = useCallback(
+    async (text: string, threadId: string) => {
+      sent.current = true;
+
+      await sendMessage(
+        { text },
+        { body: { ...(workspaceId === undefined ? {} : { workspaceId }), threadId } },
+      );
     },
-    [showThread],
+    [sendMessage, workspaceId],
   );
-
-  const reloadThreads = useCallback(async (): Promise<ChatThreadSummary[]> => {
-    const answer = await fetchThreads();
-
-    if ("error" in answer) {
-      setThreadsError(answer.error);
-      return [];
-    }
-
-    setThreads(answer.threads);
-    setThreadsError(null);
-    return answer.threads;
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-
-    void fetchThreads().then((answer) => {
-      if (!active) return;
-
-      if ("error" in answer) {
-        setThreadsError(answer.error);
-        setLoading(false);
-        return;
-      }
-
-      setThreads(answer.threads);
-      const first = activeThreads(answer.threads)[0];
-
-      if (first !== undefined) {
-        void openThread(first.id);
-        return;
-      }
-
-      void newThread(workspaceId).then((created) => {
-        if (!active) return;
-
-        if ("error" in created) {
-          setThreadNotice(created.error);
-          setLoading(false);
-          return;
-        }
-
-        setThreads([created.thread]);
-        setSelectedId(created.thread.id);
-        setLoading(false);
-      });
-    });
-
-    return () => {
-      active = false;
-    };
-  }, [openThread, workspaceId]);
 
   useEffect(() => {
     const text = pendingSend.current;
     if (text === null || selectedId === null) return;
 
     pendingSend.current = null;
-    sent.current = true;
-    void sendMessage({ text });
-  }, [selectedId, sendMessage]);
-
-  const load = useCallback(async () => {
-    const threadId = selectedId;
-    if (threadId === null) return;
-
-    const thread = await fetchThread(threadId);
-    if ("error" in thread) {
-      setThreadError(thread.error);
-      setLoading(false);
-      return;
-    }
-
-    showThread(thread);
-  }, [selectedId, showThread]);
+    void sendText(text, selectedId);
+  }, [selectedId, sendText]);
 
   useEffect(() => {
     if (!sent.current || streaming) return;
@@ -370,107 +298,6 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
     })();
   }, [load, reloadThreads, streaming]);
 
-  async function startNewChat(): Promise<void> {
-    setThreadNotice(null);
-    const answer = await newThread(workspaceId);
-
-    if ("error" in answer) {
-      setThreadNotice(answer.error);
-      return;
-    }
-
-    setThreads((current) => [answer.thread, ...current]);
-    setSelectedId(answer.thread.id);
-    setMessages([]);
-    setApprovals([]);
-    setRun(NO_RUN);
-    setThreadError(null);
-    setRenaming(false);
-    setConfirmDelete(false);
-    setLoading(false);
-  }
-
-  async function saveRename(): Promise<void> {
-    const threadId = selectedId;
-    const title = titleDraft.trim();
-    if (threadId === null || title.length === 0) return;
-
-    const answer = await renameThread(threadId, title);
-    if ("error" in answer) {
-      setThreadNotice(answer.error);
-      return;
-    }
-
-    setThreads((current) =>
-      current.map((thread) => (thread.id === threadId ? answer.thread : thread)),
-    );
-    setRenaming(false);
-    setThreadNotice(null);
-  }
-
-  async function setArchived(threadId: string, archived: boolean): Promise<void> {
-    const answer = await changeThread(threadId, archived ? "archive" : "restore");
-    if ("error" in answer) {
-      setThreadNotice(answer.error);
-      return;
-    }
-
-    await reloadThreads();
-    setThreadNotice(null);
-
-    if (archived && threadId === selectedId) {
-      const remaining = nextThreadId(
-        threads.map((thread) => (thread.id === threadId ? answer.thread : thread)),
-        threadId,
-      );
-
-      if (remaining === null) {
-        setSelectedId(null);
-        setMessages([]);
-        setApprovals([]);
-        setRun(NO_RUN);
-      } else {
-        await openThread(remaining);
-      }
-    }
-  }
-
-  async function removeSelected(): Promise<void> {
-    const threadId = selectedId;
-    if (threadId === null) return;
-
-    const answer = await removeThread(threadId);
-    if ("error" in answer) {
-      setThreadNotice(answer.error);
-      setConfirmDelete(false);
-      return;
-    }
-
-    const remaining = nextThreadId(threads, threadId);
-    await reloadThreads();
-    setConfirmDelete(false);
-
-    if (remaining === null) {
-      setSelectedId(null);
-      setMessages([]);
-      setApprovals([]);
-      setRun(NO_RUN);
-    } else {
-      await openThread(remaining);
-    }
-  }
-
-  async function removeArchived(threadId: string): Promise<void> {
-    const answer = await removeThread(threadId);
-    if ("error" in answer) {
-      setThreadNotice(answer.error);
-      return;
-    }
-
-    await reloadThreads();
-    setThreadNotice(null);
-  }
-
   async function send(submission: { text: string; files: readonly File[] }): Promise<void> {
     if (submission.text.length === 0 || streaming) return;
 
@@ -479,33 +306,21 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
       return;
     }
 
-    const threadId = selectedId;
+    if (selectedId === null) {
+      const created = await createThread();
+      if (!created) return;
 
-    if (threadId === null) {
-      const answer = await newThread(workspaceId);
-
-      if ("error" in answer) {
-        setThreadNotice(answer.error);
-        return;
-      }
-
-      setThreads((current) => [answer.thread, ...current]);
-      setLoading(false);
       setDraft("");
       setComposerNotice(null);
-      setThreadError(null);
-      setThreadNotice(null);
+      clearAlerts();
       pendingSend.current = submission.text;
-      setSelectedId(answer.thread.id);
       return;
     }
 
     setDraft("");
     setComposerNotice(null);
-    setThreadError(null);
-    setThreadNotice(null);
-    sent.current = true;
-    await sendMessage({ text: submission.text });
+    clearAlerts();
+    await sendText(submission.text, selectedId);
   }
 
   async function decide(approval: AgentApprovalView, decision: ApprovalDecision): Promise<void> {
@@ -561,26 +376,11 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onSelect={() => {
-                    setRenaming(true);
-                    setTitleDraft(selected.title);
-                    setConfirmDelete(false);
-                  }}
-                >
-                  Rename
-                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={startRename}>Rename</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void setArchived(selected.id, true)}>
                   Archive
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => {
-                    setConfirmDelete(true);
-                    setRenaming(false);
-                  }}
-                >
-                  Delete
-                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={askDelete}>Delete</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -606,7 +406,7 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
           <Button type="submit" size="xs">
             Save
           </Button>
-          <Button type="button" variant="ghost" size="xs" onClick={() => setRenaming(false)}>
+          <Button type="button" variant="ghost" size="xs" onClick={cancelRename}>
             Cancel
           </Button>
         </form>
@@ -622,7 +422,7 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
             <Button variant="destructive" size="xs" onClick={() => void removeSelected()}>
               Delete
             </Button>
-            <Button variant="ghost" size="xs" onClick={() => setConfirmDelete(false)}>
+            <Button variant="ghost" size="xs" onClick={cancelDelete}>
               Cancel
             </Button>
           </div>
@@ -633,7 +433,7 @@ export function AgentPanel({ workspaceId }: { workspaceId?: string }) {
         <button
           type="button"
           className="flex w-full items-center justify-between text-xs font-medium text-muted-foreground"
-          onClick={() => setHistoryOpen((open) => !open)}
+          onClick={toggleHistory}
           aria-expanded={historyOpen}
         >
           <span>History</span>
