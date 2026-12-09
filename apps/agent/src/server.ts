@@ -4,12 +4,7 @@ import type { BaseChatModel } from "@langchain/core/language_models/chat_models"
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import type { WorkspaceReader } from "@v2/capabilities";
 import { isApprovalDecision } from "@v2/contracts";
-import type {
-  AgentApprovalView,
-  AgentRunStatus,
-  AgentThread,
-  AuditRecorder,
-} from "@v2/contracts";
+import type { AgentApprovalView, AgentRunStatus, AgentThread, AuditRecorder } from "@v2/contracts";
 import { createAgentStore, createDatabase, createThreadStore, createWorkspaceStore } from "@v2/db";
 import type { AgentRun, AgentStores, ThreadStores } from "@v2/db";
 import { readJson as readJsonBody, sendJson as sendJsonResponse } from "@v2/http";

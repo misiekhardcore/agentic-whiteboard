@@ -2,7 +2,7 @@ import type { Actor, AuditChange } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "./testing";
+import { unusedBilling, unusedOrganizations, unusedThreads, unusedWorkspaces } from "./testing";
 
 import {
   defineCanvasCapability,
@@ -46,6 +46,7 @@ function context(
       },
       organizations: unusedOrganizations,
       billing: unusedBilling,
+      threads: unusedThreads,
       audit,
       ...extra,
     },
