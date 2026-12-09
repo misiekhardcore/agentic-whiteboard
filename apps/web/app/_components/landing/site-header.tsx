@@ -2,9 +2,9 @@ import { Button } from "@konopskidev/ui/components/button";
 import Link from "next/link";
 
 import { BrandLockup } from "./brand-lockup";
-import { HeaderThemeSwitcher } from "./theme-switcher";
 
 import { signInPath, signUpPath } from "@/src/routes";
+import { HeaderThemeSwitcher } from "@/src/ui/HeaderThemeSwitcher";
 
 export function SiteHeader() {
   return (

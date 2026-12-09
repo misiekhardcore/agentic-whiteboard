@@ -23,6 +23,7 @@ function summary(overrides: Partial<WorkspaceSummaryRecord> = {}): WorkspaceSumm
     surfaces: ["doc"],
     lastActivityAt: "2026-11-20T09:00:00.000Z",
     touchedBy: "Ada",
+    archivedAt: null,
     ...overrides,
   };
 }
@@ -70,10 +71,25 @@ describe("workspace.list", () => {
       surfaces: ["doc"],
       lastActivityAt: "2026-11-20T09:00:00.000Z",
       touchedBy: "Ada",
+      archivedAt: null,
     });
   });
 
-  it("leaves archived workspaces out unless the caller asks for them", async () => {
+  it("marks a workspace that is archived in the index", async () => {
+    const result = await invoke(
+      listWorkspaces,
+      context(person, {
+        list: () =>
+          Promise.resolve([summary({ id: "archived-1", archivedAt: "2026-11-01T09:00:00.000Z" })]),
+      }),
+      { includeArchived: true },
+    );
+
+    if (!result.ok) throw new Error("expected the index to be read");
+    expect(result.workspaces[0]?.archivedAt).toBe("2026-11-01T09:00:00.000Z");
+  });
+
+  it("passes includeArchived to the reader, and leaves archived workspaces out by default", async () => {
     const list = vi.fn(() => Promise.resolve([]));
 
     await invoke(listWorkspaces, context(person, { list }), {});
@@ -81,6 +97,16 @@ describe("workspace.list", () => {
 
     expect(list).toHaveBeenNthCalledWith(1, "account-1", { includeArchived: false });
     expect(list).toHaveBeenNthCalledWith(2, "account-1", { includeArchived: true });
+  });
+
+  it("refuses an includeArchived flag that is not a boolean", async () => {
+    const result = await invoke(
+      listWorkspaces,
+      context(person, { list: () => Promise.resolve([]) }),
+      { includeArchived: "only" },
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "invalid-input" });
   });
 
   it("is available to the agent, scoped to the account it acts for", async () => {

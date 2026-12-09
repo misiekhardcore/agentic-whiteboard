@@ -5,8 +5,9 @@
   :root {
     /* The AI gradient is the brand's one synthetic accent, used by the landing
        page's headline. Light and dark values follow the tokens. */
-    --brand-ai-from: #d4700f;
+    --brand-ai-from: #db7616;
     --brand-ai-to: #c02a8b;
+    --app-header-height: 3.625rem;
   }
 
   .dark {

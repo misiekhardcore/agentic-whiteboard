@@ -1,5 +1,5 @@
 import { Badge } from "@konopskidev/ui/components/badge";
-import type { WorkspaceSurface } from "@v2/contracts";
+import type { WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
 import { FileText, PenTool } from "lucide-react";
 import Link from "next/link";
 
@@ -9,6 +9,7 @@ export type WorkspaceCardWorkspace = {
   id: string;
   name: string;
   description: string | null;
+  status: WorkspaceStatus;
   statusLabel: string;
   surfaces: WorkspaceSurface[];
   lastActivity: string;

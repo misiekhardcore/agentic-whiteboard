@@ -9,7 +9,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { AgentPanel } from "./_components/AgentPanel";
 import { CanvasActions } from "./_components/CanvasActions";
-import { CanvasBoard } from "./_components/CanvasBoard";
+import { CanvasBoard } from "./_components/CanvasBoardMount";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
 import { setArchivedAction, updateWorkspaceAction } from "./actions";
@@ -137,7 +137,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
 
               <aside
                 aria-label="Agent"
-                className="flex h-[60dvh] min-h-0 flex-col lg:sticky lg:top-12 lg:h-[calc(100dvh-6rem)]"
+                className="flex h-[60dvh] min-h-0 flex-col lg:sticky lg:top-4 lg:h-[calc(100svh-var(--app-header-height)-2rem)]"
               >
                 <AgentPanel workspaceId={id} />
               </aside>

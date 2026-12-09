@@ -39,7 +39,11 @@ export function getDependencies(): AppDependencies {
 
     list: async (accountId: string, options: { includeArchived: boolean }) => {
       const rows = await workspaceStore.list(accountId, options);
-      return rows.map((row) => ({ ...row, lastActivityAt: row.lastActivityAt.toISOString() }));
+      return rows.map((row) => ({
+        ...row,
+        lastActivityAt: row.lastActivityAt.toISOString(),
+        archivedAt: row.archivedAt?.toISOString() ?? null,
+      }));
     },
 
     create: (input: {

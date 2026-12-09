@@ -72,7 +72,11 @@ describe("the workspace store's index read", () => {
     const all = await store.list("account-1", { includeArchived: true });
 
     expect(active.map((item) => item.id)).toEqual(["ws-1"]);
+    expect(active[0]?.archivedAt).toBeNull();
     expect(all.map((item) => item.id).sort()).toEqual(["ws-1", "ws-archived"]);
+    expect(all.find((item) => item.id === "ws-archived")?.archivedAt).toEqual(
+      new Date("2026-11-01T09:00:00.000Z"),
+    );
   });
 
   it("states the newest activity and the person it names", async () => {
