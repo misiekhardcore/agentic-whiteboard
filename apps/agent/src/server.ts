@@ -177,7 +177,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
             secret: "CANVAS_SERVICE_SECRET",
           }),
         }),
-        ...(audit === undefined ? {} : { audit }),
+        audit,
       });
 
     const now = options.now ?? (() => new Date());

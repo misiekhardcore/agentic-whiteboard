@@ -120,7 +120,7 @@ export function createToolCatalog(ports: {
     workspaces: ports.workspaces,
     rooms: ports.rooms,
     audit: ports.audit,
-    ...(approvedByUserId === null ? {} : { approvedByUserId }),
+    approvedByUserId,
     organizations: {
       facts: () => Promise.resolve(null),
       view: () => Promise.resolve(null),
