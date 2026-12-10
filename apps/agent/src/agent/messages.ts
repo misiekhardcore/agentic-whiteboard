@@ -1,8 +1,7 @@
 import {
+  AIMessage,
   HumanMessage,
   ToolMessage,
-  isAIMessage,
-  isHumanMessage,
   isToolMessage,
 } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
@@ -45,7 +44,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   const nextId = () => `checkpoint-${(generated += 1)}`;
 
   for (const message of messages) {
-    if (isHumanMessage(message)) {
+    if (HumanMessage.isInstance(message)) {
       rendered.push({
         id: idOf(message, nextId()),
         role: "user",
@@ -54,7 +53,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
       continue;
     }
 
-    if (!isAIMessage(message)) continue;
+    if (!AIMessage.isInstance(message)) continue;
 
     const parts: UiPart[] = [];
 
@@ -115,7 +114,7 @@ export function isCopiedMessage(message: BaseMessage): boolean {
 }
 
 function rendersParts(message: BaseMessage): boolean {
-  if (!isAIMessage(message)) return false;
+  if (!AIMessage.isInstance(message)) return false;
 
   return (
     reasoningTextOf(message).length > 0 ||
@@ -130,7 +129,7 @@ export function messageSpans(messages: readonly BaseMessage[]): MessageSpan[] {
   const nextId = () => `checkpoint-${(generated += 1)}`;
 
   messages.forEach((message, index) => {
-    if (isHumanMessage(message)) {
+    if (HumanMessage.isInstance(message)) {
       spans.push({ id: idOf(message, nextId()), role: "user", start: index, end: index });
       return;
     }
@@ -189,7 +188,7 @@ export function prefixThrough(
 }
 
 function copiedForBranch(message: BaseMessage): BaseMessage {
-  if (!isHumanMessage(message)) return message;
+  if (!HumanMessage.isInstance(message)) return message;
 
   return new HumanMessage({
     id: message.id,
@@ -208,7 +207,7 @@ export function branchPrefix(
 }
 
 export function lastHumanText(messages: readonly BaseMessage[]): string {
-  const human = [...messages].reverse().find((message) => isHumanMessage(message));
+  const human = [...messages].reverse().find((message) => HumanMessage.isInstance(message));
   return human === undefined ? "" : textOf(human);
 }
 
@@ -224,7 +223,7 @@ export function cancelledToolResults(
   const repairs: ToolMessage[] = [];
 
   for (const message of messages) {
-    if (!isAIMessage(message)) continue;
+    if (!AIMessage.isInstance(message)) continue;
 
     for (const call of message.tool_calls ?? []) {
       if (call.id === undefined || answered.has(call.id)) continue;

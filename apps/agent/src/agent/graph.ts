@@ -1,8 +1,7 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import {
+  AIMessage,
   HumanMessage,
-  isAIMessage,
-  isHumanMessage,
   SystemMessage,
   ToolMessage,
 } from "@langchain/core/messages";
@@ -161,7 +160,7 @@ type ReportedUsage = {
 };
 
 function usageOf(message: BaseMessage): Usage | null {
-  const usageMetadata = isAIMessage(message) ? message.usage_metadata : undefined;
+  const usageMetadata = AIMessage.isInstance(message) ? message.usage_metadata : undefined;
 
   if (usageMetadata !== undefined) {
     return {
@@ -603,7 +602,7 @@ export async function runAgentTurn(
   const reusesStoredPrompt =
     options.retry === true &&
     last !== undefined &&
-    isHumanMessage(last) &&
+    HumanMessage.isInstance(last) &&
     last.id === dependencies.run.messageId;
 
   let finalState: {
