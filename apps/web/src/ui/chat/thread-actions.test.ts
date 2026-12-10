@@ -28,9 +28,11 @@ describe("the chat actions menu", () => {
 
     expect(archive?.confirmation?.title).toContain("Launch plan");
     expect(archive?.confirmation?.confirmLabel).toBe("Archive");
+    expect(archive?.confirmation?.pendingLabel).toBe("Archiving…");
     expect(remove?.confirmation?.title).toContain("Launch plan");
     expect(remove?.confirmation?.description).toContain("transcript");
     expect(remove?.confirmation?.confirmLabel).toBe("Delete");
+    expect(remove?.confirmation?.pendingLabel).toBe("Deleting…");
 
     const plain = actions.filter((action) => !action.destructive);
     expect(plain.map((action) => action.confirmation)).toEqual([null, null]);

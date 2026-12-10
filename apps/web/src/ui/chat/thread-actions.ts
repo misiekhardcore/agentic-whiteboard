@@ -6,6 +6,7 @@ export type ThreadActionConfirmation = {
   title: string;
   description: string;
   confirmLabel: string;
+  pendingLabel: string;
 };
 
 export type ThreadAction = {
@@ -36,6 +37,7 @@ export function threadActions(thread: ChatThreadSummary | null): ThreadAction[] 
         title: `Archive “${thread.title}”?`,
         description: "It leaves your list until you restore it. Nothing is deleted.",
         confirmLabel: "Archive",
+        pendingLabel: "Archiving…",
       },
     },
     {
@@ -46,6 +48,7 @@ export function threadActions(thread: ChatThreadSummary | null): ThreadAction[] 
         title: `Delete “${thread.title}”?`,
         description: "This removes its transcript too. This cannot be undone.",
         confirmLabel: "Delete",
+        pendingLabel: "Deleting…",
       },
     },
   ];

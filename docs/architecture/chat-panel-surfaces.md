@@ -95,6 +95,7 @@ survives a thread load and a clear.
 | Order | `threadActions` returns history and rename first, then archive and delete | The two actions that lose a chat sit at the end of the menu, away from the ones a person reads |
 | Look | Archive and delete render with the dropdown's `destructive` variant | A person sees the risk before they pick the action, not after |
 | Confirmation | Archive and delete open one `AlertDialog` that names the chat and states the outcome; history and rename never do | Archiving hides a chat and deleting drops its transcript, so each needs a deliberate second step |
+| Component | `src/ui/ConfirmAction.tsx` holds the dialog, as v1's `ConfirmAction` did: the question, the Cancel and destructive buttons, and the pending label while the work runs | One place owns the second step, so the panel and the next destructive action cannot drift apart |
 | State | `chat-threads-state` holds `confirmAction` and forgets it when a chat opens, a rename starts or the list opens | One dialog follows the selected chat and cannot outlive it |
 
 

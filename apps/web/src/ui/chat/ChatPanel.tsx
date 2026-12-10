@@ -3,16 +3,6 @@
 import { ChatError } from "@konopskidev/ui/components/ai/chat-error";
 import { PromptInput } from "@konopskidev/ui/components/ai/prompt-input";
 import { TypingIndicator } from "@konopskidev/ui/components/ai/typing-indicator";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@konopskidev/ui/components/alert-dialog";
 import { Button } from "@konopskidev/ui/components/button";
 import {
   DropdownMenu,
@@ -49,6 +39,7 @@ import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from 
 import { threadActions } from "./thread-actions";
 
 import { routes } from "@/src/routes";
+import { ConfirmAction } from "@/src/ui/ConfirmAction";
 
 function BranchJump({
   target,
@@ -153,10 +144,11 @@ export function ChatPanel({
     !session.loading &&
     messages.some((message) => message.id === branchJump.messageId);
   const actions = threadActions(selected);
-  const confirmation =
+  const confirming =
     session.confirmAction === null
       ? null
       : (actions.find((action) => action.id === session.confirmAction) ?? null);
+  const question = confirming?.confirmation ?? null;
 
   return (
     <div data-testid="chat-panel" className="flex h-full min-h-0 stack card p-6">
@@ -235,32 +227,21 @@ export function ChatPanel({
         </form>
       )}
 
-      <AlertDialog
-        open={confirmation !== null}
-        onOpenChange={(open) => {
-          if (!open) session.cancelThreadAction();
-        }}
-      >
-        {confirmation?.confirmation && (
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{confirmation.confirmation.title}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {confirmation.confirmation.description}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                variant={confirmation.destructive ? "destructive" : "default"}
-                onClick={() => void session.confirmThreadAction()}
-              >
-                {confirmation.confirmation.confirmLabel}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        )}
-      </AlertDialog>
+      {question !== null && (
+        <ConfirmAction
+          showTrigger={false}
+          open
+          onOpenChange={(open) => {
+            if (!open) session.cancelThreadAction();
+          }}
+          title={question.title}
+          description={question.description}
+          confirmLabel={question.confirmLabel}
+          pendingLabel={question.pendingLabel}
+          confirmVariant={confirming?.destructive ? "destructive" : "default"}
+          onConfirm={session.confirmThreadAction}
+        />
+      )}
 
       {session.historyOpen ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
