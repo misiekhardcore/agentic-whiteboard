@@ -1,4 +1,4 @@
-import { bearerHeader } from "@v2/http";
+import { agentHeaders } from "./agent-url";
 
 export type AgentHealth = { status: "up"; service: string } | { status: "down"; detail: string };
 
@@ -14,11 +14,7 @@ const DEFAULT_AGENT_URL = "http://127.0.0.1:3002";
 export async function readAgentHealth(options: Options = {}): Promise<AgentHealth> {
   const url = options.url ?? process.env.AGENT_URL ?? DEFAULT_AGENT_URL;
   const fetchImpl = options.fetchImpl ?? fetch;
-  const secret = process.env.AGENT_SERVICE_SECRET;
-  const headers =
-    secret === undefined || secret.length === 0
-      ? undefined
-      : { authorization: bearerHeader(secret) };
+  const headers = agentHeaders();
 
   try {
     const response = await fetchImpl(`${url}/health`, {

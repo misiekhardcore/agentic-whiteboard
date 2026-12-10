@@ -190,7 +190,7 @@ const server = createServer((request, response) => {
       secret: channelSecret,
     })
   ) {
-    sendJson(response, 401, { error: "The agent service accepts only the web app's calls." });
+    sendJson(response, 401, { error: "Unauthorized." });
     return;
   }
 

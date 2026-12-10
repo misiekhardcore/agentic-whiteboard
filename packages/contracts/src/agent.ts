@@ -30,7 +30,6 @@ export type AgentApprovalView = {
   capability: string;
   input: unknown;
   description: string;
-  available: boolean;
   unavailableReason: string | null;
 };
 

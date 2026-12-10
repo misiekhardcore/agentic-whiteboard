@@ -22,7 +22,7 @@ export function ApprovalCard({
   approval: AgentApprovalView;
   onDecide: (decision: ApprovalDecision) => void;
 }) {
-  if (!approval.available) {
+  if (approval.unavailableReason !== null) {
     return (
       <div
         data-testid="approval-card"

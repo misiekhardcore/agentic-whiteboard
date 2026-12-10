@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { readAgentHealth } from "./agent-health";
 
@@ -12,8 +12,11 @@ const respondingFetch = (status: number, body: unknown) => () => {
 };
 
 describe("readAgentHealth", () => {
-  it("sends the channel credential the agent requires", async () => {
+  beforeEach(() => {
     process.env.AGENT_SERVICE_SECRET = "test-channel-secret";
+  });
+
+  it("sends the channel credential the agent requires", async () => {
     let authorization: string | null = null;
 
     await readAgentHealth({

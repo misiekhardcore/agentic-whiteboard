@@ -536,7 +536,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       if (!verdict.ok) {
         return {
           messages: [],
-          outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome,
+          outcome: { status: verdict.status, reason: verdict.reason },
         };
       }
 

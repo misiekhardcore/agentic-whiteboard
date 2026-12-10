@@ -583,7 +583,7 @@ describe("the agent service's turn surface", () => {
       },
     );
 
-    expect(approval).toMatchObject({ toolCallId: "call-1", available: false });
+    expect(approval?.toolCallId).toBe("call-1");
     expect(approval?.unavailableReason).toMatch(/no longer have access/i);
   });
 

@@ -11,7 +11,6 @@ function approval(overrides: Partial<AgentApprovalView> = {}): AgentApprovalView
     capability: "workspace.archive",
     input: { workspaceId: "ws-1" },
     description: "Archive a workspace; its document becomes read-only.",
-    available: true,
     unavailableReason: null,
     ...overrides,
   };
@@ -35,10 +34,7 @@ describe("the approval card", () => {
     const text = textOf(
       renderToStaticMarkup(
         <ApprovalCard
-          approval={approval({
-            available: false,
-            unavailableReason: "You no longer have access to this workspace.",
-          })}
+          approval={approval({ unavailableReason: "You no longer have access to this workspace." })}
           onDecide={() => {}}
         />,
       ),

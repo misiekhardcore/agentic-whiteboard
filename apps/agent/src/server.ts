@@ -648,15 +648,14 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const view = (
       input: unknown,
       description: string,
-      availability: { available: true } | { available: false; reason: string },
+      unavailableReason: string | null,
     ): AgentApprovalView => ({
       runId: run.id,
       toolCallId: call.toolCallId,
       capability: call.capability,
       input,
       description,
-      available: availability.available,
-      unavailableReason: availability.available ? null : availability.reason,
+      unavailableReason,
     });
 
     let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
@@ -668,7 +667,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     } catch (error) {
       const reason =
         error instanceof Error ? error.message : "This change cannot be prepared right now.";
-      return view(call.args, reason, { available: false, reason });
+      return view(call.args, reason, reason);
     }
 
     if (prepared.kind === "refused") {
@@ -677,7 +676,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         typeof output.error === "string"
           ? output.error
           : "This change cannot be prepared right now.";
-      return view(call.args, reason, { available: false, reason });
+      return view(call.args, reason, reason);
     }
 
     const member = await deps.store.actorStillValid({
@@ -685,10 +684,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       accountId: run.accountId,
     });
     if (!member) {
-      return view(prepared.prepared.args, prepared.prepared.description, {
-        available: false,
-        reason: MEMBERSHIP_LOST,
-      });
+      return view(prepared.prepared.args, prepared.prepared.description, MEMBERSHIP_LOST);
     }
 
     const eligibility = await deps.catalog.availability({
@@ -697,7 +693,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       run: contextOf(run),
     });
 
-    return view(prepared.prepared.args, prepared.prepared.description, eligibility);
+    return view(
+      prepared.prepared.args,
+      prepared.prepared.description,
+      eligibility.available ? null : eligibility.reason,
+    );
   }
 
   async function readThread(response: ServerResponse, conversationId: string): Promise<void> {
@@ -800,7 +800,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         secret,
       })
     ) {
-      sendJson(response, 401, { error: "The agent service accepts only the web app's calls." });
+      sendJson(response, 401, { error: "Unauthorized." });
       return;
     }
 
