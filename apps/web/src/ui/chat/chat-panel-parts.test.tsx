@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { EXAMPLE_PROMPTS } from "./chat-context";
-import { ChatContextLine, ChatEmptyState, ChatHistoryList, ExampleChips } from "./ChatPanel";
+import { ChatHistoryList } from "./ChatHistoryList";
+import { ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
 
 function thread(
   id: string,

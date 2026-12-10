@@ -57,3 +57,19 @@ draft, stream and selected chat while a person moves between them.
   file the composer may live in.
 - A reload reopens the chat a person was reading, and navigation never loses a
   draft or a running stream.
+
+## Revision 2026-12-10: the panel keeps v1's shape, and its state is a reducer
+
+The first cut wrapped the whole conversation in a card with its own header bar,
+a bordered History row and the example prompts above the field. v1 puts the
+conversation on the surface itself: a title row, a pill for a new conversation,
+the thread, and the field in a card with the examples under it. The panel now
+does the same: no outer card, a "New conversation" pill, a History pill, and the
+examples below the composer.
+
+The session state moved out of `chat-session.tsx` into
+`chat-run-state.ts`, a reducer in the pattern `chat-threads-state.ts` already
+uses. The hook keeps the effects and the calls; the reducer owns the run, the
+approvals, the draft and the notices, and `chat-run-state.test.ts` fixes what
+survives a thread load and a clear.
+

@@ -11,8 +11,8 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useReducer,
   useRef,
-  useState,
 } from "react";
 import type { ReactNode } from "react";
 
@@ -20,6 +20,7 @@ import { canvasHandoversOf } from "./canvas-handover";
 import type { CanvasHandover } from "./canvas-handover";
 import { turnBodyFor } from "./chat-context";
 import type { ChatSurfaceContext } from "./chat-context";
+import { chatRunReducer, initialChatRunState } from "./chat-run-state";
 import { useChatThreads } from "./useChatThreads";
 
 import { AGENT_TURNS_URL, answerApproval, stopAgentRun } from "@/src/ui/agent/chat-client";
@@ -33,10 +34,6 @@ function textOf(message: UIMessage): string {
     .map((part) => part.text)
     .join("");
 }
-
-type RunState = Pick<AgentThread, "runId" | "status" | "abortReason">;
-
-const NO_RUN: RunState = { runId: null, status: "idle", abortReason: null };
 
 type PendingSend = { text: string; context: ChatSurfaceContext | null };
 
@@ -61,12 +58,21 @@ function useChatSessionValue() {
 
   const { messages, sendMessage, setMessages, status, stop, error } = useChat({ transport });
 
-  const [run, setRun] = useState<RunState>(NO_RUN);
-  const [composerNotice, setComposerNotice] = useState<string | null>(null);
-  const [approvals, setApprovals] = useState<AgentApprovalView[]>([]);
-  const [deciding, setDeciding] = useState<string | null>(null);
-  const [decisionError, setDecisionError] = useState<string | null>(null);
-  const [draft, setDraft] = useState("");
+  const [state, dispatch] = useReducer(chatRunReducer, initialChatRunState);
+  const { run, approvals, deciding, decisionError, composerNotice, draft } = state;
+
+  const setDraft = useCallback((text: string) => dispatch({ type: "drafted", text }), []);
+  const setComposerNotice = useCallback(
+    (message: string | null) => dispatch({ type: "notice", message }),
+    [],
+  );
+  const sendComposerText = useCallback(
+    (text: string) => {
+      setDraft(text);
+      setComposerNotice(null);
+    },
+    [setComposerNotice, setDraft],
+  );
   const pendingSend = useRef<PendingSend | null>(null);
   const sent = useRef(false);
   const seenHandovers = useRef(new Set<string>());
@@ -84,16 +90,18 @@ function useChatSessionValue() {
       }
 
       setMessages(thread.messages);
-      setApprovals(thread.approvals);
-      setRun({ runId: thread.runId, status: thread.status, abortReason: thread.abortReason });
+      dispatch({
+        type: "thread-shown",
+        run: { runId: thread.runId, status: thread.status, abortReason: thread.abortReason },
+        approvals: thread.approvals,
+      });
     },
     [setMessages],
   );
 
   const clearThread = useCallback(() => {
     setMessages([]);
-    setApprovals([]);
-    setRun(NO_RUN);
+    dispatch({ type: "thread-cleared" });
   }, [setMessages]);
 
   const { selectedId, createThread, clearAlerts, load, reloadThreads, ...threads } = useChatThreads(
@@ -143,19 +151,17 @@ function useChatSessionValue() {
         const created = await createThread(context?.workspaceId);
         if (!created) return;
 
-        setDraft("");
-        setComposerNotice(null);
+        sendComposerText("");
         clearAlerts();
         pendingSend.current = { text: submission.text, context };
         return;
       }
 
-      setDraft("");
-      setComposerNotice(null);
+      sendComposerText("");
       clearAlerts();
       await sendText(submission.text, selectedId, context);
     },
-    [clearAlerts, createThread, selectedId, sendText, streaming],
+    [clearAlerts, createThread, selectedId, sendComposerText, sendText, streaming],
   );
 
   useEffect(() => {
@@ -186,20 +192,20 @@ function useChatSessionValue() {
   async function decide(approval: AgentApprovalView, decision: ApprovalDecision): Promise<void> {
     if (deciding !== null) return;
 
-    setDeciding(approval.toolCallId);
-    setDecisionError(null);
+    dispatch({ type: "deciding", toolCallId: approval.toolCallId });
+    dispatch({ type: "decision-failed", message: "" });
 
     try {
       const answer = await answerApproval(approval, decision);
 
       if ("error" in answer) {
-        setDecisionError(answer.error);
+        dispatch({ type: "decision-failed", message: answer.error });
         return;
       }
 
       await load();
     } finally {
-      setDeciding(null);
+      dispatch({ type: "deciding", toolCallId: null });
     }
   }
 
