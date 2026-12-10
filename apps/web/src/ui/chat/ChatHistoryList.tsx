@@ -26,7 +26,10 @@ export function ChatHistoryList({
   const archived = archivedThreads(threads);
 
   return (
-    <div className="flex max-h-56 flex-col gap-2 overflow-y-auto" data-testid="chat-history">
+    <div
+      className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3"
+      data-testid="chat-history"
+    >
       {current.length === 0 ? (
         <p className="text-xs text-muted-foreground">No chats yet. Send a message to start one.</p>
       ) : (

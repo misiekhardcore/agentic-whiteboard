@@ -36,7 +36,8 @@ export type ChatThreadsAction =
   | { type: "created"; thread: ChatThreadSummary }
   | { type: "renamed"; thread: ChatThreadSummary }
   | { type: "notice"; message: string | null }
-  | { type: "history-toggled" }
+  | { type: "history-opened" }
+  | { type: "history-closed" }
   | { type: "rename-started"; title: string }
   | { type: "rename-cancelled" }
   | { type: "title-drafted"; title: string }
@@ -61,6 +62,7 @@ export function chatThreadsReducer(
         selectedId: action.threadId,
         loading: true,
         error: null,
+        historyOpen: false,
         renaming: false,
         confirmDelete: false,
       };
@@ -76,6 +78,7 @@ export function chatThreadsReducer(
         loading: false,
         error: null,
         notice: null,
+        historyOpen: false,
         renaming: false,
         confirmDelete: false,
       };
@@ -90,8 +93,10 @@ export function chatThreadsReducer(
       };
     case "notice":
       return { ...state, notice: action.message };
-    case "history-toggled":
-      return { ...state, historyOpen: !state.historyOpen };
+    case "history-opened":
+      return { ...state, historyOpen: true, renaming: false, confirmDelete: false };
+    case "history-closed":
+      return { ...state, historyOpen: false };
     case "rename-started":
       return {
         ...state,
@@ -108,6 +113,6 @@ export function chatThreadsReducer(
     case "delete-cancelled":
       return { ...state, confirmDelete: false };
     case "cleared":
-      return { ...state, selectedId: null, loading: false, error: null };
+      return { ...state, selectedId: null, loading: false, error: null, historyOpen: false };
   }
 }

@@ -143,13 +143,20 @@ export function ChatPanel({
     messages.some((message) => message.id === branchJump.messageId);
 
   return (
-    <div data-testid="chat-panel" className="flex h-full min-h-0 flex-col gap-3">
+    <div
+      data-testid="chat-panel"
+      className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm"
+    >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate text-sm font-medium" data-testid="thread-title">
-            {selected?.title ?? "New chat"}
+            {session.historyOpen ? "Conversations" : (selected?.title ?? "New chat")}
           </p>
-          <p className="text-xs text-muted-foreground">{statusLine(session.run, streaming)}</p>
+          <p className="text-xs text-muted-foreground">
+            {session.historyOpen
+              ? "Open a chat to continue it, or start a new one."
+              : statusLine(session.run, streaming)}
+          </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -163,22 +170,25 @@ export function ChatPanel({
             New conversation
           </Button>
 
-          {selected === null ? null : (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon-sm" aria-label="Chat menu">
-                  ⋯
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={session.startRename}>Rename</DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void session.setArchived(selected.id, true)}>
-                  Archive
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={session.askDelete}>Delete</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label="Chat menu">
+                ⋯
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={session.openHistory}>History</DropdownMenuItem>
+              {selected === null ? null : (
+                <>
+                  <DropdownMenuItem onSelect={session.startRename}>Rename</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void session.setArchived(selected.id, true)}>
+                    Archive
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={session.askDelete}>Delete</DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 
@@ -224,143 +234,132 @@ export function ChatPanel({
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="xs"
-          className="self-start rounded-full"
-          onClick={session.toggleHistory}
-          aria-expanded={session.historyOpen}
-        >
-          History
-        </Button>
-
-        {!session.historyOpen ? null : (
-          <div>
-            {session.listError === null ? null : (
-              <p className="text-xs text-destructive">{session.listError}</p>
-            )}
-            <ChatHistoryList
-              threads={session.threads}
-              selectedId={session.selectedId}
-              onOpen={(threadId) => void session.openThread(threadId)}
-              onRestore={(threadId) => void session.setArchived(threadId, false)}
-              onDeleteArchived={(threadId) => void session.removeArchived(threadId)}
-            />
-          </div>
-        )}
-      </div>
-
-      {branchedFrom === null ? null : (
-        <BranchOriginLink
-          onOpen={() => {
-            setBranchJump({
-              threadId: branchedFrom.threadId,
-              messageId: branchedFrom.messageId,
-            });
-            void session.openThread(branchedFrom.threadId);
-          }}
-        />
-      )}
-
-      {session.notice === null ? null : <ChatError error={session.notice} />}
-
-      <MessageScrollerProvider autoScroll>
-        <BranchJump
-          target={branchJump}
-          ready={branchJumpReady}
-          onDone={() => setBranchJump(null)}
-        />
-        <div className="min-h-0 flex-1">
-          <MessageScroller>
-            <MessageScrollerViewport aria-label="Conversation">
-              <MessageScrollerContent className="gap-4 py-2">
-                {session.loading ? (
-                  <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Spinner />
-                    Loading the conversation…
-                  </p>
-                ) : null}
-
-                {!session.loading && messages.length === 0 ? (
-                  <ChatEmptyState context={context} />
-                ) : null}
-
-                {messages.map((message, index) => {
-                  const copied = forkIndex !== -1 && index <= forkIndex;
-                  const newest = index === messages.length - 1;
-
-                  return (
-                    <MessageScrollerItem key={message.id} messageId={message.id}>
-                      <ChatMessage
-                        message={message}
-                        copied={copied}
-                        forkPoint={message.id === forkMessageId}
-                        editing={session.editingMessageId === message.id}
-                        branching={session.branching === message.id}
-                        onEdit={streaming || copied ? undefined : session.editMessage}
-                        onBranch={
-                          streaming
-                            ? undefined
-                            : (chosen) => void session.branchFrom(chosen, context)
-                        }
-                        onRetry={
-                          newest && !copied && session.run.status === "failed"
-                            ? () => void session.retryReply(message, context)
-                            : undefined
-                        }
-                      />
-                    </MessageScrollerItem>
-                  );
-                })}
-
-                {approvals.map((approval) => (
-                  <MessageScrollerItem
-                    key={approval.toolCallId}
-                    messageId={`approval-${approval.toolCallId}`}
-                  >
-                    <ApprovalCard
-                      approval={approval}
-                      onDecide={(decision) => void decide(approval, decision)}
-                    />
-                  </MessageScrollerItem>
-                ))}
-
-                {decisionError === null ? null : <ChatError error={decisionError} />}
-
-                <TypingIndicator status={status} hasContent={answerShowsContent(messages)} />
-
-                {session.composerNotice === null ? null : (
-                  <ChatError error={session.composerNotice} />
-                )}
-
-                {session.error === undefined ? null : <ChatError error={session.error} />}
-              </MessageScrollerContent>
-            </MessageScrollerViewport>
-            <MessageScrollerButton />
-          </MessageScroller>
+      {session.historyOpen ? (
+        <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
+          {session.listError === null ? null : (
+            <p className="text-xs text-destructive">{session.listError}</p>
+          )}
+          <ChatHistoryList
+            threads={session.threads}
+            selectedId={session.selectedId}
+            onOpen={(threadId) => void session.openThread(threadId)}
+            onRestore={(threadId) => void session.setArchived(threadId, false)}
+            onDeleteArchived={(threadId) => void session.removeArchived(threadId)}
+          />
         </div>
-      </MessageScrollerProvider>
+      ) : (
+        <>
+          {branchedFrom === null ? null : (
+            <BranchOriginLink
+              onOpen={() => {
+                setBranchJump({
+                  threadId: branchedFrom.threadId,
+                  messageId: branchedFrom.messageId,
+                });
+                void session.openThread(branchedFrom.threadId);
+              }}
+            />
+          )}
 
-      <div className="flex flex-col gap-2">
-        <ChatContextLine context={context} />
-        <PromptInput
-          value={draft}
-          onValueChange={setDraft}
-          onSubmit={(submission) => void session.send(submission, context)}
-          onStop={() => void session.stopRun()}
-          status={status}
-          labels={{
-            message: "Message the agent",
-            send: "Send",
-            stop: "Stop the run",
-          }}
-        />
-        {examples === undefined ? null : (
-          <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
-        )}
-      </div>
+          {session.notice === null ? null : <ChatError error={session.notice} />}
+
+          <MessageScrollerProvider autoScroll>
+            <BranchJump
+              target={branchJump}
+              ready={branchJumpReady}
+              onDone={() => setBranchJump(null)}
+            />
+            <div className="min-h-0 flex-1">
+              <MessageScroller>
+                <MessageScrollerViewport aria-label="Conversation">
+                  <MessageScrollerContent className="gap-4 py-2">
+                    {session.loading ? (
+                      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Spinner />
+                        Loading the conversation…
+                      </p>
+                    ) : null}
+
+                    {!session.loading && messages.length === 0 ? (
+                      <ChatEmptyState context={context} />
+                    ) : null}
+
+                    {messages.map((message, index) => {
+                      const copied = forkIndex !== -1 && index <= forkIndex;
+                      const newest = index === messages.length - 1;
+
+                      return (
+                        <MessageScrollerItem key={message.id} messageId={message.id}>
+                          <ChatMessage
+                            message={message}
+                            copied={copied}
+                            forkPoint={message.id === forkMessageId}
+                            editing={session.editingMessageId === message.id}
+                            branching={session.branching === message.id}
+                            onEdit={streaming || copied ? undefined : session.editMessage}
+                            onBranch={
+                              streaming
+                                ? undefined
+                                : (chosen) => void session.branchFrom(chosen, context)
+                            }
+                            onRetry={
+                              newest && !copied && session.run.status === "failed"
+                                ? () => void session.retryReply(message, context)
+                                : undefined
+                            }
+                          />
+                        </MessageScrollerItem>
+                      );
+                    })}
+
+                    {approvals.map((approval) => (
+                      <MessageScrollerItem
+                        key={approval.toolCallId}
+                        messageId={`approval-${approval.toolCallId}`}
+                      >
+                        <ApprovalCard
+                          approval={approval}
+                          onDecide={(decision) => void decide(approval, decision)}
+                        />
+                      </MessageScrollerItem>
+                    ))}
+
+                    {decisionError === null ? null : <ChatError error={decisionError} />}
+
+                    <TypingIndicator status={status} hasContent={answerShowsContent(messages)} />
+
+                    {session.composerNotice === null ? null : (
+                      <ChatError error={session.composerNotice} />
+                    )}
+
+                    {session.error === undefined ? null : <ChatError error={session.error} />}
+                  </MessageScrollerContent>
+                </MessageScrollerViewport>
+                <MessageScrollerButton />
+              </MessageScroller>
+            </div>
+          </MessageScrollerProvider>
+
+          <div className="flex flex-col gap-2">
+            <ChatContextLine context={context} />
+            <PromptInput
+              value={draft}
+              onValueChange={setDraft}
+              onSubmit={(submission) => void session.send(submission, context)}
+              onStop={() => void session.stopRun()}
+              status={status}
+              labels={{
+                message: "Message the agent",
+                send: "Send",
+                stop: "Stop the run",
+              }}
+            />
+            {examples === undefined ? null : (
+              <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -55,6 +55,20 @@ describe("the chat panel parts", () => {
     expect(text).toContain("Archived");
   });
 
+  it("gives the conversation list its own background", () => {
+    const markup = renderToStaticMarkup(
+      <ChatHistoryList
+        threads={threads}
+        selectedId="one"
+        onOpen={() => undefined}
+        onRestore={() => undefined}
+        onDeleteArchived={() => undefined}
+      />,
+    );
+
+    expect(markup).toContain("bg-card");
+  });
+
   it("names the workspace in the composer only when the surface has one", () => {
     expect(
       textOf(<ChatContextLine context={{ workspaceId: "ws-1", workspaceName: "Launch plan" }} />),

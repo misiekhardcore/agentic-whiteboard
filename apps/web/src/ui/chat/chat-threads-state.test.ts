@@ -62,6 +62,17 @@ describe("the chat thread state", () => {
     expect(state.renaming).toBe(false);
   });
 
+  it("shows the conversation list until a chat opens or starts", () => {
+    const open = chatThreadsReducer(initialChatThreadsState, { type: "history-opened" });
+    expect(open.historyOpen).toBe(true);
+
+    const opening = chatThreadsReducer(open, { type: "opening", threadId: "thread-2" });
+    expect(opening.historyOpen).toBe(false);
+
+    const created = chatThreadsReducer(open, { type: "created", thread: first });
+    expect(created.historyOpen).toBe(false);
+  });
+
   it("clears the selection when the last chat is gone", () => {
     const state = chatThreadsReducer(
       { ...initialChatThreadsState, threads: [first], selectedId: first.id },
