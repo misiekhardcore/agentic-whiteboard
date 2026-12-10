@@ -17,7 +17,11 @@ import {
 import type { AgentApprovalView, AgentRunStatus, AgentThread, AuditRecorder } from "@v2/contracts";
 import { createAgentStore, createDatabase, createThreadStore, createWorkspaceStore } from "@v2/db";
 import type { AgentRun, AgentStores, ThreadStores } from "@v2/db";
-import { readJson as readJsonBody, sendJson as sendJsonResponse } from "@v2/http";
+import {
+  authorizeServiceRequest,
+  readJson as readJsonBody,
+  sendJson as sendJsonResponse,
+} from "@v2/http";
 import { createRoomClient, serviceFromEnvironment } from "@v2/room-client";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
@@ -44,6 +48,7 @@ const REAP_INTERVAL_MS = 30_000;
 const REAP_GRACE_SECONDS = 60;
 
 export type AgentServerOptions = {
+  secret?: string;
   store?: AgentStores;
   model?: BaseChatModel | null;
   catalog?: ToolCatalog;
@@ -110,7 +115,16 @@ export function failureCopy(reason: string | null | undefined): string {
   return FAILURE_COPY["service-error"] as string;
 }
 
+const MEMBERSHIP_LOST = "You no longer have access to this workspace.";
+
 export function createAgentServer(options: AgentServerOptions = {}): Server {
+  const secret = options.secret ?? process.env.AGENT_SERVICE_SECRET;
+  if (secret === undefined || secret.length === 0) {
+    throw new Error(
+      "AGENT_SERVICE_SECRET is required: it authenticates the web app's calls to the agent.",
+    );
+  }
+
   let resolved: Resolved | null = null;
 
   function dependencies(): Resolved {
@@ -631,12 +645,18 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       description: string;
     },
   ): Promise<AgentApprovalView> {
-    const view = (input: unknown, description: string): AgentApprovalView => ({
+    const view = (
+      input: unknown,
+      description: string,
+      availability: { available: true } | { available: false; reason: string },
+    ): AgentApprovalView => ({
       runId: run.id,
       toolCallId: call.toolCallId,
       capability: call.capability,
       input,
       description,
+      available: availability.available,
+      unavailableReason: availability.available ? null : availability.reason,
     });
 
     let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
@@ -646,23 +666,38 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         contextOf(run),
       );
     } catch (error) {
-      return view(
-        call.args,
-        error instanceof Error ? error.message : "This change cannot be prepared right now.",
-      );
+      const reason =
+        error instanceof Error ? error.message : "This change cannot be prepared right now.";
+      return view(call.args, reason, { available: false, reason });
     }
 
     if (prepared.kind === "refused") {
       const output = prepared.result.output as { error?: unknown };
-      return view(
-        call.args,
+      const reason =
         typeof output.error === "string"
           ? output.error
-          : "This change cannot be prepared right now.",
-      );
+          : "This change cannot be prepared right now.";
+      return view(call.args, reason, { available: false, reason });
     }
 
-    return view(prepared.prepared.args, prepared.prepared.description);
+    const member = await deps.store.actorStillValid({
+      userId: run.requestedByUserId,
+      accountId: run.accountId,
+    });
+    if (!member) {
+      return view(prepared.prepared.args, prepared.prepared.description, {
+        available: false,
+        reason: MEMBERSHIP_LOST,
+      });
+    }
+
+    const eligibility = await deps.catalog.availability({
+      prepared: prepared.prepared,
+      approverUserId: run.requestedByUserId,
+      run: contextOf(run),
+    });
+
+    return view(prepared.prepared.args, prepared.prepared.description, eligibility);
   }
 
   async function readThread(response: ServerResponse, conversationId: string): Promise<void> {
@@ -759,6 +794,16 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
   }
 
   return createServer((request, response) => {
+    if (
+      !authorizeServiceRequest({
+        authorization: request.headers.authorization ?? null,
+        secret,
+      })
+    ) {
+      sendJson(response, 401, { error: "The agent service accepts only the web app's calls." });
+      return;
+    }
+
     const url = new URL(request.url ?? "/", "http://agent.local");
     const thread = /^\/threads\/([^/]+)$/.exec(url.pathname);
     const fork = /^\/threads\/([^/]+)\/fork$/.exec(url.pathname);

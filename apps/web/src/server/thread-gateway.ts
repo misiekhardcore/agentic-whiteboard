@@ -2,7 +2,7 @@ import type { ChatThreadReader } from "@v2/capabilities";
 import { createThreadStore } from "@v2/db";
 import type { ThreadRecord, ThreadStore } from "@v2/db";
 
-import { agentBaseUrl } from "./agent-url";
+import { agentBaseUrl, agentHeaders } from "./agent-url";
 import { databaseHandle } from "./database";
 
 let store: ThreadStore | null = null;
@@ -42,6 +42,7 @@ async function deleteTranscriptAndRow(id: string): Promise<void> {
   try {
     response = await fetch(`${agentBaseUrl()}/threads/${encodeURIComponent(id)}`, {
       method: "DELETE",
+      headers: agentHeaders(),
       cache: "no-store",
       signal: AbortSignal.timeout(5_000),
     });
@@ -80,7 +81,7 @@ export function threadGateway(): ChatThreadReader {
           `${agentBaseUrl()}/threads/${encodeURIComponent(newThreadId)}/fork`,
           {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: agentHeaders({ "content-type": "application/json" }),
             body: JSON.stringify({ sourceThreadId: threadId, messageId }),
             cache: "no-store",
             signal: AbortSignal.timeout(10_000),

@@ -66,6 +66,7 @@ beforeEach(() => {
   seen.length = 0;
   state.session = ada;
   process.env.AGENT_URL = agentUrl;
+  process.env.AGENT_SERVICE_SECRET = "test-channel-secret";
   respond = (response) => {
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ status: "idle" }));

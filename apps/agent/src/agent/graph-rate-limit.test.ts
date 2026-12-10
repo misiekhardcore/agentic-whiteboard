@@ -23,6 +23,7 @@ const catalog: ToolCatalog = {
   definitions: () => [],
   prepare: () => Promise.reject(new Error("prepare was not expected")),
   execute: () => Promise.reject(new Error("execute was not expected")),
+  availability: () => Promise.resolve({ available: true }),
   commit: () => Promise.reject(new Error("commit was not expected")),
 };
 

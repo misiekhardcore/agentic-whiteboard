@@ -13,6 +13,15 @@ import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
 
+const CHANNEL_SECRET = "test-agent-channel-secret";
+
+function call(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, {
+    ...init,
+    headers: { authorization: `Bearer ${CHANNEL_SECRET}`, ...(init.headers ?? {}) },
+  });
+}
+
 afterEach(async () => {
   await Promise.all(
     servers.splice(0).map(
@@ -28,7 +37,7 @@ async function withServer<T>(
   options: AgentServerOptions,
   run: (url: string) => Promise<T>,
 ): Promise<T> {
-  const server = createAgentServer(options);
+  const server = createAgentServer({ secret: CHANNEL_SECRET, ...options });
   servers.push(server);
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
@@ -106,7 +115,7 @@ describe("deleting a chat thread", () => {
 
     const result = await withServer(
       { store: memoryStubs().store, model: null, checkpointer, threads: threads.store },
-      (url) => fetch(`${url}/threads/thread-1`, { method: "DELETE" }),
+      (url) => call(`${url}/threads/thread-1`, { method: "DELETE" }),
     );
 
     expect(result.status).toBe(200);
@@ -125,7 +134,7 @@ describe("deleting a chat thread", () => {
         checkpointer: new FailingDeleteSaver(),
         threads: threads.store,
       },
-      (url) => fetch(`${url}/threads/thread-1`, { method: "DELETE" }),
+      (url) => call(`${url}/threads/thread-1`, { method: "DELETE" }),
     );
 
     expect(result.status).toBe(500);
@@ -143,7 +152,7 @@ describe("deleting a chat thread", () => {
 
     const result = await withServer(
       { store: memoryStubs().store, model: null, checkpointer, threads: threads.store },
-      (url) => fetch(`${url}/threads/thread-missing`, { method: "DELETE" }),
+      (url) => call(`${url}/threads/thread-missing`, { method: "DELETE" }),
     );
 
     expect(result.status).toBe(404);
@@ -174,7 +183,7 @@ describe("the thread purge", () => {
         reapIntervalMs: 10,
       },
       async (url) => {
-        await fetch(`${url}/threads/thread-missing`, { method: "DELETE" });
+        await call(`${url}/threads/thread-missing`, { method: "DELETE" });
         await new Promise((resolve) => setTimeout(resolve, 80));
       },
     );

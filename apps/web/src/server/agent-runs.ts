@@ -14,7 +14,7 @@ import {
 import { createAgentStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
 
-import { agentBaseUrl } from "./agent-url";
+import { agentBaseUrl, agentHeaders } from "./agent-url";
 import { databaseHandle } from "./database";
 import { getDependencies } from "./dependencies";
 import type { SessionActor } from "./identity/types";
@@ -51,7 +51,7 @@ async function rewindTranscript(
       `${agentBaseUrl()}/threads/${encodeURIComponent(conversationId)}/rewind`,
       {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: agentHeaders({ "content-type": "application/json" }),
         body: JSON.stringify({ messageId }),
         cache: "no-store",
         signal: AbortSignal.timeout(10_000),
@@ -305,7 +305,7 @@ export async function forwardTurn(runId: string, text: string, retry = false): P
   try {
     upstream = await fetch(`${agentBaseUrl()}/turns`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: agentHeaders({ "content-type": "application/json" }),
       body: JSON.stringify(retry ? { runId, text, retry: true } : { runId, text }),
       cache: "no-store",
     });
@@ -342,7 +342,7 @@ async function readThread(conversationId: string, accountId: string): Promise<Th
   try {
     const response = await fetch(
       `${agentBaseUrl()}/threads/${encodeURIComponent(conversationId)}`,
-      { cache: "no-store", signal: AbortSignal.timeout(3_000) },
+      { headers: agentHeaders(), cache: "no-store", signal: AbortSignal.timeout(3_000) },
     );
 
     if (!response.ok) {
@@ -379,7 +379,7 @@ export async function decideApproval(
   try {
     response = await fetch(`${agentBaseUrl()}/approvals/decision`, {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: agentHeaders({ "content-type": "application/json" }),
       body: JSON.stringify({
         ...decision,
         runId: parked.runId,
@@ -437,6 +437,7 @@ export async function stopRun(
   try {
     const response = await fetch(`${agentBaseUrl()}/runs/${encodeURIComponent(runId)}/stop`, {
       method: "POST",
+      headers: agentHeaders(),
       cache: "no-store",
       signal: AbortSignal.timeout(3_000),
     });

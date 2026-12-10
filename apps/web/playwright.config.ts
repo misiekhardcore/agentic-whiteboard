@@ -18,6 +18,7 @@ const databaseUrl =
   "postgresql://postgres:postgres@localhost:54322/agentic_whiteboard_v2";
 const documentSecret = process.env.DOC_SERVICE_SECRET ?? "development-only-document-secret";
 const canvasSecret = process.env.CANVAS_SERVICE_SECRET ?? "development-only-canvas-secret";
+const agentSecret = process.env.AGENT_SERVICE_SECRET ?? "development-only-agent-secret";
 const chromiumExecutable = process.env.E2E_CHROMIUM_EXECUTABLE;
 const skipWebServer = Boolean(process.env.E2E_SKIP_WEB_SERVER);
 
@@ -37,6 +38,7 @@ const serviceEnv = {
   WEB_URL: baseURL,
   REALTIME_BROADCAST_URL: process.env.REALTIME_BROADCAST_URL ?? sinkUrl,
   AGENT_URL: agentUrl,
+  AGENT_SERVICE_SECRET: agentSecret,
 };
 
 process.env.REALTIME_BROADCAST_URL ??= sinkUrl;

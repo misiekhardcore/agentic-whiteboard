@@ -532,6 +532,14 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     const decision: { type: string; note?: string | null } | undefined = interrupt(value);
 
     if (decision?.type === "approve") {
+      const verdict = await authority.check();
+      if (!verdict.ok) {
+        return {
+          messages: [],
+          outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome,
+        };
+      }
+
       const approverUserId = dependencies.approverUserId ?? run.requestedByUserId;
       return finish(
         target,
