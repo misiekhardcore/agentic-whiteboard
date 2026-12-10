@@ -1,4 +1,3 @@
-import { Button } from "@konopskidev/ui/components/button";
 import { Progress } from "@konopskidev/ui/components/progress";
 import {
   Sidebar,
@@ -9,17 +8,10 @@ import {
   SidebarHeader,
   SidebarMenu,
 } from "@konopskidev/ui/components/sidebar";
-import {
-  Archive,
-  CreditCard,
-  LayoutDashboard,
-  LayoutGrid,
-  Plus,
-  Settings,
-  Users,
-} from "lucide-react";
+import { Archive, CreditCard, LayoutDashboard, LayoutGrid, Settings, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { CreateWorkspaceDialog } from "../../../app/(app)/_components/create-workspace-dialog";
 import type { ShellUsage } from "../Header";
 
 import type { Navigation } from "./navigationItems";
@@ -38,11 +30,9 @@ const ICONS: Readonly<Record<string, LucideIcon>> = {
 
 export function DashboardSidebar({
   navigation,
-  createWorkspaceAction,
   usage,
 }: {
   navigation: Navigation;
-  createWorkspaceAction: () => Promise<void>;
   usage: ShellUsage | null;
 }) {
   const group = navigation.sidebar[0];
@@ -61,12 +51,9 @@ export function DashboardSidebar({
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
-            <form action={createWorkspaceAction}>
-              <Button type="submit" size="sm" className="w-full">
-                <Plus aria-hidden />
-                Create new workspace
-              </Button>
-            </form>
+            <CreateWorkspaceDialog size="sm" className="w-full">
+              Create new workspace
+            </CreateWorkspaceDialog>
           </SidebarGroupContent>
         </SidebarGroup>
 

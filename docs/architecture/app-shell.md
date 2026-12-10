@@ -62,3 +62,13 @@ to ship them.
 - Live refresh of the index: the capability declares its dataset; #104 owns the
   publication and the socket.
 - A page at `/dashboard`: its own slice; `/` opens the index until then.
+
+## Revision 2026-12-10: creating a workspace asks for its name and description
+
+The shell's "Create new workspace" and the index's buttons created a row
+straight away, so every new workspace was called "Untitled workspace" until
+someone renamed it from its page. All four entry points (the shell sidebar, the
+dashboard header, the index header and the empty index) now open one dialog that
+asks for the name and an optional description. The action turns the form into
+`workspace.create`, which writes both fields in its own transaction; the agent
+still gets the default name, because a run names a workspace for its own reason.

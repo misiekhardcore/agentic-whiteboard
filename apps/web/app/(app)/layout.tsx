@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { PaymentBanner } from "./_components/payment-banner";
-import { createWorkspaceAction } from "./workspaces/actions";
 
 import { routes, signInPath } from "@/src/routes";
 import { loadBillingView } from "@/src/server/billing/view";
@@ -37,7 +36,6 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
               included: billing.credits.included,
             }
       }
-      createWorkspaceAction={createWorkspaceAction}
     >
       <ChangesSurface>
         <ChatSessionProvider>{children}</ChatSessionProvider>

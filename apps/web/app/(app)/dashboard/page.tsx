@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { createWorkspaceAction } from "../workspaces/actions";
+import { CreateWorkspaceDialog } from "../_components/create-workspace-dialog";
 
 import { routes, signInPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
@@ -27,7 +27,7 @@ export default async function DashboardPage() {
   return (
     <>
       <section className="topo-bg">
-        <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-6 px-4 pt-14 pb-12 sm:px-6 lg:pt-20">
+        <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-6 px-4 pt-14 pb-12 sm:px-6 lg:pt-20">
           <div className="flex flex-col items-center gap-3 text-center">
             <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
               {session.account.name}
@@ -52,11 +52,7 @@ export default async function DashboardPage() {
         <header className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-display text-h2">Latest in {session.account.name}</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <form action={createWorkspaceAction}>
-              <Button type="submit" size="sm">
-                New workspace
-              </Button>
-            </form>
+            <CreateWorkspaceDialog size="sm">New workspace</CreateWorkspaceDialog>
             <Button asChild variant="ghost" size="sm">
               <Link href={routes.workspaces}>All workspaces</Link>
             </Button>

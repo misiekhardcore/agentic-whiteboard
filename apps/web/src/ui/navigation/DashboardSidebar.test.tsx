@@ -11,16 +11,10 @@ const navigation = navigationFor({
   accountId: "org-1",
 });
 
-async function createWorkspace(): Promise<void> {}
-
 function markupOf(usage: { planName: string; used: number; included: number } | null): string {
   return renderToStaticMarkup(
     <SidebarProvider>
-      <DashboardSidebar
-        navigation={navigation}
-        createWorkspaceAction={createWorkspace}
-        usage={usage}
-      />
+      <DashboardSidebar navigation={navigation} usage={usage} />
     </SidebarProvider>,
   );
 }

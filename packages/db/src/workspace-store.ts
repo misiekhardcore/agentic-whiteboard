@@ -55,6 +55,7 @@ export type WorkspaceStores = {
   create(input: {
     accountId: string;
     name: string;
+    description?: string | null;
     createdBy: string | null;
     status?: WorkspaceStatus;
     audit?: WorkspaceAudit;
@@ -289,7 +290,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       });
     },
 
-    async create({ accountId, name, createdBy, status = "PLANNING", audit }) {
+    async create({ accountId, name, description = null, createdBy, status = "PLANNING", audit }) {
       const id = randomUUID();
       const docRoomId = randomUUID();
 
@@ -298,6 +299,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           id,
           accountId,
           name,
+          description,
           status,
           docRoomId,
         });

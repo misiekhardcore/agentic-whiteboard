@@ -12,13 +12,11 @@ export function AppShell({
   session,
   banner,
   usage,
-  createWorkspaceAction,
   children,
 }: {
   session: SessionActor;
   banner?: ReactNode;
   usage: ShellUsage | null;
-  createWorkspaceAction: () => Promise<void>;
   children: ReactNode;
 }) {
   const navigation = navigationFor({
@@ -40,11 +38,7 @@ export function AppShell({
       {banner}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <DashboardSidebar
-          navigation={navigation}
-          createWorkspaceAction={createWorkspaceAction}
-          usage={usage}
-        />
+        <DashboardSidebar navigation={navigation} usage={usage} />
         <main
           id="main"
           tabIndex={-1}

@@ -41,6 +41,20 @@ draft, stream and selected chat while a person moves between them.
 5. A thread created or renamed anywhere in the app updates the provider's list,
    and every surface shows it without a reload.
 
+## Revision 2026-12-10: the panel is a collapsible side panel on the workspaces pages
+
+The first cut showed the chat inside the page flow: a right column of the split
+view on a workspace, and a column beside the board. It did not reach the archive
+and it could not be folded away, so a wide board or a long document lost room to
+a panel nobody was reading.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Placement | `AgentSidePanel` wraps the page on `/workspaces`, `/workspaces/archive` and `/workspaces/[id]`; `/dashboard` keeps the panel on the page | It is v1's layout: the dashboard talks to the agent, every other signed-in page works beside it. |
+| Collapse | A control in the panel header folds it to a 3rem rail and back. The folded panel is hidden, not unmounted | Hiding keeps the transcript and the draft, and an arriving reply does not restart. |
+| Action | `workspace.create` takes an optional description | The create dialog asks for the name and the description in one step, so a person never lands in a workspace called "Untitled workspace" and renames it. |
+| State | The panel stays inside `ChatSessionProvider` in the `(app)` layout | The provider outlives routes, so folding, navigating and reopening keeps the same conversation. |
+
 ## What this does not add
 
 - **Branching** stays #131; a branch copies turns and does not change the panel.

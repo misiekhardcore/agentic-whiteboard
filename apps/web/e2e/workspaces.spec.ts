@@ -2,9 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { enterDemoWorkspace, joinDemoAccount, setActiveDemoAccount, signUp } from "./support";
 
-test("the index lists the account's workspaces and a blank create lands in the new one", async ({
-  page,
-}) => {
+test("the index creates a named workspace from a dialog and lands in it", async ({ page }) => {
   await signUp(page);
   await page.goto("/workspaces");
 
@@ -12,12 +10,16 @@ test("the index lists the account's workspaces and a blank create lands in the n
   await expect(page.getByRole("heading", { name: "No workspaces yet" })).toBeVisible();
 
   await page.getByRole("button", { name: "Create your first workspace" }).click();
+  await page.getByLabel("Workspace name").fill("Onboarding plan");
+  await page.getByLabel("Description", { exact: false }).fill("The first-run flow.");
+  await page.getByRole("button", { name: "Create workspace" }).click();
   await page.waitForURL(/\/workspaces\/[^/]+$/);
 
-  await expect(page.getByRole("heading", { name: "Untitled workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Onboarding plan" })).toBeVisible();
 
   await page.getByRole("link", { name: "← All workspaces" }).click();
-  await expect(page.getByRole("heading", { name: "Untitled workspace" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Onboarding plan" })).toBeVisible();
+  await expect(page.getByText("The first-run flow.")).toBeVisible();
 });
 
 test("the index searches names and preview text, and explains an empty result", async ({

@@ -3,7 +3,7 @@ import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CapabilityContext, WorkspaceReader } from "../context";
-import { createWorkspace, invoke } from "../index";
+import { createWorkspace, invoke, WORKSPACE_DESCRIPTION_MAX } from "../index";
 import {
   auditMatching,
   unusedBilling,
@@ -50,6 +50,7 @@ describe("workspace.create", () => {
     expect(create).toHaveBeenCalledWith({
       accountId: "account-1",
       name: "Untitled workspace",
+      description: null,
       createdBy: "user-1",
       audit: auditMatching({
         actorType: "PERSON",
@@ -74,6 +75,7 @@ describe("workspace.create", () => {
     expect(create).toHaveBeenCalledWith({
       accountId: "account-1",
       name: "Activation",
+      description: null,
       createdBy: "user-1",
       audit: auditMatching({ actorUserId: "user-1" }),
     });
@@ -109,6 +111,7 @@ describe("workspace.create", () => {
     expect(create).toHaveBeenCalledWith({
       accountId: "account-1",
       name: "Billing revamp",
+      description: null,
       createdBy: "user-1",
       audit: auditMatching({
         actorType: "AGENT",
@@ -118,6 +121,42 @@ describe("workspace.create", () => {
       }),
     });
     expect(result).toMatchObject({ ok: true, workspace: { id: "ws-new" } });
+  });
+
+  it("keeps the description the person wrote, trimmed", async () => {
+    const create = vi.fn(() => Promise.resolve(created));
+
+    await invoke(createWorkspace, context(person, { create }), {
+      name: "Activation",
+      description: "  The onboarding flow.  ",
+    });
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ description: "The onboarding flow." }),
+    );
+  });
+
+  it("treats a blank description as no description", async () => {
+    const create = vi.fn(() => Promise.resolve(created));
+
+    await invoke(createWorkspace, context(person, { create }), {
+      name: "Activation",
+      description: "   ",
+    });
+
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ description: null }));
+  });
+
+  it("refuses a description longer than the limit before writing anything", async () => {
+    const create = vi.fn(() => Promise.resolve(created));
+
+    const result = await invoke(createWorkspace, context(person, { create }), {
+      name: "Activation",
+      description: "a".repeat(WORKSPACE_DESCRIPTION_MAX + 1),
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "invalid-input" });
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("declares the dataset a caller must re-read after the write", () => {

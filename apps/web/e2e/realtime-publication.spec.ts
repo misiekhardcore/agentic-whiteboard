@@ -62,6 +62,8 @@ test("creating a workspace publishes the workspaces key to the person's topic", 
   await clearSink();
 
   await page.getByRole("button", { name: "Create your first workspace" }).click();
+  await page.getByLabel("Workspace name").fill("Publication check");
+  await page.getByRole("button", { name: "Create workspace" }).click();
   await page.waitForURL(/\/workspaces\/[^/]+$/);
 
   const message = await waitForMessage(
