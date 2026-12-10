@@ -27,19 +27,16 @@ export default async function DashboardPage() {
   return (
     <>
       <section className="topo-bg">
-        <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-6 px-4 pt-14 pb-12 sm:px-6 lg:pt-20">
-          <div className="flex flex-col items-center gap-3 text-center">
-            <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
-              {session.account.name}
-            </p>
-            <h1 className="font-display text-h1">What are we planning today?</h1>
-            <p className="max-w-xl text-sm text-muted-foreground">
+        <div className="container-page max-w-6xl stack py-10">
+          <div className="stack items-center">
+            <p className="text-muted-foreground">Welcome, {session.account.name}!</p>
+            <h1>What are we planning today?</h1>
+            <p className="text-muted-foreground">
               Describe what you want to work on. The agent can set up the workspace, or tell you
               where to do it yourself.
             </p>
           </div>
-
-          <div className="h-[32rem] w-full">
+          <div className="h-192 w-full">
             <ChatPanel context={null} examples={EXAMPLE_PROMPTS} />
           </div>
         </div>
@@ -47,10 +44,10 @@ export default async function DashboardPage() {
 
       <section
         aria-label={`Latest in ${session.account.name}`}
-        className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-10 sm:px-6"
+        className="container-page max-w-6xl stack py-10"
       >
         <header className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="font-display text-h2">Latest in {session.account.name}</h2>
+          <h2>Latest in {session.account.name}</h2>
           <div className="flex flex-wrap items-center gap-2">
             <CreateWorkspaceDialog size="sm">New workspace</CreateWorkspaceDialog>
             <Button asChild variant="ghost" size="sm">
@@ -60,11 +57,11 @@ export default async function DashboardPage() {
         </header>
 
         {recent.length === 0 ? (
-          <div className="card flex flex-col items-start gap-2 p-6 text-sm text-muted-foreground">
-            <p className="font-medium text-foreground">Nothing yet.</p>
+          <div className="card stack p-6">
+            <h4>Nothing yet.</h4>
             <p>
               Describe a project to the agent, or{" "}
-              <Link className="underline underline-offset-4" href={routes.workspaces}>
+              <Link className="" href={routes.workspaces}>
                 create a blank workspace
               </Link>
               .

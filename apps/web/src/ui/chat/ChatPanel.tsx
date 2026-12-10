@@ -143,13 +143,10 @@ export function ChatPanel({
     messages.some((message) => message.id === branchJump.messageId);
 
   return (
-    <div
-      data-testid="chat-panel"
-      className="flex h-full min-h-0 flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm"
-    >
+    <div data-testid="chat-panel" className="flex h-full min-h-0 stack card p-6">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium" data-testid="thread-title">
+          <p className="truncate" data-testid="thread-title">
             {session.historyOpen ? "Conversations" : (selected?.title ?? "New chat")}
           </p>
           <p className="text-xs text-muted-foreground">
@@ -192,7 +189,7 @@ export function ChatPanel({
         </div>
       </header>
 
-      {session.renaming && selected !== null ? (
+      {session.renaming && selected !== null && (
         <form
           className="flex items-center gap-2"
           onSubmit={(event) => {
@@ -215,10 +212,10 @@ export function ChatPanel({
             Cancel
           </Button>
         </form>
-      ) : null}
+      )}
 
-      {session.confirmDelete && selected !== null ? (
-        <div className="flex flex-col gap-2 rounded-xl border border-border px-3 py-2 text-sm">
+      {session.confirmDelete && selected !== null && (
+        <div className="stack-tight card p-3 text-sm">
           <p>
             Delete <span className="font-medium">“{selected.title}”</span>? This removes its
             transcript too.
@@ -232,7 +229,7 @@ export function ChatPanel({
             </Button>
           </div>
         </div>
-      ) : null}
+      )}
 
       {session.historyOpen ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
@@ -261,7 +258,7 @@ export function ChatPanel({
             />
           )}
 
-          {session.notice === null ? null : <ChatError error={session.notice} />}
+          {session.notice && <ChatError error={session.notice} />}
 
           <MessageScrollerProvider autoScroll>
             <BranchJump
@@ -272,17 +269,15 @@ export function ChatPanel({
             <div className="min-h-0 flex-1">
               <MessageScroller>
                 <MessageScrollerViewport aria-label="Conversation">
-                  <MessageScrollerContent className="gap-4 py-2">
-                    {session.loading ? (
+                  <MessageScrollerContent className="px-6">
+                    {session.loading && (
                       <p className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Spinner />
                         Loading the conversation…
                       </p>
-                    ) : null}
+                    )}
 
-                    {!session.loading && messages.length === 0 ? (
-                      <ChatEmptyState context={context} />
-                    ) : null}
+                    {(session.loading || !messages.length) && <ChatEmptyState context={context} />}
 
                     {messages.map((message, index) => {
                       const copied = forkIndex !== -1 && index <= forkIndex;
@@ -324,15 +319,13 @@ export function ChatPanel({
                       </MessageScrollerItem>
                     ))}
 
-                    {decisionError === null ? null : <ChatError error={decisionError} />}
+                    {decisionError && <ChatError error={decisionError} />}
 
                     <TypingIndicator status={status} hasContent={answerShowsContent(messages)} />
 
-                    {session.composerNotice === null ? null : (
-                      <ChatError error={session.composerNotice} />
-                    )}
+                    {session.composerNotice && <ChatError error={session.composerNotice} />}
 
-                    {session.error === undefined ? null : <ChatError error={session.error} />}
+                    {session.error && <ChatError error={session.error} />}
                   </MessageScrollerContent>
                 </MessageScrollerViewport>
                 <MessageScrollerButton />
@@ -354,9 +347,7 @@ export function ChatPanel({
                 stop: "Stop the run",
               }}
             />
-            {examples === undefined ? null : (
-              <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
-            )}
+            {examples && <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />}
           </div>
         </>
       )}

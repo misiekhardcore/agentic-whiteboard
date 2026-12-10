@@ -14,6 +14,12 @@ import {
   MessageFooter,
   MessageGroup,
 } from "@konopskidev/ui/components/message";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@konopskidev/ui/components/tooltip";
 import { CHAT_BRANCH_MARKER } from "@v2/contracts";
 import type { UIMessage } from "ai";
 import { GitBranch } from "lucide-react";
@@ -62,11 +68,11 @@ export function ChatMessage({
     <MessageGroup className="w-full">
       <Message align={mine ? "end" : "start"}>
         <MessageContent>
-          {forkPoint ? (
+          {forkPoint && (
             <p className="text-xs text-muted-foreground" data-testid="branch-marker">
               {CHAT_BRANCH_MARKER}
             </p>
-          ) : null}
+          )}
 
           {message.parts.map((part, index) => {
             if (part.type === "text") {
@@ -90,31 +96,36 @@ export function ChatMessage({
             return null;
           })}
 
-          {actionText.length === 0 && onRetry === undefined && onBranch === undefined ? null : (
+          {actionText.length && (onRetry || onBranch) && (
             <MessageFooter>
               <MessageActions
                 copyValue={actionText}
                 onCopy={actionText.length === 0 ? undefined : copyAction}
-                onReadAloud={
-                  actionText.length === 0 || mine ? undefined : () => readAloud(actionText)
-                }
-                onRegenerate={onRetry === undefined || copied ? undefined : onRetry}
+                onReadAloud={actionText.length === 0 ? undefined : () => readAloud(actionText)}
+                onRegenerate={!(onRetry === undefined || copied) ? onRetry : undefined}
                 onEdit={onEdit === undefined || !canEdit ? undefined : () => onEdit(message)}
                 aria-pressed={editing}
               />
 
               {onBranch === undefined ? null : (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-muted-foreground"
-                  aria-label="Branch this conversation into a new chat"
-                  disabled={branching}
-                  onClick={() => onBranch(message)}
-                >
-                  <GitBranch aria-hidden />
-                </Button>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipContent>Branch this conversation into a new chat</TooltipContent>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-muted-foreground"
+                        aria-label="Branch this conversation into a new chat"
+                        disabled={branching}
+                        onClick={() => onBranch(message)}
+                      >
+                        <GitBranch aria-hidden />
+                      </Button>
+                    </TooltipTrigger>
+                  </Tooltip>
+                </TooltipProvider>
               )}
             </MessageFooter>
           )}
