@@ -169,3 +169,19 @@ mind.
 - Replaying a live stream into a second tab. Reconnect reads the checkpoint and
   the run's status; it does not resume the socket.
 - Automatic retry of an interrupted turn.
+
+## Revision 2026-12-10: a turn has no step budget
+
+LangGraph stops a run at its default recursion limit of 25 supersteps. The
+config set only `thread_id`, so a turn that used tools a dozen times ended with
+"step-budget-exhausted" and told the person to ask for less. That limit is a
+library default, not a product decision, and it costs a person work they already
+approved.
+
+Every run now passes `recursionLimit: 1000` (`GRAPH_RECURSION_LIMIT`), so a long
+tool-using turn finishes instead of stopping short. The failure copy stays for
+the runaway case the limit still guards: a thousand supersteps means a loop, not
+a long request, and the run ends rather than spending forever. Cost and loop
+control stay where they belong: the approval gate, the rate-limit waits and the
+usage ledger.
+

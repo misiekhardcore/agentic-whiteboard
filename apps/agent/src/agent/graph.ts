@@ -1,7 +1,7 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { HumanMessage, isAIMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
-import type { BaseCheckpointSaver } from "@langchain/langgraph";
+import type { BaseCheckpointSaver, LangGraphRunnableConfig } from "@langchain/langgraph";
 import {
   Annotation,
   Command,
@@ -58,6 +58,8 @@ export type AgentGraphDependencies = {
 };
 
 export const RATE_LIMIT_WAITS = 3;
+
+export const GRAPH_RECURSION_LIMIT = 1_000;
 
 const RATE_LIMIT_MAX_WAIT_MS = 60_000;
 
@@ -362,8 +364,9 @@ function pendingOf(snapshot: Snapshot): ToolApproval[] {
     .filter((interrupt): interrupt is ToolApproval => interrupt.value?.type === "tool_approval");
 }
 
-function configOf(dependencies: AgentGraphDependencies): Record<string, unknown> {
+function configOf(dependencies: AgentGraphDependencies): LangGraphRunnableConfig {
   return {
+    recursionLimit: GRAPH_RECURSION_LIMIT,
     configurable: { thread_id: dependencies.run.conversationId },
   };
 }
