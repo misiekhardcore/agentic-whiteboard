@@ -57,7 +57,6 @@ export {
 } from "./chat";
 export type {
   ChatMessageIntent,
-  ChatMessageRole,
   ChatThreadBranch,
   ChatThreadContext,
   ChatThreadPage,

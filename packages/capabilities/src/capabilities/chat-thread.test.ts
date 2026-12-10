@@ -217,7 +217,7 @@ describe("chat.thread.branch", () => {
     expect(result.error).toContain("still working");
   });
 
-  it("refuses the agent and names the message menu", async () => {
+  it("refuses the agent and names the chat message actions", async () => {
     const { threads, forked } = port();
     const agent: Actor = {
       type: "agent",
@@ -233,7 +233,7 @@ describe("chat.thread.branch", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected a refusal");
-    expect(result.error).toContain("message menu");
+    expect(result.error).toContain("chat message actions");
     expect(forked).toEqual([]);
   });
 

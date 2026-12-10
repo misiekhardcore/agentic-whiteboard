@@ -53,8 +53,6 @@ export type ChatThreadPage = {
   total: number;
 };
 
-export type ChatMessageRole = "user" | "assistant";
-
 export type ChatMessageIntent = "append" | "retry" | "rewind";
 
 export function chatMessageIntent({

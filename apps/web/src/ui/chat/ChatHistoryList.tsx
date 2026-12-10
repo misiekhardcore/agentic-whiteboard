@@ -48,7 +48,7 @@ export function ChatHistoryList({
               >
                 <span className="flex items-center gap-1">
                   <span className="truncate">{thread.title}</span>
-                  {thread.branchedFrom === null ? null : (
+                  {thread.branchedFrom && (
                     <span className="shrink-0 rounded-full border border-border px-1.5 text-xs text-muted-foreground">
                       Branched
                     </span>

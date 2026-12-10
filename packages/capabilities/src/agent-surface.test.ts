@@ -129,11 +129,13 @@ describe("how the agent is answered instead of acting", () => {
     expect(result.error).not.toBe(AGENT_ANSWERS["doc.save"]);
   });
 
-  it("answers every chat thread capability with the chat menu", () => {
+  it("answers every chat thread capability with the chat actions", () => {
     expect(chatThreadCapabilities).toHaveLength(8);
 
     for (const capability of chatThreadCapabilities) {
-      expect(AGENT_ANSWERS[capability.name as keyof typeof AGENT_ANSWERS]).toContain("chat menu");
+      expect(AGENT_ANSWERS[capability.name as keyof typeof AGENT_ANSWERS]).toContain(
+        "chat actions",
+      );
       expect(capability.approval, capability.name).toBeUndefined();
     }
   });

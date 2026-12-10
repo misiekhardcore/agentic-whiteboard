@@ -77,7 +77,7 @@ Open [Organization](/dashboard/organization).`,
 
 What you can do:
 
-1. Open the **chat menu** in the chat header, then hover a message in the **conversation** and open its **message menu**.
+1. Open the **chat actions** in the chat header, then hover a message in the **conversation** and open its **chat message actions**.
 2. Choose **Branch** on a reply to start a new chat through it, or on one of your own prompts to branch with that text ready to edit.
 
 Open [Dashboard](/dashboard).`,
@@ -86,7 +86,7 @@ Open [Dashboard](/dashboard).`,
 
 What you can do:
 
-1. Open the **chat menu** in the chat header.
+1. Open the **chat actions** in the chat header.
 2. Press **New chat** to start a thread in the workspace you are looking at, or with no workspace.
 
 Open [Dashboard](/dashboard).`,
@@ -95,7 +95,7 @@ Open [Dashboard](/dashboard).`,
 
 What you can do:
 
-1. Open the **chat menu** in the chat header and read the **History** list, newest first.
+1. Open the **chat actions** in the chat header and read the **History** list, newest first.
 2. Open a thread to continue it, or the **Archived** section to restore one.
 
 Open [Dashboard](/dashboard).`,
@@ -104,7 +104,7 @@ Open [Dashboard](/dashboard).`,
 
 What you can do:
 
-1. Open the **chat menu** in the chat header.
+1. Open the **chat actions** in the chat header.
 2. Pick a thread in the **History** list to load it from its checkpoint.
 
 Open [Dashboard](/dashboard).`,
@@ -113,7 +113,7 @@ Open [Dashboard](/dashboard).`,
 
 What you can do:
 
-1. Open the **chat menu** in the chat header.
+1. Open the **chat actions** in the chat header.
 2. Press **Rename**, type the new title and save it.
 
 Open [Dashboard](/dashboard).`,
@@ -122,7 +122,7 @@ Open [Dashboard](/dashboard).`,
 
 What you can do:
 
-1. Open the **chat menu** in the chat header.
+1. Open the **chat actions** in the chat header.
 2. Press **Archive** to hide the thread; the **Archived** section keeps it readable for thirty days.
 
 Open [Dashboard](/dashboard).`,
@@ -131,7 +131,7 @@ Open [Dashboard](/dashboard).`,
 
 What you can do:
 
-1. Open the **chat menu** in the chat header.
+1. Open the **chat actions** in the chat header.
 2. In the **Archived** section, press **Restore** on the thread you want back.
 
 Open [Dashboard](/dashboard).`,
@@ -140,7 +140,7 @@ Open [Dashboard](/dashboard).`,
 
 What you can do:
 
-1. Open the **chat menu** in the chat header.
+1. Open the **chat actions** in the chat header.
 2. Press **Delete**, then confirm the thread it names.
 
 Open [Dashboard](/dashboard).`,

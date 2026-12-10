@@ -59,7 +59,7 @@ identity; the agent runs a LangGraph `reason`/`tools` graph with `doc.read` as
 its one tool. The panel renders the AI SDK UI message stream with `useChat`, so a
 reload, a restarted agent process and a fresh browser all read the same thread
 from the checkpoint. The agent is refused on every thread capability and names
-the chat menu. The run row records who
+the chat actions. The run row records who
 asked, the lease, the token usage and the terminal state (`idle`, `stopped`,
 `aborted`, `failed` or the reaper's `interrupted`). Configure the model with
 `OPENROUTER_API_KEY` and `OPENROUTER_MODEL_NAME`, with `GROQ_API_KEY` and

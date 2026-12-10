@@ -16,7 +16,7 @@ import {
 } from "@konopskidev/ui/components/message";
 import { CHAT_BRANCH_MARKER } from "@v2/contracts";
 import type { UIMessage } from "ai";
-import { GitBranch, RotateCcw } from "lucide-react";
+import { GitBranch } from "lucide-react";
 
 import { actionTextOf } from "./agent-transcript";
 
@@ -93,29 +93,16 @@ export function ChatMessage({
 
         {actionText.length === 0 && onRetry === undefined && onBranch === undefined ? null : (
           <MessageFooter>
-            {actionText.length === 0 ? null : (
-              <MessageActions
-                copyValue={actionText}
-                onCopy={copyAction}
-                onReadAloud={mine ? undefined : () => readAloud(actionText)}
-                onEdit={onEdit === undefined || !canEdit ? undefined : () => onEdit(message)}
-                aria-pressed={editing}
-              />
-            )}
-
-            {onRetry === undefined || copied ? null : (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground"
-                aria-label="Retry this reply"
-                disabled={branching}
-                onClick={onRetry}
-              >
-                <RotateCcw aria-hidden />
-              </Button>
-            )}
+            <MessageActions
+              copyValue={actionText}
+              onCopy={actionText.length === 0 ? undefined : copyAction}
+              onReadAloud={
+                actionText.length === 0 || mine ? undefined : () => readAloud(actionText)
+              }
+              onRegenerate={onRetry === undefined || copied ? undefined : onRetry}
+              onEdit={onEdit === undefined || !canEdit ? undefined : () => onEdit(message)}
+              aria-pressed={editing}
+            />
 
             {onBranch === undefined ? null : (
               <Button
