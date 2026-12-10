@@ -30,7 +30,7 @@ all.
 | Unfinished reply | Branching an assistant reply whose run is running or awaiting approval is refused with `CHAT_BRANCH_UNFINISHED`. | A half-written reply is not history, and copying a parked approval would create a checkpoint that cannot answer it. |
 | Ownership | The branch is created with the source thread's person and account. The capability authorizes the source with `thread.write`, and `authorize` loads the row first. | A branch is the person's own chat in the same account; a foreign thread is refused as not found. The agent is refused and names the message menu. |
 | Title | The branch starts with the first line of the last prompt it copied. | It has history at birth, so waiting for a new first message would leave it called "New chat" forever. |
-| UI | v1's per-message actions: Edit on a prompt, Retry on the newest failed reply, Branch on any message. Edit fills the composer and sends the edited text; Branch on the person's own message fills the new thread's composer unsent. The transcript shows a "Branched from this message" line and marks the fork point. | The ticket asks for v1's shape and words, not a new one. The marker is what tells the person where the copied history ends. |
+| UI | v1's per-message actions: Edit on a prompt, Retry on the newest failed reply, Branch on any message. Edit fills the composer and sends the edited text; Branch on the person's own message fills the new thread's composer unsent. The transcript shows a "Branched from this message" link that opens the parent at the fork message, and marks the fork point. | The ticket asks for v1's shape and words, not a new one. The marker is what tells the person where the copied history ends; the link is how they get back to it. |
 
 ## Flow
 
@@ -56,7 +56,8 @@ all.
 - History is never destroyed by an edit: the old run rows remain, and only the
   checkpoint and the model look away.
 - A branch is independent from its fork onward. Archiving or deleting the
-  parent leaves the branch readable because the branch owns its copy.
+  parent leaves the branch readable because the branch owns its copy. It has no
+  run row, so its transcript is read from its checkpoint, not from a run.
 - Copied turns cannot be edited or retried, but they can be branched again.
 
 ## Deferred

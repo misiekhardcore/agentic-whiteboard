@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { EXAMPLE_PROMPTS } from "./chat-context";
 import { ChatHistoryList } from "./ChatHistoryList";
-import { ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
 
 function thread(
   id: string,
@@ -77,6 +77,13 @@ describe("the chat panel parts", () => {
       "Describe the work you want to start, and the agent will take it from there.",
     );
     expect(without).not.toContain("Nothing asked yet");
+  });
+
+  it("links a branch back to the message it copied through", () => {
+    const markup = renderToStaticMarkup(<BranchOriginLink onOpen={() => undefined} />);
+
+    expect(markup).toContain("<button");
+    expect(markup).toContain("Branched from this message");
   });
 
   it("renders the dashboard example prompts as buttons", () => {

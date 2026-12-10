@@ -673,11 +673,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     let messages: AgentThread["messages"] = [];
     let approvals: AgentApprovalView[] = [];
 
-    if (deps.model !== null && deps.checkpointer !== null && run !== null) {
-      const graph = graphFor(deps, run);
+    if (deps.checkpointer !== null) {
+      const graph = graphForThread(deps, conversationId);
       messages = toUiMessages(await readCheckpoint(graph));
 
-      if (run.status === "awaiting_approval") {
+      if (run !== null && run.status === "awaiting_approval") {
         const parked = await pendingApprovals(graph);
         approvals = await Promise.all(parked.map((call) => pendingView(deps, run, call)));
       }

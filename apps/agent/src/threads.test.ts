@@ -243,6 +243,34 @@ describe("branching and editing a thread's checkpoint", () => {
     expect(copied[0]?.additional_kwargs.branched).toBe(true);
   });
 
+  it("reads the copied transcript of a branch that has no run of its own", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      new HumanMessage({ id: "m1", content: "Plan the schema" }),
+      new AIMessage({ id: "a1", content: "Here is the plan." }),
+      new HumanMessage({ id: "m2", content: "Now the cache" }),
+      new AIMessage({ id: "a2", content: "Here is the cache plan." }),
+    ]);
+
+    const response = await withServer(
+      { store: memoryStubs().store, model: null, checkpointer },
+      async (url) => {
+        await fetch(`${url}/threads/branch-1/fork`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
+        });
+
+        return fetch(`${url}/threads/branch-1`);
+      },
+    );
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { messages: { id: string }[]; status: string };
+    expect(body.messages.map((message) => message.id)).toEqual(["m1", "a1"]);
+    expect(body.status).toBe("idle");
+  });
+
   it("refuses an agent reply that has not finished", async () => {
     const checkpointer = new MemorySaver();
     await seedCheckpoint(checkpointer, "thread-1", [

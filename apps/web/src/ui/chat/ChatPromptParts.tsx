@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@konopskidev/ui/components/button";
+import { CHAT_BRANCH_ORIGIN } from "@v2/contracts";
 
 import { composerContextSentence, emptyChatSentence } from "./chat-context";
 import type { ChatSurfaceContext } from "./chat-context";
@@ -18,6 +19,21 @@ export function ChatEmptyState({ context }: { context: ChatSurfaceContext | null
     <p data-testid="chat-empty" className="text-sm text-muted-foreground">
       {emptyChatSentence(context)}
     </p>
+  );
+}
+
+export function BranchOriginLink({ onOpen }: { onOpen: () => void }) {
+  return (
+    <Button
+      type="button"
+      variant="link"
+      size="xs"
+      className="self-start px-0 text-xs text-muted-foreground"
+      onClick={onOpen}
+      data-testid="branch-origin"
+    >
+      {CHAT_BRANCH_ORIGIN}
+    </Button>
   );
 }
 

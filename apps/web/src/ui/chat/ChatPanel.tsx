@@ -18,13 +18,14 @@ import {
   MessageScrollerItem,
   MessageScrollerProvider,
   MessageScrollerViewport,
+  useMessageScroller,
 } from "@konopskidev/ui/components/message-scroller";
 import { Spinner } from "@konopskidev/ui/components/spinner";
-import { CHAT_BRANCH_ORIGIN, CHAT_TITLE_MAX } from "@v2/contracts";
+import { CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { answerShowsContent } from "./agent-transcript";
 import { ApprovalCard } from "./ApprovalCard";
@@ -34,9 +35,30 @@ import type { ChatSurfaceContext } from "./chat-context";
 import { useChatSession } from "./chat-session";
 import { ChatHistoryList } from "./ChatHistoryList";
 import { ChatMessage } from "./ChatMessage";
-import { ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
 
 import { routes } from "@/src/routes";
+
+function BranchJump({
+  target,
+  ready,
+  onDone,
+}: {
+  target: { threadId: string; messageId: string } | null;
+  ready: boolean;
+  onDone: () => void;
+}) {
+  const { scrollToMessage } = useMessageScroller();
+
+  useEffect(() => {
+    if (target === null || !ready) return;
+
+    scrollToMessage(target.messageId, { align: "center", behavior: "smooth" });
+    onDone();
+  }, [onDone, ready, scrollToMessage, target]);
+
+  return null;
+}
 
 function statusLine(
   state: Pick<AgentThread, "status" | "abortReason">,
@@ -105,11 +127,20 @@ export function ChatPanel({
     }
   }, [freshWorkspaces, messages, router, workspaceId]);
 
+  const [branchJump, setBranchJump] = useState<{ threadId: string; messageId: string } | null>(
+    null,
+  );
   const selected = session.selected;
   const streaming = session.streaming;
-  const forkMessageId = selected?.branchedFrom?.messageId ?? null;
+  const branchedFrom = selected?.branchedFrom ?? null;
+  const forkMessageId = branchedFrom?.messageId ?? null;
   const forkIndex =
     forkMessageId === null ? -1 : messages.findIndex((message) => message.id === forkMessageId);
+  const branchJumpReady =
+    branchJump !== null &&
+    session.selectedId === branchJump.threadId &&
+    !session.loading &&
+    messages.some((message) => message.id === branchJump.messageId);
 
   return (
     <div data-testid="chat-panel" className="flex h-full min-h-0 flex-col gap-3">
@@ -221,15 +252,26 @@ export function ChatPanel({
         )}
       </div>
 
-      {selected?.branchedFrom === null || selected?.branchedFrom === undefined ? null : (
-        <p className="text-xs text-muted-foreground" data-testid="branch-origin">
-          {CHAT_BRANCH_ORIGIN}
-        </p>
+      {branchedFrom === null ? null : (
+        <BranchOriginLink
+          onOpen={() => {
+            setBranchJump({
+              threadId: branchedFrom.threadId,
+              messageId: branchedFrom.messageId,
+            });
+            void session.openThread(branchedFrom.threadId);
+          }}
+        />
       )}
 
       {session.notice === null ? null : <ChatError error={session.notice} />}
 
       <MessageScrollerProvider autoScroll>
+        <BranchJump
+          target={branchJump}
+          ready={branchJumpReady}
+          onDone={() => setBranchJump(null)}
+        />
         <div className="min-h-0 flex-1">
           <MessageScroller>
             <MessageScrollerViewport aria-label="Conversation">
