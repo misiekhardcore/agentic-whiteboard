@@ -39,7 +39,7 @@ export function ChatMessage({ message }: { message: UIMessage }) {
   return (
     <Message align={mine ? "end" : "start"}>
       <MessageContent>
-        <MessageGroup>
+        <MessageGroup className="w-full">
           {message.parts.map((part, index) => {
             if (part.type === "text") {
               return mine ? (

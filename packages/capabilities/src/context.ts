@@ -75,6 +75,7 @@ export type WorkspaceReader = {
   create(input: {
     accountId: string;
     name: string;
+    description?: string | null;
     createdBy: string | null;
     status?: WorkspaceStatus;
     audit?: AuditSubject;

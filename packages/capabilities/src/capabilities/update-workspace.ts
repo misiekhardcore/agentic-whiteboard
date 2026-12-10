@@ -7,10 +7,8 @@ import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
-import { WORKSPACE_NAME_MAX } from "./create-workspace";
+import { WORKSPACE_DESCRIPTION_MAX, WORKSPACE_NAME_MAX } from "./workspace-fields";
 import { authorizeWorkspaceWrite } from "./workspace-write";
-
-export const WORKSPACE_DESCRIPTION_MAX = 2_000;
 
 export const updateWorkspace = defineCapability<
   {

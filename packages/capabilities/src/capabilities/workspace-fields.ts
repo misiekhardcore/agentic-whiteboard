@@ -1,0 +1,3 @@
+export const WORKSPACE_NAME_MAX = 120;
+
+export const WORKSPACE_DESCRIPTION_MAX = 2_000;

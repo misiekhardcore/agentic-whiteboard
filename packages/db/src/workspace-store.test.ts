@@ -186,6 +186,24 @@ describe("the workspace store's create", () => {
       .where(eq(docRoom.roomId, createdRow?.docRoomId ?? "missing"));
     expect(rooms).toHaveLength(1);
   });
+
+  it("writes the description the person gave at creation", async () => {
+    const { store } = await stores();
+
+    const created = await store.create({
+      accountId: "account-1",
+      name: "Activation",
+      description: "The onboarding flow.",
+      createdBy: null,
+    });
+
+    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
+    expect(workspaceRow).toMatchObject({
+      id: created.id,
+      name: "Activation",
+      description: "The onboarding flow.",
+    });
+  });
 });
 
 describe("the workspace store's update", () => {

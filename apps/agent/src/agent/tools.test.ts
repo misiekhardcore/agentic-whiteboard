@@ -155,6 +155,7 @@ describe("the agent's tool catalog", () => {
       {
         accountId: "account-1",
         name: "Billing revamp",
+        description: null,
         createdBy: "user-1",
         audit: auditMatching({
           actorType: "AGENT",
@@ -180,6 +181,7 @@ describe("the agent's tool catalog", () => {
       {
         accountId: "account-1",
         name: "Wire naming",
+        description: null,
         createdBy: "user-1",
         audit: auditMatching({ actorType: "AGENT", requestedByUserId: "user-1" }),
       },

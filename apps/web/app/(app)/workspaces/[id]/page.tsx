@@ -20,8 +20,8 @@ import { probeDocService, resolveDocService } from "@/src/server/doc-service";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
 import type { WorkspaceView } from "@/src/server/workspace-view";
+import { AgentSidePanel } from "@/src/ui/chat/AgentSidePanel";
 import { CanvasActions } from "@/src/ui/chat/CanvasActions";
-import { ChatPanel } from "@/src/ui/chat/ChatPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -50,54 +50,61 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
   if (view.state === "refused" && view.code === "not-found") notFound();
 
   return (
-    <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12">
-      {view.state === "ready" ? (
-        <>
-          <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-end sm:justify-between">
-            <div className="flex flex-col gap-1.5">
-              <Link
-                href={routes.workspaces}
-                className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-              >
-                ← All workspaces
-              </Link>
-              <h1 className="font-display text-h1">{view.title}</h1>
-            </div>
+    <CanvasActions workspaceId={id}>
+      <AgentSidePanel
+        context={view.state === "ready" ? { workspaceId: id, workspaceName: view.title } : null}
+      >
+        <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12">
+          {view.state === "ready" ? (
+            <>
+              <header className="flex flex-col gap-4 border-b border-border pb-6">
+                <div className="flex flex-col gap-1.5">
+                  <Link
+                    href={routes.workspaces}
+                    className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                  >
+                    ← All workspaces
+                  </Link>
+                  <h1 className="font-display text-h1">{view.title}</h1>
+                </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {view.revision === null ? (
-                <Badge variant="destructive">Document service unavailable</Badge>
-              ) : null}
+                <div className="flex flex-wrap items-center gap-3">
+                  {view.revision === null ? (
+                    <Badge variant="destructive">Document service unavailable</Badge>
+                  ) : null}
 
-              <form
-                action={updateWorkspaceAction.bind(null, id)}
-                className="flex items-center gap-2"
-              >
-                <Input
-                  name="name"
-                  defaultValue={view.title}
-                  aria-label="Workspace name"
-                  maxLength={WORKSPACE_NAME_MAX}
-                  required
-                  disabled={view.readOnly}
-                  className="h-8 w-44"
-                />
-                <Button type="submit" variant="outline" size="sm" disabled={view.readOnly}>
-                  Rename
-                </Button>
-              </form>
+                  <form
+                    action={updateWorkspaceAction.bind(null, id)}
+                    className="flex items-center gap-2"
+                  >
+                    <Input
+                      name="name"
+                      defaultValue={view.title}
+                      aria-label="Workspace name"
+                      maxLength={WORKSPACE_NAME_MAX}
+                      required
+                      disabled={view.readOnly}
+                      className="h-8 w-44"
+                    />
+                    <Button type="submit" variant="outline" size="sm" disabled={view.readOnly}>
+                      Rename
+                    </Button>
+                  </form>
 
-              <form action={setArchivedAction.bind(null, id, !view.readOnly)}>
-                <Button type="submit" variant="outline" size="sm" data-testid="workspace-archive">
-                  {view.readOnly ? "Restore workspace" : "Archive workspace"}
-                </Button>
-              </form>
-            </div>
-          </header>
+                  <form action={setArchivedAction.bind(null, id, !view.readOnly)}>
+                    <Button
+                      type="submit"
+                      variant="outline"
+                      size="sm"
+                      data-testid="workspace-archive"
+                    >
+                      {view.readOnly ? "Restore workspace" : "Archive workspace"}
+                    </Button>
+                  </form>
+                </div>
+              </header>
 
-          <CanvasActions workspaceId={id}>
-            <div className="grid flex-1 gap-5 pt-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-              <div className="flex flex-col gap-5">
+              <div className="flex flex-col gap-5 pt-6">
                 {view.readOnly ? (
                   <Alert variant="destructive" className="banner">
                     <AlertTitle>This workspace is archived</AlertTitle>
@@ -134,45 +141,38 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                   </Card>
                 </section>
               </div>
+            </>
+          ) : (
+            <>
+              <header className="flex flex-col gap-1.5 border-b border-border pb-6">
+                <Link
+                  href={routes.workspaces}
+                  className="text-xs text-muted-foreground underline-offset-4 hover:underline"
+                >
+                  ← All workspaces
+                </Link>
+                <h1 className="font-display text-h1">Unavailable</h1>
+              </header>
+              <p className="pt-6 text-muted-foreground">{view.message}</p>
+            </>
+          )}
 
-              <aside
-                aria-label="Agent"
-                className="flex h-[60dvh] min-h-0 flex-col lg:sticky lg:top-4 lg:h-[calc(100svh-var(--app-header-height)-2rem)]"
-              >
-                <ChatPanel context={{ workspaceId: id, workspaceName: view.title }} />
-              </aside>
-            </div>
-          </CanvasActions>
-        </>
-      ) : (
-        <>
-          <header className="flex flex-col gap-1.5 border-b border-border pb-6">
-            <Link
-              href={routes.workspaces}
-              className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-            >
-              ← All workspaces
-            </Link>
-            <h1 className="font-display text-h1">Unavailable</h1>
-          </header>
-          <p className="pt-6 text-muted-foreground">{view.message}</p>
-        </>
-      )}
-
-      <footer className="mt-10 flex flex-col gap-2 border-t border-border pt-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-        <span>Agent service</span>
-        <span className="inline-flex items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={
-              agent.status === "up"
-                ? "size-2 rounded-full bg-success"
-                : "size-2 rounded-full bg-destructive"
-            }
-          />
-          {agent.status === "up" ? `up · ${agent.service}` : `down · ${agent.detail}`}
-        </span>
-      </footer>
-    </div>
+          <footer className="mt-10 flex flex-col gap-2 border-t border-border pt-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+            <span>Agent service</span>
+            <span className="inline-flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={
+                  agent.status === "up"
+                    ? "size-2 rounded-full bg-success"
+                    : "size-2 rounded-full bg-destructive"
+                }
+              />
+              {agent.status === "up" ? `up · ${agent.service}` : `down · ${agent.detail}`}
+            </span>
+          </footer>
+        </div>
+      </AgentSidePanel>
+    </CanvasActions>
   );
 }

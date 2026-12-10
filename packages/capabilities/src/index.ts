@@ -84,11 +84,7 @@ export {
   canvasStack,
   canvasUpdate,
 } from "./capabilities/canvas-write";
-export {
-  createWorkspace,
-  DEFAULT_WORKSPACE_NAME,
-  WORKSPACE_NAME_MAX,
-} from "./capabilities/create-workspace";
+export { createWorkspace, DEFAULT_WORKSPACE_NAME } from "./capabilities/create-workspace";
 export { docAppend } from "./capabilities/doc-append";
 export { docConnection } from "./capabilities/doc-connection";
 export { docRead } from "./capabilities/doc-read";
@@ -101,7 +97,8 @@ export { memberRemove } from "./capabilities/member-remove";
 export { organizationCreate, ORGANIZATION_NAME_MAX } from "./capabilities/organization-create";
 export { organizationRead } from "./capabilities/organization-read";
 export { readWorkspace } from "./capabilities/read-workspace";
-export { updateWorkspace, WORKSPACE_DESCRIPTION_MAX } from "./capabilities/update-workspace";
+export { updateWorkspace } from "./capabilities/update-workspace";
+export { WORKSPACE_DESCRIPTION_MAX, WORKSPACE_NAME_MAX } from "./capabilities/workspace-fields";
 export { archiveWorkspace } from "./capabilities/workspace-archive";
 export { restoreWorkspace } from "./capabilities/workspace-restore";
 export type {
