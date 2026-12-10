@@ -1,8 +1,7 @@
 import Link from "next/link";
 
-import { BrandLockup } from "./brand-lockup";
-
 import { landing } from "@/app/_data/landing";
+import { BrandLockup } from "@/src/ui/BrandLockup";
 
 export function SiteFooter() {
   const { tagline, columns, note, legal } = landing.footer;

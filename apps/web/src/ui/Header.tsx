@@ -1,8 +1,8 @@
 import { Badge } from "@konopskidev/ui/components/badge";
 import { SidebarTrigger } from "@konopskidev/ui/components/sidebar";
-import Link from "next/link";
 
 import { AccountMenu } from "./AccountMenu";
+import { BrandLockup } from "./BrandLockup";
 import { HeaderThemeSwitcher } from "./HeaderThemeSwitcher";
 import type { Navigation } from "./navigation/navigationItems";
 import { NavLink } from "./navigation/NavLink";
@@ -32,12 +32,7 @@ export function Header({
       <div className="flex min-w-0 items-center gap-2">
         <SidebarTrigger />
 
-        <Link
-          href={routes.dashboard}
-          className="font-display text-base font-semibold tracking-tight whitespace-nowrap"
-        >
-          WorkspAIce
-        </Link>
+        <BrandLockup href={routes.dashboard} textClassName="whitespace-nowrap" />
 
         {dashboard !== undefined ? (
           <span className="ms-3 hidden sm:inline">

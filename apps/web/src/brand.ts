@@ -1,5 +1,6 @@
 export const BRAND_NAME = "Agentic Whiteboard";
 export const BRAND_SHORT_NAME = "Agentic Whiteboard";
+export const BRAND_WORDMARK = { lead: "Worksp", accent: "AI", trail: "ce" } as const;
 export const BRAND_TAGLINE =
   "An infinite canvas where you and your agents sketch, map and refine ideas together.";
 export const BRAND_DESCRIPTION =
