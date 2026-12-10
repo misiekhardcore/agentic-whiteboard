@@ -59,19 +59,19 @@ export function ChatMessage({
   const canEdit = mine && !copied && !branching;
 
   return (
-    <Message align={mine ? "end" : "start"}>
-      <MessageContent>
-        {forkPoint ? (
-          <p className="text-xs text-muted-foreground" data-testid="branch-marker">
-            {CHAT_BRANCH_MARKER}
-          </p>
-        ) : null}
+    <MessageGroup className="w-full">
+      <Message align={mine ? "end" : "start"}>
+        <MessageContent>
+          {forkPoint ? (
+            <p className="text-xs text-muted-foreground" data-testid="branch-marker">
+              {CHAT_BRANCH_MARKER}
+            </p>
+          ) : null}
 
-        <MessageGroup className="w-full">
           {message.parts.map((part, index) => {
             if (part.type === "text") {
               return mine ? (
-                <Bubble key={index}>
+                <Bubble key={index} align="end">
                   <BubbleContent>{part.text}</BubbleContent>
                 </Bubble>
               ) : (
@@ -89,37 +89,37 @@ export function ChatMessage({
 
             return null;
           })}
-        </MessageGroup>
 
-        {actionText.length === 0 && onRetry === undefined && onBranch === undefined ? null : (
-          <MessageFooter>
-            <MessageActions
-              copyValue={actionText}
-              onCopy={actionText.length === 0 ? undefined : copyAction}
-              onReadAloud={
-                actionText.length === 0 || mine ? undefined : () => readAloud(actionText)
-              }
-              onRegenerate={onRetry === undefined || copied ? undefined : onRetry}
-              onEdit={onEdit === undefined || !canEdit ? undefined : () => onEdit(message)}
-              aria-pressed={editing}
-            />
+          {actionText.length === 0 && onRetry === undefined && onBranch === undefined ? null : (
+            <MessageFooter>
+              <MessageActions
+                copyValue={actionText}
+                onCopy={actionText.length === 0 ? undefined : copyAction}
+                onReadAloud={
+                  actionText.length === 0 || mine ? undefined : () => readAloud(actionText)
+                }
+                onRegenerate={onRetry === undefined || copied ? undefined : onRetry}
+                onEdit={onEdit === undefined || !canEdit ? undefined : () => onEdit(message)}
+                aria-pressed={editing}
+              />
 
-            {onBranch === undefined ? null : (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="text-muted-foreground"
-                aria-label="Branch this conversation into a new chat"
-                disabled={branching}
-                onClick={() => onBranch(message)}
-              >
-                <GitBranch aria-hidden />
-              </Button>
-            )}
-          </MessageFooter>
-        )}
-      </MessageContent>
-    </Message>
+              {onBranch === undefined ? null : (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground"
+                  aria-label="Branch this conversation into a new chat"
+                  disabled={branching}
+                  onClick={() => onBranch(message)}
+                >
+                  <GitBranch aria-hidden />
+                </Button>
+              )}
+            </MessageFooter>
+          )}
+        </MessageContent>
+      </Message>
+    </MessageGroup>
   );
 }
