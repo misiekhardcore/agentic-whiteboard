@@ -66,6 +66,11 @@ export type AgentStore = {
     now: Date;
   }): Promise<boolean>;
   reopenRun(runId: string, now: Date): Promise<AgentRun | null>;
+  reopenFailedRun(input: {
+    conversationId: string;
+    messageId: string;
+    now: Date;
+  }): Promise<AgentRun | null>;
   addUsage(runId: string, usage: Usage, now: Date): Promise<void>;
   reapExpired(now: Date, graceSeconds?: number): Promise<AgentRun[]>;
   isRunning(runId: string): Promise<boolean>;
@@ -229,6 +234,23 @@ export function agentStores(database: AgentDatabase): AgentStores {
         .update(agentRun)
         .set({ status: "running", abortReason: null, updatedAt: now })
         .where(and(eq(agentRun.id, runId), eq(agentRun.status, "awaiting_approval")))
+        .returning();
+
+      const row = updated.at(0);
+      return row === undefined ? null : asRun(row);
+    },
+
+    async reopenFailedRun({ conversationId, messageId, now }) {
+      const updated = await database
+        .update(agentRun)
+        .set({ status: "running", abortReason: null, updatedAt: now })
+        .where(
+          and(
+            eq(agentRun.conversationId, conversationId),
+            eq(agentRun.messageId, messageId),
+            eq(agentRun.status, "failed"),
+          ),
+        )
         .returning();
 
       const row = updated.at(0);

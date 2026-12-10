@@ -7,13 +7,16 @@ import { Response } from "@konopskidev/ui/components/ai/response";
 import { Tool } from "@konopskidev/ui/components/ai/tool";
 import type { ToolPart } from "@konopskidev/ui/components/ai/tool";
 import { Bubble, BubbleContent } from "@konopskidev/ui/components/bubble";
+import { Button } from "@konopskidev/ui/components/button";
 import {
   Message,
   MessageContent,
   MessageFooter,
   MessageGroup,
 } from "@konopskidev/ui/components/message";
+import { CHAT_BRANCH_MARKER } from "@v2/contracts";
 import type { UIMessage } from "ai";
+import { GitBranch, RotateCcw } from "lucide-react";
 
 import { actionTextOf } from "./agent-transcript";
 
@@ -32,13 +35,38 @@ function readAloud(value: string): void {
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(value));
 }
 
-export function ChatMessage({ message }: { message: UIMessage }) {
+export function ChatMessage({
+  message,
+  branching = false,
+  copied = false,
+  editing = false,
+  forkPoint = false,
+  onBranch,
+  onEdit,
+  onRetry,
+}: {
+  message: UIMessage;
+  copied?: boolean;
+  forkPoint?: boolean;
+  editing?: boolean;
+  branching?: boolean;
+  onBranch?: (message: UIMessage) => void;
+  onEdit?: (message: UIMessage) => void;
+  onRetry?: () => void;
+}) {
   const mine = message.role === "user";
   const actionText = actionTextOf(message);
+  const canEdit = mine && !copied && !branching;
 
   return (
     <Message align={mine ? "end" : "start"}>
       <MessageContent>
+        {forkPoint ? (
+          <p className="text-xs text-muted-foreground" data-testid="branch-marker">
+            {CHAT_BRANCH_MARKER}
+          </p>
+        ) : null}
+
         <MessageGroup className="w-full">
           {message.parts.map((part, index) => {
             if (part.type === "text") {
@@ -63,13 +91,45 @@ export function ChatMessage({ message }: { message: UIMessage }) {
           })}
         </MessageGroup>
 
-        {actionText.length === 0 ? null : (
+        {actionText.length === 0 && onRetry === undefined && onBranch === undefined ? null : (
           <MessageFooter>
-            <MessageActions
-              copyValue={actionText}
-              onCopy={copyAction}
-              onReadAloud={mine ? undefined : () => readAloud(actionText)}
-            />
+            {actionText.length === 0 ? null : (
+              <MessageActions
+                copyValue={actionText}
+                onCopy={copyAction}
+                onReadAloud={mine ? undefined : () => readAloud(actionText)}
+                onEdit={onEdit === undefined || !canEdit ? undefined : () => onEdit(message)}
+                aria-pressed={editing}
+              />
+            )}
+
+            {onRetry === undefined || copied ? null : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground"
+                aria-label="Retry this reply"
+                disabled={branching}
+                onClick={onRetry}
+              >
+                <RotateCcw aria-hidden />
+              </Button>
+            )}
+
+            {onBranch === undefined ? null : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground"
+                aria-label="Branch this conversation into a new chat"
+                disabled={branching}
+                onClick={() => onBranch(message)}
+              >
+                <GitBranch aria-hidden />
+              </Button>
+            )}
           </MessageFooter>
         )}
       </MessageContent>

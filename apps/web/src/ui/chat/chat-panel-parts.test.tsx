@@ -19,6 +19,7 @@ function thread(
     context: workspace === null ? null : { workspaceId: workspace, workspaceName: workspace },
     lastActivityAt: "2026-12-09T10:00:00.000Z",
     archivedAt,
+    branchedFrom: null,
   };
 }
 

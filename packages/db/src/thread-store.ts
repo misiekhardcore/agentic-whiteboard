@@ -29,10 +29,13 @@ export type ThreadStore = {
     cursor?: string;
   }): Promise<ThreadPage>;
   create(input: {
+    id?: string;
     userId: string;
     accountId: string;
     workspaceId: string | null;
     title?: string;
+    branchedFromId?: string | null;
+    branchedFromMessageId?: string | null;
   }): Promise<ThreadRecord>;
   rename(id: string, title: string): Promise<ThreadRecord>;
   setArchived(input: {
@@ -57,6 +60,8 @@ const threadColumns = {
   workspaceId: chatThread.workspaceId,
   workspaceName: workspace.name,
   title: chatThread.title,
+  branchedFromId: chatThread.branchedFromId,
+  branchedFromMessageId: chatThread.branchedFromMessageId,
   archivedAt: chatThread.archivedAt,
   deletedAt: chatThread.deletedAt,
   createdAt: chatThread.createdAt,
@@ -140,6 +145,10 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
         context: contextOf(row.workspaceId, row.workspaceName),
         lastActivityAt: row.updatedAt.toISOString(),
         archivedAt: row.archivedAt?.toISOString() ?? null,
+        branchedFrom:
+          row.branchedFromId === null || row.branchedFromMessageId === null
+            ? null
+            : { threadId: row.branchedFromId, messageId: row.branchedFromMessageId },
       }));
 
       const start = cursor === undefined ? 0 : startAfter(threads, cursor);
@@ -155,25 +164,35 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
       };
     },
 
-    async create({ userId, accountId, workspaceId, title = DEFAULT_CHAT_TITLE }) {
+    async create({
+      id = randomUUID(),
+      userId,
+      accountId,
+      workspaceId,
+      title = DEFAULT_CHAT_TITLE,
+      branchedFromId = null,
+      branchedFromMessageId = null,
+    }) {
       const now = new Date();
       const inserted = await database
         .insert(chatThread)
         .values({
-          id: randomUUID(),
+          id,
           userId,
           accountId,
           workspaceId,
           title,
+          branchedFromId,
+          branchedFromMessageId,
           createdAt: now,
           updatedAt: now,
         })
         .returning({ id: chatThread.id });
 
-      const id = inserted.at(0)?.id;
-      if (id === undefined) throw new Error("The chat thread was not written.");
+      const createdId = inserted.at(0)?.id;
+      if (createdId === undefined) throw new Error("The chat thread was not written.");
 
-      const created = await read(id);
+      const created = await read(createdId);
       if (created === null) throw new Error("The chat thread was not written.");
       return created;
     },

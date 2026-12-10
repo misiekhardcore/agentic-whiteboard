@@ -1,12 +1,41 @@
+import type { AgentRunStatus } from "./agent";
+
 export const DEFAULT_CHAT_TITLE = "New chat";
 
 export const CHAT_TITLE_MAX = 120;
 
 export const ARCHIVED_THREAD_LIFETIME_DAYS = 30;
 
+export const CHAT_BRANCH_ORIGIN = "Branched from this message";
+
+export const CHAT_BRANCH_MARKER = "This is where the chat branched.";
+
+export const CHAT_EDIT_MISSING =
+  "That prompt is no longer part of this chat. Reload the chat and try again.";
+
+export const CHAT_EDIT_COPIED =
+  "This prompt is history from the chat this one branched from, so it cannot be edited. Continue the branch with a new prompt.";
+
+export const CHAT_BRANCH_MISSING =
+  "That message is no longer part of this chat. Reload the chat and try again.";
+
+export const CHAT_BRANCH_UNFINISHED =
+  "The agent is still working on this reply. Stop it or wait for it to finish, then branch.";
+
+export const CHAT_EDIT_BUSY =
+  "The agent is still working in this chat. Stop it or wait for it to finish, then edit the prompt.";
+
+export const CHAT_RETRY_REFUSED =
+  "Only the newest reply that failed can be retried. Edit its prompt to run the turn again.";
+
 export type ChatThreadContext = {
   workspaceId: string;
   workspaceName: string | null;
+};
+
+export type ChatThreadBranch = {
+  threadId: string;
+  messageId: string;
 };
 
 export type ChatThreadSummary = {
@@ -15,6 +44,7 @@ export type ChatThreadSummary = {
   context: ChatThreadContext | null;
   lastActivityAt: string;
   archivedAt: string | null;
+  branchedFrom: ChatThreadBranch | null;
 };
 
 export type ChatThreadPage = {
@@ -22,6 +52,29 @@ export type ChatThreadPage = {
   nextCursor: string | null;
   total: number;
 };
+
+export type ChatMessageRole = "user" | "assistant";
+
+export type ChatMessageIntent = "append" | "retry" | "rewind";
+
+export function chatMessageIntent({
+  text,
+  target,
+  isNewest,
+  runStatus,
+}: {
+  text: string;
+  target: { text: string } | null;
+  isNewest: boolean;
+  runStatus: AgentRunStatus | null;
+}): ChatMessageIntent {
+  if (target === null) return "append";
+
+  const unchanged = target.text.trim() === text.trim();
+  if (isNewest && runStatus === "failed" && unchanged) return "retry";
+
+  return "rewind";
+}
 
 export function threadTitleFromMessage(text: string): string {
   const line = text.trim().split("\n")[0] ?? "";

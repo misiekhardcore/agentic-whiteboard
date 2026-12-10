@@ -1,5 +1,6 @@
 import {
   archiveChatThread,
+  branchChatThread,
   createChatThread,
   deleteChatThread,
   invoke,
@@ -31,6 +32,13 @@ export function createThread(
   workspaceId: string | null,
 ): Promise<ThreadOutcome<{ thread: ChatThreadSummary }>> {
   return outcome(invoke(createChatThread, capabilityContext(session), { workspaceId }));
+}
+
+export function branchThread(
+  session: SessionActor,
+  input: { threadId: string; messageId: string; workspaceId: string | null },
+): Promise<ThreadOutcome<{ thread: ChatThreadSummary }>> {
+  return outcome(invoke(branchChatThread, capabilityContext(session), input));
 }
 
 export function listThreads(

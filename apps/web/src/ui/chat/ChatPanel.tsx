@@ -20,7 +20,7 @@ import {
   MessageScrollerViewport,
 } from "@konopskidev/ui/components/message-scroller";
 import { Spinner } from "@konopskidev/ui/components/spinner";
-import { CHAT_TITLE_MAX } from "@v2/contracts";
+import { CHAT_BRANCH_ORIGIN, CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -107,6 +107,9 @@ export function ChatPanel({
 
   const selected = session.selected;
   const streaming = session.streaming;
+  const forkMessageId = selected?.branchedFrom?.messageId ?? null;
+  const forkIndex =
+    forkMessageId === null ? -1 : messages.findIndex((message) => message.id === forkMessageId);
 
   return (
     <div data-testid="chat-panel" className="flex h-full min-h-0 flex-col gap-3">
@@ -218,6 +221,12 @@ export function ChatPanel({
         )}
       </div>
 
+      {selected?.branchedFrom === null || selected?.branchedFrom === undefined ? null : (
+        <p className="text-xs text-muted-foreground" data-testid="branch-origin">
+          {CHAT_BRANCH_ORIGIN}
+        </p>
+      )}
+
       {session.notice === null ? null : <ChatError error={session.notice} />}
 
       <MessageScrollerProvider autoScroll>
@@ -236,11 +245,33 @@ export function ChatPanel({
                   <ChatEmptyState context={context} />
                 ) : null}
 
-                {messages.map((message) => (
-                  <MessageScrollerItem key={message.id} messageId={message.id}>
-                    <ChatMessage message={message} />
-                  </MessageScrollerItem>
-                ))}
+                {messages.map((message, index) => {
+                  const copied = forkIndex !== -1 && index <= forkIndex;
+                  const newest = index === messages.length - 1;
+
+                  return (
+                    <MessageScrollerItem key={message.id} messageId={message.id}>
+                      <ChatMessage
+                        message={message}
+                        copied={copied}
+                        forkPoint={message.id === forkMessageId}
+                        editing={session.editingMessageId === message.id}
+                        branching={session.branching === message.id}
+                        onEdit={streaming || copied ? undefined : session.editMessage}
+                        onBranch={
+                          streaming
+                            ? undefined
+                            : (chosen) => void session.branchFrom(chosen, context)
+                        }
+                        onRetry={
+                          newest && !copied && session.run.status === "failed"
+                            ? () => void session.retryReply(message, context)
+                            : undefined
+                        }
+                      />
+                    </MessageScrollerItem>
+                  );
+                })}
 
                 {approvals.map((approval) => (
                   <MessageScrollerItem

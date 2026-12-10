@@ -1,5 +1,11 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { HumanMessage, isAIMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
+import {
+  HumanMessage,
+  isAIMessage,
+  isHumanMessage,
+  SystemMessage,
+  ToolMessage,
+} from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { BaseCheckpointSaver, LangGraphRunnableConfig } from "@langchain/langgraph";
 import {
@@ -581,6 +587,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
 export async function runAgentTurn(
   dependencies: AgentGraphDependencies,
   text: string,
+  options: { retry?: boolean } = {},
 ): Promise<AgentOutcome> {
   const graph = createAgentGraph(dependencies);
   const config = configOf(dependencies);
@@ -591,6 +598,14 @@ export async function runAgentTurn(
     await graph.updateState(config, { messages: repairs });
   }
 
+  const priorMessages = prior.values?.messages ?? [];
+  const last = priorMessages.at(-1);
+  const reusesStoredPrompt =
+    options.retry === true &&
+    last !== undefined &&
+    isHumanMessage(last) &&
+    last.id === dependencies.run.messageId;
+
   let finalState: {
     messages?: BaseMessage[];
     outcome?: AgentOutcome | null;
@@ -598,10 +613,12 @@ export async function runAgentTurn(
   };
   try {
     finalState = await graph.invoke(
-      {
-        messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
-        outcome: null,
-      },
+      reusesStoredPrompt
+        ? { outcome: null }
+        : {
+            messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
+            outcome: null,
+          },
       { ...config, signal: dependencies.signal },
     );
   } catch (error) {

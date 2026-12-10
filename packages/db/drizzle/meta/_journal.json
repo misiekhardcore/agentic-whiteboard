@@ -78,6 +78,13 @@
       "when": 1796858570189,
       "tag": "0010_audit",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796914932119,
+      "tag": "0011_brown_loa",
+      "breakpoints": true
     }
   ]
 }

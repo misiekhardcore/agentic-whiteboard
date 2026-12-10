@@ -74,6 +74,32 @@ export async function newThread(workspaceId?: string): Promise<ThreadAnswer> {
   }
 }
 
+export async function branchThread(input: {
+  threadId: string;
+  messageId: string;
+  workspaceId?: string;
+}): Promise<ThreadAnswer> {
+  try {
+    const response = await fetch(AGENT_THREADS_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        branchFrom: { threadId: input.threadId, messageId: input.messageId },
+        ...(input.workspaceId === undefined ? {} : { workspaceId: input.workspaceId }),
+      }),
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      return { error: await errorFrom(response, "The branch could not be started.") };
+    }
+
+    return (await response.json()) as ThreadAnswer;
+  } catch {
+    return { error: "The branch could not be started." };
+  }
+}
+
 export async function changeThread(
   id: string,
   action: "archive" | "restore",

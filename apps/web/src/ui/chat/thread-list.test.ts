@@ -10,6 +10,7 @@ function thread(id: string, archivedAt: string | null = null): ChatThreadSummary
     context: null,
     lastActivityAt: "2026-12-09T10:00:00.000Z",
     archivedAt,
+    branchedFrom: null,
   };
 }
 

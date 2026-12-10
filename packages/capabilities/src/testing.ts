@@ -37,6 +37,7 @@ export const unusedThreads: ChatThreadReader = {
   findById: () => Promise.resolve(null),
   list: () => Promise.resolve({ threads: [], nextCursor: null, total: 0 }),
   create: () => Promise.reject(new Error("chat.thread.create was not expected")),
+  fork: () => Promise.reject(new Error("chat.thread.branch was not expected")),
   rename: () => Promise.reject(new Error("chat.thread.rename was not expected")),
   setArchived: () => Promise.reject(new Error("chat.thread.archive was not expected")),
   remove: () => Promise.reject(new Error("chat.thread.delete was not expected")),

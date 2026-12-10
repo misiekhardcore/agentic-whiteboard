@@ -9,6 +9,7 @@ const first: ChatThreadSummary = {
   context: null,
   lastActivityAt: "2026-12-09T10:00:00.000Z",
   archivedAt: null,
+  branchedFrom: null,
 };
 
 describe("the chat thread state", () => {

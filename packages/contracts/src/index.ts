@@ -42,11 +42,27 @@ export type {
 } from "./capability";
 export {
   ARCHIVED_THREAD_LIFETIME_DAYS,
+  CHAT_BRANCH_MARKER,
+  CHAT_BRANCH_MISSING,
+  CHAT_BRANCH_ORIGIN,
+  CHAT_BRANCH_UNFINISHED,
+  CHAT_EDIT_BUSY,
+  CHAT_EDIT_COPIED,
+  CHAT_EDIT_MISSING,
+  CHAT_RETRY_REFUSED,
   CHAT_TITLE_MAX,
+  chatMessageIntent,
   DEFAULT_CHAT_TITLE,
   threadTitleFromMessage,
 } from "./chat";
-export type { ChatThreadContext, ChatThreadPage, ChatThreadSummary } from "./chat";
+export type {
+  ChatMessageIntent,
+  ChatMessageRole,
+  ChatThreadBranch,
+  ChatThreadContext,
+  ChatThreadPage,
+  ChatThreadSummary,
+} from "./chat";
 export type { Change, ChangeBatch } from "./changes";
 export {
   ACCOUNT_TOPIC_PREFIX,

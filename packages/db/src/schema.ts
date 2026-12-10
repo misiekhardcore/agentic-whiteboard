@@ -197,6 +197,8 @@ export const chatThread = pgTable(
     accountId: text("account_id").notNull(),
     workspaceId: text("workspace_id"),
     title: text("title").notNull(),
+    branchedFromId: text("branched_from_id"),
+    branchedFromMessageId: text("branched_from_message_id"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

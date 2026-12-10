@@ -63,6 +63,7 @@ export { billingPortal } from "./capabilities/billing-portal";
 export { billingRead } from "./capabilities/billing-read";
 export {
   archiveChatThread,
+  branchChatThread,
   createChatThread,
   DEFAULT_THREAD_PAGE,
   deleteChatThread,

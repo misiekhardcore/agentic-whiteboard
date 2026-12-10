@@ -73,6 +73,15 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
+  "chat.thread.branch": `I cannot do this for you. I answer inside a conversation, so I cannot copy the chat I am running in into another one. A branch is the person's own thread, and only they choose where it starts.
+
+What you can do:
+
+1. Open the **chat menu** in the chat header, then hover a message in the **conversation** and open its **message menu**.
+2. Choose **Branch** on a reply to start a new chat through it, or on one of your own prompts to branch with that text ready to edit.
+
+Open [Dashboard](/dashboard).`,
+
   "chat.thread.create": `I cannot do this for you. I answer inside a conversation, so I cannot create the chat I am running in. A thread is the container this turn happens in, and only the person it belongs to creates one.
 
 What you can do:

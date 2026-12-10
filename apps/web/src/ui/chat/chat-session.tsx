@@ -13,6 +13,7 @@ import {
   useMemo,
   useReducer,
   useRef,
+  useState,
 } from "react";
 import type { ReactNode } from "react";
 
@@ -23,7 +24,12 @@ import type { ChatSurfaceContext } from "./chat-context";
 import { chatRunReducer, initialChatRunState } from "./chat-run-state";
 import { useChatThreads } from "./useChatThreads";
 
-import { AGENT_TURNS_URL, answerApproval, stopAgentRun } from "@/src/ui/agent/chat-client";
+import {
+  AGENT_TURNS_URL,
+  answerApproval,
+  branchThread,
+  stopAgentRun,
+} from "@/src/ui/agent/chat-client";
 import { createdWorkspacesOf, workspacesToEnter } from "@/src/ui/agent/createdWorkspace";
 import type { CreatedWorkspace } from "@/src/ui/agent/createdWorkspace";
 import { useDataChanges } from "@/src/ui/changes/ChangesProvider";
@@ -59,9 +65,16 @@ function useChatSessionValue() {
   const { messages, sendMessage, setMessages, status, stop, error } = useChat({ transport });
 
   const [state, dispatch] = useReducer(chatRunReducer, initialChatRunState);
-  const { run, approvals, deciding, decisionError, composerNotice, draft } = state;
+  const { run, approvals, deciding, decisionError, composerNotice, draft, editingMessageId } =
+    state;
+  const [branching, setBranching] = useState<string | null>(null);
 
   const setDraft = useCallback((text: string) => dispatch({ type: "drafted", text }), []);
+  const editMessage = useCallback((message: UIMessage) => {
+    dispatch({ type: "edit-started", messageId: message.id, text: textOf(message) });
+    dispatch({ type: "notice", message: null });
+  }, []);
+  const cancelEdit = useCallback(() => dispatch({ type: "edit-cleared" }), []);
   const setComposerNotice = useCallback(
     (message: string | null) => dispatch({ type: "notice", message }),
     [],
@@ -104,9 +117,8 @@ function useChatSessionValue() {
     dispatch({ type: "thread-cleared" });
   }, [setMessages]);
 
-  const { selectedId, createThread, clearAlerts, load, reloadThreads, ...threads } = useChatThreads(
-    { showThread, clearThread },
-  );
+  const { selectedId, createThread, clearAlerts, load, openThread, reloadThreads, ...threads } =
+    useChatThreads({ showThread, clearThread });
 
   const freshHandovers = useCallback((loaded: readonly UIMessage[]): CanvasHandover[] => {
     const fresh = canvasHandoversOf(loaded).filter(
@@ -159,9 +171,87 @@ function useChatSessionValue() {
 
       sendComposerText("");
       clearAlerts();
-      await sendText(submission.text, selectedId, context);
+      sent.current = true;
+      await sendMessage(
+        { text: submission.text },
+        {
+          body: {
+            ...turnBodyFor(selectedId, context),
+            ...(editingMessageId === null ? {} : { editMessageId: editingMessageId }),
+          },
+        },
+      );
+      dispatch({ type: "edit-cleared" });
     },
-    [clearAlerts, createThread, selectedId, sendComposerText, sendText, streaming],
+    [
+      clearAlerts,
+      createThread,
+      editingMessageId,
+      selectedId,
+      sendComposerText,
+      sendMessage,
+      setComposerNotice,
+      streaming,
+    ],
+  );
+
+  const retryReply = useCallback(
+    async (reply: UIMessage, context: ChatSurfaceContext | null): Promise<void> => {
+      if (selectedId === null || streaming) return;
+
+      const index = messages.findIndex((message) => message.id === reply.id);
+      const prompt = [...messages.slice(0, index)]
+        .reverse()
+        .find((message) => message.role === "user");
+      if (prompt === undefined) {
+        dispatch({ type: "notice", message: "There is no prompt to retry." });
+        return;
+      }
+
+      clearAlerts();
+      sent.current = true;
+      await sendMessage(
+        { text: textOf(prompt) },
+        {
+          body: {
+            ...turnBodyFor(selectedId, context),
+            editMessageId: prompt.id,
+            retry: true,
+          },
+        },
+      );
+    },
+    [clearAlerts, messages, selectedId, sendMessage, streaming],
+  );
+
+  const branchFrom = useCallback(
+    async (message: UIMessage, context: ChatSurfaceContext | null): Promise<void> => {
+      if (selectedId === null || streaming || branching !== null) return;
+
+      setBranching(message.id);
+      try {
+        const answer = await branchThread({
+          threadId: selectedId,
+          messageId: message.id,
+          workspaceId: context?.workspaceId,
+        });
+
+        if ("error" in answer) {
+          dispatch({ type: "notice", message: answer.error });
+          return;
+        }
+
+        await reloadThreads();
+        await openThread(answer.thread.id);
+
+        if (message.role === "user") {
+          dispatch({ type: "drafted", text: textOf(message) });
+        }
+      } finally {
+        setBranching(null);
+      }
+    },
+    [branching, openThread, reloadThreads, selectedId, streaming],
   );
 
   useEffect(() => {
@@ -219,6 +309,13 @@ function useChatSessionValue() {
   return {
     ...threads,
     selectedId,
+    openThread,
+    editingMessageId,
+    branching,
+    editMessage,
+    cancelEdit,
+    retryReply,
+    branchFrom,
     messages,
     status,
     streaming,

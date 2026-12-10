@@ -15,6 +15,7 @@ import {
 } from "./capabilities/canvas-write";
 import {
   archiveChatThread,
+  branchChatThread,
   createChatThread,
   deleteChatThread,
   listChatThreads,
@@ -70,6 +71,7 @@ export const capabilities = [
   memberRemove,
   memberChangeRole,
   createChatThread,
+  branchChatThread,
   listChatThreads,
   readChatThread,
   renameChatThread,

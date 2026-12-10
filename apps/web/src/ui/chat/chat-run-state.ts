@@ -11,6 +11,7 @@ export type ChatRunState = {
   decisionError: string | null;
   composerNotice: string | null;
   draft: string;
+  editingMessageId: string | null;
 };
 
 export const initialChatRunState: ChatRunState = {
@@ -20,6 +21,7 @@ export const initialChatRunState: ChatRunState = {
   decisionError: null,
   composerNotice: null,
   draft: "",
+  editingMessageId: null,
 };
 
 export type ChatRunAction =
@@ -28,14 +30,16 @@ export type ChatRunAction =
   | { type: "deciding"; toolCallId: string | null }
   | { type: "decision-failed"; message: string }
   | { type: "notice"; message: string | null }
-  | { type: "drafted"; text: string };
+  | { type: "drafted"; text: string }
+  | { type: "edit-started"; messageId: string; text: string }
+  | { type: "edit-cleared" };
 
 export function chatRunReducer(state: ChatRunState, action: ChatRunAction): ChatRunState {
   switch (action.type) {
     case "thread-shown":
-      return { ...state, run: action.run, approvals: action.approvals };
+      return { ...state, run: action.run, approvals: action.approvals, editingMessageId: null };
     case "thread-cleared":
-      return { ...state, run: IDLE_RUN, approvals: [] };
+      return { ...state, run: IDLE_RUN, approvals: [], editingMessageId: null };
     case "deciding":
       return { ...state, deciding: action.toolCallId };
     case "decision-failed":
@@ -44,5 +48,9 @@ export function chatRunReducer(state: ChatRunState, action: ChatRunAction): Chat
       return { ...state, composerNotice: action.message };
     case "drafted":
       return { ...state, draft: action.text };
+    case "edit-started":
+      return { ...state, draft: action.text, editingMessageId: action.messageId };
+    case "edit-cleared":
+      return { ...state, editingMessageId: null };
   }
 }

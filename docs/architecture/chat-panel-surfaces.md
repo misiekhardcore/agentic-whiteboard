@@ -57,7 +57,8 @@ a panel nobody was reading.
 
 ## What this does not add
 
-- **Branching** stays #131; a branch copies turns and does not change the panel.
+- **Branching** is recorded in [chat-message-actions](chat-message-actions.md);
+  it adds a per-message action and does not change the panel's layout.
 - **A second socket** is not introduced. The panel consumes the `threads` change
   key through the existing changes channel.
 - **A floating panel** is not introduced. The page owns the panel's geometry; the

@@ -1,4 +1,10 @@
-import { ToolMessage, isAIMessage, isHumanMessage, isToolMessage } from "@langchain/core/messages";
+import {
+  HumanMessage,
+  ToolMessage,
+  isAIMessage,
+  isHumanMessage,
+  isToolMessage,
+} from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { UIDataTypes, UIMessage, UIMessagePart, UITools } from "ai";
 
@@ -93,6 +99,117 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   }
 
   return rendered;
+}
+
+export type MessageSpan = {
+  id: string;
+  role: "user" | "assistant";
+  start: number;
+  end: number;
+};
+
+const BRANCHED_KEY = "branched";
+
+export function isCopiedMessage(message: BaseMessage): boolean {
+  return message.additional_kwargs?.[BRANCHED_KEY] === true;
+}
+
+function rendersParts(message: BaseMessage): boolean {
+  if (!isAIMessage(message)) return false;
+
+  return (
+    reasoningTextOf(message).length > 0 ||
+    (message.tool_calls ?? []).length > 0 ||
+    textOf(message).length > 0
+  );
+}
+
+export function messageSpans(messages: readonly BaseMessage[]): MessageSpan[] {
+  const spans: MessageSpan[] = [];
+  let generated = 0;
+  const nextId = () => `checkpoint-${(generated += 1)}`;
+
+  messages.forEach((message, index) => {
+    if (isHumanMessage(message)) {
+      spans.push({ id: idOf(message, nextId()), role: "user", start: index, end: index });
+      return;
+    }
+
+    if (isToolMessage(message)) {
+      const previous = spans.at(-1);
+      if (previous !== undefined && previous.role === "assistant") previous.end = index;
+      return;
+    }
+
+    if (!rendersParts(message)) return;
+
+    const previous = spans.at(-1);
+    if (previous !== undefined && previous.role === "assistant") {
+      previous.end = index;
+      return;
+    }
+
+    spans.push({ id: idOf(message, nextId()), role: "assistant", start: index, end: index });
+  });
+
+  return spans;
+}
+
+export function messageSpan(
+  messages: readonly BaseMessage[],
+  messageId: string,
+): MessageSpan | null {
+  return messageSpans(messages).find((span) => span.id === messageId) ?? null;
+}
+
+export function messageTarget(
+  messages: readonly BaseMessage[],
+  messageId: string,
+): { index: number; role: "user" | "assistant"; copied: boolean } | null {
+  const span = messageSpan(messages, messageId);
+  if (span === null) return null;
+
+  const message = messages[span.start];
+
+  return {
+    index: span.start,
+    role: span.role,
+    copied: message !== undefined && isCopiedMessage(message),
+  };
+}
+
+export function prefixThrough(
+  messages: readonly BaseMessage[],
+  messageId: string,
+): BaseMessage[] | null {
+  const span = messageSpan(messages, messageId);
+  if (span === null) return null;
+
+  return messages.slice(0, span.end + 1);
+}
+
+function copiedForBranch(message: BaseMessage): BaseMessage {
+  if (!isHumanMessage(message)) return message;
+
+  return new HumanMessage({
+    id: message.id,
+    content: message.content,
+    name: message.name,
+    additional_kwargs: { ...message.additional_kwargs, [BRANCHED_KEY]: true },
+  });
+}
+
+export function branchPrefix(
+  messages: readonly BaseMessage[],
+  messageId: string,
+): BaseMessage[] | null {
+  const prefix = prefixThrough(messages, messageId);
+  return prefix === null ? null : prefix.map(copiedForBranch);
+}
+
+export function lastHumanText(messages: readonly BaseMessage[]): string {
+  const human = [...messages].reverse().find((message) => isHumanMessage(message));
+  return human === undefined ? "" : textOf(human);
 }
 
 export function cancelledToolResults(

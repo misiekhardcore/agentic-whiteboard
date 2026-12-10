@@ -53,8 +53,9 @@ checkpoint, which the agent service alone writes.
 - **The one panel on every surface** is recorded in
   [chat-panel-surfaces](chat-panel-surfaces.md). The lifecycle is the row, the
   checkpoint and this management surface; the panel only renders it.
-- **Branching from an earlier message** is #131. A branch copies turns; it does
-  not change how a thread is managed.
+- **Branching from an earlier message** is recorded in
+  [chat-message-actions](chat-message-actions.md). A branch copies a checkpoint;
+  it does not change how a thread is managed.
 - **A generated title** is not introduced. The title is the first message's
   first line, then the person's own rename.
 - **Sharing a thread with a teammate** is refused by construction: a thread's
