@@ -3,6 +3,16 @@
 import { ChatError } from "@konopskidev/ui/components/ai/chat-error";
 import { PromptInput } from "@konopskidev/ui/components/ai/prompt-input";
 import { TypingIndicator } from "@konopskidev/ui/components/ai/typing-indicator";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@konopskidev/ui/components/alert-dialog";
 import { Button } from "@konopskidev/ui/components/button";
 import {
   DropdownMenu,
@@ -36,6 +46,7 @@ import { useChatSession } from "./chat-session";
 import { ChatHistoryList } from "./ChatHistoryList";
 import { ChatMessage } from "./ChatMessage";
 import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+import { threadActions } from "./thread-actions";
 
 import { routes } from "@/src/routes";
 
@@ -141,6 +152,11 @@ export function ChatPanel({
     session.selectedId === branchJump.threadId &&
     !session.loading &&
     messages.some((message) => message.id === branchJump.messageId);
+  const actions = threadActions(selected);
+  const confirmation =
+    session.confirmAction === null
+      ? null
+      : (actions.find((action) => action.id === session.confirmAction) ?? null);
 
   return (
     <div data-testid="chat-panel" className="flex h-full min-h-0 stack card p-6">
@@ -174,16 +190,21 @@ export function ChatPanel({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={session.openHistory}>History</DropdownMenuItem>
-              {selected === null ? null : (
-                <>
-                  <DropdownMenuItem onSelect={session.startRename}>Rename</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void session.setArchived(selected.id, true)}>
-                    Archive
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={session.askDelete}>Delete</DropdownMenuItem>
-                </>
-              )}
+              {actions.map((action) => (
+                <DropdownMenuItem
+                  key={action.id}
+                  variant={action.destructive ? "destructive" : "default"}
+                  onSelect={() => {
+                    if (action.id === "history") session.openHistory();
+                    if (action.id === "rename") session.startRename();
+                    if (action.id === "archive" || action.id === "delete") {
+                      session.askThreadAction(action.id);
+                    }
+                  }}
+                >
+                  {action.label}
+                </DropdownMenuItem>
+              ))}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -214,22 +235,32 @@ export function ChatPanel({
         </form>
       )}
 
-      {session.confirmDelete && selected !== null && (
-        <div className="stack-tight card p-3 text-sm">
-          <p>
-            Delete <span className="font-medium">“{selected.title}”</span>? This removes its
-            transcript too.
-          </p>
-          <div className="flex gap-2">
-            <Button variant="destructive" size="xs" onClick={() => void session.removeSelected()}>
-              Delete
-            </Button>
-            <Button variant="ghost" size="xs" onClick={session.cancelDelete}>
-              Cancel
-            </Button>
-          </div>
-        </div>
-      )}
+      <AlertDialog
+        open={confirmation !== null}
+        onOpenChange={(open) => {
+          if (!open) session.cancelThreadAction();
+        }}
+      >
+        {confirmation?.confirmation && (
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{confirmation.confirmation.title}</AlertDialogTitle>
+              <AlertDialogDescription>
+                {confirmation.confirmation.description}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant={confirmation.destructive ? "destructive" : "default"}
+                onClick={() => void session.confirmThreadAction()}
+              >
+                {confirmation.confirmation.confirmLabel}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        )}
+      </AlertDialog>
 
       {session.historyOpen ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">

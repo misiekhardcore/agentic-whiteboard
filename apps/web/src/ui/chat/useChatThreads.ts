@@ -182,12 +182,12 @@ export function useChatThreads({
     const answer = await removeThread(threadId);
     if ("error" in answer) {
       dispatch({ type: "notice", message: answer.error });
-      dispatch({ type: "delete-cancelled" });
+      dispatch({ type: "confirm-cancelled" });
       return;
     }
 
     const threads = await reloadThreads();
-    dispatch({ type: "delete-cancelled" });
+    dispatch({ type: "confirm-cancelled" });
 
     const remaining = nextThreadId(threads, threadId);
     if (remaining === null) {
@@ -214,6 +214,21 @@ export function useChatThreads({
     [reloadThreads],
   );
 
+  const confirmThreadAction = useCallback(async () => {
+    const confirmed = state.confirmAction;
+    const threadId = state.selectedId;
+    if (confirmed === null || threadId === null) return;
+
+    dispatch({ type: "confirm-cancelled" });
+
+    if (confirmed === "archive") {
+      await setArchived(threadId, true);
+      return;
+    }
+
+    await removeSelected();
+  }, [removeSelected, setArchived, state.confirmAction, state.selectedId]);
+
   const clearAlerts = useCallback(() => {
     dispatch({ type: "notice", message: null });
     dispatch({ type: "opened" });
@@ -233,13 +248,14 @@ export function useChatThreads({
     setArchived,
     removeSelected,
     removeArchived,
+    confirmThreadAction,
     openHistory: () => dispatch({ type: "history-opened" }),
     closeHistory: () => dispatch({ type: "history-closed" }),
     startRename: () => dispatch({ type: "rename-started", title: selected?.title ?? "" }),
     cancelRename: () => dispatch({ type: "rename-cancelled" }),
     setTitleDraft: (title: string) => dispatch({ type: "title-drafted", title }),
-    askDelete: () => dispatch({ type: "delete-asked" }),
-    cancelDelete: () => dispatch({ type: "delete-cancelled" }),
+    askThreadAction: (action: "archive" | "delete") => dispatch({ type: "confirm-asked", action }),
+    cancelThreadAction: () => dispatch({ type: "confirm-cancelled" }),
     clearAlerts,
   };
 }

@@ -24,16 +24,27 @@ describe("the chat thread state", () => {
     expect(state.loading).toBe(false);
   });
 
-  it("closes the rename and delete panels when another chat opens", () => {
+  it("closes the rename and confirmation when another chat opens", () => {
     const state = chatThreadsReducer(
-      { ...initialChatThreadsState, renaming: true, confirmDelete: true },
+      { ...initialChatThreadsState, renaming: true, confirmAction: "delete" },
       { type: "opening", threadId: "thread-2" },
     );
 
     expect(state.selectedId).toBe("thread-2");
     expect(state.loading).toBe(true);
     expect(state.renaming).toBe(false);
-    expect(state.confirmDelete).toBe(false);
+    expect(state.confirmAction).toBeNull();
+  });
+
+  it("holds the destructive action until it is confirmed or cancelled", () => {
+    const asked = chatThreadsReducer(
+      { ...initialChatThreadsState, renaming: true },
+      { type: "confirm-asked", action: "archive" },
+    );
+
+    expect(asked.confirmAction).toBe("archive");
+    expect(asked.renaming).toBe(false);
+    expect(chatThreadsReducer(asked, { type: "confirm-cancelled" }).confirmAction).toBeNull();
   });
 
   it("stops loading and names the error when a chat cannot be read", () => {

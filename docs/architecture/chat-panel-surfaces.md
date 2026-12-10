@@ -88,3 +88,13 @@ uses. The hook keeps the effects and the calls; the reducer owns the run, the
 approvals, the draft and the notices, and `chat-run-state.test.ts` fixes what
 survives a thread load and a clear.
 
+## Revision 2026-12-10: destructive chat actions ask first
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Order | `threadActions` returns history and rename first, then archive and delete | The two actions that lose a chat sit at the end of the menu, away from the ones a person reads |
+| Look | Archive and delete render with the dropdown's `destructive` variant | A person sees the risk before they pick the action, not after |
+| Confirmation | Archive and delete open one `AlertDialog` that names the chat and states the outcome; history and rename never do | Archiving hides a chat and deleting drops its transcript, so each needs a deliberate second step |
+| State | `chat-threads-state` holds `confirmAction` and forgets it when a chat opens, a rename starts or the list opens | One dialog follows the selected chat and cannot outlive it |
+
+

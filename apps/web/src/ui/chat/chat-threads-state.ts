@@ -10,7 +10,7 @@ export type ChatThreadsState = {
   historyOpen: boolean;
   renaming: boolean;
   titleDraft: string;
-  confirmDelete: boolean;
+  confirmAction: "archive" | "delete" | null;
 };
 
 export const initialChatThreadsState: ChatThreadsState = {
@@ -23,7 +23,7 @@ export const initialChatThreadsState: ChatThreadsState = {
   historyOpen: false,
   renaming: false,
   titleDraft: "",
-  confirmDelete: false,
+  confirmAction: null,
 };
 
 export type ChatThreadsAction =
@@ -41,8 +41,8 @@ export type ChatThreadsAction =
   | { type: "rename-started"; title: string }
   | { type: "rename-cancelled" }
   | { type: "title-drafted"; title: string }
-  | { type: "delete-asked" }
-  | { type: "delete-cancelled" }
+  | { type: "confirm-asked"; action: "archive" | "delete" }
+  | { type: "confirm-cancelled" }
   | { type: "cleared" };
 
 export function chatThreadsReducer(
@@ -64,7 +64,7 @@ export function chatThreadsReducer(
         error: null,
         historyOpen: false,
         renaming: false,
-        confirmDelete: false,
+        confirmAction: null,
       };
     case "opened":
       return { ...state, loading: false, error: null };
@@ -80,7 +80,7 @@ export function chatThreadsReducer(
         notice: null,
         historyOpen: false,
         renaming: false,
-        confirmDelete: false,
+        confirmAction: null,
       };
     case "renamed":
       return {
@@ -94,7 +94,7 @@ export function chatThreadsReducer(
     case "notice":
       return { ...state, notice: action.message };
     case "history-opened":
-      return { ...state, historyOpen: true, renaming: false, confirmDelete: false };
+      return { ...state, historyOpen: true, renaming: false, confirmAction: null };
     case "history-closed":
       return { ...state, historyOpen: false };
     case "rename-started":
@@ -102,16 +102,16 @@ export function chatThreadsReducer(
         ...state,
         renaming: true,
         titleDraft: action.title,
-        confirmDelete: false,
+        confirmAction: null,
       };
     case "rename-cancelled":
       return { ...state, renaming: false };
     case "title-drafted":
       return { ...state, titleDraft: action.title };
-    case "delete-asked":
-      return { ...state, confirmDelete: true, renaming: false };
-    case "delete-cancelled":
-      return { ...state, confirmDelete: false };
+    case "confirm-asked":
+      return { ...state, confirmAction: action.action, renaming: false };
+    case "confirm-cancelled":
+      return { ...state, confirmAction: null };
     case "cleared":
       return { ...state, selectedId: null, loading: false, error: null, historyOpen: false };
   }
