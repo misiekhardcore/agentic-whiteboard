@@ -51,7 +51,7 @@ test.describe("live changes over a real stack", () => {
     await second.goto("/workspaces");
     await expect(second.getByRole("heading", { name: "No workspaces yet" })).toBeVisible();
 
-    await page.getByRole("button", { name: "Create your first workspace" }).click();
+    await page.getByRole("button", { name: "New workspace", exact: true }).click();
     await page.waitForURL(/\/workspaces\/[^/]+$/);
 
     await expect(second.getByRole("heading", { name: "Untitled workspace" })).toBeVisible({

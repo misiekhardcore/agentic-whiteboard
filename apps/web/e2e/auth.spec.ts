@@ -20,21 +20,21 @@ async function signOut(page: Page): Promise<void> {
   await page.getByRole("menuitem", { name: "Sign out" }).click();
 }
 
-test("signing up lands in the new account's index and survives a reload", async ({ page }) => {
+test("signing up lands on the dashboard and survives a reload", async ({ page }) => {
   const person = await signUp(page);
 
-  await expect(page.getByRole("heading", { name: "Workspaces", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What are we planning today?" })).toBeVisible();
   await openAccountMenu(page);
   await expect(page.getByText(person.email)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("heading", { name: "No workspaces yet" })).toBeVisible();
+  await expect(page.getByText("Nothing yet.")).toBeVisible();
 
   await page.reload();
 
   await openAccountMenu(page);
   await expect(page.getByText(person.email)).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("heading", { name: "Workspaces", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What are we planning today?" })).toBeVisible();
 });
 
 test("a wrong password and an unknown address answer the same sentence", async ({ page }) => {
@@ -143,7 +143,7 @@ test("a reset link sets a new password and ends the sessions opened before it", 
     await resetPage.getByLabel("Email").fill(person.email);
     await resetPage.getByLabel("Password").fill(newPassword);
     await resetPage.getByRole("button", { name: "Sign in" }).click();
-    await resetPage.waitForURL((url) => url.pathname === "/workspaces");
+    await resetPage.waitForURL((url) => url.pathname === "/dashboard");
   } finally {
     await resetContext.close();
   }
@@ -166,9 +166,9 @@ test("a workspace in another account is not found and does not switch the accoun
     ).toBeVisible();
     await outsiderPage.goto("/");
     await expect(
-      outsiderPage.getByRole("heading", { name: "Workspaces", exact: true }),
+      outsiderPage.getByRole("heading", { name: "What are we planning today?" }),
     ).toBeVisible();
-    await expect(outsiderPage.getByRole("heading", { name: "No workspaces yet" })).toBeVisible();
+    await expect(outsiderPage.getByText("Nothing yet.")).toBeVisible();
     expect(member.email).toContain("@example.com");
   } finally {
     await outsider.close();

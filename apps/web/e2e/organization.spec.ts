@@ -41,7 +41,7 @@ test("a person creates one organization, invites someone, changes their role and
     await signUpWith(inviteePage, { name: "Grace Member", email: inviteeEmail });
     await inviteePage.goto(`/invite/${invitationId}`);
     await inviteePage.getByRole("button", { name: "Accept invitation" }).click();
-    await inviteePage.waitForURL((url) => url.pathname === "/workspaces");
+    await inviteePage.waitForURL((url) => url.pathname === "/dashboard");
 
     await inviteePage.goto("/dashboard/organization");
     await expect(inviteePage.getByRole("heading", { name: "Orbit Studio" })).toBeVisible();

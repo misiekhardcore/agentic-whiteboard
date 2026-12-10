@@ -1,5 +1,5 @@
 export const routes = {
-  home: "/workspaces",
+  home: "/dashboard",
   signIn: "/sign-in",
   signUp: "/sign-up",
   forgotPassword: "/forgot-password",

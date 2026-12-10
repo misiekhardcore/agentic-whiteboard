@@ -44,7 +44,7 @@ export async function signUpWith(
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await page.waitForURL((url) => url.pathname === "/workspaces");
+  await page.waitForURL((url) => url.pathname === "/dashboard");
 
   await queryDb(`update "user" set email_verified = true where email = $1`, [email]);
 

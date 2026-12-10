@@ -7,8 +7,6 @@ import { WORKSPACE_NAME_MAX } from "@v2/capabilities";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { AgentPanel } from "./_components/AgentPanel";
-import { CanvasActions } from "./_components/CanvasActions";
 import { CanvasBoard } from "./_components/CanvasBoardMount";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
@@ -22,6 +20,8 @@ import { probeDocService, resolveDocService } from "@/src/server/doc-service";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
 import type { WorkspaceView } from "@/src/server/workspace-view";
+import { CanvasActions } from "@/src/ui/chat/CanvasActions";
+import { ChatPanel } from "@/src/ui/chat/ChatPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -139,7 +139,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 aria-label="Agent"
                 className="flex h-[60dvh] min-h-0 flex-col lg:sticky lg:top-4 lg:h-[calc(100svh-var(--app-header-height)-2rem)]"
               >
-                <AgentPanel workspaceId={id} />
+                <ChatPanel context={{ workspaceId: id, workspaceName: view.title }} />
               </aside>
             </div>
           </CanvasActions>

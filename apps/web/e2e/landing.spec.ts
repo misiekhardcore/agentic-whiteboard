@@ -23,11 +23,11 @@ test("choosing a plan carries it through sign-up", async ({ page }) => {
   expect(redirectTo).toBe("/dashboard/billing?plan=team");
 });
 
-test("a signed-in visit to the root opens the workspaces index", async ({ page }) => {
+test("a signed-in visit to the root opens the dashboard", async ({ page }) => {
   await signUp(page);
 
   await page.goto("/");
 
-  await page.waitForURL((url) => url.pathname === "/workspaces");
-  await expect(page.getByRole("heading", { name: "Workspaces", exact: true })).toBeVisible();
+  await page.waitForURL((url) => url.pathname === "/dashboard");
+  await expect(page.getByRole("heading", { name: "What are we planning today?" })).toBeVisible();
 });
