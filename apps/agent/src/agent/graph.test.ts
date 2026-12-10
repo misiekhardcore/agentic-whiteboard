@@ -419,3 +419,32 @@ describe("the agent graph", () => {
     expect(JSON.stringify(shown)).not.toContain("truncated");
   });
 });
+
+describe("the agent graph's step limit", () => {
+  it("keeps going past the runtime's default limit", async () => {
+    const rounds = 30;
+    const model = new ScriptedChatModel([
+      ...Array.from(
+        { length: rounds },
+        (_, index) =>
+          new AIMessage({
+            content: "",
+            tool_calls: [
+              {
+                id: `call-${index}`,
+                name: "doc.read",
+                args: { workspaceId: "ws-1", view: { kind: "outline" } },
+              },
+            ],
+          }),
+      ),
+      new AIMessage("Done after many reads."),
+    ]);
+    const deps = dependencies(model);
+
+    const outcome = await runAgentTurn(deps, "Read it until you are sure.");
+
+    expect(outcome).toEqual({ status: "idle" });
+    expect(model.calls).toHaveLength(rounds + 1);
+  });
+});

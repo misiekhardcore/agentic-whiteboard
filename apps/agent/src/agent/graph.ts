@@ -59,6 +59,8 @@ export type AgentGraphDependencies = {
 
 export const RATE_LIMIT_WAITS = 3;
 
+export const GRAPH_RECURSION_LIMIT = 1_000;
+
 const RATE_LIMIT_MAX_WAIT_MS = 60_000;
 
 const RATE_LIMIT_FALLBACK_MS = 10_000;
@@ -364,6 +366,7 @@ function pendingOf(snapshot: Snapshot): ToolApproval[] {
 
 function configOf(dependencies: AgentGraphDependencies): Record<string, unknown> {
   return {
+    recursionLimit: GRAPH_RECURSION_LIMIT,
     configurable: { thread_id: dependencies.run.conversationId },
   };
 }
