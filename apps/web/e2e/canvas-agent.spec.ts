@@ -94,7 +94,7 @@ test("the open board applies an agent action and undo takes it away", async ({ p
   const before = (await agentShapes(DEMO_WORKSPACE)).length;
   const beforeRevision = await revisionOf(DEMO_WORKSPACE);
 
-  await expect(page.getByText("Nothing asked yet")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("chat-empty")).toBeVisible({ timeout: 30_000 });
   await page.getByLabel("Message the agent").fill("Add a card to the canvas.");
   await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
   await page.getByRole("button", { name: "Send" }).click();
