@@ -10,7 +10,7 @@ import { requireActor } from "@/src/server/identity/actor";
 export const metadata: Metadata = homeMetadata;
 
 export default async function RootPage() {
-  if (await requireActor()) redirect(routes.workspaces);
+  if (await requireActor()) redirect(routes.dashboard);
 
   return <LandingPage />;
 }

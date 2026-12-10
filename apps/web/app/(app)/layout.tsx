@@ -10,6 +10,7 @@ import { loadBillingView } from "@/src/server/billing/view";
 import { requireActor } from "@/src/server/identity/actor";
 import { AppShell } from "@/src/ui/AppShell";
 import { ChangesSurface } from "@/src/ui/changes/ChangesSurface";
+import { ChatSessionProvider } from "@/src/ui/chat/chat-session";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -38,7 +39,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       }
       createWorkspaceAction={createWorkspaceAction}
     >
-      <ChangesSurface>{children}</ChangesSurface>
+      <ChangesSurface>
+        <ChatSessionProvider>{children}</ChatSessionProvider>
+      </ChangesSurface>
     </AppShell>
   );
 }

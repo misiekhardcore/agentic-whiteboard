@@ -1,0 +1,75 @@
+# The chat panel: one component, one history, a context per surface
+
+Status: accepted · Date: 2026-12-09 · Scope: chat panel (issue #130)
+
+## Context
+
+A chat thread belongs to a person, not to a workspace (#128). The conversation
+therefore has one list on every surface that shows it: the dashboard, the board
+and a workspace's split view. Three panels that each fetch the history would
+drift, and a panel that filters its list by workspace would contradict the
+thread's ownership.
+
+The surfaces also place the panel differently. The dashboard puts it in the hero
+under the person's name, the board puts it in a column beside the columns, and a
+workspace puts it in the right column of the split view. The panel must keep its
+draft, stream and selected chat while a person moves between them.
+
+## Decision
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| One component | `ChatPanel` is the only component that mounts the composer, and `chat-panel-conformance.test.ts` fails when a second file imports `PromptInput` or calls `useChat`. | The ticket's rule is a test, not a review habit. |
+| One history | The panel renders the person's whole active and archived list on every surface. A `context` prop only names the workspace the next run acts on; it is never a filter. | A thread has no workspace owner. Filtering would make a chat disappear from its own history. |
+| State above the routes | `ChatSessionProvider` sits in the `(app)` layout, inside `ChangesSurface`, and holds the thread list, transcript, run state, approvals, draft and selection. Each surface renders one `ChatPanel` with its own context. | The provider outlives every navigation, so opening a card keeps the draft, the stream and the selected chat. The visual layout still belongs to the page. |
+| Context prop | The dashboard and the board pass `null`; a workspace passes `{ workspaceId, workspaceName }`. The composer states what the next run will act on, and the turn body names the workspace only when the surface has one. | The run's workspace is a fact of the surface that started it, not of the thread. |
+| Selection across reloads | The selected thread id is kept in `sessionStorage`, so a reload reopens the chat a person was reading instead of the newest one. | The checkpoint holds the transcript; the selection is a client preference. |
+| Created workspaces | A run from the dashboard or the board still enters the workspace it created (#88). A thread opened on a workspace surface does not navigate. | Creation is an outcome the person asked for; a loaded transcript is history. |
+| Live list | The provider re-reads the thread list when the `threads` change key arrives. | A second tab renames or creates a chat without a second socket. |
+| Landing | A signed-in visit to `/` and a successful sign-in open `/dashboard`; `/workspaces` remains the board. | The landing page answers "what changed and what do I do next" with chat, recent work and a create action. |
+
+## Flow
+
+1. The `(app)` layout mounts `ChatSessionProvider` once for the signed-in shell.
+2. A surface renders `ChatPanel` with its context: none on `/dashboard` and
+   `/workspaces`, the workspace on `/workspaces/:id`.
+3. The provider loads the person's threads, reopens the remembered one, and
+   shows it in the panel.
+4. A new chat is created with the surface's workspace as its context hint. The
+   turn body carries the same workspace, so only a workspace surface gives the
+   run a workspace.
+5. A thread created or renamed anywhere in the app updates the provider's list,
+   and every surface shows it without a reload.
+
+## What this does not add
+
+- **Branching** stays #131; a branch copies turns and does not change the panel.
+- **A second socket** is not introduced. The panel consumes the `threads` change
+  key through the existing changes channel.
+- **A floating panel** is not introduced. The page owns the panel's geometry; the
+  provider owns its state.
+
+## Consequences
+
+- The dashboard, the board and a workspace show the same conversation history.
+- The composer names the workspace its run will act on, or says there is none.
+- A second chat panel cannot land unnoticed: the conformance suite names the one
+  file the composer may live in.
+- A reload reopens the chat a person was reading, and navigation never loses a
+  draft or a running stream.
+
+## Revision 2026-12-10: the panel keeps v1's shape, and its state is a reducer
+
+The first cut wrapped the whole conversation in a card with its own header bar,
+a bordered History row and the example prompts above the field. v1 puts the
+conversation on the surface itself: a title row, a pill for a new conversation,
+the thread, and the field in a card with the examples under it. The panel now
+does the same: no outer card, a "New conversation" pill, a History pill, and the
+examples below the composer.
+
+The session state moved out of `chat-session.tsx` into
+`chat-run-state.ts`, a reducer in the pattern `chat-threads-state.ts` already
+uses. The hook keeps the effects and the calls; the reducer owns the run, the
+approvals, the draft and the notices, and `chat-run-state.test.ts` fixes what
+survives a thread load and a clear.
+

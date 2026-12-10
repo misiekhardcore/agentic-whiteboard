@@ -6,6 +6,7 @@ test("the index lists the account's workspaces and a blank create lands in the n
   page,
 }) => {
   await signUp(page);
+  await page.goto("/workspaces");
 
   await expect(page.getByRole("heading", { name: "Workspaces", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No workspaces yet" })).toBeVisible();

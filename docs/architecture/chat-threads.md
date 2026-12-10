@@ -50,9 +50,9 @@ checkpoint, which the agent service alone writes.
 
 ## What this does not add
 
-- **One panel on every surface** is #130. This slice adds the header, menu,
-  history and archived list to the existing panel; it does not mount a second
-  surface.
+- **The one panel on every surface** is recorded in
+  [chat-panel-surfaces](chat-panel-surfaces.md). The lifecycle is the row, the
+  checkpoint and this management surface; the panel only renders it.
 - **Branching from an earlier message** is #131. A branch copies turns; it does
   not change how a thread is managed.
 - **A generated title** is not introduced. The title is the first message's

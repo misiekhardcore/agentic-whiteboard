@@ -1,0 +1,43 @@
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+const webRoot = fileURLToPath(new URL("../../..", import.meta.url));
+
+function sourceFiles(directory: string): string[] {
+  return readdirSync(directory).flatMap((entry) => {
+    if (entry === "node_modules" || entry === ".next" || entry === "e2e") return [];
+
+    const path = join(directory, entry);
+    if (statSync(path).isDirectory()) return sourceFiles(path);
+    if (!/\.(ts|tsx)$/.test(entry) || entry.endsWith(".test.ts") || entry.endsWith(".test.tsx")) {
+      return [];
+    }
+
+    return [path];
+  });
+}
+
+function filesMatching(pattern: RegExp): string[] {
+  return sourceFiles(webRoot)
+    .filter((path) => pattern.test(readFileSync(path, "utf8")))
+    .map((path) => relative(webRoot, path).replaceAll("\\", "/"));
+}
+
+describe("one chat panel on every surface", () => {
+  it("keeps the conversation hook in one place", () => {
+    expect(filesMatching(/\buseChat\(/)).toEqual(["src/ui/chat/chat-session.tsx"]);
+  });
+
+  it("keeps the composer in one component", () => {
+    expect(filesMatching(/PromptInput/)).toEqual(["src/ui/chat/ChatPanel.tsx"]);
+  });
+
+  it("mounts the conversation state above the routes, so navigation keeps it", () => {
+    const layout = readFileSync(join(webRoot, "app/(app)/layout.tsx"), "utf8");
+
+    expect(layout).toContain("ChatSessionProvider");
+  });
+});

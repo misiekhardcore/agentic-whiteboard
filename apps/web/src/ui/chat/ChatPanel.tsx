@@ -1,0 +1,293 @@
+"use client";
+
+import { ChatError } from "@konopskidev/ui/components/ai/chat-error";
+import { PromptInput } from "@konopskidev/ui/components/ai/prompt-input";
+import { TypingIndicator } from "@konopskidev/ui/components/ai/typing-indicator";
+import { Button } from "@konopskidev/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@konopskidev/ui/components/dropdown-menu";
+import { Input } from "@konopskidev/ui/components/input";
+import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@konopskidev/ui/components/message-scroller";
+import { Spinner } from "@konopskidev/ui/components/spinner";
+import { CHAT_TITLE_MAX } from "@v2/contracts";
+import type { AgentThread } from "@v2/contracts";
+import { Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+
+import { answerShowsContent } from "./agent-transcript";
+import { ApprovalCard } from "./ApprovalCard";
+import { useOptionalCanvasActions } from "./CanvasActions";
+import { runWorkspaceIdOf } from "./chat-context";
+import type { ChatSurfaceContext } from "./chat-context";
+import { useChatSession } from "./chat-session";
+import { ChatHistoryList } from "./ChatHistoryList";
+import { ChatMessage } from "./ChatMessage";
+import { ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+
+import { routes } from "@/src/routes";
+
+function statusLine(
+  state: Pick<AgentThread, "status" | "abortReason">,
+  streaming: boolean,
+): string {
+  if (streaming && state.status !== "aborted") return "Working…";
+
+  switch (state.status) {
+    case "running":
+      return "Working…";
+    case "awaiting_approval":
+      return "Waiting for your approval.";
+    case "idle":
+      return "Idle";
+    case "interrupted":
+      return "Interrupted — the process stopped. Your next message resumes from the checkpoint.";
+    case "stopped":
+      return "Stopped by you.";
+    case "failed":
+      return "Failed — the model did not answer.";
+    case "aborted":
+      if (state.abortReason === "membership-removed") {
+        return "Stopped: you no longer have access to this workspace.";
+      }
+      return state.abortReason === null
+        ? "Stopped: authority was lost."
+        : `Stopped: ${state.abortReason}.`;
+  }
+}
+
+export function ChatPanel({
+  context,
+  examples,
+}: {
+  context: ChatSurfaceContext | null;
+  examples?: readonly string[];
+}) {
+  const session = useChatSession();
+  const router = useRouter();
+  const canvasActions = useOptionalCanvasActions();
+  const publish = canvasActions?.publish;
+  const {
+    messages,
+    approvals,
+    decide,
+    decisionError,
+    draft,
+    setDraft,
+    status,
+    freshHandovers,
+    freshWorkspaces,
+  } = session;
+  const workspaceId = runWorkspaceIdOf(context);
+
+  useEffect(() => {
+    for (const handover of freshHandovers(messages)) {
+      publish?.(handover);
+    }
+  }, [freshHandovers, messages, publish]);
+
+  useEffect(() => {
+    if (workspaceId !== null) return;
+
+    for (const created of freshWorkspaces(messages)) {
+      router.push(routes.workspace(created.id));
+    }
+  }, [freshWorkspaces, messages, router, workspaceId]);
+
+  const selected = session.selected;
+  const streaming = session.streaming;
+
+  return (
+    <div data-testid="chat-panel" className="flex h-full min-h-0 flex-col gap-3">
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-medium" data-testid="thread-title">
+            {selected?.title ?? "New chat"}
+          </p>
+          <p className="text-xs text-muted-foreground">{statusLine(session.run, streaming)}</p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button
+            variant="outline"
+            size="sm"
+            className="rounded-full"
+            onClick={() => void session.startNewChat(workspaceId ?? undefined)}
+          >
+            <Plus aria-hidden />
+            New conversation
+          </Button>
+
+          {selected === null ? null : (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon-sm" aria-label="Chat menu">
+                  ⋯
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={session.startRename}>Rename</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void session.setArchived(selected.id, true)}>
+                  Archive
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={session.askDelete}>Delete</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+      </header>
+
+      {session.renaming && selected !== null ? (
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void session.saveRename();
+          }}
+        >
+          <Input
+            value={session.titleDraft}
+            onChange={(event) => session.setTitleDraft(event.target.value)}
+            aria-label="Chat title"
+            maxLength={CHAT_TITLE_MAX}
+            autoFocus
+            className="h-8"
+          />
+          <Button type="submit" size="xs">
+            Save
+          </Button>
+          <Button type="button" variant="ghost" size="xs" onClick={session.cancelRename}>
+            Cancel
+          </Button>
+        </form>
+      ) : null}
+
+      {session.confirmDelete && selected !== null ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-border px-3 py-2 text-sm">
+          <p>
+            Delete <span className="font-medium">“{selected.title}”</span>? This removes its
+            transcript too.
+          </p>
+          <div className="flex gap-2">
+            <Button variant="destructive" size="xs" onClick={() => void session.removeSelected()}>
+              Delete
+            </Button>
+            <Button variant="ghost" size="xs" onClick={session.cancelDelete}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="flex flex-col gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          className="self-start rounded-full"
+          onClick={session.toggleHistory}
+          aria-expanded={session.historyOpen}
+        >
+          History
+        </Button>
+
+        {!session.historyOpen ? null : (
+          <div>
+            {session.listError === null ? null : (
+              <p className="text-xs text-destructive">{session.listError}</p>
+            )}
+            <ChatHistoryList
+              threads={session.threads}
+              selectedId={session.selectedId}
+              onOpen={(threadId) => void session.openThread(threadId)}
+              onRestore={(threadId) => void session.setArchived(threadId, false)}
+              onDeleteArchived={(threadId) => void session.removeArchived(threadId)}
+            />
+          </div>
+        )}
+      </div>
+
+      {session.notice === null ? null : <ChatError error={session.notice} />}
+
+      <MessageScrollerProvider autoScroll>
+        <div className="min-h-0 flex-1">
+          <MessageScroller>
+            <MessageScrollerViewport aria-label="Conversation">
+              <MessageScrollerContent className="gap-4 py-2">
+                {session.loading ? (
+                  <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <Spinner />
+                    Loading the conversation…
+                  </p>
+                ) : null}
+
+                {!session.loading && messages.length === 0 ? (
+                  <ChatEmptyState context={context} />
+                ) : null}
+
+                {messages.map((message) => (
+                  <MessageScrollerItem key={message.id} messageId={message.id}>
+                    <ChatMessage message={message} />
+                  </MessageScrollerItem>
+                ))}
+
+                {approvals.map((approval) => (
+                  <MessageScrollerItem
+                    key={approval.toolCallId}
+                    messageId={`approval-${approval.toolCallId}`}
+                  >
+                    <ApprovalCard
+                      approval={approval}
+                      onDecide={(decision) => void decide(approval, decision)}
+                    />
+                  </MessageScrollerItem>
+                ))}
+
+                {decisionError === null ? null : <ChatError error={decisionError} />}
+
+                <TypingIndicator status={status} hasContent={answerShowsContent(messages)} />
+
+                {session.composerNotice === null ? null : (
+                  <ChatError error={session.composerNotice} />
+                )}
+
+                {session.error === undefined ? null : <ChatError error={session.error} />}
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+            <MessageScrollerButton />
+          </MessageScroller>
+        </div>
+      </MessageScrollerProvider>
+
+      <div className="flex flex-col gap-2">
+        <ChatContextLine context={context} />
+        <PromptInput
+          value={draft}
+          onValueChange={setDraft}
+          onSubmit={(submission) => void session.send(submission, context)}
+          onStop={() => void session.stopRun()}
+          status={status}
+          labels={{
+            message: "Message the agent",
+            send: "Send",
+            stop: "Stop the run",
+          }}
+        />
+        {examples === undefined ? null : (
+          <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
+        )}
+      </div>
+    </div>
+  );
+}

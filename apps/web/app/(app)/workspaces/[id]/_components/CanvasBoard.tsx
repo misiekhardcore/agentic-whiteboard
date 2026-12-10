@@ -14,7 +14,7 @@ import {
 } from "tldraw";
 import "tldraw/tldraw.css";
 
-import { useCanvasActions } from "./CanvasActions";
+import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
 
 const assets: TLAssetStore = {
   upload(_asset, file) {

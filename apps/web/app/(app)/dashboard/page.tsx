@@ -3,11 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { AgentPanel } from "../workspaces/[id]/_components/AgentPanel";
+import { createWorkspaceAction } from "../workspaces/actions";
 
 import { routes, signInPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceIndex } from "@/src/server/workspace-index";
+import { EXAMPLE_PROMPTS } from "@/src/ui/chat/chat-context";
+import { ChatPanel } from "@/src/ui/chat/ChatPanel";
 import { toWorkspaceCard } from "@/src/ui/workspaces/toWorkspaceCard";
 import { WorkspaceCard } from "@/src/ui/workspaces/WorkspaceCard";
 
@@ -37,8 +39,8 @@ export default async function DashboardPage() {
             </p>
           </div>
 
-          <div className="h-[30rem] w-full">
-            <AgentPanel />
+          <div className="h-[32rem] w-full">
+            <ChatPanel context={null} examples={EXAMPLE_PROMPTS} />
           </div>
         </div>
       </section>
@@ -49,9 +51,16 @@ export default async function DashboardPage() {
       >
         <header className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-display text-h2">Latest in {session.account.name}</h2>
-          <Button asChild variant="ghost" size="sm">
-            <Link href={routes.workspaces}>All workspaces</Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <form action={createWorkspaceAction}>
+              <Button type="submit" size="sm">
+                New workspace
+              </Button>
+            </form>
+            <Button asChild variant="ghost" size="sm">
+              <Link href={routes.workspaces}>All workspaces</Link>
+            </Button>
+          </div>
         </header>
 
         {recent.length === 0 ? (

@@ -31,7 +31,7 @@ test("the invited person joins once and a second acceptance is refused", async (
     await expect(inviteePage.getByText(/E2E person invited/)).toBeVisible();
 
     await inviteePage.getByRole("button", { name: "Accept invitation" }).click();
-    await inviteePage.waitForURL((url) => url.pathname === "/workspaces");
+    await inviteePage.waitForURL((url) => url.pathname === "/dashboard");
 
     const members = await queryDb<{ role: string }>(
       `select m.role from member m

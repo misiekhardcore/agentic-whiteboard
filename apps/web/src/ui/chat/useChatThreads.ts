@@ -1,6 +1,7 @@
 import type { AgentThread, ChatThreadSummary } from "@v2/contracts";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
+import { readSelectedThread, rememberSelectedThread } from "./chat-selection";
 import { chatThreadsReducer, initialChatThreadsState } from "./chat-threads-state";
 import { activeThreads, nextThreadId } from "./thread-list";
 
@@ -13,12 +14,22 @@ import {
   renameThread,
 } from "@/src/ui/agent/chat-client";
 
+function browserSelection(): string | null {
+  if (typeof window === "undefined") return null;
+
+  return readSelectedThread(window.sessionStorage);
+}
+
+function rememberSelection(threadId: string | null): void {
+  if (typeof window === "undefined") return;
+
+  rememberSelectedThread(window.sessionStorage, threadId);
+}
+
 export function useChatThreads({
-  workspaceId,
   showThread,
   clearThread,
 }: {
-  workspaceId?: string;
   showThread: (thread: AgentThread) => void;
   clearThread: () => void;
 }) {
@@ -36,6 +47,7 @@ export function useChatThreads({
       }
 
       dispatch({ type: "opened" });
+      rememberSelection(threadId);
       showThread(thread);
     },
     [showThread],
@@ -55,6 +67,7 @@ export function useChatThreads({
 
   useEffect(() => {
     let active = true;
+    const remembered = browserSelection();
 
     void fetchThreads().then((answer) => {
       if (!active || choseChat.current) return;
@@ -66,13 +79,16 @@ export function useChatThreads({
 
       dispatch({ type: "list-loaded", threads: answer.threads });
 
-      const first = activeThreads(answer.threads)[0];
-      if (first === undefined) {
+      const activeList = activeThreads(answer.threads);
+      const reopened = activeList.find((thread) => thread.id === remembered);
+      const next = reopened ?? activeList[0];
+
+      if (next === undefined) {
         dispatch({ type: "idle" });
         return;
       }
 
-      void openThread(first.id);
+      void openThread(next.id);
     });
 
     return () => {
@@ -94,23 +110,30 @@ export function useChatThreads({
     showThread(thread);
   }, [showThread, state.selectedId]);
 
-  const createThread = useCallback(async (): Promise<boolean> => {
-    choseChat.current = true;
+  const createThread = useCallback(
+    async (workspaceId?: string): Promise<boolean> => {
+      choseChat.current = true;
 
-    const answer = await newThread(workspaceId);
-    if ("error" in answer) {
-      dispatch({ type: "notice", message: answer.error });
-      return false;
-    }
+      const answer = await newThread(workspaceId);
+      if ("error" in answer) {
+        dispatch({ type: "notice", message: answer.error });
+        return false;
+      }
 
-    dispatch({ type: "created", thread: answer.thread });
-    clearThread();
-    return true;
-  }, [clearThread, workspaceId]);
+      dispatch({ type: "created", thread: answer.thread });
+      rememberSelection(answer.thread.id);
+      clearThread();
+      return true;
+    },
+    [clearThread],
+  );
 
-  const startNewChat = useCallback(async () => {
-    await createThread();
-  }, [createThread]);
+  const startNewChat = useCallback(
+    async (workspaceId?: string) => {
+      await createThread(workspaceId);
+    },
+    [createThread],
+  );
 
   const saveRename = useCallback(async () => {
     const threadId = state.selectedId;
@@ -142,6 +165,7 @@ export function useChatThreads({
       const remaining = nextThreadId(threads, threadId);
       if (remaining === null) {
         dispatch({ type: "cleared" });
+        rememberSelection(null);
         clearThread();
         return;
       }
@@ -168,6 +192,7 @@ export function useChatThreads({
     const remaining = nextThreadId(threads, threadId);
     if (remaining === null) {
       dispatch({ type: "cleared" });
+      rememberSelection(null);
       clearThread();
       return;
     }
