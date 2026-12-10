@@ -103,7 +103,7 @@ test("a workspace page keeps the agent panel on the right, acting on that worksp
 test("a workspace page scrolls its content without moving the agent panel", async ({ page }) => {
   await enterDemoWorkspace(page);
   await page.goto("/workspaces/ws_demo");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 1280, height: 480 });
 
   const panel = agentPanel(page);
   const content = page.getByTestId("page-content");
@@ -112,6 +112,12 @@ test("a workspace page scrolls its content without moving the agent panel", asyn
   await expect(page.getByRole("heading", { name: "Demo workspace" })).toBeVisible();
 
   const before = await panel.boundingBox();
+  const room = await content.evaluate((element) => ({
+    client: element.clientHeight,
+    scroll: element.scrollHeight,
+  }));
+  expect(room.scroll).toBeGreaterThan(room.client);
+
   const scrolled = await content.evaluate((element) => {
     element.scrollTo(0, 400);
     return element.scrollTop;
