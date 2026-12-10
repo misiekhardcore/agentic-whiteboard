@@ -72,3 +72,17 @@ dashboard header, the index header and the empty index) now open one dialog that
 asks for the name and an optional description. The action turns the form into
 `workspace.create`, which writes both fields in its own transaction; the agent
 still gets the default name, because a run names a workspace for its own reason.
+
+## Revision 2026-12-10: the agent panel keeps its place while the page scrolls
+
+The panel first sat in the scrolling `main` with `position: sticky` and the
+viewport's height. But the row that holds it was clamped to the height of
+`main`, and the page inside it overflowed, so the sticky box had no room to
+move and scrolled away with the content: at the end of a workspace the panel's
+composer sat below the fold.
+
+On a wide window the row now fills `main` and the page content has its own
+scroll column; the panel is a plain full-height column beside it. The page
+scrolls, the panel does not. On a narrow window the panel still sits below the
+page and the whole surface scrolls as one, because a 70dvh panel under a
+scrolling page is easier to reach than two nested scroll areas.

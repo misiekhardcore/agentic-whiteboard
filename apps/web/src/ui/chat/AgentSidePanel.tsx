@@ -19,14 +19,16 @@ export function AgentSidePanel({
 
   return (
     <div className="flex min-h-0 w-full flex-1 flex-col lg:flex-row">
-      <div className="min-w-0 flex-1">{children}</div>
+      <div data-testid="page-content" className="min-h-0 min-w-0 flex-1 lg:overflow-y-auto">
+        {children}
+      </div>
 
       <aside
         aria-label="Agent"
         className={
           collapsed
-            ? "flex w-full shrink-0 flex-col border-t border-border lg:sticky lg:top-0 lg:h-[calc(100svh-var(--app-header-height))] lg:w-12 lg:border-s lg:border-t-0"
-            : "flex h-[70dvh] w-full shrink-0 flex-col border-t border-border lg:sticky lg:top-0 lg:h-[calc(100svh-var(--app-header-height))] lg:w-96 lg:border-s lg:border-t-0"
+            ? "flex w-full shrink-0 flex-col border-t border-border lg:h-full lg:w-12 lg:border-s lg:border-t-0"
+            : "flex h-[70dvh] w-full shrink-0 flex-col border-t border-border lg:h-full lg:w-96 lg:border-s lg:border-t-0"
         }
       >
         <header className="flex items-center justify-end gap-2 border-b border-border px-2 py-1">
