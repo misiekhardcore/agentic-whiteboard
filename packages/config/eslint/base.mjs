@@ -36,10 +36,13 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
     },
     {
       files: ["**/*.tsx"],
-      plugins: { react },
+      ...react.configs.flat.recommended,
       settings: { react: { version: "19.3" } },
       rules: {
+        ...react.configs.flat.recommended.rules,
         "react/jsx-no-leaked-render": ["error", { validStrategies: ["coerce"] }],
+        "react/prop-types": "off",
+        "react/react-in-jsx-scope": "off",
       },
     },
     {
