@@ -107,7 +107,7 @@ export function ChatMessage({
                 aria-pressed={editing}
               />
 
-              {onBranch === undefined ? null : (
+              {onBranch !== undefined && (
                 <TooltipProvider>
                   <Tooltip>
                     <TooltipContent>Branch this conversation into a new chat</TooltipContent>

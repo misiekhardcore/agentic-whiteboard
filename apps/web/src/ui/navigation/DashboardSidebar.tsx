@@ -57,7 +57,7 @@ export function DashboardSidebar({
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {group !== undefined ? (
+        {group !== undefined && (
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
@@ -65,7 +65,7 @@ export function DashboardSidebar({
                   const Icon = ICONS[item.href];
                   return (
                     <SidebarMenuLink key={item.href} href={item.href} exact>
-                      {Icon !== undefined ? <Icon aria-hidden /> : null}
+                      {Icon !== undefined && <Icon aria-hidden />}
                       {item.label}
                     </SidebarMenuLink>
                   );
@@ -73,20 +73,20 @@ export function DashboardSidebar({
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
-        ) : null}
+        )}
 
         {navigation.sidebar.slice(1).map((sidebarGroup) => (
           <SidebarGroup key={sidebarGroup.label ?? ""}>
-            {sidebarGroup.label !== null ? (
+            {sidebarGroup.label !== null && (
               <SidebarGroupLabel>{sidebarGroup.label}</SidebarGroupLabel>
-            ) : null}
+            )}
             <SidebarGroupContent>
               <SidebarMenu>
                 {sidebarGroup.items.map((item) => {
                   const Icon = ICONS[item.href];
                   return (
                     <SidebarMenuLink key={item.href} href={item.href} exclude={item.exclude}>
-                      {Icon !== undefined ? <Icon aria-hidden /> : null}
+                      {Icon !== undefined && <Icon aria-hidden />}
                       {item.label}
                     </SidebarMenuLink>
                   );
@@ -96,7 +96,7 @@ export function DashboardSidebar({
           </SidebarGroup>
         ))}
 
-        {usage !== null ? (
+        {usage !== null && (
           <SidebarGroup>
             <SidebarGroupContent className="flex flex-col gap-2 px-2">
               <p className="text-sm">
@@ -109,7 +109,7 @@ export function DashboardSidebar({
               </p>
             </SidebarGroupContent>
           </SidebarGroup>
-        ) : null}
+        )}
       </SidebarContent>
     </Sidebar>
   );

@@ -34,17 +34,17 @@ export function Header({
 
         <BrandLockup href={routes.dashboard} textClassName="whitespace-nowrap" />
 
-        {dashboard !== undefined ? (
+        {dashboard !== undefined && (
           <span className="ms-3 hidden sm:inline">
             <NavLink href={dashboard.href} label={dashboard.label} exact />
           </span>
-        ) : null}
+        )}
       </div>
 
       <div className="flex items-center gap-3">
         <HeaderThemeSwitcher />
 
-        {usage !== null ? (
+        {usage !== null && (
           <>
             <Badge variant="secondary">{usage.planName}</Badge>
             <span
@@ -54,7 +54,7 @@ export function Header({
               {usage.used} / {usage.included}
             </span>
           </>
-        ) : null}
+        )}
 
         <span data-slot="account-switcher" className="contents" />
         <span data-slot="notifications" className="contents" />

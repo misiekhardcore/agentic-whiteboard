@@ -245,7 +245,7 @@ export function ChatPanel({
 
       {session.historyOpen ? (
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
-          {session.listError === null ? null : (
+          {session.listError !== null && (
             <p className="text-xs text-destructive">{session.listError}</p>
           )}
           <ChatHistoryList
@@ -258,7 +258,7 @@ export function ChatPanel({
         </div>
       ) : (
         <>
-          {branchedFrom === null ? null : (
+          {branchedFrom !== null && (
             <BranchOriginLink
               onOpen={() => {
                 setBranchJump({

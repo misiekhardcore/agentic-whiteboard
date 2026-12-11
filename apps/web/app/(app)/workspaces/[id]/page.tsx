@@ -69,9 +69,9 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {view.revision === null ? (
+                  {view.revision !== null && (
                     <Badge variant="destructive">Document service unavailable</Badge>
-                  ) : null}
+                  )}
 
                   <form
                     action={updateWorkspaceAction.bind(null, id)}
@@ -105,7 +105,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
               </header>
 
               <div className="flex flex-col gap-5 pt-6">
-                {view.readOnly ? (
+                {view.readOnly && (
                   <Alert variant="destructive" className="banner">
                     <AlertTitle>This workspace is archived</AlertTitle>
                     <AlertDescription>
@@ -113,7 +113,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                       workspace is restored.
                     </AlertDescription>
                   </Alert>
-                ) : null}
+                )}
 
                 <section aria-label="Document">
                   <Card className="doc-shell overflow-hidden p-0">

@@ -34,7 +34,7 @@ export function CreateWorkspaceDialog({ children = "New workspace", ...buttonPro
         <DialogHeader>
           <DialogTitle>Create a new workspace</DialogTitle>
         </DialogHeader>
-        {open ? <CreateWorkspaceForm /> : null}
+        {open && <CreateWorkspaceForm />}
       </DialogContent>
     </Dialog>
   );
@@ -70,7 +70,7 @@ function CreateWorkspaceForm() {
         />
       </div>
 
-      {state.error === null ? null : (
+      {state.error !== null && (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
