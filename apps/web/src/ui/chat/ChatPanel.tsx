@@ -343,7 +343,7 @@ export function ChatPanel({
                       <ChatError error={session.composerNotice} />
                     )}
 
-                    {session.error !== null && <ChatError error={session.error} />}
+                    {!!session.error && <ChatError error={session.error} />}
                   </MessageScrollerContent>
                 </MessageScrollerViewport>
                 <MessageScrollerButton />
