@@ -18,8 +18,8 @@ export function AgentSidePanel({
   const [collapsed, setCollapsed] = useState(false);
 
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col lg:flex-row">
-      <div data-testid="page-content" className="min-h-0 min-w-0 flex-1 lg:overflow-y-auto">
+    <div className="flex w-full flex-1 flex-col lg:min-h-0 lg:flex-row">
+      <div data-testid="page-content" className="min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {children}
       </div>
 
