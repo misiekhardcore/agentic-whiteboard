@@ -237,7 +237,7 @@ describe("branching and editing a thread's checkpoint", () => {
     const response = await withServer(
       { store: memoryStubs().store, model: null, checkpointer },
       (url) =>
-        fetch(`${url}/threads/branch-1/fork`, {
+        call(`${url}/threads/branch-1/fork`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
@@ -264,13 +264,13 @@ describe("branching and editing a thread's checkpoint", () => {
     const response = await withServer(
       { store: memoryStubs().store, model: null, checkpointer },
       async (url) => {
-        await fetch(`${url}/threads/branch-1/fork`, {
+        await call(`${url}/threads/branch-1/fork`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
         });
 
-        return fetch(`${url}/threads/branch-1`);
+        return call(`${url}/threads/branch-1`);
       },
     );
 
@@ -290,7 +290,7 @@ describe("branching and editing a thread's checkpoint", () => {
     store.addRun(aRun({ id: "run-1", conversationId: "thread-1", messageId: "m1" }));
 
     const response = await withServer({ store: store.store, model: null, checkpointer }, (url) =>
-      fetch(`${url}/threads/branch-1/fork`, {
+      call(`${url}/threads/branch-1/fork`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
@@ -313,7 +313,7 @@ describe("branching and editing a thread's checkpoint", () => {
     const response = await withServer(
       { store: memoryStubs().store, model: null, checkpointer },
       (url) =>
-        fetch(`${url}/threads/thread-1/rewind`, {
+        call(`${url}/threads/thread-1/rewind`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ messageId: "m2" }),
@@ -335,13 +335,13 @@ describe("branching and editing a thread's checkpoint", () => {
     const response = await withServer(
       { store: memoryStubs().store, model: null, checkpointer },
       async (url) => {
-        await fetch(`${url}/threads/branch-1/fork`, {
+        await call(`${url}/threads/branch-1/fork`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
         });
 
-        return fetch(`${url}/threads/branch-1/rewind`, {
+        return call(`${url}/threads/branch-1/rewind`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ messageId: "m1" }),
@@ -362,7 +362,7 @@ describe("branching and editing a thread's checkpoint", () => {
     const response = await withServer(
       { store: memoryStubs().store, model: null, checkpointer },
       (url) =>
-        fetch(`${url}/threads/thread-1/rewind`, {
+        call(`${url}/threads/thread-1/rewind`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ messageId: "gone" }),
