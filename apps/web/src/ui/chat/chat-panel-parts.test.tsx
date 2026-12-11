@@ -55,7 +55,7 @@ describe("the chat panel parts", () => {
     expect(text).toContain("Archived");
   });
 
-  it("gives the conversation list its own background", () => {
+  it("stacks the conversation list and its rows", () => {
     const markup = renderToStaticMarkup(
       <ChatHistoryList
         threads={threads}
@@ -66,7 +66,8 @@ describe("the chat panel parts", () => {
       />,
     );
 
-    expect(markup).toContain("bg-card");
+    expect(markup).toContain('class="stack"');
+    expect(markup).toContain("stack-tight");
   });
 
   it("names the workspace in the composer only when the surface has one", () => {
