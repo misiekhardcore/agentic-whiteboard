@@ -1,6 +1,7 @@
 import js from "@eslint/js";
 import eslintConfigPrettier from "eslint-config-prettier";
 import importX from "eslint-plugin-import-x";
+import react from "eslint-plugin-react";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
@@ -32,6 +33,17 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
       files: ["**/*.mjs", "**/*.js"],
       plugins: { v2: { rules: { "no-comments": noComments } } },
       rules: { "v2/no-comments": "error" },
+    },
+    {
+      files: ["**/*.tsx"],
+      ...react.configs.flat.recommended,
+      settings: { react: { version: "19.3" } },
+      rules: {
+        ...react.configs.flat.recommended.rules,
+        "react/jsx-no-leaked-render": ["error", { validStrategies: ["coerce"] }],
+        "react/prop-types": "off",
+        "react/react-in-jsx-scope": "off",
+      },
     },
     {
       files: TYPESCRIPT_FILES,

@@ -33,6 +33,42 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[id]
   const invitationPath = routes.invite(id);
   const invitedAsAnotherPerson =
     session !== null && session.person.email.toLowerCase() !== invitation.email.toLowerCase();
+  const content = !pending ? (
+    <Alert>
+      <AlertDescription>
+        {invitation.expired
+          ? "This invitation has expired. Ask a team admin to send a new one."
+          : "This invitation is no longer pending."}
+      </AlertDescription>
+    </Alert>
+  ) : session === null ? (
+    <>
+      <p className="text-sm text-muted-foreground">
+        Sign in with {invitation.email} to accept the invitation.
+      </p>
+      <Button asChild className="w-full">
+        <Link href={signInPath(invitationPath)}>Sign in to accept</Link>
+      </Button>
+      <Button asChild variant="outline" className="w-full">
+        <Link href={signUpPath(invitationPath)}>Create an account</Link>
+      </Button>
+    </>
+  ) : invitedAsAnotherPerson ? (
+    <Alert variant="destructive">
+      <AlertDescription>
+        This invitation is for {invitation.email}, but you are signed in as {session.person.email}.
+        Sign in with the invited address to accept.
+      </AlertDescription>
+    </Alert>
+  ) : !session.person.emailVerified ? (
+    <Alert>
+      <AlertDescription>
+        Verify {invitation.email} before accepting. The verification link is in that inbox.
+      </AlertDescription>
+    </Alert>
+  ) : (
+    <AcceptInvitationForm invitationId={invitation.id} />
+  );
 
   return (
     <main className="flex min-h-svh items-center justify-center bg-muted px-4 py-16">
@@ -47,45 +83,7 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[id]
             </CardDescription>
           </CardHeader>
 
-          <CardContent className="flex flex-col gap-4">
-            {!pending ? (
-              <Alert>
-                <AlertDescription>
-                  {invitation.expired
-                    ? "This invitation has expired. Ask a team admin to send a new one."
-                    : "This invitation is no longer pending."}
-                </AlertDescription>
-              </Alert>
-            ) : session === null ? (
-              <>
-                <p className="text-sm text-muted-foreground">
-                  Sign in with {invitation.email} to accept the invitation.
-                </p>
-                <Button asChild className="w-full">
-                  <Link href={signInPath(invitationPath)}>Sign in to accept</Link>
-                </Button>
-                <Button asChild variant="outline" className="w-full">
-                  <Link href={signUpPath(invitationPath)}>Create an account</Link>
-                </Button>
-              </>
-            ) : invitedAsAnotherPerson ? (
-              <Alert variant="destructive">
-                <AlertDescription>
-                  This invitation is for {invitation.email}, but you are signed in as{" "}
-                  {session.person.email}. Sign in with the invited address to accept.
-                </AlertDescription>
-              </Alert>
-            ) : !session.person.emailVerified ? (
-              <Alert>
-                <AlertDescription>
-                  Verify {invitation.email} before accepting. The verification link is in that
-                  inbox.
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <AcceptInvitationForm invitationId={invitation.id} />
-            )}
-          </CardContent>
+          <CardContent className="flex flex-col gap-4">{content}</CardContent>
         </Card>
       </div>
     </main>

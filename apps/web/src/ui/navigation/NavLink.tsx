@@ -14,11 +14,12 @@ export function NavLink({
 }) {
   const pathname = usePathname();
   const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const ariaCurrent = active ? "page" : undefined;
 
   return (
     <Link
       href={href}
-      aria-current={active ? "page" : undefined}
+      aria-current={ariaCurrent}
       className={
         active
           ? "font-medium text-foreground"

@@ -22,20 +22,20 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const billing = await loadBillingView(session);
   const failure = billing?.paymentFailure ?? null;
+  const usage =
+    billing === null
+      ? null
+      : {
+          planName: billing.plan.name,
+          used: billing.credits.used,
+          included: billing.credits.included,
+        };
 
   return (
     <AppShell
       session={session}
       banner={failure === null ? undefined : <PaymentBanner failure={failure} />}
-      usage={
-        billing === null
-          ? null
-          : {
-              planName: billing.plan.name,
-              used: billing.credits.used,
-              included: billing.credits.included,
-            }
-      }
+      usage={usage}
     >
       <ChangesSurface>
         <ChatSessionProvider>{children}</ChatSessionProvider>

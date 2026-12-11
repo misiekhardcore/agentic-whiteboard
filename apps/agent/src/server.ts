@@ -1,9 +1,19 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import type { BaseMessage } from "@langchain/core/messages";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
+import { Overwrite } from "@langchain/langgraph";
 import type { WorkspaceReader } from "@v2/capabilities";
-import { isApprovalDecision } from "@v2/contracts";
+import {
+  CHAT_BRANCH_MISSING,
+  CHAT_BRANCH_UNFINISHED,
+  CHAT_EDIT_BUSY,
+  CHAT_EDIT_COPIED,
+  CHAT_EDIT_MISSING,
+  isApprovalDecision,
+  threadTitleFromMessage,
+} from "@v2/contracts";
 import type { AgentApprovalView, AgentRunStatus, AgentThread, AuditRecorder } from "@v2/contracts";
 import { createAgentStore, createDatabase, createThreadStore, createWorkspaceStore } from "@v2/db";
 import type { AgentRun, AgentStores, ThreadStores } from "@v2/db";
@@ -13,9 +23,15 @@ import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
 
 import { createPostgresCheckpointer, databaseUrlFromEnvironment } from "./agent/checkpoint";
-import { pendingApprovals, readCheckpoint, resumeAgentTurn, runAgentTurn } from "./agent/graph";
+import {
+  createAgentGraph,
+  pendingApprovals,
+  readCheckpoint,
+  resumeAgentTurn,
+  runAgentTurn,
+} from "./agent/graph";
 import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
-import { toUiMessages } from "./agent/messages";
+import { branchPrefix, lastHumanText, messageTarget, toUiMessages } from "./agent/messages";
 import { modelFromEnvironment } from "./agent/model";
 import { agentWorkspaces, createToolCatalog } from "./agent/tools";
 import type { AgentRunContext, ToolCatalog } from "./agent/tools";
@@ -233,6 +249,139 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     };
   }
 
+  function graphForThread(
+    deps: Resolved,
+    conversationId: string,
+    workspaceId: string | null = null,
+  ): AgentGraphDependencies {
+    return {
+      model: deps.model as BaseChatModel,
+      catalog: deps.catalog,
+      authority: { check: () => Promise.resolve({ ok: true }) },
+      checkpointer: deps.checkpointer as BaseCheckpointSaver,
+      run: {
+        runId: "",
+        conversationId,
+        messageId: "",
+        workspaceId,
+        accountId: "",
+        requestedByUserId: "",
+      },
+    };
+  }
+
+  async function threadMessages(deps: Resolved, threadId: string): Promise<BaseMessage[]> {
+    return readCheckpoint(graphForThread(deps, threadId));
+  }
+
+  async function forkThread(
+    response: ServerResponse,
+    newThreadId: string,
+    body: unknown,
+  ): Promise<void> {
+    if (
+      !isRecord(body) ||
+      typeof body.sourceThreadId !== "string" ||
+      typeof body.messageId !== "string"
+    ) {
+      sendJson(response, 400, { error: "A branch needs the chat and the message it starts at." });
+      return;
+    }
+
+    if (body.sourceThreadId === newThreadId) {
+      sendJson(response, 400, { error: "A chat cannot branch from itself." });
+      return;
+    }
+
+    const deps = dependencies();
+    if (deps.checkpointer === null) {
+      sendJson(response, 503, { error: "The transcript store is not configured." });
+      return;
+    }
+
+    const messages = await threadMessages(deps, body.sourceThreadId);
+    const target = messageTarget(messages, body.messageId);
+    const prefix = branchPrefix(messages, body.messageId);
+
+    if (target === null || prefix === null) {
+      sendJson(response, 404, { code: "missing", error: CHAT_BRANCH_MISSING });
+      return;
+    }
+
+    const prompt = [...messages.slice(0, target.index + 1)].reverse().find((message) => {
+      return message.getType() === "human";
+    });
+    const promptId = prompt?.id;
+    const run =
+      promptId === undefined
+        ? undefined
+        : (await deps.store.runsIn(body.sourceThreadId)).find((one) => one.messageId === promptId);
+
+    if (run !== undefined && (run.status === "running" || run.status === "awaiting_approval")) {
+      sendJson(response, 409, { code: "unfinished", error: CHAT_BRANCH_UNFINISHED });
+      return;
+    }
+
+    const destination = graphForThread(deps, newThreadId);
+    await createAgentGraph(destination).updateState(
+      { configurable: { thread_id: newThreadId } },
+      { messages: new Overwrite(prefix), outcome: null },
+    );
+
+    sendJson(response, 200, { title: threadTitleFromMessage(lastHumanText(prefix)) });
+  }
+
+  async function rewindThread(
+    response: ServerResponse,
+    threadId: string,
+    body: unknown,
+  ): Promise<void> {
+    if (!isRecord(body) || typeof body.messageId !== "string") {
+      sendJson(response, 400, { error: "An edit needs the message it replaces." });
+      return;
+    }
+
+    const deps = dependencies();
+    if (deps.checkpointer === null) {
+      sendJson(response, 503, { error: "The transcript store is not configured." });
+      return;
+    }
+
+    const latest = await deps.store.latestRun(threadId);
+    if (latest !== null && (latest.status === "running" || latest.status === "awaiting_approval")) {
+      sendJson(response, 409, { code: "busy", error: CHAT_EDIT_BUSY });
+      return;
+    }
+
+    const messages = await threadMessages(deps, threadId);
+    const target = messageTarget(messages, body.messageId);
+
+    if (target === null) {
+      sendJson(response, 404, { code: "missing", error: CHAT_EDIT_MISSING });
+      return;
+    }
+
+    if (target.role !== "user") {
+      sendJson(response, 400, { error: "Only a prompt can be edited." });
+      return;
+    }
+
+    if (target.copied) {
+      sendJson(response, 409, { code: "copied", error: CHAT_EDIT_COPIED });
+      return;
+    }
+
+    const kept = messages.slice(0, target.index);
+    const graph = createAgentGraph(graphForThread(deps, threadId));
+
+    await graph.updateState(
+      { configurable: { thread_id: threadId } },
+      { messages: new Overwrite(kept), outcome: null },
+    );
+
+    sendJson(response, 200, { ok: true });
+  }
+
   async function advance(
     deps: Resolved,
     run: AgentRun,
@@ -306,6 +455,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
+    const retry = body.retry === true;
     const deps = dependencies();
     await deps.store.reapExpired(deps.now(), REAP_GRACE_SECONDS);
 
@@ -340,7 +490,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
             deps,
             run,
             (chunk) => writer.write(chunk),
-            (graph) => runAgentTurn(graph, text),
+            (graph) => runAgentTurn(graph, text, { retry }),
           );
           await closeRun(deps, run, outcome);
 
@@ -523,11 +673,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     let messages: AgentThread["messages"] = [];
     let approvals: AgentApprovalView[] = [];
 
-    if (deps.model !== null && deps.checkpointer !== null && run !== null) {
-      const graph = graphFor(deps, run);
+    if (deps.checkpointer !== null) {
+      const graph = graphForThread(deps, conversationId);
       messages = toUiMessages(await readCheckpoint(graph));
 
-      if (run.status === "awaiting_approval") {
+      if (run !== null && run.status === "awaiting_approval") {
         const parked = await pendingApprovals(graph);
         approvals = await Promise.all(parked.map((call) => pendingView(deps, run, call)));
       }
@@ -611,6 +761,8 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
   return createServer((request, response) => {
     const url = new URL(request.url ?? "/", "http://agent.local");
     const thread = /^\/threads\/([^/]+)$/.exec(url.pathname);
+    const fork = /^\/threads\/([^/]+)\/fork$/.exec(url.pathname);
+    const rewind = /^\/threads\/([^/]+)\/rewind$/.exec(url.pathname);
     const stop = /^\/runs\/([^/]+)\/stop$/.exec(url.pathname);
 
     const route = (async () => {
@@ -625,6 +777,16 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
       if (request.method === "POST" && url.pathname === "/turns") {
         await startTurn(request, response);
+        return;
+      }
+
+      if (request.method === "POST" && fork !== null) {
+        await forkThread(response, decodeURIComponent(fork[1] ?? ""), await readJson(request));
+        return;
+      }
+
+      if (request.method === "POST" && rewind !== null) {
+        await rewindThread(response, decodeURIComponent(rewind[1] ?? ""), await readJson(request));
         return;
       }
 

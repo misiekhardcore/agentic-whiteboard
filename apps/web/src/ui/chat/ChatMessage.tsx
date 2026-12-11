@@ -7,13 +7,22 @@ import { Response } from "@konopskidev/ui/components/ai/response";
 import { Tool } from "@konopskidev/ui/components/ai/tool";
 import type { ToolPart } from "@konopskidev/ui/components/ai/tool";
 import { Bubble, BubbleContent } from "@konopskidev/ui/components/bubble";
+import { Button } from "@konopskidev/ui/components/button";
 import {
   Message,
   MessageContent,
   MessageFooter,
   MessageGroup,
 } from "@konopskidev/ui/components/message";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@konopskidev/ui/components/tooltip";
+import { CHAT_BRANCH_MARKER } from "@v2/contracts";
 import type { UIMessage } from "ai";
+import { GitBranch } from "lucide-react";
 
 import { actionTextOf } from "./agent-transcript";
 
@@ -32,18 +41,47 @@ function readAloud(value: string): void {
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(value));
 }
 
-export function ChatMessage({ message }: { message: UIMessage }) {
+export function ChatMessage({
+  message,
+  branching = false,
+  copied = false,
+  editing = false,
+  forkPoint = false,
+  onBranch,
+  onEdit,
+  onRetry,
+}: {
+  message: UIMessage;
+  copied?: boolean;
+  forkPoint?: boolean;
+  editing?: boolean;
+  branching?: boolean;
+  onBranch?: (message: UIMessage) => void;
+  onEdit?: (message: UIMessage) => void;
+  onRetry?: () => void;
+}) {
   const mine = message.role === "user";
   const actionText = actionTextOf(message);
+  const canEdit = mine && !copied && !branching;
+  const onCopy = actionText.length > 0 ? copyAction : undefined;
+  const onReadAloud = actionText.length > 0 ? () => readAloud(actionText) : undefined;
+  const onRegenerate = !(onRetry === undefined || copied) ? onRetry : undefined;
+  const editMessage = onEdit === undefined || !canEdit ? undefined : () => onEdit(message);
 
   return (
-    <Message align={mine ? "end" : "start"}>
-      <MessageContent>
-        <MessageGroup className="w-full">
+    <MessageGroup className="w-full">
+      <Message align={mine ? "end" : "start"}>
+        <MessageContent>
+          {!!forkPoint && (
+            <p className="text-xs text-muted-foreground" data-testid="branch-marker">
+              {CHAT_BRANCH_MARKER}
+            </p>
+          )}
+
           {message.parts.map((part, index) => {
             if (part.type === "text") {
               return mine ? (
-                <Bubble key={index}>
+                <Bubble key={index} align="end">
                   <BubbleContent>{part.text}</BubbleContent>
                 </Bubble>
               ) : (
@@ -61,18 +99,42 @@ export function ChatMessage({ message }: { message: UIMessage }) {
 
             return null;
           })}
-        </MessageGroup>
 
-        {actionText.length === 0 ? null : (
-          <MessageFooter>
-            <MessageActions
-              copyValue={actionText}
-              onCopy={copyAction}
-              onReadAloud={mine ? undefined : () => readAloud(actionText)}
-            />
-          </MessageFooter>
-        )}
-      </MessageContent>
-    </Message>
+          {actionText.length > 0 && (onRetry !== undefined || onBranch !== undefined) && (
+            <MessageFooter>
+              <MessageActions
+                copyValue={actionText}
+                onCopy={onCopy}
+                onReadAloud={onReadAloud}
+                onRegenerate={onRegenerate}
+                onEdit={editMessage}
+                aria-pressed={editing}
+              />
+
+              {onBranch !== undefined && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipContent>Branch this conversation into a new chat</TooltipContent>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-muted-foreground"
+                        aria-label="Branch this conversation into a new chat"
+                        disabled={branching}
+                        onClick={() => onBranch(message)}
+                      >
+                        <GitBranch aria-hidden />
+                      </Button>
+                    </TooltipTrigger>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+            </MessageFooter>
+          )}
+        </MessageContent>
+      </Message>
+    </MessageGroup>
   );
 }

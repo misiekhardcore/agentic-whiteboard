@@ -26,7 +26,7 @@ function textOf(usage: { planName: string; used: number; included: number } | nu
       <Header session={session} navigation={navigation} usage={usage} />
     </SidebarProvider>,
   )
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<[^>]+>/g, "")
     .replace(/\s+/g, " ");
 }
 
@@ -39,6 +39,17 @@ describe("Header", () => {
     expect(text).toContain("3 / 20");
     expect(text).toContain("AL");
     expect(text).toContain("Dashboard");
+  });
+
+  it("shows the same logo and wordmark as the landing header", () => {
+    const markup = renderToStaticMarkup(
+      <SidebarProvider>
+        <Header session={session} navigation={navigation} usage={null} />
+      </SidebarProvider>,
+    );
+
+    expect(markup).toContain('src="/brand/mark.svg"');
+    expect(markup).toContain("brand-gradient");
   });
 
   it("omits the plan badge and meter when the billing view is unavailable", () => {

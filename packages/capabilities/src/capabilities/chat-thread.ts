@@ -1,4 +1,10 @@
-import { ARCHIVED_THREAD_LIFETIME_DAYS, CHANGE_KEYS, CHAT_TITLE_MAX } from "@v2/contracts";
+import {
+  ARCHIVED_THREAD_LIFETIME_DAYS,
+  CHANGE_KEYS,
+  CHAT_BRANCH_MISSING,
+  CHAT_BRANCH_UNFINISHED,
+  CHAT_TITLE_MAX,
+} from "@v2/contracts";
 import { z } from "zod";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
@@ -23,6 +29,10 @@ function summaryOf(thread: ChatThreadRecord): ChatThreadSummaryRecord {
         : { workspaceId: thread.workspaceId, workspaceName: thread.workspaceName },
     lastActivityAt: thread.updatedAt,
     archivedAt: thread.archivedAt,
+    branchedFrom:
+      thread.branchedFromId === null || thread.branchedFromMessageId === null
+        ? null
+        : { threadId: thread.branchedFromId, messageId: thread.branchedFromMessageId },
   };
 }
 
@@ -57,6 +67,73 @@ export const createChatThread = defineCapability<
     });
 
     return success({ thread: summaryOf(thread) });
+  },
+  changes: threadChanges,
+});
+
+export const branchChatThread = defineCapability<
+  { threadId: string; messageId: string; workspaceId?: string | null },
+  { thread: ChatThreadSummaryRecord },
+  ChatThreadRecord | typeof AGENT_CALL
+>({
+  name: "chat.thread.branch",
+  description: "Start a new chat that begins with a copy of this one through a chosen message.",
+  input: z.object({
+    threadId: z.string().min(1),
+    messageId: z.string().min(1),
+    workspaceId: z.string().min(1).nullable().optional(),
+  }),
+  authorize: async (context, input) => {
+    if (context.actor.type === "agent") return AGENT_CALL;
+
+    const thread = await context.threads.findById(input.threadId);
+    if (thread === null) return null;
+
+    return can(context.actor, "thread.write", thread) ? thread : null;
+  },
+  run: async (context, input, thread) => {
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.branch"]);
+
+    const newThreadId = crypto.randomUUID();
+
+    let forked: Awaited<ReturnType<typeof context.threads.fork>>;
+    try {
+      forked = await context.threads.fork({
+        newThreadId,
+        threadId: thread.id,
+        messageId: input.messageId,
+      });
+    } catch (error) {
+      return refusal(
+        "unavailable",
+        error instanceof Error
+          ? error.message
+          : "The branch could not be made. Nothing changed; try again.",
+      );
+    }
+
+    if (!forked.ok) {
+      return forked.reason === "missing"
+        ? refusal("not-found", CHAT_BRANCH_MISSING)
+        : refusal("conflict", CHAT_BRANCH_UNFINISHED);
+    }
+
+    try {
+      const created = await context.threads.create({
+        id: newThreadId,
+        userId: thread.userId,
+        accountId: thread.accountId,
+        workspaceId: input.workspaceId ?? thread.workspaceId,
+        title: forked.title,
+        branchedFromId: thread.id,
+        branchedFromMessageId: input.messageId,
+      });
+
+      return success({ thread: summaryOf(created) });
+    } catch {
+      await context.threads.remove(newThreadId).catch(() => undefined);
+      return refusal("unavailable", "The branch could not be saved. Nothing changed; try again.");
+    }
   },
   changes: threadChanges,
 });

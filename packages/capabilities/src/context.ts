@@ -150,6 +150,8 @@ export type ChatThreadRecord = {
   workspaceId: string | null;
   workspaceName: string | null;
   title: string;
+  branchedFromId: string | null;
+  branchedFromMessageId: string | null;
   archivedAt: string | null;
   deletedAt: string | null;
   updatedAt: string;
@@ -161,6 +163,7 @@ export type ChatThreadSummaryRecord = {
   context: ChatThreadContext | null;
   lastActivityAt: string;
   archivedAt: string | null;
+  branchedFrom: { threadId: string; messageId: string } | null;
 };
 
 export type ChatThreadPageRecord = {
@@ -178,11 +181,19 @@ export type ChatThreadReader = {
     cursor?: string;
   }): Promise<ChatThreadPageRecord>;
   create(input: {
+    id?: string;
     userId: string;
     accountId: string;
     workspaceId: string | null;
     title?: string;
+    branchedFromId?: string | null;
+    branchedFromMessageId?: string | null;
   }): Promise<ChatThreadRecord>;
+  fork(input: {
+    newThreadId: string;
+    threadId: string;
+    messageId: string;
+  }): Promise<{ ok: true; title: string } | { ok: false; reason: "missing" | "unfinished" }>;
   rename(input: { id: string; title: string }): Promise<ChatThreadRecord>;
   setArchived(input: {
     id: string;

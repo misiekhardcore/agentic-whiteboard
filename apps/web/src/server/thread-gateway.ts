@@ -28,6 +28,8 @@ function recordOf(row: ThreadRecord) {
     workspaceId: row.workspaceId,
     workspaceName: row.workspaceName,
     title: row.title,
+    branchedFromId: row.branchedFromId,
+    branchedFromMessageId: row.branchedFromMessageId,
     archivedAt: asIso(row.archivedAt),
     deletedAt: asIso(row.deletedAt),
     updatedAt: row.updatedAt.toISOString(),
@@ -68,6 +70,43 @@ export function threadGateway(): ChatThreadReader {
     async create(input) {
       const row = await threadStore().create(input);
       return recordOf(row);
+    },
+
+    async fork({ newThreadId, threadId, messageId }) {
+      let response: Response;
+
+      try {
+        response = await fetch(
+          `${agentBaseUrl()}/threads/${encodeURIComponent(newThreadId)}/fork`,
+          {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ sourceThreadId: threadId, messageId }),
+            cache: "no-store",
+            signal: AbortSignal.timeout(10_000),
+          },
+        );
+      } catch {
+        throw new Error("The agent service is not answering, so the branch was not made.");
+      }
+
+      if (response.status === 404) return { ok: false, reason: "missing" };
+      if (response.status === 409) return { ok: false, reason: "unfinished" };
+
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error("The branch could not be made. Nothing changed; try again.");
+      }
+
+      const title =
+        typeof body === "object" &&
+        body !== null &&
+        "title" in body &&
+        typeof body.title === "string"
+          ? body.title
+          : "New chat";
+
+      return { ok: true, title };
     },
 
     async rename(input) {

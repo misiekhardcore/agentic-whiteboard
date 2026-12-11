@@ -47,7 +47,8 @@ export function ProviderButton({ provider }: { provider: OAuthProvider }) {
 
   return (
     <Button type="submit" variant="outline" className="w-full" disabled={pending}>
-      {pending ? <Spinner /> : provider === "github" ? <GitHubIcon /> : <GoogleIcon />}
+      {!!pending && <Spinner />}
+      {!pending && (provider === "github" ? <GitHubIcon /> : <GoogleIcon />)}
       {LABELS[provider]}
     </Button>
   );

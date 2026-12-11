@@ -15,6 +15,9 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
   const visible = workspaces.filter((workspace) => matchesWorkspace(query, workspace));
   const searching = query.trim() !== "";
   const columns = groupWorkspacesByStatus(visible);
+  const summary = searching
+    ? `${visible.length} of ${workspaces.length} match “${query.trim()}”`
+    : `${workspaces.length} ${workspaces.length === 1 ? "workspace" : "workspaces"}`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -32,9 +35,7 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
           className="max-w-sm"
         />
         <p aria-live="polite" className="text-sm text-muted-foreground">
-          {searching
-            ? `${visible.length} of ${workspaces.length} match “${query.trim()}”`
-            : `${workspaces.length} ${workspaces.length === 1 ? "workspace" : "workspaces"}`}
+          {summary}
         </p>
       </div>
 

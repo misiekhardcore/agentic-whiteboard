@@ -18,13 +18,13 @@ export function AcceptInvitationForm({ invitationId }: { invitationId: string })
   return (
     <form action={formAction} className="flex flex-col gap-3">
       <input type="hidden" name="invitationId" value={invitationId} />
-      {state.error ? (
+      {state.error !== null && (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
-      ) : null}
+      )}
       <Button type="submit" disabled={pending} className="w-full">
-        {pending ? <Spinner /> : null}
+        {!!pending && <Spinner />}
         {pending ? "Joining…" : "Accept invitation"}
       </Button>
     </form>

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { EXAMPLE_PROMPTS } from "./chat-context";
 import { ChatHistoryList } from "./ChatHistoryList";
-import { ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
 
 function thread(
   id: string,
@@ -19,6 +19,7 @@ function thread(
     context: workspace === null ? null : { workspaceId: workspace, workspaceName: workspace },
     lastActivityAt: "2026-12-09T10:00:00.000Z",
     archivedAt,
+    branchedFrom: null,
   };
 }
 
@@ -54,6 +55,21 @@ describe("the chat panel parts", () => {
     expect(text).toContain("Archived");
   });
 
+  it("stacks the conversation list and its rows", () => {
+    const markup = renderToStaticMarkup(
+      <ChatHistoryList
+        threads={threads}
+        selectedId="one"
+        onOpen={() => undefined}
+        onRestore={() => undefined}
+        onDeleteArchived={() => undefined}
+      />,
+    );
+
+    expect(markup).toContain('class="stack"');
+    expect(markup).toContain("stack-tight");
+  });
+
   it("names the workspace in the composer only when the surface has one", () => {
     expect(
       textOf(<ChatContextLine context={{ workspaceId: "ws-1", workspaceName: "Launch plan" }} />),
@@ -76,6 +92,13 @@ describe("the chat panel parts", () => {
       "Describe the work you want to start, and the agent will take it from there.",
     );
     expect(without).not.toContain("Nothing asked yet");
+  });
+
+  it("links a branch back to the message it copied through", () => {
+    const markup = renderToStaticMarkup(<BranchOriginLink onOpen={() => undefined} />);
+
+    expect(markup).toContain("<button");
+    expect(markup).toContain("Branched from this message");
   });
 
   it("renders the dashboard example prompts as buttons", () => {

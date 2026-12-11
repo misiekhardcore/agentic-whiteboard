@@ -1,10 +1,15 @@
+import { AIMessage, HumanMessage } from "@langchain/core/messages";
+import type { BaseMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import type { ThreadRecord, ThreadStores } from "@v2/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createAgentGraph, readCheckpoint } from "./agent/graph";
+import type { AgentGraphDependencies } from "./agent/graph";
+import type { ToolCatalog } from "./agent/tools";
 import { createAgentServer } from "./server";
 import type { AgentServerOptions } from "./server";
-import { memoryAgentStore } from "./test-support/memory-agent-store";
+import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
 
@@ -45,6 +50,8 @@ function aThread(overrides: Partial<ThreadRecord> = {}): ThreadRecord {
     workspaceId: null,
     workspaceName: null,
     title: "New chat",
+    branchedFromId: null,
+    branchedFromMessageId: null,
     archivedAt: null,
     deletedAt: null,
     createdAt: new Date("2026-11-30T12:00:00.000Z"),
@@ -179,3 +186,180 @@ describe("the thread purge", () => {
 function memoryStubs() {
   return memoryAgentStore();
 }
+
+function graphDeps(checkpointer: MemorySaver, conversationId: string): AgentGraphDependencies {
+  return {
+    model: null as never,
+    catalog: { definitions: () => [] } as unknown as ToolCatalog,
+    authority: { check: () => Promise.resolve({ ok: true }) },
+    checkpointer,
+    run: {
+      runId: "",
+      conversationId,
+      messageId: "",
+      workspaceId: null,
+      accountId: "account-1",
+      requestedByUserId: "user-ada",
+    },
+  };
+}
+
+async function seedCheckpoint(
+  checkpointer: MemorySaver,
+  conversationId: string,
+  messages: BaseMessage[],
+) {
+  await createAgentGraph(graphDeps(checkpointer, conversationId)).updateState(
+    { configurable: { thread_id: conversationId } },
+    { messages, outcome: null },
+  );
+}
+
+describe("branching and editing a thread's checkpoint", () => {
+  it("copies the transcript through a reply and marks the copied prompts as history", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      new HumanMessage({ id: "m1", content: "Plan the schema" }),
+      new AIMessage({ id: "a1", content: "Here is the plan." }),
+      new HumanMessage({ id: "m2", content: "Now the cache" }),
+      new AIMessage({ id: "a2", content: "Here is the cache plan." }),
+    ]);
+
+    const response = await withServer(
+      { store: memoryStubs().store, model: null, checkpointer },
+      (url) =>
+        fetch(`${url}/threads/branch-1/fork`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
+        }),
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ title: "Plan the schema" });
+
+    const copied = await readCheckpoint(graphDeps(checkpointer, "branch-1"));
+    expect(copied.map((message) => message.id)).toEqual(["m1", "a1"]);
+    expect(copied[0]?.additional_kwargs.branched).toBe(true);
+  });
+
+  it("reads the copied transcript of a branch that has no run of its own", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      new HumanMessage({ id: "m1", content: "Plan the schema" }),
+      new AIMessage({ id: "a1", content: "Here is the plan." }),
+      new HumanMessage({ id: "m2", content: "Now the cache" }),
+      new AIMessage({ id: "a2", content: "Here is the cache plan." }),
+    ]);
+
+    const response = await withServer(
+      { store: memoryStubs().store, model: null, checkpointer },
+      async (url) => {
+        await fetch(`${url}/threads/branch-1/fork`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
+        });
+
+        return fetch(`${url}/threads/branch-1`);
+      },
+    );
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { messages: { id: string }[]; status: string };
+    expect(body.messages.map((message) => message.id)).toEqual(["m1", "a1"]);
+    expect(body.status).toBe("idle");
+  });
+
+  it("refuses an agent reply that has not finished", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      new HumanMessage({ id: "m1", content: "Plan the schema" }),
+      new AIMessage({ id: "a1", content: "I am still working." }),
+    ]);
+    const store = memoryStubs();
+    store.addRun(aRun({ id: "run-1", conversationId: "thread-1", messageId: "m1" }));
+
+    const response = await withServer({ store: store.store, model: null, checkpointer }, (url) =>
+      fetch(`${url}/threads/branch-1/fork`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
+      }),
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ code: "unfinished" });
+  });
+
+  it("rewinds the checkpoint before the edited prompt", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      new HumanMessage({ id: "m1", content: "Plan the schema" }),
+      new AIMessage({ id: "a1", content: "Here is the plan." }),
+      new HumanMessage({ id: "m2", content: "Now the cache" }),
+      new AIMessage({ id: "a2", content: "Here is the cache plan." }),
+    ]);
+
+    const response = await withServer(
+      { store: memoryStubs().store, model: null, checkpointer },
+      (url) =>
+        fetch(`${url}/threads/thread-1/rewind`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ messageId: "m2" }),
+        }),
+    );
+
+    expect(response.status).toBe(200);
+    const kept = await readCheckpoint(graphDeps(checkpointer, "thread-1"));
+    expect(kept.map((message) => message.id)).toEqual(["m1", "a1"]);
+  });
+
+  it("refuses to edit a copied prompt in a branch", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      new HumanMessage({ id: "m1", content: "Plan the schema" }),
+      new AIMessage({ id: "a1", content: "Here is the plan." }),
+    ]);
+
+    const response = await withServer(
+      { store: memoryStubs().store, model: null, checkpointer },
+      async (url) => {
+        await fetch(`${url}/threads/branch-1/fork`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
+        });
+
+        return fetch(`${url}/threads/branch-1/rewind`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ messageId: "m1" }),
+        });
+      },
+    );
+
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ code: "copied" });
+  });
+
+  it("refuses a message that is no longer live", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      new HumanMessage({ id: "m1", content: "Plan the schema" }),
+    ]);
+
+    const response = await withServer(
+      { store: memoryStubs().store, model: null, checkpointer },
+      (url) =>
+        fetch(`${url}/threads/thread-1/rewind`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ messageId: "gone" }),
+        }),
+    );
+
+    expect(response.status).toBe(404);
+  });
+});

@@ -49,13 +49,15 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
 
   if (view.state === "refused" && view.code === "not-found") notFound();
 
+  const agentContext =
+    view.state === "ready" ? { workspaceId: id, workspaceName: view.title } : null;
+  const agentLine = agent.status === "up" ? `up · ${agent.service}` : `down · ${agent.detail}`;
+
   return (
     <CanvasActions workspaceId={id}>
-      <AgentSidePanel
-        context={view.state === "ready" ? { workspaceId: id, workspaceName: view.title } : null}
-      >
+      <AgentSidePanel context={agentContext}>
         <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12">
-          {view.state === "ready" ? (
+          {view.state === "ready" && (
             <>
               <header className="flex flex-col gap-4 border-b border-border pb-6">
                 <div className="flex flex-col gap-1.5">
@@ -69,9 +71,9 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {view.revision === null ? (
+                  {view.revision !== null && (
                     <Badge variant="destructive">Document service unavailable</Badge>
-                  ) : null}
+                  )}
 
                   <form
                     action={updateWorkspaceAction.bind(null, id)}
@@ -105,7 +107,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
               </header>
 
               <div className="flex flex-col gap-5 pt-6">
-                {view.readOnly ? (
+                {!!view.readOnly && (
                   <Alert variant="destructive" className="banner">
                     <AlertTitle>This workspace is archived</AlertTitle>
                     <AlertDescription>
@@ -113,7 +115,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                       workspace is restored.
                     </AlertDescription>
                   </Alert>
-                ) : null}
+                )}
 
                 <section aria-label="Document">
                   <Card className="doc-shell overflow-hidden p-0">
@@ -142,7 +144,8 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 </section>
               </div>
             </>
-          ) : (
+          )}
+          {view.state !== "ready" && (
             <>
               <header className="flex flex-col gap-1.5 border-b border-border pb-6">
                 <Link
@@ -168,7 +171,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                     : "size-2 rounded-full bg-destructive"
                 }
               />
-              {agent.status === "up" ? `up · ${agent.service}` : `down · ${agent.detail}`}
+              {agentLine}
             </span>
           </footer>
         </div>

@@ -9,29 +9,62 @@ const user = {
   parts: [{ type: "text", text: "Hi" }],
 };
 
-function groupClassOf(message: unknown): string {
-  const markup = renderToStaticMarkup(<ChatMessage message={message as never} />);
-  const match = markup.match(/data-slot="message-group"[^>]*class="([^"]*)"/);
+const assistant = {
+  id: "assistant-1",
+  role: "assistant",
+  parts: [
+    { type: "reasoning", text: "Thinking" },
+    { type: "text", text: "Hello" },
+  ],
+};
 
-  return match?.[1] ?? "";
+function markupOf(message: unknown): string {
+  return renderToStaticMarkup(<ChatMessage message={message as never} />);
 }
 
-function bubbleClassOf(message: unknown): string {
-  const markup = renderToStaticMarkup(<ChatMessage message={message as never} />);
-  const match = markup.match(/data-slot="bubble"[^>]*class="([^"]*)"/);
-
-  return match?.[1] ?? "";
+function slotsOf(markup: string): string[] {
+  return [...markup.matchAll(/data-slot="([^"]+)"/g)].map((match) => match[1] ?? "");
 }
 
 describe("a chat message", () => {
-  it("spans the column with its group, so the bubble's cap is a share of the column", () => {
-    expect(groupClassOf(user).split(" ")).toContain("w-full");
+  it("wraps the message in its group, as the message docs compose it", () => {
+    const slots = slotsOf(markupOf(user));
+
+    expect(slots[0]).toBe("message-group");
+    expect(slots[1]).toBe("message");
+    expect(slots.filter((slot) => slot === "message-group")).toHaveLength(1);
   });
 
-  it("sizes the user's bubble to its text up to a share of the column", () => {
-    const classes = bubbleClassOf(user).split(" ");
+  it("keeps the group out of the message content", () => {
+    const markup = markupOf(user);
+    const content = markup.indexOf('data-slot="message-content"');
 
-    expect(classes).toContain("w-fit");
-    expect(classes).toContain("max-w-[80%]");
+    expect(markup.indexOf('data-slot="message-group"')).toBeLessThan(content);
+    expect(markup.slice(content)).not.toContain('data-slot="message-group"');
+  });
+
+  it("puts the assistant parts straight into the message content", () => {
+    const markup = markupOf(assistant);
+    const slots = slotsOf(markup);
+
+    expect(slots.slice(0, 3)).toEqual(["message-group", "message", "message-content"]);
+    expect(slots.indexOf("reasoning")).toBeLessThan(slots.indexOf("response"));
+    expect(markup.slice(markup.indexOf('data-slot="message-content"'))).not.toContain(
+      'data-slot="message-group"',
+    );
+  });
+
+  it("puts the prompt in a bubble that names the side it sits on", () => {
+    const markup = markupOf(user);
+    const slots = slotsOf(markup);
+
+    expect(slots.slice(0, 5)).toEqual([
+      "message-group",
+      "message",
+      "message-content",
+      "bubble",
+      "bubble-content",
+    ]);
+    expect(markup).toMatch(/data-slot="bubble"[^>]*data-align="end"/);
   });
 });

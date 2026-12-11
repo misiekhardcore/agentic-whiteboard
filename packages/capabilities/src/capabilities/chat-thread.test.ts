@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   archiveChatThread,
+  branchChatThread,
   createChatThread,
   deleteChatThread,
   invoke,
@@ -26,6 +27,8 @@ const thread: ChatThreadRecord = {
   workspaceId: "ws-1",
   workspaceName: "Launch plan",
   title: "New chat",
+  branchedFromId: null,
+  branchedFromMessageId: null,
   archivedAt: null,
   deletedAt: null,
   updatedAt: "2026-12-09T10:00:00.000Z",
@@ -35,9 +38,11 @@ function port(initial: ChatThreadRecord[] = [thread]): {
   threads: ChatThreadReader;
   records: ChatThreadRecord[];
   removed: string[];
+  forked: { newThreadId: string; threadId: string; messageId: string }[];
 } {
   const records = initial.map((one) => ({ ...one }));
   const removed: string[] = [];
+  const forked: { newThreadId: string; threadId: string; messageId: string }[] = [];
 
   const summaryOf = (one: ChatThreadRecord) => ({
     id: one.id,
@@ -48,6 +53,10 @@ function port(initial: ChatThreadRecord[] = [thread]): {
         : { workspaceId: one.workspaceId, workspaceName: one.workspaceName },
     lastActivityAt: one.updatedAt,
     archivedAt: one.archivedAt,
+    branchedFrom:
+      one.branchedFromId === null || one.branchedFromMessageId === null
+        ? null
+        : { threadId: one.branchedFromId, messageId: one.branchedFromMessageId },
   });
 
   const threads: ChatThreadReader = {
@@ -67,18 +76,28 @@ function port(initial: ChatThreadRecord[] = [thread]): {
     },
     create: (input) => {
       const created: ChatThreadRecord = {
-        id: `thread-${records.length + 1}`,
+        id: input.id ?? `thread-${records.length + 1}`,
         userId: input.userId,
         accountId: input.accountId,
         workspaceId: input.workspaceId,
         workspaceName: input.workspaceId === null ? null : "Launch plan",
         title: input.title ?? "New chat",
+        branchedFromId: input.branchedFromId ?? null,
+        branchedFromMessageId: input.branchedFromMessageId ?? null,
         archivedAt: null,
         deletedAt: null,
         updatedAt: "2026-12-09T11:00:00.000Z",
       };
       records.push(created);
       return Promise.resolve(created);
+    },
+    fork: (input) => {
+      forked.push(input);
+      if (input.messageId === "missing") return Promise.resolve({ ok: false, reason: "missing" });
+      if (input.messageId === "unfinished") {
+        return Promise.resolve({ ok: false, reason: "unfinished" });
+      }
+      return Promise.resolve({ ok: true, title: "Plan the schema" });
     },
     rename: (input) => {
       const found = records.find((one) => one.id === input.id);
@@ -101,7 +120,7 @@ function port(initial: ChatThreadRecord[] = [thread]): {
     },
   };
 
-  return { threads, records, removed };
+  return { threads, records, removed, forked };
 }
 
 function context(actor: Actor, threads: ChatThreadReader): CapabilityContext {
@@ -142,6 +161,91 @@ describe("chat.thread.create", () => {
     const result = await invoke(createChatThread, context(ada, threads), {});
 
     expect(result).toMatchObject({ ok: true, thread: { context: null } });
+  });
+});
+
+describe("chat.thread.branch", () => {
+  it("copies through the message into a thread that records where it came from", async () => {
+    const { threads, records, forked } = port();
+
+    const result = await invoke(branchChatThread, context(ada, threads), {
+      threadId: "thread-1",
+      messageId: "message-2",
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      thread: {
+        title: "Plan the schema",
+        branchedFrom: { threadId: "thread-1", messageId: "message-2" },
+      },
+    });
+    expect(forked).toHaveLength(1);
+    expect(forked[0]?.threadId).toBe("thread-1");
+    expect(forked[0]?.newThreadId).toBe(records[1]?.id);
+    expect(records[1]).toMatchObject({
+      userId: "user-ada",
+      accountId: "account-1",
+      branchedFromId: "thread-1",
+      branchedFromMessageId: "message-2",
+    });
+    expect(records[0]).toMatchObject({ title: "New chat", branchedFromId: null });
+  });
+
+  it("refuses a message that is no longer live", async () => {
+    const { threads, records } = port();
+
+    const result = await invoke(branchChatThread, context(ada, threads), {
+      threadId: "thread-1",
+      messageId: "missing",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+    expect(records).toHaveLength(1);
+  });
+
+  it("refuses an unfinished reply with the wait message", async () => {
+    const { threads } = port();
+
+    const result = await invoke(branchChatThread, context(ada, threads), {
+      threadId: "thread-1",
+      messageId: "unfinished",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "conflict" });
+    if (result.ok) throw new Error("expected a refusal");
+    expect(result.error).toContain("still working");
+  });
+
+  it("refuses the agent and names the chat message actions", async () => {
+    const { threads, forked } = port();
+    const agent: Actor = {
+      type: "agent",
+      runId: "run-1",
+      accountId: "account-1",
+      requestedByUserId: "user-ada",
+    };
+
+    const result = await invoke(branchChatThread, context(agent, threads), {
+      threadId: "thread-1",
+      messageId: "message-2",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    if (result.ok) throw new Error("expected a refusal");
+    expect(result.error).toContain("chat message actions");
+    expect(forked).toEqual([]);
+  });
+
+  it("refuses another person's thread without confirming it exists", async () => {
+    const { threads } = port();
+
+    const result = await invoke(branchChatThread, context(grace, threads), {
+      threadId: "thread-1",
+      messageId: "message-2",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
   });
 });
 

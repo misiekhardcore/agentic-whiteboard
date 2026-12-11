@@ -61,6 +61,19 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
       });
       return Promise.resolve(true);
     },
+    reopenFailedRun: ({ conversationId, messageId, now }) => {
+      const run = [...runs.values()].find(
+        (one) =>
+          one.conversationId === conversationId &&
+          one.messageId === messageId &&
+          one.status === "failed",
+      );
+      if (run === undefined) return Promise.resolve(null);
+
+      const reopened: AgentRun = { ...run, status: "running", abortReason: null, updatedAt: now };
+      runs.set(run.id, reopened);
+      return Promise.resolve(reopened);
+    },
     addUsage: (runId, usage: Usage) => {
       const run = runs.get(runId);
       if (run === undefined) return Promise.resolve();

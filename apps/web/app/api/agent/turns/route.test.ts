@@ -5,8 +5,14 @@ import type { SessionActor } from "@/src/server/identity/types";
 type State = {
   session: SessionActor | null;
   opened: Record<string, unknown>;
-  openedWith: { threadId: string; workspaceId: string | null; text: string }[];
-  forwarded: { runId: string; text: string }[];
+  openedWith: {
+    threadId: string;
+    workspaceId: string | null;
+    text: string;
+    editMessageId?: string | null;
+    retry?: boolean;
+  }[];
+  forwarded: { runId: string; text: string; retry: boolean }[];
 };
 
 const state = vi.hoisted((): State => ({
@@ -21,16 +27,24 @@ vi.mock("@/src/server/identity/actor", () => ({
 }));
 
 vi.mock("@/src/server/agent-runs", () => ({
-  openTurn: (input: { threadId: string; workspaceId: string | null; text: string }) => {
+  openTurn: (input: {
+    threadId: string;
+    workspaceId: string | null;
+    text: string;
+    editMessageId?: string | null;
+    retry?: boolean;
+  }) => {
     state.openedWith.push({
       threadId: input.threadId,
       workspaceId: input.workspaceId,
       text: input.text,
+      ...(input.editMessageId === undefined ? {} : { editMessageId: input.editMessageId }),
+      ...(input.retry === undefined ? {} : { retry: input.retry }),
     });
     return Promise.resolve(state.opened);
   },
-  forwardTurn: (runId: string, text: string) => {
-    state.forwarded.push({ runId, text });
+  forwardTurn: (runId: string, text: string, retry: boolean) => {
+    state.forwarded.push({ runId, text, retry });
     return Promise.resolve(new Response("stream", { status: 200 }));
   },
 }));
@@ -87,9 +101,56 @@ describe("the turn route", () => {
 
     expect(response.status).toBe(200);
     expect(state.openedWith).toEqual([
-      { threadId: "thread-1", workspaceId: null, text: "Plan a launch." },
+      {
+        threadId: "thread-1",
+        workspaceId: null,
+        text: "Plan a launch.",
+        editMessageId: null,
+        retry: false,
+      },
     ]);
-    expect(state.forwarded).toEqual([{ runId: "run-1", text: "Plan a launch." }]);
+    expect(state.forwarded).toEqual([{ runId: "run-1", text: "Plan a launch.", retry: false }]);
+  });
+
+  it("passes the message an edit replaces and the retry flag to the turn", async () => {
+    state.opened = { state: "opened", runId: "run-1", retry: true };
+
+    const response = await post({
+      threadId: "thread-1",
+      messageId: "m-2",
+      text: "Plan the cache.",
+      editMessageId: "m-1",
+      retry: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(state.openedWith[0]).toMatchObject({ editMessageId: "m-1", retry: true });
+    expect(state.forwarded).toEqual([{ runId: "run-1", text: "Plan the cache.", retry: true }]);
+  });
+
+  it("refuses an edit target or a retry flag that is not the right shape", async () => {
+    expect(
+      (
+        await post({
+          threadId: "thread-1",
+          messageId: "m-2",
+          text: "Plan the cache.",
+          editMessageId: 7,
+        })
+      ).status,
+    ).toBe(400);
+
+    expect(
+      (
+        await post({
+          threadId: "thread-1",
+          messageId: "m-2",
+          text: "Plan the cache.",
+          retry: "yes",
+        })
+      ).status,
+    ).toBe(400);
+    expect(state.forwarded).toEqual([]);
   });
 
   it("records the workspace a workspace page sent with the turn", async () => {
@@ -101,7 +162,13 @@ describe("the turn route", () => {
     });
 
     expect(state.openedWith).toEqual([
-      { threadId: "thread-1", workspaceId: "ws-1", text: "Rename this workspace." },
+      {
+        threadId: "thread-1",
+        workspaceId: "ws-1",
+        text: "Rename this workspace.",
+        editMessageId: null,
+        retry: false,
+      },
     ]);
   });
 

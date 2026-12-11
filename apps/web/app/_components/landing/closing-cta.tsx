@@ -1,9 +1,8 @@
 import { Button } from "@konopskidev/ui/components/button";
 import Link from "next/link";
 
-import { BrandLockup } from "./brand-lockup";
-
 import { landing } from "@/app/_data/landing";
+import { BrandLockup } from "@/src/ui/BrandLockup";
 
 export function ClosingCta() {
   const { id, title, lead, primaryCta, secondaryCta } = landing.closing;

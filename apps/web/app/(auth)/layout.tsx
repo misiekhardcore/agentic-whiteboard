@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { routes } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
+import { BrandLockup } from "@/src/ui/BrandLockup";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -17,9 +17,9 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
   return (
     <main className="flex min-h-svh items-center justify-center overflow-y-auto bg-muted px-4 py-16">
       <div className="flex w-full max-w-sm flex-col gap-6">
-        <Link href="/" className="text-center font-display text-xl font-semibold tracking-tight">
-          WorkspAIce
-        </Link>
+        <div className="flex justify-center">
+          <BrandLockup href="/" markClassName="size-7" textClassName="text-xl" />
+        </div>
         {children}
       </div>
     </main>

@@ -109,21 +109,21 @@ export function DocRoom({
       <p className="doc-revision text-sm text-muted-foreground" data-testid="doc-revision">
         revision <span className="font-mono text-foreground">{revision ?? "—"}</span>
       </p>
-      {saveState === "saving" ? (
+      {saveState === "saving" && (
         <p className="text-sm text-muted-foreground" role="status">
           Saving…
         </p>
-      ) : null}
-      {saveState === "saved" && savedRevision !== null ? (
+      )}
+      {saveState === "saved" && savedRevision !== null && (
         <p className="text-sm text-muted-foreground" role="status">
           Saved · rev-{savedRevision}
         </p>
-      ) : null}
-      {saveState === "refused" ? (
+      )}
+      {saveState === "refused" && (
         <p className="text-sm text-destructive" role="status">
           The save was refused.
         </p>
-      ) : null}
+      )}
       <DocConnectionLine status={status} readOnly={connectionReadOnly} />
     </>
   );

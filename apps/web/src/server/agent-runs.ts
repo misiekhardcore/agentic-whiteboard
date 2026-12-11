@@ -2,7 +2,15 @@ import { randomUUID } from "node:crypto";
 
 import { invoke, readChatThread, readWorkspace } from "@v2/capabilities";
 import type { AgentRunStatus, AgentThread, ApprovalDecision, RefusalCode } from "@v2/contracts";
-import { isAgentRunStatus, threadTitleFromMessage } from "@v2/contracts";
+import {
+  CHAT_EDIT_BUSY,
+  CHAT_EDIT_COPIED,
+  CHAT_EDIT_MISSING,
+  CHAT_RETRY_REFUSED,
+  chatMessageIntent,
+  isAgentRunStatus,
+  threadTitleFromMessage,
+} from "@v2/contracts";
 import { createAgentStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
 
@@ -20,10 +28,73 @@ function agentStore(): AgentStores {
 }
 
 export type OpenTurn =
-  | { state: "opened"; runId: string }
+  | { state: "opened"; runId: string; retry?: true }
   | { state: "existing"; runId: string; status: AgentRunStatus }
   | { state: "busy" }
   | { state: "refused"; code: RefusalCode; message: string };
+
+function textOfMessage(message: { parts: { type: string; text?: string }[] }): string {
+  return message.parts
+    .filter((part) => part.type === "text")
+    .map((part) => part.text ?? "")
+    .join("");
+}
+
+async function rewindTranscript(
+  conversationId: string,
+  messageId: string,
+): Promise<{ state: "ok" } | { state: "refused"; code: RefusalCode; message: string }> {
+  let response: Response;
+
+  try {
+    response = await fetch(
+      `${agentBaseUrl()}/threads/${encodeURIComponent(conversationId)}/rewind`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ messageId }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+  } catch {
+    return {
+      state: "refused",
+      code: "unavailable",
+      message: "The agent service is not answering, so the prompt was not edited.",
+    };
+  }
+
+  if (response.ok) return { state: "ok" };
+
+  const body: unknown = await response.json().catch(() => null);
+  const code =
+    typeof body === "object" && body !== null && "code" in body && typeof body.code === "string"
+      ? body.code
+      : null;
+
+  if (code === "copied") {
+    return { state: "refused", code: "conflict", message: CHAT_EDIT_COPIED };
+  }
+
+  if (code === "busy") {
+    return { state: "refused", code: "conflict", message: CHAT_EDIT_BUSY };
+  }
+
+  if (response.status === 404) {
+    return { state: "refused", code: "not-found", message: CHAT_EDIT_MISSING };
+  }
+
+  if (response.status === 400) {
+    return { state: "refused", code: "invalid-input", message: "Only a prompt can be edited." };
+  }
+
+  return {
+    state: "refused",
+    code: "unavailable",
+    message: "The prompt was not edited. Nothing changed; try again.",
+  };
+}
 
 export async function openTurn(input: {
   session: SessionActor;
@@ -31,6 +102,8 @@ export async function openTurn(input: {
   workspaceId: string | null;
   messageId: string;
   text: string;
+  editMessageId?: string | null;
+  retry?: boolean;
 }): Promise<OpenTurn> {
   const thread = await invoke(
     readChatThread,
@@ -57,7 +130,107 @@ export async function openTurn(input: {
     }
   }
 
-  const firstTurn = (await agentStore().latestRun(input.threadId)) === null;
+  const latest = await agentStore().latestRun(input.threadId);
+
+  async function reopenFailedPrompt(): Promise<AgentRun | "busy" | null> {
+    if (input.editMessageId === undefined || input.editMessageId === null) return null;
+
+    try {
+      return await agentStore().reopenFailedRun({
+        conversationId: input.threadId,
+        messageId: input.editMessageId,
+        now: new Date(),
+      });
+    } catch {
+      return "busy";
+    }
+  }
+
+  if (input.editMessageId !== undefined && input.editMessageId !== null) {
+    const transcript = await readThread(input.threadId, input.session.actor.accountId);
+    if (transcript.state === "unavailable") {
+      return { state: "refused", code: "unavailable", message: transcript.message };
+    }
+    if (transcript.state === "refused") {
+      return { state: "refused", code: transcript.code, message: transcript.message };
+    }
+
+    const messages = transcript.thread.messages;
+    const targetIndex = messages.findIndex((message) => message.id === input.editMessageId);
+    const target = messages[targetIndex];
+
+    if (target === undefined) {
+      return {
+        state: "refused",
+        code: "not-found",
+        message:
+          input.retry === true ? "That reply is no longer part of this chat." : CHAT_EDIT_MISSING,
+      };
+    }
+
+    const forkMessageId = thread.thread.branchedFrom?.messageId ?? null;
+    const forkIndex =
+      forkMessageId === null ? -1 : messages.findIndex((message) => message.id === forkMessageId);
+
+    if (forkIndex !== -1 && targetIndex <= forkIndex) {
+      return { state: "refused", code: "conflict", message: CHAT_EDIT_COPIED };
+    }
+
+    if (target.role !== "user") {
+      return { state: "refused", code: "invalid-input", message: "Only a prompt can be edited." };
+    }
+
+    const targetText = textOfMessage(target);
+    const isNewest = latest?.messageId === input.editMessageId;
+
+    if (input.retry === true) {
+      if (!isNewest || latest?.status !== "failed" || targetText.trim() !== input.text.trim()) {
+        return { state: "refused", code: "conflict", message: CHAT_RETRY_REFUSED };
+      }
+
+      const reopened = await reopenFailedPrompt();
+
+      if (reopened === null) {
+        return { state: "refused", code: "conflict", message: CHAT_RETRY_REFUSED };
+      }
+
+      if (reopened === "busy") return { state: "busy" };
+
+      await threadStoreHandle()
+        .touch(input.threadId)
+        .catch(() => undefined);
+
+      return { state: "opened", runId: reopened.id, retry: true };
+    }
+
+    const intent = chatMessageIntent({
+      text: input.text,
+      target: { text: targetText },
+      isNewest,
+      runStatus: latest?.status ?? null,
+    });
+
+    if (intent === "retry") {
+      const reopened = await reopenFailedPrompt();
+
+      if (reopened === "busy") return { state: "busy" };
+
+      if (reopened !== null) {
+        await threadStoreHandle()
+          .touch(input.threadId)
+          .catch(() => undefined);
+
+        return { state: "opened", runId: reopened.id, retry: true };
+      }
+    }
+
+    const rewound = await rewindTranscript(input.threadId, input.editMessageId);
+    if (rewound.state === "refused") {
+      return { state: "refused", code: rewound.code, message: rewound.message };
+    }
+  }
+
+  const firstTurn = latest === null;
 
   const opened = await openRun({
     conversationId: input.threadId,
@@ -76,6 +249,8 @@ export async function openTurn(input: {
         .nameFromFirstMessage(input.threadId, threadTitleFromMessage(input.text))
         .catch(() => undefined);
     }
+
+    return opened;
   }
 
   return opened;
@@ -125,13 +300,13 @@ export async function loadThread(session: SessionActor, threadId: string): Promi
   return readThread(threadId, session.actor.accountId);
 }
 
-export async function forwardTurn(runId: string, text: string): Promise<Response> {
+export async function forwardTurn(runId: string, text: string, retry = false): Promise<Response> {
   let upstream: Response;
   try {
     upstream = await fetch(`${agentBaseUrl()}/turns`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ runId, text }),
+      body: JSON.stringify(retry ? { runId, text, retry: true } : { runId, text }),
       cache: "no-store",
     });
   } catch {

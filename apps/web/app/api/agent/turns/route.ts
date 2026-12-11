@@ -29,6 +29,19 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "A workspace is named by its id." }, { status: 400 });
   }
 
+  const editMessageId = body.editMessageId === undefined ? null : body.editMessageId;
+  if (editMessageId !== null && typeof editMessageId !== "string") {
+    return Response.json(
+      { error: "An edited turn names the message it replaces." },
+      { status: 400 },
+    );
+  }
+
+  const retry = body.retry === undefined ? false : body.retry;
+  if (typeof retry !== "boolean") {
+    return Response.json({ error: "A retry is a yes or a no." }, { status: 400 });
+  }
+
   const text = body.text.trim();
   if (text.length === 0 || text.length > 32_000) {
     return Response.json(
@@ -43,6 +56,8 @@ export async function POST(request: Request): Promise<Response> {
     workspaceId,
     messageId: body.messageId,
     text,
+    editMessageId,
+    retry,
   });
 
   if (opened.state === "refused") {
@@ -63,5 +78,5 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ runId: opened.runId, status: opened.status });
   }
 
-  return forwardTurn(opened.runId, text);
+  return forwardTurn(opened.runId, text, opened.retry === true);
 }

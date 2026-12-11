@@ -1,4 +1,4 @@
-import { createThread, listThreads } from "@/src/server/chat-threads";
+import { branchThread, createThread, listThreads } from "@/src/server/chat-threads";
 import { requireActor } from "@/src/server/identity/actor";
 import { statusOf } from "@/src/server/refusal-status";
 
@@ -44,6 +44,35 @@ export async function POST(request: Request): Promise<Response> {
   const body: unknown = await request.json().catch(() => null);
   const workspaceId =
     isRecord(body) && typeof body.workspaceId === "string" ? body.workspaceId : null;
+
+  const branchFrom = isRecord(body) ? body.branchFrom : undefined;
+  if (branchFrom !== undefined) {
+    if (
+      !isRecord(branchFrom) ||
+      typeof branchFrom.threadId !== "string" ||
+      typeof branchFrom.messageId !== "string"
+    ) {
+      return Response.json(
+        { error: "A branch needs the chat and the message it starts at." },
+        { status: 400, headers: NO_STORE },
+      );
+    }
+
+    const branched = await branchThread(session, {
+      threadId: branchFrom.threadId,
+      messageId: branchFrom.messageId,
+      workspaceId,
+    });
+
+    if (branched.state === "refused") {
+      return Response.json(
+        { code: branched.code, error: branched.message },
+        { status: statusOf(branched.code), headers: NO_STORE },
+      );
+    }
+
+    return Response.json(branched.value, { headers: NO_STORE });
+  }
 
   const outcome = await createThread(session, workspaceId);
 
