@@ -133,16 +133,8 @@ export function ChatPanel({
 
     void load();
 
-    if (!session.streaming) {
-      return () => {
-        cancelled = true;
-      };
-    }
-
-    const timer = setInterval(() => void load(), 4_000);
     return () => {
       cancelled = true;
-      clearInterval(timer);
     };
   }, [session.streaming, session.selectedId, session.run.status]);
 

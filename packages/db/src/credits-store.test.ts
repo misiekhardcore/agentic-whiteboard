@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AgentDatabase } from "./agent-store";
 import { creditStores } from "./credits-store";
 import type { CreditStores } from "./credits-store";
-import { agentRun, entitlement, user } from "./schema";
+import { agentRun, creditReservation, entitlement, user } from "./schema";
 
 const clients: PGlite[] = [];
 let database: ReturnType<typeof drizzle>;
@@ -120,6 +120,17 @@ describe("the credit store", () => {
 
     expect(await store.reconcile({ owner, now: NOW, creditsFor })).toBe(0);
     expect(await entitlementRow()).toEqual({ used: 0, reserved: 5 });
+  });
+
+  it("takes its reservations with the entitlement that owns them", async () => {
+    await store.reserve({ owner, runId: "run-1", credits: 5, limit: 60, now: NOW });
+    await database
+      .delete(entitlement)
+      .where(
+        and(eq(entitlement.ownerType, owner.ownerType), eq(entitlement.ownerId, owner.ownerId)),
+      );
+
+    expect(await database.select().from(creditReservation)).toHaveLength(0);
   });
 
   it("drops a reservation from a period that has already rolled over", async () => {
