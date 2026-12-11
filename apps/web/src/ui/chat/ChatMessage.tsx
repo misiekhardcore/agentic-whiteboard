@@ -63,12 +63,16 @@ export function ChatMessage({
   const mine = message.role === "user";
   const actionText = actionTextOf(message);
   const canEdit = mine && !copied && !branching;
+  const onCopy = actionText.length > 0 ? copyAction : undefined;
+  const onReadAloud = actionText.length > 0 ? () => readAloud(actionText) : undefined;
+  const onRegenerate = !(onRetry === undefined || copied) ? onRetry : undefined;
+  const editMessage = onEdit === undefined || !canEdit ? undefined : () => onEdit(message);
 
   return (
     <MessageGroup className="w-full">
       <Message align={mine ? "end" : "start"}>
         <MessageContent>
-          {forkPoint && (
+          {!!forkPoint && (
             <p className="text-xs text-muted-foreground" data-testid="branch-marker">
               {CHAT_BRANCH_MARKER}
             </p>
@@ -96,14 +100,14 @@ export function ChatMessage({
             return null;
           })}
 
-          {actionText.length && (onRetry || onBranch) && (
+          {actionText.length > 0 && (onRetry !== undefined || onBranch !== undefined) && (
             <MessageFooter>
               <MessageActions
                 copyValue={actionText}
-                onCopy={actionText.length === 0 ? undefined : copyAction}
-                onReadAloud={actionText.length === 0 ? undefined : () => readAloud(actionText)}
-                onRegenerate={!(onRetry === undefined || copied) ? onRetry : undefined}
-                onEdit={onEdit === undefined || !canEdit ? undefined : () => onEdit(message)}
+                onCopy={onCopy}
+                onReadAloud={onReadAloud}
+                onRegenerate={onRegenerate}
+                onEdit={editMessage}
                 aria-pressed={editing}
               />
 

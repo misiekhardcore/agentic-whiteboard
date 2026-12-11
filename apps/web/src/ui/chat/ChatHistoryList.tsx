@@ -34,27 +34,31 @@ export function ChatHistoryList({
         <p className="text-xs text-muted-foreground">No chats yet. Send a message to start one.</p>
       ) : (
         <ul className="stack-tight">
-          {current.map((thread) => (
-            <li key={thread.id}>
-              <button
-                type="button"
-                onClick={() => onOpen(thread.id)}
-                aria-current={thread.id === selectedId ? "true" : undefined}
-                className={cn(
-                  "w-full stack-tight items-start rounded px-4 py-2 text-sm outline-none cursor-pointer hover:bg-accent",
-                  thread.id === selectedId ? "bg-accent" : "",
-                )}
-              >
-                <span className="flex items-center gap-2">
-                  <p className="truncate">{thread.title}</p>
-                  {thread.branchedFrom && <Badge variant="tag">Branched</Badge>}
-                </span>
-                <p className="truncate text-xs text-muted-foreground">
-                  {contextLabel(thread.context)} · {lastActivityLabel(thread.lastActivityAt)}
-                </p>
-              </button>
-            </li>
-          ))}
+          {current.map((thread) => {
+            const ariaCurrent = thread.id === selectedId ? "true" : undefined;
+
+            return (
+              <li key={thread.id}>
+                <button
+                  type="button"
+                  onClick={() => onOpen(thread.id)}
+                  aria-current={ariaCurrent}
+                  className={cn(
+                    "w-full stack-tight items-start rounded px-4 py-2 text-sm outline-none cursor-pointer hover:bg-accent",
+                    thread.id === selectedId ? "bg-accent" : "",
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    <p className="truncate">{thread.title}</p>
+                    {!!thread.branchedFrom && <Badge variant="tag">Branched</Badge>}
+                  </span>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {contextLabel(thread.context)} · {lastActivityLabel(thread.lastActivityAt)}
+                  </p>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
 

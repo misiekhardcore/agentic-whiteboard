@@ -16,18 +16,19 @@ export function SwitchAccountForm({
   label?: string;
 }) {
   const [state, formAction, pending] = useActionState(switchAccountAction, EMPTY_AUTH_FORM_STATE);
+  const buttonLabel = pending ? "Opening…" : label;
 
   return (
     <form action={formAction} className="flex items-center gap-2">
       <input type="hidden" name="organizationId" value={organizationId} />
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
-        {pending ? "Opening…" : label}
+        {buttonLabel}
       </Button>
-      {state.error ? (
+      {state.error !== null && (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
-      ) : null}
+      )}
     </form>
   );
 }
@@ -43,16 +44,16 @@ export function ResendVerificationForm() {
       <Button type="submit" variant="outline" size="sm" disabled={pending} className="self-start">
         {pending ? "Sending…" : "Resend verification email"}
       </Button>
-      {state.error ? (
+      {state.error !== null && (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
-      ) : null}
-      {state.notice ? (
+      )}
+      {!!state.notice && (
         <Alert>
           <AlertDescription>{state.notice}</AlertDescription>
         </Alert>
-      ) : null}
+      )}
     </form>
   );
 }

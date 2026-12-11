@@ -55,14 +55,14 @@ export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
         </Field>
       </FieldGroup>
 
-      {state.error ? (
+      {state.error !== null && (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
-      ) : null}
+      )}
 
       <Button type="submit" disabled={pending} className="w-full">
-        {pending ? <Spinner /> : null}
+        {!!pending && <Spinner />}
         {pending ? "Creating account…" : "Create account"}
       </Button>
     </form>

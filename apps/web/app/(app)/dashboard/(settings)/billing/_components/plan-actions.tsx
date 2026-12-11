@@ -11,37 +11,39 @@ const EMPTY_FORM_STATE: BillingFormState = { error: null };
 
 export function UpgradeForm({ planId, label = "Upgrade" }: { planId: string; label?: string }) {
   const [state, formAction, pending] = useActionState(checkoutAction, EMPTY_FORM_STATE);
+  const buttonLabel = pending ? "Opening checkout…" : label;
 
   return (
     <form action={formAction} className="flex flex-col gap-2">
       <input type="hidden" name="planId" value={planId} />
       <Button type="submit" disabled={pending} className="self-start">
-        {pending ? <Spinner /> : null}
-        {pending ? "Opening checkout…" : label}
+        {!!pending && <Spinner />}
+        {buttonLabel}
       </Button>
-      {state.error ? (
+      {state.error !== null && (
         <p role="alert" className="text-sm text-destructive">
           {state.error}
         </p>
-      ) : null}
+      )}
     </form>
   );
 }
 
 export function ManageForm({ label = "Manage" }: { label?: string }) {
   const [state, formAction, pending] = useActionState(portalAction, EMPTY_FORM_STATE);
+  const buttonLabel = pending ? "Opening…" : label;
 
   return (
     <form action={formAction} className="flex flex-col gap-2">
       <Button type="submit" variant="outline" disabled={pending} className="self-start">
-        {pending ? <Spinner /> : null}
-        {pending ? "Opening…" : label}
+        {!!pending && <Spinner />}
+        {buttonLabel}
       </Button>
-      {state.error ? (
+      {state.error !== null && (
         <p role="alert" className="text-sm text-destructive">
           {state.error}
         </p>
-      ) : null}
+      )}
     </form>
   );
 }

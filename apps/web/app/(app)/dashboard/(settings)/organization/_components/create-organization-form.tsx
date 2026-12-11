@@ -34,19 +34,19 @@ export function CreateOrganizationForm() {
         </Field>
       </FieldGroup>
 
-      {state.error ? (
+      {state.error !== null && (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
-      ) : null}
-      {state.notice ? (
+      )}
+      {!!state.notice && (
         <Alert>
           <AlertDescription>{state.notice}</AlertDescription>
         </Alert>
-      ) : null}
+      )}
 
       <Button type="submit" disabled={pending} className="self-start">
-        {pending ? <Spinner /> : null}
+        {!!pending && <Spinner />}
         {pending ? "Creating…" : "Create organization"}
       </Button>
     </form>

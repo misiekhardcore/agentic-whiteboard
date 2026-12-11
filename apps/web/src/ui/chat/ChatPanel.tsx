@@ -23,6 +23,7 @@ import {
 import { Spinner } from "@konopskidev/ui/components/spinner";
 import { CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
+import type { UIMessage } from "ai";
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -149,19 +150,19 @@ export function ChatPanel({
       ? null
       : (actions.find((action) => action.id === session.confirmAction) ?? null);
   const question = confirming?.confirmation ?? null;
+  const title = session.historyOpen ? "Conversations" : (selected?.title ?? "New chat");
+  const subtitle = session.historyOpen
+    ? "Open a chat to continue it, or start a new one."
+    : statusLine(session.run, streaming);
 
   return (
     <div data-testid="chat-panel" className="flex h-full min-h-0 stack card p-6">
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate" data-testid="thread-title">
-            {session.historyOpen ? "Conversations" : (selected?.title ?? "New chat")}
+            {title}
           </p>
-          <p className="text-xs text-muted-foreground">
-            {session.historyOpen
-              ? "Open a chat to continue it, or start a new one."
-              : statusLine(session.run, streaming)}
-          </p>
+          <p className="text-xs text-muted-foreground">{subtitle}</p>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
@@ -202,7 +203,7 @@ export function ChatPanel({
         </div>
       </header>
 
-      {session.renaming && selected !== null && (
+      {!!session.renaming && selected !== null && (
         <form
           className="flex items-center gap-2"
           onSubmit={(event) => {
@@ -243,7 +244,7 @@ export function ChatPanel({
         />
       )}
 
-      {session.historyOpen ? (
+      {!!session.historyOpen && (
         <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
           {session.listError !== null && (
             <p className="text-xs text-destructive">{session.listError}</p>
@@ -256,7 +257,8 @@ export function ChatPanel({
             onDeleteArchived={(threadId) => void session.removeArchived(threadId)}
           />
         </div>
-      ) : (
+      )}
+      {!session.historyOpen && (
         <>
           {branchedFrom !== null && (
             <BranchOriginLink
@@ -270,7 +272,7 @@ export function ChatPanel({
             />
           )}
 
-          {session.notice && <ChatError error={session.notice} />}
+          {session.notice !== null && <ChatError error={session.notice} />}
 
           <MessageScrollerProvider autoScroll>
             <BranchJump
@@ -282,18 +284,28 @@ export function ChatPanel({
               <MessageScroller>
                 <MessageScrollerViewport aria-label="Conversation">
                   <MessageScrollerContent className="px-6">
-                    {session.loading && (
+                    {!!session.loading && (
                       <p className="flex items-center gap-2 text-sm text-muted-foreground">
                         <Spinner />
                         Loading the conversation…
                       </p>
                     )}
 
-                    {(session.loading || !messages.length) && <ChatEmptyState context={context} />}
+                    {(!!session.loading || messages.length === 0) && (
+                      <ChatEmptyState context={context} />
+                    )}
 
                     {messages.map((message, index) => {
                       const copied = forkIndex !== -1 && index <= forkIndex;
                       const newest = index === messages.length - 1;
+                      const editMessage = streaming || copied ? undefined : session.editMessage;
+                      const branchFrom = streaming
+                        ? undefined
+                        : (chosen: UIMessage) => void session.branchFrom(chosen, context);
+                      const retryReply =
+                        newest && !copied && session.run.status === "failed"
+                          ? () => void session.retryReply(message, context)
+                          : undefined;
 
                       return (
                         <MessageScrollerItem key={message.id} messageId={message.id}>
@@ -303,17 +315,9 @@ export function ChatPanel({
                             forkPoint={message.id === forkMessageId}
                             editing={session.editingMessageId === message.id}
                             branching={session.branching === message.id}
-                            onEdit={streaming || copied ? undefined : session.editMessage}
-                            onBranch={
-                              streaming
-                                ? undefined
-                                : (chosen) => void session.branchFrom(chosen, context)
-                            }
-                            onRetry={
-                              newest && !copied && session.run.status === "failed"
-                                ? () => void session.retryReply(message, context)
-                                : undefined
-                            }
+                            onEdit={editMessage}
+                            onBranch={branchFrom}
+                            onRetry={retryReply}
                           />
                         </MessageScrollerItem>
                       );
@@ -331,13 +335,15 @@ export function ChatPanel({
                       </MessageScrollerItem>
                     ))}
 
-                    {decisionError && <ChatError error={decisionError} />}
+                    {decisionError !== null && <ChatError error={decisionError} />}
 
                     <TypingIndicator status={status} hasContent={answerShowsContent(messages)} />
 
-                    {session.composerNotice && <ChatError error={session.composerNotice} />}
+                    {session.composerNotice !== null && (
+                      <ChatError error={session.composerNotice} />
+                    )}
 
-                    {session.error && <ChatError error={session.error} />}
+                    {session.error !== null && <ChatError error={session.error} />}
                   </MessageScrollerContent>
                 </MessageScrollerViewport>
                 <MessageScrollerButton />
@@ -359,7 +365,9 @@ export function ChatPanel({
                 stop: "Stop the run",
               }}
             />
-            {examples && <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />}
+            {examples !== undefined && (
+              <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
+            )}
           </div>
         </>
       )}

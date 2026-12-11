@@ -113,11 +113,11 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
           </Link>
         </CardContent>
 
-        {view.canManage && liveSubscription ? (
+        {!!view.canManage && !!liveSubscription && (
           <CardFooter>
             <ManageForm label="Manage card and cancellation" />
           </CardFooter>
-        ) : null}
+        )}
       </Card>
 
       <section aria-label="Available plans" className="flex flex-col gap-3">

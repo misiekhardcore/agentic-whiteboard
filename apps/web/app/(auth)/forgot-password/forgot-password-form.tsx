@@ -34,20 +34,20 @@ export function ForgotPasswordForm() {
         </Field>
       </FieldGroup>
 
-      {state.notice ? (
+      {!!state.notice && (
         <Alert>
           <AlertDescription>{state.notice}</AlertDescription>
         </Alert>
-      ) : null}
+      )}
 
-      {state.error ? (
+      {state.error !== null && (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
-      ) : null}
+      )}
 
       <Button type="submit" disabled={pending} className="w-full">
-        {pending ? <Spinner /> : null}
+        {!!pending && <Spinner />}
         {pending ? "Sending…" : "Send reset link"}
       </Button>
     </form>

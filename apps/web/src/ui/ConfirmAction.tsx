@@ -56,6 +56,15 @@ export function ConfirmAction({
   const open = controlledOpen ?? uncontrolledOpen;
   const setOpen = onOpenChange ?? setUncontrolledOpen;
 
+  const buttonContent = pending ? (
+    <>
+      <LoaderCircle className="animate-spin" aria-hidden />
+      {pendingLabel ?? `${confirmLabel}…`}
+    </>
+  ) : (
+    confirmLabel
+  );
+
   async function confirm(): Promise<void> {
     setPending(true);
 
@@ -69,7 +78,7 @@ export function ConfirmAction({
 
   return (
     <AlertDialog open={open} onOpenChange={setOpen}>
-      {showTrigger && (
+      {!!showTrigger && (
         <AlertDialogTrigger asChild>
           <Button variant={triggerVariant} size={triggerSize} className={triggerClassName}>
             {triggerIcon}
@@ -86,14 +95,7 @@ export function ConfirmAction({
         <AlertDialogFooter>
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
           <Button variant={confirmVariant} disabled={pending} onClick={() => void confirm()}>
-            {pending ? (
-              <>
-                <LoaderCircle className="animate-spin" aria-hidden />
-                {pendingLabel ?? `${confirmLabel}…`}
-              </>
-            ) : (
-              confirmLabel
-            )}
+            {buttonContent}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

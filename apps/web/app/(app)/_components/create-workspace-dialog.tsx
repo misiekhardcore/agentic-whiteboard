@@ -34,7 +34,7 @@ export function CreateWorkspaceDialog({ children = "New workspace", ...buttonPro
         <DialogHeader>
           <DialogTitle>Create a new workspace</DialogTitle>
         </DialogHeader>
-        {open && <CreateWorkspaceForm />}
+        {!!open && <CreateWorkspaceForm />}
       </DialogContent>
     </Dialog>
   );

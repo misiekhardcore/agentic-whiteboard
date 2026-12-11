@@ -29,16 +29,16 @@ export function ChangeRoleForm({ memberId, role }: { memberId: string; role: "ad
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         {pending ? "Saving…" : "Save"}
       </Button>
-      {state.error ? (
+      {state.error !== null && (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
-      ) : null}
-      {state.notice ? (
+      )}
+      {!!state.notice && (
         <Alert>
           <AlertDescription>{state.notice}</AlertDescription>
         </Alert>
-      ) : null}
+      )}
     </form>
   );
 }
@@ -52,16 +52,16 @@ export function RemoveMemberForm({ memberId }: { memberId: string }) {
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         {pending ? "Removing…" : "Remove"}
       </Button>
-      {state.error ? (
+      {state.error !== null && (
         <Alert variant="destructive">
           <AlertDescription>{state.error}</AlertDescription>
         </Alert>
-      ) : null}
-      {state.notice ? (
+      )}
+      {!!state.notice && (
         <Alert>
           <AlertDescription>{state.notice}</AlertDescription>
         </Alert>
-      ) : null}
+      )}
     </form>
   );
 }

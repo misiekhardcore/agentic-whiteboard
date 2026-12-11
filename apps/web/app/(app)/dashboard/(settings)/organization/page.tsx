@@ -106,7 +106,7 @@ function PersonalAccountSection({ view }: { view: OrganizationView }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {!view.facts.emailVerified ? (
+          {!view.facts.emailVerified && (
             <>
               <Alert>
                 <AlertDescription>
@@ -115,15 +115,15 @@ function PersonalAccountSection({ view }: { view: OrganizationView }) {
               </Alert>
               <ResendVerificationForm />
             </>
-          ) : atCap ? (
+          )}
+          {!!view.facts.emailVerified && !!atCap && (
             <Alert>
               <AlertDescription>
                 You already own an organization. Switch to it below to manage it.
               </AlertDescription>
             </Alert>
-          ) : (
-            <CreateOrganizationForm />
           )}
+          {!!view.facts.emailVerified && !atCap && <CreateOrganizationForm />}
         </CardContent>
       </Card>
 
@@ -198,7 +198,7 @@ function SharedAccountSection({
                     ) : (
                       <Badge variant="secondary">{member.role}</Badge>
                     )}
-                    {touchable ? <RemoveMemberForm memberId={member.memberId} /> : null}
+                    {!!touchable && <RemoveMemberForm memberId={member.memberId} />}
                   </div>
                 </li>
               );
@@ -235,7 +235,7 @@ function SharedAccountSection({
         </CardContent>
       </Card>
 
-      {isManager ? (
+      {!!isManager && (
         <Card>
           <CardHeader>
             <CardTitle>Invite someone</CardTitle>
@@ -247,7 +247,7 @@ function SharedAccountSection({
             <InviteMemberForm canInviteOwner={isOwner} />
           </CardContent>
         </Card>
-      ) : null}
+      )}
     </>
   );
 }

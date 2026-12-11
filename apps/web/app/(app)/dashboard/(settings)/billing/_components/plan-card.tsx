@@ -37,7 +37,7 @@ export function PlanCard({
       <CardHeader>
         <div className="flex items-center justify-between gap-3">
           <CardTitle>{card.plan.name}</CardTitle>
-          {card.current ? <Badge variant="secondary">Current</Badge> : null}
+          {!!card.current && <Badge variant="secondary">Current</Badge>}
         </div>
         <CardDescription>{formatPrice(card.plan)}</CardDescription>
       </CardHeader>
@@ -56,16 +56,15 @@ export function PlanCard({
 
       {card.current ? null : (
         <CardFooter>
-          {canManage ? (
-            liveSubscription ? (
+          {!!canManage &&
+            (liveSubscription ? (
               <ManageForm label={card.plan.priceMonthlyCents === 0 ? "Manage" : "Change plan"} />
             ) : (
               <UpgradeForm
                 planId={card.plan.id}
                 label={requested ? `Continue with ${card.plan.name}` : "Upgrade"}
               />
-            )
-          ) : null}
+            ))}
         </CardFooter>
       )}
     </Card>

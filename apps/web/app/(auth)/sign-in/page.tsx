@@ -50,18 +50,18 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
         <CardDescription>Welcome back. Enter your details to continue.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
-        {passwordChanged ? (
+        {!!passwordChanged && (
           <Alert>
             <AlertDescription>
               Your password has been changed. Sign in with the new one.
             </AlertDescription>
           </Alert>
-        ) : null}
-        {oauthError !== null ? (
+        )}
+        {oauthError !== null && (
           <Alert variant="destructive">
             <AlertDescription>{oauthError}</AlertDescription>
           </Alert>
-        ) : null}
+        )}
         <SocialSignIn redirectTo={redirectTo} />
         <SignInForm redirectTo={redirectTo} />
       </CardContent>

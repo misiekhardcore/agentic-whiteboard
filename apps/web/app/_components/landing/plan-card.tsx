@@ -23,6 +23,9 @@ export function PlanCard({
   const cta = paid
     ? { label: `Choose ${plan.name}`, href: planSignUpPath(plan) }
     : { label: "Start for free", href: signUpPath() };
+  const seatsLabel = plan.perSeat
+    ? "Billed per seat"
+    : `${plan.seatsIncluded} ${plan.seatsIncluded === 1 ? "seat" : "seats"} included`;
 
   return (
     <article
@@ -32,7 +35,7 @@ export function PlanCard({
         className,
       )}
     >
-      {featured && (
+      {!!featured && (
         <Badge className="absolute -top-3 left-6" variant="default">
           Most popular
         </Badge>
@@ -53,11 +56,7 @@ export function PlanCard({
         </div>
         <div className="flex items-baseline justify-between gap-3">
           <dt className="text-muted-foreground">Seats</dt>
-          <dd className="text-right font-medium">
-            {plan.perSeat
-              ? "Billed per seat"
-              : `${plan.seatsIncluded} ${plan.seatsIncluded === 1 ? "seat" : "seats"} included`}
-          </dd>
+          <dd className="text-right font-medium">{seatsLabel}</dd>
         </div>
       </dl>
 
