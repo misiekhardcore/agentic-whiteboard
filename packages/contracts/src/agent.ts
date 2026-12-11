@@ -30,6 +30,7 @@ export type AgentApprovalView = {
   capability: string;
   input: unknown;
   description: string;
+  unavailableReason: string | null;
 };
 
 export const APPROVAL_DECISIONS = ["approve", "reject", "revise"] as const;

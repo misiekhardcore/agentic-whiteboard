@@ -22,6 +22,22 @@ export function ApprovalCard({
   approval: AgentApprovalView;
   onDecide: (decision: ApprovalDecision) => void;
 }) {
+  if (approval.unavailableReason !== null) {
+    return (
+      <div
+        data-testid="approval-card"
+        data-state="unavailable"
+        className="flex w-full min-w-0 flex-col gap-2 rounded-sm border border-input p-3 text-sm"
+      >
+        <p className="font-medium wrap-break-word text-foreground">{approval.capability}</p>
+        <p className="text-xs text-muted-foreground">{approval.description}</p>
+        <p role="status" className="text-xs text-destructive">
+          {approval.unavailableReason}
+        </p>
+      </div>
+    );
+  }
+
   return (
     <ToolApproval
       data-testid="approval-card"

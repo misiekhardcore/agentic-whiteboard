@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { decideApproval } from "./agent-runs";
 import type { SessionActor } from "./identity/types";
 
-type Seen = { method: string; path: string; body: unknown };
+type Seen = { method: string; path: string; authorization: string | null; body: unknown };
 
 const seen: Seen[] = [];
 let respond: (response: ServerResponse) => void;
@@ -38,6 +38,7 @@ beforeAll(async () => {
       seen.push({
         method: request.method ?? "",
         path: request.url ?? "",
+        authorization: request.headers.authorization ?? null,
         body: await readBody(request),
       });
       respond(response);
@@ -56,6 +57,7 @@ afterAll(async () => {
 beforeEach(() => {
   seen.length = 0;
   process.env.AGENT_URL = agentUrl;
+  process.env.AGENT_SERVICE_SECRET = "test-channel-secret";
   respond = (response) => {
     response.writeHead(200, { "content-type": "application/json" });
     response.end(JSON.stringify({ status: "idle" }));
@@ -75,6 +77,7 @@ describe("answering a parked card from the app", () => {
       {
         method: "POST",
         path: "/approvals/decision",
+        authorization: "Bearer test-channel-secret",
         body: {
           runId: "run-1",
           toolCallId: "call-1",

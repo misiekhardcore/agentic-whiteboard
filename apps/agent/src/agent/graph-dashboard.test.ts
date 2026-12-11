@@ -59,6 +59,7 @@ function catalog() {
 
       return Promise.resolve({ ok: true, output: outputs[prepared.name] } satisfies ToolResult);
     },
+    availability: () => Promise.resolve({ available: true }),
     commit: () => Promise.reject(new Error("commit was not expected")),
   };
 

@@ -16,6 +16,15 @@ import { ScriptedChatModel } from "./test-support/scripted-model";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
 
+const CHANNEL_SECRET = "test-agent-channel-secret";
+
+function call(url: string, init: RequestInit = {}): Promise<Response> {
+  return fetch(url, {
+    ...init,
+    headers: { authorization: `Bearer ${CHANNEL_SECRET}`, ...(init.headers ?? {}) },
+  });
+}
+
 afterEach(async () => {
   await Promise.all(
     servers.splice(0).map(
@@ -31,7 +40,7 @@ async function withServer<T>(
   options: AgentServerOptions,
   run: (url: string) => Promise<T>,
 ): Promise<T> {
-  const server = createAgentServer(options);
+  const server = createAgentServer({ secret: CHANNEL_SECRET, ...options });
   servers.push(server);
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
@@ -53,12 +62,66 @@ function scripted(replies: AIMessage[]) {
 }
 
 describe("the agent service's turn surface", () => {
+  it("refuses to start without the channel credential", () => {
+    const previous = process.env.AGENT_SERVICE_SECRET;
+    delete process.env.AGENT_SERVICE_SECRET;
+
+    try {
+      expect(() => createAgentServer({ store: memoryAgentStore().store })).toThrow(
+        /AGENT_SERVICE_SECRET/,
+      );
+    } finally {
+      if (previous === undefined) delete process.env.AGENT_SERVICE_SECRET;
+      else process.env.AGENT_SERVICE_SECRET = previous;
+    }
+  });
+
+  it("refuses every route without the channel credential and runs nothing", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+    const { model, checkpointer } = scripted([new AIMessage("Never reached.")]);
+
+    const statuses = await withServer(
+      { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
+      async (url) => {
+        const unauthenticated = (path: string, init: RequestInit = {}) =>
+          fetch(`${url}${path}`, init).then((response) => response.status);
+
+        return [
+          await unauthenticated("/health"),
+          await unauthenticated("/turns", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ runId: "run-1", text: "Read it." }),
+          }),
+          await unauthenticated("/threads/conversation-1"),
+          await unauthenticated("/threads/conversation-1", { method: "DELETE" }),
+          await unauthenticated("/runs/run-1/stop", { method: "POST" }),
+          await unauthenticated("/approvals/decision", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ runId: "run-1", toolCallId: "call-1", decision: "approve" }),
+          }),
+          await fetch(`${url}/turns`, {
+            method: "POST",
+            headers: { authorization: "Bearer another-secret", "content-type": "application/json" },
+            body: JSON.stringify({ runId: "run-1", text: "Read it." }),
+          }).then((response) => response.status),
+        ];
+      },
+    );
+
+    expect(statuses).toEqual([401, 401, 401, 401, 401, 401, 401]);
+    expect(model.calls).toHaveLength(0);
+    expect(memory.runs.get("run-1")).toMatchObject({ status: "running", leaseHolder: null });
+  });
+
   it("answers its health check and has no other surface", async () => {
-    const health = await withServer({}, (url) => fetch(`${url}/health`));
+    const health = await withServer({}, (url) => call(`${url}/health`));
     expect(health.status).toBe(200);
     await expect(health.json()).resolves.toMatchObject({ status: "ok", service: "agent" });
 
-    const missing = await withServer({}, (url) => fetch(`${url}/`));
+    const missing = await withServer({}, (url) => call(`${url}/`));
     expect(missing.status).toBe(404);
   });
 
@@ -70,14 +133,14 @@ describe("the agent service's turn surface", () => {
     const result = await withServer(
       { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
       async (url) => {
-        const response = await fetch(`${url}/turns`, {
+        const response = await call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ runId: "run-1", text: "What does it say?" }),
         });
 
         const body = await response.text();
-        const thread = await fetch(`${url}/threads/conversation-1`).then(
+        const thread = await call(`${url}/threads/conversation-1`).then(
           (threadResponse) => threadResponse.json() as Promise<AgentThread>,
         );
 
@@ -137,7 +200,7 @@ describe("the agent service's turn surface", () => {
     const result = await withServer(
       { store, model, checkpointer, heartbeatIntervalMs: 60_000 },
       async (url) => {
-        const response = await fetch(`${url}/turns`, {
+        const response = await call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ runId: "run-1", text: "What does it say?" }),
@@ -196,19 +259,19 @@ describe("the agent service's turn surface", () => {
         heartbeatIntervalMs: 60_000,
       },
       async (url) => {
-        await fetch(`${url}/turns`, {
+        await call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ runId: "run-1", text: "Archive this workspace" }),
         }).then((response) => response.text());
 
         const parked = memory.runs.get("run-1")?.status;
-        const thread = (await fetch(`${url}/threads/conversation-1`).then((response) =>
+        const thread = (await call(`${url}/threads/conversation-1`).then((response) =>
           response.json(),
         )) as AgentThread;
         const toolCallId = thread.approvals[0]?.toolCallId ?? "missing";
 
-        const answer = await fetch(`${url}/approvals/decision`, {
+        const answer = await call(`${url}/approvals/decision`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
@@ -294,7 +357,7 @@ describe("the agent service's turn surface", () => {
         heartbeatIntervalMs: 60_000,
       },
       async (url) => {
-        await fetch(`${url}/turns`, {
+        await call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ runId: "run-1", text: "Archive this workspace" }),
@@ -302,7 +365,7 @@ describe("the agent service's turn surface", () => {
 
         const toolCallId = "call-1";
         const answer = (decidedByUserId: string) =>
-          fetch(`${url}/approvals/decision`, {
+          call(`${url}/approvals/decision`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
@@ -337,7 +400,7 @@ describe("the agent service's turn surface", () => {
     const shared = { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 };
 
     await withServer(shared, async (url) => {
-      await fetch(`${url}/turns`, {
+      await call(`${url}/turns`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ runId: "run-1", text: "Remember this." }),
@@ -352,7 +415,7 @@ describe("the agent service's turn surface", () => {
         heartbeatIntervalMs: 60_000,
       },
       async (url) => {
-        const response = await fetch(`${url}/threads/conversation-1`);
+        const response = await call(`${url}/threads/conversation-1`);
         return response.json() as Promise<AgentThread>;
       },
     );
@@ -368,13 +431,13 @@ describe("the agent service's turn surface", () => {
     const status = await withServer(
       { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
       async (url) => {
-        await fetch(`${url}/turns`, {
+        await call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ runId: "run-1", text: "Go." }),
         }).then((response) => response.text());
 
-        const resend = await fetch(`${url}/turns`, {
+        const resend = await call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ runId: "run-1", text: "Go." }),
@@ -416,7 +479,7 @@ describe("the agent service's turn surface", () => {
         heartbeatIntervalMs: 20,
       },
       async (url) => {
-        const stream = fetch(`${url}/turns`, {
+        const stream = call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ runId: "run-1", text: "Answer slowly." }),
@@ -426,7 +489,7 @@ describe("the agent service's turn surface", () => {
           await new Promise((resolve) => setTimeout(resolve, 5));
         }
 
-        const stopped = await fetch(`${url}/runs/run-1/stop`, { method: "POST" });
+        const stopped = await call(`${url}/runs/run-1/stop`, { method: "POST" });
         expect(stopped.status).toBe(200);
 
         await (await stream).text();
@@ -451,7 +514,7 @@ describe("the agent service's turn surface", () => {
     await withServer(
       { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
       async (url) => {
-        await fetch(`${url}/turns`, {
+        await call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ runId: "run-1", text: "Read it." }),
@@ -466,6 +529,144 @@ describe("the agent service's turn surface", () => {
     expect(model.calls).toHaveLength(0);
   });
 
+  it("marks a parked card unavailable when the person may no longer approve it", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+    const workspaces = {
+      findById: () =>
+        Promise.resolve({
+          id: "ws-1",
+          name: "Product brief",
+          accountId: "account-1",
+          docRoomId: "doc-1",
+          archived: false,
+        }),
+      list: () => Promise.resolve([]),
+      create: () => Promise.reject(new Error("not expected")),
+      setArchived: () => Promise.resolve(),
+      update: () => Promise.reject(new Error("not expected")),
+    };
+    const catalog = createToolCatalog({
+      workspaces,
+      rooms: createInMemoryRoomOwner({ rooms: [] }),
+    });
+    const { model, checkpointer } = scripted([
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
+      }),
+    ]);
+
+    const approval = await withServer(
+      {
+        store: memory.store,
+        model,
+        catalog,
+        workspaces,
+        checkpointer,
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        await call(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Archive this workspace" }),
+        }).then((response) => response.text());
+
+        memory.setMembership(false);
+
+        const thread = (await call(`${url}/threads/conversation-1`).then((response) =>
+          response.json(),
+        )) as AgentThread;
+
+        return thread.approvals[0];
+      },
+    );
+
+    expect(approval?.toolCallId).toBe("call-1");
+    expect(approval?.unavailableReason).toMatch(/no longer have access/i);
+  });
+
+  it("stops a resumed approval when the requester lost their membership before commit", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+
+    const archived: unknown[] = [];
+    const workspaces = {
+      findById: () =>
+        Promise.resolve({
+          id: "ws-1",
+          name: "Product brief",
+          accountId: "account-1",
+          docRoomId: "doc-1",
+          archived: false,
+        }),
+      list: () => Promise.resolve([]),
+      create: () => Promise.reject(new Error("not expected")),
+      setArchived: (input: unknown) => {
+        archived.push(input);
+        return Promise.resolve();
+      },
+      update: () => Promise.reject(new Error("not expected")),
+    };
+    const catalog = createToolCatalog({
+      workspaces,
+      rooms: createInMemoryRoomOwner({ rooms: [] }),
+    });
+    const { model, checkpointer } = scripted([
+      new AIMessage({
+        content: "",
+        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
+      }),
+      new AIMessage("Archived."),
+    ]);
+
+    const store: AgentStores = {
+      ...memory.store,
+      reopenRun: async (runId, now) => {
+        const reopened = await memory.store.reopenRun(runId, now);
+        memory.setMembership(false);
+        return reopened;
+      },
+    };
+
+    const result = await withServer(
+      { store, model, catalog, workspaces, checkpointer, heartbeatIntervalMs: 60_000 },
+      async (url) => {
+        await call(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Archive this workspace" }),
+        }).then((response) => response.text());
+
+        const answer = await call(`${url}/approvals/decision`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            runId: "run-1",
+            toolCallId: "call-1",
+            decision: "approve",
+            decidedByUserId: "user-ada",
+          }),
+        });
+
+        const thread = (await call(`${url}/threads/conversation-1`).then((response) =>
+          response.json(),
+        )) as AgentThread;
+
+        return { answer: { status: answer.status, body: await answer.json() }, thread };
+      },
+    );
+
+    expect(result.answer).toEqual({ status: 200, body: { status: "aborted" } });
+    expect(memory.runs.get("run-1")).toMatchObject({
+      status: "aborted",
+      abortReason: "membership-removed",
+    });
+    expect(archived).toEqual([]);
+    expect(result.thread.approvals).toEqual([]);
+  });
+
   it("fails the run readably when no model is configured", async () => {
     const memory = memoryAgentStore();
     memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
@@ -473,7 +674,7 @@ describe("the agent service's turn surface", () => {
     const result = await withServer(
       { store: memory.store, model: null, checkpointer: new MemorySaver() },
       async (url) => {
-        const response = await fetch(`${url}/turns`, {
+        const response = await call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ runId: "run-1", text: "Go." }),
@@ -520,7 +721,7 @@ describe("the agent service's turn surface", () => {
         heartbeatIntervalMs: 60_000,
       },
       async (url) => {
-        const response = await fetch(`${url}/turns`, {
+        const response = await call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ runId: "run-1", text: "What is on my board?" }),
@@ -543,12 +744,12 @@ describe("the agent service's turn surface", () => {
     const { model, checkpointer } = scripted([]);
 
     const result = await withServer({ store: memory.store, model, checkpointer }, async (url) => {
-      const turn = await fetch(`${url}/turns`, {
+      const turn = await call(`${url}/turns`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ runId: "run-missing", text: "Go." }),
       });
-      const stop = await fetch(`${url}/runs/run-missing/stop`, { method: "POST" });
+      const stop = await call(`${url}/runs/run-missing/stop`, { method: "POST" });
 
       return { turn: turn.status, stop: stop.status };
     });

@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { AgentThread } from "@v2/contracts";
 import { createDatabase } from "@v2/db";
+import { authorizeServiceRequest } from "@v2/http";
 
 const port = Number(process.env.E2E_AGENT_PORT ?? "3200");
 const databaseUrl = process.env.DATABASE_URL;
@@ -12,6 +13,7 @@ const canvasUrl = (process.env.CANVAS_SERVICE_INTERNAL_URL ?? "http://127.0.0.1:
   "",
 );
 const canvasSecret = process.env.CANVAS_SERVICE_SECRET ?? "development-only-canvas-secret";
+const channelSecret = process.env.AGENT_SERVICE_SECRET ?? "development-only-agent-secret";
 
 type RunRow = {
   workspace_id: string | null;
@@ -181,6 +183,16 @@ function log(line: string): void {
 const server = createServer((request, response) => {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
   log(`${request.method ?? "?"} ${url.pathname}`);
+
+  if (
+    !authorizeServiceRequest({
+      authorization: request.headers.authorization ?? null,
+      secret: channelSecret,
+    })
+  ) {
+    sendJson(response, 401, { error: "Unauthorized." });
+    return;
+  }
 
   if (request.method === "GET" && url.pathname === "/health") {
     sendJson(response, 200, { status: "ok", service: "e2e-agent-stub" });

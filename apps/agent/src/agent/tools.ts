@@ -48,10 +48,17 @@ export type PreparedCall = {
 export type PrepareOutcome =
   { kind: "ready"; prepared: PreparedCall } | { kind: "refused"; result: ToolResult };
 
+export type ApprovalAvailability = { available: true } | { available: false; reason: string };
+
 export type ToolCatalog = {
   definitions(): ToolDefinition[];
   prepare(call: ToolCall, run: AgentRunContext): Promise<PrepareOutcome>;
   execute(prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult>;
+  availability(input: {
+    prepared: PreparedCall;
+    approverUserId: string;
+    run: AgentRunContext;
+  }): Promise<ApprovalAvailability>;
   commit(input: {
     prepared: PreparedCall;
     approverUserId: string;
@@ -159,6 +166,19 @@ export function createToolCatalog(ports: {
     return capabilities.find((candidate) => candidate.name === capabilityName);
   }
 
+  const personAllows = async (
+    prepared: PreparedCall,
+    approverUserId: string,
+    run: AgentRunContext,
+  ): Promise<boolean> => {
+    const allowed = await prepared.call.authorize(
+      { ...contextFor(run), actor: personFor(approverUserId, run.accountId) },
+      prepared.args,
+    );
+
+    return allowed !== null;
+  };
+
   const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
     if (prepared.approval !== null) {
       return {
@@ -229,15 +249,17 @@ export function createToolCatalog(ports: {
 
     execute,
 
+    async availability({ prepared, approverUserId, run }) {
+      return (await personAllows(prepared, approverUserId, run))
+        ? { available: true }
+        : {
+            available: false,
+            reason: `You cannot ${prepared.name} here, so this change cannot be approved.`,
+          };
+    },
+
     async commit({ prepared, approverUserId, run }): Promise<ToolResult> {
-      const approver = personFor(approverUserId, run.accountId);
-
-      const allowed = await prepared.call.authorize(
-        { ...contextFor(run), actor: approver },
-        prepared.args,
-      );
-
-      if (allowed === null) {
+      if (!(await personAllows(prepared, approverUserId, run))) {
         return {
           ok: false,
           output: refusalOutput(

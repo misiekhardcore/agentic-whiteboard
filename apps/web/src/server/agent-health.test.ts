@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { readAgentHealth } from "./agent-health";
 
@@ -12,6 +12,26 @@ const respondingFetch = (status: number, body: unknown) => () => {
 };
 
 describe("readAgentHealth", () => {
+  beforeEach(() => {
+    process.env.AGENT_SERVICE_SECRET = "test-channel-secret";
+  });
+
+  it("sends the channel credential the agent requires", async () => {
+    let authorization: string | null = null;
+
+    await readAgentHealth({
+      url: "http://agent.test",
+      fetchImpl: (_url, init) => {
+        authorization = new Headers(init.headers).get("authorization");
+        return Promise.resolve(
+          new Response(JSON.stringify({ status: "ok", service: "agent" }), { status: 200 }),
+        );
+      },
+    });
+
+    expect(authorization).toBe("Bearer test-channel-secret");
+  });
+
   it("reports the agent as up when its health endpoint answers", async () => {
     const health = await readAgentHealth({
       url: "http://agent.test",
