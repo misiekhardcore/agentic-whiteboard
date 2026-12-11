@@ -739,6 +739,31 @@ describe("the agent service's turn surface", () => {
     });
   });
 
+  it("stops a run that has spent the credits it reserved", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(
+      aRun({ conversationId: "conversation-1", messageId: "message-1", inputTokens: 1_000 }),
+    );
+    memory.setReservation("run-1", 1);
+    const { model, checkpointer } = scripted([new AIMessage("Never reached.")]);
+
+    await withServer(
+      { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
+      async (url) => {
+        await call(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Go." }),
+        }).then((response) => response.text());
+      },
+    );
+
+    expect(memory.runs.get("run-1")).toMatchObject({
+      status: "stopped",
+      abortReason: "out-of-credits",
+    });
+  });
+
   it("answers a missing run and an unknown stop with 404", async () => {
     const memory = memoryAgentStore();
     const { model, checkpointer } = scripted([]);

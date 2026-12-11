@@ -49,7 +49,7 @@ export function Header({
             <Badge variant="secondary">{usage.planName}</Badge>
             <span
               className="hidden text-sm text-muted-foreground sm:inline"
-              aria-label={`Prompts used ${usage.used} of ${usage.included}`}
+              aria-label={`Credits used ${usage.used} of ${usage.included}`}
             >
               {usage.used} / {usage.included}
             </span>

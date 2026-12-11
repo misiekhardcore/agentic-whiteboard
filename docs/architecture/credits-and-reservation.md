@@ -27,6 +27,7 @@ tokens and never charges.
 | Reconciliation | Before a reservation, the owner's reservations whose run row is missing or no longer `running`/`awaiting_approval` are settled from the tokens the run reported. | A killed process cannot settle itself; the next start does it, charging what was used instead of leaking the grant. |
 | Read | `run.budget` returns the limit, used, reserved, remaining, the grant, the period end and the upgrade path. The billing read returns the same `CreditBudget`. | The composer, the shell and the billing page read one shape and cannot disagree. |
 | UI | The billing page states used, reserved, limit and period end; the chat panel polls the budget while a run is live and replaces the composer with the reset date and the upgrade link when nothing is left. | A person answers "why can't I start a run" without support. |
+| Between steps | The graph asks the budget for a verdict beside the authority verdict in `reason` and `tools`: when the run's reported tokens reach its reservation, it ends as `stopped` with reason `out-of-credits`, keeping the checkpoint already written. The agent service reads the reservation and the run row; it never writes either. | Stopping is a property of the loop, so a spent run cannot make one more paid call, and the person keeps the work already done. |
 | Upgrade | Raising the limit changes the plan; usage is kept because only `grant_entitlement` resets usage, and only when the period start changes. A downgrade is refused at the next run by the same budget check. | Paying more must not hand back credits already spent. |
 
 ## Consequences
@@ -44,6 +45,6 @@ tokens and never charges.
 
 - Per-seat pooling of one organization's credits beyond the single entitlement
   row the plan already grants.
-- Mid-run projection of spend; the graph stops at a step boundary, not inside a
-  model call.
+- Projecting spend inside one model call; the graph stops at the next step
+  boundary, after the call in flight reports its tokens.
 - Refunds and credit grants outside a paid period.

@@ -82,7 +82,9 @@ function statusLine(
     case "interrupted":
       return "Interrupted — the process stopped. Your next message resumes from the checkpoint.";
     case "stopped":
-      return "Stopped by you.";
+      return state.abortReason === "out-of-credits"
+        ? "Stopped: the run used the credits it reserved. The work so far is kept."
+        : "Stopped by you.";
     case "failed":
       return "Failed — the model did not answer.";
     case "aborted":
