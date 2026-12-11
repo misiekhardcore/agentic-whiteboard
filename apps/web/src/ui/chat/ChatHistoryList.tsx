@@ -1,9 +1,12 @@
 "use client";
 
+import { Badge } from "@konopskidev/ui/components/badge";
 import { Button } from "@konopskidev/ui/components/button";
 import type { ChatThreadSummary } from "@v2/contracts";
 
 import { activeThreads, archivedThreads, contextLabel } from "./thread-list";
+
+import { cn } from "@/app/_components/landing/cn";
 
 function lastActivityLabel(iso: string): string {
   return iso.slice(0, 10);
@@ -26,66 +29,62 @@ export function ChatHistoryList({
   const archived = archivedThreads(threads);
 
   return (
-    <div
-      className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3"
-      data-testid="chat-history"
-    >
+    <div className="stack" data-testid="chat-history">
       {current.length === 0 ? (
         <p className="text-xs text-muted-foreground">No chats yet. Send a message to start one.</p>
       ) : (
-        <ul className="flex flex-col gap-1">
+        <ul className="stack-tight">
           {current.map((thread) => (
             <li key={thread.id}>
               <button
                 type="button"
                 onClick={() => onOpen(thread.id)}
                 aria-current={thread.id === selectedId ? "true" : undefined}
-                className={
-                  thread.id === selectedId
-                    ? "flex w-full flex-col rounded px-2 py-1 text-left text-sm outline-none ring-1 ring-border"
-                    : "flex w-full flex-col rounded px-2 py-1 text-left text-sm outline-none hover:bg-accent"
-                }
+                className={cn(
+                  "w-full stack-tight items-start rounded px-4 py-2 text-sm outline-none cursor-pointer hover:bg-accent",
+                  thread.id === selectedId ? "bg-accent" : "",
+                )}
               >
-                <span className="flex items-center gap-1">
-                  <span className="truncate">{thread.title}</span>
-                  {thread.branchedFrom && (
-                    <span className="shrink-0 rounded-full border border-border px-1.5 text-xs text-muted-foreground">
-                      Branched
-                    </span>
-                  )}
+                <span className="flex items-center gap-2">
+                  <p className="truncate">{thread.title}</p>
+                  {thread.branchedFrom && <Badge variant="tag">Branched</Badge>}
                 </span>
-                <span className="truncate text-xs text-muted-foreground">
+                <p className="truncate text-xs text-muted-foreground">
                   {contextLabel(thread.context)} · {lastActivityLabel(thread.lastActivityAt)}
-                </span>
+                </p>
               </button>
             </li>
           ))}
         </ul>
       )}
 
-      {archived.length === 0 ? null : (
-        <div className="flex flex-col gap-1 border-t border-border pt-2">
-          <p className="text-xs font-medium text-muted-foreground">Archived</p>
+      {!!archived.length && (
+        <ul className="stack-tight border-t border-border pt-4">
+          <p className="text-muted-foreground">Archived</p>
           {archived.map((thread) => (
-            <div
+            <li
               key={thread.id}
-              className="flex items-center justify-between gap-2 rounded px-2 py-1 text-sm"
+              className="flex items-center justify-between gap-2 rounded px-4 py-2 text-sm"
             >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate">{thread.title}</span>
-                <span className="block truncate text-xs text-muted-foreground">
+              <span className="stack-tight flex-1">
+                <p className="truncate">{thread.title}</p>
+                <p className="truncate text-xs text-muted-foreground">
                   {contextLabel(thread.context)}
-                </span>
+                </p>
               </span>
               <Button variant="ghost" size="xs" onClick={() => onRestore(thread.id)}>
                 Restore
               </Button>
-              <Button variant="ghost" size="xs" onClick={() => onDeleteArchived(thread.id)}>
+              <Button
+                variant="ghost-destructive"
+                size="xs"
+                onClick={() => onDeleteArchived(thread.id)}
+              >
                 Delete
               </Button>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

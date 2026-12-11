@@ -1,9 +1,4 @@
-import {
-  AIMessage,
-  HumanMessage,
-  ToolMessage,
-  isToolMessage,
-} from "@langchain/core/messages";
+import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { UIDataTypes, UIMessage, UIMessagePart, UITools } from "ai";
 
@@ -36,7 +31,7 @@ function idOf(message: BaseMessage, fallback: string): string {
 export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   const results = new Map<string, ToolMessage>();
   for (const message of messages) {
-    if (isToolMessage(message)) results.set(message.tool_call_id, message);
+    if (ToolMessage.isInstance(message)) results.set(message.tool_call_id, message);
   }
 
   const rendered: UIMessage[] = [];
@@ -134,7 +129,7 @@ export function messageSpans(messages: readonly BaseMessage[]): MessageSpan[] {
       return;
     }
 
-    if (isToolMessage(message)) {
+    if (ToolMessage.isInstance(message)) {
       const previous = spans.at(-1);
       if (previous !== undefined && previous.role === "assistant") previous.end = index;
       return;
@@ -217,7 +212,7 @@ export function cancelledToolResults(
 ): ToolMessage[] {
   const answered = new Set<string>();
   for (const message of messages) {
-    if (isToolMessage(message)) answered.add(message.tool_call_id);
+    if (ToolMessage.isInstance(message)) answered.add(message.tool_call_id);
   }
 
   const repairs: ToolMessage[] = [];
