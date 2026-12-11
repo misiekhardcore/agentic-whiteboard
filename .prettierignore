@@ -1,5 +1,6 @@
-# Dependencies and build output
+# Dependencies, build output and other agent worktrees
 node_modules
+.worktrees
 .next
 out
 dist

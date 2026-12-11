@@ -44,6 +44,8 @@ function gateway(overrides: Partial<BillingGateway> = {}): BillingGateway {
     records: () => Promise.resolve(emptyRecords()),
     checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
     portal: () => Promise.reject(new Error("billing.portal was not expected")),
+    reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
+    settleRun: () => Promise.reject(new Error("run.settle was not expected")),
     ...overrides,
   };
 }
@@ -69,8 +71,9 @@ describe("billing.read", () => {
       canManage: true,
       plan: { id: "free", creditsPerMonth: 60 },
       seats: 1,
-      credits: { included: 60, used: 0 },
+      credits: { limit: 60, used: 0, reserved: 0, remaining: 60, grant: 5 },
     });
+    expect(result.view.upgrade).toEqual({ planId: "pro", name: "Pro" });
     expect(result.view.plans.map((card) => card.plan.id)).toEqual(["free", "pro"]);
     expect(result.view.plans.find((card) => card.plan.id === "pro")?.difference).toEqual({
       creditsPerMonth: 1440,
@@ -119,7 +122,7 @@ describe("billing.read", () => {
       plan: { id: "team" },
       seats: 4,
       periodEnd,
-      credits: { included: 1500, used: 210 },
+      credits: { limit: 1500, used: 210, reserved: 0, remaining: 1290, grant: 5 },
       subscription: { status: "active", cancelAtPeriodEnd: false, currentPeriodEnd: periodEnd },
     });
     expect(result.view.plans.map((card) => card.plan.id)).toEqual(["free", "team", "enterprise"]);
@@ -183,7 +186,13 @@ describe("billing.read", () => {
 
     if (!result.ok) throw new Error("expected the read to succeed");
     expect(result.view.plan.id).toBe("free");
-    expect(result.view.credits).toEqual({ included: 60, used: 0 });
+    expect(result.view.credits).toEqual({
+      limit: 60,
+      used: 0,
+      reserved: 0,
+      remaining: 60,
+      grant: 5,
+    });
   });
 
   it("shows a failed payment with its amount and date", async () => {

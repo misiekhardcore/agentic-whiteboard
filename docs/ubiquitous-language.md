@@ -123,7 +123,10 @@ is a defect.
 | billing owner   | Who pays: a person or an organization, by that owner's id. A person's own plan and each organization's plan are independent rows. | `packages/capabilities` |
 | seat            | One person a plan is bought for. A checkout counts the account's active members and refuses fewer, naming the number. | `packages/capabilities` |
 | usage window    | The period a count belongs to: a subscriber's provider period, otherwise the UTC calendar month. | `packages/capabilities` |
-| allowance       | The per-member prompt quota inside the paying account. It counts prompts created in the window, skips branched copies and still counts superseded ones; a refused request is not a prompt. | `lib/ai` |
+| credit          | A thousand tokens of agent work. The plan's limit, the entitlement's used and reserved figures and every charge are counted in credits, never in prompts. | `packages/capabilities` |
+| credit reservation | The grant one live run holds against its owner's limit, keyed by the run id. It is taken by a conditional update, so two runs starting together cannot both spend the last grant. | `packages/db` |
+| settlement      | Ending a run's reservation: the grant is released and the tokens the run reported are charged as credits. Every exit settles; a killed run is reconciled by settlement too. | `packages/capabilities` |
+| run budget      | What a run may use now: limit, used, reserved, remaining, the grant a run reserves, the period end and the upgrade path. The chat composer and the billing page read the same figures. | `packages/capabilities` |
 | plan change     | Repricing the existing subscription instead of opening a second one, prorated onto the next invoice. In this slice a live subscription is changed through the provider's portal, not a second checkout. | `packages/capabilities` |
 | plan hand-off   | The chosen plan's id carried in `?plan=` from the landing page through sign-up to the Billing section, which marks that plan's card and opens its checkout. | `apps/web` |
 | landing page    | The public `/` a signed-out visitor reads: hero, how it works, the surfaces, plans, closing call to action and footer. A signed-in visit redirects to the dashboard instead. | `apps/web` |

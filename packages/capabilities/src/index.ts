@@ -1,5 +1,15 @@
 export { AccountActionError, accountRefusal } from "./account-error";
 export { creditsInEffect, planInEffect, seatsInEffect } from "./billing/access";
+export {
+  creditBudget,
+  creditsForTokens,
+  exhaustionMessage,
+  RUN_CREDIT_GRANT,
+  runBudget,
+  TOKENS_PER_CREDIT,
+  upgradePath,
+} from "./billing/credits";
+export type { CreditBudget, RunBudget, UpgradePath } from "./billing/credits";
 export { applyBillingEvent } from "./billing/apply-event";
 export type {
   BillingEvent,
@@ -61,6 +71,9 @@ export type {
 export { billingCheckout } from "./capabilities/billing-checkout";
 export { billingPortal } from "./capabilities/billing-portal";
 export { billingRead } from "./capabilities/billing-read";
+export { runBudgetRead } from "./capabilities/run-budget";
+export { runReserve } from "./capabilities/run-reserve";
+export { runSettle } from "./capabilities/run-settle";
 export {
   archiveChatThread,
   branchChatThread,

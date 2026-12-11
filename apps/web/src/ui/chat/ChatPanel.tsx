@@ -25,6 +25,7 @@ import { CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
 import type { UIMessage } from "ai";
 import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -40,6 +41,8 @@ import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from 
 import { threadActions } from "./thread-actions";
 
 import { routes } from "@/src/routes";
+import { fetchRunBudget } from "@/src/ui/agent/chat-client";
+import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
 
 function BranchJump({
@@ -115,6 +118,30 @@ export function ChatPanel({
     freshWorkspaces,
   } = session;
   const workspaceId = runWorkspaceIdOf(context);
+  const [credits, setCredits] = useState<RunBudgetPayload | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const next = await fetchRunBudget();
+      if (!cancelled && !("error" in next)) setCredits(next);
+    }
+
+    void load();
+
+    if (!session.streaming) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const timer = setInterval(() => void load(), 4_000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [session.streaming, session.selectedId, session.run.status]);
 
   useEffect(() => {
     for (const handover of freshHandovers(messages)) {
@@ -135,6 +162,10 @@ export function ChatPanel({
   );
   const selected = session.selected;
   const streaming = session.streaming;
+  const budgetLine =
+    credits === null
+      ? null
+      : `${credits.budget.used} of ${credits.budget.limit} credits used · ${credits.budget.reserved} reserved · ${credits.budget.remaining} left${credits.budget.periodEnd === null ? "" : ` · resets ${credits.budget.periodEnd.slice(0, 10)}`}`;
   const branchedFrom = selected?.branchedFrom ?? null;
   const forkMessageId = branchedFrom?.messageId ?? null;
   const forkIndex =
@@ -353,18 +384,35 @@ export function ChatPanel({
 
           <div className="flex flex-col gap-2">
             <ChatContextLine context={context} />
-            <PromptInput
-              value={draft}
-              onValueChange={setDraft}
-              onSubmit={(submission) => void session.send(submission, context)}
-              onStop={() => void session.stopRun()}
-              status={status}
-              labels={{
-                message: "Message the agent",
-                send: "Send",
-                stop: "Stop the run",
-              }}
-            />
+            {budgetLine === null ? null : (
+              <p className="text-xs text-muted-foreground" data-testid="run-budget">
+                {budgetLine}
+              </p>
+            )}
+            {credits !== null && !credits.budget.allowed ? (
+              <div
+                className="stack rounded-md border border-dashed p-4"
+                data-testid="credits-exhausted"
+              >
+                <p className="text-sm">{credits.message}</p>
+                <Button asChild size="sm" className="self-start">
+                  <Link href={routes.dashboardBilling}>Upgrade</Link>
+                </Button>
+              </div>
+            ) : (
+              <PromptInput
+                value={draft}
+                onValueChange={setDraft}
+                onSubmit={(submission) => void session.send(submission, context)}
+                onStop={() => void session.stopRun()}
+                status={status}
+                labels={{
+                  message: "Message the agent",
+                  send: "Send",
+                  stop: "Stop the run",
+                }}
+              />
+            )}
             {examples !== undefined && (
               <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
             )}
