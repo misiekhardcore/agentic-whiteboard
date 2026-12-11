@@ -70,17 +70,17 @@ function completion(content: string): Reply {
 }
 
 function memoryThreads(title: string) {
-  const row = { id: "thread-1", title, titleGeneratedAt: null as Date | null };
+  const row = { id: "thread-1", title, titleGenerated: false };
 
   return {
     row,
     threads: {
       findById: (id: string) => Promise.resolve(id === row.id ? row : null),
-      nameGeneratedThread: (id: string, input: { title: string; now: Date }) => {
-        if (id !== row.id || row.titleGeneratedAt !== null) return Promise.resolve(false);
+      nameGeneratedThread: (id: string, input: { title: string }) => {
+        if (id !== row.id || row.titleGenerated) return Promise.resolve(false);
 
         row.title = input.title;
-        row.titleGeneratedAt = input.now;
+        row.titleGenerated = true;
         return Promise.resolve(true);
       },
     },
@@ -108,7 +108,6 @@ describe("the title endpoint configuration", () => {
       messages: exchange,
       model,
       threads,
-      now: () => new Date("2026-12-11T10:00:00.000Z"),
     });
 
     expect(named).toBe(true);
@@ -159,7 +158,7 @@ describe("a title endpoint that fails", () => {
 
     expect(named).toBe(false);
     expect(row.title).toBe("Plan the invoicing");
-    expect(row.titleGeneratedAt).toBeNull();
+    expect(row.titleGenerated).toBe(false);
     expect(logged).toHaveBeenCalledWith("[ai] titles", expect.anything());
   });
 
@@ -177,7 +176,7 @@ describe("a title endpoint that fails", () => {
 
     expect(named).toBe(false);
     expect(row.title).toBe("Plan the invoicing");
-    expect(row.titleGeneratedAt).toBeNull();
+    expect(row.titleGenerated).toBe(false);
     expect(logged).toHaveBeenCalledWith("[ai] titles", expect.anything());
   });
 });

@@ -589,11 +589,12 @@
           "primaryKey": false,
           "notNull": true
         },
-        "title_generated_at": {
-          "name": "title_generated_at",
-          "type": "timestamp with time zone",
+        "title_generated": {
+          "name": "title_generated",
+          "type": "boolean",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": false
         },
         "branched_from_id": {
           "name": "branched_from_id",

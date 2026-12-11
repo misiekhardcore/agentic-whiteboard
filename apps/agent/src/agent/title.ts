@@ -87,8 +87,8 @@ export function cleanTitle(reply: string): string {
 }
 
 export type TitleSubject = {
-  findById(id: string): Promise<{ titleGeneratedAt: Date | string | null } | null>;
-  nameGeneratedThread(id: string, input: { title: string; now: Date }): Promise<boolean>;
+  findById(id: string): Promise<{ titleGenerated: boolean } | null>;
+  nameGeneratedThread(id: string, input: { title: string }): Promise<boolean>;
 };
 
 export async function nameThread(input: {
@@ -96,14 +96,13 @@ export async function nameThread(input: {
   messages: readonly BaseMessage[];
   model: BaseChatModel | null;
   threads: TitleSubject;
-  now?: () => Date;
 }): Promise<boolean> {
   const { threadId, messages, model, threads } = input;
   if (model === null) return false;
 
   try {
     const thread = await threads.findById(threadId);
-    if (thread === null || thread.titleGeneratedAt !== null) return false;
+    if (thread === null || thread.titleGenerated) return false;
 
     const source = titleSource(messages);
     if (source.length === 0) return false;
@@ -115,8 +114,7 @@ export async function nameThread(input: {
     const title = cleanTitle(textOf(reply));
     if (title.length === 0) throw new Error("The title endpoint answered nothing usable.");
 
-    const now = input.now ?? (() => new Date());
-    return await threads.nameGeneratedThread(threadId, { title, now: now() });
+    return await threads.nameGeneratedThread(threadId, { title });
   } catch (error) {
     console.error("[ai] titles", error);
     return false;

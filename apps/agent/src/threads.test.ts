@@ -59,7 +59,7 @@ function aThread(overrides: Partial<ThreadRecord> = {}): ThreadRecord {
     workspaceId: null,
     workspaceName: null,
     title: "New chat",
-    titleGeneratedAt: null,
+    titleGenerated: false,
     branchedFromId: null,
     branchedFromMessageId: null,
     archivedAt: null,

@@ -368,7 +368,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       messages: await threadMessages(deps, run.conversationId),
       model: deps.titleModel,
       threads: deps.threads,
-      now: deps.now,
     });
   }
 

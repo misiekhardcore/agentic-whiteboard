@@ -68,7 +68,7 @@ function aThread(overrides: Partial<ThreadRecord> = {}): ThreadRecord {
     workspaceId: null,
     workspaceName: null,
     title: "Plan the invoicing",
-    titleGeneratedAt: null,
+    titleGenerated: false,
     branchedFromId: null,
     branchedFromMessageId: null,
     archivedAt: null,
@@ -90,7 +90,6 @@ function memoryThreads(initial: ThreadRecord[]) {
       const row = rows.find((one) => one.id === id);
       if (row === undefined) return Promise.reject(new Error("missing"));
       row.title = title;
-      row.titleGeneratedAt = new Date();
       return Promise.resolve(row);
     },
     setArchived: () => Promise.reject(new Error("chat.thread.archive is not the agent's")),
@@ -98,10 +97,10 @@ function memoryThreads(initial: ThreadRecord[]) {
     nameFromFirstMessage: () => Promise.resolve(),
     nameGeneratedThread: (id, input) => {
       const row = rows.find((one) => one.id === id);
-      if (row === undefined || row.titleGeneratedAt !== null) return Promise.resolve(false);
+      if (row === undefined || row.titleGenerated) return Promise.resolve(false);
 
       row.title = input.title;
-      row.titleGeneratedAt = input.now;
+      row.titleGenerated = true;
       return Promise.resolve(true);
     },
     remove: () => Promise.resolve(),
@@ -157,7 +156,7 @@ describe("naming a thread after its first turn", () => {
     expect(result).toContain("Here is the plan.");
     await until(() => threads.rows[0]?.title === "Invoicing schema plan");
 
-    expect(threads.rows[0]?.titleGeneratedAt).not.toBeNull();
+    expect(threads.rows[0]?.titleGenerated).toBe(true);
     const seen = titleModel.calls[0]?.messages.at(-1)?.content;
     expect(seen).toContain("Plan the invoicing schema");
     expect(seen).toContain("Here is the plan.");
@@ -194,12 +193,10 @@ describe("naming a thread after its first turn", () => {
     expect(threads.rows[0]?.title).toBe("Plan the invoicing");
   });
 
-  it("keeps a title the person renamed, and calls no model", async () => {
+  it("replaces a title the person renamed before the model named the thread", async () => {
     const memory = memoryAgentStore();
     const checkpointer = new MemorySaver();
-    const threads = memoryThreads([
-      aThread({ title: "Q1 launch", titleGeneratedAt: new Date("2026-12-10T10:00:00.000Z") }),
-    ]);
+    const threads = memoryThreads([aThread({ title: "Q1 launch" })]);
     const titleModel = new ScriptedChatModel([new AIMessage("A new name")]);
 
     await withServer(
@@ -221,11 +218,10 @@ describe("naming a thread after its first turn", () => {
       },
     );
 
-    await until(() => memory.runs.get("run-1")?.status === "idle");
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await until(() => threads.rows[0]?.title === "A new name");
 
-    expect(threads.rows[0]?.title).toBe("Q1 launch");
-    expect(titleModel.calls).toHaveLength(0);
+    expect(threads.rows[0]?.titleGenerated).toBe(true);
+    expect(titleModel.calls).toHaveLength(1);
   });
 
   it("leaves the derived title and the run intact when the title model fails", async () => {
@@ -256,7 +252,7 @@ describe("naming a thread after its first turn", () => {
     await until(() => logged.mock.calls.some((entry) => entry[0] === "[ai] titles"));
 
     expect(threads.rows[0]?.title).toBe("Plan the invoicing");
-    expect(threads.rows[0]?.titleGeneratedAt).toBeNull();
+    expect(threads.rows[0]?.titleGenerated).toBe(false);
     expect(memory.runs.get("run-1")).toMatchObject({ status: "idle" });
   });
 });

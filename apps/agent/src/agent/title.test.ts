@@ -6,7 +6,7 @@ import { ScriptedChatModel } from "../test-support/scripted-model";
 
 import { cleanTitle, nameThread, titleSource } from "./title";
 
-type TitleRow = { id: string; title: string; titleGeneratedAt: Date | null };
+type TitleRow = { id: string; title: string; titleGenerated: boolean };
 
 function memoryThreads(initial: TitleRow[]) {
   const rows = initial.map((row) => ({ ...row }));
@@ -15,12 +15,12 @@ function memoryThreads(initial: TitleRow[]) {
     rows,
     threads: {
       findById: (id: string) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
-      nameGeneratedThread: (id: string, input: { title: string; now: Date }) => {
+      nameGeneratedThread: (id: string, input: { title: string }) => {
         const row = rows.find((one) => one.id === id);
-        if (row === undefined || row.titleGeneratedAt !== null) return Promise.resolve(false);
+        if (row === undefined || row.titleGenerated) return Promise.resolve(false);
 
         row.title = input.title;
-        row.titleGeneratedAt = input.now;
+        row.titleGenerated = true;
         return Promise.resolve(true);
       },
     },
@@ -71,35 +71,33 @@ describe("the reply a title is cleaned to", () => {
 });
 
 describe("naming a thread", () => {
-  it("writes the model's name once and stamps the row", async () => {
+  it("writes the model's name once", async () => {
     const { rows, threads } = memoryThreads([
-      { id: "thread-1", title: "Plan the invoicing", titleGeneratedAt: null },
+      { id: "thread-1", title: "Plan the invoicing", titleGenerated: false },
     ]);
     const model = new ScriptedChatModel([new AIMessage('"Invoicing schema plan."')]);
-    const now = new Date("2026-12-11T10:00:00.000Z");
 
     const named = await nameThread({
       threadId: "thread-1",
       messages: exchange,
       model,
       threads,
-      now: () => now,
     });
 
     expect(named).toBe(true);
     expect(rows[0]).toMatchObject({
       title: "Invoicing schema plan",
-      titleGeneratedAt: now,
+      titleGenerated: true,
     });
     expect(model.calls[0]?.messages.at(-1)?.content).toContain("Plan the invoicing schema");
   });
 
-  it("does nothing on a later turn, when the title is already settled", async () => {
+  it("does nothing on a later turn, when the model has already named the thread", async () => {
     const { threads } = memoryThreads([
       {
         id: "thread-1",
         title: "Invoicing",
-        titleGeneratedAt: new Date("2026-12-10T10:00:00.000Z"),
+        titleGenerated: true,
       },
     ]);
     const model = new ScriptedChatModel([new AIMessage("A new name")]);

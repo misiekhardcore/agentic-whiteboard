@@ -195,10 +195,11 @@ cleaned to one line and capped at `CHAT_TITLE_MAX`. It runs unawaited in
 never fail the run.
 
 The write is one conditional update, `ThreadStore.nameGeneratedThread`, which
-lands only while `title_generated_at` is null. A rename stamps that column, so a
-person's or the agent's name wins and the next turn asks no model. `title` and
-`title_generated_at` stay off every client summary: the column is a write guard,
-not a field the history reads.
+lands only while `title_generated` is false. A rename does not set the flag, so
+the model's name replaces an earlier rename. Once the model has named the
+thread, no later turn names it again and every rename stays. `title_generated`
+stays off every client summary: it is a write guard, not a field the history
+reads.
 
 The title model is its own configuration, `TITLE_AI_*`, which may point at a
 different server from the agent's; without it the run's model names the thread,

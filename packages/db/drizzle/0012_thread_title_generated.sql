@@ -1,1 +1,1 @@
-ALTER TABLE "chat_thread" ADD COLUMN "title_generated_at" timestamp with time zone;
+ALTER TABLE "chat_thread" ADD COLUMN "title_generated" boolean DEFAULT false NOT NULL;
