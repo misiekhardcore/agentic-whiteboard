@@ -109,15 +109,6 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.thread.rename": `I cannot do this for you. I answer inside a conversation, so I cannot rename the chat I am running in. The name is the person's label for their own thread.
-
-What you can do:
-
-1. Open the **chat actions** in the chat header.
-2. Press **Rename**, type the new title and save it.
-
-Open [Dashboard](/dashboard).`,
-
   "chat.thread.archive": `I cannot do this for you. I answer inside a conversation, so I cannot archive the chat I am running in. Archiving hides a thread and schedules its deletion thirty days later.
 
 What you can do:

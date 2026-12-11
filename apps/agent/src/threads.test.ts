@@ -59,6 +59,7 @@ function aThread(overrides: Partial<ThreadRecord> = {}): ThreadRecord {
     workspaceId: null,
     workspaceName: null,
     title: "New chat",
+    titleGeneratedAt: null,
     branchedFromId: null,
     branchedFromMessageId: null,
     archivedAt: null,
@@ -80,6 +81,7 @@ function memoryThreads(initial: ThreadRecord[], events: string[] = []) {
     setArchived: () => Promise.reject(new Error("chat.thread.archive is not the agent's")),
     touch: () => Promise.resolve(),
     nameFromFirstMessage: () => Promise.resolve(),
+    nameGeneratedThread: () => Promise.resolve(false),
     remove: (id) => {
       events.push(`remove:${id}`);
       const at = rows.findIndex((row) => row.id === id);

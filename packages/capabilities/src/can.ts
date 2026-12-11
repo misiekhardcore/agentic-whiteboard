@@ -133,7 +133,10 @@ const THREAD_POLICY: Record<ThreadAction, Record<Caller, ThreadPolicy>> = {
       actor.type === "user" &&
       actor.userId === resource.userId &&
       actor.accountId === resource.accountId,
-    agent: () => false,
+    agent: (actor, resource) =>
+      actor.type === "agent" &&
+      actor.accountId === resource.accountId &&
+      actor.requestedByUserId === resource.userId,
   },
 };
 

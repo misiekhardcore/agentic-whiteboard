@@ -327,6 +327,42 @@ describe("chat.thread.rename", () => {
     });
   });
 
+  it("lets the agent name the thread it is answering in", async () => {
+    const { threads, records } = port();
+    const agent: Actor = {
+      type: "agent",
+      runId: "run-1",
+      accountId: "account-1",
+      requestedByUserId: "user-ada",
+    };
+
+    const result = await invoke(renameChatThread, context(agent, threads), {
+      threadId: "thread-1",
+      title: "Invoicing schema",
+    });
+
+    expect(result).toMatchObject({ ok: true, thread: { title: "Invoicing schema" } });
+    expect(records[0]?.title).toBe("Invoicing schema");
+  });
+
+  it("refuses an agent renaming a thread that belongs to someone else", async () => {
+    const { threads, records } = port();
+    const agent: Actor = {
+      type: "agent",
+      runId: "run-1",
+      accountId: "account-1",
+      requestedByUserId: "user-grace",
+    };
+
+    const result = await invoke(renameChatThread, context(agent, threads), {
+      threadId: "thread-1",
+      title: "Not yours",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+    expect(records[0]?.title).toBe("New chat");
+  });
+
   it("refuses an empty title", async () => {
     const { threads } = port();
 

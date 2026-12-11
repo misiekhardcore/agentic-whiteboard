@@ -5,7 +5,7 @@ import type { BaseMessage } from "@langchain/core/messages";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import { Overwrite } from "@langchain/langgraph";
 import { TOKENS_PER_CREDIT } from "@v2/capabilities";
-import type { WorkspaceReader } from "@v2/capabilities";
+import type { ChatThreadReader, ChatThreadRecord, WorkspaceReader } from "@v2/capabilities";
 import {
   CHAT_BRANCH_MISSING,
   CHAT_BRANCH_UNFINISHED,
@@ -17,7 +17,7 @@ import {
 } from "@v2/contracts";
 import type { AgentApprovalView, AgentRunStatus, AgentThread, AuditRecorder } from "@v2/contracts";
 import { createAgentStore, createDatabase, createThreadStore, createWorkspaceStore } from "@v2/db";
-import type { AgentRun, AgentStores, ThreadStores } from "@v2/db";
+import type { AgentRun, AgentStores, ThreadRecord, ThreadStores } from "@v2/db";
 import {
   authorizeServiceRequest,
   readJson as readJsonBody,
@@ -44,6 +44,7 @@ import type {
 } from "./agent/graph";
 import { branchPrefix, lastHumanText, messageTarget, toUiMessages } from "./agent/messages";
 import { modelFromEnvironment } from "./agent/model";
+import { nameThread, titleModelFromEnvironment } from "./agent/title";
 import { agentWorkspaces, createToolCatalog } from "./agent/tools";
 import type { AgentRunContext, ToolCatalog } from "./agent/tools";
 
@@ -58,6 +59,7 @@ export type AgentServerOptions = {
   secret?: string;
   store?: AgentStores;
   model?: BaseChatModel | null;
+  titleModel?: BaseChatModel | null;
   catalog?: ToolCatalog;
   workspaces?: WorkspaceReader;
   checkpointer?: BaseCheckpointSaver;
@@ -72,6 +74,7 @@ export type AgentServerOptions = {
 type Resolved = {
   store: AgentStores;
   model: BaseChatModel | null;
+  titleModel: BaseChatModel | null;
   catalog: ToolCatalog;
   checkpointer: BaseCheckpointSaver | null;
   threads: ThreadStores | null;
@@ -93,6 +96,42 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function agentThreadReader(port: ThreadStores): ChatThreadReader {
+  const recordOf = (row: ThreadRecord): ChatThreadRecord => ({
+    id: row.id,
+    userId: row.userId,
+    accountId: row.accountId,
+    workspaceId: row.workspaceId,
+    workspaceName: row.workspaceName,
+    title: row.title,
+    branchedFromId: row.branchedFromId,
+    branchedFromMessageId: row.branchedFromMessageId,
+    archivedAt: row.archivedAt === null ? null : row.archivedAt.toISOString(),
+    deletedAt: row.deletedAt === null ? null : row.deletedAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  });
+
+  return {
+    findById: async (id) => {
+      const row = await port.findById(id);
+      return row === null ? null : recordOf(row);
+    },
+    list: (input) => port.listForUser(input),
+    create: async (input) => recordOf(await port.create(input)),
+    fork: () => Promise.reject(new Error("chat.thread.branch is answered by the web app")),
+    rename: async (input) => recordOf(await port.rename(input.id, input.title)),
+    setArchived: async (input) =>
+      recordOf(
+        await port.setArchived({
+          id: input.id,
+          archived: input.archived,
+          deletedAt: input.deletedAt === null ? null : new Date(input.deletedAt),
+        }),
+      ),
+    remove: (id) => port.remove(id),
+  };
 }
 
 function contextOf(run: AgentRun): AgentRunContext {
@@ -193,6 +232,19 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       });
     }
 
+    const now = options.now ?? (() => new Date());
+    const newId = options.newId ?? (() => crypto.randomUUID());
+    const checkpointer =
+      options.checkpointer ??
+      (options.store === undefined ? createPostgresCheckpointer(databaseUrl!) : null);
+    const threads =
+      options.threads ?? (databaseHandle === undefined ? null : createThreadStore(databaseHandle));
+    const model = options.model !== undefined ? options.model : modelFromEnvironment();
+    const titleModel =
+      options.titleModel !== undefined
+        ? options.titleModel
+        : (titleModelFromEnvironment() ?? model);
+
     const catalog =
       options.catalog ??
       createToolCatalog({
@@ -210,19 +262,13 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           }),
         }),
         audit,
+        threads: threads === null ? undefined : agentThreadReader(threads),
       });
-
-    const now = options.now ?? (() => new Date());
-    const newId = options.newId ?? (() => crypto.randomUUID());
-    const checkpointer =
-      options.checkpointer ??
-      (options.store === undefined ? createPostgresCheckpointer(databaseUrl!) : null);
-    const threads =
-      options.threads ?? (databaseHandle === undefined ? null : createThreadStore(databaseHandle));
 
     resolved = {
       store,
-      model: options.model !== undefined ? options.model : modelFromEnvironment(),
+      model,
+      titleModel,
       catalog,
       checkpointer,
       threads,
@@ -312,6 +358,18 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
   async function threadMessages(deps: Resolved, threadId: string): Promise<BaseMessage[]> {
     return readCheckpoint(graphForThread(deps, threadId));
+  }
+
+  async function nameThreadAfterTurn(deps: Resolved, run: AgentRun): Promise<void> {
+    if (deps.threads === null || deps.checkpointer === null) return;
+
+    await nameThread({
+      threadId: run.conversationId,
+      messages: await threadMessages(deps, run.conversationId),
+      model: deps.titleModel,
+      threads: deps.threads,
+      now: deps.now,
+    });
   }
 
   async function forkThread(
@@ -538,6 +596,8 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           if (outcome.status === "failed") {
             writer.write({ type: "error", errorText: failureCopy(outcome.reason) });
           }
+
+          void nameThreadAfterTurn(deps, run).catch(() => undefined);
         } catch (error) {
           const current = await deps.store.getRun(run.id);
 

@@ -3,6 +3,7 @@ import { capabilities, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
 import type {
   CapabilityCall,
   CapabilityContext,
+  ChatThreadReader,
   ModelSchema,
   RunSuppliedField,
   WorkspaceReader,
@@ -114,10 +115,21 @@ function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
   } satisfies Result<object>;
 }
 
+const unansweredThreads: ChatThreadReader = {
+  findById: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+  list: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+  create: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+  fork: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+  rename: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+  setArchived: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+  remove: () => Promise.reject(new Error("a chat thread capability answers the agent")),
+};
+
 export function createToolCatalog(ports: {
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
   audit?: AuditRecorder;
+  threads?: ChatThreadReader;
 }): ToolCatalog {
   const contextFor = (
     run: AgentRunContext,
@@ -152,15 +164,7 @@ export function createToolCatalog(ports: {
       reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
       settleRun: () => Promise.reject(new Error("run.settle was not expected")),
     },
-    threads: {
-      findById: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-      list: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-      create: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-      fork: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-      rename: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-      setArchived: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-      remove: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-    },
+    threads: ports.threads ?? unansweredThreads,
   });
 
   function capabilityNamed(name: string): ToolCapability | undefined {

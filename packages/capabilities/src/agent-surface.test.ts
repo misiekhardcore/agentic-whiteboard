@@ -86,7 +86,6 @@ const argsFor: Record<string, unknown> = {
   "chat.thread.list": {},
   "chat.thread.read": { threadId: "thread-1" },
   "chat.thread.branch": { threadId: "thread-1", messageId: "message-1" },
-  "chat.thread.rename": { threadId: "thread-1", title: "Plan" },
   "chat.thread.archive": { threadId: "thread-1" },
   "chat.thread.restore": { threadId: "thread-1" },
   "chat.thread.delete": { threadId: "thread-1" },
@@ -134,10 +133,16 @@ describe("how the agent is answered instead of acting", () => {
     expect(result.error).not.toBe(AGENT_ANSWERS["doc.save"]);
   });
 
-  it("answers every chat thread capability with the chat actions", () => {
+  it("answers every chat thread capability with the chat actions but the rename", () => {
     expect(chatThreadCapabilities).toHaveLength(8);
 
-    for (const capability of chatThreadCapabilities) {
+    const answered = chatThreadCapabilities.filter(
+      (capability) => capability.name in AGENT_ANSWERS,
+    );
+    expect(answered.map((capability) => capability.name)).not.toContain("chat.thread.rename");
+    expect(answered).toHaveLength(7);
+
+    for (const capability of answered) {
       expect(AGENT_ANSWERS[capability.name as keyof typeof AGENT_ANSWERS]).toContain(
         "chat actions",
       );
