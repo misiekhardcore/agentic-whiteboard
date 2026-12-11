@@ -71,7 +71,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                  {view.revision !== null && (
+                  {view.revision === null && (
                     <Badge variant="destructive">Document service unavailable</Badge>
                   )}
 
