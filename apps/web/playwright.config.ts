@@ -22,6 +22,10 @@ const agentSecret = process.env.AGENT_SERVICE_SECRET ?? "development-only-agent-
 const chromiumExecutable = process.env.E2E_CHROMIUM_EXECUTABLE;
 const skipWebServer = Boolean(process.env.E2E_SKIP_WEB_SERVER);
 
+process.env.REALTIME_BROADCAST_URL = sinkUrl;
+process.env.CANVAS_SERVICE_INTERNAL_URL = `http://127.0.0.1:${canvasPort}`;
+process.env.CANVAS_SERVICE_SECRET = canvasSecret;
+
 const serviceEnv = {
   DATABASE_URL: databaseUrl,
   DOC_SERVICE_SECRET: documentSecret,
@@ -36,14 +40,10 @@ const serviceEnv = {
   BETTER_AUTH_SECRET:
     process.env.BETTER_AUTH_SECRET ?? "e2e-only-better-auth-secret-0123456789abcdef",
   WEB_URL: baseURL,
-  REALTIME_BROADCAST_URL: process.env.REALTIME_BROADCAST_URL ?? sinkUrl,
+  REALTIME_BROADCAST_URL: sinkUrl,
   AGENT_URL: agentUrl,
   AGENT_SERVICE_SECRET: agentSecret,
 };
-
-process.env.REALTIME_BROADCAST_URL ??= sinkUrl;
-process.env.CANVAS_SERVICE_INTERNAL_URL ??= `http://127.0.0.1:${canvasPort}`;
-process.env.CANVAS_SERVICE_SECRET ??= canvasSecret;
 
 export default defineConfig({
   testDir: "./e2e",
