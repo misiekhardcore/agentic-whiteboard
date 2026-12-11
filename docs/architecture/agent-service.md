@@ -194,18 +194,20 @@ cleaned to one line and capped at `CHAT_TITLE_MAX`. It runs unawaited in
 `startTurn`, so it never delays the stream, never changes `updated_at` and can
 never fail the run.
 
-The write is one conditional update, `ThreadStore.nameGeneratedThread`, which
-lands only while `title_generated` is false. A rename does not set the flag, so
-the model's name replaces an earlier rename. Once the model has named the
-thread, no later turn names it again and every rename stays. `title_generated`
-stays off every client summary: it is a write guard, not a field the history
-reads.
+The job asks only on the thread's first answered turn: the checkpoint holds one
+prompt and at least one reply. A later turn reads the checkpoint, finds two
+prompts and returns, so it asks no model and writes nothing. The write itself is
+one conditional update, `ThreadStore.nameGeneratedThread`, which lands only
+while `title_generated` is false, so two naming jobs cannot both write. A rename
+does not set the flag, so the model's name replaces an earlier rename.
+`title_generated` stays off every client summary: it is a write guard, not a
+field the history reads.
 
 The title model is its own configuration, `TITLE_AI_*`, which may point at a
 different server from the agent's; without it the run's model names the thread,
 and with no model at all the job does nothing. A failure, a timeout or a reply
-that cleans to nothing logs `[ai] titles …` and leaves the derived title, so the
-next turn of the same thread tries again rather than a queue. This adds no
+that cleans to nothing logs `[ai] titles …` and leaves the derived title, so a
+retry of the first turn names the thread then rather than a queue. This adds no
 capability, tool or approval: it is a system write inside a run. The one
 capability change is that `chat.thread.rename` admits an agent actor for the
 thread its run answers for.

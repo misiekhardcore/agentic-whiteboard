@@ -1,10 +1,14 @@
 import { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { AIMessage } from "@langchain/core/messages";
+import { AIMessage, HumanMessage } from "@langchain/core/messages";
+import type { BaseMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
 import type { ThreadRecord, ThreadStores } from "@v2/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { createAgentGraph } from "./agent/graph";
+import type { AgentGraphDependencies } from "./agent/graph";
+import type { ToolCatalog } from "./agent/tools";
 import { createAgentServer } from "./server";
 import type { AgentServerOptions } from "./server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
@@ -111,6 +115,34 @@ function memoryThreads(initial: ThreadRecord[]) {
   return { store, rows };
 }
 
+function graphDeps(checkpointer: MemorySaver, conversationId: string): AgentGraphDependencies {
+  return {
+    model: null as never,
+    catalog: { definitions: () => [] } as unknown as ToolCatalog,
+    authority: { check: () => Promise.resolve({ ok: true }) },
+    checkpointer,
+    run: {
+      runId: "",
+      conversationId,
+      messageId: "",
+      workspaceId: null,
+      accountId: "account-1",
+      requestedByUserId: "user-ada",
+    },
+  };
+}
+
+async function seedEarlierTurn(
+  checkpointer: MemorySaver,
+  conversationId: string,
+  messages: BaseMessage[],
+) {
+  await createAgentGraph(graphDeps(checkpointer, conversationId)).updateState(
+    { configurable: { thread_id: conversationId } },
+    { messages, outcome: null },
+  );
+}
+
 class PendingTitleModel extends BaseChatModel {
   _llmType(): string {
     return "pending-title";
@@ -191,6 +223,43 @@ describe("naming a thread after its first turn", () => {
     expect(body).toContain("Here is the plan.");
     expect(memory.runs.get("run-1")).toMatchObject({ status: "idle" });
     expect(threads.rows[0]?.title).toBe("Plan the invoicing");
+  });
+
+  it("leaves a later turn's title alone and asks no model", async () => {
+    const memory = memoryAgentStore();
+    const checkpointer = new MemorySaver();
+    const threads = memoryThreads([aThread({ title: "Q1 launch" })]);
+    const titleModel = new ScriptedChatModel([new AIMessage("A new name")]);
+
+    await withServer(
+      {
+        store: memory.store,
+        model: new ScriptedChatModel([new AIMessage("Here is the cache plan.")]),
+        checkpointer,
+        threads: threads.store,
+        titleModel,
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        await seedEarlierTurn(checkpointer, "conversation-1", [
+          new HumanMessage({ id: "m1", content: "Plan the invoicing schema" }),
+          new AIMessage({ id: "a1", content: "Here is the plan." }),
+        ]);
+        memory.addRun(aRun({ id: "run-1", conversationId: "conversation-1" }));
+        await call(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Now the cache" }),
+        }).then((response) => response.text());
+      },
+    );
+
+    await until(() => memory.runs.get("run-1")?.status === "idle");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(titleModel.calls).toHaveLength(0);
+    expect(threads.rows[0]?.title).toBe("Q1 launch");
+    expect(threads.rows[0]?.titleGenerated).toBe(false);
   });
 
   it("replaces a title the person renamed before the model named the thread", async () => {

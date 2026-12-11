@@ -44,7 +44,7 @@ import type {
 } from "./agent/graph";
 import { branchPrefix, lastHumanText, messageTarget, toUiMessages } from "./agent/messages";
 import { modelFromEnvironment } from "./agent/model";
-import { nameThread, titleModelFromEnvironment } from "./agent/title";
+import { isFirstTurn, nameThread, titleModelFromEnvironment } from "./agent/title";
 import { agentWorkspaces, createToolCatalog } from "./agent/tools";
 import type { AgentRunContext, ToolCatalog } from "./agent/tools";
 
@@ -361,11 +361,14 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
   }
 
   async function nameThreadAfterTurn(deps: Resolved, run: AgentRun): Promise<void> {
-    if (deps.threads === null || deps.checkpointer === null) return;
+    if (deps.threads === null || deps.checkpointer === null || deps.titleModel === null) return;
+
+    const messages = await threadMessages(deps, run.conversationId);
+    if (!isFirstTurn(messages)) return;
 
     await nameThread({
       threadId: run.conversationId,
-      messages: await threadMessages(deps, run.conversationId),
+      messages,
       model: deps.titleModel,
       threads: deps.threads,
     });

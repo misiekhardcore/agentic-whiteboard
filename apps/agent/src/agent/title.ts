@@ -54,6 +54,15 @@ function textOf(message: BaseMessage): string {
   return message.content.map((part) => (part.type === "text" ? part.text : "")).join("");
 }
 
+export function isFirstTurn(messages: readonly BaseMessage[]): boolean {
+  const prompts = messages.filter((message) => HumanMessage.isInstance(message));
+  if (prompts.length !== 1) return false;
+
+  return messages.some(
+    (message) => AIMessage.isInstance(message) && textOf(message).trim().length > 0,
+  );
+}
+
 export function titleSource(messages: readonly BaseMessage[]): string {
   const promptAt = messages.findIndex((message) => HumanMessage.isInstance(message));
   if (promptAt === -1) return "";
