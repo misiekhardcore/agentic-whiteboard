@@ -4,6 +4,7 @@ import {
   bigserial,
   boolean,
   customType,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -287,7 +288,14 @@ export const creditReservation = pgTable(
     periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("credit_reservation_owner_idx").on(table.ownerType, table.ownerId)],
+  (table) => [
+    index("credit_reservation_owner_idx").on(table.ownerType, table.ownerId),
+    foreignKey({
+      name: "credit_reservation_owner_fk",
+      columns: [table.ownerType, table.ownerId],
+      foreignColumns: [entitlement.ownerType, entitlement.ownerId],
+    }).onDelete("cascade"),
+  ],
 );
 
 export const billingEvent = pgTable("billing_event", {

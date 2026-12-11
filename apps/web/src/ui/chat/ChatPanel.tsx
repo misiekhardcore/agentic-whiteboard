@@ -38,9 +38,9 @@ import { useChatSession } from "./chat-session";
 import { ChatHistoryList } from "./ChatHistoryList";
 import { ChatMessage } from "./ChatMessage";
 import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+import { CreditsUpgradeDialog } from "./CreditsUpgradeDialog";
 import { threadActions } from "./thread-actions";
 
-import { UpgradeForm } from "@/app/(app)/dashboard/(settings)/billing/_components/plan-actions";
 import { routes } from "@/src/routes";
 import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
@@ -403,9 +403,9 @@ export function ChatPanel({
                     <Link href={routes.dashboardBilling}>Open Billing</Link>
                   </Button>
                 ) : (
-                  <UpgradeForm
-                    planId={credits.budget.upgrade.planId}
-                    label={`Upgrade to ${credits.budget.upgrade.name}`}
+                  <CreditsUpgradeDialog
+                    message={credits.message ?? ""}
+                    upgrade={credits.budget.upgrade}
                   />
                 )}
               </div>
