@@ -40,6 +40,7 @@ import { ChatMessage } from "./ChatMessage";
 import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
 import { threadActions } from "./thread-actions";
 
+import { UpgradeForm } from "@/app/(app)/dashboard/(settings)/billing/_components/plan-actions";
 import { routes } from "@/src/routes";
 import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
@@ -397,9 +398,16 @@ export function ChatPanel({
                 data-testid="credits-exhausted"
               >
                 <p className="text-sm">{credits.message}</p>
-                <Button asChild size="sm" className="self-start">
-                  <Link href={routes.dashboardBilling}>Upgrade</Link>
-                </Button>
+                {credits.budget.upgrade === null ? (
+                  <Button asChild size="sm" className="self-start">
+                    <Link href={routes.dashboardBilling}>Open Billing</Link>
+                  </Button>
+                ) : (
+                  <UpgradeForm
+                    planId={credits.budget.upgrade.planId}
+                    label={`Upgrade to ${credits.budget.upgrade.name}`}
+                  />
+                )}
               </div>
             ) : (
               <PromptInput
