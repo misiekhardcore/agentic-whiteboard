@@ -2,7 +2,8 @@ const rule = {
   meta: {
     type: "suggestion",
     docs: {
-      description: "Disallow re-exports. Import a value from the module that defines it.",
+      description:
+        "Disallow re-exports of imported values. Import a value from the module that defines it.",
     },
     schema: [],
     messages: {
@@ -11,34 +12,32 @@ const rule = {
     },
   },
   create(context) {
+    const imported = new Set();
+
     function report(node) {
       context.report({ node, messageId: "banned" });
     }
 
+    function isImportedIdentifier(node) {
+      return node.type === "Identifier" && imported.has(node.name);
+    }
+
     return {
       Program(node) {
-        const imported = new Set();
         for (const statement of node.body) {
           if (statement.type !== "ImportDeclaration") continue;
           for (const specifier of statement.specifiers) imported.add(specifier.local.name);
         }
-        for (const statement of node.body) {
-          if (
-            statement.type !== "ExportNamedDeclaration" ||
-            statement.source !== null ||
-            statement.declaration !== null
-          ) {
-            continue;
-          }
-          for (const specifier of statement.specifiers) {
-            if (imported.has(specifier.local.name)) report(specifier);
-          }
-        }
       },
       ExportNamedDeclaration(node) {
-        if (node.source !== null) report(node);
+        if (node.source !== null) return;
+        for (const specifier of node.specifiers) {
+          if (isImportedIdentifier(specifier.local)) report(specifier);
+        }
       },
-      ExportAllDeclaration: report,
+      ExportDefaultDeclaration(node) {
+        if (isImportedIdentifier(node.declaration)) report(node);
+      },
     };
   },
 };
