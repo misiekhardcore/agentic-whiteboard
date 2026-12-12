@@ -13,7 +13,7 @@ export type CreditUsage = { used: number; reserved: number };
 
 export type CreditStore = {
   reserve(input: {
-    spenderId: string;
+    memberId: string;
     payer: CreditOwner;
     period: CreditPeriod;
     runId: string;
@@ -23,12 +23,12 @@ export type CreditStore = {
   }): Promise<{ state: "reserved" } | { state: "refused" }>;
   settle(input: { runId: string; credits: number; now: Date }): Promise<boolean>;
   reconcile(input: {
-    spenderId: string;
+    memberId: string;
     now: Date;
     creditsFor: (tokens: number) => number;
   }): Promise<number>;
   usage(input: {
-    spenderId: string;
+    memberId: string;
     payer: CreditOwner;
     period: CreditPeriod;
   }): Promise<CreditUsage>;
@@ -37,11 +37,9 @@ export type CreditStore = {
 
 export type CreditStores = CreditStore;
 
-function usageRow(input: { spenderId: string; payer: CreditOwner; periodStart: Date }) {
+function usageRow(input: { memberId: string; periodStart: Date }) {
   return and(
-    eq(creditUsage.ownerType, input.payer.ownerType),
-    eq(creditUsage.ownerId, input.payer.ownerId),
-    eq(creditUsage.userId, input.spenderId),
+    eq(creditUsage.memberId, input.memberId),
     eq(creditUsage.periodStart, input.periodStart),
   );
 }
@@ -64,8 +62,7 @@ export function creditStores(database: AgentDatabase): CreditStores {
         })
         .where(
           usageRow({
-            spenderId: reservation.userId,
-            payer: { ownerType: reservation.ownerType, ownerId: reservation.ownerId },
+            memberId: reservation.memberId,
             periodStart: reservation.periodStart,
           }),
         );
@@ -83,7 +80,7 @@ export function creditStores(database: AgentDatabase): CreditStores {
             runId: input.runId,
             ownerType: input.payer.ownerType,
             ownerId: input.payer.ownerId,
-            userId: input.spenderId,
+            memberId: input.memberId,
             credits: input.credits,
             periodStart: input.period.start,
             createdAt: input.now,
@@ -96,20 +93,13 @@ export function creditStores(database: AgentDatabase): CreditStores {
         const granted = await tx
           .insert(creditUsage)
           .values({
-            ownerType: input.payer.ownerType,
-            ownerId: input.payer.ownerId,
-            userId: input.spenderId,
+            memberId: input.memberId,
             periodStart: input.period.start,
             used: 0,
             reserved: input.credits,
           })
           .onConflictDoUpdate({
-            target: [
-              creditUsage.ownerType,
-              creditUsage.ownerId,
-              creditUsage.userId,
-              creditUsage.periodStart,
-            ],
+            target: [creditUsage.memberId, creditUsage.periodStart],
             set: { reserved: sql`${creditUsage.reserved} + excluded.reserved` },
             setWhere: sql`${creditUsage.used} + ${creditUsage.reserved} + excluded.reserved <= ${input.limit} and ${input.period.end.toISOString()}::timestamptz > ${input.now.toISOString()}::timestamptz`,
           })
@@ -137,7 +127,7 @@ export function creditStores(database: AgentDatabase): CreditStores {
         .leftJoin(agentRun, eq(agentRun.id, creditReservation.runId))
         .where(
           and(
-            eq(creditReservation.userId, input.spenderId),
+            eq(creditReservation.memberId, input.memberId),
             sql`(${agentRun.id} is null or ${agentRun.status} not in ('running', 'awaiting_approval'))`,
           ),
         );
@@ -158,8 +148,7 @@ export function creditStores(database: AgentDatabase): CreditStores {
         .from(creditUsage)
         .where(
           usageRow({
-            spenderId: input.spenderId,
-            payer: input.payer,
+            memberId: input.memberId,
             periodStart: input.period.start,
           }),
         )

@@ -71,7 +71,7 @@ describe("the agent run store", () => {
       runId: "run-1",
       ownerType: "organization",
       ownerId: "org-1",
-      userId: "user-ada",
+      memberId: "member-1",
       credits: 5,
       periodStart: NOW,
     });

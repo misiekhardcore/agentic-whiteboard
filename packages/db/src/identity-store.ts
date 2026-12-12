@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
@@ -32,7 +32,13 @@ export function createIdentityStore(source: DatabaseSource): IdentityStore {
         })
         .from(member)
         .innerJoin(organization, eq(organization.id, member.organizationId))
-        .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+        .where(
+          and(
+            eq(member.organizationId, organizationId),
+            eq(member.userId, userId),
+            isNull(member.revokedAt),
+          ),
+        )
         .limit(1);
 
       return rows.at(0) ?? null;

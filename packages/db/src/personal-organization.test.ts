@@ -149,6 +149,7 @@ describe("the billing owner of a personal account", () => {
       personal: true,
       role: null,
       activeMembers: 1,
+      memberId: "member_personal_user-ada",
     });
   });
 

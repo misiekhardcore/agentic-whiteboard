@@ -1,4 +1,4 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
@@ -20,6 +20,7 @@ export type BillingOwnerRecord = {
   personal: boolean;
   role: string | null;
   activeMembers: number;
+  memberId: string;
 };
 
 export type EntitlementRecord = {
@@ -164,8 +165,16 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
     async account({ userId, accountId }) {
       if (accountId === userId) {
         const rows = await database
-          .select({ id: organization.id, name: organization.name })
+          .select({ id: organization.id, name: organization.name, memberId: member.id })
           .from(organization)
+          .innerJoin(
+            member,
+            and(
+              eq(member.organizationId, organization.id),
+              eq(member.userId, organization.id),
+              isNull(member.revokedAt),
+            ),
+          )
           .where(and(eq(organization.id, userId), eq(organization.personal, true)))
           .limit(1);
         const personal = rows.at(0);
@@ -178,14 +187,21 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
           personal: true,
           role: null,
           activeMembers: 1,
+          memberId: personal.memberId,
         };
       }
 
       const memberships = await database
-        .select({ organizationName: organization.name, role: member.role })
+        .select({ organizationName: organization.name, role: member.role, memberId: member.id })
         .from(member)
         .innerJoin(organization, eq(organization.id, member.organizationId))
-        .where(and(eq(member.organizationId, accountId), eq(member.userId, userId)))
+        .where(
+          and(
+            eq(member.organizationId, accountId),
+            eq(member.userId, userId),
+            isNull(member.revokedAt),
+          ),
+        )
         .limit(1);
       const membership = memberships.at(0);
       if (membership === undefined) return null;
@@ -193,7 +209,7 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
       const totals = await database
         .select({ value: count() })
         .from(member)
-        .where(eq(member.organizationId, accountId));
+        .where(and(eq(member.organizationId, accountId), isNull(member.revokedAt)));
 
       return {
         ownerType: "organization",
@@ -202,6 +218,7 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
         personal: false,
         role: membership.role,
         activeMembers: Math.max(1, Number(totals.at(0)?.value ?? 1)),
+        memberId: membership.memberId,
       };
     },
 

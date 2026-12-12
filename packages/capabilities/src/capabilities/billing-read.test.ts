@@ -24,6 +24,7 @@ const personalAccount: BillingAccount = {
   personal: true,
   role: null,
   activeMembers: 1,
+  memberId: "member-1",
 };
 
 const memberAccount: BillingAccount = {
@@ -32,6 +33,7 @@ const memberAccount: BillingAccount = {
   personal: false,
   role: "member",
   activeMembers: 3,
+  memberId: "member-1",
 };
 
 function emptyRecords(): BillingRecords {
@@ -257,10 +259,11 @@ describe("billing.read", () => {
 
   it("answers each person with their own figure, not the account's", async () => {
     const periodEnd = inDays(12);
-    const records = vi.fn((input: { owner: unknown; userId: string }) =>
+    const records = vi.fn((input: { owner: unknown; memberId: string }) =>
       Promise.resolve({
         ...emptyRecords(),
-        credits: input.userId === "user-1" ? { used: 210, reserved: 5 } : { used: 40, reserved: 0 },
+        credits:
+          input.memberId === "member-1" ? { used: 210, reserved: 5 } : { used: 40, reserved: 0 },
         entitlement: {
           planId: "team",
           seats: 4,
@@ -269,7 +272,11 @@ describe("billing.read", () => {
         },
       } satisfies BillingRecords),
     );
-    const account = (): Promise<BillingAccount> => Promise.resolve(memberAccount);
+    const account = (input: { userId: string }): Promise<BillingAccount> =>
+      Promise.resolve({
+        ...memberAccount,
+        memberId: input.userId === "user-2" ? "member-2" : "member-1",
+      });
 
     const ada = await invoke(
       billingRead,
@@ -288,7 +295,7 @@ describe("billing.read", () => {
     if (!ada.ok || !teammate.ok) throw new Error("expected both reads to succeed");
     expect(ada.view.credits).toMatchObject({ used: 210, reserved: 5 });
     expect(teammate.view.credits).toMatchObject({ used: 40, reserved: 0 });
-    expect(records.mock.calls.map((call) => call[0].userId)).toEqual(["user-1", "user-2"]);
+    expect(records.mock.calls.map((call) => call[0].memberId)).toEqual(["member-1", "member-2"]);
   });
 
   it("raises included on an upgrade mid-period and keeps used", async () => {

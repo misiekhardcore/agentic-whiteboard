@@ -14,6 +14,7 @@ import {
   creditReservation,
   creditUsage,
   entitlement,
+  member,
   organization,
   user,
 } from "./schema";
@@ -57,11 +58,9 @@ async function insertRun(id: string, status: string, inputTokens = 0, outputToke
   });
 }
 
-async function spent(spenderId: string, used: number): Promise<void> {
+async function spent(memberId: string, used: number): Promise<void> {
   await database.insert(creditUsage).values({
-    ownerType: payer.ownerType,
-    ownerId: payer.ownerId,
-    userId: spenderId,
+    memberId,
     periodStart: PERIOD.start,
     used,
     reserved: 0,
@@ -85,6 +84,10 @@ beforeEach(async () => {
     .insert(organization)
     .values({ id: "org-1", name: "Demo", slug: "demo" })
     .onConflictDoNothing();
+  await database.insert(member).values([
+    { id: "member-ada", organizationId: "org-1", userId: "user-ada", role: "owner" },
+    { id: "member-bob", organizationId: "org-1", userId: "user-bob", role: "member" },
+  ]);
   await grantEntitlement("organization", "org-1");
 
   store = creditStores(database as unknown as AgentDatabase);
@@ -97,7 +100,7 @@ afterEach(async () => {
 describe("the credit usage counter", () => {
   it("counts a reservation against the person who spends, not the account that pays", async () => {
     const reserved = await store.reserve({
-      spenderId: "user-ada",
+      memberId: "member-ada",
       payer,
       period: PERIOD,
       runId: "run-ada",
@@ -107,23 +110,23 @@ describe("the credit usage counter", () => {
     });
 
     expect(reserved).toEqual({ state: "reserved" });
-    expect(await store.usage({ spenderId: "user-ada", payer, period: PERIOD })).toEqual({
+    expect(await store.usage({ memberId: "member-ada", payer, period: PERIOD })).toEqual({
       used: 0,
       reserved: 5,
     });
-    expect(await store.usage({ spenderId: "user-bob", payer, period: PERIOD })).toEqual({
+    expect(await store.usage({ memberId: "member-bob", payer, period: PERIOD })).toEqual({
       used: 0,
       reserved: 0,
     });
   });
 
   it("settles one person's run without moving a teammate's figure", async () => {
-    for (const [spenderId, runId] of [
-      ["user-ada", "run-ada"],
-      ["user-bob", "run-bob"],
+    for (const [memberId, runId] of [
+      ["member-ada", "run-ada"],
+      ["member-bob", "run-bob"],
     ] as const) {
       await store.reserve({
-        spenderId,
+        memberId,
         payer,
         period: PERIOD,
         runId,
@@ -135,11 +138,11 @@ describe("the credit usage counter", () => {
 
     expect(await store.settle({ runId: "run-ada", credits: 3, now: NOW })).toBe(true);
 
-    expect(await store.usage({ spenderId: "user-ada", payer, period: PERIOD })).toEqual({
+    expect(await store.usage({ memberId: "member-ada", payer, period: PERIOD })).toEqual({
       used: 3,
       reserved: 0,
     });
-    expect(await store.usage({ spenderId: "user-bob", payer, period: PERIOD })).toEqual({
+    expect(await store.usage({ memberId: "member-bob", payer, period: PERIOD })).toEqual({
       used: 0,
       reserved: 5,
     });
@@ -147,7 +150,7 @@ describe("the credit usage counter", () => {
 
   it("takes one reservation and one refusal for two runs at one slot", async () => {
     const first = await store.reserve({
-      spenderId: "user-ada",
+      memberId: "member-ada",
       payer,
       period: PERIOD,
       runId: "run-1",
@@ -156,7 +159,7 @@ describe("the credit usage counter", () => {
       now: NOW,
     });
     const second = await store.reserve({
-      spenderId: "user-ada",
+      memberId: "member-ada",
       payer,
       period: PERIOD,
       runId: "run-2",
@@ -171,11 +174,11 @@ describe("the credit usage counter", () => {
   });
 
   it("gives every person the plan's whole allowance", async () => {
-    await spent("user-ada", 10);
+    await spent("member-ada", 10);
 
     expect(
       await store.reserve({
-        spenderId: "user-ada",
+        memberId: "member-ada",
         payer,
         period: PERIOD,
         runId: "run-ada",
@@ -187,7 +190,7 @@ describe("the credit usage counter", () => {
 
     expect(
       await store.reserve({
-        spenderId: "user-bob",
+        memberId: "member-bob",
         payer,
         period: PERIOD,
         runId: "run-bob",
@@ -200,7 +203,7 @@ describe("the credit usage counter", () => {
 
   it("does not reserve twice for the same run", async () => {
     const input = {
-      spenderId: "user-ada",
+      memberId: "member-ada",
       payer,
       period: PERIOD,
       runId: "run-1",
@@ -211,7 +214,7 @@ describe("the credit usage counter", () => {
 
     expect(await store.reserve(input)).toEqual({ state: "reserved" });
     expect(await store.reserve(input)).toEqual({ state: "reserved" });
-    expect(await store.usage({ spenderId: "user-ada", payer, period: PERIOD })).toEqual({
+    expect(await store.usage({ memberId: "member-ada", payer, period: PERIOD })).toEqual({
       used: 0,
       reserved: 5,
     });
@@ -219,7 +222,7 @@ describe("the credit usage counter", () => {
 
   it("settles once, releasing the reservation and charging what was used", async () => {
     await store.reserve({
-      spenderId: "user-ada",
+      memberId: "member-ada",
       payer,
       period: PERIOD,
       runId: "run-1",
@@ -230,7 +233,7 @@ describe("the credit usage counter", () => {
 
     expect(await store.settle({ runId: "run-1", credits: 3, now: NOW })).toBe(true);
     expect(await store.settle({ runId: "run-1", credits: 3, now: NOW })).toBe(false);
-    expect(await store.usage({ spenderId: "user-ada", payer, period: PERIOD })).toEqual({
+    expect(await store.usage({ memberId: "member-ada", payer, period: PERIOD })).toEqual({
       used: 3,
       reserved: 0,
     });
@@ -239,7 +242,7 @@ describe("the credit usage counter", () => {
   it("reconciles a run that died by charging its reported tokens", async () => {
     await insertRun("run-dead", "interrupted", 2_500, 1_000);
     await store.reserve({
-      spenderId: "user-ada",
+      memberId: "member-ada",
       payer,
       period: PERIOD,
       runId: "run-dead",
@@ -248,8 +251,8 @@ describe("the credit usage counter", () => {
       now: NOW,
     });
 
-    expect(await store.reconcile({ spenderId: "user-ada", now: NOW, creditsFor })).toBe(4);
-    expect(await store.usage({ spenderId: "user-ada", payer, period: PERIOD })).toEqual({
+    expect(await store.reconcile({ memberId: "member-ada", now: NOW, creditsFor })).toBe(4);
+    expect(await store.usage({ memberId: "member-ada", payer, period: PERIOD })).toEqual({
       used: 4,
       reserved: 0,
     });
@@ -258,7 +261,7 @@ describe("the credit usage counter", () => {
   it("keeps a paused approval's reservation until the run ends", async () => {
     await insertRun("run-paused", "awaiting_approval", 2_000);
     await store.reserve({
-      spenderId: "user-ada",
+      memberId: "member-ada",
       payer,
       period: PERIOD,
       runId: "run-paused",
@@ -267,8 +270,8 @@ describe("the credit usage counter", () => {
       now: NOW,
     });
 
-    expect(await store.reconcile({ spenderId: "user-ada", now: NOW, creditsFor })).toBe(0);
-    expect(await store.usage({ spenderId: "user-ada", payer, period: PERIOD })).toEqual({
+    expect(await store.reconcile({ memberId: "member-ada", now: NOW, creditsFor })).toBe(0);
+    expect(await store.usage({ memberId: "member-ada", payer, period: PERIOD })).toEqual({
       used: 0,
       reserved: 5,
     });
@@ -276,7 +279,7 @@ describe("the credit usage counter", () => {
 
   it("starts a new period at zero without a reset write", async () => {
     await store.reserve({
-      spenderId: "user-ada",
+      memberId: "member-ada",
       payer,
       period: PERIOD,
       runId: "run-old",
@@ -288,7 +291,7 @@ describe("the credit usage counter", () => {
 
     expect(
       await store.usage({
-        spenderId: "user-ada",
+        memberId: "member-ada",
         payer,
         period: { start: inDays(1), end: inDays(31) },
       }),
@@ -298,7 +301,7 @@ describe("the credit usage counter", () => {
 
   it("keeps the payer on the reservation so the bill stays one row", async () => {
     await store.reserve({
-      spenderId: "user-ada",
+      memberId: "member-ada",
       payer,
       period: PERIOD,
       runId: "run-1",
@@ -312,23 +315,21 @@ describe("the credit usage counter", () => {
         runId: "run-1",
         ownerType: "organization",
         ownerId: "org-1",
-        userId: "user-ada",
+        memberId: "member-ada",
       },
     ]);
     expect(await database.select().from(creditUsage)).toMatchObject([
       {
-        ownerType: "organization",
-        ownerId: "org-1",
-        userId: "user-ada",
+        memberId: "member-ada",
         used: 0,
         reserved: 5,
       },
     ]);
   });
 
-  it("cascades a person's usage and reservations when the user leaves", async () => {
+  it("refuses to delete a membership that made spend", async () => {
     await store.reserve({
-      spenderId: "user-bob",
+      memberId: "member-bob",
       payer,
       period: PERIOD,
       runId: "run-bob",
@@ -337,9 +338,7 @@ describe("the credit usage counter", () => {
       now: NOW,
     });
 
-    await database.delete(user).where(eq(user.id, "user-bob"));
-
-    expect(await database.select().from(creditReservation)).toHaveLength(0);
-    expect(await database.select().from(creditUsage)).toHaveLength(0);
+    await expect(database.delete(member).where(eq(member.id, "member-bob"))).rejects.toThrow();
+    expect(await database.select().from(creditUsage)).toHaveLength(1);
   });
 });

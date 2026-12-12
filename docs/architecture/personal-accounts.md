@@ -39,16 +39,15 @@ row already written.
   lists only shared organizations under Owned and Member of.
 - A personal account's change still goes to the person's topic, because its
   account id is the person's.
-- The credit rows stay keyed on `user`, not `member`. A membership can be
-  removed when someone leaves, and a cascade would erase that period's spend.
-  Scoping credits to a membership needs soft-deleted memberships first.
+- The credit rows stay keyed on `user`, not `member`, until the soft-deleted
+  membership migration lands. [membership-history](membership-history.md)
+  decides how a leaving member keeps their spend and the bill.
 - Deleting a person would leave the personal organization behind. There is no
   delete-account path today; the cleanup belongs to that path.
 
 ## Deferred
 
-- Soft-deleted memberships (`revoked_at`), so a leaving member keeps their
-  spend and the bill, and credit rows can reference a membership.
-- Deleting the personal organization with its person.
+- Deleting the personal organization with its person. A revoked membership
+  keeps its spend; see [membership-history](membership-history.md).
 - Filtering the personal organization out of any future
   `auth.api.listOrganizations` call. The app reads its own store today.

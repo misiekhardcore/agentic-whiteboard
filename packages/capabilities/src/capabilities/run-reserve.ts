@@ -40,8 +40,10 @@ export const runReserve = defineCapability<
       return refusal("forbidden", "You do not have access to this account's credits.");
     }
 
-    const person = personOf(context.actor);
-    const records = await context.billing.records({ owner: account.owner, userId: person.userId });
+    const records = await context.billing.records({
+      owner: account.owner,
+      memberId: account.memberId,
+    });
     const entitlement = records.entitlement;
 
     if (entitlement === null) {
@@ -54,7 +56,7 @@ export const runReserve = defineCapability<
     if (!budget.allowed) return refusal("forbidden", exhaustionMessage(budget));
 
     const reserved = await context.billing.reserveCredits({
-      spenderId: person.userId,
+      memberId: account.memberId,
       payer: account.owner,
       period: { start: entitlement.periodStart, end: entitlement.periodEnd },
       runId: input.runId,

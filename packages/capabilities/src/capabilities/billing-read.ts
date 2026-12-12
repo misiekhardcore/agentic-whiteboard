@@ -43,7 +43,7 @@ export const billingRead = defineCapability<
 
     const records = await context.billing.records({
       owner: account.owner,
-      userId: personOf(context.actor).userId,
+      memberId: account.memberId,
     });
     const plan = planInEffect(records.entitlement);
     const plans = plansFor(account.owner.ownerType).map((candidate) => ({

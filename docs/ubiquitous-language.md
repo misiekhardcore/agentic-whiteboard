@@ -28,6 +28,7 @@ is a defect.
 | actor            | Who a capability call acts as: a signed-in person in one account, or the agent on a person's behalf. It is resolved from the session on the server, never read from a body, query or header. | `packages/contracts` |
 | account          | The tenancy and paying scope a request acts in: an organization, or the person's own. Read from the session, never from a body, a form field or the model. | `apps/web` |
 | personal account | The account when no organization is active. Its id is the person's, and it holds the workspaces they created outside any organization.                     | `apps/web` |
+| revoked membership | A membership whose `revoked_at` is set. It holds no seat, grants no authority and keeps the spend it made. | `packages/db` |
 | personal organization | The one-person organization behind a personal account. Its id is the person's, it holds one owner membership, and it is never shared, listed or counted as an owned organization. | `packages/db` |
 | active account   | The account the session is acting as. Switching it changes the session only; no row moves between accounts.                                                | `apps/web` |
 | invitation       | A pending offer to one email address to join an organization with a role. Accepting is the invited person's own act and happens once, and only with a verified address; a spent or expired invitation is refused. | `apps/web` |
@@ -39,7 +40,7 @@ is a defect.
 | Term              | Definition                                                                                                         | Owner               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------- |
 | organization      | The shared account: members, invitations, a slug and at most one subscription.                                     | `lib/organizations` |
-| member            | A person's membership in one organization, with a role.                                                            | `lib/organizations` |
+| member            | A person's membership in one organization, with a role. A removed member keeps the row with `revoked_at` set.       | `lib/organizations` |
 | role              | `owner`, `admin` or `member`. Owners and admins invite, remove, change roles and pay; only an owner grants the owner role or renames the account, and nobody edits their own role. | `packages/capabilities` |
 | invitation        | A time-limited offer to an email address to join with a role. The emailed link states a 48 hour expiry.            | `lib/organizations` |
 | organization slug | The organization's opaque address in every URL: a UUID minted at creation, never derived from its name and never edited. | `apps/web` |
@@ -125,7 +126,7 @@ is a defect.
 | seat            | One person a plan is bought for, and the holder of that plan's whole credit allowance. A checkout counts the account's active members and refuses fewer, naming the number. | `packages/capabilities` |
 | usage window    | The period a count belongs to: a subscriber's provider period, otherwise the UTC calendar month. | `packages/capabilities` |
 | credit          | A thousand tokens of agent work. One person's allowance, that person's used and reserved figures and every charge are counted in credits, never in prompts. | `packages/capabilities` |
-| credit usage    | One row per billing owner, person and period: what that person used and reserved. A new period is a new row, so nothing resets it; the account's members never share a row. | `packages/db` |
+| credit usage    | One row per membership and period: what that membership used and reserved. The row follows the seat, so a removed member keeps their spend and the bill. | `packages/db` |
 | credit reservation | The grant one live run holds against its spender's allowance, keyed by the run id. It is taken under a lock on the payer's entitlement, so two runs starting together cannot both spend the last grant. | `packages/db` |
 | settlement      | Ending a run's reservation: the row moves to `settled` once, with what the run consumed. Every exit settles; a killed run is reconciled by settlement too. | `packages/capabilities` |
 | run budget      | What a run may use now: limit, used, reserved, remaining, the grant a run reserves, the period end and the upgrade path. The chat composer and the billing page read the same figures. | `packages/capabilities` |

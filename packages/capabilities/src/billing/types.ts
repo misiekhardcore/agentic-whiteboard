@@ -56,6 +56,7 @@ export type BillingAccount = {
   personal: boolean;
   role: Role | null;
   activeMembers: number;
+  memberId: string;
 };
 
 export type BillingRecords = {
@@ -79,7 +80,7 @@ export type PortalRequest = {
 };
 
 export type ReserveCreditsRequest = {
-  spenderId: string;
+  memberId: string;
   payer: BillingOwner;
   period: { start: string; end: string };
   runId: string;
@@ -94,7 +95,7 @@ export type SettleRunRequest = {
 
 export type BillingGateway = {
   account(input: { userId: string; accountId: string }): Promise<BillingAccount | null>;
-  records(input: { owner: BillingOwner; userId: string }): Promise<BillingRecords>;
+  records(input: { owner: BillingOwner; memberId: string }): Promise<BillingRecords>;
   checkout(input: CheckoutRequest): Promise<{ url: string }>;
   portal(input: PortalRequest): Promise<{ url: string }>;
   reserveCredits(

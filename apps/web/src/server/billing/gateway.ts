@@ -133,10 +133,11 @@ export function billingGateway(): BillingGateway {
         personal: row.personal,
         role: roleOf(row.role),
         activeMembers: row.activeMembers,
+        memberId: row.memberId,
       };
     },
 
-    async records({ owner, userId }: { owner: BillingOwnerRef; userId: string }) {
+    async records({ owner, memberId }: { owner: BillingOwnerRef; memberId: string }) {
       const row = await billingStore().records(owner);
       const entitlement = entitlementOf(row.entitlement);
 
@@ -144,7 +145,7 @@ export function billingGateway(): BillingGateway {
         entitlement === null
           ? { used: 0, reserved: 0 }
           : await creditStore().usage({
-              spenderId: userId,
+              memberId,
               payer: owner,
               period: {
                 start: new Date(entitlement.periodStart),
@@ -171,14 +172,14 @@ export function billingGateway(): BillingGateway {
       }
     },
 
-    async reserveCredits({ spenderId, payer, period, runId, credits, limit }) {
+    async reserveCredits({ memberId, payer, period, runId, credits, limit }) {
       const store = creditStore();
       const now = new Date();
 
-      await store.reconcile({ spenderId, now, creditsFor: creditsForTokens });
+      await store.reconcile({ memberId, now, creditsFor: creditsForTokens });
 
       return store.reserve({
-        spenderId,
+        memberId,
         payer,
         period: { start: new Date(period.start), end: new Date(period.end) },
         runId,

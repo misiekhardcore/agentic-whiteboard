@@ -42,7 +42,7 @@ export const billingPortal = defineCapability<
 
     const records = await context.billing.records({
       owner: account.owner,
-      userId: personOf(context.actor).userId,
+      memberId: account.memberId,
     });
     const customerId = customerOf(records.subscription);
     if (customerId === null) {

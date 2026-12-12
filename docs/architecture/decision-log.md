@@ -29,6 +29,7 @@ it rather than repeating its argument.
 | The identity JWT names person and account but never a role. | A token that outlives a role change must not carry the old role. |
 | The edge proxy reads cookie presence only and is never the authority; the `(app)` layout resolves the real actor. | Redirecting cookie-bearing visitors produces loops after sign-out and reset. |
 | A session is a row, so signing out deletes it and a copied cookie authenticates nothing. | Revocation has to be immediate. |
+| Removing a member sets `member.revoked_at`; the row is never deleted, and only a live row grants authority or holds a seat. | The period's spend and the bill must outlive the membership. [membership-history](membership-history.md) |
 
 ## Authorization and capabilities
 

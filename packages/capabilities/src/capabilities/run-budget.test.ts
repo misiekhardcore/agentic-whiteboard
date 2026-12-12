@@ -18,6 +18,7 @@ const account: BillingAccount = {
   personal: true,
   role: null,
   activeMembers: 1,
+  memberId: "member-1",
 };
 
 function records(used: number, reserved = 0): BillingRecords {
@@ -115,7 +116,7 @@ describe("run.reserve", () => {
 
     expect(result).toEqual({ ok: true, creditGrant: 5 });
     expect(reserveCredits).toHaveBeenCalledWith({
-      spenderId: "user-1",
+      memberId: "member-1",
       payer: { ownerType: "person", ownerId: "user-1" },
       period: {
         start: fixture.entitlement?.periodStart,

@@ -22,11 +22,14 @@ counter records the use.
 
 ## Decisions
 
+The usage row is keyed on the membership, so a person who leaves keeps their
+spend and the bill; [membership-history](membership-history.md) decides how.
+
 | Area | Decision | Why |
 | --- | --- | --- |
 | Unit | `creditsForTokens` rounds tokens up to the next thousand in `packages/capabilities/src/billing/credits.ts`. | One definition of a credit, read by the reservation, the settlement and the page. |
 | Grant | A run reserves `RUN_CREDIT_GRANT` credits before it starts, in one `INSERT … ON CONFLICT … DO UPDATE … WHERE used + reserved + grant <= limit` that also checks the period end. Zero rows updated means the limit is hit. | The database decides the race, not a read followed by a write: two runs cannot both take the last grant, and two members of one account never share a limit. |
-| Usage row | `credit_usage` holds one row per billing owner, person and `period_start`, with `used` and `reserved`. `credit_reservation` carries the `user_id` that took the grant, so a settle credits the person the reserve charged. A new period is a new row, so nothing resets a counter and a rolled-over period cannot charge the old one. The payer cascades from `entitlement`, so a deleted billing owner takes its rows with it. | One row states who spent and who paid, keyed by the person, so no member can spend a teammate's allowance. |
+| Usage row | `credit_usage` holds one row per membership and `period_start`, with `used` and `reserved`. `credit_reservation` carries the `member_id` that took the grant and the payer's plan key, so a settle credits the seat the reserve charged. A new period is a new row, so nothing resets a counter and a rolled-over period cannot charge the old one. The membership row is revoked, never deleted, and its foreign key restricts deletion, so a person who leaves keeps the spend. | One row states who spent and who paid: the seat spent, the account paid, and no member can spend a teammate's allowance. |
 | Begin | `run.reserve` authorizes the account, reads the run budget and refuses with the figures, the reset date and the upgrade path before it reserves anything. The web app opens the run row, then reserves; a refusal closes the run as `out-of-credits`. | "Why can't I start a run" is answered server-side, and a refused run holds no grant. |
 | Exit | `run.settle` charges `creditsForTokens(input + output)` and releases the grant. It runs when the stream ends, when the stop route answers, and when a retry reopens a run. Settlement is idempotent because it deletes the reservation row first. | Finished, failed, stopped, aborted and interrupted runs all settle through one path. |
 | Reconciliation | Before a reservation, the owner's reservations whose run row is missing or no longer `running`/`awaiting_approval` are settled from the tokens the run reported. | A killed process cannot settle itself; the next start does it, charging what was used instead of leaking the grant. |

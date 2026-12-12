@@ -110,9 +110,13 @@ export const member = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     role: text("role").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
   (table) => [
     index("member_user_id_idx").on(table.userId),
+    index("member_live_org_idx")
+      .on(table.organizationId)
+      .where(sql`${table.revokedAt} is null`),
     uniqueIndex("member_org_user_idx").on(table.organizationId, table.userId),
   ],
 );
@@ -287,16 +291,16 @@ export const creditReservation = pgTable(
     runId: text("run_id").primaryKey(),
     ownerType: text("owner_type").notNull(),
     ownerId: text("owner_id").notNull(),
-    userId: text("user_id")
+    memberId: text("member_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => member.id, { onDelete: "restrict" }),
     credits: integer("credits").notNull(),
     periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("credit_reservation_owner_idx").on(table.ownerType, table.ownerId),
-    index("credit_reservation_user_idx").on(table.userId),
+    index("credit_reservation_member_idx").on(table.memberId),
     foreignKey({
       name: "credit_reservation_owner_fk",
       columns: [table.ownerType, table.ownerId],
@@ -308,23 +312,14 @@ export const creditReservation = pgTable(
 export const creditUsage = pgTable(
   "credit_usage",
   {
-    ownerType: text("owner_type").notNull(),
-    ownerId: text("owner_id").notNull(),
-    userId: text("user_id")
+    memberId: text("member_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => member.id, { onDelete: "restrict" }),
     periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
     used: integer("used").notNull().default(0),
     reserved: integer("reserved").notNull().default(0),
   },
-  (table) => [
-    uniqueIndex("credit_usage_owner_user_period_idx").on(
-      table.ownerType,
-      table.ownerId,
-      table.userId,
-      table.periodStart,
-    ),
-  ],
+  (table) => [uniqueIndex("credit_usage_member_period_idx").on(table.memberId, table.periodStart)],
 );
 
 export const billingEvent = pgTable("billing_event", {

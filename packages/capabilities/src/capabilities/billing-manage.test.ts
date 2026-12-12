@@ -24,6 +24,7 @@ const personal: BillingAccount = {
   personal: true,
   role: null,
   activeMembers: 1,
+  memberId: "member-1",
 };
 
 const organization = (role: "owner" | "admin" | "member"): BillingAccount => ({
@@ -32,6 +33,7 @@ const organization = (role: "owner" | "admin" | "member"): BillingAccount => ({
   personal: false,
   role,
   activeMembers: 3,
+  memberId: "member-1",
 });
 
 function records(overrides: Partial<BillingRecords> = {}): BillingRecords {

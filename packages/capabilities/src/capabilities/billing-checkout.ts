@@ -60,7 +60,7 @@ export const billingCheckout = defineCapability<
 
     const records = await context.billing.records({
       owner: account.owner,
-      userId: personOf(context.actor).userId,
+      memberId: account.memberId,
     });
     if (subscriptionIsLive(records.subscription)) {
       return refusal(
