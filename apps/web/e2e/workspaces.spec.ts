@@ -114,8 +114,8 @@ test("the free plan refuses a fourth workspace and a delete frees a slot", async
 
   await page.getByRole("link", { name: /Second plan/ }).click();
   await page.waitForURL(/\/workspaces\/[^/]+$/);
-  page.once("dialog", (dialog) => dialog.accept());
-  await page.getByTestId("workspace-delete").click();
+  await page.getByRole("button", { name: "Delete workspace" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete workspace" }).click();
   await page.waitForURL((url) => url.pathname === "/workspaces");
 
   await expect(page.getByRole("link", { name: /Second plan/ })).toHaveCount(0);
