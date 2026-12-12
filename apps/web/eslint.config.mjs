@@ -8,12 +8,8 @@ const nextCoreWebVitals = nextVitals.map((config) =>
 
 const typeScriptParser = { ...nextTypeScript[0], plugins: {} };
 
-const noReExports = {
-  files: ["**/*.ts", "**/*.tsx"],
-  rules: { "v2/no-reexports": "error" },
-};
-
 export default createConfig({
   tsconfigRootDir: import.meta.dirname,
-  extra: [noReExports, ...nextCoreWebVitals, typeScriptParser],
+  enforceNoReExports: true,
+  extra: [...nextCoreWebVitals, typeScriptParser],
 });

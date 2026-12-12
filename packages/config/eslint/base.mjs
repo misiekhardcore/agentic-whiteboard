@@ -22,7 +22,7 @@ const IGNORED = [
   "**/drizzle/**",
 ];
 
-export function createConfig({ tsconfigRootDir, extra = [] }) {
+export function createConfig({ tsconfigRootDir, extra = [], enforceNoReExports = false }) {
   return tseslint.config(
     { ignores: IGNORED },
     js.configs.recommended,
@@ -61,6 +61,7 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
       },
       rules: {
         "v2/no-comments": "error",
+        ...(enforceNoReExports ? { "v2/no-reexports": "error" } : {}),
         "import-x/no-duplicates": "error",
         "import-x/order": [
           "error",
