@@ -4,6 +4,7 @@ import type {
   AuditRecorder,
   ChangeBatch,
   ChatThreadContext,
+  MediaStoragePort,
   Role,
   RoomOwnerPort,
   WorkspaceStatus,
@@ -205,6 +206,21 @@ export type ChatThreadReader = {
   remove(id: string): Promise<void>;
 };
 
+export type MediaRow = {
+  id: string;
+  uploadedByUserId: string;
+  accountId: string;
+  contentType: string;
+  byteSize: number;
+  storageKey: string;
+};
+
+export type MediaRowStore = {
+  findById(id: string): Promise<MediaRow | null>;
+  insert(row: MediaRow): Promise<void>;
+  remove(id: string): Promise<void>;
+};
+
 export type CapabilityContext = {
   actor: Actor;
   workspaces: WorkspaceReader;
@@ -212,6 +228,8 @@ export type CapabilityContext = {
   organizations: OrganizationGateway;
   billing: BillingGateway;
   threads: ChatThreadReader;
+  media?: MediaStoragePort;
+  mediaRows?: MediaRowStore;
   audit?: AuditRecorderPort;
   approvedByUserId?: string | null;
   proposalId?: string | null;

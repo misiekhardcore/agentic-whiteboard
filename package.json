@@ -46,6 +46,7 @@
     "db:policies": "docker compose -f supabase/docker-compose.yml exec -T db psql -U postgres -d agentic_whiteboard_v2 < supabase/utils/better-auth-rls.sql && docker compose -f supabase/docker-compose.yml exec -T db psql -U supabase_admin -d agentic_whiteboard_v2 < supabase/utils/realtime-rls.sql",
     "stack:check": "tsx scripts/stack-smoke.ts",
     "db:generate": "pnpm --filter @v2/db generate",
+    "media:bucket": "tsx scripts/media-bucket.ts",
     "db:setup": "pnpm db:migrate && pnpm db:seed && pnpm db:policies",
     "db:migrate": "pnpm --filter @v2/db migrate",
     "db:seed": "pnpm --filter @v2/db seed"

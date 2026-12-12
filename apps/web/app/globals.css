@@ -43,24 +43,17 @@
     @apply mb-0;
   }
 
-  .doc-body h1 {
-    @apply mt-0 mb-4;
+  .doc-image {
+    @apply my-4 flex flex-col gap-2;
   }
 
-  .doc-body h2 {
-    @apply mt-7 mb-3;
+  .doc-image img {
+    @apply max-h-96 max-w-full rounded-md border border-border object-contain;
   }
 
-  .doc-body h3 {
-    @apply mt-5 mb-2;
-  }
-
-  .doc-body p {
-    @apply my-3;
-  }
-
-  .doc-body li > p {
-    @apply my-0;
+  .doc-image-status,
+  .doc-image-placeholder {
+    @apply rounded-md border border-dashed border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground;
   }
 }
 

@@ -28,7 +28,7 @@ thing, so the decision is made once, here.
 | Writing    | `POST /api/media` names the workspace, so the write is authorized against it, validates the file, then stores it                                                                                                 | One door: the browser never holds storage credentials, the service-role key stays server-side, and every upload passes the same workspace write rule.                                      |
 | Deleting   | `DELETE /api/media/:id` is its uploader's, and removes the object before the row                                                                                                                                 | A file is shared with a whole account, so a teammate deleting it would break boards they never opened; the object goes first so a failure leaves a row that names it.                      |
 | Refusal    | A read the caller may not make answers 404, and a write into a read-only workspace answers 403                                                                                                                   | The read echoes the workspace pages, which never confirm that an id exists; the write names the reason, because the person can act on it.                                                  |
-| Validation | A whitelist of image types and a 10 MB ceiling in `packages/contracts/src/media.ts`, refused in `packages/capabilities/src/media/rules.ts`                                                                       | The type is what a browser is later told, so it is checked against the bytes rather than trusted from the filename; the ceiling keeps a board's images within a request the app can serve. |
+| Validation | A whitelist of image types and a 10 MB ceiling in `packages/contracts/src/media.ts`, refused in `packages/capabilities/src/media/rules.ts`                                                                       | The type is what a browser is later told, so it must be one the editor can show; the ceiling keeps a board's images within a request the app can serve. |
 | Ordering   | The object is written first, then the row; a failed row removes the object                                                                                                                                       | A row is what a reader trusts, so an object without a row is unreachable garbage, while a row without an object would be a file that exists and cannot be read.                            |
 | Address    | `MEDIA_STORAGE_URL` names the storage API, falling back to `SUPABASE_URL`                                                                                                                                        | An end-to-end run points the stack's address at a broadcast sink while uploads still need a bucket, so the two settings have to be separable.                                              |
 
@@ -67,6 +67,9 @@ a description of the drawing.
 - The storage bucket is infrastructure the app's migrations do not own: it is
   created once with `pnpm media:bucket`, and a deployment without it answers 503
   rather than corrupting anything.
+- The stack keeps the bytes in MinIO, and Storage talks to it with the `s3`
+  backend. The app does not see that switch: it calls the Storage API, so an S3
+  bucket or a hosted Storage project is a stack setting, not an app change.
 - Deleting a workspace leaves its files: the board's rows go, the account's
   media does not. Nothing references them, and their uploader can still remove
   them by hand.

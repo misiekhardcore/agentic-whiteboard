@@ -10,32 +10,45 @@ import type * as Y from "yjs";
 import { BlockIdentity } from "./BlockIdentity";
 import { DocToolbar } from "./DocToolbar";
 
+import { MediaImage } from "@/src/ui/doc/media-image";
+import { useMediaImages } from "@/src/ui/doc/use-media-images";
+
 export function DocSurface({
   ydoc,
+  workspaceId,
   readOnly,
   children,
 }: {
   ydoc: Y.Doc;
+  workspaceId: string;
   readOnly: boolean;
   children: ReactNode;
 }) {
   const [, setTransactionTick] = useState(0);
+  const media = useMediaImages(workspaceId);
 
   const editor = useEditor(
     {
       extensions: [
         StarterKit.configure({ undoRedo: false }),
         BlockIdentity,
+        MediaImage,
         Collaboration.configure({ document: ydoc }),
       ],
       editable: !readOnly,
       immediatelyRender: false,
       editorProps: {
         attributes: { class: "doc-body prose-article", "aria-label": "Document" },
+        handlePaste: media.handlePaste,
+        handleDrop: media.handleDrop,
       },
     },
     [ydoc],
   );
+
+  useEffect(() => {
+    media.attach(editor);
+  }, [editor, media]);
 
   useEffect(() => {
     editor?.setEditable(!readOnly);

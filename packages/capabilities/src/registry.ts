@@ -30,6 +30,9 @@ import { docRead } from "./capabilities/doc-read";
 import { docReplace } from "./capabilities/doc-replace";
 import { docSave } from "./capabilities/doc-save";
 import { listWorkspaces } from "./capabilities/list-workspaces";
+import { mediaCreate } from "./capabilities/media-create";
+import { mediaDelete } from "./capabilities/media-delete";
+import { mediaRead } from "./capabilities/media-read";
 import { memberChangeRole } from "./capabilities/member-change-role";
 import { memberInvite } from "./capabilities/member-invite";
 import { memberRemove } from "./capabilities/member-remove";
@@ -59,6 +62,9 @@ export const capabilities = [
   docAppend,
   docReplace,
   docSave,
+  mediaRead,
+  mediaCreate,
+  mediaDelete,
   canvasRead,
   canvasCreate,
   canvasUpdate,

@@ -6,7 +6,7 @@ import {
 } from "@v2/capabilities/testing";
 import type { Actor, RoomOwnerPort } from "@v2/contracts";
 import { RoomOwnerError } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
+import { createInMemoryRoomOwner, unconfiguredMediaStorage } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
 import { loadWorkspaceView } from "./workspace-view";
@@ -31,6 +31,12 @@ const dependencies = (rooms?: RoomOwnerPort): AppDependencies => ({
       ),
   },
   threads: unusedThreads,
+  media: unconfiguredMediaStorage(),
+  mediaRows: {
+    findById: () => Promise.resolve(null),
+    insert: () => Promise.reject(new Error("media insert was not expected")),
+    remove: () => Promise.reject(new Error("media remove was not expected")),
+  },
   rooms:
     rooms ??
     createInMemoryRoomOwner({

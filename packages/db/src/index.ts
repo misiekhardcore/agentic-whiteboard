@@ -31,6 +31,8 @@ export type {
 export { createDatabase } from "./database";
 export { createIdentityStore } from "./identity-store";
 export type { IdentityStore, InvitationDetails } from "./identity-store";
+export { createMediaStore, mediaStores } from "./media-store";
+export type { MediaDatabase, MediaStore, MediaStores, NewMediaRow } from "./media-store";
 export { createOrganizationStore } from "./organization-store";
 export type {
   AccountSummaryRow,
@@ -41,8 +43,8 @@ export type {
   OrganizationViewRow,
 } from "./organization-store";
 export * as schema from "./schema";
-export { workspace, workspaceActivity } from "./schema";
-export type { ChatThreadRow } from "./schema";
+export { media, workspace, workspaceActivity } from "./schema";
+export type { ChatThreadRow, MediaRow } from "./schema";
 export type {
   InvitationRow,
   MemberRow,
