@@ -40,6 +40,8 @@ export type StackSecrets = {
   metaCryptoKey: string;
   s3AccessKeyId: string;
   s3AccessKeySecret: string;
+  minioRootUser: string;
+  minioRootPassword: string;
   dashboardPassword: string;
 };
 
@@ -183,6 +185,8 @@ export function stackSecrets(): StackSecrets {
     metaCryptoKey: randomBytes(32).toString("base64url"),
     s3AccessKeyId: randomBytes(10).toString("hex"),
     s3AccessKeySecret: randomBytes(24).toString("base64url"),
+    minioRootUser: randomBytes(10).toString("hex"),
+    minioRootPassword: randomBytes(24).toString("base64url"),
     dashboardPassword: randomBytes(18).toString("base64url"),
   };
 }
@@ -228,7 +232,9 @@ export function stackEnvironment({
     ["STUDIO_DEFAULT_PROJECT", "agentic-whiteboard"],
     ["REALTIME_DB_ENC_KEY", secrets.realtimeEncKey],
     ["SECRET_KEY_BASE", secrets.secretKeyBase],
-    ["GLOBAL_S3_BUCKET", "stub"],
+    ["GLOBAL_S3_BUCKET", "media"],
+    ["MINIO_ROOT_USER", secrets.minioRootUser],
+    ["MINIO_ROOT_PASSWORD", secrets.minioRootPassword],
     ["STORAGE_TENANT_ID", "stub"],
     ["REGION", "local"],
     ["S3_PROTOCOL_ACCESS_KEY_ID", secrets.s3AccessKeyId],

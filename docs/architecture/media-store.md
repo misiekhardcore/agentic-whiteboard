@@ -67,6 +67,9 @@ a description of the drawing.
 - The storage bucket is infrastructure the app's migrations do not own: it is
   created once with `pnpm media:bucket`, and a deployment without it answers 503
   rather than corrupting anything.
+- The stack keeps the bytes in MinIO, and Storage talks to it with the `s3`
+  backend. The app does not see that switch: it calls the Storage API, so an S3
+  bucket or a hosted Storage project is a stack setting, not an app change.
 - Deleting a workspace leaves its files: the board's rows go, the account's
   media does not. Nothing references them, and their uploader can still remove
   them by hand.
