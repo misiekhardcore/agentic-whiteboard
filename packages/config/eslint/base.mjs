@@ -6,6 +6,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 import noComments from "./rules/no-comments.mjs";
+import noReExports from "./rules/no-reexports.mjs";
 
 const TYPESCRIPT_FILES = ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"];
 
@@ -54,9 +55,13 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
           tsconfigRootDir,
         },
       },
-      plugins: { "import-x": importX, v2: { rules: { "no-comments": noComments } } },
+      plugins: {
+        "import-x": importX,
+        v2: { rules: { "no-comments": noComments, "no-reexports": noReExports } },
+      },
       rules: {
         "v2/no-comments": "error",
+        "v2/no-reexports": "error",
         "import-x/no-duplicates": "error",
         "import-x/order": [
           "error",

@@ -1,10 +1,11 @@
 import { plansFor } from "./plans";
 import type { Plan, PlanAudience, PlanId } from "./plans";
-import type { Entitlement } from "./types";
 
 export const TOKENS_PER_CREDIT = 1_000;
 
 export const RUN_CREDIT_GRANT = 5;
+
+export type CreditUsage = { used: number; reserved: number };
 
 export type CreditBudget = {
   limit: number;
@@ -27,31 +28,12 @@ export function creditsForTokens(tokens: number): number {
   return Math.ceil(Math.max(0, tokens) / TOKENS_PER_CREDIT);
 }
 
-function currentEntitlement(
-  plan: Plan,
-  entitlement: Entitlement | null,
-  now: Date,
-): Entitlement | null {
-  if (entitlement === null || entitlement.planId !== plan.id) return null;
-  if (Date.parse(entitlement.periodEnd) <= now.getTime()) return null;
-
-  return entitlement;
-}
-
-export function creditBudget(
-  plan: Plan,
-  entitlement: Entitlement | null,
-  now: Date = new Date(),
-): CreditBudget {
-  const current = currentEntitlement(plan, entitlement, now);
-  const used = current?.credits.used ?? 0;
-  const reserved = current?.reserved ?? 0;
-
+export function creditBudget(plan: Plan, usage: CreditUsage): CreditBudget {
   return {
     limit: plan.creditsPerMonth,
-    used,
-    reserved,
-    remaining: Math.max(0, plan.creditsPerMonth - used - reserved),
+    used: usage.used,
+    reserved: usage.reserved,
+    remaining: Math.max(0, plan.creditsPerMonth - usage.used - usage.reserved),
     grant: RUN_CREDIT_GRANT,
   };
 }
@@ -67,17 +49,16 @@ export function upgradePath(plan: Plan, audience: PlanAudience): UpgradePath | n
 
 export function runBudget(
   plan: Plan,
-  entitlement: Entitlement | null,
+  usage: CreditUsage,
   audience: PlanAudience,
-  now: Date = new Date(),
+  periodEnd: string | null,
 ): RunBudget {
-  const budget = creditBudget(plan, entitlement, now);
-  const current = currentEntitlement(plan, entitlement, now);
+  const budget = creditBudget(plan, usage);
 
   return {
     ...budget,
     allowed: budget.remaining >= budget.grant,
-    periodEnd: current?.periodEnd ?? null,
+    periodEnd,
     planId: plan.id,
     upgrade: upgradePath(plan, audience),
   };

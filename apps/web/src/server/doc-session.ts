@@ -2,9 +2,10 @@ import { docConnection, invoke } from "@v2/capabilities";
 import type { CapabilityContext } from "@v2/capabilities";
 import { mintRoomToken, ROOM_TOKEN_TTL_SECONDS } from "@v2/contracts";
 import type { Actor, RefusalCode } from "@v2/contracts";
+import type { FetchLike } from "@v2/room-client";
 
 import { probeDocService } from "./doc-service";
-import type { DocService, FetchLike } from "./doc-service";
+import type { DocService } from "./doc-service";
 
 export type DocConnection = {
   url: string;

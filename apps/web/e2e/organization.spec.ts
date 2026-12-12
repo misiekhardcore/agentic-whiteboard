@@ -4,6 +4,28 @@ import { expect, test } from "@playwright/test";
 
 import { queryDb, signUp, signUpWith } from "./support";
 
+test("a new person's account is a one-person organization with nobody to invite", async ({
+  page,
+}) => {
+  const person = await signUp(page, "Ada Personal");
+
+  await page.goto("/dashboard/organization");
+  await expect(page.getByText("New organization", { exact: true })).toBeVisible();
+  await expect(page.getByText("Nothing here yet.").first()).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveCount(0);
+
+  const rows = await queryDb<{ personal: boolean; members: number }>(
+    `select o.personal,
+            (select count(*)::int from member m where m.organization_id = o.id) as members
+       from organization o
+       join "user" u on u.id = o.id
+      where u.email = $1`,
+    [person.email],
+  );
+
+  expect(rows).toEqual([{ personal: true, members: 1 }]);
+});
+
 test("a person creates one organization, invites someone, changes their role and removes them", async ({
   page,
   browser,
@@ -55,13 +77,27 @@ test("a person creates one organization, invites someone, changes their role and
     await expect(page.getByText("Role updated.")).toBeVisible();
 
     const roles = await queryDb<{ role: string }>(
-      `select m.role from member m join "user" u on u.id = m.user_id where u.email = $1`,
+      `select m.role
+         from member m
+         join "user" u on u.id = m.user_id
+         join organization o on o.id = m.organization_id
+        where u.email = $1 and o.name = 'Orbit Studio'`,
       [inviteeEmail],
     );
     expect(roles.map((row) => row.role)).toEqual(["member"]);
 
     await page.getByRole("button", { name: "Remove" }).click();
     await expect(page.locator("#main").getByText(inviteeEmail, { exact: true })).toHaveCount(0);
+
+    const kept = await queryDb<{ role: string; revoked: boolean }>(
+      `select m.role, m.revoked_at is not null as revoked
+         from member m
+         join "user" u on u.id = m.user_id
+         join organization o on o.id = m.organization_id
+        where u.email = $1 and o.name = 'Orbit Studio'`,
+      [inviteeEmail],
+    );
+    expect(kept).toEqual([{ role: "member", revoked: true }]);
 
     await inviteePage.goto("/dashboard/organization");
     await expect(inviteePage.getByText("New organization", { exact: true })).toBeVisible();

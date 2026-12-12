@@ -8,9 +8,10 @@ import {
 import type { Actor } from "@v2/contracts";
 import { verifyRoomToken } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
+import type { FetchLike } from "@v2/room-client";
 import { describe, expect, it } from "vitest";
 
-import type { DocService, FetchLike } from "./doc-service";
+import type { DocService } from "./doc-service";
 import { loadDocSession } from "./doc-session";
 
 const actor: Actor = { type: "user", userId: "user-1", accountId: "account-1" };

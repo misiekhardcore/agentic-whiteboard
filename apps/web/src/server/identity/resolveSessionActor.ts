@@ -20,6 +20,8 @@ export async function resolveSessionActor(
     membership,
   });
 
+  const sharedRole = account.organizationId === null ? null : (membership?.role ?? null);
+
   return {
     actor: { type: "user", userId, accountId: account.id },
     person: {
@@ -28,6 +30,6 @@ export async function resolveSessionActor(
       emailVerified: session.user.emailVerified,
     },
     account,
-    role: membership?.role ?? null,
+    role: sharedRole,
   };
 }

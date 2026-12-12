@@ -8,7 +8,7 @@ const session: IdentitySession = {
   session: { activeOrganizationId: "org-1" },
 };
 
-const ownership = { role: "owner" as const, organizationName: "Demo account" };
+const ownership = { role: "owner" as const, organizationName: "Demo account", personal: false };
 
 function deps(overrides: Partial<IdentityDeps> = {}): IdentityDeps {
   return {
@@ -58,6 +58,20 @@ describe("resolveSessionActor", () => {
     const resolved = await resolveSessionActor(
       new Headers(),
       deps({ membership: () => Promise.resolve(null) }),
+    );
+
+    expect(resolved?.actor).toEqual({ type: "user", userId: "user-1", accountId: "user-1" });
+    expect(resolved?.account).toEqual({ id: "user-1", organizationId: null, name: "Ada" });
+    expect(resolved?.role).toBeNull();
+  });
+
+  it("resolves an active personal organization as the personal account", async () => {
+    const resolved = await resolveSessionActor(
+      new Headers(),
+      deps({
+        membership: () =>
+          Promise.resolve({ role: "owner", organizationName: "Ada", personal: true }),
+      }),
     );
 
     expect(resolved?.actor).toEqual({ type: "user", userId: "user-1", accountId: "user-1" });

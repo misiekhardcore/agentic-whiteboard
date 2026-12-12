@@ -15,5 +15,3 @@ export const landing = {
   closing,
   footer,
 };
-
-export type { LandingFeature, SurfaceId } from "./surfaces";

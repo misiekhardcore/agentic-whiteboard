@@ -3,7 +3,6 @@ import { probeService } from "@v2/room-client";
 import { resolveWebRoomService } from "./room-service";
 import type { WebRoomService } from "./room-service";
 
-export type { FetchLike } from "./room-service";
 export type DocService = WebRoomService;
 
 const DOC_SERVICE_KEYS = {

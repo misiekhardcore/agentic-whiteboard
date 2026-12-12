@@ -20,6 +20,7 @@ export const requireActor = cache(async (): Promise<SessionActor | null> => {
       return {
         role: isRole(membership.role) ? membership.role : "member",
         organizationName: membership.organizationName,
+        personal: membership.personal,
       };
     },
   });

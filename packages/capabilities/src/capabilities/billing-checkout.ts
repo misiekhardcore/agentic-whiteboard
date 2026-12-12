@@ -58,7 +58,10 @@ export const billingCheckout = defineCapability<
       });
     }
 
-    const records = await context.billing.records(account.owner);
+    const records = await context.billing.records({
+      owner: account.owner,
+      memberId: account.memberId,
+    });
     if (subscriptionIsLive(records.subscription)) {
       return refusal(
         "conflict",

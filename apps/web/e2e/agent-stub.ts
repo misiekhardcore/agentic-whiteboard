@@ -6,6 +6,8 @@ import type { AgentThread } from "@v2/contracts";
 import { createDatabase } from "@v2/db";
 import { authorizeServiceRequest } from "@v2/http";
 
+import { STUB_INPUT_TOKENS, STUB_OUTPUT_TOKENS } from "./agent-usage";
+
 const port = Number(process.env.E2E_AGENT_PORT ?? "3200");
 const databaseUrl = process.env.DATABASE_URL;
 const canvasUrl = (process.env.CANVAS_SERVICE_INTERNAL_URL ?? "http://127.0.0.1:3104").replace(
@@ -69,6 +71,23 @@ async function runOf(runId: string): Promise<RunRow> {
       throw new Error(`The run ${runId} has no workspace.`);
     }
     return row;
+  } finally {
+    await pool.end();
+  }
+}
+
+async function finishRun(runId: string): Promise<void> {
+  if (databaseUrl === undefined) throw new Error("The stub needs DATABASE_URL.");
+
+  const { pool } = createDatabase(databaseUrl);
+
+  try {
+    await pool.query(
+      `update "agent_run"
+          set status = 'idle', input_tokens = $2, output_tokens = $3, updated_at = now()
+        where id = $1`,
+      [runId, STUB_INPUT_TOKENS, STUB_OUTPUT_TOKENS],
+    );
   } finally {
     await pool.end();
   }
@@ -227,6 +246,7 @@ const server = createServer((request, response) => {
         const { runId, text } = body as { runId: string; text: string };
         try {
           const answer = await createOnCanvas(runId, text);
+          await finishRun(runId);
           log(`turn ${runId}: mode ${answer.mode}`);
           writeTurn(response, answer);
         } catch (error) {

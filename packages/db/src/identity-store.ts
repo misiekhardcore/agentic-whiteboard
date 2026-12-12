@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
@@ -14,7 +14,7 @@ export type IdentityStore = {
   membership(
     organizationId: string,
     userId: string,
-  ): Promise<{ role: string; organizationName: string } | null>;
+  ): Promise<{ role: string; organizationName: string; personal: boolean } | null>;
   findInvitation(id: string): Promise<InvitationDetails | null>;
   close(): Promise<void>;
 };
@@ -25,10 +25,20 @@ export function createIdentityStore(source: DatabaseSource): IdentityStore {
   return {
     async membership(organizationId, userId) {
       const rows = await database
-        .select({ role: member.role, organizationName: organization.name })
+        .select({
+          role: member.role,
+          organizationName: organization.name,
+          personal: organization.personal,
+        })
         .from(member)
         .innerJoin(organization, eq(organization.id, member.organizationId))
-        .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+        .where(
+          and(
+            eq(member.organizationId, organizationId),
+            eq(member.userId, userId),
+            isNull(member.revokedAt),
+          ),
+        )
         .limit(1);
 
       return rows.at(0) ?? null;

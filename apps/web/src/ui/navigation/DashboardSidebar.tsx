@@ -12,7 +12,7 @@ import { Archive, CreditCard, LayoutDashboard, LayoutGrid, Settings, Users } fro
 import type { LucideIcon } from "lucide-react";
 
 import { CreateWorkspaceDialog } from "../../../app/(app)/_components/create-workspace-dialog";
-import type { ShellUsage } from "../Header";
+import type { ShellUsage } from "../usage";
 
 import type { Navigation } from "./navigationItems";
 import { SidebarMenuLink } from "./SidebarMenuLink";

@@ -10,6 +10,7 @@ import { requireActor } from "@/src/server/identity/actor";
 import { AppShell } from "@/src/ui/AppShell";
 import { ChangesSurface } from "@/src/ui/changes/ChangesSurface";
 import { ChatSessionProvider } from "@/src/ui/chat/chat-session";
+import { shellUsage } from "@/src/ui/usage";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -22,14 +23,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   const billing = await loadBillingView(session);
   const failure = billing?.paymentFailure ?? null;
-  const usage =
-    billing === null
-      ? null
-      : {
-          planName: billing.plan.name,
-          used: billing.credits.used + billing.credits.reserved,
-          included: billing.credits.limit,
-        };
+  const usage = shellUsage(billing);
 
   return (
     <AppShell

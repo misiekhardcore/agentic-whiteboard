@@ -29,6 +29,15 @@ describe("the plan catalog", () => {
     expect(plansFor("organization").map((plan) => plan.id)).toEqual(["free", "team", "enterprise"]);
   });
 
+  it("states a per-seat allowance for the per-seat plans and never a pool", () => {
+    expect(planById("team")?.features).toContain("1,500 agent credits per seat each month");
+    expect(planById("enterprise")?.features).toContain("6,000 agent credits per seat each month");
+
+    for (const plan of PLANS) {
+      expect(plan.features.join(" ").toLowerCase()).not.toContain("pool");
+    }
+  });
+
   it("answers no plan for an unknown id rather than inventing one", () => {
     expect(planById("platinum")).toBeNull();
   });

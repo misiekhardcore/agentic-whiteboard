@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { accountFor } from "./accountFor";
 
-const ownership = { role: "owner" as const, organizationName: "Demo account" };
+const ownership = { role: "owner" as const, organizationName: "Demo account", personal: false };
+const personalMembership = {
+  role: "owner" as const,
+  organizationName: "Ada",
+  personal: true,
+};
 
 describe("accountFor", () => {
   it("uses the organization the session names when the person is a member", () => {
@@ -34,6 +39,17 @@ describe("accountFor", () => {
         personName: "Ada",
         activeOrganizationId: "org-1",
         membership: null,
+      }),
+    ).toEqual({ id: "user-1", organizationId: null, name: "Ada" });
+  });
+
+  it("reads a personal organization as the person's own account", () => {
+    expect(
+      accountFor({
+        userId: "user-1",
+        personName: "Ada",
+        activeOrganizationId: "user-1",
+        membership: personalMembership,
       }),
     ).toEqual({ id: "user-1", organizationId: null, name: "Ada" });
   });

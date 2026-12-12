@@ -7,6 +7,7 @@ import { can } from "../can";
 import type { MemberRecord, MembershipRecord } from "../context";
 import { defineCapability } from "../define";
 import { personOf } from "../internals";
+import { PERSONAL_ACCOUNT_MEMBERS } from "../personal-account";
 import { refusal, success } from "../result";
 
 export type ChangeRoleResource = {
@@ -48,6 +49,9 @@ export const memberChangeRole = defineCapability<
     if (resource === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member.changeRole"]);
 
     const { membership, target } = resource;
+
+    if (membership.personal) return refusal("forbidden", PERSONAL_ACCOUNT_MEMBERS);
+
     const allowed = can(context.actor, "member.changeRole", {
       accountId: membership.organizationId,
       role: membership.role,

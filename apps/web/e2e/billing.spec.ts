@@ -3,7 +3,8 @@ import { DEFAULT_PLAN_ID, PLANS, planById } from "@v2/capabilities";
 
 import { formatCreditsPerMonth, formatPrice } from "../src/ui/billing/formatPlan";
 
-import { joinDemoAccount, setActiveDemoAccount, signUp } from "./support";
+import { deliverWebhook, E2E_PRICE_IDS, subscriptionUpdatedEvent } from "./billing-webhook";
+import { joinDemoAccount, queryDb, setActiveDemoAccount, signUp } from "./support";
 
 const free = planById(DEFAULT_PLAN_ID);
 
@@ -26,6 +27,39 @@ test("a new account lands on the free plan and the page reads the catalog", asyn
   await page.getByRole("link", { name: "View invoices" }).click();
   await expect(page.getByRole("heading", { name: "Invoices" })).toBeVisible();
   await expect(page.getByText("No invoices yet.")).toBeVisible();
+});
+
+test("a paid subscription changes the plan and the allowance", async ({ page }) => {
+  const person = await signUp(page, "Priya Plan");
+  const people = await queryDb<{ id: string }>(`select id from "user" where email = $1`, [
+    person.email,
+  ]);
+  const ownerId = people[0]?.id;
+  if (ownerId === undefined) throw new Error("The person row was not written.");
+
+  await page.goto("/dashboard/billing");
+  await expect(page.locator("#main").getByText(`${free.name} plan`, { exact: true })).toBeVisible();
+
+  await deliverWebhook(
+    page,
+    subscriptionUpdatedEvent({ ownerType: "person", ownerId, priceId: E2E_PRICE_IDS.pro }),
+  );
+
+  const pro = planById("pro");
+  if (pro === null) throw new Error("The pro plan is missing from the catalog");
+
+  await page.reload();
+  await expect(page.locator("#main").getByText(`${pro.name} plan`, { exact: true })).toBeVisible();
+  await expect(page.getByText(formatCreditsPerMonth(pro.creditsPerMonth)).first()).toBeVisible();
+
+  const entitlements = await queryDb<{ plan_id: string; seats: number }>(
+    `select plan_id, seats from entitlement where owner_type = 'person' and owner_id = $1`,
+    [ownerId],
+  );
+  expect(entitlements).toEqual([{ plan_id: "pro", seats: 1 }]);
+
+  const budget = await page.request.get("/api/agent/budget");
+  expect(await budget.json()).toMatchObject({ budget: { limit: pro.creditsPerMonth } });
 });
 
 test("a member reads the plan but is offered no controls", async ({ page }) => {

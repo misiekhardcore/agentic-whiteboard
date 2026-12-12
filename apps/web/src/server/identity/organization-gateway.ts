@@ -7,21 +7,11 @@ import type {
 } from "@v2/capabilities";
 import { isRole } from "@v2/contracts";
 import type { Role } from "@v2/contracts";
-import { createOrganizationStore } from "@v2/db";
-import type { OrganizationStore, OrganizationViewRow } from "@v2/db";
-
-import { databaseHandle } from "../database";
+import type { OrganizationViewRow } from "@v2/db";
 
 import { auth } from "./auth";
-
-let cached: OrganizationStore | null = null;
-
-function organizationStore(): OrganizationStore {
-  if (cached !== null) return cached;
-
-  cached = createOrganizationStore(databaseHandle);
-  return cached;
-}
+import { organizationStore } from "./organization-store";
+import { alreadyAMemberCode } from "./providerCodes";
 
 function roleOf(value: string | null): Role {
   return isRole(value) ? value : "member";
@@ -51,7 +41,7 @@ const PROVIDER_MESSAGES: Record<string, { code: "invalid-input" | "conflict"; me
     code: "conflict",
     message: "That organization address is taken. Try again.",
   },
-  USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: {
+  [alreadyAMemberCode]: {
     code: "invalid-input",
     message: "That person is already a member.",
   },
@@ -153,13 +143,13 @@ export function organizationGateway(headers?: Headers): OrganizationGateway {
     },
 
     async remove({ organizationId, memberId }) {
-      try {
-        await auth.api.removeMember({
-          body: { organizationId, memberIdOrEmail: memberId },
-          headers: requireHeaders(),
-        });
-      } catch (error) {
-        throw providerError(error);
+      const revoked = await organizationStore().revoke({
+        organizationId,
+        memberId,
+        now: new Date(),
+      });
+      if (!revoked) {
+        throw new AccountActionError("invalid-input", "That member could not be found.");
       }
     },
 

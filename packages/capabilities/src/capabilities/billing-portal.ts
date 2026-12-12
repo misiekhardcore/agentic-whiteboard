@@ -40,7 +40,10 @@ export const billingPortal = defineCapability<
       return refusal("forbidden", "Only an owner or admin can manage the plan.");
     }
 
-    const records = await context.billing.records(account.owner);
+    const records = await context.billing.records({
+      owner: account.owner,
+      memberId: account.memberId,
+    });
     const customerId = customerOf(records.subscription);
     if (customerId === null) {
       return refusal(

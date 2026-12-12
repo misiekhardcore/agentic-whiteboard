@@ -1,4 +1,4 @@
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, isNotNull, isNull } from "drizzle-orm";
 
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
@@ -9,9 +9,14 @@ export type MembershipRow = {
   organizationId: string;
   userId: string;
   role: string;
+  personal: boolean;
 };
 
-export type MemberRowDetails = MembershipRow & {
+export type MemberRowDetails = {
+  memberId: string;
+  organizationId: string;
+  userId: string;
+  role: string;
   name: string;
   email: string;
 };
@@ -43,6 +48,12 @@ export type OrganizationStore = {
   view(input: { userId: string; accountId: string }): Promise<OrganizationViewRow | null>;
   membership(input: { organizationId: string; userId: string }): Promise<MembershipRow | null>;
   member(input: { organizationId: string; memberId: string }): Promise<MemberRowDetails | null>;
+  revoke(input: { organizationId: string; memberId: string; now: Date }): Promise<boolean>;
+  restoreMembership(input: {
+    organizationId: string;
+    userId: string;
+    role: string;
+  }): Promise<boolean>;
   close(): Promise<void>;
 };
 
@@ -69,7 +80,9 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
       })
       .from(member)
       .innerJoin(organization, eq(organization.id, member.organizationId))
-      .where(eq(member.userId, userId))
+      .where(
+        and(eq(member.userId, userId), eq(organization.personal, false), isNull(member.revokedAt)),
+      )
       .groupBy(organization.id, organization.name, member.role)
       .orderBy(organization.name);
 
@@ -83,9 +96,17 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
         organizationId: member.organizationId,
         userId: member.userId,
         role: member.role,
+        personal: organization.personal,
       })
       .from(member)
-      .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
+      .innerJoin(organization, eq(organization.id, member.organizationId))
+      .where(
+        and(
+          eq(member.organizationId, organizationId),
+          eq(member.userId, userId),
+          isNull(member.revokedAt),
+        ),
+      )
       .limit(1);
 
     return rows.at(0) ?? null;
@@ -150,7 +171,7 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
         })
         .from(member)
         .innerJoin(user, eq(user.id, member.userId))
-        .where(eq(member.organizationId, accountId))
+        .where(and(eq(member.organizationId, accountId), isNull(member.revokedAt)))
         .orderBy(member.createdAt);
 
       const invitations = await database
@@ -194,10 +215,55 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
         })
         .from(member)
         .innerJoin(user, eq(user.id, member.userId))
-        .where(and(eq(member.organizationId, organizationId), eq(member.id, memberId)))
+        .where(
+          and(
+            eq(member.organizationId, organizationId),
+            eq(member.id, memberId),
+            isNull(member.revokedAt),
+          ),
+        )
         .limit(1);
 
       return rows.at(0) ?? null;
+    },
+
+    async revoke({ organizationId, memberId, now }) {
+      const organizations = await database
+        .select({ personal: organization.personal })
+        .from(organization)
+        .where(eq(organization.id, organizationId))
+        .limit(1);
+      if (organizations.at(0)?.personal !== false) return false;
+
+      const revoked = await database
+        .update(member)
+        .set({ revokedAt: now })
+        .where(
+          and(
+            eq(member.organizationId, organizationId),
+            eq(member.id, memberId),
+            isNull(member.revokedAt),
+          ),
+        )
+        .returning({ id: member.id });
+
+      return revoked.length > 0;
+    },
+
+    async restoreMembership({ organizationId, userId, role }) {
+      const restored = await database
+        .update(member)
+        .set({ revokedAt: null, role })
+        .where(
+          and(
+            eq(member.organizationId, organizationId),
+            eq(member.userId, userId),
+            isNotNull(member.revokedAt),
+          ),
+        )
+        .returning({ id: member.id });
+
+      return restored.length > 0;
     },
 
     close: () => pool.end(),

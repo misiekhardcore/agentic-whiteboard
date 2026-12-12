@@ -355,7 +355,13 @@ export function agentStores(database: AgentDatabase): AgentStores {
         .select({ id: member.id })
         .from(member)
         .innerJoin(user, eq(user.id, member.userId))
-        .where(and(eq(member.userId, userId), eq(member.organizationId, accountId)))
+        .where(
+          and(
+            eq(member.userId, userId),
+            eq(member.organizationId, accountId),
+            isNull(member.revokedAt),
+          ),
+        )
         .limit(1);
 
       return rows.length > 0;
