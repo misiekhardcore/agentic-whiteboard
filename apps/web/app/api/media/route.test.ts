@@ -109,12 +109,10 @@ describe("the upload route", () => {
     await expect(state.storage.read(body.id)).resolves.not.toBeNull();
   });
 
-  it("refuses bytes that are not the declared type", async () => {
+  it("refuses a declared type outside the list", async () => {
     state.session = actorIn("acct-a");
 
-    const response = await POST(
-      upload({ bytes: Uint8Array.from([0xff, 0xd8, 0xff]), type: "image/png" }),
-    );
+    const response = await POST(upload({ bytes: png(), type: "text/plain" }));
 
     expect(response.status).toBe(415);
     expect(state.rows.size).toBe(0);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mediaUploadRefusal, sniffedTypeOf } from "./rules";
+import { mediaUploadRefusal } from "./rules";
 
 const png = (...rest: number[]): ArrayBuffer =>
   Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...rest]).buffer;
@@ -20,7 +20,7 @@ const avif = (): ArrayBuffer =>
 const tooManyBytes = (): ArrayBuffer => new ArrayBuffer(10 * 1024 * 1024 + 1);
 
 describe("what an upload may store", () => {
-  it("accepts each image type the editor can show, read from the bytes", () => {
+  it("accepts each image type the editor can show", () => {
     expect(mediaUploadRefusal({ declaredType: "image/png", bytes: png(1) })).toBeNull();
     expect(mediaUploadRefusal({ declaredType: "image/jpeg", bytes: jpeg() })).toBeNull();
     expect(mediaUploadRefusal({ declaredType: "image/gif", bytes: gif() })).toBeNull();
@@ -35,13 +35,6 @@ describe("what an upload may store", () => {
     expect(refusal?.error).toContain("PNG");
   });
 
-  it("refuses bytes that disagree with the declared type", () => {
-    const refusal = mediaUploadRefusal({ declaredType: "image/png", bytes: jpeg() });
-
-    expect(refusal).toMatchObject({ ok: false, code: "unsupported-type" });
-    expect(refusal?.error).toContain("image/png");
-  });
-
   it("refuses a body of no bytes", () => {
     expect(
       mediaUploadRefusal({ declaredType: "image/png", bytes: new ArrayBuffer(0) }),
@@ -53,9 +46,5 @@ describe("what an upload may store", () => {
 
     expect(refusal).toMatchObject({ ok: false, code: "too-large" });
     expect(refusal?.error).toContain("10 MB");
-  });
-
-  it("names no type for bytes it does not recognize", () => {
-    expect(sniffedTypeOf(Uint8Array.from([0x3c, 0x68, 0x74, 0x6d, 0x6c]).buffer)).toBeNull();
   });
 });

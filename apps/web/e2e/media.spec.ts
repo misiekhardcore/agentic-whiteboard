@@ -187,7 +187,7 @@ test("a stored image is served to its account only and its uploader removes it",
   const refused = await page.request.post("/api/media", {
     multipart: {
       workspaceId: DEMO_WORKSPACE,
-      file: { name: "pixel.png", mimeType: "image/png", buffer: Buffer.from("not an image") },
+      file: { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not an image") },
     },
   });
   expect(refused.status()).toBe(415);

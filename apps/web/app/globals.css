@@ -43,26 +43,6 @@
     @apply mb-0;
   }
 
-  .doc-body h1 {
-    @apply mt-0 mb-4;
-  }
-
-  .doc-body h2 {
-    @apply mt-7 mb-3;
-  }
-
-  .doc-body h3 {
-    @apply mt-5 mb-2;
-  }
-
-  .doc-body p {
-    @apply my-3;
-  }
-
-  .doc-body li > p {
-    @apply my-0;
-  }
-
   .doc-image {
     @apply my-4 flex flex-col gap-2;
   }

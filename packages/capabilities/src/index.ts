@@ -111,7 +111,7 @@ export { listWorkspaces } from "./capabilities/list-workspaces";
 export { mediaCreate } from "./capabilities/media-create";
 export { mediaDelete } from "./capabilities/media-delete";
 export { mediaRead } from "./capabilities/media-read";
-export { mediaStorageRefusal, mediaUploadRefusal, sniffedTypeOf } from "./media/rules";
+export { mediaStorageRefusal, mediaUploadRefusal } from "./media/rules";
 export { memberChangeRole } from "./capabilities/member-change-role";
 export { memberInvite } from "./capabilities/member-invite";
 export { memberRemove } from "./capabilities/member-remove";

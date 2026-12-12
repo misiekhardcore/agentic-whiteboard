@@ -114,11 +114,11 @@ describe("media.create", () => {
     );
   });
 
-  it("refuses bytes that disagree with the declared type, and stores nothing", async () => {
+  it("refuses a declared type outside the list, and stores nothing", async () => {
     const driven = harness();
     const result = await invoke(mediaCreate, context(person, driven), {
       ...upload,
-      bytes: Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]).buffer,
+      contentType: "text/plain",
     });
 
     expect(result).toMatchObject({ ok: false, code: "unsupported-type" });

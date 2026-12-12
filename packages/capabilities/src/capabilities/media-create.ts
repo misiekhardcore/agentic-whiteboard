@@ -4,7 +4,7 @@ import { AGENT_CALL } from "../agent-answer";
 import { can, workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
-import { mediaStorageRefusal, mediaUploadRefusal, sniffedTypeOf } from "../media/rules";
+import { mediaStorageRefusal, mediaUploadRefusal } from "../media/rules";
 import { refusal, success } from "../result";
 
 export const mediaCreate = defineCapability<
@@ -13,7 +13,7 @@ export const mediaCreate = defineCapability<
   WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "media.create",
-  description: "Store one image for a workspace; its type and size are judged on the bytes.",
+  description: "Store one image for a workspace when its declared type is on the list.",
   input: z.object({
     workspaceId: z.string().min(1),
     contentType: z.string().min(1),
@@ -51,7 +51,7 @@ export const mediaCreate = defineCapability<
     if (rejected !== null) return rejected;
 
     const id = crypto.randomUUID();
-    const contentType = sniffedTypeOf(input.bytes) ?? input.contentType;
+    const contentType = input.contentType;
 
     try {
       await context.media.put({ key: id, body: input.bytes, contentType });
