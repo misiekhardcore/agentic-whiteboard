@@ -7,13 +7,16 @@ import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
 
+import { limitReachedRefusal, workspaceLimitFor } from "./workspace-limit";
+
 export const restoreWorkspace = defineCapability<
   { workspaceId: string },
   { workspaceId: string; archived: false },
   WorkspaceRecord
 >({
   name: "workspace.restore",
-  description: "Restore an archived workspace so its document accepts writes again.",
+  description:
+    "Restore an archived workspace so its document accepts writes again; it takes a workspace slot back.",
   ownerRecordsChange: true,
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -22,13 +25,23 @@ export const restoreWorkspace = defineCapability<
     return can(context.actor, "workspace.write", workspace) ? workspace : null;
   },
   run: async (context, _input, workspace) => {
-    await context.workspaces.setArchived({
+    const actorUserId =
+      context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId;
+
+    const limit = await workspaceLimitFor(context, {
+      accountId: workspace.accountId,
+      userId: actorUserId,
+    });
+
+    const outcome = await context.workspaces.restoreWithinLimit({
       id: workspace.id,
-      archived: false,
-      actorUserId:
-        context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId,
+      accountId: workspace.accountId,
+      actorUserId,
+      limit: limit.limit,
       audit: auditSubjectOf(context, _input),
     });
+
+    if (outcome.state === "limit-reached") return limitReachedRefusal(limit, outcome.count);
 
     return success({ workspaceId: workspace.id, archived: false as const });
   },

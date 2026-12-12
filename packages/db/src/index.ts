@@ -61,4 +61,11 @@ export type {
   ThreadStores,
 } from "./thread-store";
 export { createWorkspaceStore } from "./workspace-store";
-export type { CreatedWorkspaceRow, WorkspaceStore, WorkspaceSummaryRow } from "./workspace-store";
+export type {
+  CreateWorkspaceResult,
+  CreatedWorkspaceRow,
+  RestoreWorkspaceResult,
+  WorkspaceLimitReached,
+  WorkspaceStore,
+  WorkspaceSummaryRow,
+} from "./workspace-store";

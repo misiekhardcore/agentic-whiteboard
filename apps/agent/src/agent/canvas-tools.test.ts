@@ -180,7 +180,11 @@ function workspaceReader(): WorkspaceReader {
           : null,
       ),
     list: () => Promise.reject(new Error("The agent does not list accounts.")),
-    create: () => Promise.reject(new Error("The agent does not create workspaces here.")),
+    countActive: () => Promise.resolve(0),
+    createWithinLimit: () =>
+      Promise.reject(new Error("The agent does not create workspaces here.")),
+    restoreWithinLimit: () => Promise.reject(new Error("not expected")),
+    remove: () => Promise.reject(new Error("not expected")),
     setArchived: () => Promise.reject(new Error("The agent does not archive in this test.")),
     update: () => Promise.reject(new Error("The agent does not update in this test.")),
   };

@@ -47,6 +47,7 @@ export const billingRead = defineCapability<
     });
     const canManage = can(context.actor, "billing.manage", resource);
     const plan = planInEffect(records.entitlement);
+    const used = await context.workspaces.countActive(account.owner.ownerId);
     const plans = plansFor(account.owner.ownerType).map((candidate) => ({
       plan: candidate,
       current: candidate.id === plan.id,
@@ -65,6 +66,7 @@ export const billingRead = defineCapability<
         canManage,
         plan,
         seats: seatsInEffect(account, records.entitlement),
+        workspaces: { used, limit: plan.maxWorkspaces },
         periodEnd: records.entitlement?.periodEnd ?? null,
         credits: creditsInEffect(plan, records.credits),
         upgrade: canManage ? upgradePath(plan, account.owner.ownerType) : null,

@@ -1,8 +1,15 @@
 "use server";
 
-import { archiveWorkspace, invoke, restoreWorkspace, updateWorkspace } from "@v2/capabilities";
+import {
+  archiveWorkspace,
+  deleteWorkspace,
+  invoke,
+  restoreWorkspace,
+  updateWorkspace,
+} from "@v2/capabilities";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 
 import { routes } from "@/src/routes";
 import { capabilityContext } from "@/src/server/capability-context";
@@ -23,6 +30,22 @@ export async function setArchivedAction(workspaceId: string, archived: boolean):
 
   revalidatePath(routes.workspace(workspaceId));
   revalidatePath(routes.workspaces);
+}
+
+export async function deleteWorkspaceAction(workspaceId: string): Promise<void> {
+  const session = await requireActor();
+  if (session === null) return;
+
+  const result = await invoke(deleteWorkspace, capabilityContext(session, await headers()), {
+    workspaceId,
+  });
+
+  if (!result.ok) {
+    throw new Error(`[workspace] the delete was refused: ${result.error}`);
+  }
+
+  revalidatePath(routes.workspaces);
+  redirect(routes.workspaces);
 }
 
 export async function updateWorkspaceAction(

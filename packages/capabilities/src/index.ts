@@ -121,6 +121,9 @@ export { readWorkspace } from "./capabilities/read-workspace";
 export { updateWorkspace } from "./capabilities/update-workspace";
 export { WORKSPACE_DESCRIPTION_MAX, WORKSPACE_NAME_MAX } from "./capabilities/workspace-fields";
 export { archiveWorkspace } from "./capabilities/workspace-archive";
+export { deleteWorkspace } from "./capabilities/workspace-delete";
+export { limitReachedRefusal, workspaceLimitFor } from "./capabilities/workspace-limit";
+export type { WorkspaceLimit } from "./capabilities/workspace-limit";
 export { restoreWorkspace } from "./capabilities/workspace-restore";
 export type {
   AccountSummary,
@@ -144,6 +147,7 @@ export type {
   UpdatedWorkspaceRecord,
   WorkspaceReader,
   WorkspaceRecord,
+  WorkspaceLimitReached,
   WorkspaceSummaryRecord,
   WorkspaceUpdateRecord,
 } from "./context";

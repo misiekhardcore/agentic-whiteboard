@@ -36,7 +36,10 @@ export const unusedBilling: BillingGateway = {
 export const unusedWorkspaces: WorkspaceReader = {
   findById: () => Promise.resolve(null),
   list: () => Promise.resolve([]),
-  create: () => Promise.reject(new Error("workspace.create was not expected")),
+  countActive: () => Promise.resolve(0),
+  createWithinLimit: () => Promise.reject(new Error("workspace.create was not expected")),
+  restoreWithinLimit: () => Promise.reject(new Error("workspace.restore was not expected")),
+  remove: () => Promise.reject(new Error("workspace.delete was not expected")),
   setArchived: () => Promise.reject(new Error("workspace.setArchived was not expected")),
   update: () => Promise.reject(new Error("workspace.update was not expected")),
 };

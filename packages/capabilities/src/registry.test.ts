@@ -139,6 +139,7 @@ describe("approval declarations", () => {
   it("gates every capability that declares an approval, and only those", () => {
     expect(approvalGatedCapabilities.map((capability) => capability.name)).toEqual([
       "workspace.archive",
+      "workspace.delete",
     ]);
 
     for (const capability of approvalGatedCapabilities) {

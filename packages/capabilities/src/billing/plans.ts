@@ -14,6 +14,7 @@ export type Plan = {
   currency: "usd";
   creditsPerMonth: number;
   seatsIncluded: number;
+  maxWorkspaces: number | null;
   perSeat: boolean;
   features: readonly string[];
   providerPriceEnv: string | null;
@@ -30,8 +31,14 @@ export const PLANS: readonly Plan[] = [
     currency: "usd",
     creditsPerMonth: 60,
     seatsIncluded: 1,
+    maxWorkspaces: 3,
     perSeat: false,
-    features: ["60 agent credits each month for each person", "1 seat", "Community support"],
+    features: [
+      "60 agent credits each month for each person",
+      "3 workspaces",
+      "1 seat",
+      "Community support",
+    ],
     providerPriceEnv: null,
   },
   {
@@ -42,9 +49,11 @@ export const PLANS: readonly Plan[] = [
     currency: "usd",
     creditsPerMonth: 1500,
     seatsIncluded: 1,
+    maxWorkspaces: null,
     perSeat: false,
     features: [
       "1,500 agent credits each month for each person",
+      "Unlimited workspaces",
       "1 seat",
       "Live collaboration",
       "Email support",
@@ -59,9 +68,11 @@ export const PLANS: readonly Plan[] = [
     currency: "usd",
     creditsPerMonth: 1500,
     seatsIncluded: 1,
+    maxWorkspaces: null,
     perSeat: true,
     features: [
       "1,500 agent credits per seat each month",
+      "Unlimited workspaces",
       "Per-seat billing",
       "Live collaboration",
       "Voice input",
@@ -77,9 +88,11 @@ export const PLANS: readonly Plan[] = [
     currency: "usd",
     creditsPerMonth: 6000,
     seatsIncluded: 1,
+    maxWorkspaces: null,
     perSeat: true,
     features: [
       "6,000 agent credits per seat each month",
+      "Unlimited workspaces",
       "Per-seat billing",
       "Everything in Team",
       "PDF export",

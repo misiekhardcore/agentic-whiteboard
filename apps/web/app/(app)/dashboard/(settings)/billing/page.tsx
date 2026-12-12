@@ -89,7 +89,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
         <CardContent className="flex flex-col gap-4">
           <section className="flex flex-col gap-2">
             <h2 className="font-display text-h3 font-semibold">The bill</h2>
-            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+            <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <dt className="text-muted-foreground">Owner</dt>
                 <dd className="font-medium">{view.account.name}</dd>
@@ -97,6 +97,12 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
               <div>
                 <dt className="text-muted-foreground">Seats</dt>
                 <dd className="font-medium">{view.seats}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Workspaces</dt>
+                <dd className="font-medium">
+                  {view.workspaces.used} of {view.workspaces.limit ?? "unlimited"}
+                </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Period ends</dt>

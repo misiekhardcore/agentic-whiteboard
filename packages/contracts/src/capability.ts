@@ -20,6 +20,7 @@ export type RefusalCode =
   | "conflict"
   | "unavailable"
   | "too-large"
+  | "limit-reached"
   | "unsupported-type";
 
 export type Refusal = {

@@ -43,6 +43,7 @@ function view(
     canManage: false,
     plan: team,
     seats: 4,
+    workspaces: { used: 2, limit: null },
     periodEnd: "2027-01-05T00:00:00.000Z",
     credits,
     upgrade,

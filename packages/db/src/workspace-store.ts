@@ -2,14 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { isWorkspaceStatus } from "@v2/contracts";
 import type { AuditRecorder, JsonValue, WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { recordChange } from "./audit-store";
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
 import { ensureDocRoom } from "./doc-room";
-import { user, workspace, workspaceActivity } from "./schema";
+import { docRoom, docRoomLease, user, workspace, workspaceActivity } from "./schema";
 import type { WorkspaceRow } from "./schema";
 
 export type WorkspaceDatabase = NodePgDatabase<Record<string, never>>;
@@ -49,17 +49,38 @@ export type UpdatedWorkspaceRow = {
   status: WorkspaceStatus;
 };
 
+export type WorkspaceLimitReached = { state: "limit-reached"; count: number };
+
+export type CreateWorkspaceResult =
+  { state: "created"; workspace: CreatedWorkspaceRow } | WorkspaceLimitReached;
+
+export type RestoreWorkspaceResult = { state: "restored" } | WorkspaceLimitReached;
+
 export type WorkspaceStores = {
   findById(id: string): Promise<WorkspaceRow | null>;
   list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRow[]>;
-  create(input: {
+  countActive(accountId: string): Promise<number>;
+  createWithinLimit(input: {
     accountId: string;
     name: string;
     description?: string | null;
     createdBy: string | null;
-    status?: WorkspaceStatus;
+    limit: number | null;
     audit?: WorkspaceAudit;
-  }): Promise<CreatedWorkspaceRow>;
+  }): Promise<CreateWorkspaceResult>;
+  restoreWithinLimit(input: {
+    id: string;
+    accountId: string;
+    actorUserId: string | null;
+    limit: number | null;
+    audit?: WorkspaceAudit;
+  }): Promise<RestoreWorkspaceResult>;
+  remove(input: {
+    id: string;
+    accountId: string;
+    actorUserId: string | null;
+    audit?: WorkspaceAudit;
+  }): Promise<void>;
   setArchived(input: {
     id: string;
     archived: boolean;
@@ -123,6 +144,21 @@ function auditRow(input: {
     reverts: null,
     transactionId: null,
   };
+}
+
+type AccountLockExecutor = Pick<WorkspaceDatabase, "execute">;
+
+async function lockAccount(executor: AccountLockExecutor, accountId: string): Promise<void> {
+  await executor.execute(sql`select pg_advisory_xact_lock(hashtext(${accountId}))`);
+}
+
+async function countActiveIn(executor: WorkspaceDatabase, accountId: string): Promise<number> {
+  const rows = await executor
+    .select({ value: count() })
+    .from(workspace)
+    .where(and(eq(workspace.accountId, accountId), isNull(workspace.archivedAt)));
+
+  return Number(rows.at(0)?.value ?? 0);
 }
 
 export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
@@ -290,17 +326,32 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       });
     },
 
-    async create({ accountId, name, description = null, createdBy, status = "PLANNING", audit }) {
+    async countActive(accountId) {
+      const rows = await database
+        .select({ value: count() })
+        .from(workspace)
+        .where(and(eq(workspace.accountId, accountId), isNull(workspace.archivedAt)));
+
+      return Number(rows.at(0)?.value ?? 0);
+    },
+
+    async createWithinLimit({ accountId, name, description = null, createdBy, limit, audit }) {
       const id = randomUUID();
       const docRoomId = randomUUID();
 
-      await database.transaction(async (tx) => {
+      return database.transaction(async (tx): Promise<CreateWorkspaceResult> => {
+        if (limit !== null) {
+          await lockAccount(tx, accountId);
+          const held = await countActiveIn(tx, accountId);
+          if (held >= limit) return { state: "limit-reached", count: held };
+        }
+
         await tx.insert(workspace).values({
           id,
           accountId,
           name,
           description,
-          status,
+          status: "PLANNING",
           docRoomId,
         });
 
@@ -316,9 +367,74 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
             details: { name },
           }),
         );
-      });
 
-      return { id, name, status };
+        return { state: "created", workspace: { id, name, status: "PLANNING" } };
+      });
+    },
+
+    async restoreWithinLimit({ id, accountId, actorUserId, limit, audit }) {
+      const now = new Date();
+
+      return database.transaction(async (tx): Promise<RestoreWorkspaceResult> => {
+        const [current] = await tx.select().from(workspace).where(eq(workspace.id, id)).limit(1);
+
+        if (current === undefined) throw new Error(`No workspace has the id ${id}.`);
+        if (current.accountId !== accountId) {
+          throw new Error(`The workspace ${id} does not belong to the account ${accountId}.`);
+        }
+        if (current.archivedAt === null) return { state: "restored" };
+
+        if (limit !== null) {
+          await lockAccount(tx, accountId);
+          const held = await countActiveIn(tx, accountId);
+          if (held >= limit) return { state: "limit-reached", count: held };
+        }
+
+        await tx
+          .update(workspace)
+          .set({ archivedAt: null, updatedAt: now })
+          .where(eq(workspace.id, id));
+
+        await recordChange(
+          tx,
+          auditRow({
+            audit: subjectOf(audit, actorUserId),
+            accountId,
+            workspaceId: id,
+            kind: "RESTORED",
+            details: { archived: false },
+          }),
+        );
+
+        return { state: "restored" };
+      });
+    },
+
+    async remove({ id, accountId, actorUserId, audit }) {
+      await database.transaction(async (tx) => {
+        const [current] = await tx
+          .select()
+          .from(workspace)
+          .where(and(eq(workspace.id, id), eq(workspace.accountId, accountId)))
+          .limit(1);
+
+        if (current === undefined) throw new Error(`No workspace has the id ${id}.`);
+
+        await tx.delete(docRoomLease).where(eq(docRoomLease.roomId, current.docRoomId));
+        await tx.delete(docRoom).where(eq(docRoom.roomId, current.docRoomId));
+        await tx.delete(workspace).where(eq(workspace.id, id));
+
+        await recordChange(
+          tx,
+          auditRow({
+            audit: subjectOf(audit, actorUserId),
+            accountId: current.accountId,
+            workspaceId: id,
+            kind: "DELETED",
+            details: { name: current.name },
+          }),
+        );
+      });
     },
   };
 }

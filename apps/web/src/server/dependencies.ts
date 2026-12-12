@@ -52,7 +52,13 @@ export function getDependencies(): AppDependencies {
       }));
     },
 
-    create: (input) => workspaceStore.create(input),
+    countActive: (accountId) => workspaceStore.countActive(accountId),
+
+    createWithinLimit: (input) => workspaceStore.createWithinLimit(input),
+
+    restoreWithinLimit: (input) => workspaceStore.restoreWithinLimit(input),
+
+    remove: (input) => workspaceStore.remove(input),
 
     setArchived: (input) => workspaceStore.setArchived(input),
 
