@@ -1,4 +1,3 @@
-import { Progress } from "@konopskidev/ui/components/progress";
 import {
   Sidebar,
   SidebarContent,
@@ -12,6 +11,8 @@ import { Archive, CreditCard, LayoutDashboard, LayoutGrid, Settings, Users } fro
 import type { LucideIcon } from "lucide-react";
 
 import { CreateWorkspaceDialog } from "../../../app/(app)/_components/create-workspace-dialog";
+import { CreditMeter } from "../billing/CreditMeter";
+import { UpgradeControl } from "../billing/UpgradeControl";
 import type { ShellUsage } from "../usage";
 
 import type { Navigation } from "./navigationItems";
@@ -36,10 +37,6 @@ export function DashboardSidebar({
   usage: ShellUsage | null;
 }) {
   const group = navigation.sidebar[0];
-  const percent =
-    usage !== null && usage.included > 0
-      ? Math.min(100, Math.round((usage.used / usage.included) * 100))
-      : 0;
 
   return (
     <Sidebar
@@ -103,10 +100,8 @@ export function DashboardSidebar({
                 <span className="font-medium">{usage.planName}</span>{" "}
                 <span className="text-muted-foreground">plan</span>
               </p>
-              <Progress value={percent} aria-label="Credits used" />
-              <p className="text-xs text-muted-foreground">
-                {usage.used} / {usage.included} credits
-              </p>
+              <CreditMeter usage={usage} />
+              <UpgradeControl usage={usage} variant="button" className="w-full" />
             </SidebarGroupContent>
           </SidebarGroup>
         )}

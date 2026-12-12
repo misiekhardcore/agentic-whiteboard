@@ -21,6 +21,7 @@ import {
   useMessageScroller,
 } from "@konopskidev/ui/components/message-scroller";
 import { Spinner } from "@konopskidev/ui/components/spinner";
+import { planById } from "@v2/capabilities";
 import { CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
 import type { UIMessage } from "ai";
@@ -38,12 +39,12 @@ import { useChatSession } from "./chat-session";
 import { ChatHistoryList } from "./ChatHistoryList";
 import { ChatMessage } from "./ChatMessage";
 import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
-import { CreditsUpgradeDialog } from "./CreditsUpgradeDialog";
 import { threadActions } from "./thread-actions";
 
 import { routes } from "@/src/routes";
 import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
+import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
 
 function BranchJump({
@@ -157,6 +158,7 @@ export function ChatPanel({
   );
   const selected = session.selected;
   const streaming = session.streaming;
+  const currentPlan = credits === null ? null : planById(credits.budget.planId);
   const budgetLine =
     credits === null
       ? null
@@ -390,14 +392,20 @@ export function ChatPanel({
                 data-testid="credits-exhausted"
               >
                 <p className="text-sm">{credits.message}</p>
-                {credits.budget.upgrade === null ? (
+                {credits.budget.upgrade === null || currentPlan === null ? (
                   <Button asChild size="sm" className="self-start">
                     <Link href={routes.dashboardBilling}>Open Billing</Link>
                   </Button>
                 ) : (
-                  <CreditsUpgradeDialog
+                  <UpgradeDialog
+                    planName={currentPlan.name}
                     message={credits.message ?? ""}
                     upgrade={credits.budget.upgrade}
+                    trigger={
+                      <Button size="sm" className="self-start">
+                        Upgrade to {credits.budget.upgrade.name}
+                      </Button>
+                    }
                   />
                 )}
               </div>

@@ -1,0 +1,54 @@
+import { Progress } from "@konopskidev/ui/components/progress";
+
+import type { ShellUsage } from "../usage";
+
+function countLabel(usage: ShellUsage): string {
+  if (usage.limit <= 0) return `${usage.used} credits`;
+  if (usage.reserved > 0) {
+    return `${usage.used} + ${usage.reserved} reserved / ${usage.limit} credits`;
+  }
+
+  return `${usage.used} / ${usage.limit} credits`;
+}
+
+export function CreditMeter({ usage, className }: { usage: ShellUsage; className?: string }) {
+  const unlimited = usage.limit <= 0;
+  const percent = unlimited ? 0 : Math.min(100, Math.round((usage.used / usage.limit) * 100));
+  const atLimit = !unlimited && usage.used >= usage.limit;
+  const nearLimit = !unlimited && !atLimit && percent >= 80;
+  const tone = atLimit
+    ? "text-destructive"
+    : nearLimit
+      ? "text-amber-600 dark:text-amber-500"
+      : "text-muted-foreground";
+  const barClass = `h-1.5 ${
+    atLimit
+      ? "**:data-[slot=progress-indicator]:bg-destructive"
+      : nearLimit
+        ? "**:data-[slot=progress-indicator]:bg-amber-500"
+        : ""
+  }`;
+
+  return (
+    <span
+      className={`flex min-w-0 flex-col gap-1.5 ${className ?? ""}`}
+      title={`${usage.remaining} credits left`}
+    >
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="truncate text-xs font-medium text-muted-foreground">Credits</span>
+        <span className={`shrink-0 font-mono text-xs tabular-nums ${tone}`}>
+          {countLabel(usage)}
+        </span>
+      </span>
+
+      {unlimited ? null : (
+        <Progress
+          value={percent}
+          aria-label="Credits used"
+          aria-valuetext={`${usage.used} of ${usage.limit} credits used`}
+          className={barClass}
+        />
+      )}
+    </span>
+  );
+}

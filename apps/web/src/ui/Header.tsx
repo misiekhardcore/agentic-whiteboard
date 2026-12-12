@@ -2,6 +2,7 @@ import { Badge } from "@konopskidev/ui/components/badge";
 import { SidebarTrigger } from "@konopskidev/ui/components/sidebar";
 
 import { AccountMenu } from "./AccountMenu";
+import { UpgradeControl } from "./billing/UpgradeControl";
 import { BrandLockup } from "./BrandLockup";
 import { HeaderThemeSwitcher } from "./HeaderThemeSwitcher";
 import type { Navigation } from "./navigation/navigationItems";
@@ -42,12 +43,7 @@ export function Header({
         {usage !== null && (
           <>
             <Badge variant="secondary">{usage.planName}</Badge>
-            <span
-              className="hidden text-sm text-muted-foreground sm:inline"
-              aria-label={`Credits used ${usage.used} of ${usage.included}`}
-            >
-              {usage.used} / {usage.included}
-            </span>
+            <UpgradeControl usage={usage} variant="meter" className="hidden w-40 sm:flex" />
           </>
         )}
 
