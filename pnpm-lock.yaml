@@ -333,6 +333,12 @@ importers:
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.3)(react@19.3.1)
+      '@stripe/react-stripe-js':
+        specifier: ^8.0.0
+        version: 8.0.0(@stripe/stripe-js@10.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@stripe/stripe-js':
+        specifier: ^10.5.0
+        version: 10.5.0
       '@tiptap/core':
         specifier: ^3.35.0
         version: 3.35.0(@tiptap/pm@3.35.0)
@@ -2606,6 +2612,17 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@stripe/react-stripe-js@8.0.0':
+    resolution: {integrity: sha512-8ygdInpm78TRcndxOtz1jCncXcqwrIDfS18G+WHDC2oIePVyrDqUlKqKe+1nC947E2j3C0mPI6Ilbsxd6UNHIA==}
+    peerDependencies:
+      '@stripe/stripe-js': '>=10.3.0 <11.0.0'
+      react: '>=16.8.0 <20.0.0'
+      react-dom: '>=16.8.0 <20.0.0'
+
+  '@stripe/stripe-js@10.5.0':
+    resolution: {integrity: sha512-gqWxMPhiu7YcrQKFYbHsZr8m0Ws0kgp8Xtts55lzfCpfksnJVy/vVjF/o7H0RI3y5b9ldPi3aRrZWK4j8mpaag==}
+    engines: {node: '>=12.16'}
 
   '@swc/helpers@0.5.23':
     resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
@@ -7244,6 +7261,15 @@ snapshots:
       react: 19.3.1
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@stripe/react-stripe-js@8.0.0(@stripe/stripe-js@10.5.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@stripe/stripe-js': 10.5.0
+      prop-types: 15.8.1
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+
+  '@stripe/stripe-js@10.5.0': {}
 
   '@swc/helpers@0.5.23':
     dependencies:

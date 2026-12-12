@@ -62,6 +62,7 @@ export function PlanCard({
             ) : (
               <UpgradeForm
                 planId={card.plan.id}
+                planName={card.plan.name}
                 label={requested ? `Continue with ${card.plan.name}` : "Upgrade"}
               />
             ))}

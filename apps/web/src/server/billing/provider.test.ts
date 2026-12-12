@@ -148,8 +148,12 @@ describe("the Stripe provider", () => {
     });
   });
 
-  it("opens checkout with the selected price and the seat count", async () => {
-    const create = vi.fn(() => Promise.resolve({ url: "https://checkout.example/cs_1" }));
+  it("opens an embedded checkout with the selected price and the seat count", async () => {
+    const create = vi.fn<
+      (
+        params: Record<string, unknown>,
+      ) => Promise<{ url: string | null; client_secret: string | null }>
+    >(() => Promise.resolve({ url: null, client_secret: "cs_1_secret_1" }));
     const client = {
       checkout: { sessions: { create } },
       billingPortal: { sessions: { create: vi.fn() } },
@@ -163,17 +167,40 @@ describe("the Stripe provider", () => {
       customerId: "cus_1",
     });
 
-    expect(result).toEqual({ url: "https://checkout.example/cs_1" });
+    expect(result).toEqual({ clientSecret: "cs_1_secret_1" });
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         mode: "subscription",
+        ui_mode: "embedded_page",
+        redirect_on_completion: "if_required",
         customer: "cus_1",
         client_reference_id: "organization:org-1",
         line_items: [{ price: "price_team", quantity: 3 }],
         metadata: { ownerType: "organization", ownerId: "org-1" },
         subscription_data: { metadata: { ownerType: "organization", ownerId: "org-1" } },
+        return_url: "https://app.example/dashboard/billing",
       }),
     );
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty("success_url");
+    expect(create.mock.calls[0]?.[0]).not.toHaveProperty("cancel_url");
+  });
+
+  it("refuses a checkout the provider opens without a client secret", async () => {
+    const create = vi.fn(() => Promise.resolve({ url: null, client_secret: null }));
+    const client = {
+      checkout: { sessions: { create } },
+      billingPortal: { sessions: { create: vi.fn() } },
+      webhooks: { constructEvent: vi.fn() },
+    } as unknown as StripeClient;
+
+    await expect(
+      provider(client).checkout({
+        owner: { ownerType: "organization", ownerId: "org-1" },
+        plan: { id: "team", priceMonthlyCents: 5_000 } as never,
+        seats: 3,
+        customerId: null,
+      }),
+    ).rejects.toMatchObject({ code: "unavailable" });
   });
 
   it("refuses checkout for a plan with no configured price id", async () => {

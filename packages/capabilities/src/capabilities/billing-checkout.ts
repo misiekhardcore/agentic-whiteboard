@@ -13,11 +13,11 @@ import { refusal, success } from "../result";
 
 export const billingCheckout = defineCapability<
   { planId: (typeof PLAN_IDS)[number]; seats?: number },
-  { url: string },
+  { clientSecret: string },
   BillingAccount | typeof AGENT_CALL
 >({
   name: "billing.checkout",
-  description: "Open checkout for a paid plan and the account seat count.",
+  description: "Start an embedded checkout for a paid plan and the account seat count.",
   input: z.object({
     planId: z.enum(PLAN_IDS),
     seats: z.number().int().positive().max(10_000).optional(),
@@ -78,13 +78,13 @@ export const billingCheckout = defineCapability<
     }
 
     try {
-      const { url } = await context.billing.checkout({
+      const { clientSecret } = await context.billing.checkout({
         owner: account.owner,
         plan,
         seats: seats.seats,
         customerId: customerOf(records.subscription),
       });
-      return success({ url });
+      return success({ clientSecret });
     } catch (error) {
       return accountRefusal(error);
     }

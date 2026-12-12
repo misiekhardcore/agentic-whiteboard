@@ -5,7 +5,8 @@ import { capabilityContext } from "../capability-context";
 import type { SessionActor } from "../identity/types";
 
 export type CheckoutResult =
-  { ok: true; url: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
+  | { ok: true; clientSecret: string }
+  | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 export type PortalResult = { ok: true; url: string } | { ok: false; error: string };
 
@@ -34,7 +35,7 @@ export async function startCheckout({
     };
   }
 
-  return { ok: true, url: result.url };
+  return { ok: true, clientSecret: result.clientSecret };
 }
 
 export async function openPortal({

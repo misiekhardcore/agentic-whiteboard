@@ -20,7 +20,11 @@ export function UpgradeOffer({ planName, upgrade }: { planName: string; upgrade:
           <p className="text-sm font-medium">{upgrade.name}</p>
           <p className="text-xs text-muted-foreground">More credits each month</p>
         </div>
-        <UpgradeForm planId={upgrade.planId} label={`Upgrade to ${upgrade.name}`} />
+        <UpgradeForm
+          planId={upgrade.planId}
+          planName={upgrade.name}
+          label={`Upgrade to ${upgrade.name}`}
+        />
       </div>
 
       <Alert>

@@ -24,6 +24,7 @@ import { createAgentStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
 
 import { agentBaseUrl, agentHeaders } from "./agent-url";
+import { capabilityContext } from "./capability-context";
 import { databaseHandle } from "./database";
 import { getDependencies } from "./dependencies";
 import type { SessionActor } from "./identity/types";
@@ -36,10 +37,6 @@ function agentStore(): AgentStores {
   return store;
 }
 
-function turnContext(session: SessionActor) {
-  return { actor: session.actor, ...getDependencies() };
-}
-
 type StartedRun =
   | { state: "ready" }
   | { state: "exhausted"; message: string; budget: RunBudget }
@@ -47,7 +44,7 @@ type StartedRun =
 
 async function beginRun(session: SessionActor, runId: string): Promise<StartedRun> {
   try {
-    const read = await invoke(runBudgetRead, turnContext(session), {});
+    const read = await invoke(runBudgetRead, capabilityContext(session), {});
     if (!read.ok) return { state: "refused", code: read.code, message: read.error };
 
     if (!read.budget.allowed) {
@@ -65,7 +62,7 @@ async function beginRun(session: SessionActor, runId: string): Promise<StartedRu
       };
     }
 
-    const reserved = await invoke(runReserve, turnContext(session), { runId });
+    const reserved = await invoke(runReserve, capabilityContext(session), { runId });
     if (!reserved.ok) {
       await agentStore().finishRun({
         runId,
@@ -98,7 +95,7 @@ async function settleRunCredits(session: SessionActor, runId: string): Promise<v
   if (run.status === "running" || run.status === "awaiting_approval") return;
 
   try {
-    await invoke(runSettle, turnContext(session), {
+    await invoke(runSettle, capabilityContext(session), {
       runId,
       inputTokens: run.inputTokens,
       outputTokens: run.outputTokens,
