@@ -2,10 +2,17 @@ import { invoke, readWorkspace } from "@v2/capabilities";
 import type {
   BillingGateway,
   ChatThreadReader,
+  MediaRowStore,
   OrganizationGateway,
   WorkspaceReader,
 } from "@v2/capabilities";
-import type { Actor, AuditRecorder, RefusalCode, RoomOwnerPort } from "@v2/contracts";
+import type {
+  Actor,
+  AuditRecorder,
+  MediaStoragePort,
+  RefusalCode,
+  RoomOwnerPort,
+} from "@v2/contracts";
 
 export type AppDependencies = {
   workspaces: WorkspaceReader;
@@ -13,6 +20,8 @@ export type AppDependencies = {
   organizations: OrganizationGateway;
   billing: BillingGateway;
   threads: ChatThreadReader;
+  media: MediaStoragePort;
+  mediaRows: MediaRowStore;
   audit?: AuditRecorder;
 };
 

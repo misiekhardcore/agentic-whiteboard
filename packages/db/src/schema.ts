@@ -188,6 +188,22 @@ export const workspaceActivity = pgTable(
   ],
 );
 
+export const media = pgTable(
+  "media",
+  {
+    id: text("id").primaryKey(),
+    uploadedByUserId: text("uploaded_by_user_id").notNull(),
+    accountId: text("account_id").notNull(),
+    contentType: text("content_type").notNull(),
+    byteSize: integer("byte_size").notNull(),
+    storageKey: text("storage_key").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("media_account_id_idx").on(table.accountId)],
+);
+
+export type MediaRow = typeof media.$inferSelect;
+
 export const chatThread = pgTable(
   "chat_thread",
   {
