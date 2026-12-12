@@ -1,10 +1,7 @@
 import type {
   Actor,
   AuditActorType,
-  AuditChange,
   AuditRecorder,
-  AuditSurface,
-  AuditSummary,
   ChangeBatch,
   ChatThreadContext,
   Role,
@@ -220,5 +217,3 @@ export type CapabilityContext = {
   proposalId?: string | null;
   publishChanges?: ChangesPublisher;
 };
-
-export type { AuditActorType, AuditChange, AuditRecorder, AuditSurface, AuditSummary };

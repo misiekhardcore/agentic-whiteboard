@@ -3,8 +3,6 @@ import type { Role } from "@v2/contracts";
 import type { CreditBudget, CreditUsage, UpgradePath } from "./credits";
 import type { Plan, PlanDifference, PlanId } from "./plans";
 
-export type { CreditUsage };
-
 export type OwnerType = "person" | "organization";
 
 export type BillingOwner = {

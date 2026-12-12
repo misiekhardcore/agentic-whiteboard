@@ -10,6 +10,5 @@ const typeScriptParser = { ...nextTypeScript[0], plugins: {} };
 
 export default createConfig({
   tsconfigRootDir: import.meta.dirname,
-  enforceNoReExports: true,
   extra: [...nextCoreWebVitals, typeScriptParser],
 });
