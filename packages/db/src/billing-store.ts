@@ -27,6 +27,7 @@ export type EntitlementRecord = {
   planId: string;
   seats: number;
   creditsUsed: number;
+  creditsReserved: number;
   periodStart: Date;
   periodEnd: Date;
 };
@@ -132,6 +133,7 @@ function entitlementOf(row: typeof entitlement.$inferSelect | undefined): Entitl
     planId: row.planId,
     seats: row.seats,
     creditsUsed: row.creditsUsed,
+    creditsReserved: row.creditsReserved,
     periodStart: row.periodStart,
     periodEnd: row.periodEnd,
   };
@@ -340,6 +342,7 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
           planId,
           seats,
           creditsUsed: 0,
+          creditsReserved: 0,
           periodStart: new Date(periodStart),
           periodEnd: new Date(periodEnd),
         })
@@ -351,6 +354,7 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
             periodStart: sql`excluded.period_start`,
             periodEnd: sql`excluded.period_end`,
             creditsUsed: sql`case when ${entitlement.periodStart} = excluded.period_start then ${entitlement.creditsUsed} else 0 end`,
+            creditsReserved: sql`case when ${entitlement.periodStart} = excluded.period_start then ${entitlement.creditsReserved} else 0 end`,
             updatedAt: new Date(),
           },
         });

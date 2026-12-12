@@ -1,3 +1,4 @@
+import type { RunBudget } from "@v2/capabilities";
 import type {
   AgentApprovalView,
   AgentThread,
@@ -10,6 +11,22 @@ const AGENT_THREAD_URL = "/api/agent/thread";
 const AGENT_THREADS_URL = "/api/agent/threads";
 
 export const AGENT_TURNS_URL = "/api/agent/turns";
+
+export type RunBudgetPayload = { budget: RunBudget; message: string | null };
+
+export async function fetchRunBudget(): Promise<RunBudgetPayload | { error: string }> {
+  try {
+    const response = await fetch("/api/agent/budget", { cache: "no-store" });
+
+    if (!response.ok) {
+      return { error: await errorFrom(response, "Your credits could not be read.") };
+    }
+
+    return (await response.json()) as RunBudgetPayload;
+  } catch {
+    return { error: "Your credits could not be read." };
+  }
+}
 
 async function errorFrom(response: Response, fallback: string): Promise<string> {
   const body = (await response.json().catch(() => ({}))) as { error?: unknown };

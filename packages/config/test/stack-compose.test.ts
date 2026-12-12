@@ -8,7 +8,7 @@ const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 function composeFiles(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
-    if (name === "node_modules" || name === ".git" || name === ".next") return [];
+    if (["node_modules", ".git", ".next", ".worktrees"].includes(name)) return [];
 
     const path = join(directory, name);
     if (statSync(path).isDirectory()) return composeFiles(path);

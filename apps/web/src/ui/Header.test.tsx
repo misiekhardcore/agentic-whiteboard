@@ -31,7 +31,7 @@ function textOf(usage: { planName: string; used: number; included: number } | nu
 }
 
 describe("Header", () => {
-  it("shows the wordmark, the plan badge, the prompts meter and the account initials", () => {
+  it("shows the wordmark, the plan badge, the credits meter and the account initials", () => {
     const text = textOf({ planName: "Free", used: 3, included: 20 });
 
     expect(text).toContain("WorkspAIce");

@@ -145,6 +145,33 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
+  "run.budget": `I cannot do this for you. A run's credit budget belongs to the person who starts it, and the agent never charges someone's account.
+
+What you can do:
+
+1. Open the **chat panel**: its header shows the credits used, reserved and left until the reset date.
+2. When the credits are spent, the composer names the reset date and links to **Billing** to upgrade.
+
+Open [Billing](/dashboard/billing).`,
+
+  "run.reserve": `I cannot do this for you. The agent reports the tokens it used; it never reserves or charges credits. The app that starts the run holds its reservation.
+
+What you can do:
+
+1. Open the **chat panel** and send your message; the app reserves the run's credits before it starts.
+2. Open **Settings → Billing** to raise the limit if the composer says the credits are spent.
+
+Open [Billing](/dashboard/billing).`,
+
+  "run.settle": `I cannot do this for you. Settling a reservation charges the account, and the agent service reports usage without charging anyone.
+
+What you can do:
+
+1. Open **Settings → Billing**: the summary shows what the period consumed and what is still reserved.
+2. Open the **chat panel** to start another run once credits are left.
+
+Open [Billing](/dashboard/billing).`,
+
   "doc.connection":
     "Opening a document socket is the browser's handshake with the room owner. The agent reads and writes the document through the capabilities, never by holding a socket of its own.",
   "doc.save":

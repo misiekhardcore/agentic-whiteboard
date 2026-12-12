@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { creditsInEffect, planInEffect, seatsInEffect } from "../billing/access";
+import { upgradePath } from "../billing/credits";
 import { planDifference, plansFor } from "../billing/plans";
 import type { BillingAccount, BillingView } from "../billing/types";
 import { can } from "../can";
@@ -62,6 +63,7 @@ export const billingRead = defineCapability<
         seats: seatsInEffect(account, records.entitlement),
         periodEnd: records.entitlement?.periodEnd ?? null,
         credits: creditsInEffect(plan, records.entitlement),
+        upgrade: upgradePath(plan, account.owner.ownerType),
         subscription:
           records.subscription === null
             ? null

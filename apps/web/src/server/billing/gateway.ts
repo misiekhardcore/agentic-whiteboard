@@ -1,4 +1,10 @@
-import { AccountActionError, DEFAULT_PLAN_ID, PLAN_IDS, planById } from "@v2/capabilities";
+import {
+  AccountActionError,
+  creditsForTokens,
+  DEFAULT_PLAN_ID,
+  PLAN_IDS,
+  planById,
+} from "@v2/capabilities";
 import type {
   BillingGateway,
   BillingRecords,
@@ -18,6 +24,7 @@ import type {
   EntitlementRecord,
 } from "@v2/db";
 
+import { creditStore } from "./credits";
 import { BillingProviderError } from "./provider";
 import { billingProvider } from "./provider-instance";
 import { billingStore } from "./store";
@@ -58,6 +65,7 @@ function entitlementOf(row: EntitlementRecord | null): Entitlement | null {
       included: planById(row.planId)?.creditsPerMonth ?? 0,
       used: row.creditsUsed,
     },
+    reserved: row.creditsReserved,
   };
 }
 
@@ -155,6 +163,19 @@ export function billingGateway(): BillingGateway {
       } catch (error) {
         throw providerRefusal(error);
       }
+    },
+
+    async reserveCredits({ owner, runId, credits, limit }) {
+      const store = creditStore();
+      const now = new Date();
+
+      await store.reconcile({ owner, now, creditsFor: creditsForTokens });
+
+      return store.reserve({ owner, runId, credits, limit, now });
+    },
+
+    async settleRun({ owner, runId, credits }) {
+      await creditStore().settle({ owner, runId, credits, now: new Date() });
     },
   };
 }

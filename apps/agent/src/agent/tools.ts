@@ -149,6 +149,8 @@ export function createToolCatalog(ports: {
         }),
       checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
       portal: () => Promise.reject(new Error("billing.portal was not expected")),
+      reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
+      settleRun: () => Promise.reject(new Error("run.settle was not expected")),
     },
     threads: {
       findById: () => Promise.reject(new Error("a chat thread capability answers the agent")),

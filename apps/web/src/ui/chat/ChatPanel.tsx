@@ -25,6 +25,7 @@ import { CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
 import type { UIMessage } from "ai";
 import { Plus } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -37,9 +38,12 @@ import { useChatSession } from "./chat-session";
 import { ChatHistoryList } from "./ChatHistoryList";
 import { ChatMessage } from "./ChatMessage";
 import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+import { CreditsUpgradeDialog } from "./CreditsUpgradeDialog";
 import { threadActions } from "./thread-actions";
 
 import { routes } from "@/src/routes";
+import { fetchRunBudget } from "@/src/ui/agent/chat-client";
+import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
 
 function BranchJump({
@@ -79,7 +83,9 @@ function statusLine(
     case "interrupted":
       return "Interrupted — the process stopped. Your next message resumes from the checkpoint.";
     case "stopped":
-      return "Stopped by you.";
+      return state.abortReason === "out-of-credits"
+        ? "Stopped: the run used the credits it reserved. The work so far is kept."
+        : "Stopped by you.";
     case "failed":
       return "Failed — the model did not answer.";
     case "aborted":
@@ -115,6 +121,22 @@ export function ChatPanel({
     freshWorkspaces,
   } = session;
   const workspaceId = runWorkspaceIdOf(context);
+  const [credits, setCredits] = useState<RunBudgetPayload | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function load() {
+      const next = await fetchRunBudget();
+      if (!cancelled && !("error" in next)) setCredits(next);
+    }
+
+    void load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session.streaming, session.selectedId, session.run.status]);
 
   useEffect(() => {
     for (const handover of freshHandovers(messages)) {
@@ -135,6 +157,10 @@ export function ChatPanel({
   );
   const selected = session.selected;
   const streaming = session.streaming;
+  const budgetLine =
+    credits === null
+      ? null
+      : `${credits.budget.used} of ${credits.budget.limit} credits used · ${credits.budget.reserved} reserved · ${credits.budget.remaining} left${credits.budget.periodEnd === null ? "" : ` · resets ${credits.budget.periodEnd.slice(0, 10)}`}`;
   const branchedFrom = selected?.branchedFrom ?? null;
   const forkMessageId = branchedFrom?.messageId ?? null;
   const forkIndex =
@@ -353,18 +379,42 @@ export function ChatPanel({
 
           <div className="flex flex-col gap-2">
             <ChatContextLine context={context} />
-            <PromptInput
-              value={draft}
-              onValueChange={setDraft}
-              onSubmit={(submission) => void session.send(submission, context)}
-              onStop={() => void session.stopRun()}
-              status={status}
-              labels={{
-                message: "Message the agent",
-                send: "Send",
-                stop: "Stop the run",
-              }}
-            />
+            {budgetLine === null ? null : (
+              <p className="text-xs text-muted-foreground" data-testid="run-budget">
+                {budgetLine}
+              </p>
+            )}
+            {credits !== null && !credits.budget.allowed ? (
+              <div
+                className="stack rounded-md border border-dashed p-4"
+                data-testid="credits-exhausted"
+              >
+                <p className="text-sm">{credits.message}</p>
+                {credits.budget.upgrade === null ? (
+                  <Button asChild size="sm" className="self-start">
+                    <Link href={routes.dashboardBilling}>Open Billing</Link>
+                  </Button>
+                ) : (
+                  <CreditsUpgradeDialog
+                    message={credits.message ?? ""}
+                    upgrade={credits.budget.upgrade}
+                  />
+                )}
+              </div>
+            ) : (
+              <PromptInput
+                value={draft}
+                onValueChange={setDraft}
+                onSubmit={(submission) => void session.send(submission, context)}
+                onStop={() => void session.stopRun()}
+                status={status}
+                labels={{
+                  message: "Message the agent",
+                  send: "Send",
+                  stop: "Stop the run",
+                }}
+              />
+            )}
             {examples !== undefined && (
               <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
             )}

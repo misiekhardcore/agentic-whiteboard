@@ -67,6 +67,13 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
+  if (opened.state === "exhausted") {
+    return Response.json(
+      { code: "out-of-credits", error: opened.message, budget: opened.budget },
+      { status: 402 },
+    );
+  }
+
   if (opened.state === "busy") {
     return Response.json(
       { status: "running", error: "The agent is already running in this conversation." },
@@ -78,5 +85,5 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ runId: opened.runId, status: opened.status });
   }
 
-  return forwardTurn(opened.runId, text, opened.retry === true);
+  return forwardTurn(opened.runId, text, opened.retry === true, session);
 }

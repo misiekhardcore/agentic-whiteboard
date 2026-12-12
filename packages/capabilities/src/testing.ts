@@ -23,6 +23,8 @@ export const unusedBilling: BillingGateway = {
     Promise.resolve({ entitlement: null, subscription: null, paymentFailure: null, invoices: [] }),
   checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
   portal: () => Promise.reject(new Error("billing.portal was not expected")),
+  reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
+  settleRun: () => Promise.reject(new Error("run.settle was not expected")),
 };
 
 export const unusedWorkspaces: WorkspaceReader = {

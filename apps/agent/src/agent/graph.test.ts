@@ -335,6 +335,37 @@ describe("the agent graph", () => {
     expect(executed).toHaveLength(0);
   });
 
+  it("stops at the next step when the run's reserved credits are spent", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "Reading.",
+        tool_calls: [{ id: "call-1", name: "doc.read", args: { workspaceId: "ws-1", view: {} } }],
+      }),
+      new AIMessage("Never reached."),
+    ]);
+    const { port, executed } = catalog();
+    let checks = 0;
+    const budget = {
+      check: () => {
+        checks += 1;
+        return Promise.resolve(
+          checks === 1
+            ? ({ ok: true } as const)
+            : ({ ok: false, reason: "out-of-credits" } as const),
+        );
+      },
+    };
+
+    const graph = dependencies(model, { catalog: port, budget });
+    const outcome = await runAgentTurn(graph, "Read it.");
+
+    expect(outcome).toEqual({ status: "stopped", reason: "out-of-credits" });
+    expect(executed).toHaveLength(0);
+
+    const messages = await readCheckpoint(graph);
+    expect(messages.some((message) => message.content === "Reading.")).toBe(true);
+  });
+
   it("stops where it is when the person stops the run", async () => {
     const model = new ScriptedChatModel([new AIMessage("Unused.")]);
     const authority = scriptedAuthority();

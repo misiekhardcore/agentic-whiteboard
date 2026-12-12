@@ -1,6 +1,15 @@
 import { randomUUID } from "node:crypto";
 
-import { invoke, readChatThread, readWorkspace } from "@v2/capabilities";
+import {
+  exhaustionMessage,
+  invoke,
+  readChatThread,
+  readWorkspace,
+  runBudgetRead,
+  runReserve,
+  runSettle,
+} from "@v2/capabilities";
+import type { RunBudget } from "@v2/capabilities";
 import type { AgentRunStatus, AgentThread, ApprovalDecision, RefusalCode } from "@v2/contracts";
 import {
   CHAT_EDIT_BUSY,
@@ -27,10 +36,108 @@ function agentStore(): AgentStores {
   return store;
 }
 
+function turnContext(session: SessionActor) {
+  return { actor: session.actor, ...getDependencies() };
+}
+
+type StartedRun =
+  | { state: "ready" }
+  | { state: "exhausted"; message: string; budget: RunBudget }
+  | { state: "refused"; code: RefusalCode; message: string };
+
+async function beginRun(session: SessionActor, runId: string): Promise<StartedRun> {
+  try {
+    const read = await invoke(runBudgetRead, turnContext(session), {});
+    if (!read.ok) return { state: "refused", code: read.code, message: read.error };
+
+    if (!read.budget.allowed) {
+      await agentStore().finishRun({
+        runId,
+        status: "failed",
+        reason: "out-of-credits",
+        now: new Date(),
+      });
+
+      return {
+        state: "exhausted",
+        message: exhaustionMessage(read.budget),
+        budget: read.budget,
+      };
+    }
+
+    const reserved = await invoke(runReserve, turnContext(session), { runId });
+    if (!reserved.ok) {
+      await agentStore().finishRun({
+        runId,
+        status: "failed",
+        reason: "out-of-credits",
+        now: new Date(),
+      });
+
+      return {
+        state: "exhausted",
+        message: reserved.error,
+        budget: { ...read.budget, allowed: false, remaining: 0 },
+      };
+    }
+
+    return { state: "ready" };
+  } catch (error) {
+    console.error("[agent] credit reservation failed", error);
+    return {
+      state: "refused",
+      code: "unavailable",
+      message: "The credits could not be reserved. Nothing was charged; try again.",
+    };
+  }
+}
+
+async function settleRunCredits(session: SessionActor, runId: string): Promise<void> {
+  const run = await agentStore().getRun(runId);
+  if (run === null) return;
+  if (run.status === "running" || run.status === "awaiting_approval") return;
+
+  try {
+    await invoke(runSettle, turnContext(session), {
+      runId,
+      inputTokens: run.inputTokens,
+      outputTokens: run.outputTokens,
+    });
+  } catch (error) {
+    console.error("[agent] credit settlement failed", error);
+  }
+}
+
+function settleOnEnd(
+  body: ReadableStream<Uint8Array>,
+  done: () => Promise<void>,
+): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const next = await reader.read();
+
+      if (next.done) {
+        controller.close();
+        await done();
+        return;
+      }
+
+      controller.enqueue(next.value);
+    },
+    cancel(reason) {
+      void reader.cancel(reason);
+      void done();
+    },
+  });
+}
+
 export type OpenTurn =
   | { state: "opened"; runId: string; retry?: true }
   | { state: "existing"; runId: string; status: AgentRunStatus }
   | { state: "busy" }
+  | { state: "exhausted"; message: string; budget: RunBudget }
   | { state: "refused"; code: RefusalCode; message: string };
 
 function textOfMessage(message: { parts: { type: string; text?: string }[] }): string {
@@ -196,6 +303,9 @@ export async function openTurn(input: {
 
       if (reopened === "busy") return { state: "busy" };
 
+      const started = await beginRun(input.session, reopened.id);
+      if (started.state !== "ready") return started;
+
       await threadStoreHandle()
         .touch(input.threadId)
         .catch(() => undefined);
@@ -216,6 +326,9 @@ export async function openTurn(input: {
       if (reopened === "busy") return { state: "busy" };
 
       if (reopened !== null) {
+        const started = await beginRun(input.session, reopened.id);
+        if (started.state !== "ready") return started;
+
         await threadStoreHandle()
           .touch(input.threadId)
           .catch(() => undefined);
@@ -240,6 +353,9 @@ export async function openTurn(input: {
   });
 
   if (opened.state === "opened") {
+    const started = await beginRun(input.session, opened.runId);
+    if (started.state !== "ready") return started;
+
     await threadStoreHandle()
       .touch(input.threadId)
       .catch(() => undefined);
@@ -300,7 +416,12 @@ export async function loadThread(session: SessionActor, threadId: string): Promi
   return readThread(threadId, session.actor.accountId);
 }
 
-export async function forwardTurn(runId: string, text: string, retry = false): Promise<Response> {
+export async function forwardTurn(
+  runId: string,
+  text: string,
+  retry = false,
+  session?: SessionActor,
+): Promise<Response> {
   let upstream: Response;
   try {
     upstream = await fetch(`${agentBaseUrl()}/turns`, {
@@ -318,8 +439,12 @@ export async function forwardTurn(runId: string, text: string, retry = false): P
 
   if (upstream.ok && upstream.body !== null) {
     const marker = upstream.headers.get("x-vercel-ai-ui-message-stream");
+    const body =
+      session === undefined
+        ? upstream.body
+        : settleOnEnd(upstream.body, () => settleRunCredits(session, runId));
 
-    return new Response(upstream.body, {
+    return new Response(body, {
       status: 200,
       headers: {
         "content-type": "text/event-stream; charset=utf-8",
@@ -328,6 +453,8 @@ export async function forwardTurn(runId: string, text: string, retry = false): P
       },
     });
   }
+
+  if (session !== undefined) await settleRunCredits(session, runId);
 
   const failure = (await upstream.json().catch(() => ({
     error: "The agent service refused the turn.",
@@ -450,5 +577,6 @@ export async function stopRun(
     console.error("[agent] stop request failed", error);
   }
 
+  await settleRunCredits(session, runId);
   return run.status;
 }

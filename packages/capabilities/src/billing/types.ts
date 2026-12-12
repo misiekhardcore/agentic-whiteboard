@@ -1,5 +1,6 @@
 import type { Role } from "@v2/contracts";
 
+import type { CreditBudget, UpgradePath } from "./credits";
 import type { Plan, PlanDifference, PlanId } from "./plans";
 
 export type OwnerType = "person" | "organization";
@@ -30,6 +31,7 @@ export type Entitlement = {
   periodStart: string;
   periodEnd: string;
   credits: { included: number; used: number };
+  reserved?: number;
 };
 
 export type PaymentFailure = {
@@ -80,6 +82,13 @@ export type BillingGateway = {
   records(owner: BillingOwner): Promise<BillingRecords>;
   checkout(input: CheckoutRequest): Promise<{ url: string }>;
   portal(input: PortalRequest): Promise<{ url: string }>;
+  reserveCredits(input: {
+    owner: BillingOwner;
+    runId: string;
+    credits: number;
+    limit: number;
+  }): Promise<{ state: "reserved" } | { state: "refused" }>;
+  settleRun(input: { owner: BillingOwner; runId: string; credits: number }): Promise<void>;
 };
 
 export type BillingPlanCard = {
@@ -95,7 +104,8 @@ export type BillingView = {
   plan: Plan;
   seats: number;
   periodEnd: string | null;
-  credits: { included: number; used: number };
+  credits: CreditBudget;
+  upgrade: UpgradePath | null;
   subscription: {
     status: SubscriptionStatus;
     cancelAtPeriodEnd: boolean;

@@ -7,10 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { agentStores } from "./agent-store";
 import type { AgentDatabase, AgentStores } from "./agent-store";
-import { member, organization, user, workspace } from "./schema";
+import { creditReservation, member, organization, user, workspace } from "./schema";
 
 const clients: PGlite[] = [];
 let client: PGlite;
+let database: ReturnType<typeof drizzle>;
 let store: AgentStores;
 
 const NOW = new Date("2026-11-30T12:00:00Z");
@@ -27,7 +28,7 @@ const run = {
 beforeEach(async () => {
   client = new PGlite();
   clients.push(client);
-  const database = drizzle(client);
+  database = drizzle(client);
 
   await migrate(database, {
     migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
@@ -65,6 +66,18 @@ afterEach(async () => {
 });
 
 describe("the agent run store", () => {
+  it("reads the credits reserved for a run, and none for a run without a reservation", async () => {
+    await database.insert(creditReservation).values({
+      runId: "run-1",
+      ownerType: "person",
+      ownerId: "user-ada",
+      credits: 5,
+      periodStart: NOW,
+    });
+
+    expect(await store.reservationCredits("run-1")).toBe(5);
+    expect(await store.reservationCredits("run-2")).toBeNull();
+  });
   it("opens one run per message identity and answers a resend with the same row", async () => {
     const first = await store.openRun(run, NOW);
     expect(first.state).toBe("opened");

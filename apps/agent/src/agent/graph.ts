@@ -33,6 +33,12 @@ export type AuthorityCheck = {
   check(): Promise<AuthorityVerdict>;
 };
 
+export type BudgetVerdict = { ok: true } | { ok: false; reason: string };
+
+export type BudgetCheck = {
+  check(): Promise<BudgetVerdict>;
+};
+
 export type Usage = { inputTokens: number; outputTokens: number };
 
 export type ResumeAnswer = {
@@ -45,6 +51,7 @@ export type AgentGraphDependencies = {
   model: BaseChatModel;
   catalog: ToolCatalog;
   authority: AuthorityCheck;
+  budget?: BudgetCheck;
   checkpointer: BaseCheckpointSaver;
   run: AgentRunContext;
   emit?: (chunk: UIMessageChunk) => void;
@@ -380,7 +387,7 @@ function toolCallsOf(message: BaseMessage | undefined) {
 }
 
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
-  const { model, catalog, authority, run, signal } = dependencies;
+  const { model, catalog, authority, budget, run, signal } = dependencies;
   const definitions = catalog.definitions();
   const newId = dependencies.newId ?? (() => crypto.randomUUID());
 
@@ -421,11 +428,21 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     }
   }
 
+  async function exhaustedBudget(): Promise<AgentOutcome | null> {
+    const verdict = await budget?.check();
+    if (verdict === undefined || verdict.ok) return null;
+
+    return { status: "stopped", reason: verdict.reason };
+  }
+
   async function reason(state: typeof AgentState.State) {
     const verdict = await authority.check();
     if (!verdict.ok) {
       return { outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome };
     }
+
+    const spent = await exhaustedBudget();
+    if (spent !== null) return { outcome: spent };
 
     const bound = definitions.length > 0 ? model.bindTools!(definitions) : model;
     const system = run.workspaceId === null ? DASHBOARD_PROMPT : workspacePrompt(run.workspaceId);
@@ -493,6 +510,9 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
         outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome,
       };
     }
+
+    const spent = await exhaustedBudget();
+    if (spent !== null) return { messages: [], outcome: spent };
 
     dependencies.emit?.({
       type: "tool-input-available",

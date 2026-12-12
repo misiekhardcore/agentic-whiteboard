@@ -58,6 +58,10 @@ it rather than repeating its argument.
 | Checkout and portal are hand-offs; a free plan cannot be bought and an existing subscription is sent to Manage. | No client-side state decides what was purchased. |
 | Any member may read billing; only owner and admin are offered controls; an ended period reads as the free plan. | The view and the entitlement rules must not disagree. |
 | A plan's `providerPriceEnv` is a deployment identifier, not a second price definition. | One source for money. |
+| A run reserves a fixed grant in one conditional update before it starts, and settles on every exit. | Two runs beginning together cannot both pass a limit only one fits in, and no exit leaks a grant. |
+| An interrupted run is reconciled from the run row's reported tokens when the owner next asks for a run. | The app charges; a dead process cannot. |
+| A reservation belongs to the period it was taken in. | A rolled-over period must not charge last period's work to this one. |
+| The agent service reports usage and never reserves or charges. | A run cannot grant itself money. |
 
 ## Agent runs and approvals
 

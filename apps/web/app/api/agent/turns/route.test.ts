@@ -189,6 +189,39 @@ describe("the turn route", () => {
     expect(state.forwarded).toEqual([]);
   });
 
+  it("answers a spent allowance with the figures, the reset date and the upgrade path", async () => {
+    state.opened = {
+      state: "exhausted",
+      message: "You have 2 of 60 credits left (58 used, 0 reserved), and a run reserves 5.",
+      budget: {
+        allowed: false,
+        limit: 60,
+        used: 58,
+        reserved: 0,
+        remaining: 2,
+        grant: 5,
+        planId: "free",
+        periodEnd: "2027-01-01T00:00:00.000Z",
+        upgrade: { planId: "pro", name: "Pro" },
+      },
+    };
+
+    const response = await post({
+      threadId: "thread-1",
+      messageId: "m-1",
+      text: "Plan a launch.",
+    });
+
+    expect(response.status).toBe(402);
+    const body = (await response.json()) as { code: string; error: string; budget: unknown };
+    expect(body).toMatchObject({
+      code: "out-of-credits",
+      budget: { remaining: 2, periodEnd: "2027-01-01T00:00:00.000Z" },
+    });
+    expect(body.error).toContain("2 of 60 credits left");
+    expect(state.forwarded).toEqual([]);
+  });
+
   it("answers a resent message with the run it already opened", async () => {
     state.opened = { state: "existing", runId: "run-1", status: "running" };
 

@@ -27,8 +27,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       ? null
       : {
           planName: billing.plan.name,
-          used: billing.credits.used,
-          included: billing.credits.included,
+          used: billing.credits.used + billing.credits.reserved,
+          included: billing.credits.limit,
         };
 
   return (

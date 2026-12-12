@@ -36,6 +36,9 @@ import { memberRemove } from "./capabilities/member-remove";
 import { organizationCreate } from "./capabilities/organization-create";
 import { organizationRead } from "./capabilities/organization-read";
 import { readWorkspace } from "./capabilities/read-workspace";
+import { runBudgetRead } from "./capabilities/run-budget";
+import { runReserve } from "./capabilities/run-reserve";
+import { runSettle } from "./capabilities/run-settle";
 import { updateWorkspace } from "./capabilities/update-workspace";
 import { archiveWorkspace } from "./capabilities/workspace-archive";
 import { restoreWorkspace } from "./capabilities/workspace-restore";
@@ -44,6 +47,9 @@ export const capabilities = [
   billingRead,
   billingCheckout,
   billingPortal,
+  runBudgetRead,
+  runReserve,
+  runSettle,
   listWorkspaces,
   readWorkspace,
   createWorkspace,

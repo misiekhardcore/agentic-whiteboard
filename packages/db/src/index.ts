@@ -20,6 +20,8 @@ export type {
   EntitlementRecord,
   NewEntitlement,
 } from "./billing-store";
+export { createCreditStore, creditStores } from "./credits-store";
+export type { CreditOwner, CreditStore, CreditStores } from "./credits-store";
 export { createDatabase } from "./database";
 export { createIdentityStore } from "./identity-store";
 export type { IdentityStore, InvitationDetails } from "./identity-store";

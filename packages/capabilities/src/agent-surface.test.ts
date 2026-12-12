@@ -54,6 +54,8 @@ const context = (actor: Actor): CapabilityContext => ({
     records: untouchable,
     checkout: untouchable,
     portal: untouchable,
+    reserveCredits: untouchable,
+    settleRun: untouchable,
   },
   threads: {
     findById: untouchable,
@@ -70,6 +72,9 @@ const argsFor: Record<string, unknown> = {
   "billing.read": {},
   "billing.checkout": { planId: "pro" },
   "billing.portal": {},
+  "run.budget": {},
+  "run.reserve": { runId: "run-1" },
+  "run.settle": { runId: "run-1", inputTokens: 1, outputTokens: 1 },
   "organization.read": {},
   "organization.create": { name: "Orbit" },
   "member.invite": { email: "grace@example.com", role: "member" },

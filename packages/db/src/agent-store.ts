@@ -4,7 +4,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { DatabaseSource } from "./database";
 import { resolveDatabase } from "./database";
-import { agentRun, member, user, workspace } from "./schema";
+import { agentRun, creditReservation, member, user, workspace } from "./schema";
 import type { AgentRunRow } from "./schema";
 
 export type AgentDatabase = NodePgDatabase<Record<string, never>>;
@@ -72,6 +72,7 @@ export type AgentStore = {
     now: Date;
   }): Promise<AgentRun | null>;
   addUsage(runId: string, usage: Usage, now: Date): Promise<void>;
+  reservationCredits(runId: string): Promise<number | null>;
   reapExpired(now: Date, graceSeconds?: number): Promise<AgentRun[]>;
   isRunning(runId: string): Promise<boolean>;
   findWorkspace(id: string): Promise<{
@@ -266,6 +267,16 @@ export function agentStores(database: AgentDatabase): AgentStores {
           updatedAt: now,
         })
         .where(eq(agentRun.id, runId));
+    },
+
+    async reservationCredits(runId) {
+      const rows = await database
+        .select({ credits: creditReservation.credits })
+        .from(creditReservation)
+        .where(eq(creditReservation.runId, runId))
+        .limit(1);
+
+      return rows.at(0)?.credits ?? null;
     },
 
     async reapExpired(now, graceSeconds = 0) {

@@ -49,6 +49,9 @@ grant anything.
   and fails on a price, credit count or seat count the module already defines.
 - A deployment without Stripe still boots. The page reads the free plan; upgrade
   and manage answer that billing is not configured instead of pretending.
+- The page states the limit, the credits used, the credits reserved by live runs
+  and what is left; a reservation moves while a run is live, and an upgrade
+  raises the limit without resetting the usage already counted.
 
 ## Deferred
 
@@ -57,5 +60,6 @@ grant anything.
 - Repricing an existing subscription in place. A live subscription is changed
   through the provider's portal rather than a second checkout, which is the safe
   subset of the glossary's "plan change".
-- Metering, reservation and settlement; the credits ticket owns them.
+- Metering, reservation and settlement live in
+  [credits-and-reservation](credits-and-reservation.md).
 - Tax, dunning schedules, proration display and annual plans.

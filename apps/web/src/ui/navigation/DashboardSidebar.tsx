@@ -103,9 +103,9 @@ export function DashboardSidebar({
                 <span className="font-medium">{usage.planName}</span>{" "}
                 <span className="text-muted-foreground">plan</span>
               </p>
-              <Progress value={percent} aria-label="Prompts used" />
+              <Progress value={percent} aria-label="Credits used" />
               <p className="text-xs text-muted-foreground">
-                {usage.used} / {usage.included} prompts
+                {usage.used} / {usage.included} credits
               </p>
             </SidebarGroupContent>
           </SidebarGroup>
