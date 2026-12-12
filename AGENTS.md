@@ -46,6 +46,20 @@ Read the relevant record before changing a boundary.
   cannot show in `docs/architecture/` — see
   [comment-free-code](docs/architecture/comment-free-code.md).
 
+## Tracker
+
+The work is planned on the
+[WorkspAIce project](https://github.com/users/misiekhardcore/projects/7), not in
+a list inside an issue. The project is the plan.
+
+- A new issue joins the project in `Backlog`.
+- `Ready` means no open blocker. Claim a ticket by assigning it.
+- Then move it to `In progress`; a PR moves it to `In review`; a merge, `Done`.
+- Blocking is the native blocked-by edge. Never write the order into prose.
+- A wave is a milestone: `Wave 1`, `Wave 2`, `Wave 3`. `Wave 1` is the frontier.
+- A ticket takes the milestone after the wave of the ticket that blocks it.
+- Views: `Kanban`, `Ready to claim`, `Blocked`, `All issues`, `Roadmap`.
+
 ## Commands
 
 ```bash
