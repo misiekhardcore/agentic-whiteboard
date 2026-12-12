@@ -30,8 +30,8 @@ async function apply(client: PGlite, files: string[]): Promise<void> {
 
 async function creditMigration(): Promise<{ before: string[]; target: string }> {
   const files = (await readdir(migrationsFolder)).filter((name) => name.endsWith(".sql")).sort();
-  const target = files.find((name) => name.startsWith("0016_membership"));
-  if (target === undefined) throw new Error("the 0016_membership migration is missing");
+  const target = files.find((name) => name.startsWith("0015_membership"));
+  if (target === undefined) throw new Error("the 0015_membership migration is missing");
 
   return { before: files.filter((name) => name < target), target };
 }

@@ -32,7 +32,9 @@ rows on it.
 
 ## Migration plan
 
-`0016_membership_revocation` runs after `0015_personal_organization`.
+This change and [personal-accounts](personal-accounts.md) ship in one migration,
+`0015_membership_history`, so no release can write the old credit shape once the
+personal membership exists.
 
 1. **The column.**
    ```sql

@@ -45,8 +45,8 @@ async function migrations(): Promise<string[]> {
 }
 
 async function personalMigration(): Promise<string> {
-  const found = (await migrations()).find((name) => name.includes("personal_organization"));
-  if (found === undefined) throw new Error("the personal organization migration is missing");
+  const found = (await migrations()).find((name) => name.startsWith("0015_membership"));
+  if (found === undefined) throw new Error("the membership history migration is missing");
   return found;
 }
 
