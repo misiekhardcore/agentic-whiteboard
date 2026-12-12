@@ -77,13 +77,27 @@ test("a person creates one organization, invites someone, changes their role and
     await expect(page.getByText("Role updated.")).toBeVisible();
 
     const roles = await queryDb<{ role: string }>(
-      `select m.role from member m join "user" u on u.id = m.user_id where u.email = $1`,
+      `select m.role
+         from member m
+         join "user" u on u.id = m.user_id
+         join organization o on o.id = m.organization_id
+        where u.email = $1 and o.name = 'Orbit Studio'`,
       [inviteeEmail],
     );
     expect(roles.map((row) => row.role)).toEqual(["member"]);
 
     await page.getByRole("button", { name: "Remove" }).click();
     await expect(page.locator("#main").getByText(inviteeEmail, { exact: true })).toHaveCount(0);
+
+    const kept = await queryDb<{ role: string; revoked: boolean }>(
+      `select m.role, m.revoked_at is not null as revoked
+         from member m
+         join "user" u on u.id = m.user_id
+         join organization o on o.id = m.organization_id
+        where u.email = $1 and o.name = 'Orbit Studio'`,
+      [inviteeEmail],
+    );
+    expect(kept).toEqual([{ role: "member", revoked: true }]);
 
     await inviteePage.goto("/dashboard/organization");
     await expect(inviteePage.getByText("New organization", { exact: true })).toBeVisible();
