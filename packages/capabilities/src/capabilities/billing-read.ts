@@ -45,6 +45,7 @@ export const billingRead = defineCapability<
       owner: account.owner,
       memberId: account.memberId,
     });
+    const canManage = can(context.actor, "billing.manage", resource);
     const plan = planInEffect(records.entitlement);
     const plans = plansFor(account.owner.ownerType).map((candidate) => ({
       plan: candidate,
@@ -61,12 +62,12 @@ export const billingRead = defineCapability<
           personal: account.personal,
         },
         role: account.role,
-        canManage: can(context.actor, "billing.manage", resource),
+        canManage,
         plan,
         seats: seatsInEffect(account, records.entitlement),
         periodEnd: records.entitlement?.periodEnd ?? null,
         credits: creditsInEffect(plan, records.credits),
-        upgrade: upgradePath(plan, account.owner.ownerType),
+        upgrade: canManage ? upgradePath(plan, account.owner.ownerType) : null,
         subscription:
           records.subscription === null
             ? null
