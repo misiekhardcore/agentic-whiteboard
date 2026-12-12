@@ -53,8 +53,11 @@ describe("the chat run state", () => {
       message: "That approval is no longer open.",
     });
     const settled = chatRunReducer(failed, { type: "deciding", toolCallId: null });
+    expect(settled.decisionError).toBe("That approval is no longer open.");
+
+    const retried = chatRunReducer(failed, { type: "deciding", toolCallId: "call-1" });
+    expect(retried.decisionError).toBeNull();
 
     expect(settled.deciding).toBeNull();
-    expect(settled.decisionError).toBe("That approval is no longer open.");
   });
 });
