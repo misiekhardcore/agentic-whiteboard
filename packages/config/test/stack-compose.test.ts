@@ -48,7 +48,19 @@ describe("the repository's compose files", () => {
 
   it("starts every service the ticket names from that one file", () => {
     expect(servicesOf(stackCompose).sort()).toEqual(
-      ["api-gw", "db", "imgproxy", "mail", "meta", "rest", "realtime", "storage", "studio"].sort(),
+      [
+        "api-gw",
+        "db",
+        "imgproxy",
+        "mail",
+        "meta",
+        "minio",
+        "minio-createbucket",
+        "rest",
+        "realtime",
+        "storage",
+        "studio",
+      ].sort(),
     );
   });
 
@@ -92,6 +104,13 @@ describe("the repository's compose files", () => {
 
     expect(dbUp).toContain("enforcePrivateChannels");
     expect(stackEnv).toMatch(/private_only:\s*true/);
+  });
+
+  it("keeps the objects in MinIO through the s3 backend, off the service's own disk", () => {
+    expect(stackCompose).toMatch(/^ {6}STORAGE_BACKEND: s3$/m);
+    expect(stackCompose).toMatch(/^ {6}GLOBAL_S3_ENDPOINT: http:\/\/minio:9000$/m);
+    expect(stackCompose).toMatch(/^ {6}GLOBAL_S3_BUCKET: \$\{GLOBAL_S3_BUCKET\}$/m);
+    expect(volumesOf(stackCompose)).toContain("minio-data");
   });
 
   it("keeps the cluster in a named volume, so `down -v` really drops it", () => {

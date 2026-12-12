@@ -23,7 +23,7 @@ only database.
 
 | Concern    | Decision                                                                                                              |
 | ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| Compose    | One file, `supabase/docker-compose.yml`: studio, api-gw, rest, realtime, storage, imgproxy, meta, db and the mail catcher. The repository has no other compose file. |
+| Compose    | One file, `supabase/docker-compose.yml`: studio, api-gw, rest, realtime, minio, storage, imgproxy, meta, db and the mail catcher. The repository has no other compose file. |
 | Entry      | The Envoy gateway on `:8000` is the only public entry point. Clients hold the opaque `sb_` keys; the gateway matches them and rewrites the request with a pre-signed ES256 token, and every service verifies against the one EC public key in `JWT_JWKS`. There is no legacy key generation and no shared secret a client could hold. |
 | Database   | One database, `agentic_whiteboard_v2`, on `127.0.0.1:54322`. `pnpm db:up` writes the app's single connection string into the workspace `.env`. |
 | Mail       | The stack's mail catcher: SMTP on `:2500`, Inbucket at `:9002`. There is no second mail catcher.                    |
