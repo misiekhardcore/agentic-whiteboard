@@ -1,0 +1,158 @@
+import { MAX_MEDIA_BYTES } from "@v2/contracts";
+import { createInMemoryMediaStorage } from "@v2/contracts/testing";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type RouteState = {
+  session: SessionActor | null;
+  storage: ReturnType<typeof createInMemoryMediaStorage>;
+  rows: Map<string, unknown>;
+  workspaceAccountId: string;
+};
+
+const state = vi.hoisted((): RouteState => ({
+  session: null,
+  storage: undefined as unknown as RouteState["storage"],
+  rows: new Map(),
+  workspaceAccountId: "acct-a",
+}));
+
+vi.mock("@/src/server/identity/actor", () => ({
+  requireActor: () => Promise.resolve(state.session),
+}));
+
+vi.mock("@/src/server/dependencies", () => ({
+  getDependencies: () => ({
+    workspaces: {
+      list: () => Promise.resolve([]),
+      create: () => Promise.reject(new Error("create was not expected")),
+      setArchived: () => Promise.reject(new Error("setArchived was not expected")),
+      update: () => Promise.reject(new Error("update was not expected")),
+      findById: (id: string) =>
+        Promise.resolve(
+          id === "ws-a"
+            ? {
+                id: "ws-a",
+                name: "Brief",
+                accountId: state.workspaceAccountId,
+                docRoomId: "doc-a",
+                archived: false,
+              }
+            : null,
+        ),
+    },
+    rooms: {},
+    organizations: {},
+    billing: {},
+    threads: {},
+    media: state.storage,
+    mediaRows: {
+      findById: (id: string) => Promise.resolve(state.rows.get(id) ?? null),
+      insert: (row: { id: string }) => {
+        state.rows.set(row.id, row);
+        return Promise.resolve();
+      },
+      remove: (id: string) => {
+        state.rows.delete(id);
+        return Promise.resolve();
+      },
+    },
+  }),
+}));
+
+import { POST } from "./route";
+
+import type { SessionActor } from "@/src/server/identity/types";
+
+const png = (): Uint8Array =>
+  Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01]);
+
+function actorIn(accountId: string): SessionActor {
+  return {
+    actor: { type: "user", userId: "user-1", accountId },
+    person: { name: "Ada", email: "ada@example.com", emailVerified: true },
+    account: { id: accountId, organizationId: accountId, name: "Demo account" },
+    role: "owner",
+  };
+}
+
+function upload(file: { bytes: Uint8Array; type: string }, workspaceId = "ws-a"): Request {
+  const form = new FormData();
+  form.set("workspaceId", workspaceId);
+  form.set("file", new File([file.bytes.buffer as ArrayBuffer], "image.png", { type: file.type }));
+
+  return new Request("http://localhost/api/media", { method: "POST", body: form });
+}
+
+beforeEach(() => {
+  state.session = null;
+  state.storage = createInMemoryMediaStorage();
+  state.rows = new Map();
+  state.workspaceAccountId = "acct-a";
+});
+
+describe("the upload route", () => {
+  it("refuses an upload with no session", async () => {
+    const response = await POST(upload({ bytes: png(), type: "image/png" }));
+
+    expect(response.status).toBe(401);
+  });
+
+  it("stores one image and answers its id", async () => {
+    state.session = actorIn("acct-a");
+
+    const response = await POST(upload({ bytes: png(), type: "image/png" }));
+    const body = (await response.json()) as { id: string };
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(state.rows.size).toBe(1);
+    await expect(state.storage.read(body.id)).resolves.not.toBeNull();
+  });
+
+  it("refuses bytes that are not the declared type", async () => {
+    state.session = actorIn("acct-a");
+
+    const response = await POST(
+      upload({ bytes: Uint8Array.from([0xff, 0xd8, 0xff]), type: "image/png" }),
+    );
+
+    expect(response.status).toBe(415);
+    expect(state.rows.size).toBe(0);
+  });
+
+  it("refuses a workspace in another account as not found", async () => {
+    state.session = actorIn("acct-b");
+
+    const response = await POST(upload({ bytes: png(), type: "image/png" }));
+
+    expect(response.status).toBe(404);
+  });
+
+  it("refuses a declared length above the ceiling before reading the body", async () => {
+    state.session = actorIn("acct-a");
+
+    const request = new Request("http://localhost/api/media", {
+      method: "POST",
+      headers: { "content-length": String(MAX_MEDIA_BYTES + 2 * 1024 * 1024) },
+      body: "not a form",
+    });
+
+    const response = await POST(request);
+
+    expect(response.status).toBe(413);
+  });
+
+  it("answers 503 when the deployment stores no media", async () => {
+    state.session = actorIn("acct-a");
+    state.storage = {
+      put: () => Promise.reject(new Error("no storage")),
+      read: () => Promise.reject(new Error("no storage")),
+      remove: () => Promise.reject(new Error("no storage")),
+    };
+
+    const response = await POST(upload({ bytes: png(), type: "image/png" }));
+
+    expect(response.status).toBe(503);
+    expect(state.rows.size).toBe(0);
+  });
+});

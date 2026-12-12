@@ -62,6 +62,19 @@
   .doc-body li > p {
     @apply my-0;
   }
+
+  .doc-image {
+    @apply my-4 flex flex-col gap-2;
+  }
+
+  .doc-image img {
+    @apply max-h-96 max-w-full rounded-md border border-border object-contain;
+  }
+
+  .doc-image-status,
+  .doc-image-placeholder {
+    @apply rounded-md border border-dashed border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground;
+  }
 }
 
 /* Topographic contours: the landing page's background identity, a nod to

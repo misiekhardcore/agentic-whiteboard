@@ -13,7 +13,14 @@ export type SafeParseResult<Input> =
   { success: true; data: Input } | { success: false; error: unknown };
 
 export type RefusalCode =
-  "not-found" | "invalid-input" | "read-only" | "forbidden" | "conflict" | "unavailable";
+  | "not-found"
+  | "invalid-input"
+  | "read-only"
+  | "forbidden"
+  | "conflict"
+  | "unavailable"
+  | "too-large"
+  | "unsupported-type";
 
 export type Refusal = {
   ok: false;

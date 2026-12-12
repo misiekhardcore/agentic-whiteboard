@@ -21,6 +21,10 @@ const databaseUrl =
 const documentSecret = process.env.DOC_SERVICE_SECRET ?? "development-only-document-secret";
 const canvasSecret = process.env.CANVAS_SERVICE_SECRET ?? "development-only-canvas-secret";
 const agentSecret = process.env.AGENT_SERVICE_SECRET ?? "development-only-agent-secret";
+const mediaStorageUrl = process.env.MEDIA_STORAGE_URL ?? process.env.SUPABASE_URL ?? "";
+const mediaBucket = process.env.MEDIA_BUCKET ?? "media";
+const mediaServiceKey =
+  process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "e2e-service-key";
 const chromiumExecutable = process.env.E2E_CHROMIUM_EXECUTABLE;
 const skipWebServer = Boolean(process.env.E2E_SKIP_WEB_SERVER);
 
@@ -49,6 +53,9 @@ const serviceEnv = {
   STRIPE_PRICE_PRO: E2E_PRICE_IDS.pro,
   STRIPE_PRICE_TEAM: E2E_PRICE_IDS.team,
   STRIPE_PRICE_ENTERPRISE: E2E_PRICE_IDS.enterprise,
+  MEDIA_STORAGE_URL: mediaStorageUrl,
+  MEDIA_BUCKET: mediaBucket,
+  SUPABASE_SECRET_KEY: mediaServiceKey,
 };
 
 export default defineConfig({

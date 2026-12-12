@@ -147,6 +147,18 @@ export type {
   SaveResult,
   Snapshot,
 } from "./room-owner";
+export {
+  ALLOWED_MEDIA_TYPES,
+  MAX_MEDIA_BYTES,
+  MEDIA_SIZE_LIMIT_LABEL,
+  MediaStorageError,
+} from "./media";
+export type {
+  AllowedMediaType,
+  MediaStorageErrorCode,
+  MediaStoragePort,
+  StoredMediaObject,
+} from "./media";
 export { isRole, ROLES } from "./roles";
 export type { Role } from "./roles";
 export { mintRoomToken, ROOM_TOKEN_TTL_SECONDS, verifyRoomToken } from "./room-token";
