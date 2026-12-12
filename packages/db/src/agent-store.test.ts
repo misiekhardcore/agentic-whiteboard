@@ -69,8 +69,9 @@ describe("the agent run store", () => {
   it("reads the credits reserved for a run, and none for a run without a reservation", async () => {
     await database.insert(creditReservation).values({
       runId: "run-1",
-      ownerType: "person",
-      ownerId: "user-ada",
+      ownerType: "organization",
+      ownerId: "org-1",
+      userId: "user-ada",
       credits: 5,
       periodStart: NOW,
     });

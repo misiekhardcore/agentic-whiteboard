@@ -37,6 +37,7 @@ const organization = (role: "owner" | "admin" | "member"): BillingAccount => ({
 function records(overrides: Partial<BillingRecords> = {}): BillingRecords {
   return {
     entitlement: null,
+    credits: { used: 0, reserved: 0 },
     subscription: null,
     paymentFailure: null,
     invoices: [],

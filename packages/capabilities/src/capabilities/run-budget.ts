@@ -41,11 +41,19 @@ export const runBudgetRead = defineCapability<
       return refusal("forbidden", "You do not have access to this account's credits.");
     }
 
-    const records = await context.billing.records(account.owner);
+    const records = await context.billing.records({
+      owner: account.owner,
+      userId: personOf(context.actor).userId,
+    });
     const plan = planInEffect(records.entitlement);
 
     return success({
-      budget: runBudget(plan, records.entitlement, account.owner.ownerType),
+      budget: runBudget(
+        plan,
+        records.credits,
+        account.owner.ownerType,
+        records.entitlement?.periodEnd ?? null,
+      ),
     });
   },
 });

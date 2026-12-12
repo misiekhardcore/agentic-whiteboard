@@ -1,13 +1,8 @@
-import {
-  AccountActionError,
-  creditsForTokens,
-  DEFAULT_PLAN_ID,
-  PLAN_IDS,
-  planById,
-} from "@v2/capabilities";
+import { AccountActionError, creditsForTokens, DEFAULT_PLAN_ID, PLAN_IDS } from "@v2/capabilities";
 import type {
   BillingGateway,
   BillingRecords,
+  CreditUsage,
   Entitlement,
   Invoice,
   PaymentFailure,
@@ -61,11 +56,6 @@ function entitlementOf(row: EntitlementRecord | null): Entitlement | null {
     seats: row.seats,
     periodStart: row.periodStart.toISOString(),
     periodEnd: row.periodEnd.toISOString(),
-    credits: {
-      included: planById(row.planId)?.creditsPerMonth ?? 0,
-      used: row.creditsUsed,
-    },
-    reserved: row.creditsReserved,
   };
 }
 
@@ -102,7 +92,7 @@ function paymentFailureOf(row: BillingSubscriptionRecord | null): PaymentFailure
   };
 }
 
-function recordsOf(row: BillingRecordsRow): BillingRecords {
+function recordsOf(row: BillingRecordsRow, credits: CreditUsage): BillingRecords {
   const invoices: Invoice[] = row.invoices.map((invoice) => ({
     id: invoice.id,
     periodStart: invoice.periodStart.toISOString(),
@@ -115,6 +105,7 @@ function recordsOf(row: BillingRecordsRow): BillingRecords {
 
   return {
     entitlement: entitlementOf(row.entitlement),
+    credits,
     subscription: subscriptionOf(row.subscription),
     paymentFailure: paymentFailureOf(row.subscription),
     invoices,
@@ -145,8 +136,23 @@ export function billingGateway(): BillingGateway {
       };
     },
 
-    async records(owner: BillingOwnerRef) {
-      return recordsOf(await billingStore().records(owner));
+    async records({ owner, userId }: { owner: BillingOwnerRef; userId: string }) {
+      const row = await billingStore().records(owner);
+      const entitlement = entitlementOf(row.entitlement);
+
+      const credits =
+        entitlement === null
+          ? { used: 0, reserved: 0 }
+          : await creditStore().usage({
+              spenderId: userId,
+              payer: owner,
+              period: {
+                start: new Date(entitlement.periodStart),
+                end: new Date(entitlement.periodEnd),
+              },
+            });
+
+      return recordsOf(row, credits);
     },
 
     async checkout(input) {
@@ -165,17 +171,25 @@ export function billingGateway(): BillingGateway {
       }
     },
 
-    async reserveCredits({ owner, runId, credits, limit }) {
+    async reserveCredits({ spenderId, payer, period, runId, credits, limit }) {
       const store = creditStore();
       const now = new Date();
 
-      await store.reconcile({ owner, now, creditsFor: creditsForTokens });
+      await store.reconcile({ spenderId, now, creditsFor: creditsForTokens });
 
-      return store.reserve({ owner, runId, credits, limit, now });
+      return store.reserve({
+        spenderId,
+        payer,
+        period: { start: new Date(period.start), end: new Date(period.end) },
+        runId,
+        credits,
+        limit,
+        now,
+      });
     },
 
-    async settleRun({ owner, runId, credits }) {
-      await creditStore().settle({ owner, runId, credits, now: new Date() });
+    async settleRun({ runId, credits }) {
+      await creditStore().settle({ runId, credits, now: new Date() });
     },
   };
 }

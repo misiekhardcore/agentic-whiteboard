@@ -49,9 +49,10 @@ grant anything.
   and fails on a price, credit count or seat count the module already defines.
 - A deployment without Stripe still boots. The page reads the free plan; upgrade
   and manage answer that billing is not configured instead of pretending.
-- The page states the limit, the credits used, the credits reserved by live runs
-  and what is left; a reservation moves while a run is live, and an upgrade
-  raises the limit without resetting the usage already counted.
+- The page states one person's used, reserved and included credits with the
+  reset date, beside the account's plan, seats and period end; a reservation
+  moves while a run is live, a teammate's spend never moves it, and an upgrade
+  raises the included figure without resetting the usage already counted.
 
 ## Deferred
 

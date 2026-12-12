@@ -143,6 +143,7 @@ export function createToolCatalog(ports: {
       records: () =>
         Promise.resolve({
           entitlement: null,
+          credits: { used: 0, reserved: 0 },
           subscription: null,
           paymentFailure: null,
           invoices: [],

@@ -41,7 +41,10 @@ export const billingRead = defineCapability<
       return refusal("forbidden", "You do not have access to this account's billing.");
     }
 
-    const records = await context.billing.records(account.owner);
+    const records = await context.billing.records({
+      owner: account.owner,
+      userId: personOf(context.actor).userId,
+    });
     const plan = planInEffect(records.entitlement);
     const plans = plansFor(account.owner.ownerType).map((candidate) => ({
       plan: candidate,
@@ -62,7 +65,7 @@ export const billingRead = defineCapability<
         plan,
         seats: seatsInEffect(account, records.entitlement),
         periodEnd: records.entitlement?.periodEnd ?? null,
-        credits: creditsInEffect(plan, records.entitlement),
+        credits: creditsInEffect(plan, records.credits),
         upgrade: upgradePath(plan, account.owner.ownerType),
         subscription:
           records.subscription === null

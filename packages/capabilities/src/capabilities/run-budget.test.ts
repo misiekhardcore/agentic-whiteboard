@@ -29,9 +29,8 @@ function records(used: number, reserved = 0): BillingRecords {
       seats: 1,
       periodStart: inDays(-21),
       periodEnd,
-      credits: { included: 60, used },
-      reserved,
     },
+    credits: { used, reserved },
     subscription: null,
     paymentFailure: null,
     invoices: [],
@@ -102,18 +101,26 @@ describe("run.budget", () => {
 });
 
 describe("run.reserve", () => {
-  it("reserves the grant for the run and answers what it reserved", async () => {
+  it("reserves the actor's grant with their account as the payer", async () => {
     const reserveCredits = vi.fn<BillingGateway["reserveCredits"]>(() =>
       Promise.resolve({ state: "reserved" }),
     );
+    const fixture = records(0);
 
-    const result = await invoke(runReserve, context(person, gateway({ reserveCredits })), {
-      runId: "run-1",
-    });
+    const result = await invoke(
+      runReserve,
+      context(person, gateway({ records: () => Promise.resolve(fixture), reserveCredits })),
+      { runId: "run-1" },
+    );
 
     expect(result).toEqual({ ok: true, creditGrant: 5 });
     expect(reserveCredits).toHaveBeenCalledWith({
-      owner: { ownerType: "person", ownerId: "user-1" },
+      spenderId: "user-1",
+      payer: { ownerType: "person", ownerId: "user-1" },
+      period: {
+        start: fixture.entitlement?.periodStart,
+        end: fixture.entitlement?.periodEnd,
+      },
       runId: "run-1",
       credits: 5,
       limit: 60,
@@ -159,10 +166,6 @@ describe("run.settle", () => {
     });
 
     expect(result).toEqual({ ok: true, charged: 4 });
-    expect(settleRun).toHaveBeenCalledWith({
-      owner: { ownerType: "person", ownerId: "user-1" },
-      runId: "run-1",
-      credits: 4,
-    });
+    expect(settleRun).toHaveBeenCalledWith({ runId: "run-1", credits: 4 });
   });
 });

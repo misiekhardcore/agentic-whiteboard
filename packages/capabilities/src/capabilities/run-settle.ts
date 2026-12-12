@@ -46,7 +46,6 @@ export const runSettle = defineCapability<
     const charged = creditsForTokens(input.inputTokens + input.outputTokens);
 
     await context.billing.settleRun({
-      owner: account.owner,
       runId: input.runId,
       credits: charged,
     });

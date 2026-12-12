@@ -246,8 +246,6 @@ export const entitlement = pgTable(
     ownerId: text("owner_id").notNull(),
     planId: text("plan_id").notNull(),
     seats: integer("seats").notNull().default(1),
-    creditsUsed: integer("credits_used").notNull().default(0),
-    creditsReserved: integer("credits_reserved").notNull().default(0),
     periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
     periodEnd: timestamp("period_end", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -284,17 +282,43 @@ export const creditReservation = pgTable(
     runId: text("run_id").primaryKey(),
     ownerType: text("owner_type").notNull(),
     ownerId: text("owner_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
     credits: integer("credits").notNull(),
     periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("credit_reservation_owner_idx").on(table.ownerType, table.ownerId),
+    index("credit_reservation_user_idx").on(table.userId),
     foreignKey({
       name: "credit_reservation_owner_fk",
       columns: [table.ownerType, table.ownerId],
       foreignColumns: [entitlement.ownerType, entitlement.ownerId],
     }).onDelete("cascade"),
+  ],
+);
+
+export const creditUsage = pgTable(
+  "credit_usage",
+  {
+    ownerType: text("owner_type").notNull(),
+    ownerId: text("owner_id").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    periodStart: timestamp("period_start", { withTimezone: true }).notNull(),
+    used: integer("used").notNull().default(0),
+    reserved: integer("reserved").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("credit_usage_owner_user_period_idx").on(
+      table.ownerType,
+      table.ownerId,
+      table.userId,
+      table.periodStart,
+    ),
   ],
 );
 
@@ -328,7 +352,7 @@ export type MemberRow = typeof member.$inferSelect;
 export type InvitationRow = typeof invitation.$inferSelect;
 export type JwksRow = typeof jwks.$inferSelect;
 export type EntitlementRow = typeof entitlement.$inferSelect;
-export type CreditReservationRow = typeof creditReservation.$inferSelect;
+export type CreditUsageRow = typeof creditUsage.$inferSelect;
 export type BillingSubscriptionRow = typeof billingSubscription.$inferSelect;
 export type BillingInvoiceRow = typeof billingInvoice.$inferSelect;
 

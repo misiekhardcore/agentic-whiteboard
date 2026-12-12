@@ -31,7 +31,7 @@ export const PLANS: readonly Plan[] = [
     creditsPerMonth: 60,
     seatsIncluded: 1,
     perSeat: false,
-    features: ["60 agent credits each month", "1 seat", "Community support"],
+    features: ["60 agent credits each month for each person", "1 seat", "Community support"],
     providerPriceEnv: null,
   },
   {
@@ -43,7 +43,12 @@ export const PLANS: readonly Plan[] = [
     creditsPerMonth: 1500,
     seatsIncluded: 1,
     perSeat: false,
-    features: ["1,500 agent credits each month", "1 seat", "Live collaboration", "Email support"],
+    features: [
+      "1,500 agent credits each month for each person",
+      "1 seat",
+      "Live collaboration",
+      "Email support",
+    ],
     providerPriceEnv: "STRIPE_PRICE_PRO",
   },
   {
@@ -56,7 +61,7 @@ export const PLANS: readonly Plan[] = [
     seatsIncluded: 1,
     perSeat: true,
     features: [
-      "1,500 pooled agent credits each month",
+      "1,500 agent credits per seat each month",
       "Per-seat billing",
       "Live collaboration",
       "Voice input",
@@ -74,7 +79,7 @@ export const PLANS: readonly Plan[] = [
     seatsIncluded: 1,
     perSeat: true,
     features: [
-      "6,000 agent credits each month",
+      "6,000 agent credits per seat each month",
       "Per-seat billing",
       "Everything in Team",
       "PDF export",
