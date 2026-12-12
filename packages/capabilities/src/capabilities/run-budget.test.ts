@@ -1,3 +1,4 @@
+import { CHANGE_KEYS } from "@v2/contracts";
 import type { Actor } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
@@ -98,6 +99,17 @@ describe("run.budget", () => {
     if (!result.ok) throw new Error("expected the budget read to succeed");
     expect(result.budget.allowed).toBe(false);
     expect(result.budget.remaining).toBe(2);
+  });
+});
+
+describe("the credits changes", () => {
+  it("publishes the person's credits after a reserve and after a settle", () => {
+    expect(runReserve.changes?.({ creditGrant: 5 })).toEqual([
+      { key: CHANGE_KEYS.credits, scope: "person" },
+    ]);
+    expect(runSettle.changes?.({ charged: 4 })).toEqual([
+      { key: CHANGE_KEYS.credits, scope: "person" },
+    ]);
   });
 });
 
