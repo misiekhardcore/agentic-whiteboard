@@ -13,6 +13,7 @@ export type ChangeBatch = {
 export const CHANGE_KEYS = {
   workspaces: "workspaces",
   threads: "threads",
+  credits: "credits",
   organization: "organization",
   workspace: (id: string): string => `workspace:${id}`,
 } as const;

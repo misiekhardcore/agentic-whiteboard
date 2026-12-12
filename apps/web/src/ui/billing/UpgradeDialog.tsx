@@ -1,6 +1,5 @@
 "use client";
 
-import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
 import {
   Dialog,
@@ -14,36 +13,36 @@ import {
 } from "@konopskidev/ui/components/dialog";
 import type { UpgradePath } from "@v2/capabilities";
 import { useState } from "react";
+import type { ReactNode } from "react";
 
-import { UpgradeForm } from "@/app/(app)/dashboard/(settings)/billing/_components/plan-actions";
+import { UpgradeOffer } from "./UpgradeOffer";
 
-export function CreditsUpgradeDialog({
+export function UpgradeDialog({
+  planName,
   message,
   upgrade,
+  trigger,
 }: {
+  planName: string;
   message: string;
   upgrade: UpgradePath;
+  trigger: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" className="self-start">
-          Upgrade to {upgrade.name}
-        </Button>
+      <DialogTrigger asChild data-slot="upgrade-dialog">
+        {trigger}
       </DialogTrigger>
+
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Out of credits for another run</DialogTitle>
+          <DialogTitle>Upgrade your plan</DialogTitle>
           <DialogDescription>{message}</DialogDescription>
         </DialogHeader>
 
-        <Alert>
-          <AlertDescription>
-            Upgrading raises the limit now and keeps the credits already used this period.
-          </AlertDescription>
-        </Alert>
+        <UpgradeOffer planName={planName} upgrade={upgrade} />
 
         <DialogFooter>
           <DialogClose asChild>
@@ -51,9 +50,6 @@ export function CreditsUpgradeDialog({
               Not now
             </Button>
           </DialogClose>
-          {!!open && (
-            <UpgradeForm planId={upgrade.planId} label={`Open checkout for ${upgrade.name}`} />
-          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

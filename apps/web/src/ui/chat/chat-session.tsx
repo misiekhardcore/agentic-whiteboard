@@ -283,7 +283,6 @@ function useChatSessionValue() {
     if (deciding !== null) return;
 
     dispatch({ type: "deciding", toolCallId: approval.toolCallId });
-    dispatch({ type: "decision-failed", message: "" });
 
     try {
       const answer = await answerApproval(approval, decision);

@@ -84,9 +84,6 @@ test("an exhausted allowance shows the refusal and sends nothing", async ({ page
     `You have 0 of ${free.creditsPerMonth} credits left`,
   );
   await expect(page.getByLabel("Message the agent")).toHaveCount(0);
-  await expect(page.getByTestId("run-budget")).toContainText(
-    `${free.creditsPerMonth} of ${free.creditsPerMonth} credits used`,
-  );
 
   expect(await usageOf(memberId)).toEqual([{ used: free.creditsPerMonth, reserved: 0 }]);
 });

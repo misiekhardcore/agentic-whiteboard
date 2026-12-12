@@ -1,3 +1,4 @@
+import { CHANGE_KEYS } from "@v2/contracts";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -8,6 +9,7 @@ import { routes, signInPath } from "@/src/routes";
 import { loadBillingView } from "@/src/server/billing/view";
 import { requireActor } from "@/src/server/identity/actor";
 import { AppShell } from "@/src/ui/AppShell";
+import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { ChangesSurface } from "@/src/ui/changes/ChangesSurface";
 import { ChatSessionProvider } from "@/src/ui/chat/chat-session";
 import { shellUsage } from "@/src/ui/usage";
@@ -32,6 +34,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       usage={usage}
     >
       <ChangesSurface>
+        <RefreshOnChanges keys={[CHANGE_KEYS.credits]} />
         <ChatSessionProvider>{children}</ChatSessionProvider>
       </ChangesSurface>
     </AppShell>

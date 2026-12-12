@@ -2,6 +2,8 @@ import { SidebarProvider } from "@konopskidev/ui/components/sidebar";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
+import type { ShellUsage } from "../usage";
+
 import { DashboardSidebar } from "./DashboardSidebar";
 import { navigationFor } from "./navigationItems";
 
@@ -11,23 +13,33 @@ const navigation = navigationFor({
   accountId: "org-1",
 });
 
-function markupOf(usage: { planName: string; used: number; included: number } | null): string {
+const usage: ShellUsage = {
+  planName: "Free",
+  used: 3,
+  reserved: 0,
+  limit: 20,
+  remaining: 17,
+  periodEnd: null,
+  upgrade: null,
+};
+
+function markupOf(next: ShellUsage | null): string {
   return renderToStaticMarkup(
     <SidebarProvider>
-      <DashboardSidebar navigation={navigation} usage={usage} />
+      <DashboardSidebar navigation={navigation} usage={next} />
     </SidebarProvider>,
   );
 }
 
-function textOf(usage: { planName: string; used: number; included: number } | null): string {
-  return markupOf(usage)
+function textOf(next: ShellUsage | null): string {
+  return markupOf(next)
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
 }
 
 describe("DashboardSidebar", () => {
   it("carries the v1 groups in order, with real destinations only", () => {
-    const markup = markupOf({ planName: "Free", used: 3, included: 20 });
+    const markup = markupOf(usage);
     const text = markup.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 
     const dashboard = text.indexOf("Dashboard");
@@ -54,7 +66,7 @@ describe("DashboardSidebar", () => {
   });
 
   it("shows the plan meter from the billing view", () => {
-    const text = textOf({ planName: "Free", used: 3, included: 20 });
+    const text = textOf(usage);
 
     expect(text).toContain("Free");
     expect(text).toContain("3 / 20");

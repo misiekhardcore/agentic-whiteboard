@@ -1,3 +1,4 @@
+import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
@@ -27,6 +28,7 @@ export const runReserve = defineCapability<
       accountId: person.accountId,
     });
   },
+  changes: () => [{ key: CHANGE_KEYS.credits, scope: "person" }],
   run: async (context, input, account) => {
     if (account === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["run.reserve"]);
 

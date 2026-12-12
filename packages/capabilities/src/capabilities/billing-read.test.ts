@@ -237,6 +237,7 @@ describe("billing.read", () => {
     if (!result.ok) throw new Error("expected the read to succeed");
     expect(result.view.canManage).toBe(false);
     expect(result.view.plan.id).toBe("free");
+    expect(result.view.upgrade).toBeNull();
   });
 
   it("does not find an account the person does not belong to", async () => {

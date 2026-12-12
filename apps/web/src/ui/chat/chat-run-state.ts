@@ -41,7 +41,11 @@ export function chatRunReducer(state: ChatRunState, action: ChatRunAction): Chat
     case "thread-cleared":
       return { ...state, run: IDLE_RUN, approvals: [], editingMessageId: null };
     case "deciding":
-      return { ...state, deciding: action.toolCallId };
+      return {
+        ...state,
+        deciding: action.toolCallId,
+        decisionError: action.toolCallId === null ? state.decisionError : null,
+      };
     case "decision-failed":
       return { ...state, decisionError: action.message };
     case "notice":

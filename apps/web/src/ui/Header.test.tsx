@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { Header } from "./Header";
 import { navigationFor } from "./navigation/navigationItems";
+import type { ShellUsage } from "./usage";
 
 import type { SessionActor } from "@/src/server/identity/types";
 
@@ -20,10 +21,20 @@ const navigation = navigationFor({
   accountId: "org-1",
 });
 
-function textOf(usage: { planName: string; used: number; included: number } | null): string {
+const usage: ShellUsage = {
+  planName: "Free",
+  used: 3,
+  reserved: 0,
+  limit: 20,
+  remaining: 17,
+  periodEnd: null,
+  upgrade: null,
+};
+
+function textOf(next: ShellUsage | null): string {
   return renderToStaticMarkup(
     <SidebarProvider>
-      <Header session={session} navigation={navigation} usage={usage} />
+      <Header session={session} navigation={navigation} usage={next} />
     </SidebarProvider>,
   )
     .replace(/<[^>]+>/g, "")
@@ -32,11 +43,11 @@ function textOf(usage: { planName: string; used: number; included: number } | nu
 
 describe("Header", () => {
   it("shows the wordmark, the plan badge, the credits meter and the account initials", () => {
-    const text = textOf({ planName: "Free", used: 3, included: 20 });
+    const text = textOf(usage);
 
     expect(text).toContain("WorkspAIce");
     expect(text).toContain("Free");
-    expect(text).toContain("3 / 20");
+    expect(text).toContain("3 / 20 credits");
     expect(text).toContain("AL");
     expect(text).toContain("Dashboard");
   });
