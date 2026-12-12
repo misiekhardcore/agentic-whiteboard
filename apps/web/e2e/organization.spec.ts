@@ -4,6 +4,28 @@ import { expect, test } from "@playwright/test";
 
 import { queryDb, signUp, signUpWith } from "./support";
 
+test("a new person's account is a one-person organization with nobody to invite", async ({
+  page,
+}) => {
+  const person = await signUp(page, "Ada Personal");
+
+  await page.goto("/dashboard/organization");
+  await expect(page.getByText("New organization", { exact: true })).toBeVisible();
+  await expect(page.getByText("Nothing here yet.").first()).toBeVisible();
+  await expect(page.getByLabel("Email")).toHaveCount(0);
+
+  const rows = await queryDb<{ personal: boolean; members: number }>(
+    `select o.personal,
+            (select count(*)::int from member m where m.organization_id = o.id) as members
+       from organization o
+       join "user" u on u.id = o.id
+      where u.email = $1`,
+    [person.email],
+  );
+
+  expect(rows).toEqual([{ personal: true, members: 1 }]);
+});
+
 test("a person creates one organization, invites someone, changes their role and removes them", async ({
   page,
   browser,

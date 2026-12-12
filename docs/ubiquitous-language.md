@@ -28,6 +28,7 @@ is a defect.
 | actor            | Who a capability call acts as: a signed-in person in one account, or the agent on a person's behalf. It is resolved from the session on the server, never read from a body, query or header. | `packages/contracts` |
 | account          | The tenancy and paying scope a request acts in: an organization, or the person's own. Read from the session, never from a body, a form field or the model. | `apps/web` |
 | personal account | The account when no organization is active. Its id is the person's, and it holds the workspaces they created outside any organization.                     | `apps/web` |
+| personal organization | The one-person organization behind a personal account. Its id is the person's, it holds one owner membership, and it is never shared, listed or counted as an owned organization. | `packages/db` |
 | active account   | The account the session is acting as. Switching it changes the session only; no row moves between accounts.                                                | `apps/web` |
 | invitation       | A pending offer to one email address to join an organization with a role. Accepting is the invited person's own act and happens once, and only with a verified address; a spent or expired invitation is refused. | `apps/web` |
 | verified address | An address the person proved they can read by following the link sent to it. Only a verified address can accept an invitation, because registering an address is not owning it. | `apps/web` |

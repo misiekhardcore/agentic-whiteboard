@@ -9,7 +9,6 @@ import {
   entitlement,
   member,
   organization,
-  user,
 } from "./schema";
 
 export type BillingOwnerType = "person" | "organization";
@@ -164,18 +163,18 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
   return {
     async account({ userId, accountId }) {
       if (accountId === userId) {
-        const people = await database
-          .select({ id: user.id, name: user.name })
-          .from(user)
-          .where(eq(user.id, userId))
+        const rows = await database
+          .select({ id: organization.id, name: organization.name })
+          .from(organization)
+          .where(and(eq(organization.id, userId), eq(organization.personal, true)))
           .limit(1);
-        const person = people.at(0);
-        if (person === undefined) return null;
+        const personal = rows.at(0);
+        if (personal === undefined) return null;
 
         return {
           ownerType: "person",
-          ownerId: person.id,
-          name: person.name,
+          ownerId: personal.id,
+          name: personal.name,
           personal: true,
           role: null,
           activeMembers: 1,

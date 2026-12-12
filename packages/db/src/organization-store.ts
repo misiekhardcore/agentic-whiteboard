@@ -9,9 +9,14 @@ export type MembershipRow = {
   organizationId: string;
   userId: string;
   role: string;
+  personal: boolean;
 };
 
-export type MemberRowDetails = MembershipRow & {
+export type MemberRowDetails = {
+  memberId: string;
+  organizationId: string;
+  userId: string;
+  role: string;
   name: string;
   email: string;
 };
@@ -69,7 +74,7 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
       })
       .from(member)
       .innerJoin(organization, eq(organization.id, member.organizationId))
-      .where(eq(member.userId, userId))
+      .where(and(eq(member.userId, userId), eq(organization.personal, false)))
       .groupBy(organization.id, organization.name, member.role)
       .orderBy(organization.name);
 
@@ -83,8 +88,10 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
         organizationId: member.organizationId,
         userId: member.userId,
         role: member.role,
+        personal: organization.personal,
       })
       .from(member)
+      .innerJoin(organization, eq(organization.id, member.organizationId))
       .where(and(eq(member.organizationId, organizationId), eq(member.userId, userId)))
       .limit(1);
 

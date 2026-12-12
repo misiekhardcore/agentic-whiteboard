@@ -37,6 +37,9 @@ grant anything.
 
 - A new account or organization has a plan before its first request; nothing in
   the sign-up path knows that billing exists.
+- A personal account is a one-person organization, but its plan is still the
+  person's own: `owner_type` stays `person`, and a shared organization's plan is
+  a different row.
 - Choosing a plan opens checkout with the catalog's price and the account's seat
   count. Nothing changes until the provider's webhook arrives, so returning early
   or spoofing the redirect changes no row.

@@ -33,6 +33,7 @@ function gateway(overrides: Partial<OrganizationGateway> = {}): OrganizationGate
         organizationId: "org-1",
         userId: "user-1",
         role: "owner",
+        personal: false,
       }),
     member: () =>
       Promise.resolve({
@@ -255,6 +256,7 @@ describe("member.invite", () => {
               organizationId: "org-1",
               userId: "user-1",
               role: "member",
+              personal: false,
             }),
         }),
       ),
@@ -280,6 +282,7 @@ describe("member.invite", () => {
               organizationId: "org-1",
               userId: "user-1",
               role: "admin",
+              personal: false,
             }),
         }),
       ),
@@ -314,6 +317,7 @@ describe("member.remove", () => {
             organizationId: "org-1",
             userId: "user-1",
             role,
+            personal: false,
           }),
         member: () =>
           Promise.resolve({
@@ -383,6 +387,7 @@ describe("member.changeRole", () => {
             organizationId: "org-1",
             userId: "user-1",
             role,
+            personal: false,
           }),
         member: () =>
           Promise.resolve({
@@ -431,6 +436,7 @@ describe("member.changeRole", () => {
             organizationId: "org-1",
             userId: "user-1",
             role: "owner",
+            personal: false,
           }),
         member: () =>
           Promise.resolve({
@@ -447,5 +453,86 @@ describe("member.changeRole", () => {
     const result = await invoke(memberChangeRole, ctx, { memberId: "member-1", role: "admin" });
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
+  });
+});
+
+describe("a personal account", () => {
+  const personalMembership = {
+    memberId: "member-personal",
+    organizationId: "user-1",
+    userId: "user-1",
+    role: "owner" as const,
+    personal: true,
+  };
+
+  it("refuses an invitation into its one-person organization", async () => {
+    const invite = vi.fn(() => Promise.resolve());
+
+    const result = await invoke(
+      memberInvite,
+      context(person, gateway({ membership: () => Promise.resolve(personalMembership), invite })),
+      { email: "grace@example.com", role: "member" },
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    if (result.ok) throw new Error("expected the invitation to be refused");
+    expect(result.error).toContain("Create an organization");
+    expect(invite).not.toHaveBeenCalled();
+  });
+
+  it("refuses to remove someone from it", async () => {
+    const remove = vi.fn(() => Promise.resolve());
+
+    const result = await invoke(
+      memberRemove,
+      context(
+        person,
+        gateway({
+          membership: () => Promise.resolve(personalMembership),
+          member: () =>
+            Promise.resolve({
+              memberId: "member-personal",
+              organizationId: "user-1",
+              userId: "user-1",
+              role: "owner",
+              name: "Ada",
+              email: "ada@example.com",
+            }),
+          remove,
+        }),
+      ),
+      { memberId: "member-personal" },
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("refuses to change a role in it", async () => {
+    const changeRole = vi.fn(() => Promise.resolve());
+
+    const result = await invoke(
+      memberChangeRole,
+      context(
+        person,
+        gateway({
+          membership: () => Promise.resolve(personalMembership),
+          member: () =>
+            Promise.resolve({
+              memberId: "member-personal",
+              organizationId: "user-1",
+              userId: "user-1",
+              role: "owner",
+              name: "Ada",
+              email: "ada@example.com",
+            }),
+          changeRole,
+        }),
+      ),
+      { memberId: "member-personal", role: "member" },
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "forbidden" });
+    expect(changeRole).not.toHaveBeenCalled();
   });
 });

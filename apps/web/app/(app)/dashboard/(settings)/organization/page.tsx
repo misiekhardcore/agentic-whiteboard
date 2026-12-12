@@ -119,7 +119,7 @@ function PersonalAccountSection({ view }: { view: OrganizationView }) {
           {!!view.facts.emailVerified && !!atCap && (
             <Alert>
               <AlertDescription>
-                You already own an organization. Switch to it below to manage it.
+                You already own a shared organization. Switch to it below to manage it.
               </AlertDescription>
             </Alert>
           )}
