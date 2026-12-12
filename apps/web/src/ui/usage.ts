@@ -6,6 +6,7 @@ export type ShellUsage = {
   reserved: number;
   limit: number;
   remaining: number;
+  periodEnd: string | null;
   upgrade: UpgradePath | null;
 };
 
@@ -18,6 +19,7 @@ export function shellUsage(view: BillingView | null): ShellUsage | null {
     reserved: view.credits.reserved,
     limit: view.credits.limit,
     remaining: view.credits.remaining,
+    periodEnd: view.periodEnd,
     upgrade: view.upgrade,
   };
 }

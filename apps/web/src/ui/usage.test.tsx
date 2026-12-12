@@ -77,6 +77,7 @@ describe("the shell's credit figures", () => {
       reserved: 0,
       limit: 1500,
       remaining: 1290,
+      periodEnd: "2027-01-05T00:00:00.000Z",
       upgrade: null,
     });
   });
@@ -96,13 +97,15 @@ describe("the shell's credit figures", () => {
       shellUsage(view({ limit: 1500, used: 210, reserved: 5, remaining: 1200, grant: 5 })),
     );
 
-    expect(markup).toContain("1200 credits left");
+    expect(markup).toContain('title="1200 left · 5 reserved · resets 2027-01-05"');
     expect(markup).not.toContain("1285");
   });
 
   it("states used over the limit, and adds the reserved count while a run is live", () => {
     expect(headerOf(shellUsage(view()))).toContain("210 / 1500 credits");
-    expect(headerOf(shellUsage(view()))).not.toContain("reserved");
+    expect(headerOf(shellUsage(view()))).toContain(
+      'title="1290 left · 0 reserved · resets 2027-01-05"',
+    );
 
     expect(
       headerOf(

@@ -159,10 +159,6 @@ export function ChatPanel({
   const selected = session.selected;
   const streaming = session.streaming;
   const currentPlan = credits === null ? null : planById(credits.budget.planId);
-  const budgetLine =
-    credits === null
-      ? null
-      : `${credits.budget.used} of ${credits.budget.limit} credits used · ${credits.budget.reserved} reserved · ${credits.budget.remaining} left${credits.budget.periodEnd === null ? "" : ` · resets ${credits.budget.periodEnd.slice(0, 10)}`}`;
   const branchedFrom = selected?.branchedFrom ?? null;
   const forkMessageId = branchedFrom?.messageId ?? null;
   const forkIndex =
@@ -381,11 +377,6 @@ export function ChatPanel({
 
           <div className="flex flex-col gap-2">
             <ChatContextLine context={context} />
-            {budgetLine === null ? null : (
-              <p className="text-xs text-muted-foreground" data-testid="run-budget">
-                {budgetLine}
-              </p>
-            )}
             {credits !== null && !credits.budget.allowed ? (
               <div
                 className="stack rounded-md border border-dashed p-4"

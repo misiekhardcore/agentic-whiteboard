@@ -27,6 +27,7 @@ const usage: ShellUsage = {
   reserved: 0,
   limit: 20,
   remaining: 17,
+  periodEnd: null,
   upgrade: null,
 };
 

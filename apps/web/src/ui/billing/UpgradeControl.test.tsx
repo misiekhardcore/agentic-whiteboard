@@ -28,6 +28,7 @@ const onFree: ShellUsage = {
   reserved: 0,
   limit: 60,
   remaining: 2,
+  periodEnd: null,
   upgrade: { planId: "pro", name: "Pro" },
 };
 
@@ -37,6 +38,7 @@ const onTopPlan: ShellUsage = {
   reserved: 0,
   limit: 6000,
   remaining: 5990,
+  periodEnd: null,
   upgrade: null,
 };
 

@@ -21,6 +21,10 @@ export function CreditMeter({ usage, className }: { usage: ShellUsage; className
     : nearLimit
       ? "text-amber-600 dark:text-amber-500"
       : "text-muted-foreground";
+  const resetAt = usage.periodEnd === null ? null : usage.periodEnd.slice(0, 10);
+  const title = `${usage.remaining} left · ${usage.reserved} reserved${
+    resetAt === null ? "" : ` · resets ${resetAt}`
+  }`;
   const barClass = `h-1.5 ${
     atLimit
       ? "**:data-[slot=progress-indicator]:bg-destructive"
@@ -30,10 +34,7 @@ export function CreditMeter({ usage, className }: { usage: ShellUsage; className
   }`;
 
   return (
-    <span
-      className={`flex min-w-0 flex-col gap-1.5 ${className ?? ""}`}
-      title={`${usage.remaining} credits left`}
-    >
+    <span className={`flex min-w-0 flex-col gap-1.5 ${className ?? ""}`} title={title}>
       <span className="flex items-baseline justify-between gap-3">
         <span className="truncate text-xs font-medium text-muted-foreground">Credits</span>
         <span className={`shrink-0 font-mono text-xs tabular-nums ${tone}`}>
