@@ -11,8 +11,6 @@ import type { ShellUsage } from "./usage";
 import { routes } from "@/src/routes";
 import type { SessionActor } from "@/src/server/identity/types";
 
-export type { ShellUsage };
-
 export function Header({
   session,
   navigation,

@@ -11,6 +11,7 @@ import type { OrganizationViewRow } from "@v2/db";
 
 import { auth } from "./auth";
 import { organizationStore } from "./organization-store";
+import { alreadyAMemberCode } from "./providerCodes";
 
 function roleOf(value: string | null): Role {
   return isRole(value) ? value : "member";
@@ -40,7 +41,7 @@ const PROVIDER_MESSAGES: Record<string, { code: "invalid-input" | "conflict"; me
     code: "conflict",
     message: "That organization address is taken. Try again.",
   },
-  USER_IS_ALREADY_A_MEMBER_OF_THIS_ORGANIZATION: {
+  [alreadyAMemberCode]: {
     code: "invalid-input",
     message: "That person is already a member.",
   },

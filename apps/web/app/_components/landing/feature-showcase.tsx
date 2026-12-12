@@ -2,9 +2,10 @@ import { Check, FileText, Shapes, Wand2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { cn } from "./cn";
-import { SurfaceMock } from "./surface-mocks";
+import { SurfaceMock } from "./surface-mocks/surface-mock";
 
-import { landing, type SurfaceId } from "@/app/_data/landing";
+import { landing } from "@/app/_data/landing";
+import type { SurfaceId } from "@/app/_data/landing/surfaces";
 
 const SURFACE_ICONS: Record<SurfaceId, LucideIcon> = {
   canvas: Shapes,
