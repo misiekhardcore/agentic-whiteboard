@@ -18,7 +18,7 @@ describe("smtpSettings", () => {
     expect(smtpSettings({ SMTP_HOST: "smtp.example.com" })).toEqual({
       host: "smtp.example.com",
       port: 587,
-      from: "Agentic Whiteboard <no-reply@localhost>",
+      from: "WorkspAIce <no-reply@localhost>",
     });
   });
 

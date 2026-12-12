@@ -15,10 +15,10 @@ describe("the landing page metadata", () => {
     const openGraph = siteMetadata.openGraph as Record<string, unknown> | null;
     const twitter = siteMetadata.twitter as Record<string, unknown> | null;
 
-    expect(String(title?.default)).toContain("Agentic Whiteboard");
+    expect(String(title?.default)).toContain("WorkspAIce");
     expect(typeof siteMetadata.description).toBe("string");
     expect(openGraph?.type).toBe("website");
-    expect(openGraph?.siteName).toBe("Agentic Whiteboard");
+    expect(openGraph?.siteName).toBe("WorkspAIce");
     expect(typeof openGraph?.title).toBe("string");
     expect(typeof openGraph?.description).toBe("string");
     expect(openGraph?.url).toBe("/");

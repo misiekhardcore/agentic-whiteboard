@@ -1,4 +1,4 @@
-# Agentic Whiteboard — agent guide (v2)
+# WorkspAIce — agent guide (v2)
 
 v2 rebuilds the product as a pnpm workspace: `packages/contracts`,
 `packages/capabilities`, `packages/db`, `packages/config`, `apps/web` and

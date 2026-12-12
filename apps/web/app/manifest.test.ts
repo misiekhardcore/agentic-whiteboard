@@ -15,8 +15,8 @@ describe("the web app manifest", () => {
   });
 
   it("names and describes the product", () => {
-    expect(webAppManifest.name).toBe("Agentic Whiteboard");
-    expect(webAppManifest.short_name).toBe("Agentic Whiteboard");
+    expect(webAppManifest.name).toBe("WorkspAIce");
+    expect(webAppManifest.short_name).toBe("WorkspAIce");
     expect(webAppManifest.description).toBeTruthy();
   });
 

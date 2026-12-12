@@ -13,7 +13,7 @@ export type SmtpSettings = {
   auth?: { user: string; pass: string };
 };
 
-const DEFAULT_FROM = "Agentic Whiteboard <no-reply@localhost>";
+const DEFAULT_FROM = "WorkspAIce <no-reply@localhost>";
 const DEFAULT_PORT = 587;
 
 export function smtpSettings(

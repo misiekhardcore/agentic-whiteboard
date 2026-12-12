@@ -26,7 +26,7 @@ const existing = [
 
 const entries: Array<[string, string]> = [
   ["DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2"],
-  ["SMTP_FROM", "Agentic Whiteboard <no-reply@localhost>"],
+  ["SMTP_FROM", "WorkspAIce <no-reply@localhost>"],
   ["SUPABASE_URL", "http://127.0.0.1:8000"],
 ];
 
@@ -40,7 +40,7 @@ describe("mergeEnvironmentText", () => {
     expect(merged).toContain(
       'DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2"',
     );
-    expect(merged).toContain('SMTP_FROM="Agentic Whiteboard <no-reply@localhost>"');
+    expect(merged).toContain('SMTP_FROM="WorkspAIce <no-reply@localhost>"');
     expect(merged).toContain('SUPABASE_URL="http://127.0.0.1:8000"');
     expect(merged).not.toContain("localhost:5433");
     expect(merged).not.toContain("Old sender");
