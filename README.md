@@ -1,4 +1,4 @@
-# Agentic Whiteboard — v2
+# WorkspAIce — v2
 
 v2 is the rebuild of the product as a workspace of packages and processes. The
 design of record is

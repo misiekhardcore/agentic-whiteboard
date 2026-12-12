@@ -57,7 +57,7 @@ letters because the image renderer does not reliably paint gradient text.
 
 ## The name
 
-`Agentic Whiteboard` is the name in the v2 shell, the landing page, the
+`WorkspAIce` is the name in the v2 shell, the landing page, the
 manifest, emails and Stripe product names. Stable technical identifiers keep the
 repository's original name: the npm package `agentic-whiteboard` and the
 Postgres database and Docker service names. Renaming those is a data migration,

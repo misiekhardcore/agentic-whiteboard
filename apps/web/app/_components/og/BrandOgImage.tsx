@@ -37,7 +37,7 @@ export function renderBrandOgImage() {
             color: BRAND_COLORS.ink,
           }}
         >
-          Agentic Whiteboard
+          WorkspAIce
         </div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -73,7 +73,7 @@ export function renderBrandOgImage() {
           color: "#5d6670",
         }}
       >
-        AN AGENTIC WHITEBOARD
+        An agentic WorkspAIce
       </div>
     </div>,
     OG_SIZE,

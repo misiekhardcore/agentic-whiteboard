@@ -224,7 +224,7 @@ export function stackEnvironment({
     ["PGRST_DB_SCHEMAS", "public"],
     ["PGRST_DB_MAX_ROWS", "1000"],
     ["PGRST_DB_EXTRA_SEARCH_PATH", "public"],
-    ["STUDIO_DEFAULT_ORGANIZATION", "Agentic Whiteboard"],
+    ["STUDIO_DEFAULT_ORGANIZATION", "WorkspAIce"],
     ["STUDIO_DEFAULT_PROJECT", "agentic-whiteboard"],
     ["REALTIME_DB_ENC_KEY", secrets.realtimeEncKey],
     ["SECRET_KEY_BASE", secrets.secretKeyBase],
@@ -258,7 +258,7 @@ export function appEnvironment(stack: Record<string, string>): EnvironmentEntry[
     ["MEDIA_BUCKET", "media"],
     ["SMTP_HOST", "127.0.0.1"],
     ["SMTP_PORT", "2500"],
-    ["SMTP_FROM", "Agentic Whiteboard <no-reply@localhost>"],
+    ["SMTP_FROM", "WorkspAIce <no-reply@localhost>"],
   ];
 }
 
