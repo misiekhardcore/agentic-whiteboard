@@ -44,6 +44,7 @@ import { runReserve } from "./capabilities/run-reserve";
 import { runSettle } from "./capabilities/run-settle";
 import { updateWorkspace } from "./capabilities/update-workspace";
 import { archiveWorkspace } from "./capabilities/workspace-archive";
+import { deleteWorkspace } from "./capabilities/workspace-delete";
 import { restoreWorkspace } from "./capabilities/workspace-restore";
 
 export const capabilities = [
@@ -77,6 +78,7 @@ export const capabilities = [
   canvasDistribute,
   archiveWorkspace,
   restoreWorkspace,
+  deleteWorkspace,
   organizationRead,
   organizationCreate,
   memberInvite,

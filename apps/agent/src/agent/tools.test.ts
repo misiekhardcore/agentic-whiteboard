@@ -1,7 +1,7 @@
 import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { capabilities } from "@v2/capabilities";
-import type { WorkspaceReader } from "@v2/capabilities";
-import { auditMatching } from "@v2/capabilities/testing";
+import type { BillingGateway, WorkspaceReader } from "@v2/capabilities";
+import { auditMatching, unusedBilling, unusedWorkspaces } from "@v2/capabilities/testing";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -30,7 +30,7 @@ const brief: DocProjection = {
   ],
 };
 
-function workspaces() {
+function workspaces(activeCount = 0) {
   let record = {
     id: "ws-run",
     name: "Demo workspace",
@@ -39,7 +39,7 @@ function workspaces() {
     archived: false,
   };
   const archivals: { id: string; archived: boolean; actorUserId: string | null }[] = [];
-  const creations: { accountId: string; name: string; createdBy: string | null }[] = [];
+  const creations: Parameters<WorkspaceReader["createWithinLimit"]>[0][] = [];
   const updates: Parameters<WorkspaceReader["update"]>[0][] = [];
 
   return {
@@ -50,10 +50,19 @@ function workspaces() {
     port: {
       findById: (id: string) => Promise.resolve(id === record.id ? record : null),
       list: () => Promise.resolve([]),
-      create: (input: { accountId: string; name: string; createdBy: string | null }) => {
+      countActive: () => Promise.resolve(activeCount),
+      createWithinLimit: (input: Parameters<WorkspaceReader["createWithinLimit"]>[0]) => {
         creations.push(input);
-        return Promise.resolve({ id: "ws-new", name: input.name, status: "PLANNING" as const });
+        if (input.limit !== null && activeCount >= input.limit) {
+          return Promise.resolve({ state: "limit-reached" as const, count: activeCount });
+        }
+        return Promise.resolve({
+          state: "created" as const,
+          workspace: { id: "ws-new", name: input.name, status: "PLANNING" as const },
+        });
       },
+      restoreWithinLimit: () => Promise.reject(new Error("not expected")),
+      remove: () => Promise.reject(new Error("not expected")),
       setArchived: (input: { id: string; archived: boolean; actorUserId: string | null }) => {
         archivals.push(input);
         record = { ...record, archived: input.archived };
@@ -73,15 +82,50 @@ function workspaces() {
   };
 }
 
-function catalogFor() {
-  const workspacePort = workspaces();
+function catalogFor(options: { billing?: BillingGateway; active?: number } = {}) {
+  const workspacePort = workspaces(options.active ?? 0);
   const rooms: RoomOwnerPort = createInMemoryRoomOwner({
     rooms: [{ room: { kind: "doc", id: "doc-1", accountId: run.accountId }, content: brief }],
   });
 
   return {
     ...workspacePort,
-    catalog: createToolCatalog({ workspaces: workspacePort.port, rooms }),
+    catalog: createToolCatalog({
+      workspaces: workspacePort.port,
+      rooms,
+      ...(options.billing === undefined ? {} : { billing: options.billing }),
+    }),
+  };
+}
+
+const inDays = (days: number): string =>
+  new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
+
+function billingFor(planId: "free" | "pro"): BillingGateway {
+  return {
+    ...unusedBilling,
+    account: () =>
+      Promise.resolve({
+        owner: { ownerType: "person", ownerId: run.accountId },
+        name: "Ada",
+        personal: true,
+        role: null,
+        activeMembers: 1,
+        memberId: "member-1",
+      }),
+    records: () =>
+      Promise.resolve({
+        entitlement: {
+          planId,
+          seats: 1,
+          periodStart: inDays(-10),
+          periodEnd: inDays(20),
+        },
+        credits: { used: 0, reserved: 0 },
+        subscription: null,
+        paymentFailure: null,
+        invoices: [],
+      }),
   };
 }
 
@@ -157,6 +201,7 @@ describe("the agent's tool catalog", () => {
         name: "Billing revamp",
         description: null,
         createdBy: "user-1",
+        limit: null,
         audit: auditMatching({
           actorType: "AGENT",
           requestedByUserId: "user-1",
@@ -164,6 +209,37 @@ describe("the agent's tool catalog", () => {
         }),
       },
     ]);
+  });
+
+  it("reads the account's own plan: a Pro entitlement with three active workspaces creates", async () => {
+    const { catalog, creations } = catalogFor({ billing: billingFor("pro"), active: 3 });
+    const prepared = preparedOf(
+      await catalog.prepare(
+        { id: "call-1", name: "workspace.create", args: { name: "Fourth" } },
+        run,
+      ),
+    );
+
+    const result = await catalog.execute(prepared, run);
+
+    expect(result).toMatchObject({ ok: true, output: { ok: true } });
+    expect(creations[0]?.limit).toBeNull();
+  });
+
+  it("answers a Free account at the limit with the sentence as a tool result", async () => {
+    const { catalog, creations } = catalogFor({ billing: billingFor("free"), active: 3 });
+    const prepared = preparedOf(
+      await catalog.prepare(
+        { id: "call-1", name: "workspace.create", args: { name: "Fourth" } },
+        run,
+      ),
+    );
+
+    const result = await catalog.execute(prepared, run);
+
+    expect(result.output).toMatchObject({ ok: false, code: "limit-reached" });
+    expect(String((result.output as { error: string }).error)).toContain("3 of 3");
+    expect(creations[0]?.limit).toBe(3);
   });
 
   it("takes the provider-safe name it offered and answers with the capability's", async () => {
@@ -183,6 +259,7 @@ describe("the agent's tool catalog", () => {
         name: "Wire naming",
         description: null,
         createdBy: "user-1",
+        limit: null,
         audit: auditMatching({ actorType: "AGENT", requestedByUserId: "user-1" }),
       },
     ]);
@@ -279,13 +356,7 @@ describe("the agent's tool catalog", () => {
       remove: () => Promise.reject(new Error("not used")),
     };
     const catalog = createToolCatalog({
-      workspaces: {
-        findById: () => Promise.reject(new Error("not used")),
-        list: () => Promise.reject(new Error("not used")),
-        create: () => Promise.reject(new Error("not used")),
-        setArchived: () => Promise.reject(new Error("not used")),
-        update: () => Promise.reject(new Error("not used")),
-      },
+      workspaces: unusedWorkspaces,
       rooms: createInMemoryRoomOwner(),
       threads,
     });
@@ -335,7 +406,11 @@ describe("the agent's tool catalog", () => {
             archived: false,
           }),
         list: () => Promise.reject(new Error("The agent does not list accounts.")),
-        create: () => Promise.reject(new Error("The agent does not create workspaces.")),
+        countActive: () => Promise.resolve(0),
+        createWithinLimit: () =>
+          Promise.reject(new Error("The agent does not create workspaces here.")),
+        restoreWithinLimit: () => Promise.reject(new Error("not expected")),
+        remove: () => Promise.reject(new Error("not expected")),
         setArchived: () => Promise.resolve(),
         update: () => Promise.reject(new Error("The agent does not rename in this test.")),
       },

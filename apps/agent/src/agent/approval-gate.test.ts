@@ -47,7 +47,14 @@ function workspaces() {
     port: {
       findById: (id: string) => Promise.resolve(id === record.id ? record : null),
       list: () => Promise.resolve([]),
-      create: () => Promise.reject(new Error("not expected")),
+      countActive: () => Promise.resolve(0),
+      createWithinLimit: () => Promise.reject(new Error("not expected")),
+      restoreWithinLimit: (input: { id: string; actorUserId: string | null }) => {
+        archivals.push({ id: input.id, archived: false, actorUserId: input.actorUserId });
+        record = { ...record, archived: false };
+        return Promise.resolve({ state: "restored" as const });
+      },
+      remove: () => Promise.reject(new Error("not expected")),
       setArchived: (input: { id: string; archived: boolean; actorUserId: string | null }) => {
         archivals.push(input);
         record = { ...record, archived: input.archived };
@@ -96,6 +103,7 @@ describe("the approval policy", () => {
   it("is the registry: every capability that declares an approval, and only those", () => {
     expect(approvalGatedCapabilities.map((capability) => capability.name)).toEqual([
       "workspace.archive",
+      "workspace.delete",
     ]);
     expect(
       approvalGatedCapabilities.some((capability) => capability.name === "workspace.restore"),

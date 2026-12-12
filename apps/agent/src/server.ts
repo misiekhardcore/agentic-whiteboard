@@ -5,7 +5,12 @@ import type { BaseMessage } from "@langchain/core/messages";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import { Overwrite } from "@langchain/langgraph";
 import { TOKENS_PER_CREDIT } from "@v2/capabilities";
-import type { ChatThreadReader, ChatThreadRecord, WorkspaceReader } from "@v2/capabilities";
+import type {
+  BillingGateway,
+  ChatThreadReader,
+  ChatThreadRecord,
+  WorkspaceReader,
+} from "@v2/capabilities";
 import {
   CHAT_BRANCH_MISSING,
   CHAT_BRANCH_UNFINISHED,
@@ -16,7 +21,13 @@ import {
   threadTitleFromMessage,
 } from "@v2/contracts";
 import type { AgentApprovalView, AgentRunStatus, AgentThread, AuditRecorder } from "@v2/contracts";
-import { createAgentStore, createDatabase, createThreadStore, createWorkspaceStore } from "@v2/db";
+import {
+  createAgentStore,
+  createBillingStore,
+  createDatabase,
+  createThreadStore,
+  createWorkspaceStore,
+} from "@v2/db";
 import type { AgentRun, AgentStores, ThreadRecord, ThreadStores } from "@v2/db";
 import {
   authorizeServiceRequest,
@@ -27,6 +38,7 @@ import { createRoomClient, serviceFromEnvironment } from "@v2/room-client";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
 
+import { agentBilling } from "./agent/billing";
 import { createPostgresCheckpointer, databaseUrlFromEnvironment } from "./agent/checkpoint";
 import {
   createAgentGraph,
@@ -196,7 +208,12 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         return agentWorkspaces({
           findById: (id) => store.findWorkspace(id),
           list: () => Promise.reject(new Error("workspace.list needs the database store")),
-          create: () => Promise.reject(new Error("workspace.create needs the database store")),
+          countActive: () => Promise.resolve(0),
+          createWithinLimit: () =>
+            Promise.reject(new Error("workspace.create needs the database store")),
+          restoreWithinLimit: () =>
+            Promise.reject(new Error("workspace.restore needs the database store")),
+          remove: () => Promise.reject(new Error("workspace.delete needs the database store")),
           setArchived: () =>
             Promise.reject(new Error("workspace.setArchived was not expected in this test")),
           update: () => Promise.reject(new Error("workspace.update needs the database store")),
@@ -226,10 +243,19 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
             archivedAt: row.archivedAt?.toISOString() ?? null,
           }));
         },
-        create: (input) => workspaceStore.create(input),
+        countActive: (accountId) => workspaceStore.countActive(accountId),
+        createWithinLimit: (input) => workspaceStore.createWithinLimit(input),
+        restoreWithinLimit: (input) => workspaceStore.restoreWithinLimit(input),
+        remove: (input) => workspaceStore.remove(input),
         setArchived: (input) => workspaceStore.setArchived(input),
         update: (input) => workspaceStore.update(input),
       });
+    }
+
+    function billing(): BillingGateway | undefined {
+      return databaseHandle === undefined
+        ? undefined
+        : agentBilling(createBillingStore(databaseHandle));
     }
 
     const now = options.now ?? (() => new Date());
@@ -249,6 +275,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       options.catalog ??
       createToolCatalog({
         workspaces: workspaces(),
+        billing: billing(),
         rooms: createRoomClient({
           doc: serviceFromEnvironment(process.env, {
             url: "DOC_SERVICE_URL",

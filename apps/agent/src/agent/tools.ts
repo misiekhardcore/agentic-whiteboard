@@ -1,6 +1,7 @@
 import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { capabilities, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
 import type {
+  BillingGateway,
   CapabilityCall,
   CapabilityContext,
   ChatThreadReader,
@@ -125,11 +126,28 @@ const unansweredThreads: ChatThreadReader = {
   remove: () => Promise.reject(new Error("a chat thread capability answers the agent")),
 };
 
+const unansweredBilling: BillingGateway = {
+  account: () => Promise.resolve(null),
+  records: () =>
+    Promise.resolve({
+      entitlement: null,
+      credits: { used: 0, reserved: 0 },
+      subscription: null,
+      paymentFailure: null,
+      invoices: [],
+    }),
+  checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
+  portal: () => Promise.reject(new Error("billing.portal was not expected")),
+  reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
+  settleRun: () => Promise.reject(new Error("run.settle was not expected")),
+};
+
 export function createToolCatalog(ports: {
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
   audit?: AuditRecorder;
   threads?: ChatThreadReader;
+  billing?: BillingGateway;
 }): ToolCatalog {
   const contextFor = (
     run: AgentRunContext,
@@ -150,21 +168,7 @@ export function createToolCatalog(ports: {
       remove: () => Promise.reject(new Error("organization.remove was not expected")),
       changeRole: () => Promise.reject(new Error("organization.changeRole was not expected")),
     },
-    billing: {
-      account: () => Promise.resolve(null),
-      records: () =>
-        Promise.resolve({
-          entitlement: null,
-          credits: { used: 0, reserved: 0 },
-          subscription: null,
-          paymentFailure: null,
-          invoices: [],
-        }),
-      checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
-      portal: () => Promise.reject(new Error("billing.portal was not expected")),
-      reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
-      settleRun: () => Promise.reject(new Error("run.settle was not expected")),
-    },
+    billing: ports.billing ?? unansweredBilling,
     threads: ports.threads ?? unansweredThreads,
   });
 
@@ -281,8 +285,6 @@ export function createToolCatalog(ports: {
   };
 }
 
-export function agentWorkspaces(
-  port: Pick<WorkspaceReader, "findById" | "list" | "create" | "setArchived" | "update">,
-): WorkspaceReader {
+export function agentWorkspaces(port: WorkspaceReader): WorkspaceReader {
   return { ...port };
 }

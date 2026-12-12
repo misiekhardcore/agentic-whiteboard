@@ -108,12 +108,18 @@ export type BillingPlanCard = {
   difference: PlanDifference;
 };
 
+export type WorkspaceAllowance = {
+  used: number;
+  limit: number | null;
+};
+
 export type BillingView = {
   account: { ownerType: OwnerType; ownerId: string; name: string; personal: boolean };
   role: Role | null;
   canManage: boolean;
   plan: Plan;
   seats: number;
+  workspaces: WorkspaceAllowance;
   periodEnd: string | null;
   credits: CreditBudget;
   upgrade: UpgradePath | null;

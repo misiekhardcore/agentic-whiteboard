@@ -161,11 +161,14 @@ describe("the workspace store's create", () => {
     const { store, database } = await stores();
     await database.insert(user).values(ada);
 
-    const created = await store.create({
+    const outcome = await store.createWithinLimit({
       accountId: "account-1",
       name: "Untitled workspace",
       createdBy: ada.id,
+      limit: 3,
     });
+    if (outcome.state !== "created") throw new Error("expected the workspace to be created");
+    const created = outcome.workspace;
 
     expect(created).toMatchObject({ name: "Untitled workspace", status: "PLANNING" });
 
@@ -190,12 +193,15 @@ describe("the workspace store's create", () => {
   it("writes the description the person gave at creation", async () => {
     const { store } = await stores();
 
-    const created = await store.create({
+    const outcome = await store.createWithinLimit({
       accountId: "account-1",
       name: "Activation",
       description: "The onboarding flow.",
       createdBy: null,
+      limit: null,
     });
+    if (outcome.state !== "created") throw new Error("expected the workspace to be created");
+    const created = outcome.workspace;
 
     const [workspaceRow] = await store.list("account-1", { includeArchived: false });
     expect(workspaceRow).toMatchObject({

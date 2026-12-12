@@ -67,17 +67,33 @@ export type UpdatedWorkspaceRecord = {
   status: WorkspaceStatus;
 };
 
+export type WorkspaceLimitReached = { state: "limit-reached"; count: number };
+
 export type WorkspaceReader = {
   findById(id: string): Promise<WorkspaceRecord | null>;
   list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRecord[]>;
-  create(input: {
+  countActive(accountId: string): Promise<number>;
+  createWithinLimit(input: {
     accountId: string;
     name: string;
     description?: string | null;
     createdBy: string | null;
-    status?: WorkspaceStatus;
+    limit: number | null;
     audit?: AuditSubject;
-  }): Promise<NewWorkspaceRecord>;
+  }): Promise<{ state: "created"; workspace: NewWorkspaceRecord } | WorkspaceLimitReached>;
+  restoreWithinLimit(input: {
+    id: string;
+    accountId: string;
+    actorUserId: string | null;
+    limit: number | null;
+    audit?: AuditSubject;
+  }): Promise<{ state: "restored" } | WorkspaceLimitReached>;
+  remove(input: {
+    id: string;
+    accountId: string;
+    actorUserId: string | null;
+    audit?: AuditSubject;
+  }): Promise<void>;
   setArchived(input: {
     id: string;
     archived: boolean;

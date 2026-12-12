@@ -34,7 +34,10 @@ const context = (actor: Actor): CapabilityContext => ({
   workspaces: {
     findById: untouchable,
     list: untouchable,
-    create: untouchable,
+    countActive: untouchable,
+    createWithinLimit: untouchable,
+    restoreWithinLimit: untouchable,
+    remove: untouchable,
     setArchived: untouchable,
     update: untouchable,
   },

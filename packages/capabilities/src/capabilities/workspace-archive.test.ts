@@ -2,9 +2,10 @@ import type { Actor, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
+import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
 import { archiveWorkspace, invoke, restoreWorkspace } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { auditMatching, unusedBilling, unusedOrganizations, unusedThreads } from "../testing";
+import { auditMatching, unusedOrganizations, unusedThreads } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -25,23 +26,77 @@ const workspace: WorkspaceRecord = {
 
 const rooms: RoomOwnerPort = createInMemoryRoomOwner({ rooms: [] });
 
-type Archival = Parameters<CapabilityContext["workspaces"]["setArchived"]>[0];
+const inDays = (days: number): string =>
+  new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
 
-function context(options: { record?: WorkspaceRecord } = {}): {
+const account: BillingAccount = {
+  owner: { ownerType: "person", ownerId: "account-1" },
+  name: "Ada",
+  personal: true,
+  role: null,
+  activeMembers: 1,
+  memberId: "member-1",
+};
+
+function recordsFor(planId: "free" | "pro"): BillingRecords {
+  return {
+    entitlement: { planId, seats: 1, periodStart: inDays(-10), periodEnd: inDays(20) },
+    credits: { used: 0, reserved: 0 },
+    subscription: null,
+    paymentFailure: null,
+    invoices: [],
+  };
+}
+
+function billingFor(records: BillingRecords): BillingGateway {
+  return {
+    account: () => Promise.resolve(account),
+    records: () => Promise.resolve(records),
+    checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
+    portal: () => Promise.reject(new Error("billing.portal was not expected")),
+    reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
+    settleRun: () => Promise.reject(new Error("run.settle was not expected")),
+  };
+}
+
+type Archival = Parameters<CapabilityContext["workspaces"]["setArchived"]>[0];
+type Restoration = Parameters<CapabilityContext["workspaces"]["restoreWithinLimit"]>[0];
+
+function context(
+  options: {
+    record?: WorkspaceRecord;
+    records?: BillingRecords;
+    restore?: Restoration["limit"];
+  } = {},
+): {
   context: CapabilityContext;
   archivals: Archival[];
+  restorations: Restoration[];
 } {
   let record = options.record ?? workspace;
   const archivals: Archival[] = [];
+  const restorations: Restoration[] = [];
+  const restoredLimit = options.restore ?? null;
 
   return {
     archivals,
+    restorations,
     context: {
       actor: person,
       workspaces: {
         findById: (id) => Promise.resolve(id === record.id ? record : null),
         list: () => Promise.resolve([]),
-        create: () => Promise.reject(new Error("workspace.create was not expected")),
+        countActive: () => Promise.resolve(0),
+        createWithinLimit: () => Promise.reject(new Error("workspace.create was not expected")),
+        restoreWithinLimit: (input) => {
+          restorations.push(input);
+          if (restoredLimit !== null) {
+            return Promise.resolve({ state: "limit-reached" as const, count: restoredLimit });
+          }
+          record = { ...record, archived: false };
+          return Promise.resolve({ state: "restored" as const });
+        },
+        remove: () => Promise.reject(new Error("workspace.delete was not expected")),
         setArchived: (input) => {
           archivals.push(input);
           record = { ...record, archived: input.archived };
@@ -51,7 +106,7 @@ function context(options: { record?: WorkspaceRecord } = {}): {
       },
       rooms,
       organizations: unusedOrganizations,
-      billing: unusedBilling,
+      billing: billingFor(options.records ?? recordsFor("free")),
       threads: unusedThreads,
     },
   };
@@ -106,8 +161,8 @@ describe("workspace.restore", () => {
     expect(restoreWorkspace.approval).toBeUndefined();
   });
 
-  it("brings an archived workspace back for the agent", async () => {
-    const { context: capabilityContext, archivals } = context({
+  it("brings an archived workspace back for the agent, under the plan's limit", async () => {
+    const { context: capabilityContext, restorations } = context({
       record: { ...workspace, archived: true },
     });
 
@@ -118,11 +173,12 @@ describe("workspace.restore", () => {
     );
 
     expect(result).toEqual({ ok: true, workspaceId: "ws-1", archived: false });
-    expect(archivals).toEqual([
+    expect(restorations).toEqual([
       {
         id: "ws-1",
-        archived: false,
+        accountId: "account-1",
         actorUserId: "user-1",
+        limit: 3,
         audit: auditMatching({
           actorType: "AGENT",
           actorUserId: null,
@@ -131,5 +187,31 @@ describe("workspace.restore", () => {
         }),
       },
     ]);
+  });
+
+  it("takes a slot back, so a restore at the limit is refused with the way down", async () => {
+    const { context: capabilityContext } = context({
+      record: { ...workspace, archived: true },
+      restore: 3,
+    });
+
+    const result = await invoke(restoreWorkspace, capabilityContext, { workspaceId: "ws-1" });
+
+    expect(result).toMatchObject({ ok: false, code: "limit-reached" });
+    if (result.ok) throw new Error("expected the restore to be refused");
+    expect(result.error).toContain("3 of 3");
+    expect(result.error).toContain("Archive");
+  });
+
+  it("restores on a paid plan without counting", async () => {
+    const { context: capabilityContext, restorations } = context({
+      record: { ...workspace, archived: true },
+      records: recordsFor("pro"),
+    });
+
+    const result = await invoke(restoreWorkspace, capabilityContext, { workspaceId: "ws-1" });
+
+    expect(result).toMatchObject({ ok: true });
+    expect(restorations[0]?.limit).toBeNull();
   });
 });

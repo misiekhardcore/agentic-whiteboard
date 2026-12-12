@@ -230,7 +230,10 @@ describe("the agent service's turn surface", () => {
           archived: archived.length > 0,
         }),
       list: () => Promise.resolve([]),
-      create: () => Promise.reject(new Error("not expected")),
+      countActive: () => Promise.resolve(0),
+      createWithinLimit: () => Promise.reject(new Error("not expected")),
+      restoreWithinLimit: () => Promise.reject(new Error("not expected")),
+      remove: () => Promise.reject(new Error("not expected")),
       setArchived: (input: { archived: boolean; actorUserId: string | null }) => {
         archived.push(input);
         return Promise.resolve();
@@ -331,7 +334,10 @@ describe("the agent service's turn surface", () => {
           archived: false,
         }),
       list: () => Promise.resolve([]),
-      create: () => Promise.reject(new Error("not expected")),
+      countActive: () => Promise.resolve(0),
+      createWithinLimit: () => Promise.reject(new Error("not expected")),
+      restoreWithinLimit: () => Promise.reject(new Error("not expected")),
+      remove: () => Promise.reject(new Error("not expected")),
       setArchived: () => Promise.resolve(),
       update: () => Promise.reject(new Error("not expected")),
     };
@@ -542,7 +548,10 @@ describe("the agent service's turn surface", () => {
           archived: false,
         }),
       list: () => Promise.resolve([]),
-      create: () => Promise.reject(new Error("not expected")),
+      countActive: () => Promise.resolve(0),
+      createWithinLimit: () => Promise.reject(new Error("not expected")),
+      restoreWithinLimit: () => Promise.reject(new Error("not expected")),
+      remove: () => Promise.reject(new Error("not expected")),
       setArchived: () => Promise.resolve(),
       update: () => Promise.reject(new Error("not expected")),
     };
@@ -602,7 +611,10 @@ describe("the agent service's turn surface", () => {
           archived: false,
         }),
       list: () => Promise.resolve([]),
-      create: () => Promise.reject(new Error("not expected")),
+      countActive: () => Promise.resolve(0),
+      createWithinLimit: () => Promise.reject(new Error("not expected")),
+      restoreWithinLimit: () => Promise.reject(new Error("not expected")),
+      remove: () => Promise.reject(new Error("not expected")),
       setArchived: (input: unknown) => {
         archived.push(input);
         return Promise.resolve();

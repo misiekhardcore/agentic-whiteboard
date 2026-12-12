@@ -15,7 +15,8 @@ function textOf(plan: Plan): string {
 }
 
 function catalogNumbers(plan: Plan): Set<string> {
-  const derived = `${formatPrice(plan)} ${formatCreditsPerMonth(plan.creditsPerMonth)} ${plan.seatsIncluded}`;
+  const workspaces = plan.maxWorkspaces === null ? "" : `${plan.maxWorkspaces}`;
+  const derived = `${formatPrice(plan)} ${formatCreditsPerMonth(plan.creditsPerMonth)} ${plan.seatsIncluded} ${workspaces}`;
   return new Set(derived.match(/\d[\d,]*/g) ?? []);
 }
 

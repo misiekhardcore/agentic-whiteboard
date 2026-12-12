@@ -8,6 +8,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { CanvasBoard } from "./_components/CanvasBoardMount";
+import { DeleteWorkspaceForm } from "./_components/DeleteWorkspaceForm";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
 import { setArchivedAction, updateWorkspaceAction } from "./actions";
@@ -103,6 +104,8 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                       {view.readOnly ? "Restore workspace" : "Archive workspace"}
                     </Button>
                   </form>
+
+                  <DeleteWorkspaceForm workspaceId={id} name={view.title} />
                 </div>
               </header>
 
