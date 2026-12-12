@@ -3,6 +3,8 @@ import type { Editor } from "@tiptap/core";
 
 let assigning = false;
 
+const IDENTIFIED_BLOCKS = ["paragraph", "heading", "mediaImage"];
+
 function newBlockId(): string {
   const random = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
   return `block_${random}`;
@@ -16,7 +18,7 @@ function assignBlockIds(editor: Editor): void {
   let changed = false;
 
   editor.state.doc.forEach((node, offset) => {
-    if (node.type.name !== "paragraph" && node.type.name !== "heading") return;
+    if (!IDENTIFIED_BLOCKS.includes(node.type.name)) return;
 
     const blockId: unknown = node.attrs.blockId;
     if (typeof blockId === "string" && blockId.length > 0 && !seen.has(blockId)) {
@@ -53,7 +55,7 @@ export const BlockIdentity = Extension.create({
   addGlobalAttributes() {
     return [
       {
-        types: ["paragraph", "heading"],
+        types: IDENTIFIED_BLOCKS,
         attributes: {
           blockId: {
             default: null,

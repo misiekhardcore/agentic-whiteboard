@@ -141,7 +141,7 @@ export function DocRoom({
   }
 
   return (
-    <DocSurface ydoc={ydoc} readOnly={connectionReadOnly}>
+    <DocSurface ydoc={ydoc} workspaceId={workspaceId} readOnly={connectionReadOnly}>
       {barSide}
     </DocSurface>
   );

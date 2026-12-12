@@ -34,6 +34,15 @@ export type ThreadResource = {
   accountId: string;
 };
 
+export const MEDIA_ACTIONS = ["media.read", "media.delete"] as const;
+
+export type MediaAction = (typeof MEDIA_ACTIONS)[number];
+
+export type MediaResource = {
+  accountId: string;
+  uploadedByUserId: string;
+};
+
 export type BillingResource = {
   ownerType: "person" | "organization";
   ownerId: string;
@@ -52,6 +61,7 @@ type Policy = (actor: Actor, resource: WorkspaceResource) => boolean;
 type AccountPolicy = (actor: Actor, resource: AccountResource) => boolean;
 type BillingPolicy = (actor: Actor, resource: BillingResource) => boolean;
 type ThreadPolicy = (actor: Actor, resource: ThreadResource) => boolean;
+type MediaPolicy = (actor: Actor, resource: MediaResource) => boolean;
 
 const POLICY: Record<WorkspaceAction, Record<Caller, Policy>> = {
   "workspace.read": {
@@ -140,16 +150,32 @@ const THREAD_POLICY: Record<ThreadAction, Record<Caller, ThreadPolicy>> = {
   },
 };
 
+const MEDIA_POLICY: Record<MediaAction, Record<Caller, MediaPolicy>> = {
+  "media.read": {
+    user: (actor, resource) => actor.accountId === resource.accountId,
+    agent: (actor, resource) => actor.accountId === resource.accountId,
+  },
+  "media.delete": {
+    user: (actor, resource) => actor.type === "user" && actor.userId === resource.uploadedByUserId,
+    agent: () => false,
+  },
+};
+
 export function can(actor: Actor, action: WorkspaceAction, resource: WorkspaceResource): boolean;
+export function can(actor: Actor, action: MediaAction, resource: MediaResource): boolean;
 export function can(actor: Actor, action: AccountAction, resource: AccountResource): boolean;
 export function can(actor: Actor, action: BillingAction, resource: BillingResource): boolean;
 export function can(actor: Actor, action: ThreadAction, resource: ThreadResource): boolean;
 export function can(
   actor: Actor,
-  action: WorkspaceAction | AccountAction | BillingAction | ThreadAction,
-  resource: WorkspaceResource | AccountResource | BillingResource | ThreadResource,
+  action: WorkspaceAction | AccountAction | BillingAction | ThreadAction | MediaAction,
+  resource: WorkspaceResource | AccountResource | BillingResource | ThreadResource | MediaResource,
 ): boolean {
   const caller = actor.type;
+
+  if ((MEDIA_ACTIONS as readonly string[]).includes(action)) {
+    return MEDIA_POLICY[action as MediaAction][caller](actor, resource as MediaResource);
+  }
 
   if ((THREAD_ACTIONS as readonly string[]).includes(action)) {
     return THREAD_POLICY[action as ThreadAction][caller](actor, resource as ThreadResource);

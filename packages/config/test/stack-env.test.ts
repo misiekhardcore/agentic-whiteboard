@@ -227,6 +227,14 @@ describe("stackEnvironment", () => {
     expect(jwks.keys.some((key) => key.kty === "oct")).toBe(false);
   });
 
+  it("names the S3 bucket and the MinIO root credentials Storage signs in with", () => {
+    expect(stack.GLOBAL_S3_BUCKET).toBe("media");
+    expect(stack.MINIO_ROOT_USER).toBe(secrets.minioRootUser);
+    expect(stack.MINIO_ROOT_PASSWORD).toBe(secrets.minioRootPassword);
+    expect(secrets.minioRootUser.length).toBeGreaterThanOrEqual(16);
+    expect(secrets.minioRootPassword.length).toBeGreaterThanOrEqual(32);
+  });
+
   it("keeps the private half for the app, which mints the Realtime token", () => {
     const privateKey = JSON.parse(stack.JWT_PRIVATE_KEY ?? "") as Record<string, string>;
 

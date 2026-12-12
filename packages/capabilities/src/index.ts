@@ -54,6 +54,7 @@ export {
   ACCOUNT_ACTIONS,
   BILLING_ACTIONS,
   can,
+  MEDIA_ACTIONS,
   THREAD_ACTIONS,
   WORKSPACE_ACTIONS,
   workspaceReadOnly,
@@ -63,6 +64,8 @@ export type {
   AccountResource,
   BillingAction,
   BillingResource,
+  MediaAction,
+  MediaResource,
   ThreadAction,
   ThreadResource,
   WorkspaceAction,
@@ -105,6 +108,10 @@ export { docRead } from "./capabilities/doc-read";
 export { docReplace } from "./capabilities/doc-replace";
 export { docSave } from "./capabilities/doc-save";
 export { listWorkspaces } from "./capabilities/list-workspaces";
+export { mediaCreate } from "./capabilities/media-create";
+export { mediaDelete } from "./capabilities/media-delete";
+export { mediaRead } from "./capabilities/media-read";
+export { mediaStorageRefusal, mediaUploadRefusal, sniffedTypeOf } from "./media/rules";
 export { memberChangeRole } from "./capabilities/member-change-role";
 export { memberInvite } from "./capabilities/member-invite";
 export { memberRemove } from "./capabilities/member-remove";
@@ -125,6 +132,8 @@ export type {
   ChatThreadRecord,
   ChatThreadSummaryRecord,
   ChangesPublisher,
+  MediaRow,
+  MediaRowStore,
   MemberRecord,
   MembershipRecord,
   OrganizationFacts,

@@ -88,6 +88,11 @@ jobs:
       - name: Migrate, seed and install the policies
         run: pnpm db:setup
 
+      # The bucket lives outside the migrations (docs/architecture/media-store.md),
+      # so the media end-to-end run needs it before the app accepts an upload.
+      - name: Create the media bucket
+        run: pnpm media:bucket
+
       - name: Check the gateway
         run: pnpm stack:check
 

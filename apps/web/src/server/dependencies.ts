@@ -1,6 +1,6 @@
 import type { WorkspaceReader } from "@v2/capabilities";
-import { createWorkspaceStore } from "@v2/db";
-import type { WorkspaceStore } from "@v2/db";
+import { createMediaStore, createWorkspaceStore } from "@v2/db";
+import type { MediaStore, WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
 import type { RoomService } from "@v2/room-client";
 
@@ -9,10 +9,12 @@ import { resolveCanvasService } from "./canvas-service";
 import { databaseHandle } from "./database";
 import { resolveDocService } from "./doc-service";
 import { organizationGateway } from "./identity/organization-gateway";
+import { mediaStorage } from "./media";
 import { threadGateway } from "./thread-gateway";
 import type { AppDependencies } from "./workspace-view";
 
 let store: WorkspaceStore | null = null;
+let mediaStore: MediaStore | null = null;
 let cached: AppDependencies | null = null;
 
 function asRoomService(service: { httpUrl: string; secret: string } | null): RoomService | null {
@@ -24,6 +26,9 @@ export function getDependencies(): AppDependencies {
 
   const workspaceStore = store ?? createWorkspaceStore(databaseHandle);
   store = workspaceStore;
+
+  const mediaRows = mediaStore ?? createMediaStore(databaseHandle);
+  mediaStore = mediaRows;
 
   const workspaces: WorkspaceReader = {
     async findById(id) {
@@ -66,6 +71,8 @@ export function getDependencies(): AppDependencies {
     organizations: organizationGateway(),
     billing: billingGateway(),
     threads: threadGateway(),
+    media: mediaStorage(),
+    mediaRows,
     audit: workspaceStore.audit,
   };
   cached = dependencies;

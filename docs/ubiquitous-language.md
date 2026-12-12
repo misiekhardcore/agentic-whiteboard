@@ -104,11 +104,13 @@ is a defect.
 
 ## Media
 
-| Term          | Definition                                                                                                                                                                               | Owner       |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| media         | A stored file: its row in Postgres plus its bytes in object storage. Scoped to the account it was uploaded into, which is what decides who may read it; only its uploader may delete it. | `lib/media` |
-| media account | The organization a media row belongs to, taken from the board the file was uploaded from. A null account is the uploader's own file.                                                     | `lib/media` |
-| storage key   | The name a media object is stored under in the bucket. Never shown to a browser; a reader asks the app for the file by its media id instead.                                             | `lib/media` |
+| Term          | Definition                                                                                                                                                                               | Owner                   |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| media         | A stored image: its row in Postgres plus its bytes in object storage. Scoped to the account it was uploaded into, which is what decides who may read it; only its uploader may delete it. | `packages/capabilities` |
+| media row     | The record a read or a delete is answered from: id, uploader, account, sniffed content type, byte size and storage key. The bytes never enter the database.                              | `packages/db`           |
+| media storage port | The object store as a capability sees it: put a bounded blob under a key, read it back, drop it. The adapter owns the protocol; nothing above it names a URL or a bucket.            | `packages/contracts`    |
+| storage key   | The name a media object is stored under in the bucket, minted with the media id. Never shown to a browser; a reader asks the app for the file by its media id instead.                    | `packages/capabilities` |
+| media bucket  | The private bucket every media object is written into, created once with `pnpm media:bucket`. An app without it answers 503 rather than writing a row it cannot read back.               | `packages/config`       |
 
 ## Billing and plans
 
