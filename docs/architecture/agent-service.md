@@ -163,9 +163,9 @@ mind.
   withdraw yet, and there is no reservation to settle.
 - Quota enforcement: reserve and settle against a usage ledger. This slice only
   records token usage.
-- Conversation titles, read-aloud and voice input. They were one-shot v1
-  surfaces and are not present in the v2 tree; when they land they stay one-shot
-  calls and do not become runs.
+- Read-aloud and voice input. They were one-shot v1 surfaces and are not
+  present in the v2 tree; when they land they stay one-shot calls and do not
+  become runs.
 - Replaying a live stream into a second tab. Reconnect reads the checkpoint and
   the run's status; it does not resume the socket.
 - Automatic retry of an interrupted turn.
@@ -184,4 +184,29 @@ the runaway case the limit still guards: a thousand supersteps means a loop, not
 a long request, and the run ends rather than spending forever. Cost and loop
 control stay where they belong: the approval gate, the rate-limit waits and the
 usage ledger.
+
+## Revision 2026-12-11: the agent names a thread after its first turn
+
+A thread's title has two halves. The web derives it from the first prompt when
+the first turn opens. The service then names it once, after the turn settles,
+from the checkpoint it just wrote: the first prompt and the first reply,
+cleaned to one line and capped at `CHAT_TITLE_MAX`. It runs unawaited in
+`startTurn`, so it never delays the stream, never changes `updated_at` and can
+never fail the run.
+
+The job asks only on the thread's first answered turn: the checkpoint holds one
+prompt and at least one reply. A later turn reads the checkpoint, finds two
+prompts and returns, so it asks no model and writes nothing. The write is a
+plain `ThreadStore.rename`: a title is just a title, so nothing records who
+wrote it. The model's name replaces an earlier rename, and a rename made after
+it stays, because no later turn names the thread.
+
+The title model is its own configuration, `TITLE_AI_*`, which may point at a
+different server from the agent's; without it the run's model names the thread,
+and with no model at all the job does nothing. A failure, a timeout or a reply
+that cleans to nothing logs `[ai] titles …` and leaves the derived title, so a
+retry of the first turn names the thread then rather than a queue. This adds no
+capability, tool or approval: it is a system write inside a run. The one
+capability change is that `chat.thread.rename` admits an agent actor for the
+thread its run answers for.
 

@@ -200,7 +200,7 @@ export const readChatThread = defineCapability<
 export const renameChatThread = defineCapability<
   { threadId: string; title: string },
   { thread: ChatThreadSummaryRecord },
-  ChatThreadRecord | typeof AGENT_CALL
+  ChatThreadRecord
 >({
   name: "chat.thread.rename",
   description: "Rename one of the person's chats; nothing else changes.",
@@ -209,16 +209,12 @@ export const renameChatThread = defineCapability<
     title: z.string().trim().min(1).max(CHAT_TITLE_MAX),
   }),
   authorize: async (context, input) => {
-    if (context.actor.type === "agent") return AGENT_CALL;
-
     const thread = await context.threads.findById(input.threadId);
     if (thread === null) return null;
 
     return can(context.actor, "thread.write", thread) ? thread : null;
   },
   run: async (context, input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.rename"]);
-
     const renamed = await context.threads.rename({ id: thread.id, title: input.title });
     return success({ thread: summaryOf(renamed) });
   },

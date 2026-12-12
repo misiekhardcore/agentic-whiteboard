@@ -235,6 +235,81 @@ describe("the agent's tool catalog", () => {
     ]);
   });
 
+  it("renames a thread for the agent, settling the title it names", async () => {
+    const renamed: { id: string; title: string }[] = [];
+    const threads = {
+      findById: (id: string) =>
+        Promise.resolve(
+          id === "thread-1"
+            ? {
+                id,
+                userId: run.requestedByUserId,
+                accountId: run.accountId,
+                workspaceId: null,
+                workspaceName: null,
+                title: "New chat",
+                branchedFromId: null,
+                branchedFromMessageId: null,
+                archivedAt: null,
+                deletedAt: null,
+                updatedAt: "2026-12-11T10:00:00.000Z",
+              }
+            : null,
+        ),
+      list: () => Promise.reject(new Error("not used")),
+      create: () => Promise.reject(new Error("not used")),
+      fork: () => Promise.reject(new Error("not used")),
+      rename: (input: { id: string; title: string }) => {
+        renamed.push(input);
+        return Promise.resolve({
+          id: input.id,
+          userId: run.requestedByUserId,
+          accountId: run.accountId,
+          workspaceId: null,
+          workspaceName: null,
+          title: input.title,
+          branchedFromId: null,
+          branchedFromMessageId: null,
+          archivedAt: null,
+          deletedAt: null,
+          updatedAt: "2026-12-11T10:00:00.000Z",
+        });
+      },
+      setArchived: () => Promise.reject(new Error("not used")),
+      remove: () => Promise.reject(new Error("not used")),
+    };
+    const catalog = createToolCatalog({
+      workspaces: {
+        findById: () => Promise.reject(new Error("not used")),
+        list: () => Promise.reject(new Error("not used")),
+        create: () => Promise.reject(new Error("not used")),
+        setArchived: () => Promise.reject(new Error("not used")),
+        update: () => Promise.reject(new Error("not used")),
+      },
+      rooms: createInMemoryRoomOwner(),
+      threads,
+    });
+
+    const prepared = preparedOf(
+      await catalog.prepare(
+        {
+          id: "call-1",
+          name: "chat.thread.rename",
+          args: { threadId: "thread-1", title: "Invoicing" },
+        },
+        run,
+      ),
+    );
+
+    const result = await catalog.execute(prepared, run);
+
+    expect(result).toMatchObject({
+      ok: true,
+      output: { ok: true, thread: { title: "Invoicing" } },
+    });
+    expect(renamed).toEqual([{ id: "thread-1", title: "Invoicing" }]);
+  });
+
   it("sends the provider the capability's own schema, limits included", () => {
     const definition = catalogFor()
       .catalog.definitions()

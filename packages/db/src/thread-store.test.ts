@@ -140,6 +140,17 @@ describe("the chat thread store", () => {
     });
   });
 
+  it("writes a model title over an earlier rename, and keeps a later rename", async () => {
+    const thread = await openThread();
+
+    await store.rename(thread.id, "Q1 launch");
+    await store.rename(thread.id, "Invoicing schema");
+    await expect(store.findById(thread.id)).resolves.toMatchObject({ title: "Invoicing schema" });
+
+    await store.rename(thread.id, "Q1 launch");
+    await expect(store.findById(thread.id)).resolves.toMatchObject({ title: "Q1 launch" });
+  });
+
   it("renames without touching the context or the archive state", async () => {
     const thread = await openThread();
 
