@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import {
   enterDemoWorkspace,
@@ -15,22 +16,13 @@ const PNG_BASE64 =
 
 const png = (): Buffer => Buffer.from(PNG_BASE64, "base64");
 
-async function openBoard(page: import("@playwright/test").Page): Promise<void> {
+async function openBoard(page: Page): Promise<void> {
   await page.goto(`/workspaces/${DEMO_WORKSPACE}`);
   await expect(page).toHaveURL(new RegExp(`/workspaces/${DEMO_WORKSPACE}$`));
   await expect(page.locator(".doc-body")).toBeVisible();
 }
 
-test("pasting an image stores it, shows it to a second session and keeps it after a reload", async ({
-  page,
-  browser,
-}) => {
-  await enterDemoWorkspace(page);
-  await openBoard(page);
-
-  const body = page.locator(".doc-body");
-  await body.click();
-
+async function pasteImage(page: Page): Promise<string> {
   const upload = page.waitForResponse(
     (response) => response.url().includes("/api/media") && response.request().method() === "POST",
   );
@@ -47,11 +39,34 @@ test("pasting an image stores it, shows it to a second session and keeps it afte
       );
   }, PNG_BASE64);
 
-  await expect(page).toHaveURL(new RegExp(`/workspaces/${DEMO_WORKSPACE}$`));
-
   const created = await upload;
   expect(created.status()).toBe(201);
-  const { id: mediaId } = (await created.json()) as { id: string };
+
+  return ((await created.json()) as { id: string }).id;
+}
+
+async function saveDocument(page: Page): Promise<void> {
+  const saved = page.waitForResponse(
+    (response) => response.url().includes("/save") && response.request().method() === "POST",
+  );
+
+  await page.keyboard.press("Control+s");
+  expect((await saved).status()).toBe(200);
+}
+
+test("pasting an image stores it, shows it to a second session and keeps it after a reload", async ({
+  page,
+  browser,
+}) => {
+  await enterDemoWorkspace(page);
+  await openBoard(page);
+
+  const body = page.locator(".doc-body");
+  await body.click();
+
+  const mediaId = await pasteImage(page);
+
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${DEMO_WORKSPACE}$`));
 
   const image = page.locator(`img[data-media-id="${mediaId}"]`);
   await expect(image).toBeVisible({ timeout: 30_000 });
@@ -91,6 +106,44 @@ test("pasting an image stores it, shows it to a second session and keeps it afte
   await expect(
     page
       .locator(`figure[data-media-id="${mediaId}"]`)
+      .getByText("This image is no longer available."),
+  ).toBeVisible({ timeout: 30_000 });
+});
+
+test("an image stays across a reload, leaves the document when removed, and becomes a placeholder when its media is deleted", async ({
+  page,
+}) => {
+  await enterDemoWorkspace(page);
+  await openBoard(page);
+
+  await page.locator(".doc-body").click();
+  const mediaId = await pasteImage(page);
+  const image = page.locator(`img[data-media-id="${mediaId}"]`);
+  await expect(image).toBeVisible({ timeout: 30_000 });
+
+  await saveDocument(page);
+  await page.reload();
+  await expect(page.locator(`img[data-media-id="${mediaId}"]`)).toBeVisible({ timeout: 30_000 });
+
+  await page.locator(`figure[data-media-id="${mediaId}"]`).click();
+  await page.keyboard.press("Backspace");
+  await expect(page.locator(`figure[data-media-id="${mediaId}"]`)).toHaveCount(0);
+
+  await saveDocument(page);
+  await page.reload();
+  await expect(page.locator(`figure[data-media-id="${mediaId}"]`)).toHaveCount(0);
+
+  await page.locator(".doc-body").click();
+  const secondId = await pasteImage(page);
+  await expect(page.locator(`img[data-media-id="${secondId}"]`)).toBeVisible({ timeout: 30_000 });
+
+  const removed = await page.request.delete(`/api/media/${secondId}`);
+  expect(removed.status()).toBe(204);
+
+  await page.reload();
+  await expect(
+    page
+      .locator(`figure[data-media-id="${secondId}"]`)
       .getByText("This image is no longer available."),
   ).toBeVisible({ timeout: 30_000 });
 });
