@@ -80,3 +80,56 @@ test("a member does not see Members, and the route answers as missing", async ({
     await memberContext.close();
   }
 });
+
+test("the free plan refuses a fourth workspace and a delete frees a slot", async ({ page }) => {
+  await signUp(page, "Fiona Free");
+
+  for (const name of ["First plan", "Second plan", "Third plan"]) {
+    await page.goto("/workspaces");
+    await page.getByRole("button", { name: "New workspace", exact: true }).click();
+    await page.getByLabel("Workspace name").fill(name);
+    await page.getByRole("button", { name: "Create workspace" }).click();
+    await page.waitForURL(/\/workspaces\/[^/]+$/);
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+  }
+
+  await page.goto("/workspaces");
+  await expect(
+    page.getByText("This account is at its workspace limit", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByText("3 of 3 workspaces are in use on the Free plan.")).toBeVisible();
+
+  await page.goto("/dashboard/billing");
+  await expect(page.locator("dd").filter({ hasText: "3 of 3" })).toBeVisible();
+
+  await page.goto("/workspaces");
+  await page.getByRole("button", { name: "New workspace", exact: true }).click();
+  await page.getByLabel("Workspace name").fill("Fourth plan");
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await expect(
+    page.getByText("This account has 3 of 3 workspaces on the Free plan.", { exact: false }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("link", { name: /Fourth plan/ })).toHaveCount(0);
+
+  await page.getByRole("link", { name: /Second plan/ }).click();
+  await page.waitForURL(/\/workspaces\/[^/]+$/);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByTestId("workspace-delete").click();
+  await page.waitForURL((url) => url.pathname === "/workspaces");
+
+  await expect(page.getByRole("link", { name: /Second plan/ })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /First plan/ })).toBeVisible();
+  await expect(
+    page.getByText("This account is at its workspace limit", { exact: false }),
+  ).toHaveCount(0);
+
+  await page.getByRole("button", { name: "New workspace", exact: true }).click();
+  await page.getByLabel("Workspace name").fill("Fourth plan");
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await page.waitForURL(/\/workspaces\/[^/]+$/);
+  await expect(page.getByRole("heading", { name: "Fourth plan" })).toBeVisible();
+
+  await page.goto("/workspaces");
+  await expect(page.getByText("3 of 3 workspaces are in use on the Free plan.")).toBeVisible();
+});
