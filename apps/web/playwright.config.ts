@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 import { loadEnvironment } from "@v2/config/env";
 
+import { E2E_PRICE_IDS, E2E_STRIPE_WEBHOOK_SECRET } from "./e2e/billing-webhook";
+
 loadEnvironment(fileURLToPath(new URL("../../", import.meta.url)));
 
 const webPort = process.env.E2E_WEB_PORT ?? "3100";
@@ -43,6 +45,10 @@ const serviceEnv = {
   REALTIME_BROADCAST_URL: sinkUrl,
   AGENT_URL: agentUrl,
   AGENT_SERVICE_SECRET: agentSecret,
+  STRIPE_WEBHOOK_SECRET: E2E_STRIPE_WEBHOOK_SECRET,
+  STRIPE_PRICE_PRO: E2E_PRICE_IDS.pro,
+  STRIPE_PRICE_TEAM: E2E_PRICE_IDS.team,
+  STRIPE_PRICE_ENTERPRISE: E2E_PRICE_IDS.enterprise,
 };
 
 export default defineConfig({

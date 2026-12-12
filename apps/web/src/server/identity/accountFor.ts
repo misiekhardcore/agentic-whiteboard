@@ -11,7 +11,7 @@ export function accountFor({
   activeOrganizationId: string | null;
   membership: IdentityMembership | null;
 }): Account {
-  if (activeOrganizationId !== null && membership !== null) {
+  if (activeOrganizationId !== null && membership !== null && !membership.personal) {
     return {
       id: activeOrganizationId,
       organizationId: activeOrganizationId,

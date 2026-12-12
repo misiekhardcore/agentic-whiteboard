@@ -1,4 +1,4 @@
-import { and, count, desc, eq, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
@@ -9,7 +9,6 @@ import {
   entitlement,
   member,
   organization,
-  user,
 } from "./schema";
 
 export type BillingOwnerType = "person" | "organization";
@@ -21,13 +20,12 @@ export type BillingOwnerRecord = {
   personal: boolean;
   role: string | null;
   activeMembers: number;
+  memberId: string;
 };
 
 export type EntitlementRecord = {
   planId: string;
   seats: number;
-  creditsUsed: number;
-  creditsReserved: number;
   periodStart: Date;
   periodEnd: Date;
 };
@@ -132,8 +130,6 @@ function entitlementOf(row: typeof entitlement.$inferSelect | undefined): Entitl
   return {
     planId: row.planId,
     seats: row.seats,
-    creditsUsed: row.creditsUsed,
-    creditsReserved: row.creditsReserved,
     periodStart: row.periodStart,
     periodEnd: row.periodEnd,
   };
@@ -168,29 +164,44 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
   return {
     async account({ userId, accountId }) {
       if (accountId === userId) {
-        const people = await database
-          .select({ id: user.id, name: user.name })
-          .from(user)
-          .where(eq(user.id, userId))
+        const rows = await database
+          .select({ id: organization.id, name: organization.name, memberId: member.id })
+          .from(organization)
+          .innerJoin(
+            member,
+            and(
+              eq(member.organizationId, organization.id),
+              eq(member.userId, organization.id),
+              isNull(member.revokedAt),
+            ),
+          )
+          .where(and(eq(organization.id, userId), eq(organization.personal, true)))
           .limit(1);
-        const person = people.at(0);
-        if (person === undefined) return null;
+        const personal = rows.at(0);
+        if (personal === undefined) return null;
 
         return {
           ownerType: "person",
-          ownerId: person.id,
-          name: person.name,
+          ownerId: personal.id,
+          name: personal.name,
           personal: true,
           role: null,
           activeMembers: 1,
+          memberId: personal.memberId,
         };
       }
 
       const memberships = await database
-        .select({ organizationName: organization.name, role: member.role })
+        .select({ organizationName: organization.name, role: member.role, memberId: member.id })
         .from(member)
         .innerJoin(organization, eq(organization.id, member.organizationId))
-        .where(and(eq(member.organizationId, accountId), eq(member.userId, userId)))
+        .where(
+          and(
+            eq(member.organizationId, accountId),
+            eq(member.userId, userId),
+            isNull(member.revokedAt),
+          ),
+        )
         .limit(1);
       const membership = memberships.at(0);
       if (membership === undefined) return null;
@@ -198,7 +209,7 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
       const totals = await database
         .select({ value: count() })
         .from(member)
-        .where(eq(member.organizationId, accountId));
+        .where(and(eq(member.organizationId, accountId), isNull(member.revokedAt)));
 
       return {
         ownerType: "organization",
@@ -207,6 +218,7 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
         personal: false,
         role: membership.role,
         activeMembers: Math.max(1, Number(totals.at(0)?.value ?? 1)),
+        memberId: membership.memberId,
       };
     },
 
@@ -341,8 +353,6 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
           ownerId: owner.ownerId,
           planId,
           seats,
-          creditsUsed: 0,
-          creditsReserved: 0,
           periodStart: new Date(periodStart),
           periodEnd: new Date(periodEnd),
         })
@@ -353,8 +363,6 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
             seats: sql`excluded.seats`,
             periodStart: sql`excluded.period_start`,
             periodEnd: sql`excluded.period_end`,
-            creditsUsed: sql`case when ${entitlement.periodStart} = excluded.period_start then ${entitlement.creditsUsed} else 0 end`,
-            creditsReserved: sql`case when ${entitlement.periodStart} = excluded.period_start then ${entitlement.creditsReserved} else 0 end`,
             updatedAt: new Date(),
           },
         });

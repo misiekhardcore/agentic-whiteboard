@@ -3,69 +3,68 @@ import { and, eq, sql } from "drizzle-orm";
 import type { AgentDatabase } from "./agent-store";
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
-import { agentRun, creditReservation, entitlement } from "./schema";
+import { agentRun, creditReservation, creditUsage } from "./schema";
 
 export type CreditOwner = { ownerType: string; ownerId: string };
 
+export type CreditPeriod = { start: Date; end: Date };
+
+export type CreditUsage = { used: number; reserved: number };
+
 export type CreditStore = {
   reserve(input: {
-    owner: CreditOwner;
+    memberId: string;
+    payer: CreditOwner;
+    period: CreditPeriod;
     runId: string;
     credits: number;
     limit: number;
     now: Date;
   }): Promise<{ state: "reserved" } | { state: "refused" }>;
-  settle(input: {
-    owner: CreditOwner;
-    runId: string;
-    credits: number;
-    now: Date;
-  }): Promise<boolean>;
+  settle(input: { runId: string; credits: number; now: Date }): Promise<boolean>;
   reconcile(input: {
-    owner: CreditOwner;
+    memberId: string;
     now: Date;
     creditsFor: (tokens: number) => number;
   }): Promise<number>;
+  usage(input: {
+    memberId: string;
+    payer: CreditOwner;
+    period: CreditPeriod;
+  }): Promise<CreditUsage>;
   close(): Promise<void>;
 };
 
 export type CreditStores = CreditStore;
 
-function ownerCondition(owner: CreditOwner) {
+function usageRow(input: { memberId: string; periodStart: Date }) {
   return and(
-    eq(creditReservation.ownerType, owner.ownerType),
-    eq(creditReservation.ownerId, owner.ownerId),
+    eq(creditUsage.memberId, input.memberId),
+    eq(creditUsage.periodStart, input.periodStart),
   );
 }
 
 export function creditStores(database: AgentDatabase): CreditStores {
-  async function settle(input: {
-    owner: CreditOwner;
-    runId: string;
-    credits: number;
-    now: Date;
-  }): Promise<boolean> {
+  async function settle(input: { runId: string; credits: number; now: Date }): Promise<boolean> {
     return database.transaction(async (tx) => {
       const removed = await tx
         .delete(creditReservation)
-        .where(and(ownerCondition(input.owner), eq(creditReservation.runId, input.runId)))
+        .where(eq(creditReservation.runId, input.runId))
         .returning();
       const reservation = removed.at(0);
       if (reservation === undefined) return false;
 
       await tx
-        .update(entitlement)
+        .update(creditUsage)
         .set({
-          creditsReserved: sql`greatest(${entitlement.creditsReserved} - ${reservation.credits}, 0)`,
-          creditsUsed: sql`${entitlement.creditsUsed} + ${input.credits}`,
-          updatedAt: input.now,
+          reserved: sql`greatest(${creditUsage.reserved} - ${reservation.credits}, 0)`,
+          used: sql`${creditUsage.used} + ${input.credits}`,
         })
         .where(
-          and(
-            eq(entitlement.ownerType, input.owner.ownerType),
-            eq(entitlement.ownerId, input.owner.ownerId),
-            eq(entitlement.periodStart, reservation.periodStart),
-          ),
+          usageRow({
+            memberId: reservation.memberId,
+            periodStart: reservation.periodStart,
+          }),
         );
 
       return true;
@@ -79,10 +78,12 @@ export function creditStores(database: AgentDatabase): CreditStores {
           .insert(creditReservation)
           .values({
             runId: input.runId,
-            ownerType: input.owner.ownerType,
-            ownerId: input.owner.ownerId,
+            ownerType: input.payer.ownerType,
+            ownerId: input.payer.ownerId,
+            memberId: input.memberId,
             credits: input.credits,
-            periodStart: input.now,
+            periodStart: input.period.start,
+            createdAt: input.now,
           })
           .onConflictDoNothing({ target: creditReservation.runId })
           .returning({ runId: creditReservation.runId });
@@ -90,31 +91,24 @@ export function creditStores(database: AgentDatabase): CreditStores {
         if (claimed.length === 0) return { state: "reserved" };
 
         const granted = await tx
-          .update(entitlement)
-          .set({
-            creditsReserved: sql`${entitlement.creditsReserved} + ${input.credits}`,
-            updatedAt: input.now,
+          .insert(creditUsage)
+          .values({
+            memberId: input.memberId,
+            periodStart: input.period.start,
+            used: 0,
+            reserved: input.credits,
           })
-          .where(
-            and(
-              eq(entitlement.ownerType, input.owner.ownerType),
-              eq(entitlement.ownerId, input.owner.ownerId),
-              sql`${entitlement.periodEnd} > ${input.now}`,
-              sql`${entitlement.creditsUsed} + ${entitlement.creditsReserved} + ${input.credits} <= ${input.limit}`,
-            ),
-          )
-          .returning({ periodStart: entitlement.periodStart });
+          .onConflictDoUpdate({
+            target: [creditUsage.memberId, creditUsage.periodStart],
+            set: { reserved: sql`${creditUsage.reserved} + excluded.reserved` },
+            setWhere: sql`${creditUsage.used} + ${creditUsage.reserved} + excluded.reserved <= ${input.limit} and ${input.period.end.toISOString()}::timestamptz > ${input.now.toISOString()}::timestamptz`,
+          })
+          .returning({ used: creditUsage.used });
 
-        const period = granted.at(0);
-        if (period === undefined) {
+        if (granted.length === 0) {
           await tx.delete(creditReservation).where(eq(creditReservation.runId, input.runId));
           return { state: "refused" };
         }
-
-        await tx
-          .update(creditReservation)
-          .set({ periodStart: period.periodStart })
-          .where(eq(creditReservation.runId, input.runId));
 
         return { state: "reserved" };
       });
@@ -133,7 +127,7 @@ export function creditStores(database: AgentDatabase): CreditStores {
         .leftJoin(agentRun, eq(agentRun.id, creditReservation.runId))
         .where(
           and(
-            ownerCondition(input.owner),
+            eq(creditReservation.memberId, input.memberId),
             sql`(${agentRun.id} is null or ${agentRun.status} not in ('running', 'awaiting_approval'))`,
           ),
         );
@@ -141,16 +135,26 @@ export function creditStores(database: AgentDatabase): CreditStores {
       let charged = 0;
       for (const row of stale) {
         const credits = input.creditsFor((row.inputTokens ?? 0) + (row.outputTokens ?? 0));
-        const settled = await settle({
-          owner: input.owner,
-          runId: row.runId,
-          credits,
-          now: input.now,
-        });
+        const settled = await settle({ runId: row.runId, credits, now: input.now });
         if (settled) charged += credits;
       }
 
       return charged;
+    },
+
+    async usage(input) {
+      const rows = await database
+        .select({ used: creditUsage.used, reserved: creditUsage.reserved })
+        .from(creditUsage)
+        .where(
+          usageRow({
+            memberId: input.memberId,
+            periodStart: input.period.start,
+          }),
+        )
+        .limit(1);
+
+      return rows.at(0) ?? { used: 0, reserved: 0 };
     },
 
     async close() {},

@@ -1,10 +1,7 @@
 import type {
   Actor,
   AuditActorType,
-  AuditChange,
   AuditRecorder,
-  AuditSurface,
-  AuditSummary,
   ChangeBatch,
   ChatThreadContext,
   Role,
@@ -90,13 +87,18 @@ export type WorkspaceReader = {
 };
 
 export type MembershipRecord = {
+  personal: boolean;
   memberId: string;
   organizationId: string;
   userId: string;
   role: Role;
 };
 
-export type MemberRecord = MembershipRecord & {
+export type MemberRecord = {
+  memberId: string;
+  organizationId: string;
+  userId: string;
+  role: Role;
   name: string;
   email: string;
 };
@@ -215,5 +217,3 @@ export type CapabilityContext = {
   proposalId?: string | null;
   publishChanges?: ChangesPublisher;
 };
-
-export type { AuditActorType, AuditChange, AuditRecorder, AuditSurface, AuditSummary };

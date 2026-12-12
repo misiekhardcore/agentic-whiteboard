@@ -1,6 +1,6 @@
 import type { Actor } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
@@ -24,6 +24,7 @@ const personalAccount: BillingAccount = {
   personal: true,
   role: null,
   activeMembers: 1,
+  memberId: "member-1",
 };
 
 const memberAccount: BillingAccount = {
@@ -32,10 +33,17 @@ const memberAccount: BillingAccount = {
   personal: false,
   role: "member",
   activeMembers: 3,
+  memberId: "member-1",
 };
 
 function emptyRecords(): BillingRecords {
-  return { entitlement: null, subscription: null, paymentFailure: null, invoices: [] };
+  return {
+    entitlement: null,
+    credits: { used: 0, reserved: 0 },
+    subscription: null,
+    paymentFailure: null,
+    invoices: [],
+  };
 }
 
 function gateway(overrides: Partial<BillingGateway> = {}): BillingGateway {
@@ -87,12 +95,12 @@ describe("billing.read", () => {
       account: () => Promise.resolve({ ...memberAccount, role: "owner" }),
       records: () =>
         Promise.resolve({
+          credits: { used: 210, reserved: 0 },
           entitlement: {
             planId: "team",
             seats: 4,
             periodStart: inDays(-18),
             periodEnd,
-            credits: { included: 1500, used: 210 },
           },
           subscription: {
             provider: "stripe",
@@ -135,12 +143,12 @@ describe("billing.read", () => {
       records: () =>
         Promise.resolve({
           ...emptyRecords(),
+          credits: { used: 100, reserved: 0 },
           entitlement: {
             planId: "enterprise",
             seats: 3,
             periodStart: inDays(-21),
             periodEnd,
-            credits: { included: 6000, used: 100 },
           },
           subscription: {
             provider: "stripe",
@@ -172,12 +180,12 @@ describe("billing.read", () => {
       records: () =>
         Promise.resolve({
           ...emptyRecords(),
+          credits: { used: 0, reserved: 0 },
           entitlement: {
             planId: "pro",
             seats: 1,
             periodStart: inDays(-40),
             periodEnd: inDays(-1),
-            credits: { included: 1500, used: 1500 },
           },
         }),
     });
@@ -247,5 +255,80 @@ describe("billing.read", () => {
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
     expect(result.error).toContain("I cannot do this for you.");
+  });
+
+  it("answers each person with their own figure, not the account's", async () => {
+    const periodEnd = inDays(12);
+    const records = vi.fn((input: { owner: unknown; memberId: string }) =>
+      Promise.resolve({
+        ...emptyRecords(),
+        credits:
+          input.memberId === "member-1" ? { used: 210, reserved: 5 } : { used: 40, reserved: 0 },
+        entitlement: {
+          planId: "team",
+          seats: 4,
+          periodStart: inDays(-18),
+          periodEnd,
+        },
+      } satisfies BillingRecords),
+    );
+    const account = (input: { userId: string }): Promise<BillingAccount> =>
+      Promise.resolve({
+        ...memberAccount,
+        memberId: input.userId === "user-2" ? "member-2" : "member-1",
+      });
+
+    const ada = await invoke(
+      billingRead,
+      context({ ...person, accountId: "org-1" }, gateway({ account, records })),
+      {},
+    );
+    const teammate = await invoke(
+      billingRead,
+      context(
+        { type: "user", userId: "user-2", accountId: "org-1" },
+        gateway({ account, records }),
+      ),
+      {},
+    );
+
+    if (!ada.ok || !teammate.ok) throw new Error("expected both reads to succeed");
+    expect(ada.view.credits).toMatchObject({ used: 210, reserved: 5 });
+    expect(teammate.view.credits).toMatchObject({ used: 40, reserved: 0 });
+    expect(records.mock.calls.map((call) => call[0].memberId)).toEqual(["member-1", "member-2"]);
+  });
+
+  it("raises included on an upgrade mid-period and keeps used", async () => {
+    const periodEnd = inDays(12);
+    const onPlan = (planId: "team" | "enterprise") =>
+      gateway({
+        account: () => Promise.resolve(memberAccount),
+        records: () =>
+          Promise.resolve({
+            ...emptyRecords(),
+            credits: { used: 210, reserved: 0 },
+            entitlement: {
+              planId,
+              seats: 4,
+              periodStart: inDays(-18),
+              periodEnd,
+            },
+          }),
+      });
+
+    const team = await invoke(
+      billingRead,
+      context({ ...person, accountId: "org-1" }, onPlan("team")),
+      {},
+    );
+    const enterprise = await invoke(
+      billingRead,
+      context({ ...person, accountId: "org-1" }, onPlan("enterprise")),
+      {},
+    );
+
+    if (!team.ok || !enterprise.ok) throw new Error("expected both reads to succeed");
+    expect(team.view.credits).toMatchObject({ limit: 1500, used: 210 });
+    expect(enterprise.view.credits).toMatchObject({ limit: 6000, used: 210 });
   });
 });

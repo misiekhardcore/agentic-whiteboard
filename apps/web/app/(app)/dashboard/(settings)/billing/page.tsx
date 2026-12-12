@@ -46,6 +46,11 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
     ? `Your plan stays active until ${formatDay(view.subscription.currentPeriodEnd)}.`
     : null;
 
+  const allowance =
+    view.account.ownerType === "organization"
+      ? `Every seat gets ${formatCreditsPerMonth(view.plan.creditsPerMonth)}. These are your own credits, not a shared pool.`
+      : formatCreditsPerMonth(view.plan.creditsPerMonth);
+
   return (
     <>
       <header className="flex flex-col gap-1">
@@ -82,36 +87,51 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
         </CardHeader>
 
         <CardContent className="flex flex-col gap-4">
-          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-5">
-            <div>
-              <dt className="text-muted-foreground">Seats</dt>
-              <dd className="font-medium">{view.seats}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Credits used</dt>
-              <dd className="font-medium">{formatCredits(view.credits.used)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Reserved</dt>
-              <dd className="font-medium">{formatCredits(view.credits.reserved)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Limit</dt>
-              <dd className="font-medium">{formatCredits(view.credits.limit)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Period ends</dt>
-              <dd className="font-medium">{view.periodEnd ? formatDay(view.periodEnd) : "—"}</dd>
-            </div>
-          </dl>
+          <section className="flex flex-col gap-2">
+            <h2 className="font-display text-h3 font-semibold">The bill</h2>
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div>
+                <dt className="text-muted-foreground">Owner</dt>
+                <dd className="font-medium">{view.account.name}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Seats</dt>
+                <dd className="font-medium">{view.seats}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Period ends</dt>
+                <dd className="font-medium">{view.periodEnd ? formatDay(view.periodEnd) : "—"}</dd>
+              </div>
+            </dl>
+          </section>
 
-          <p className="text-sm text-muted-foreground">
-            {formatCredits(view.credits.remaining)} left until the period ends.
-          </p>
+          <section className="flex flex-col gap-2">
+            <h2 className="font-display text-h3 font-semibold">Your credits</h2>
+            <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <dt className="text-muted-foreground">Used</dt>
+                <dd className="font-medium">{formatCredits(view.credits.used)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Reserved by live runs</dt>
+                <dd className="font-medium">{formatCredits(view.credits.reserved)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Included each period</dt>
+                <dd className="font-medium">{formatCredits(view.credits.limit)}</dd>
+              </div>
+              <div>
+                <dt className="text-muted-foreground">Resets</dt>
+                <dd className="font-medium">{view.periodEnd ? formatDay(view.periodEnd) : "—"}</dd>
+              </div>
+            </dl>
 
-          <p className="text-sm text-muted-foreground">
-            {formatCreditsPerMonth(view.plan.creditsPerMonth)}
-          </p>
+            <p className="text-sm text-muted-foreground">
+              {formatCredits(view.credits.remaining)} left until the period resets.
+            </p>
+
+            <p className="text-sm text-muted-foreground">{allowance}</p>
+          </section>
 
           {planEnds === null ? null : <p className="text-sm">{planEnds}</p>}
 

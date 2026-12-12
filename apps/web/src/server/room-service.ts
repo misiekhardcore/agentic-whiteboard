@@ -1,5 +1,5 @@
 import { serviceFromEnvironment } from "@v2/room-client";
-import type { FetchLike, RoomService } from "@v2/room-client";
+import type { RoomService } from "@v2/room-client";
 
 export type WebRoomService = RoomService & {
   wsUrl: string;
@@ -21,5 +21,3 @@ export function resolveWebRoomService(
 
   return { wsUrl, ...service };
 }
-
-export type { FetchLike };

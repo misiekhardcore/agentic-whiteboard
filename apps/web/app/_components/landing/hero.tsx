@@ -1,7 +1,7 @@
 import { Button } from "@konopskidev/ui/components/button";
 import Link from "next/link";
 
-import { CanvasMock } from "./surface-mocks";
+import { CanvasMock } from "./surface-mocks/canvas-mock";
 
 import { landing } from "@/app/_data/landing";
 

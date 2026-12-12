@@ -29,6 +29,7 @@ it rather than repeating its argument.
 | The identity JWT names person and account but never a role. | A token that outlives a role change must not carry the old role. |
 | The edge proxy reads cookie presence only and is never the authority; the `(app)` layout resolves the real actor. | Redirecting cookie-bearing visitors produces loops after sign-out and reset. |
 | A session is a row, so signing out deletes it and a copied cookie authenticates nothing. | Revocation has to be immediate. |
+| Removing a member sets `member.revoked_at`; the row is never deleted, and only a live row grants authority or holds a seat. | The period's spend and the bill must outlive the membership. [membership-history](membership-history.md) |
 
 ## Authorization and capabilities
 
@@ -116,6 +117,8 @@ it rather than repeating its argument.
 | A partial unique index makes "one live turn per conversation" a schema fact. | Opening a turn cannot race a read-then-write. |
 | Entitlements are keyed by `(owner_type, owner_id)` and a trigger grants the free plan on creation. | Every owner has a plan without a background job. |
 | Identity tables keep Better Auth's model and field names. | Its Drizzle adapter resolves by name; renaming breaks the adapter. |
+| A personal account is a one-person organization whose id is the person's. | Every account-scoped row already stores that id, so nothing moves, and membership-based code has a row for both kinds of account. |
+| A personal organization is never shared: no invitations, no removals, no role changes. | A per-seat price with an invitable one-person organization is a different product. |
 
 ## Configuration, tooling and environments
 

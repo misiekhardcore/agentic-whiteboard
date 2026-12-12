@@ -83,6 +83,14 @@ no authority; when the session now says B, the workspace it names belongs to A,
 asked to do anything. The account is carried by the session at submit time, and
 the resource is the thing that decides whether the request is in scope.
 
+### 3a. A personal account is a one-person organization
+
+A person's account has a real `organization` row and an owner `member` row. Its
+id is the person's id, so every `account_id` already written keeps its meaning,
+and `owner_type` for its plan stays `person`. The row is `personal`, and that
+flag keeps it out of the organization lists, out of the one-organization cap and
+out of every invitation. See [personal-accounts](personal-accounts.md).
+
 ### 4. Pre-auth flows are not capabilities
 
 Sign-up, sign-in, reset and invitation acceptance run with no actor, so they are

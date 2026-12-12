@@ -9,7 +9,7 @@ export {
   TOKENS_PER_CREDIT,
   upgradePath,
 } from "./billing/credits";
-export type { CreditBudget, RunBudget, UpgradePath } from "./billing/credits";
+export type { CreditBudget, CreditUsage, RunBudget, UpgradePath } from "./billing/credits";
 export { applyBillingEvent } from "./billing/apply-event";
 export type {
   BillingEvent,

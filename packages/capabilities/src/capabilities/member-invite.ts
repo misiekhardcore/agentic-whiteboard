@@ -7,6 +7,7 @@ import { can } from "../can";
 import type { MembershipRecord } from "../context";
 import { defineCapability } from "../define";
 import { personOf } from "../internals";
+import { PERSONAL_ACCOUNT_MEMBERS } from "../personal-account";
 import { refusal, success } from "../result";
 
 export const memberInvite = defineCapability<
@@ -31,6 +32,8 @@ export const memberInvite = defineCapability<
   },
   run: async (context, input, membership) => {
     if (membership === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member.invite"]);
+
+    if (membership.personal) return refusal("forbidden", PERSONAL_ACCOUNT_MEMBERS);
 
     const allowed = can(context.actor, "member.invite", {
       accountId: membership.organizationId,

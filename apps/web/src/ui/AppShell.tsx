@@ -2,9 +2,9 @@ import { SidebarProvider } from "@konopskidev/ui/components/sidebar";
 import type { ReactNode } from "react";
 
 import { Header } from "./Header";
-import type { ShellUsage } from "./Header";
 import { DashboardSidebar } from "./navigation/DashboardSidebar";
 import { navigationFor } from "./navigation/navigationItems";
+import type { ShellUsage } from "./usage";
 
 import type { SessionActor } from "@/src/server/identity/types";
 

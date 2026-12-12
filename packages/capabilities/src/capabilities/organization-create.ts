@@ -45,7 +45,7 @@ export const organizationCreate = defineCapability<
     if (facts.ownedOrganizations >= 1) {
       return refusal(
         "forbidden",
-        "You already own an organization. Switch to it from the account menu to manage it.",
+        "You already own a shared organization. Switch to it from the account menu to manage it.",
       );
     }
 

@@ -10,22 +10,11 @@ import {
   upgradePath,
 } from "./credits";
 import { defaultPlan, planById } from "./plans";
-import type { Entitlement } from "./types";
 
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
 
-function entitlement(overrides: Partial<Entitlement> = {}): Entitlement {
-  return {
-    planId: "free",
-    seats: 1,
-    periodStart: inDays(-10),
-    periodEnd: inDays(20),
-    credits: { included: 60, used: 0 },
-    reserved: 0,
-    ...overrides,
-  };
-}
+const usage = (used: number, reserved = 0) => ({ used, reserved });
 
 describe("credits", () => {
   it("counts a thousand tokens as one credit and rounds a part up", () => {
@@ -38,10 +27,7 @@ describe("credits", () => {
   });
 
   it("subtracts both used and reserved credits from the limit", () => {
-    const budget = creditBudget(
-      defaultPlan(),
-      entitlement({ credits: { included: 60, used: 21 }, reserved: 4 }),
-    );
+    const budget = creditBudget(defaultPlan(), usage(21, 4));
 
     expect(budget).toEqual({
       limit: 60,
@@ -52,31 +38,32 @@ describe("credits", () => {
     });
   });
 
-  it("ignores usage that belongs to another plan or an ended period", () => {
-    const budget = creditBudget(defaultPlan(), entitlement({ planId: "pro" }));
+  it("states one person's allowance even on a per-seat plan", () => {
+    const team = planById("team");
+    if (team === null) throw new Error("the team plan is missing");
 
-    expect(budget).toMatchObject({ used: 0, reserved: 0, remaining: 60 });
+    expect(creditBudget(team, usage(210)).limit).toBe(1500);
   });
 
   it("allows a run while the remaining allowance fits its grant", () => {
-    const active = entitlement({ credits: { included: 60, used: 55 } });
-    const budget = runBudget(defaultPlan(), active, "person");
+    const periodEnd = inDays(9);
+    const budget = runBudget(defaultPlan(), usage(55), "person", periodEnd);
 
     expect(budget.allowed).toBe(true);
     expect(budget.remaining).toBe(5);
-    expect(budget.periodEnd).toBe(active.periodEnd);
+    expect(budget.periodEnd).toBe(periodEnd);
   });
 
   it("blocks a run, names the figures, the reset date and the upgrade path", () => {
-    const active = entitlement({ credits: { included: 60, used: 58 }, reserved: 1 });
-    const budget = runBudget(defaultPlan(), active, "person");
+    const periodEnd = inDays(9);
+    const budget = runBudget(defaultPlan(), usage(58, 1), "person", periodEnd);
 
     expect(budget.allowed).toBe(false);
 
     const message = exhaustionMessage(budget);
     expect(message).toContain("1 of 60 credits left");
     expect(message).toContain("58 used, 1 reserved");
-    expect(message).toContain(budget.periodEnd?.slice(0, 10) as string);
+    expect(message).toContain(periodEnd.slice(0, 10));
     expect(message).toContain("Upgrade to Pro");
   });
 
@@ -86,7 +73,7 @@ describe("credits", () => {
   });
 
   it("has no period end before an entitlement exists", () => {
-    const budget = runBudget(defaultPlan(), null, "person");
+    const budget = runBudget(defaultPlan(), usage(0), "person", null);
 
     expect(budget.allowed).toBe(true);
     expect(budget.periodEnd).toBeNull();

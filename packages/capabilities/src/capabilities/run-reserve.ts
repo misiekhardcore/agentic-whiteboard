@@ -40,14 +40,25 @@ export const runReserve = defineCapability<
       return refusal("forbidden", "You do not have access to this account's credits.");
     }
 
-    const records = await context.billing.records(account.owner);
-    const plan = planInEffect(records.entitlement);
-    const budget = runBudget(plan, records.entitlement, account.owner.ownerType);
+    const records = await context.billing.records({
+      owner: account.owner,
+      memberId: account.memberId,
+    });
+    const entitlement = records.entitlement;
+
+    if (entitlement === null) {
+      return refusal("not-found", "This account has no plan to charge a run to.");
+    }
+
+    const plan = planInEffect(entitlement);
+    const budget = runBudget(plan, records.credits, account.owner.ownerType, entitlement.periodEnd);
 
     if (!budget.allowed) return refusal("forbidden", exhaustionMessage(budget));
 
     const reserved = await context.billing.reserveCredits({
-      owner: account.owner,
+      memberId: account.memberId,
+      payer: account.owner,
+      period: { start: entitlement.periodStart, end: entitlement.periodEnd },
       runId: input.runId,
       credits: budget.grant,
       limit: budget.limit,

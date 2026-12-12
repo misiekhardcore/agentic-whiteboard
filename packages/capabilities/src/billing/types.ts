@@ -1,6 +1,6 @@
 import type { Role } from "@v2/contracts";
 
-import type { CreditBudget, UpgradePath } from "./credits";
+import type { CreditBudget, CreditUsage, UpgradePath } from "./credits";
 import type { Plan, PlanDifference, PlanId } from "./plans";
 
 export type OwnerType = "person" | "organization";
@@ -30,8 +30,6 @@ export type Entitlement = {
   seats: number;
   periodStart: string;
   periodEnd: string;
-  credits: { included: number; used: number };
-  reserved?: number;
 };
 
 export type PaymentFailure = {
@@ -56,10 +54,12 @@ export type BillingAccount = {
   personal: boolean;
   role: Role | null;
   activeMembers: number;
+  memberId: string;
 };
 
 export type BillingRecords = {
   entitlement: Entitlement | null;
+  credits: CreditUsage;
   subscription: Subscription | null;
   paymentFailure: PaymentFailure | null;
   invoices: Invoice[];
@@ -77,18 +77,29 @@ export type PortalRequest = {
   customerId: string;
 };
 
+export type ReserveCreditsRequest = {
+  memberId: string;
+  payer: BillingOwner;
+  period: { start: string; end: string };
+  runId: string;
+  credits: number;
+  limit: number;
+};
+
+export type SettleRunRequest = {
+  runId: string;
+  credits: number;
+};
+
 export type BillingGateway = {
   account(input: { userId: string; accountId: string }): Promise<BillingAccount | null>;
-  records(owner: BillingOwner): Promise<BillingRecords>;
+  records(input: { owner: BillingOwner; memberId: string }): Promise<BillingRecords>;
   checkout(input: CheckoutRequest): Promise<{ url: string }>;
   portal(input: PortalRequest): Promise<{ url: string }>;
-  reserveCredits(input: {
-    owner: BillingOwner;
-    runId: string;
-    credits: number;
-    limit: number;
-  }): Promise<{ state: "reserved" } | { state: "refused" }>;
-  settleRun(input: { owner: BillingOwner; runId: string; credits: number }): Promise<void>;
+  reserveCredits(
+    input: ReserveCreditsRequest,
+  ): Promise<{ state: "reserved" } | { state: "refused" }>;
+  settleRun(input: SettleRunRequest): Promise<void>;
 };
 
 export type BillingPlanCard = {

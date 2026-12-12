@@ -2,6 +2,8 @@ import { auth } from "./auth";
 import { authErrorMessage } from "./authErrorMessage";
 import { identityStore } from "./identityStore";
 import { invitationRefusal } from "./invitationRefusal";
+import { organizationStore } from "./organization-store";
+import { alreadyAMemberCode } from "./providerCodes";
 import type { InvitationForDecision, SessionActor } from "./types";
 
 export type InvitationView = {
@@ -67,6 +69,15 @@ export async function acceptInvitation({
       typeof body === "object" && body !== null && "code" in body && typeof body.code === "string"
         ? body.code
         : undefined;
+    if (code === alreadyAMemberCode) {
+      const restored = await organizationStore().restoreMembership({
+        organizationId: invitation.organizationId,
+        userId: session.actor.userId,
+        role: invitation.role ?? "member",
+      });
+      if (restored) return { ok: true };
+    }
+
     return {
       ok: false,
       error: authErrorMessage(code, "Could not accept the invitation. Try again."),

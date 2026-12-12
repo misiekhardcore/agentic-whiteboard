@@ -20,7 +20,13 @@ export const unusedOrganizations: OrganizationGateway = {
 export const unusedBilling: BillingGateway = {
   account: () => Promise.resolve(null),
   records: () =>
-    Promise.resolve({ entitlement: null, subscription: null, paymentFailure: null, invoices: [] }),
+    Promise.resolve({
+      entitlement: null,
+      credits: { used: 0, reserved: 0 },
+      subscription: null,
+      paymentFailure: null,
+      invoices: [],
+    }),
   checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
   portal: () => Promise.reject(new Error("billing.portal was not expected")),
   reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),

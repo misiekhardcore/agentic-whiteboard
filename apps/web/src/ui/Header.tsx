@@ -6,15 +6,10 @@ import { BrandLockup } from "./BrandLockup";
 import { HeaderThemeSwitcher } from "./HeaderThemeSwitcher";
 import type { Navigation } from "./navigation/navigationItems";
 import { NavLink } from "./navigation/NavLink";
+import type { ShellUsage } from "./usage";
 
 import { routes } from "@/src/routes";
 import type { SessionActor } from "@/src/server/identity/types";
-
-export type ShellUsage = {
-  planName: string;
-  used: number;
-  included: number;
-};
 
 export function Header({
   session,
