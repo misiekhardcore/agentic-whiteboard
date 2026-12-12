@@ -196,12 +196,10 @@ never fail the run.
 
 The job asks only on the thread's first answered turn: the checkpoint holds one
 prompt and at least one reply. A later turn reads the checkpoint, finds two
-prompts and returns, so it asks no model and writes nothing. The write itself is
-one conditional update, `ThreadStore.nameGeneratedThread`, which lands only
-while `title_generated` is false, so two naming jobs cannot both write. A rename
-does not set the flag, so the model's name replaces an earlier rename.
-`title_generated` stays off every client summary: it is a write guard, not a
-field the history reads.
+prompts and returns, so it asks no model and writes nothing. The write is a
+plain `ThreadStore.rename`: a title is just a title, so nothing records who
+wrote it. The model's name replaces an earlier rename, and a rename made after
+it stays, because no later turn names the thread.
 
 The title model is its own configuration, `TITLE_AI_*`, which may point at a
 different server from the agent's; without it the run's model names the thread,

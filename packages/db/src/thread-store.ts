@@ -45,7 +45,6 @@ export type ThreadStore = {
   }): Promise<ThreadRecord>;
   touch(id: string, now?: Date): Promise<void>;
   nameFromFirstMessage(id: string, title: string): Promise<void>;
-  nameGeneratedThread(id: string, input: { title: string }): Promise<boolean>;
   remove(id: string): Promise<void>;
   expired(now: Date): Promise<ThreadRecord[]>;
 };
@@ -61,7 +60,6 @@ const threadColumns = {
   workspaceId: chatThread.workspaceId,
   workspaceName: workspace.name,
   title: chatThread.title,
-  titleGenerated: chatThread.titleGenerated,
   branchedFromId: chatThread.branchedFromId,
   branchedFromMessageId: chatThread.branchedFromMessageId,
   archivedAt: chatThread.archivedAt,
@@ -230,16 +228,6 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
         .update(chatThread)
         .set({ title })
         .where(and(eq(chatThread.id, id), eq(chatThread.title, DEFAULT_CHAT_TITLE)));
-    },
-
-    async nameGeneratedThread(id, { title }) {
-      const written = await database
-        .update(chatThread)
-        .set({ title, titleGenerated: true })
-        .where(and(eq(chatThread.id, id), eq(chatThread.titleGenerated, false)))
-        .returning({ id: chatThread.id });
-
-      return written.length > 0;
     },
 
     async remove(id) {

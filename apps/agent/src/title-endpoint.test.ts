@@ -70,18 +70,16 @@ function completion(content: string): Reply {
 }
 
 function memoryThreads(title: string) {
-  const row = { id: "thread-1", title, titleGenerated: false };
+  const row = { id: "thread-1", title };
 
   return {
     row,
     threads: {
-      findById: (id: string) => Promise.resolve(id === row.id ? row : null),
-      nameGeneratedThread: (id: string, input: { title: string }) => {
-        if (id !== row.id || row.titleGenerated) return Promise.resolve(false);
+      rename: (id: string, next: string) => {
+        if (id !== row.id) return Promise.reject(new Error(`No chat thread has the id ${id}.`));
 
-        row.title = input.title;
-        row.titleGenerated = true;
-        return Promise.resolve(true);
+        row.title = next;
+        return Promise.resolve();
       },
     },
   };
@@ -158,7 +156,6 @@ describe("a title endpoint that fails", () => {
 
     expect(named).toBe(false);
     expect(row.title).toBe("Plan the invoicing");
-    expect(row.titleGenerated).toBe(false);
     expect(logged).toHaveBeenCalledWith("[ai] titles", expect.anything());
   });
 
@@ -176,7 +173,6 @@ describe("a title endpoint that fails", () => {
 
     expect(named).toBe(false);
     expect(row.title).toBe("Plan the invoicing");
-    expect(row.titleGenerated).toBe(false);
     expect(logged).toHaveBeenCalledWith("[ai] titles", expect.anything());
   });
 });

@@ -140,41 +140,15 @@ describe("the chat thread store", () => {
     });
   });
 
-  it("names a thread once with a model title, then refuses a second name", async () => {
-    const thread = await openThread();
-
-    await expect(store.nameGeneratedThread(thread.id, { title: "Invoicing schema" })).resolves.toBe(
-      true,
-    );
-    await expect(store.findById(thread.id)).resolves.toMatchObject({
-      title: "Invoicing schema",
-      titleGenerated: true,
-    });
-
-    await expect(store.nameGeneratedThread(thread.id, { title: "A later turn" })).resolves.toBe(
-      false,
-    );
-    await expect(store.findById(thread.id)).resolves.toMatchObject({
-      title: "Invoicing schema",
-    });
-  });
-
-  it("lets the model replace an earlier rename, and keeps a rename made after it", async () => {
+  it("writes a model title over an earlier rename, and keeps a later rename", async () => {
     const thread = await openThread();
 
     await store.rename(thread.id, "Q1 launch");
-    await expect(store.findById(thread.id)).resolves.toMatchObject({ titleGenerated: false });
-
-    await expect(store.nameGeneratedThread(thread.id, { title: "Invoicing schema" })).resolves.toBe(
-      true,
-    );
+    await store.rename(thread.id, "Invoicing schema");
     await expect(store.findById(thread.id)).resolves.toMatchObject({ title: "Invoicing schema" });
 
     await store.rename(thread.id, "Q1 launch");
-    await expect(store.findById(thread.id)).resolves.toMatchObject({
-      title: "Q1 launch",
-      titleGenerated: true,
-    });
+    await expect(store.findById(thread.id)).resolves.toMatchObject({ title: "Q1 launch" });
   });
 
   it("renames without touching the context or the archive state", async () => {

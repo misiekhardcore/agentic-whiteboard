@@ -96,8 +96,7 @@ export function cleanTitle(reply: string): string {
 }
 
 export type TitleSubject = {
-  findById(id: string): Promise<{ titleGenerated: boolean } | null>;
-  nameGeneratedThread(id: string, input: { title: string }): Promise<boolean>;
+  rename(id: string, title: string): Promise<unknown>;
 };
 
 export async function nameThread(input: {
@@ -110,9 +109,6 @@ export async function nameThread(input: {
   if (model === null) return false;
 
   try {
-    const thread = await threads.findById(threadId);
-    if (thread === null || thread.titleGenerated) return false;
-
     const source = titleSource(messages);
     if (source.length === 0) return false;
 
@@ -123,7 +119,8 @@ export async function nameThread(input: {
     const title = cleanTitle(textOf(reply));
     if (title.length === 0) throw new Error("The title endpoint answered nothing usable.");
 
-    return await threads.nameGeneratedThread(threadId, { title });
+    await threads.rename(threadId, title);
+    return true;
   } catch (error) {
     console.error("[ai] titles", error);
     return false;

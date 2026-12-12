@@ -72,7 +72,6 @@ function aThread(overrides: Partial<ThreadRecord> = {}): ThreadRecord {
     workspaceId: null,
     workspaceName: null,
     title: "Plan the invoicing",
-    titleGenerated: false,
     branchedFromId: null,
     branchedFromMessageId: null,
     archivedAt: null,
@@ -99,14 +98,6 @@ function memoryThreads(initial: ThreadRecord[]) {
     setArchived: () => Promise.reject(new Error("chat.thread.archive is not the agent's")),
     touch: () => Promise.resolve(),
     nameFromFirstMessage: () => Promise.resolve(),
-    nameGeneratedThread: (id, input) => {
-      const row = rows.find((one) => one.id === id);
-      if (row === undefined || row.titleGenerated) return Promise.resolve(false);
-
-      row.title = input.title;
-      row.titleGenerated = true;
-      return Promise.resolve(true);
-    },
     remove: () => Promise.resolve(),
     expired: () => Promise.resolve([]),
     close: () => Promise.resolve(),
@@ -188,7 +179,6 @@ describe("naming a thread after its first turn", () => {
     expect(result).toContain("Here is the plan.");
     await until(() => threads.rows[0]?.title === "Invoicing schema plan");
 
-    expect(threads.rows[0]?.titleGenerated).toBe(true);
     const seen = titleModel.calls[0]?.messages.at(-1)?.content;
     expect(seen).toContain("Plan the invoicing schema");
     expect(seen).toContain("Here is the plan.");
@@ -259,7 +249,6 @@ describe("naming a thread after its first turn", () => {
 
     expect(titleModel.calls).toHaveLength(0);
     expect(threads.rows[0]?.title).toBe("Q1 launch");
-    expect(threads.rows[0]?.titleGenerated).toBe(false);
   });
 
   it("replaces a title the person renamed before the model named the thread", async () => {
@@ -289,7 +278,6 @@ describe("naming a thread after its first turn", () => {
 
     await until(() => threads.rows[0]?.title === "A new name");
 
-    expect(threads.rows[0]?.titleGenerated).toBe(true);
     expect(titleModel.calls).toHaveLength(1);
   });
 
@@ -321,7 +309,6 @@ describe("naming a thread after its first turn", () => {
     await until(() => logged.mock.calls.some((entry) => entry[0] === "[ai] titles"));
 
     expect(threads.rows[0]?.title).toBe("Plan the invoicing");
-    expect(threads.rows[0]?.titleGenerated).toBe(false);
     expect(memory.runs.get("run-1")).toMatchObject({ status: "idle" });
   });
 });

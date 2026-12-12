@@ -1,12 +1,12 @@
 import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
 import { cleanTitle, nameThread, titleSource } from "./title";
 
-type TitleRow = { id: string; title: string; titleGenerated: boolean };
+type TitleRow = { id: string; title: string };
 
 function memoryThreads(initial: TitleRow[]) {
   const rows = initial.map((row) => ({ ...row }));
@@ -14,14 +14,12 @@ function memoryThreads(initial: TitleRow[]) {
   return {
     rows,
     threads: {
-      findById: (id: string) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
-      nameGeneratedThread: (id: string, input: { title: string }) => {
+      rename: (id: string, title: string) => {
         const row = rows.find((one) => one.id === id);
-        if (row === undefined || row.titleGenerated) return Promise.resolve(false);
+        if (row === undefined) return Promise.reject(new Error(`No chat thread has the id ${id}.`));
 
-        row.title = input.title;
-        row.titleGenerated = true;
-        return Promise.resolve(true);
+        row.title = title;
+        return Promise.resolve();
       },
     },
   };
@@ -71,10 +69,8 @@ describe("the reply a title is cleaned to", () => {
 });
 
 describe("naming a thread", () => {
-  it("writes the model's name once", async () => {
-    const { rows, threads } = memoryThreads([
-      { id: "thread-1", title: "Plan the invoicing", titleGenerated: false },
-    ]);
+  it("writes the model's name", async () => {
+    const { rows, threads } = memoryThreads([{ id: "thread-1", title: "Plan the invoicing" }]);
     const model = new ScriptedChatModel([new AIMessage('"Invoicing schema plan."')]);
 
     const named = await nameThread({
@@ -85,41 +81,19 @@ describe("naming a thread", () => {
     });
 
     expect(named).toBe(true);
-    expect(rows[0]).toMatchObject({
-      title: "Invoicing schema plan",
-      titleGenerated: true,
-    });
+    expect(rows[0]).toMatchObject({ title: "Invoicing schema plan" });
     expect(model.calls[0]?.messages.at(-1)?.content).toContain("Plan the invoicing schema");
   });
 
-  it("does nothing on a later turn, when the model has already named the thread", async () => {
-    const { threads } = memoryThreads([
-      {
-        id: "thread-1",
-        title: "Invoicing",
-        titleGenerated: true,
-      },
-    ]);
-    const model = new ScriptedChatModel([new AIMessage("A new name")]);
-
-    const named = await nameThread({
-      threadId: "thread-1",
-      messages: exchange,
-      model,
-      threads,
-    });
-
-    expect(named).toBe(false);
-    expect(model.calls).toHaveLength(0);
-  });
-
-  it("calls no model for a thread that is already gone", async () => {
-    const { threads } = memoryThreads([]);
+  it("writes nothing and logs the failure when the thread is gone", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { rows, threads } = memoryThreads([]);
     const model = new ScriptedChatModel([new AIMessage("A new name")]);
 
     const named = await nameThread({ threadId: "thread-gone", messages: exchange, model, threads });
 
     expect(named).toBe(false);
-    expect(model.calls).toHaveLength(0);
+    expect(rows).toEqual([]);
+    expect(logged).toHaveBeenCalledWith("[ai] titles", expect.anything());
   });
 });
