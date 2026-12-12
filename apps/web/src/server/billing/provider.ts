@@ -26,7 +26,7 @@ export type BillingProvider = {
     plan: Plan;
     seats: number;
     customerId: string | null;
-  }): Promise<{ url: string }>;
+  }): Promise<{ clientSecret: string }>;
   portal(input: { owner: BillingOwner; customerId: string }): Promise<{ url: string }>;
   parseWebhook(input: { payload: string; signature: string }): BillingEvent;
 };
@@ -37,7 +37,10 @@ export type StripeClient = {
   };
   checkout: {
     sessions: {
-      create(params: Stripe.Checkout.SessionCreateParams): Promise<{ url: string | null }>;
+      create(params: Stripe.Checkout.SessionCreateParams): Promise<{
+        url: string | null;
+        client_secret: string | null;
+      }>;
     };
   };
   billingPortal: {
@@ -133,21 +136,24 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
     return client;
   }
 
-  function normalizedSubscription(event: Stripe.Event): BillingEvent {
-    const subscription = event.data.object as Stripe.Subscription;
+  function subscriptionEvent(
+    subscription: Stripe.Subscription,
+    id: string,
+    type: string,
+  ): BillingEvent {
     const item = subscription.items.data.at(0);
     const planId = planIdForPrice(options.priceIds, item?.price.id ?? null);
     const owner = ownerOf(subscription.metadata);
 
     if (planId === null || item === undefined) {
-      return { id: event.id, type: "ignored", providerType: event.type };
+      return { id, type: "ignored", providerType: type };
     }
 
-    if (event.type === "customer.subscription.deleted") {
+    if (type === "customer.subscription.deleted") {
       return {
-        id: event.id,
+        id,
         type: "subscription.ended",
-        providerType: event.type,
+        providerType: type,
         owner,
         providerSubscriptionId: subscription.id,
         providerCustomerId: idOf(subscription.customer),
@@ -158,9 +164,9 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
     }
 
     return {
-      id: event.id,
+      id,
       type: "subscription.changed",
-      providerType: event.type,
+      providerType: type,
       owner,
       providerSubscriptionId: subscription.id,
       providerCustomerId: idOf(subscription.customer),
@@ -171,6 +177,10 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
       currentPeriodEnd: iso(item.current_period_end),
       cancelAtPeriodEnd: subscription.cancel_at_period_end,
     };
+  }
+
+  function normalizedSubscription(event: Stripe.Event): BillingEvent {
+    return subscriptionEvent(event.data.object as Stripe.Subscription, event.id, event.type);
   }
 
   function normalizedInvoice(event: Stripe.Event): BillingEvent {
@@ -228,24 +238,24 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
       try {
         const session = await stripe().checkout.sessions.create({
           mode: "subscription",
+          ui_mode: "embedded_page",
+          redirect_on_completion: "if_required",
           ...(customerId === null ? {} : { customer: customerId }),
           client_reference_id: `${owner.ownerType}:${owner.ownerId}`,
           line_items: [{ price: priceId, quantity: seats }],
           metadata,
           subscription_data: { metadata },
-          allow_promotion_codes: true,
-          success_url: `${options.appOrigin}${routes.dashboardBilling}?checkout=complete`,
-          cancel_url: `${options.appOrigin}${routes.dashboardBilling}?checkout=cancelled`,
+          return_url: `${options.appOrigin}${routes.dashboardBilling}`,
         });
 
-        if (session.url === null) {
+        if (session.client_secret === null) {
           throw new BillingProviderError(
             "unavailable",
-            "The provider did not return a checkout page.",
+            "The provider did not return a checkout session.",
           );
         }
 
-        return { url: session.url };
+        return { clientSecret: session.client_secret };
       } catch (error) {
         if (error instanceof BillingProviderError) throw error;
         throw new BillingProviderError("unavailable", "Checkout could not be opened. Try again.");

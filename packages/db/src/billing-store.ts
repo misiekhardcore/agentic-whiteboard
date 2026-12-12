@@ -1,5 +1,6 @@
 import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
 
+import type { AgentDatabase } from "./agent-store";
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
 import {
@@ -158,9 +159,7 @@ function subscriptionOf(
   };
 }
 
-export function createBillingStore(source: DatabaseSource): BillingStore {
-  const { database, pool } = resolveDatabase(source);
-
+export function billingStores(database: AgentDatabase): BillingStore {
   return {
     async account({ userId, accountId }) {
       if (accountId === userId) {
@@ -346,26 +345,49 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
     },
 
     async grantEntitlement({ owner, planId, seats, periodStart, periodEnd }) {
-      await database
-        .insert(entitlement)
-        .values({
-          ownerType: owner.ownerType,
-          ownerId: owner.ownerId,
-          planId,
-          seats,
-          periodStart: new Date(periodStart),
-          periodEnd: new Date(periodEnd),
-        })
-        .onConflictDoUpdate({
-          target: [entitlement.ownerType, entitlement.ownerId],
-          set: {
-            planId: sql`excluded.plan_id`,
-            seats: sql`excluded.seats`,
-            periodStart: sql`excluded.period_start`,
-            periodEnd: sql`excluded.period_end`,
-            updatedAt: new Date(),
-          },
-        });
+      await database.transaction(async (tx) => {
+        const current = (
+          await tx
+            .select({
+              planId: entitlement.planId,
+              periodStart: entitlement.periodStart,
+              periodEnd: entitlement.periodEnd,
+            })
+            .from(entitlement)
+            .where(
+              and(
+                eq(entitlement.ownerType, owner.ownerType),
+                eq(entitlement.ownerId, owner.ownerId),
+              ),
+            )
+            .limit(1)
+        ).at(0);
+
+        const start = new Date(periodStart);
+        const keepsPeriod =
+          current !== undefined && current.planId !== planId && start < current.periodEnd;
+
+        await tx
+          .insert(entitlement)
+          .values({
+            ownerType: owner.ownerType,
+            ownerId: owner.ownerId,
+            planId,
+            seats,
+            periodStart: keepsPeriod ? current.periodStart : start,
+            periodEnd: new Date(periodEnd),
+          })
+          .onConflictDoUpdate({
+            target: [entitlement.ownerType, entitlement.ownerId],
+            set: {
+              planId: sql`excluded.plan_id`,
+              seats: sql`excluded.seats`,
+              periodStart: sql`excluded.period_start`,
+              periodEnd: sql`excluded.period_end`,
+              updatedAt: new Date(),
+            },
+          });
+      });
     },
 
     async recordInvoice({ owner, invoice }) {
@@ -420,6 +442,16 @@ export function createBillingStore(source: DatabaseSource): BillingStore {
         );
     },
 
+    close: () => Promise.resolve(),
+  };
+}
+
+export function createBillingStore(source: DatabaseSource): BillingStore {
+  const { database, pool } = resolveDatabase(source);
+  const store = billingStores(database);
+
+  return {
+    ...store,
     close: () => pool.end(),
   };
 }

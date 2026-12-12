@@ -94,7 +94,7 @@ export type SettleRunRequest = {
 export type BillingGateway = {
   account(input: { userId: string; accountId: string }): Promise<BillingAccount | null>;
   records(input: { owner: BillingOwner; memberId: string }): Promise<BillingRecords>;
-  checkout(input: CheckoutRequest): Promise<{ url: string }>;
+  checkout(input: CheckoutRequest): Promise<{ clientSecret: string }>;
   portal(input: PortalRequest): Promise<{ url: string }>;
   reserveCredits(
     input: ReserveCreditsRequest,

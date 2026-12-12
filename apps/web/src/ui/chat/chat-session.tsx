@@ -32,7 +32,7 @@ import {
 } from "@/src/ui/agent/chat-client";
 import { createdWorkspacesOf, workspacesToEnter } from "@/src/ui/agent/createdWorkspace";
 import type { CreatedWorkspace } from "@/src/ui/agent/createdWorkspace";
-import { useDataChanges } from "@/src/ui/changes/ChangesProvider";
+import { useChangesDispatch, useDataChanges } from "@/src/ui/changes/ChangesProvider";
 
 function textOf(message: UIMessage): string {
   return message.parts
@@ -88,6 +88,7 @@ function useChatSessionValue() {
   );
   const pendingSend = useRef<PendingSend | null>(null);
   const sent = useRef(false);
+  const announceChanges = useChangesDispatch();
   const seenHandovers = useRef(new Set<string>());
   const knownWorkspaces = useRef(new Set<string>());
 
@@ -266,11 +267,13 @@ function useChatSessionValue() {
     if (!sent.current || streaming) return;
     sent.current = false;
 
+    announceChanges([CHANGE_KEYS.credits]);
+
     void (async () => {
       await load();
       await reloadThreads();
     })();
-  }, [load, reloadThreads, streaming]);
+  }, [announceChanges, load, reloadThreads, streaming]);
 
   useDataChanges(
     [CHANGE_KEYS.threads],

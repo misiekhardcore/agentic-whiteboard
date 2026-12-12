@@ -63,7 +63,7 @@ const ownerActor: Actor = { ...person, accountId: "org-1" };
 describe("billing.checkout", () => {
   it("opens checkout with the selected price and the account's seat count", async () => {
     const checkout = vi.fn<BillingGateway["checkout"]>(() =>
-      Promise.resolve({ url: "https://checkout.example/session" }),
+      Promise.resolve({ clientSecret: "cs_1_secret_1" }),
     );
     const billing = {
       ...unusedBilling,
@@ -76,7 +76,7 @@ describe("billing.checkout", () => {
       planId: "team",
     });
 
-    expect(result).toEqual({ ok: true, url: "https://checkout.example/session" });
+    expect(result).toEqual({ ok: true, clientSecret: "cs_1_secret_1" });
     expect(checkout).toHaveBeenCalledTimes(1);
     expect(checkout.mock.calls[0]?.[0]).toMatchObject({
       owner: { ownerType: "organization", ownerId: "org-1" },
@@ -87,7 +87,7 @@ describe("billing.checkout", () => {
   });
 
   it("lets a personal account buy its own plan with one seat", async () => {
-    const checkout = vi.fn(() => Promise.resolve({ url: "https://checkout.example/session" }));
+    const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
       ...unusedBilling,
       account: () => Promise.resolve(personal),
@@ -102,7 +102,7 @@ describe("billing.checkout", () => {
   });
 
   it("refuses a seat quantity below the number of active members and names the number", async () => {
-    const checkout = vi.fn(() => Promise.resolve({ url: "https://checkout.example/session" }));
+    const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
       ...unusedBilling,
       account: () => Promise.resolve(organization("owner")),
@@ -122,7 +122,7 @@ describe("billing.checkout", () => {
   });
 
   it("refuses a member, and no checkout is opened", async () => {
-    const checkout = vi.fn(() => Promise.resolve({ url: "https://checkout.example/session" }));
+    const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
       ...unusedBilling,
       account: () => Promise.resolve(organization("member")),
@@ -161,7 +161,7 @@ describe("billing.checkout", () => {
   });
 
   it("sends an existing subscriber to Manage instead of opening a second subscription", async () => {
-    const checkout = vi.fn(() => Promise.resolve({ url: "https://checkout.example/session" }));
+    const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
       ...unusedBilling,
       account: () => Promise.resolve(organization("owner")),

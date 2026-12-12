@@ -9,7 +9,7 @@ import { routes, signInPath } from "@/src/routes";
 import { openPortal, startCheckout } from "@/src/server/billing/mutations";
 import { requireActor } from "@/src/server/identity/actor";
 
-export type BillingFormState = { error: string | null };
+export type BillingFormState = { error: string | null; clientSecret: string | null };
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -23,7 +23,7 @@ export async function checkoutAction(
   const planId = field(formData, "planId");
 
   if (!(PLAN_IDS as readonly string[]).includes(planId)) {
-    return { error: "Choose a plan." };
+    return { error: "Choose a plan.", clientSecret: null };
   }
 
   const session = await requireActor();
@@ -35,9 +35,9 @@ export async function checkoutAction(
     headers: await headers(),
   });
 
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return { error: result.error, clientSecret: null };
 
-  redirect(result.url);
+  return { error: null, clientSecret: result.clientSecret };
 }
 
 export async function portalAction(
@@ -51,7 +51,7 @@ export async function portalAction(
   if (session === null) redirect(signInPath(routes.dashboardBilling));
 
   const result = await openPortal({ session, headers: await headers() });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return { error: result.error, clientSecret: null };
 
   redirect(result.url);
 }
