@@ -34,7 +34,7 @@ export type OrganizationFactsRow = {
 };
 
 export type OrganizationViewRow = {
-  account: { id: string; name: string; personal: boolean };
+  account: { id: string; name: string; slug: string; logo: string | null; personal: boolean };
   role: string | null;
   facts: OrganizationFactsRow;
   owned: AccountSummaryRow[];
@@ -54,6 +54,8 @@ export type OrganizationStore = {
     userId: string;
     role: string;
   }): Promise<boolean>;
+  rename(input: { organizationId: string; name: string }): Promise<void>;
+  setLogo(input: { organizationId: string; logo: string | null }): Promise<void>;
   close(): Promise<void>;
 };
 
@@ -139,7 +141,7 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
 
       if (accountId === userId) {
         return {
-          account: { id: userId, name: person.name, personal: true },
+          account: { id: userId, name: person.name, slug: userId, logo: null, personal: true },
           role: null,
           facts,
           owned,
@@ -150,7 +152,12 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
       }
 
       const organizations = await database
-        .select({ id: organization.id, name: organization.name })
+        .select({
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+          logo: organization.logo,
+        })
         .from(organization)
         .where(eq(organization.id, accountId))
         .limit(1);
@@ -186,7 +193,13 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
         .orderBy(invitation.createdAt);
 
       return {
-        account: { id: org.id, name: org.name, personal: false },
+        account: {
+          id: org.id,
+          name: org.name,
+          slug: org.slug,
+          logo: org.logo,
+          personal: false,
+        },
         role: membership.role,
         facts,
         owned,
@@ -248,6 +261,14 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
         .returning({ id: member.id });
 
       return revoked.length > 0;
+    },
+
+    async rename({ organizationId, name }) {
+      await database.update(organization).set({ name }).where(eq(organization.id, organizationId));
+    },
+
+    async setLogo({ organizationId, logo }) {
+      await database.update(organization).set({ logo }).where(eq(organization.id, organizationId));
     },
 
     async restoreMembership({ organizationId, userId, role }) {

@@ -49,7 +49,7 @@ export const createChatThread = defineCapability<
   { userId: string; accountId: string } | typeof AGENT_CALL
 >({
   name: "chat.thread.create",
-  description: "Create a chat thread, started about a workspace or with no context.",
+  description: "Create a chat thread.",
   input: z.object({ workspaceId: z.string().min(1).nullable().optional() }),
   authorize: (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;
@@ -77,7 +77,7 @@ export const branchChatThread = defineCapability<
   ChatThreadRecord | typeof AGENT_CALL
 >({
   name: "chat.thread.branch",
-  description: "Start a new chat that begins with a copy of this one through a chosen message.",
+  description: "Branch a chat through a message.",
   input: z.object({
     threadId: z.string().min(1),
     messageId: z.string().min(1),
@@ -144,7 +144,7 @@ export const listChatThreads = defineCapability<
   { userId: string } | typeof AGENT_CALL
 >({
   name: "chat.thread.list",
-  description: "List the person's chats, newest first: one page with nextCursor and total.",
+  description: "List chats, newest first.",
   input: z.object({
     includeArchived: z.boolean().optional(),
     limit: z.number().int().min(1).max(MAX_THREAD_PAGE).optional(),
@@ -180,7 +180,7 @@ export const readChatThread = defineCapability<
   ChatThreadRecord | typeof AGENT_CALL
 >({
   name: "chat.thread.read",
-  description: "Read one of the person's chats with its context and last activity.",
+  description: "Read one chat.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
     if (context.actor.type === "agent") return AGENT_CALL;
@@ -203,7 +203,7 @@ export const renameChatThread = defineCapability<
   ChatThreadRecord
 >({
   name: "chat.thread.rename",
-  description: "Rename one of the person's chats; nothing else changes.",
+  description: "Rename a chat.",
   input: z.object({
     threadId: z.string().min(1),
     title: z.string().trim().min(1).max(CHAT_TITLE_MAX),
@@ -227,7 +227,7 @@ export const archiveChatThread = defineCapability<
   ChatThreadRecord | typeof AGENT_CALL
 >({
   name: "chat.thread.archive",
-  description: "Archive one of the person's chats; it stays readable for thirty days.",
+  description: "Archive a chat for thirty days.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
     if (context.actor.type === "agent") return AGENT_CALL;
@@ -261,7 +261,7 @@ export const restoreChatThread = defineCapability<
   ChatThreadRecord | typeof AGENT_CALL
 >({
   name: "chat.thread.restore",
-  description: "Restore an archived chat before its thirty days end.",
+  description: "Restore an archived chat.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
     if (context.actor.type === "agent") return AGENT_CALL;
@@ -291,7 +291,7 @@ export const deleteChatThread = defineCapability<
   ChatThreadRecord | typeof AGENT_CALL
 >({
   name: "chat.thread.delete",
-  description: "Delete one of the person's chats and its transcript together.",
+  description: "Delete a chat.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
     if (context.actor.type === "agent") return AGENT_CALL;

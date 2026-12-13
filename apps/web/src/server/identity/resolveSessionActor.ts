@@ -28,6 +28,7 @@ export async function resolveSessionActor(
       name: session.user.name,
       email: session.user.email,
       emailVerified: session.user.emailVerified,
+      image: session.user.image ?? null,
     },
     account,
     role: sharedRole,

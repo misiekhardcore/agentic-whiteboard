@@ -1,4 +1,4 @@
-import type { WorkspaceReader } from "@v2/capabilities";
+import type { PersonGateway, WorkspaceReader } from "@v2/capabilities";
 import { createMediaStore, createWorkspaceStore } from "@v2/db";
 import type { MediaStore, WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
@@ -9,6 +9,7 @@ import { resolveCanvasService } from "./canvas-service";
 import { databaseHandle } from "./database";
 import { resolveDocService } from "./doc-service";
 import { organizationGateway } from "./identity/organization-gateway";
+import { peopleGateway } from "./identity/people-gateway";
 import { mediaStorage } from "./media";
 import { threadGateway } from "./thread-gateway";
 import type { AppDependencies } from "./workspace-view";
@@ -78,6 +79,7 @@ export function getDependencies(): AppDependencies {
       canvas: asRoomService(canvas),
     }),
     organizations: organizationGateway(),
+    people: peopleGateway() satisfies PersonGateway,
     billing: billingGateway(),
     threads: threadGateway(),
     media: mediaStorage(),

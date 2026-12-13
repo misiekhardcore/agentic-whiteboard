@@ -17,9 +17,23 @@ export const ACCOUNT_ACTIONS = [
   "member.remove",
   "member.changeRole",
   "organization.rename",
+  "organization.update",
 ] as const;
 
 export type AccountAction = (typeof ACCOUNT_ACTIONS)[number];
+
+export const PERSON_ACTIONS = [
+  "profile.update",
+  "preferences.update",
+  "password.change",
+  "session.revokeAll",
+] as const;
+
+export type PersonAction = (typeof PERSON_ACTIONS)[number];
+
+export type PersonResource = {
+  userId: string;
+};
 
 export const BILLING_ACTIONS = ["billing.read", "billing.manage"] as const;
 
@@ -59,6 +73,7 @@ export type AccountResource = {
 
 type Policy = (actor: Actor, resource: WorkspaceResource) => boolean;
 type AccountPolicy = (actor: Actor, resource: AccountResource) => boolean;
+type PersonPolicy = (actor: Actor, resource: PersonResource) => boolean;
 type BillingPolicy = (actor: Actor, resource: BillingResource) => boolean;
 type ThreadPolicy = (actor: Actor, resource: ThreadResource) => boolean;
 type MediaPolicy = (actor: Actor, resource: MediaResource) => boolean;
@@ -109,6 +124,29 @@ const ACCOUNT_POLICY: Record<AccountAction, Record<Caller, AccountPolicy>> = {
   },
   "organization.rename": {
     user: (_actor, resource) => resource.role === "owner",
+    agent: () => false,
+  },
+  "organization.update": {
+    user: (actor, resource) => actor.type === "user" && manager(resource.role),
+    agent: () => false,
+  },
+};
+
+const PERSON_POLICY: Record<PersonAction, Record<Caller, PersonPolicy>> = {
+  "profile.update": {
+    user: (actor, resource) => actor.type === "user" && actor.userId === resource.userId,
+    agent: () => false,
+  },
+  "preferences.update": {
+    user: (actor, resource) => actor.type === "user" && actor.userId === resource.userId,
+    agent: () => false,
+  },
+  "password.change": {
+    user: (actor, resource) => actor.type === "user" && actor.userId === resource.userId,
+    agent: () => false,
+  },
+  "session.revokeAll": {
+    user: (actor, resource) => actor.type === "user" && actor.userId === resource.userId,
     agent: () => false,
   },
 };
@@ -166,12 +204,24 @@ export function can(actor: Actor, action: MediaAction, resource: MediaResource):
 export function can(actor: Actor, action: AccountAction, resource: AccountResource): boolean;
 export function can(actor: Actor, action: BillingAction, resource: BillingResource): boolean;
 export function can(actor: Actor, action: ThreadAction, resource: ThreadResource): boolean;
+export function can(actor: Actor, action: PersonAction, resource: PersonResource): boolean;
 export function can(
   actor: Actor,
-  action: WorkspaceAction | AccountAction | BillingAction | ThreadAction | MediaAction,
-  resource: WorkspaceResource | AccountResource | BillingResource | ThreadResource | MediaResource,
+  action:
+    WorkspaceAction | AccountAction | BillingAction | ThreadAction | MediaAction | PersonAction,
+  resource:
+    | WorkspaceResource
+    | AccountResource
+    | BillingResource
+    | ThreadResource
+    | MediaResource
+    | PersonResource,
 ): boolean {
   const caller = actor.type;
+
+  if ((PERSON_ACTIONS as readonly string[]).includes(action)) {
+    return PERSON_POLICY[action as PersonAction][caller](actor, resource as PersonResource);
+  }
 
   if ((MEDIA_ACTIONS as readonly string[]).includes(action)) {
     return MEDIA_POLICY[action as MediaAction][caller](actor, resource as MediaResource);

@@ -1,6 +1,7 @@
 import {
   unusedBilling,
   unusedOrganizations,
+  unusedPeople,
   unusedThreads,
   unusedWorkspaces,
 } from "@v2/capabilities/testing";
@@ -49,6 +50,7 @@ const dependencies = (rooms?: RoomOwnerPort): AppDependencies => ({
       ],
     }),
   organizations: unusedOrganizations,
+  people: unusedPeople,
   billing: unusedBilling,
 });
 

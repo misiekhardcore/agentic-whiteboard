@@ -15,6 +15,7 @@ import {
   inviteMember,
   removeMember,
   switchAccount,
+  updateOrganization,
 } from "@/src/server/identity/organizations";
 import { resendVerification } from "@/src/server/identity/verification";
 
@@ -152,4 +153,27 @@ export async function resendVerificationAction(
   return result.ok
     ? { error: null, notice: "Verification link sent. Check that inbox." }
     : { error: result.error };
+}
+
+export async function updateOrganizationAction(
+  _previous: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
+  const session = await requireActor();
+  if (session === null) redirect(signInPath(routes.dashboardOrganization));
+
+  const logo = formData.get("logo");
+  const file = logo instanceof File && logo.size > 0 ? logo : null;
+
+  const result = await updateOrganization({
+    name: field(formData, "name"),
+    ...(file === null ? {} : { logo: { contentType: file.type, bytes: await file.arrayBuffer() } }),
+    session,
+    headers: await headers(),
+  });
+
+  if (!result.ok) return stateOf(result);
+
+  refresh();
+  return stateOf(result);
 }

@@ -16,7 +16,7 @@ export const billingRead = defineCapability<
   BillingAccount | typeof AGENT_CALL
 >({
   name: "billing.read",
-  description: "Read the account plan, seats, period end, credits and invoices.",
+  description: "Read plan and credits.",
   input: z.object({}),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;

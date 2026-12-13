@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback } from "@konopskidev/ui/components/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@konopskidev/ui/components/avatar";
 import { Button } from "@konopskidev/ui/components/button";
 import {
   DropdownMenu,
@@ -10,19 +10,11 @@ import {
 } from "@konopskidev/ui/components/dropdown-menu";
 import Link from "next/link";
 
+import { initialsOf } from "./initials";
+
 import { routes } from "@/src/routes";
 import { signOutAction } from "@/src/server/identity/signOutAction";
 import type { SessionActor } from "@/src/server/identity/types";
-
-function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean);
-  const letters =
-    words.length >= 2
-      ? `${words[0]?.charAt(0) ?? ""}${words[words.length - 1]?.charAt(0) ?? ""}`
-      : (words[0]?.charAt(0) ?? "?");
-
-  return letters.toUpperCase();
-}
 
 export function AccountMenu({ session }: { session: SessionActor }) {
   return (
@@ -36,6 +28,7 @@ export function AccountMenu({ session }: { session: SessionActor }) {
           className="gap-2 px-2"
         >
           <Avatar className="size-7">
+            {session.person.image != null && <AvatarImage src={session.person.image} alt="" />}
             <AvatarFallback>{initialsOf(session.person.name)}</AvatarFallback>
           </Avatar>
           <span className="hidden max-w-32 truncate lg:inline">{session.person.name}</span>

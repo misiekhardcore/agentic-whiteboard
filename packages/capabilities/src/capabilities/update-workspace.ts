@@ -21,7 +21,7 @@ export const updateWorkspace = defineCapability<
   WorkspaceRecord
 >({
   name: "workspace.update",
-  description: "Change a workspace's name, description or stage; fields left out keep their value.",
+  description: "Change a workspace.",
   ownerRecordsChange: true,
   input: z.object({
     workspaceId: z.string().min(1),

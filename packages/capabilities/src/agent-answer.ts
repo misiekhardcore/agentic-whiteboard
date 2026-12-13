@@ -73,6 +73,69 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
+  "profile.read": `I cannot do this for you. The profile belongs to the person themselves, and I act as a tool inside their turn rather than as them.
+
+What you can do:
+
+1. Open **Settings → Profile** to read and change your display name and picture.
+2. Open **Settings → Preferences** to choose the theme and the time zone.
+
+Open [Settings](/dashboard/settings).`,
+
+  "profile.update": `I cannot do this for you. Your name and picture are yours, and I do not edit the person I am acting for.
+
+What you can do:
+
+1. Open **Settings → Profile** and change the **Display name** or choose a new **Picture**.
+2. Press **Save profile**; the header, the comment author line and the audit rows read the new name.
+
+Open [Settings](/dashboard/settings).`,
+
+  "preferences.update": `I cannot do this for you. A preference belongs to the person and follows them to every device, so I do not set it from inside a conversation.
+
+What you can do:
+
+1. Open **Settings → Preferences** and choose **Light**, **Dark** or **System** under **Theme**.
+2. Choose your **Time zone** and press **Save preferences**.
+
+Open [Settings](/dashboard/settings).`,
+
+  "password.change": `I cannot do this for you. A password is a secret the person types, and I never see or choose one.
+
+What you can do:
+
+1. Open **Settings → Profile** and enter the **Current password** and the **New password**.
+2. Press **Change password**; every other session ends.
+
+Open [Settings](/dashboard/settings).`,
+
+  "session.revokeAll": `I cannot do this for you. Ending sessions signs the person out everywhere, including the browser this conversation runs in.
+
+What you can do:
+
+1. Open **Settings → Profile** and press **Sign out everywhere**.
+2. Sign in again on the device you want to keep.
+
+Open [Settings](/dashboard/settings).`,
+
+  "account.list": `I cannot do this for you. Choosing which account to act in is the person's own decision, and I act in exactly one account per run.
+
+What you can do:
+
+1. Open the **account switcher** in the header above.
+2. Pick an account; the product re-scopes on the next navigation and remembers the last one.
+
+Open [Settings](/dashboard/settings).`,
+
+  "organization.update": `I cannot do this for you. The account's name and picture describe who holds authority over it, not what is in a workspace, and only its owner or an admin may change them.
+
+What you can do:
+
+1. Open **Settings → Organization** and change the **Organization name** or its **Logo**.
+2. Press **Save organization**; only an owner renames the account, and its address stays the same.
+
+Open [Organization](/dashboard/organization).`,
+
   "chat.thread.branch": `I cannot do this for you. I answer inside a conversation, so I cannot copy the chat I am running in into another one. A branch is the person's own thread, and only they choose where it starts.
 
 What you can do:

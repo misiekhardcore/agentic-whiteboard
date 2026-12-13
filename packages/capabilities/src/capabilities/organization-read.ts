@@ -12,7 +12,7 @@ export const organizationRead = defineCapability<
   OrganizationView | typeof AGENT_CALL
 >({
   name: "organization.read",
-  description: "Read the Organization section: role, members, invitations.",
+  description: "Read members and invitations.",
   input: z.object({}),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;

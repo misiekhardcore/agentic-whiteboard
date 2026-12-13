@@ -55,6 +55,7 @@ export {
   BILLING_ACTIONS,
   can,
   MEDIA_ACTIONS,
+  PERSON_ACTIONS,
   THREAD_ACTIONS,
   WORKSPACE_ACTIONS,
   workspaceReadOnly,
@@ -66,6 +67,8 @@ export type {
   BillingResource,
   MediaAction,
   MediaResource,
+  PersonAction,
+  PersonResource,
   ThreadAction,
   ThreadResource,
   WorkspaceAction,
@@ -101,6 +104,8 @@ export {
   canvasStack,
   canvasUpdate,
 } from "./capabilities/canvas-write";
+export { accountList } from "./capabilities/account-list";
+export type { AccountOption } from "./capabilities/account-list";
 export { createWorkspace, DEFAULT_WORKSPACE_NAME } from "./capabilities/create-workspace";
 export { docAppend } from "./capabilities/doc-append";
 export { docConnection } from "./capabilities/doc-connection";
@@ -118,6 +123,13 @@ export { memberRemove } from "./capabilities/member-remove";
 export { moveWorkspace } from "./capabilities/move-workspace";
 export { organizationCreate, ORGANIZATION_NAME_MAX } from "./capabilities/organization-create";
 export { organizationRead } from "./capabilities/organization-read";
+export { organizationUpdate } from "./capabilities/organization-update";
+export { passwordChange, PASSWORD_MIN_LENGTH } from "./capabilities/password-change";
+export { knownTimeZone, preferencesUpdate, THEMES } from "./capabilities/preferences-update";
+export { profileRead } from "./capabilities/profile-read";
+export { PROFILE_NAME_MAX, profileUpdate } from "./capabilities/profile-update";
+export { sessionRevokeAll } from "./capabilities/session-revoke-all";
+export { AVATAR_MAX_BYTES } from "./profile/avatar";
 export { readWorkspace } from "./capabilities/read-workspace";
 export { updateWorkspace } from "./capabilities/update-workspace";
 export { WORKSPACE_DESCRIPTION_MAX, WORKSPACE_NAME_MAX } from "./capabilities/workspace-fields";
@@ -140,8 +152,12 @@ export type {
   MediaRowStore,
   MemberRecord,
   MembershipRecord,
+  AccountChoice,
   OrganizationFacts,
   OrganizationGateway,
+  PersonGateway,
+  PersonProfile,
+  Theme,
   OrganizationView,
   MovedWorkspaceRecord,
   MoveWorkspaceRecord,

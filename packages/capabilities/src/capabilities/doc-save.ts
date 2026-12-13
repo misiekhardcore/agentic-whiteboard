@@ -14,7 +14,7 @@ export const docSave = defineDocCapability<
   WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "doc.save",
-  description: "Persist a workspace document now and return the revision it holds.",
+  description: "Persist a workspace document.",
   ownerRecordsChange: true,
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: (context, input) =>

@@ -1,7 +1,9 @@
 import { Badge } from "@konopskidev/ui/components/badge";
 import { SidebarTrigger } from "@konopskidev/ui/components/sidebar";
+import type { AccountOption } from "@v2/capabilities";
 
 import { AccountMenu } from "./AccountMenu";
+import { AccountSwitcher } from "./AccountSwitcher";
 import { UpgradeControl } from "./billing/UpgradeControl";
 import { BrandLockup } from "./BrandLockup";
 import { HeaderThemeSwitcher } from "./HeaderThemeSwitcher";
@@ -16,10 +18,12 @@ export function Header({
   session,
   navigation,
   usage,
+  accounts = [],
 }: {
   session: SessionActor;
   navigation: Navigation;
   usage: ShellUsage | null;
+  accounts?: AccountOption[];
 }) {
   const dashboard = navigation.primary.find((item) => item.href === routes.dashboard);
 
@@ -47,7 +51,9 @@ export function Header({
           </>
         )}
 
-        <span data-slot="account-switcher" className="contents" />
+        <span data-slot="account-switcher" className="contents">
+          <AccountSwitcher accounts={accounts} />
+        </span>
         <span data-slot="notifications" className="contents" />
 
         <AccountMenu session={session} />

@@ -5,6 +5,7 @@ import {
   memberRemove,
   organizationCreate,
   organizationRead,
+  organizationUpdate,
 } from "@v2/capabilities";
 import type { OrganizationView } from "@v2/capabilities";
 import type { Refusal, Role } from "@v2/contracts";
@@ -163,4 +164,23 @@ export async function changeMemberRole({
   if (!result.ok) return refusalResult(result);
 
   return { ok: true, notice: "Role updated." };
+}
+
+export async function updateOrganization({
+  name,
+  logo,
+  session,
+  headers,
+}: {
+  name?: string;
+  logo?: { contentType: string; bytes: ArrayBuffer } | null;
+  session: SessionActor;
+  headers: Headers;
+}): Promise<AccountResult> {
+  const result = await invoke(organizationUpdate, capabilityContext(session, headers), {
+    ...(name === undefined ? {} : { name }),
+    ...(logo === undefined ? {} : { logo }),
+  });
+
+  return result.ok ? { ok: true, notice: "Organization saved." } : refusalResult(result);
 }

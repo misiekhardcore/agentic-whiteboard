@@ -15,7 +15,7 @@ export const runSettle = defineCapability<
   BillingAccount | typeof AGENT_CALL
 >({
   name: "run.settle",
-  description: "Settle a finished run's reservation and charge the tokens it used.",
+  description: "Settle a run.",
   input: z.object({
     runId: z.string().min(1),
     inputTokens: z.number().int().nonnegative(),

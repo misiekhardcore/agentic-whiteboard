@@ -26,7 +26,7 @@ describe("resolveSessionActor", () => {
 
     expect(resolved).toEqual({
       actor: { type: "user", userId: "user-1", accountId: "org-1" },
-      person: { name: "Ada", email: "ada@example.com", emailVerified: true },
+      person: { name: "Ada", email: "ada@example.com", emailVerified: true, image: null },
       account: { id: "org-1", organizationId: "org-1", name: "Demo account" },
       role: "owner",
     });

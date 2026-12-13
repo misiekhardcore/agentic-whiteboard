@@ -167,6 +167,8 @@ export function createToolCatalog(ports: {
       invite: () => Promise.reject(new Error("organization.invite was not expected")),
       remove: () => Promise.reject(new Error("organization.remove was not expected")),
       changeRole: () => Promise.reject(new Error("organization.changeRole was not expected")),
+      rename: () => Promise.reject(new Error("organization.rename was not expected")),
+      setLogo: () => Promise.reject(new Error("organization.setLogo was not expected")),
     },
     billing: ports.billing ?? unansweredBilling,
     threads: ports.threads ?? unansweredThreads,

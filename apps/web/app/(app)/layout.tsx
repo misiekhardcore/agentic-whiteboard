@@ -1,5 +1,6 @@
 import { CHANGE_KEYS } from "@v2/contracts";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -8,6 +9,7 @@ import { PaymentBanner } from "./_components/payment-banner";
 import { routes, signInPath } from "@/src/routes";
 import { loadBillingView } from "@/src/server/billing/view";
 import { requireActor } from "@/src/server/identity/actor";
+import { loadAccounts } from "@/src/server/settings";
 import { AppShell } from "@/src/ui/AppShell";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { ChangesSurface } from "@/src/ui/changes/ChangesSurface";
@@ -23,6 +25,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.home));
 
+  const requestHeaders = await headers();
+  const accounts = await loadAccounts(session, requestHeaders);
   const billing = await loadBillingView(session);
   const failure = billing?.paymentFailure ?? null;
   const usage = shellUsage(billing);
@@ -32,6 +36,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       session={session}
       banner={failure === null ? undefined : <PaymentBanner failure={failure} />}
       usage={usage}
+      accounts={accounts}
     >
       <ChangesSurface>
         <RefreshOnChanges keys={[CHANGE_KEYS.credits]} />

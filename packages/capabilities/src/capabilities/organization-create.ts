@@ -18,7 +18,7 @@ export const organizationCreate = defineCapability<
   OrganizationFacts | typeof AGENT_CALL
 >({
   name: "organization.create",
-  description: "Create an organization owned by the signed-in person, with a generated slug.",
+  description: "Create an organization you own.",
   input: z.object({
     name: z.string().max(ORGANIZATION_NAME_MAX, `Use at most ${ORGANIZATION_NAME_MAX} characters.`),
   }),

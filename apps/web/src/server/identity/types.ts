@@ -12,6 +12,7 @@ export type IdentitySession = {
     name: string;
     email: string;
     emailVerified: boolean;
+    image?: string | null;
   };
   session: {
     activeOrganizationId?: string | null;
@@ -35,6 +36,7 @@ export type SessionActor = {
     name: string;
     email: string;
     emailVerified: boolean;
+    image?: string | null;
   };
   account: Account;
   role: Role | null;

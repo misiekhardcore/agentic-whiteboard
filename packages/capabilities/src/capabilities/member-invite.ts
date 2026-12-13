@@ -16,7 +16,7 @@ export const memberInvite = defineCapability<
   MembershipRecord | typeof AGENT_CALL
 >({
   name: "member.invite",
-  description: "Invite an email address to the active organization with a role.",
+  description: "Invite an address with a role.",
   input: z.object({
     email: z.string().trim().min(3).max(320),
     role: z.enum(["owner", "admin", "member"]),

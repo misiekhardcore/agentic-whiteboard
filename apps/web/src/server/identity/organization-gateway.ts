@@ -153,6 +153,10 @@ export function organizationGateway(headers?: Headers): OrganizationGateway {
       }
     },
 
+    rename: ({ organizationId, name }) => organizationStore().rename({ organizationId, name }),
+
+    setLogo: ({ organizationId, logo }) => organizationStore().setLogo({ organizationId, logo }),
+
     async changeRole({ organizationId, memberId, role }) {
       try {
         await auth.api.updateMemberRole({

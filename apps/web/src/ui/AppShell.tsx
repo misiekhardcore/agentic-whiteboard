@@ -1,4 +1,5 @@
 import { SidebarProvider } from "@konopskidev/ui/components/sidebar";
+import type { AccountOption } from "@v2/capabilities";
 import type { ReactNode } from "react";
 
 import { Header } from "./Header";
@@ -12,11 +13,13 @@ export function AppShell({
   session,
   banner,
   usage,
+  accounts,
   children,
 }: {
   session: SessionActor;
   banner?: ReactNode;
   usage: ShellUsage | null;
+  accounts?: AccountOption[];
   children: ReactNode;
 }) {
   const navigation = navigationFor({
@@ -34,7 +37,7 @@ export function AppShell({
         Skip to content
       </a>
 
-      <Header session={session} navigation={navigation} usage={usage} />
+      <Header session={session} navigation={navigation} usage={usage} accounts={accounts} />
       {banner}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">

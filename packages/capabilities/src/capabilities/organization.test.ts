@@ -24,7 +24,7 @@ const agent: Actor = {
 };
 
 function gateway(overrides: Partial<OrganizationGateway> = {}): OrganizationGateway {
-  return {
+  const base: OrganizationGateway = {
     facts: () => Promise.resolve({ emailVerified: true, ownedOrganizations: 0 }),
     view: () => Promise.resolve(null),
     membership: () =>
@@ -48,8 +48,11 @@ function gateway(overrides: Partial<OrganizationGateway> = {}): OrganizationGate
     invite: () => Promise.resolve(),
     remove: () => Promise.resolve(),
     changeRole: () => Promise.resolve(),
-    ...overrides,
+    rename: () => Promise.resolve(),
+    setLogo: () => Promise.resolve(),
   };
+
+  return Object.assign(base, overrides);
 }
 
 function context(actor: Actor, organizations: OrganizationGateway): CapabilityContext {
@@ -170,7 +173,7 @@ describe("organization.create", () => {
 describe("organization.read", () => {
   it("answers the personal account's facts without a membership", async () => {
     const view = {
-      account: { id: "user-1", name: "Ada", personal: true },
+      account: { id: "user-1", name: "Ada", slug: "user-1", logo: null, personal: true },
       role: null,
       facts: { emailVerified: true, ownedOrganizations: 0 },
       owned: [],
@@ -190,7 +193,7 @@ describe("organization.read", () => {
 
   function sharedView(role: "owner" | "admin" | "member") {
     return {
-      account: { id: "org-1", name: "Demo account", personal: false },
+      account: { id: "org-1", name: "Demo account", slug: "demo", logo: null, personal: false },
       role,
       facts: { emailVerified: true, ownedOrganizations: 0 },
       owned: [],

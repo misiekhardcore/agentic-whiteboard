@@ -207,7 +207,7 @@ function writeVerb<Input extends VerbKeys, Shape extends z.ZodRawShape>(spec: {
 export const canvasCreate = writeVerb({
   kind: "create",
   name: "canvas.create",
-  description: "Create shapes; an arrow binds fromId to toId; ids are never reused.",
+  description: "Create shapes.",
   input: verbInput({ shapes: z.array(focusedShapeSchema).min(1).max(50) }),
   shapeIds: (input, result) =>
     result.records?.shapes.map((shape) => shape.id) ??
@@ -217,7 +217,7 @@ export const canvasCreate = writeVerb({
 export const canvasUpdate = writeVerb({
   kind: "update",
   name: "canvas.update",
-  description: "Change shapes by id: position, rotation, lock, opacity or props, once each.",
+  description: "Change shapes by id.",
   input: verbInput({ shapes: z.array(shapeUpdateSchema).min(1).max(50) }),
   shapeIds: (input) => input.shapes.map((shape) => shape.id),
 });
@@ -225,7 +225,7 @@ export const canvasUpdate = writeVerb({
 export const canvasDelete = writeVerb({
   kind: "delete",
   name: "canvas.delete",
-  description: "Delete shapes by id; an arrow's binding goes with it.",
+  description: "Delete shapes by id.",
   input: verbInput({ ids: shapeIdsSchema }),
   shapeIds: (input) => input.ids,
 });
@@ -233,7 +233,7 @@ export const canvasDelete = writeVerb({
 export const canvasLabel = writeVerb({
   kind: "label",
   name: "canvas.label",
-  description: "Set one text on every shape named.",
+  description: "Set one text on shapes.",
   input: verbInput({ ids: shapeIdsSchema, text: z.string().min(1).max(10_000) }),
   shapeIds: (input) => input.ids,
 });
@@ -241,7 +241,7 @@ export const canvasLabel = writeVerb({
 export const canvasMove = writeVerb({
   kind: "move",
   name: "canvas.move",
-  description: "Shift shapes by dx, dy; positions are absolute, so a replay is safe.",
+  description: "Shift shapes by dx, dy.",
   input: verbInput({
     ids: shapeIdsSchema,
     dx: z.number().finite().min(-100_000).max(100_000),
@@ -253,7 +253,7 @@ export const canvasMove = writeVerb({
 export const canvasPlace = writeVerb({
   kind: "place",
   name: "canvas.place",
-  description: "Move a set so its bounding box starts at x, y.",
+  description: "Move a set to x, y.",
   input: verbInput({
     ids: shapeIdsSchema,
     x: z.number().finite().min(-100_000).max(100_000),
@@ -265,7 +265,7 @@ export const canvasPlace = writeVerb({
 export const canvasAlign = writeVerb({
   kind: "align",
   name: "canvas.align",
-  description: "Align shapes on their bounding box edge.",
+  description: "Align shapes on an edge.",
   input: verbInput({ ids: shapeIdsSchema.min(2), edge: z.enum(ALIGN_EDGES) }),
   shapeIds: (input) => input.ids,
 });
@@ -273,7 +273,7 @@ export const canvasAlign = writeVerb({
 export const canvasStack = writeVerb({
   kind: "stack",
   name: "canvas.stack",
-  description: "Lay shapes in a row or column with a gap between them.",
+  description: "Lay shapes in a row or column.",
   input: verbInput({
     ids: shapeIdsSchema.min(2),
     direction: z.enum(STACK_DIRECTIONS),
@@ -285,7 +285,7 @@ export const canvasStack = writeVerb({
 export const canvasDistribute = writeVerb({
   kind: "distribute",
   name: "canvas.distribute",
-  description: "Space shapes evenly on the horizontal or vertical axis.",
+  description: "Space shapes evenly.",
   input: verbInput({ ids: shapeIdsSchema.min(2), axis: z.enum(DISTRIBUTE_AXES) }),
   shapeIds: (input) => input.ids,
 });
