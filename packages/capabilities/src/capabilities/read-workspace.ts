@@ -1,9 +1,16 @@
+import { RoomOwnerError } from "@v2/contracts";
 import { z } from "zod";
 
 import { can, workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
+
+function isRoomUnavailable(error: unknown): boolean {
+  return (
+    error instanceof RoomOwnerError && (error.code === "not-found" || error.code === "unavailable")
+  );
+}
 
 export const readWorkspace = defineCapability<
   { workspaceId: string },
@@ -19,14 +26,24 @@ export const readWorkspace = defineCapability<
     return can(context.actor, "workspace.read", workspace) ? workspace : null;
   },
   run: async (context, _input, workspace) => {
-    const revision = await context.rooms
-      .snapshot({
+    let revision: string | null;
+    try {
+      const snapshot = await context.rooms.snapshot({
         kind: "doc",
         id: workspace.docRoomId,
         accountId: workspace.accountId,
-      })
-      .then((snapshot) => snapshot.revision)
-      .catch(() => null);
+      });
+      revision = snapshot.revision;
+    } catch (error) {
+      if (!isRoomUnavailable(error)) {
+        console.error(
+          "[workspace] the room owner failed unexpectedly while reading the workspace",
+          error,
+        );
+        throw error;
+      }
+      revision = null;
+    }
 
     return success({
       title: workspace.name,
