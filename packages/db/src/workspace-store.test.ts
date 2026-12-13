@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { PGlite } from "@electric-sql/pglite";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, describe, expect, it } from "vitest";
@@ -342,6 +342,43 @@ describe("the workspace store's move", () => {
     });
 
     expect(moved.position).toBe(0);
+  });
+
+  it("gives two cards dropped into the same gap different positions", async () => {
+    const { store, database } = await stores();
+    await database
+      .insert(workspace)
+      .values([
+        row({ id: "ws-left", position: 0 }),
+        row({ id: "ws-right", position: 10 }),
+        row({ id: "ws-first-drop", position: 20 }),
+        row({ id: "ws-second-drop", position: 30 }),
+      ]);
+
+    const positionBetweenLeftAndRight = {
+      accountId: "account-1",
+      status: "PLANNING" as const,
+      previousId: "ws-left",
+      nextId: "ws-right",
+      actorUserId: null,
+    };
+
+    const [first, second] = await Promise.all([
+      store.move({ id: "ws-first-drop", ...positionBetweenLeftAndRight }),
+      store.move({ id: "ws-second-drop", ...positionBetweenLeftAndRight }),
+    ]);
+
+    expect(first.position).not.toBe(second.position);
+
+    const rows = await database
+      .select({ position: workspace.position })
+      .from(workspace)
+      .orderBy(asc(workspace.position), asc(workspace.id));
+    const positions = rows.map((entry) => entry.position);
+
+    expect(new Set(positions).size).toBe(positions.length);
+    expect(positions.slice().sort((left, right) => left - right)).toEqual(positions);
+    expect(positions.filter((position) => position > 0 && position < 10)).toHaveLength(2);
   });
 
   it("renumbers a column when repeated drops run out of precision", async () => {

@@ -178,7 +178,7 @@ async function lockWorkspace(executor: AccountLockExecutor, id: string): Promise
   await executor.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`);
 }
 
-type MoveExecutor = Pick<WorkspaceDatabase, "select" | "update">;
+type MoveExecutor = Pick<WorkspaceDatabase, "execute" | "select" | "update">;
 
 type Neighbour = { id: string; position: number };
 
@@ -207,6 +207,55 @@ async function neighbourOf(
   if (row.status !== input.status) return null;
 
   return { id: row.id, position: row.position };
+}
+
+async function lockNeighbours(
+  executor: MoveExecutor,
+  input: {
+    accountId: string;
+    previousId: string | null;
+    nextId: string | null;
+    movingId: string;
+  },
+): Promise<void> {
+  const ids = [input.previousId, input.nextId]
+    .filter((id): id is string => id !== null && id !== input.movingId)
+    .sort();
+
+  for (const id of new Set(ids)) {
+    await executor.execute(
+      sql`select ${workspace.id} from ${workspace} where ${workspace.id} = ${id} and ${workspace.accountId} = ${input.accountId} for update`,
+    );
+  }
+}
+
+async function nextRowInColumn(
+  executor: MoveExecutor,
+  input: {
+    accountId: string;
+    status: WorkspaceStatus;
+    movingId: string;
+    after: number | null;
+  },
+): Promise<Neighbour | null> {
+  const rows = await executor
+    .select({ id: workspace.id, position: workspace.position })
+    .from(workspace)
+    .where(
+      and(
+        eq(workspace.accountId, input.accountId),
+        eq(workspace.status, input.status),
+        isNull(workspace.archivedAt),
+        ne(workspace.id, input.movingId),
+        input.after === null ? undefined : sql`${workspace.position} > ${input.after}`,
+      ),
+    )
+    .orderBy(asc(workspace.position), asc(workspace.createdAt), asc(workspace.id))
+    .limit(1);
+
+  const row = rows.at(0);
+
+  return row === undefined ? null : { id: row.id, position: row.position };
 }
 
 async function renumberColumn(
@@ -243,6 +292,8 @@ async function positionBetweenNeighbours(
     nextId: string | null;
   },
 ): Promise<{ position: number; previous: Neighbour | null; next: Neighbour | null }> {
+  await lockNeighbours(executor, input);
+
   let previous = await neighbourOf(executor, {
     id: input.previousId,
     accountId: input.accountId,
@@ -255,6 +306,22 @@ async function positionBetweenNeighbours(
     status: input.status,
     movingId: input.movingId,
   });
+
+  if (previous !== null) {
+    next = await nextRowInColumn(executor, {
+      accountId: input.accountId,
+      status: input.status,
+      movingId: input.movingId,
+      after: previous.position,
+    });
+  } else if (next !== null) {
+    next = await nextRowInColumn(executor, {
+      accountId: input.accountId,
+      status: input.status,
+      movingId: input.movingId,
+      after: null,
+    });
+  }
 
   if (previous !== null && next !== null && next.position - previous.position < MIN_POSITION_GAP) {
     await renumberColumn(executor, { accountId: input.accountId, status: input.status });
