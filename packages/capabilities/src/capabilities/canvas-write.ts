@@ -153,19 +153,19 @@ async function applyCanvasVerb(
 
 type VerbKind = CanvasVerbPayload["kind"];
 
-const verbBaseShape = {
+const verbBaseSchema = z.object({
   workspaceId: z.string().min(1),
   idempotencyKey: idempotencyKeySchema,
-};
+});
 
-type VerbBaseShape = typeof verbBaseShape;
+type VerbBaseShape = typeof verbBaseSchema.shape;
 
-type VerbKeys = z.infer<z.ZodObject<VerbBaseShape>>;
+type VerbKeys = z.infer<typeof verbBaseSchema>;
 
 type VerbShape<Shape extends z.ZodRawShape> = VerbBaseShape & Shape;
 
 function verbInput<Shape extends z.ZodRawShape>(fields: Shape): z.ZodObject<VerbShape<Shape>> {
-  return z.object<VerbShape<Shape>>({ ...verbBaseShape, ...fields });
+  return z.object<VerbShape<Shape>>({ ...verbBaseSchema.shape, ...fields });
 }
 
 function payloadOf<Kind extends VerbKind>(kind: Kind, input: object): CanvasVerbPayload {
