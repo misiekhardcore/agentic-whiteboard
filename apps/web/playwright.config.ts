@@ -3,12 +3,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
 import { loadEnvironment } from "@v2/config/env";
 
-import {
-  E2E_PRICE_IDS,
-  E2E_STRIPE_WEBHOOK_SECRET,
-  E2E_UNCONFIGURED_WEB_PORT,
-  E2E_UNCONFIGURED_WEB_URL,
-} from "./e2e/billing-webhook";
+import { E2E_PRICE_IDS, E2E_STRIPE_WEBHOOK_SECRET } from "./e2e/billing-webhook";
 
 loadEnvironment(fileURLToPath(new URL("../../", import.meta.url)));
 
@@ -64,12 +59,6 @@ const serviceEnv = {
   SUPABASE_SECRET_KEY: mediaServiceKey,
 };
 
-const unconfiguredEnv = {
-  ...serviceEnv,
-  STRIPE_SECRET_KEY: "",
-  NEXT_DIST_DIR: ".next/e2e-unconfigured",
-};
-
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
@@ -115,13 +104,6 @@ export default defineConfig({
           command: `pnpm --filter @v2/web exec next dev --hostname 0.0.0.0 --port ${webPort}`,
           url: `${baseURL}/sign-in`,
           env: serviceEnv,
-          reuseExistingServer: false,
-          timeout: 180_000,
-        },
-        {
-          command: `pnpm --filter @v2/web exec next dev --hostname 0.0.0.0 --port ${E2E_UNCONFIGURED_WEB_PORT}`,
-          url: `${E2E_UNCONFIGURED_WEB_URL}/sign-in`,
-          env: unconfiguredEnv,
           reuseExistingServer: false,
           timeout: 180_000,
         },

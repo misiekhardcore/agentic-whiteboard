@@ -52,9 +52,9 @@ grant anything.
   was.
 - A replayed event is one row of history and no second period. An event with an
   invalid signature is refused with a 400 and logged; it is never applied.
-- The e2e suite runs a second web deployment with an empty `STRIPE_SECRET_KEY`
-  and asserts a delivery is answered 503, so a missing key cannot come back as a
-  400 the provider treats as final.
+- The webhook route has a test that stubs an unconfigured provider and asserts
+  a delivery is answered 503, so a missing key cannot come back as a 400 the
+  provider treats as final.
 - A scheduled cancellation keeps the plan and shows its end date. When the date
   passes the effective plan falls back to free, and a later event can grant the
   next period without a migration.

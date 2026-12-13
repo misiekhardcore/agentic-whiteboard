@@ -5,9 +5,6 @@ import Stripe from "stripe";
 
 export const E2E_STRIPE_WEBHOOK_SECRET = "whsec_e2e_plan_change";
 
-export const E2E_UNCONFIGURED_WEB_PORT = process.env.E2E_UNCONFIGURED_WEB_PORT ?? "3101";
-export const E2E_UNCONFIGURED_WEB_URL = `http://127.0.0.1:${E2E_UNCONFIGURED_WEB_PORT}`;
-
 export const E2E_PRICE_IDS = {
   pro: "price_e2e_pro",
   team: "price_e2e_team",
