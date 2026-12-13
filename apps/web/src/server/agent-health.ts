@@ -1,4 +1,4 @@
-import { agentHeaders } from "./agent-url";
+import { agentBaseUrl, agentHeaders } from "./agent-url";
 
 export type AgentHealth = { status: "up"; service: string } | { status: "down"; detail: string };
 
@@ -9,10 +9,8 @@ type Options = {
   fetchImpl?: FetchLike;
 };
 
-const DEFAULT_AGENT_URL = "http://127.0.0.1:3002";
-
 export async function readAgentHealth(options: Options = {}): Promise<AgentHealth> {
-  const url = options.url ?? process.env.AGENT_URL ?? DEFAULT_AGENT_URL;
+  const url = (options.url ?? agentBaseUrl()).replace(/\/+$/, "");
   const fetchImpl = options.fetchImpl ?? fetch;
   const headers = agentHeaders();
 

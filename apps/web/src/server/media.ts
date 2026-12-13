@@ -1,3 +1,4 @@
+import { type Environment, firstOf, optional } from "@v2/config/env/read";
 import { MediaStorageError } from "@v2/contracts";
 import type { MediaStoragePort, StoredMediaObject } from "@v2/contracts";
 
@@ -5,12 +6,7 @@ const DEFAULT_BUCKET = "media";
 
 const NOT_CONFIGURED = "This deployment does not store media.";
 
-type MediaEnvironment = Record<string, string | undefined>;
-
-function valueOf(env: MediaEnvironment, name: string): string | undefined {
-  const raw = env[name]?.trim();
-  return raw === undefined || raw.length === 0 ? undefined : raw;
-}
+type MediaEnvironment = Environment;
 
 function unconfigured(): MediaStoragePort {
   const reject = (): Promise<never> =>
@@ -107,10 +103,9 @@ export function createSupabaseMediaStorage({
 }
 
 export function mediaStorage(env: MediaEnvironment = process.env): MediaStoragePort {
-  const storageUrl = valueOf(env, "MEDIA_STORAGE_URL") ?? valueOf(env, "SUPABASE_URL");
-  const serviceKey =
-    valueOf(env, "SUPABASE_SECRET_KEY") ?? valueOf(env, "SUPABASE_SERVICE_ROLE_KEY");
-  const bucket = valueOf(env, "MEDIA_BUCKET") ?? DEFAULT_BUCKET;
+  const storageUrl = firstOf(env, ["MEDIA_STORAGE_URL", "SUPABASE_URL"]);
+  const serviceKey = firstOf(env, ["SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"]);
+  const bucket = optional(env, "MEDIA_BUCKET", DEFAULT_BUCKET);
 
   if (storageUrl === undefined || serviceKey === undefined) return unconfigured();
 

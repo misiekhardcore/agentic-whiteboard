@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { loadEnvironment } from "@v2/config/env";
+import { required } from "@v2/config/env/read";
 
 import { createDatabase } from "./database";
 import { DEMO_WORKSPACE_ACTIVITIES, DEMO_WORKSPACES } from "./demo";
@@ -8,11 +9,7 @@ import { docRoom, organization, workspace, workspaceActivity } from "./schema";
 
 loadEnvironment(fileURLToPath(new URL("../../../", import.meta.url)));
 
-const url = process.env.DATABASE_URL;
-
-if (url === undefined || url.length === 0) {
-  throw new Error("DATABASE_URL is required to seed the v2 database");
-}
+const url = required(process.env, "DATABASE_URL", "it seeds the v2 database.");
 
 const { database, pool } = createDatabase(url);
 

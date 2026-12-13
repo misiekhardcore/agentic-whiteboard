@@ -6,6 +6,7 @@ import {
   type PlanId,
   type SubscriptionStatus,
 } from "@v2/capabilities";
+import { type Environment, envValue } from "@v2/config/env/read";
 import Stripe from "stripe";
 
 import { routes } from "@/src/routes";
@@ -309,7 +310,7 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
 }
 
 export function priceIdsFromEnvironment(
-  env: Record<string, string | undefined> = process.env,
+  env: Environment = process.env,
 ): Partial<Record<PlanId, string>> {
   const priceIds: Partial<Record<PlanId, string>> = {};
 
@@ -318,8 +319,8 @@ export function priceIdsFromEnvironment(
     const name = planDefinition?.providerPriceEnv;
     if (name === null || name === undefined) continue;
 
-    const value = env[name]?.trim();
-    if (value !== undefined && value.length > 0) priceIds[plan] = value;
+    const value = envValue(env, name);
+    if (value !== undefined) priceIds[plan] = value;
   }
 
   return priceIds;

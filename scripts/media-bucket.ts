@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { firstOf, optional } from "@v2/config/env/read";
+
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url));
 
 for (const name of [".env", ".env.local"]) {
@@ -9,12 +11,9 @@ for (const name of [".env", ".env.local"]) {
   if (existsSync(path)) process.loadEnvFile(path);
 }
 
-const storageUrl = (
-  process.env.MEDIA_STORAGE_URL?.trim() || process.env.SUPABASE_URL?.trim()
-)?.replace(/\/+$/, "");
-const serviceKey =
-  process.env.SUPABASE_SECRET_KEY?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-const bucket = process.env.MEDIA_BUCKET?.trim() || "media";
+const storageUrl = firstOf(process.env, ["MEDIA_STORAGE_URL", "SUPABASE_URL"])?.replace(/\/+$/, "");
+const serviceKey = firstOf(process.env, ["SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"]);
+const bucket = optional(process.env, "MEDIA_BUCKET", "media");
 
 if (storageUrl === undefined || storageUrl.length === 0 || serviceKey === undefined) {
   console.error(

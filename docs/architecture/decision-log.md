@@ -131,6 +131,7 @@ it rather than repeating its argument.
 | Value JSON is written single-quoted into the stack env file, which is rewritten idempotently. | `parseEnv` reads single quotes literally, and rewriting must not produce diff churn. |
 | The document and canvas services refuse to start without their secret and database. | Without them they cannot tell a browser token from a forgery or persist content; there is no safe default. |
 | Each service reads the repository's environment files itself and imports nothing from the Next app. | A service must not depend on the app's configuration loader. |
+| Every process reads its environment through `@v2/config/env/read`, and a required list is the type of the values it returns. | One rule for a blank, whitespace-only or missing value; a required name cannot be skipped by a later read. |
 | Model providers and their dialects stay inside the agent service; the AI SDK's UI types are UI types. | A provider change must not touch the web app. |
 | Database suites run one file at a time. | Each boots PGlite and applies every migration; in parallel they starve each other and time out. |
 | Every task starts at the repository root; packages define what the root aggregates. | No one should need to `cd` into a package. |

@@ -1,3 +1,4 @@
+import { type Environment, envValue, integer, optional } from "@v2/config/env/read";
 import nodemailer from "nodemailer";
 
 export type IdentityMail = {
@@ -16,27 +17,18 @@ export type SmtpSettings = {
 const DEFAULT_FROM = "WorkspAIce <no-reply@localhost>";
 const DEFAULT_PORT = 587;
 
-export function smtpSettings(
-  env: Record<string, string | undefined> = process.env,
-): SmtpSettings | null {
-  const host = env.SMTP_HOST?.trim();
-  if (host === undefined || host.length === 0) return null;
+export function smtpSettings(env: Environment = process.env): SmtpSettings | null {
+  const host = envValue(env, "SMTP_HOST");
+  if (host === undefined) return null;
 
-  const rawPort = env.SMTP_PORT?.trim();
-  const port = rawPort === undefined || rawPort.length === 0 ? DEFAULT_PORT : Number(rawPort);
-  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
-    throw new Error(`SMTP_PORT must be a TCP port number, received "${rawPort}".`);
-  }
-
-  const from = env.SMTP_FROM?.trim();
-  const user = env.SMTP_USER?.trim();
+  const user = envValue(env, "SMTP_USER");
   const pass = env.SMTP_PASS ?? "";
 
   return {
     host,
-    port,
-    from: from === undefined || from.length === 0 ? DEFAULT_FROM : from,
-    ...(user === undefined || user.length === 0 ? {} : { auth: { user, pass } }),
+    port: integer(env, "SMTP_PORT", DEFAULT_PORT, { min: 1, max: 65_535 }),
+    from: optional(env, "SMTP_FROM", DEFAULT_FROM),
+    ...(user === undefined ? {} : { auth: { user, pass } }),
   };
 }
 
@@ -44,8 +36,11 @@ function messageBody(mail: IdentityMail): string {
   return `${mail.url}\n`;
 }
 
-export async function sendIdentityMail(mail: IdentityMail): Promise<void> {
-  const settings = smtpSettings();
+export async function sendIdentityMail(
+  mail: IdentityMail,
+  env: Environment = process.env,
+): Promise<void> {
+  const settings = smtpSettings(env);
   if (settings !== null) {
     const transport = nodemailer.createTransport({
       host: settings.host,
@@ -63,7 +58,10 @@ export async function sendIdentityMail(mail: IdentityMail): Promise<void> {
     return;
   }
 
-  if (process.env.NODE_ENV === "production" && process.env.IDENTITY_MAIL_MODE !== "log") {
+  const production = env.NODE_ENV === "production";
+  const logMode = envValue(env, "IDENTITY_MAIL_MODE") === "log";
+
+  if (production && !logMode) {
     console.warn(`[identity] no mail transport configured; ${mail.subject} was not delivered`);
     return;
   }

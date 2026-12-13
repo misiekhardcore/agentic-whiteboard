@@ -1,3 +1,5 @@
+import { type Environment, optional, requiredAll } from "@v2/config/env/read";
+
 export const REQUIRED_VARIABLES = [
   "DATABASE_URL",
   "BETTER_AUTH_SECRET",
@@ -8,6 +10,8 @@ export const REQUIRED_VARIABLES = [
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   "MEDIA_BUCKET",
 ] as const;
+
+export type RequiredVariable = (typeof REQUIRED_VARIABLES)[number];
 
 export type AppConfig = {
   databaseUrl: string;
@@ -25,29 +29,23 @@ export type AppConfig = {
   media: { storageUrl: string; bucket: string };
 };
 
-function value(env: Record<string, string | undefined>, name: string): string | undefined {
-  const raw = env[name]?.trim();
-  return raw === undefined || raw.length === 0 ? undefined : raw;
+function missingMessage(missing: readonly string[]): string {
+  return (
+    `The app cannot start without ${missing.join(", ")}. ` +
+    "`pnpm db:up` writes the stack values into `.env`; copy `.env.example` " +
+    "to `.env` first if the file does not exist."
+  );
 }
 
-export function readAppConfig(env: Record<string, string | undefined> = process.env): AppConfig {
-  const missing = REQUIRED_VARIABLES.filter((name) => value(env, name) === undefined);
-
-  if (missing.length > 0) {
-    throw new Error(
-      `The app cannot start without ${missing.join(", ")}. ` +
-        "`pnpm db:up` writes the stack values into `.env`; copy `.env.example` " +
-        "to `.env` first if the file does not exist.",
-    );
-  }
-
-  const read = (name: string): string => value(env, name) ?? "";
+export function readAppConfig(env: Environment = process.env): AppConfig {
+  const required = requiredAll(env, REQUIRED_VARIABLES, missingMessage);
+  const read = (name: RequiredVariable): string => required[name];
   const supabaseUrl = read("SUPABASE_URL");
   const publishableKey = read("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
 
   return {
     databaseUrl: read("DATABASE_URL"),
-    webUrl: value(env, "WEB_URL") ?? "http://localhost:3000",
+    webUrl: optional(env, "WEB_URL", "http://localhost:3000"),
     authSecret: read("BETTER_AUTH_SECRET"),
     supabase: {
       url: supabaseUrl,
@@ -56,10 +54,10 @@ export function readAppConfig(env: Record<string, string | undefined> = process.
       browserUrl: read("NEXT_PUBLIC_SUPABASE_URL"),
       browserKey: publishableKey,
       jwtPrivateKey: read("SUPABASE_JWT_PRIVATE_KEY"),
-      realtimeUrl: value(env, "REALTIME_BROADCAST_URL") ?? supabaseUrl,
+      realtimeUrl: optional(env, "REALTIME_BROADCAST_URL", supabaseUrl),
     },
     media: {
-      storageUrl: value(env, "MEDIA_STORAGE_URL") ?? supabaseUrl,
+      storageUrl: optional(env, "MEDIA_STORAGE_URL", supabaseUrl),
       bucket: read("MEDIA_BUCKET"),
     },
   };

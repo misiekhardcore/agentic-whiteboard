@@ -1,21 +1,20 @@
+import { optional, required } from "@v2/config/env/read";
 import { bearerHeader } from "@v2/http";
 
-const DEFAULT_AGENT_URL = process.env.AGENT_URL_DEFAULT ?? "http://127.0.0.1:3002";
+const DEFAULT_AGENT_URL = "http://127.0.0.1:3002";
 
 export function agentBaseUrl(): string {
-  const url = process.env.AGENT_URL;
-  return url === undefined || url.length === 0 ? DEFAULT_AGENT_URL : url.replace(/\/+$/, "");
+  const fallback = optional(process.env, "AGENT_URL_DEFAULT", DEFAULT_AGENT_URL);
+
+  return optional(process.env, "AGENT_URL", fallback).replace(/\/+$/, "");
 }
 
 export function agentServiceSecret(): string {
-  const secret = process.env.AGENT_SERVICE_SECRET;
-  if (secret === undefined || secret.length === 0) {
-    throw new Error(
-      "AGENT_SERVICE_SECRET is required: it authenticates the web app's agent calls.",
-    );
-  }
-
-  return secret;
+  return required(
+    process.env,
+    "AGENT_SERVICE_SECRET",
+    "it authenticates the web app's agent calls.",
+  );
 }
 
 export function agentHeaders(extra: Record<string, string> = {}): Record<string, string> {

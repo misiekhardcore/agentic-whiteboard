@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readAgentHealth } from "./agent-health";
 
@@ -16,6 +16,10 @@ describe("readAgentHealth", () => {
     process.env.AGENT_SERVICE_SECRET = "test-channel-secret";
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("sends the channel credential the agent requires", async () => {
     let authorization: string | null = null;
 
@@ -30,6 +34,49 @@ describe("readAgentHealth", () => {
     });
 
     expect(authorization).toBe("Bearer test-channel-secret");
+  });
+
+  it("ignores a blank agent address and calls the default one", async () => {
+    vi.stubEnv("AGENT_URL", "   ");
+    let called: string | null = null;
+
+    await readAgentHealth({
+      fetchImpl: (url) => {
+        called = url;
+        return Promise.resolve(new Response(JSON.stringify({ service: "agent" }), { status: 200 }));
+      },
+    });
+
+    expect(called).toBe("http://127.0.0.1:3002/health");
+  });
+
+  it("follows the agent address default the chat calls use", async () => {
+    vi.stubEnv("AGENT_URL", "");
+    vi.stubEnv("AGENT_URL_DEFAULT", "http://agent.internal:9999/");
+    let called: string | null = null;
+
+    await readAgentHealth({
+      fetchImpl: (url) => {
+        called = url;
+        return Promise.resolve(new Response(JSON.stringify({ service: "agent" }), { status: 200 }));
+      },
+    });
+
+    expect(called).toBe("http://agent.internal:9999/health");
+  });
+
+  it("does not double the slash of an address that ends with one", async () => {
+    let called: string | null = null;
+
+    await readAgentHealth({
+      url: "http://agent.test/",
+      fetchImpl: (url) => {
+        called = url;
+        return Promise.resolve(new Response(JSON.stringify({ service: "agent" }), { status: 200 }));
+      },
+    });
+
+    expect(called).toBe("http://agent.test/health");
   });
 
   it("reports the agent as up when its health endpoint answers", async () => {

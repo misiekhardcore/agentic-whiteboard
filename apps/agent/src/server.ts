@@ -11,6 +11,7 @@ import type {
   ChatThreadRecord,
   WorkspaceReader,
 } from "@v2/capabilities";
+import { required } from "@v2/config/env/read";
 import {
   CHAT_BRANCH_MISSING,
   CHAT_BRANCH_UNFINISHED,
@@ -39,7 +40,7 @@ import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
 import type { UIMessageChunk } from "ai";
 
 import { agentBilling } from "./agent/billing";
-import { createPostgresCheckpointer, databaseUrlFromEnvironment } from "./agent/checkpoint";
+import { createPostgresCheckpointer } from "./agent/checkpoint";
 import {
   createAgentGraph,
   pendingApprovals,
@@ -176,12 +177,13 @@ export function failureCopy(reason: string | null | undefined): string {
 const MEMBERSHIP_LOST = "You no longer have access to this workspace.";
 
 export function createAgentServer(options: AgentServerOptions = {}): Server {
-  const secret = options.secret ?? process.env.AGENT_SERVICE_SECRET;
-  if (secret === undefined || secret.length === 0) {
-    throw new Error(
-      "AGENT_SERVICE_SECRET is required: it authenticates the web app's calls to the agent.",
+  const secret =
+    options.secret ??
+    required(
+      process.env,
+      "AGENT_SERVICE_SECRET",
+      "it authenticates the web app's calls to the agent.",
     );
-  }
 
   let resolved: Resolved | null = null;
 
@@ -190,10 +192,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
     let databaseUrl: string | undefined;
     if (options.store === undefined) {
-      databaseUrl = databaseUrlFromEnvironment();
-      if (databaseUrl === undefined || databaseUrl.length === 0) {
-        throw new Error("DATABASE_URL is not set. Set it to a PostgreSQL connection string.");
-      }
+      databaseUrl = required(
+        process.env,
+        "DATABASE_URL",
+        "it holds the agent's runs, threads and checkpoints.",
+      );
     }
 
     const databaseHandle =

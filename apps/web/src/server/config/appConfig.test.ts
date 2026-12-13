@@ -36,6 +36,16 @@ describe("readAppConfig", () => {
     );
   });
 
+  it("carries every required value into the config, so a name added to the list without a read fails", () => {
+    const sentinel = (name: string): string => `value-for-${name}`;
+    const env = Object.fromEntries(REQUIRED_VARIABLES.map((name) => [name, sentinel(name)]));
+    const config = JSON.stringify(readAppConfig(env));
+
+    for (const name of REQUIRED_VARIABLES) {
+      expect(config).toContain(sentinel(name));
+    }
+  });
+
   it("returns the gateway, both keys and the storage address the app serves from", () => {
     const config = readAppConfig(complete);
 

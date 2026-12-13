@@ -2,6 +2,7 @@
 import { createHmac, randomBytes } from "node:crypto";
 
 import { loadEnvironment } from "@v2/config/env";
+import { envValue, requiredAll } from "@v2/config/env/read";
 import { type Jwk, signEs256 } from "@v2/config/stack";
 
 import { repositoryRoot } from "./stack-env";
@@ -23,22 +24,29 @@ type Predicate = (frame: Frame) => boolean;
 loadEnvironment(repositoryRoot);
 const env: Record<string, string | undefined> = process.env;
 
-const missing = [
+const STACK_VARIABLES = [
   "SUPABASE_URL",
   "SUPABASE_SECRET_KEY",
   "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
   "SUPABASE_JWT_PRIVATE_KEY",
-].filter((name) => (env[name] ?? "").length === 0);
+] as const;
 
-if (missing.length > 0) {
-  console.error(`[stack] missing ${missing.join(", ")}; run \`pnpm db:up\` first`);
-  process.exit(1);
+function stackValues(): Record<(typeof STACK_VARIABLES)[number], string> {
+  const missing = STACK_VARIABLES.filter((name) => envValue(env, name) === undefined);
+
+  if (missing.length > 0) {
+    console.error(`[stack] missing ${missing.join(", ")}; run \`pnpm db:up\` first`);
+    process.exit(1);
+  }
+
+  return requiredAll(env, STACK_VARIABLES);
 }
 
-const gatewayUrl = (env.SUPABASE_URL as string).replace(/\/$/, "");
-const privateJwk = JSON.parse(env.SUPABASE_JWT_PRIVATE_KEY as string) as Jwk;
-const serverKey = env.SUPABASE_SECRET_KEY as string;
-const browserKey = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY as string;
+const stack = stackValues();
+const gatewayUrl = stack.SUPABASE_URL.replace(/\/$/, "");
+const privateJwk = JSON.parse(stack.SUPABASE_JWT_PRIVATE_KEY) as Jwk;
+const serverKey = stack.SUPABASE_SECRET_KEY;
+const browserKey = stack.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 const TIMEOUT_MS = 10_000;
 
