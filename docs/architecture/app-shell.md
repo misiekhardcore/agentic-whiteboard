@@ -32,7 +32,7 @@ to ship them.
 | Stage             | `workspace.status` stores `PLANNING`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`; the card labels it                                                          | The board's columns are the same value; archiving stays a separate lifecycle fact so an archived workspace keeps its stage.                       |
 | Preview           | `workspace.description` is the card's sentence and the second field search reads                                                                     | A workspace has one description; previewing document content would be a second copy owned by a room.                                             |
 | Activity          | Append-only `workspace_activity` rows (`workspace`, `actor`, `kind`, `created_at`); the index reads the newest row per workspace in one `DISTINCT ON` | "Last activity" and "who touched it" are facts of their own; creation writes its row in the create transaction, so a card cannot claim a change that did not commit. |
-| Surfaces          | The capability states surfaces from the workspace vocabulary; v2 currently answers `doc`                                                             | The canvas joins the same field when its slice creates one alongside the document; the card does not learn a new shape.                            |
+| Surfaces          | Every workspace has both surfaces from creation, so `@v2/db` states the whole workspace vocabulary (`doc`, `canvas`) on every row              | The document room is written with the workspace; the canvas room is the workspace id and opens on demand. Nothing adds or removes a surface, so the index never reads a content room to answer.
 | Search            | Client-side over the page's rows, with a pure matcher that folds case, combining marks and non-decomposing letters (Polish `ł`, Nordic `ø`)          | Typing should not cost a request, and "café" must find "cafe"; the matcher is a unit, not a query the database has to reproduce.                  |
 | Missing and error | `notFound()` renders a workspace not-found page with a link to the index; `(app)/error.tsx` retries from inside the shell                           | A missing id is a page, not an exception, and retrying must not lose the session the shell already resolved.                                      |
 | Loading           | `workspaces/[id]/loading.tsx` renders the page's real frame                                                                                          | A skeleton of the thing that is arriving is orientation; a spinner on a blank screen is not.                                                      |
@@ -62,6 +62,14 @@ to ship them.
 - Live refresh of the index: the capability declares its dataset; #104 owns the
   publication and the socket.
 - A page at `/dashboard`: its own slice; `/` opens the index until then.
+
+## Revision 2026-12-13: every workspace has both surfaces
+
+The index first answered `surfaces: ["doc"]` as a placeholder until the canvas
+slice existed. The canvas now ships: its room is the workspace id, on demand, so
+there is no row that could add or remove it. Every workspace therefore reports
+both `doc` and `canvas`, and the rule lives in `@v2/db` beside the index read
+rather than in a literal another surface has to remember.
 
 ## Revision 2026-12-10: creating a workspace asks for its name and description
 

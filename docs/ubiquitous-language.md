@@ -84,7 +84,7 @@ is a defect.
 
 | Term            | Definition                                                                                                                                              | Owner           |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| content surface | One of a workspace's two content containers, `doc` or `canvas`. At most one of each, and neither has a name, status or description of its own.          | `lib/workspace` |
+| content surface | One of a workspace's two content containers, `doc` or `canvas`. Every workspace has both from creation; each holds at most one document or canvas, and neither has a name, status or description of its own. | `lib/workspace` |
 | document        | The workspace's text surface. Its Yjs state is authoritative and the stored content is that state's projection.                                         | `lib/collab`    |
 | canvas          | The workspace's shapes surface.                                                                                                                         | `lib/collab`    |
 | arrow binding   | A tldraw record that attaches one arrow end to a shape, so the arrow follows the shape instead of floating over it. Its id is the arrow and the end.       | `lib/collab`    |

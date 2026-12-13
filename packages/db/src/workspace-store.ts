@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { isWorkspaceStatus } from "@v2/contracts";
+import { isWorkspaceStatus, WORKSPACE_SURFACES } from "@v2/contracts";
 import type { AuditRecorder, JsonValue, WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
 import { and, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -226,7 +226,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           name: row.name,
           description: row.description,
           status: isWorkspaceStatus(row.status) ? row.status : "PLANNING",
-          surfaces: ["doc", "canvas"],
+          surfaces: [...WORKSPACE_SURFACES],
           lastActivityAt: activity?.createdAt ?? row.updatedAt,
           touchedBy: activity?.actorName ?? null,
           archivedAt: row.archivedAt,

@@ -76,6 +76,19 @@ describe("workspace.list", () => {
     });
   });
 
+  it("carries both surfaces when a workspace has a canvas as well as a document", async () => {
+    const result = await invoke(
+      listWorkspaces,
+      context(person, {
+        list: () => Promise.resolve([summary({ surfaces: ["doc", "canvas"] })]),
+      }),
+      {},
+    );
+
+    if (!result.ok) throw new Error("expected the index to be read");
+    expect(result.workspaces[0]?.surfaces).toEqual(["doc", "canvas"]);
+  });
+
   it("marks a workspace that is archived in the index", async () => {
     const result = await invoke(
       listWorkspaces,
