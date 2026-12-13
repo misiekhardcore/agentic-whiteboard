@@ -113,6 +113,15 @@ describe("the workspace store's index read", () => {
     });
   });
 
+  it("states both surfaces for every workspace, before its canvas holds anything", async () => {
+    const { store, database } = await stores();
+    await database.insert(workspace).values(row());
+
+    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
+
+    expect(workspaceRow?.surfaces).toEqual(["doc", "canvas"]);
+  });
+
   it("falls back to the row's update time when no activity is recorded", async () => {
     const { store, database } = await stores();
     await database
