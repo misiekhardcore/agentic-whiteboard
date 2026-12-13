@@ -150,8 +150,10 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
   const [knownWorkspaces, setKnownWorkspaces] = useState(workspaces);
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(0);
   const columnsRef = useRef(columns);
   const snapshotRef = useRef(columns);
+  const moveQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     columnsRef.current = columns;
@@ -212,6 +214,28 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
     snapshotRef.current = columnsRef.current;
     setActiveId(event.active.id);
     setError(null);
+  }
+
+  function queueMove(
+    move: {
+      workspaceId: string;
+      status: WorkspaceStatus;
+      previousId: string | null;
+      nextId: string | null;
+    },
+    snapshot: WorkspaceColumns,
+  ): void {
+    setPending((count) => count + 1);
+    moveQueue.current = moveQueue.current.then(async () => {
+      const result = await moveWorkspaceAction(move);
+
+      if (!result.ok) {
+        updateColumns(snapshot);
+        setError(result.error);
+      }
+
+      setPending((count) => count - 1);
+    });
   }
 
   function handleDragOver(event: DragOverEvent): void {
@@ -285,17 +309,15 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
     const previousId = index > 0 ? column[index - 1]?.id : null;
     const nextId = index === -1 ? null : (column[index + 1]?.id ?? null);
 
-    void moveWorkspaceAction({
-      workspaceId: activeCardId,
-      status: to,
-      previousId: previousId ?? null,
-      nextId: nextId ?? null,
-    }).then((result) => {
-      if (result.ok) return;
-
-      updateColumns(snapshotRef.current);
-      setError(result.error);
-    });
+    queueMove(
+      {
+        workspaceId: activeCardId,
+        status: to,
+        previousId: previousId ?? null,
+        nextId: nextId ?? null,
+      },
+      snapshotRef.current,
+    );
   }
 
   function handleDragCancel(): void {
@@ -311,6 +333,7 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
 
   return (
     <DndContext
+      id="workspace-board-dnd"
       sensors={sensors}
       collisionDetection={closestCorners}
       accessibility={{ announcements }}
@@ -360,7 +383,11 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
             </Button>
           </div>
         ) : (
-          <div className="overflow-x-auto pb-2" data-testid="workspace-board">
+          <div
+            className="overflow-x-auto pb-2"
+            data-testid="workspace-board"
+            data-busy={pending > 0}
+          >
             <div className="grid grid-cols-[repeat(4,minmax(15rem,1fr))] gap-4">
               {WORKSPACE_STATUSES.map((status) => (
                 <BoardColumn

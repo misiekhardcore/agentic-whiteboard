@@ -39,6 +39,7 @@ function WorkspaceCardBody({
 
       <Link
         href={routes.workspace(workspace.id)}
+        draggable={false}
         className="flex h-full flex-col gap-3 p-4 focus-visible:outline-none"
       >
         <div className="flex items-start justify-between gap-3 pr-8">
