@@ -5,7 +5,6 @@ import { z } from "zod";
 import { workspaceReadOnly } from "../can";
 import type { CapabilityContext, WorkspaceRecord } from "../context";
 import { defineCanvasCapability } from "../define";
-import type { ModelSchema } from "../define";
 import { refusal, roomRefusal, success } from "../result";
 
 import { idempotencyKeySchema } from "./doc-write";
@@ -154,15 +153,19 @@ async function applyCanvasVerb(
 
 type VerbKind = CanvasVerbPayload["kind"];
 
-type VerbKeys = { workspaceId: string; idempotencyKey: string };
-
 const verbBaseShape = {
   workspaceId: z.string().min(1),
   idempotencyKey: idempotencyKeySchema,
 };
 
-function verbInput<Shape extends z.ZodRawShape>(fields: Shape) {
-  return z.object({ ...verbBaseShape, ...fields });
+type VerbKeys = { workspaceId: string; idempotencyKey: string };
+
+type VerbBaseShape = typeof verbBaseShape;
+
+type VerbShape<Shape extends z.ZodRawShape> = VerbBaseShape & Shape;
+
+function verbInput<Shape extends z.ZodRawShape>(fields: Shape): z.ZodObject<VerbShape<Shape>> {
+  return z.object<VerbShape<Shape>>({ ...verbBaseShape, ...fields });
 }
 
 function payloadOf<Kind extends VerbKind>(kind: Kind, input: object): CanvasVerbPayload {
@@ -172,11 +175,11 @@ function payloadOf<Kind extends VerbKind>(kind: Kind, input: object): CanvasVerb
   return payload as unknown as CanvasVerbPayload;
 }
 
-function writeVerb<Input extends VerbKeys>(spec: {
+function writeVerb<Input extends VerbKeys, Shape extends z.ZodRawShape>(spec: {
   kind: VerbKind;
   name: string;
   description: string;
-  input: z.ZodType<Input> & ModelSchema;
+  input: z.ZodObject<VerbShape<Shape>> & z.ZodType<Input>;
   shapeIds: (input: Input, result: CanvasVerbOutcome) => string[];
 }) {
   return defineCanvasCapability<Input, CanvasVerbOutcome, WorkspaceRecord>({
