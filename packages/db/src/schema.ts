@@ -197,6 +197,20 @@ export const workspaceActivity = pgTable(
   ],
 );
 
+export const rateLimitAttempt = pgTable(
+  "rate_limit_attempt",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    action: text("action").notNull(),
+    key: text("key").notNull(),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index("rate_limit_attempt_window_idx").on(table.action, table.key, table.at),
+    index("rate_limit_attempt_at_idx").on(table.at),
+  ],
+);
+
 export const media = pgTable(
   "media",
   {

@@ -42,6 +42,13 @@ export type {
   OrganizationStore,
   OrganizationViewRow,
 } from "./organization-store";
+export { createRateLimitStore, rateLimitStores } from "./rate-limit-store";
+export type {
+  RateLimitDatabase,
+  RateLimitOutcome,
+  RateLimitStore,
+  RateLimitWindow,
+} from "./rate-limit-store";
 export * as schema from "./schema";
 export { media, workspace, workspaceActivity } from "./schema";
 export type { ChatThreadRow, MediaRow } from "./schema";

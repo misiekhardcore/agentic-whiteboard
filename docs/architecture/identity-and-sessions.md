@@ -114,10 +114,20 @@ address exists. The IP budget keys on the **last** hop of `x-forwarded-for`, the
 one the nearest proxy appended: the first entry is usually the client's own
 claim, and a client that could choose its key could choose a fresh budget. A
 deployment must therefore terminate at one proxy that appends or overwrites the
-header; several hops behind one another bucket everyone by the nearest one. The
-limiter itself is process-local: a multi-instance deployment needs a shared
-store before this is a security control rather than a speed bump. That is
-recorded as a limitation, not hidden.
+header; several hops behind one another bucket everyone by the nearest one.
+
+A budget is not a counter in a process. Each attempt is a `rate_limit_attempt`
+row keyed by the budget's action (`sign-in-address`, `sign-in-ip`,
+`sign-up-address`, `create-organization-ip`, `resend-verification-address` and
+their siblings) and its key, and `packages/db/src/rate-limit-store.ts` spends one
+attempt in a transaction: it deletes the rows outside the window, counts the
+rest, and inserts the new row under `pg_advisory_xact_lock` for that action and
+key. Two web instances therefore read one budget, a rolling deploy does not
+reset it, and two simultaneous attempts cannot both take the last slot.
+`apps/web/src/server/identity/rateLimit.ts` holds the window rule and takes the
+store as a port, so its test runs two limiters over one store and sees one
+budget. Rows of a key nobody returns to are removed a day after they were
+written.
 
 ### 6. The edge is optimistic; the layout is authoritative
 
@@ -237,7 +247,7 @@ are checked when configured, with the deployment's own origin.
 
 - The account switcher in the header and per-role navigation. This slice
   produces the sections; #95 builds the switcher that lists the same memberships.
-- A shared rate-limit store and a real mail transport.
+- A real mail transport.
 - The agent's message path does not exist in v2 yet. When it lands, it posts
   through `requireActor()` like every other route; the route-table test will
   fail if it does not.
