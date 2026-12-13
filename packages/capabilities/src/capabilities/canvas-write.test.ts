@@ -132,6 +132,57 @@ const verbs = [
   },
 ] as const;
 
+type InputOf<Capability> =
+  Capability extends AppCapability<infer Input, object, unknown> ? Input : never;
+
+type VerbRunField = "workspaceId" | "idempotencyKey";
+
+type IsAny<Value> = 0 extends 1 & Value ? true : false;
+
+type AllVerbInputs = InputOf<(typeof verbs)[number]["capability"]>;
+
+type RunFieldGap = Exclude<VerbRunField, keyof AllVerbInputs>;
+
+const everyVerbCarriesItsRunFields: [RunFieldGap] extends [never] ? [] : RunFieldGap = [];
+
+const everyVerbInputResolves: IsAny<AllVerbInputs> extends true ? ["an unresolved input"] : [] = [];
+
+describe("the run-supplied fields a verb's input carries", () => {
+  it("keeps workspaceId and idempotencyKey in the type every verb runs on", () => {
+    expect(everyVerbCarriesItsRunFields).toEqual([]);
+    expect(everyVerbInputResolves).toEqual([]);
+  });
+
+  it.each(verbs)("$name refuses a call that has no workspaceId", async ({ capability, input }) => {
+    const canvas = createCanvasPort();
+
+    const result = await invoke(
+      capability as AppCapability<unknown, Record<string, unknown>, unknown>,
+      contextFor(canvas.port),
+      { idempotencyKey: "op-1", ...input },
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "invalid-input" });
+    expect(canvas.calls).toHaveLength(0);
+  });
+
+  it.each(verbs)(
+    "$name refuses a call that has no idempotencyKey",
+    async ({ capability, input }) => {
+      const canvas = createCanvasPort();
+
+      const result = await invoke(
+        capability as AppCapability<unknown, Record<string, unknown>, unknown>,
+        contextFor(canvas.port),
+        { workspaceId: "ws-run", ...input },
+      );
+
+      expect(result).toMatchObject({ ok: false, code: "invalid-input" });
+      expect(canvas.calls).toHaveLength(0);
+    },
+  );
+});
+
 describe.each(verbs)("$name", ({ capability, input, op }) => {
   it("sends one verb payload to the canvas room", async () => {
     const canvas = createCanvasPort();
