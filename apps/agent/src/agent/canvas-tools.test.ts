@@ -186,6 +186,7 @@ function workspaceReader(): WorkspaceReader {
     restoreWithinLimit: () => Promise.reject(new Error("not expected")),
     remove: () => Promise.reject(new Error("not expected")),
     setArchived: () => Promise.reject(new Error("The agent does not archive in this test.")),
+    move: () => Promise.reject(new Error("The agent does not move in this test.")),
     update: () => Promise.reject(new Error("The agent does not update in this test.")),
   };
 }

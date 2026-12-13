@@ -186,12 +186,14 @@ describe("the workspace store's create", () => {
       id: created.id,
       name: "Untitled workspace",
       touchedBy: "Ada",
+      position: 0,
     });
 
     const [createdRow] = await database
-      .select({ docRoomId: workspace.docRoomId })
+      .select({ docRoomId: workspace.docRoomId, canvasRoomId: workspace.canvasRoomId })
       .from(workspace)
       .where(eq(workspace.id, created.id));
+    expect(createdRow?.canvasRoomId).toBe(created.id);
     const rooms = await database
       .select()
       .from(docRoom)
@@ -218,6 +220,156 @@ describe("the workspace store's create", () => {
       name: "Activation",
       description: "The onboarding flow.",
     });
+  });
+});
+
+describe("the workspace store's move", () => {
+  async function stageRows(database: Awaited<ReturnType<typeof stores>>["database"], id: string) {
+    return database
+      .select({ kind: workspaceActivity.kind, details: workspaceActivity.details })
+      .from(workspaceActivity)
+      .where(eq(workspaceActivity.workspaceId, id));
+  }
+
+  it("moves a card between the neighbours it names and records the stage with them", async () => {
+    const { store, database } = await stores();
+    await database.insert(user).values(ada);
+    await database
+      .insert(workspace)
+      .values([
+        row({ id: "ws-first", position: 0, status: "IN_PROGRESS" }),
+        row({ id: "ws-last", position: 10, status: "IN_PROGRESS" }),
+        row({ id: "ws-moved", position: 0 }),
+      ]);
+
+    const moved = await store.move({
+      id: "ws-moved",
+      accountId: "account-1",
+      status: "IN_PROGRESS",
+      previousId: "ws-first",
+      nextId: "ws-last",
+      actorUserId: ada.id,
+    });
+
+    expect(moved).toEqual({ id: "ws-moved", status: "IN_PROGRESS", position: 5 });
+
+    const [stored] = await database.select().from(workspace).where(eq(workspace.id, "ws-moved"));
+    expect(stored).toMatchObject({ status: "IN_PROGRESS", position: 5 });
+
+    expect(await stageRows(database, "ws-moved")).toEqual([
+      {
+        kind: "STAGE_MOVED",
+        details: {
+          from: "PLANNING",
+          to: "IN_PROGRESS",
+          previousId: "ws-first",
+          nextId: "ws-last",
+        },
+      },
+    ]);
+  });
+
+  it("reorders inside one column without writing an activity row or touching updatedAt", async () => {
+    const { store, database } = await stores();
+    const before = new Date("2026-11-20T09:00:00.000Z");
+    await database
+      .insert(workspace)
+      .values([
+        row({ id: "ws-first", position: 0, updatedAt: before }),
+        row({ id: "ws-second", position: 10, updatedAt: before }),
+        row({ id: "ws-moved", position: 20, updatedAt: before }),
+      ]);
+
+    const moved = await store.move({
+      id: "ws-moved",
+      accountId: "account-1",
+      status: "PLANNING",
+      previousId: "ws-first",
+      nextId: "ws-second",
+      actorUserId: null,
+    });
+
+    expect(moved.position).toBe(5);
+    const [stored] = await database.select().from(workspace).where(eq(workspace.id, "ws-moved"));
+    expect(stored?.updatedAt).toEqual(before);
+    expect(await stageRows(database, "ws-moved")).toEqual([]);
+  });
+
+  it("ignores a stale neighbour and appends the card to the column it can see", async () => {
+    const { store, database } = await stores();
+    await database.insert(workspace).values([
+      row({ id: "ws-shown", position: 4, status: "IN_REVIEW" }),
+      row({
+        id: "ws-archived",
+        position: 8,
+        status: "IN_REVIEW",
+        archivedAt: new Date("2026-11-01T09:00:00.000Z"),
+      }),
+      row({ id: "ws-moved", position: 0 }),
+    ]);
+
+    const moved = await store.move({
+      id: "ws-moved",
+      accountId: "account-1",
+      status: "IN_REVIEW",
+      previousId: "ws-archived",
+      nextId: null,
+      actorUserId: null,
+    });
+
+    expect(moved.position).toBe(5);
+    const details = await stageRows(database, "ws-moved");
+    expect(details[0]?.details).toEqual({
+      from: "PLANNING",
+      to: "IN_REVIEW",
+      previousId: null,
+      nextId: null,
+    });
+  });
+
+  it("puts the first card of an empty column at zero", async () => {
+    const { store, database } = await stores();
+    await database.insert(workspace).values(row({ id: "ws-moved" }));
+
+    const moved = await store.move({
+      id: "ws-moved",
+      accountId: "account-1",
+      status: "DONE",
+      previousId: null,
+      nextId: null,
+      actorUserId: null,
+    });
+
+    expect(moved.position).toBe(0);
+  });
+
+  it("renumbers a column when repeated drops run out of precision", async () => {
+    const { store, database } = await stores();
+    await database
+      .insert(workspace)
+      .values([
+        row({ id: "ws-left", position: 0 }),
+        row({ id: "ws-right", position: 0.0000001 }),
+        row({ id: "ws-moved", position: 5 }),
+      ]);
+
+    const moved = await store.move({
+      id: "ws-moved",
+      accountId: "account-1",
+      status: "PLANNING",
+      previousId: "ws-left",
+      nextId: "ws-right",
+      actorUserId: null,
+    });
+
+    expect(moved.position).toBeGreaterThan(0);
+    expect(moved.position).toBeLessThan(10);
+    const rows = await database
+      .select({ id: workspace.id, position: workspace.position })
+      .from(workspace);
+    const byId = new Map(rows.map((entry) => [entry.id, entry.position]));
+    expect(byId.get("ws-left")).toBeLessThan(byId.get("ws-moved") ?? 0);
+    expect(byId.get("ws-moved")).toBeLessThan(byId.get("ws-right") ?? 0);
   });
 });
 

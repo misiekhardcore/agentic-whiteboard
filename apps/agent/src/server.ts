@@ -219,6 +219,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           remove: () => Promise.reject(new Error("workspace.delete needs the database store")),
           setArchived: () =>
             Promise.reject(new Error("workspace.setArchived was not expected in this test")),
+          move: () => Promise.reject(new Error("workspace.move needs the database store")),
           update: () => Promise.reject(new Error("workspace.update needs the database store")),
         });
       }
@@ -251,6 +252,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         restoreWithinLimit: (input) => workspaceStore.restoreWithinLimit(input),
         remove: (input) => workspaceStore.remove(input),
         setArchived: (input) => workspaceStore.setArchived(input),
+        move: (input) => workspaceStore.move(input),
         update: (input) => workspaceStore.update(input),
       });
     }

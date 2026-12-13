@@ -238,6 +238,7 @@ describe("the agent service's turn surface", () => {
         archived.push(input);
         return Promise.resolve();
       },
+      move: () => Promise.reject(new Error("not expected")),
       update: () => Promise.reject(new Error("not expected")),
     };
     const catalog = createToolCatalog({
@@ -339,6 +340,7 @@ describe("the agent service's turn surface", () => {
       restoreWithinLimit: () => Promise.reject(new Error("not expected")),
       remove: () => Promise.reject(new Error("not expected")),
       setArchived: () => Promise.resolve(),
+      move: () => Promise.reject(new Error("not expected")),
       update: () => Promise.reject(new Error("not expected")),
     };
     const catalog = createToolCatalog({
@@ -553,6 +555,7 @@ describe("the agent service's turn surface", () => {
       restoreWithinLimit: () => Promise.reject(new Error("not expected")),
       remove: () => Promise.reject(new Error("not expected")),
       setArchived: () => Promise.resolve(),
+      move: () => Promise.reject(new Error("not expected")),
       update: () => Promise.reject(new Error("not expected")),
     };
     const catalog = createToolCatalog({
@@ -619,6 +622,7 @@ describe("the agent service's turn surface", () => {
         archived.push(input);
         return Promise.resolve();
       },
+      move: () => Promise.reject(new Error("not expected")),
       update: () => Promise.reject(new Error("not expected")),
     };
     const catalog = createToolCatalog({

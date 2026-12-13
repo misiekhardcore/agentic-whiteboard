@@ -102,6 +102,7 @@ function context(
           record = { ...record, archived: input.archived };
           return Promise.resolve();
         },
+        move: () => Promise.reject(new Error("workspace.move was not expected")),
         update: () => Promise.reject(new Error("workspace.update was not expected")),
       },
       rooms,

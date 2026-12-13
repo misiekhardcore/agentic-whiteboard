@@ -39,6 +39,7 @@ export function getDependencies(): AppDependencies {
         name: row.name,
         accountId: row.accountId,
         docRoomId: row.docRoomId,
+        canvasRoomId: row.canvasRoomId ?? undefined,
         archived: row.archivedAt !== null,
       };
     },
@@ -61,6 +62,8 @@ export function getDependencies(): AppDependencies {
     remove: (input) => workspaceStore.remove(input),
 
     setArchived: (input) => workspaceStore.setArchived(input),
+
+    move: (input) => workspaceStore.move(input),
 
     update: (input) => workspaceStore.update(input),
   };

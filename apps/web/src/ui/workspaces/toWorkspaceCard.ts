@@ -14,8 +14,10 @@ export function toWorkspaceCard(
     description: workspace.description,
     status: workspace.status,
     statusLabel: WORKSPACE_STATUS_LABELS[workspace.status],
+    position: workspace.position,
     surfaces: workspace.surfaces,
     lastActivity: activityLabel(workspace.lastActivityAt, now),
     touchedBy: workspace.touchedBy,
+    archivedAt: workspace.archivedAt,
   };
 }

@@ -96,7 +96,11 @@ export type CanvasVerbOutcome = {
 };
 
 export function canvasRoomFor(workspace: WorkspaceRecord): RoomRef {
-  return { kind: "canvas", id: workspace.id, accountId: workspace.accountId };
+  return {
+    kind: "canvas",
+    id: workspace.canvasRoomId ?? workspace.id,
+    accountId: workspace.accountId,
+  };
 }
 
 async function applyCanvasVerb(

@@ -31,6 +31,19 @@ export const archiveWorkspace = defineCapability<
       audit: auditSubjectOf(context, _input),
     });
 
+    await Promise.allSettled([
+      context.rooms.revoke({
+        kind: "doc",
+        id: workspace.docRoomId,
+        accountId: workspace.accountId,
+      }),
+      context.rooms.revoke({
+        kind: "canvas",
+        id: workspace.canvasRoomId ?? workspace.id,
+        accountId: workspace.accountId,
+      }),
+    ]);
+
     return success({ workspaceId: workspace.id, archived: true as const });
   },
   changes: (output) => [
