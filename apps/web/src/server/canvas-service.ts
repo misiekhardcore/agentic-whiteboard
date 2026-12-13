@@ -1,3 +1,4 @@
+import type { Environment } from "@v2/config/env/read";
 import { probeService } from "@v2/room-client";
 
 import { resolveWebRoomService } from "./room-service";
@@ -11,9 +12,7 @@ const CANVAS_SERVICE_KEYS = {
   secret: "CANVAS_SERVICE_SECRET",
 };
 
-export function resolveCanvasService(
-  env: Record<string, string | undefined> = process.env,
-): CanvasService | null {
+export function resolveCanvasService(env: Environment = process.env): CanvasService | null {
   return resolveWebRoomService(env, CANVAS_SERVICE_KEYS);
 }
 

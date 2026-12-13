@@ -11,6 +11,19 @@ describe("resolveCanvasService", () => {
     expect(resolveCanvasService({ CANVAS_SERVICE_URL: "ws://canvas:3104" })).toBeNull();
   });
 
+  it("trims the address it hands back", () => {
+    expect(
+      resolveCanvasService({
+        CANVAS_SERVICE_URL: " ws://canvas:3104 ",
+        CANVAS_SERVICE_SECRET: " secret ",
+      }),
+    ).toEqual({
+      wsUrl: "ws://canvas:3104",
+      httpUrl: "http://canvas:3104",
+      secret: "secret",
+    });
+  });
+
   it("derives the internal address from the socket address", () => {
     expect(
       resolveCanvasService({

@@ -6,7 +6,7 @@ import {
   type PlanId,
   type SubscriptionStatus,
 } from "@v2/capabilities";
-import { envValue } from "@v2/config/env/read";
+import { type Environment, envValue } from "@v2/config/env/read";
 import Stripe from "stripe";
 
 import { routes } from "@/src/routes";
@@ -310,7 +310,7 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
 }
 
 export function priceIdsFromEnvironment(
-  env: Record<string, string | undefined> = process.env,
+  env: Environment = process.env,
 ): Partial<Record<PlanId, string>> {
   const priceIds: Partial<Record<PlanId, string>> = {};
 

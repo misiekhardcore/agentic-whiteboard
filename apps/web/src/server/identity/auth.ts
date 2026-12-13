@@ -1,3 +1,4 @@
+import { envValue, optional } from "@v2/config/env/read";
 import { schema } from "@v2/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
@@ -9,31 +10,39 @@ import { database } from "../database";
 import { sendIdentityMail } from "./mail";
 
 export function appOrigin(): string {
-  return (process.env.WEB_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  return optional(process.env, "WEB_URL", "http://localhost:3000").replace(/\/$/, "");
 }
 
+const SOCIAL_PROVIDERS = {
+  github: { id: "GITHUB_CLIENT_ID", secret: "GITHUB_CLIENT_SECRET" },
+  google: { id: "GOOGLE_CLIENT_ID", secret: "GOOGLE_CLIENT_SECRET" },
+} as const;
+
+export type SocialProviderName = keyof typeof SOCIAL_PROVIDERS;
+
+function socialProviderCredentials(name: SocialProviderName) {
+  const { id, secret } = SOCIAL_PROVIDERS[name];
+  const clientId = envValue(process.env, id);
+  const clientSecret = envValue(process.env, secret);
+
+  return clientId === undefined || clientSecret === undefined ? null : { clientId, clientSecret };
+}
+
+export function socialProviderConfigured(name: SocialProviderName): boolean {
+  return socialProviderCredentials(name) !== null;
+}
+
+const github = socialProviderCredentials("github");
+const google = socialProviderCredentials("google");
+
 const socialProviders = {
-  ...(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
-    ? {
-        github: {
-          clientId: process.env.GITHUB_CLIENT_ID,
-          clientSecret: process.env.GITHUB_CLIENT_SECRET,
-        },
-      }
-    : {}),
-  ...(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-    ? {
-        google: {
-          clientId: process.env.GOOGLE_CLIENT_ID,
-          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-        },
-      }
-    : {}),
+  ...(github === null ? {} : { github }),
+  ...(google === null ? {} : { google }),
 };
 
 export const auth = betterAuth({
   database: drizzleAdapter(database, { provider: "pg", schema }),
-  secret: process.env.BETTER_AUTH_SECRET,
+  secret: envValue(process.env, "BETTER_AUTH_SECRET"),
   baseURL: appOrigin(),
   trustedOrigins: [appOrigin()],
   socialProviders,

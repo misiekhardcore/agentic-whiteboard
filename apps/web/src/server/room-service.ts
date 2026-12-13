@@ -1,3 +1,4 @@
+import { type Environment, envValue } from "@v2/config/env/read";
 import { serviceFromEnvironment } from "@v2/room-client";
 import type { RoomService } from "@v2/room-client";
 
@@ -12,12 +13,12 @@ export type WebRoomServiceKeys = {
 };
 
 export function resolveWebRoomService(
-  env: Record<string, string | undefined>,
+  env: Environment,
   keys: WebRoomServiceKeys,
 ): WebRoomService | null {
   const service = serviceFromEnvironment(env, keys);
-  const wsUrl = env[keys.url];
-  if (service === null || wsUrl === undefined || wsUrl.length === 0) return null;
+  const wsUrl = envValue(env, keys.url);
+  if (service === null || wsUrl === undefined) return null;
 
   return { wsUrl, ...service };
 }

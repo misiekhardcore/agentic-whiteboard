@@ -1,4 +1,4 @@
-import { auth } from "./auth";
+import { auth, socialProviderConfigured } from "./auth";
 
 export type OAuthProvider = "github" | "google";
 
@@ -9,11 +9,7 @@ export function isOAuthProvider(value: string): value is OAuthProvider {
 }
 
 export function enabledProviders(): OAuthProvider[] {
-  return PROVIDERS.filter((provider) =>
-    provider === "github"
-      ? Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET)
-      : Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
-  );
+  return PROVIDERS.filter(socialProviderConfigured);
 }
 
 export async function startProviderSignIn({

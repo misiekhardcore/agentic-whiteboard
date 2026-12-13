@@ -1,3 +1,4 @@
+import type { Environment } from "@v2/config/env/read";
 import { probeService } from "@v2/room-client";
 
 import { resolveWebRoomService } from "./room-service";
@@ -11,9 +12,7 @@ const DOC_SERVICE_KEYS = {
   secret: "DOC_SERVICE_SECRET",
 };
 
-export function resolveDocService(
-  env: Record<string, string | undefined> = process.env,
-): DocService | null {
+export function resolveDocService(env: Environment = process.env): DocService | null {
   return resolveWebRoomService(env, DOC_SERVICE_KEYS);
 }
 

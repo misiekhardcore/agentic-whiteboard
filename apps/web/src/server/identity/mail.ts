@@ -36,8 +36,11 @@ function messageBody(mail: IdentityMail): string {
   return `${mail.url}\n`;
 }
 
-export async function sendIdentityMail(mail: IdentityMail): Promise<void> {
-  const settings = smtpSettings();
+export async function sendIdentityMail(
+  mail: IdentityMail,
+  env: Environment = process.env,
+): Promise<void> {
+  const settings = smtpSettings(env);
   if (settings !== null) {
     const transport = nodemailer.createTransport({
       host: settings.host,
@@ -55,7 +58,10 @@ export async function sendIdentityMail(mail: IdentityMail): Promise<void> {
     return;
   }
 
-  if (process.env.NODE_ENV === "production" && process.env.IDENTITY_MAIL_MODE !== "log") {
+  const production = env.NODE_ENV === "production";
+  const logMode = envValue(env, "IDENTITY_MAIL_MODE") === "log";
+
+  if (production && !logMode) {
     console.warn(`[identity] no mail transport configured; ${mail.subject} was not delivered`);
     return;
   }

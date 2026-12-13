@@ -1,3 +1,5 @@
+import { envValue } from "@v2/config/env/read";
+
 import { appOrigin } from "../identity/auth";
 
 import { createStripeProvider, priceIdsFromEnvironment } from "./provider";
@@ -9,8 +11,8 @@ export function billingProvider(): BillingProvider {
   if (cached !== null) return cached;
 
   cached = createStripeProvider({
-    secretKey: process.env.STRIPE_SECRET_KEY,
-    webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+    secretKey: envValue(process.env, "STRIPE_SECRET_KEY"),
+    webhookSecret: envValue(process.env, "STRIPE_WEBHOOK_SECRET"),
     priceIds: priceIdsFromEnvironment(),
     appOrigin: appOrigin(),
   });
