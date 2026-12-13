@@ -79,13 +79,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-export function failedJoinTopic(frame: unknown): string | null {
+function joinReplyTopic(frame: unknown, status: "ok" | "error"): string | null {
   if (!isRecord(frame) || frame.event !== "phx_reply") return null;
-  if (!isRecord(frame.payload) || frame.payload.status !== "error") return null;
+  if (!isRecord(frame.payload) || frame.payload.status !== status) return null;
   if (typeof frame.ref !== "string" || !frame.ref.startsWith("join:")) return null;
 
   const topic = frame.ref.slice("join:".length).replace(/:\d+$/, "");
   return topic.length === 0 ? null : topic;
+}
+
+export function failedJoinTopic(frame: unknown): string | null {
+  return joinReplyTopic(frame, "error");
+}
+
+export function joinedTopic(frame: unknown): string | null {
+  return joinReplyTopic(frame, "ok");
 }
 
 export function broadcastChangeKeys(frame: unknown): string[] | null {

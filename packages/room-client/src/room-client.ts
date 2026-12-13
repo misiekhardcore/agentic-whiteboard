@@ -187,6 +187,12 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
       await door(serviceFor(room), room, "revoke", "unavailable", { method: "POST" });
     },
 
+    async restore(room: RoomRef): Promise<void> {
+      if (options[room.kind] === null) return;
+
+      await door(serviceFor(room), room, "restore", "unavailable", { method: "POST" });
+    },
+
     async presence(room: RoomRef): Promise<{ boards: number }> {
       if (room.kind === "doc") return { boards: 0 };
 

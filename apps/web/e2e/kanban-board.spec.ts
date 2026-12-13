@@ -1,0 +1,132 @@
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+import { signUp } from "./support";
+
+async function createWorkspace(page: Page, name: string): Promise<void> {
+  await page.goto("/workspaces");
+  await page.getByRole("button", { name: "New workspace", exact: true }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Create a new workspace" });
+  await dialog.getByLabel("Workspace name").fill(name);
+  await dialog.getByRole("button", { name: "Create workspace" }).click();
+
+  await page.waitForURL(/\/workspaces\/[^/]+$/);
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+}
+
+function boardCard(page: Page, name: string): Locator {
+  return page.locator("li").filter({ has: page.getByRole("heading", { name, exact: true }) });
+}
+
+function column(page: Page, label: string): Locator {
+  return page.locator(`section[aria-label="${label}"]`);
+}
+
+async function dragOnto(page: Page, source: Locator, target: Locator): Promise<void> {
+  const from = await source.boundingBox();
+  const to = await target.boundingBox();
+  if (from === null || to === null) throw new Error("the drag has no boxes to use");
+
+  await page.mouse.move(from.x + from.width / 2, from.y + 24);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2 + 12, from.y + 30, { steps: 5 });
+  await page.mouse.move(to.x + to.width / 2, to.y + 40, { steps: 20 });
+  await page.mouse.up();
+}
+
+async function cardNames(page: Page, label: string): Promise<string[]> {
+  return column(page, label).locator("li h2").allTextContents();
+}
+
+test("a person creates workspaces, drags them between columns and the order survives a reload", async ({
+  page,
+}) => {
+  await signUp(page, "Board person");
+
+  await createWorkspace(page, "Board first");
+  await createWorkspace(page, "Board second");
+
+  await page.goto("/workspaces");
+  await expect(
+    column(page, "Planning").getByRole("heading", { name: "Board first" }),
+  ).toBeVisible();
+  await expect(
+    column(page, "Planning").getByRole("heading", { name: "Board second" }),
+  ).toBeVisible();
+
+  await dragOnto(page, boardCard(page, "Board first"), column(page, "In progress"));
+
+  await expect(
+    column(page, "In progress").getByRole("heading", { name: "Board first" }),
+  ).toBeVisible();
+  await expect(column(page, "Planning").getByRole("heading", { name: "Board first" })).toHaveCount(
+    0,
+  );
+
+  await page.reload();
+  await expect(
+    column(page, "In progress").getByRole("heading", { name: "Board first" }),
+  ).toBeVisible();
+
+  await createWorkspace(page, "Board third");
+  await page.goto("/workspaces");
+  await dragOnto(page, boardCard(page, "Board third"), column(page, "In progress"));
+  await dragOnto(page, boardCard(page, "Board first"), column(page, "In progress"));
+  await dragOnto(page, boardCard(page, "Board third"), boardCard(page, "Board first"));
+
+  await expect
+    .poll(async () => cardNames(page, "In progress"))
+    .toEqual(["Board third", "Board first"]);
+  await expect(page.getByTestId("workspace-board")).toHaveAttribute("data-busy", "false");
+
+  await page.reload();
+  await expect
+    .poll(async () => cardNames(page, "In progress"))
+    .toEqual(["Board third", "Board first"]);
+  await expect(
+    column(page, "Planning").getByRole("heading", { name: "Board second" }),
+  ).toBeVisible();
+});
+
+test("a person archives a card from the board, restores it from the archive page and deletes it", async ({
+  page,
+}) => {
+  await signUp(page, "Archive person");
+  await createWorkspace(page, "Archived flow");
+
+  await page.goto("/workspaces");
+  await boardCard(page, "Archived flow")
+    .getByRole("button", { name: "Actions for Archived flow" })
+    .click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+
+  await expect(
+    column(page, "Planning").getByRole("heading", { name: "Archived flow" }),
+  ).toHaveCount(0);
+
+  await page.goto("/workspaces/archive");
+  const archived = boardCard(page, "Archived flow");
+  await expect(archived).toBeVisible();
+
+  await archived.getByRole("button", { name: "Actions for Archived flow" }).click();
+  await page.getByRole("menuitem", { name: "Restore" }).click();
+  await expect(boardCard(page, "Archived flow")).toHaveCount(0);
+
+  await expect(async () => {
+    await page.goto("/workspaces");
+    await expect(
+      column(page, "Planning").getByRole("heading", { name: "Archived flow" }),
+    ).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+
+  await boardCard(page, "Archived flow")
+    .getByRole("button", { name: "Actions for Archived flow" })
+    .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete workspace" }).click();
+
+  await expect(
+    column(page, "Planning").getByRole("heading", { name: "Archived flow" }),
+  ).toHaveCount(0);
+});

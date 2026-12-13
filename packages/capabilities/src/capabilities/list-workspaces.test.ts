@@ -20,9 +20,11 @@ function summary(overrides: Partial<WorkspaceSummaryRecord> = {}): WorkspaceSumm
     name: "Activation",
     description: "The onboarding flow.",
     status: "PLANNING",
+    position: 0,
     surfaces: ["doc"],
     lastActivityAt: "2026-11-20T09:00:00.000Z",
     touchedBy: "Ada",
+    creator: "Ada",
     archivedAt: null,
     ...overrides,
   };
@@ -69,9 +71,11 @@ describe("workspace.list", () => {
       name: "Activation",
       description: "The onboarding flow.",
       status: "PLANNING",
+      position: 0,
       surfaces: ["doc"],
       lastActivityAt: "2026-11-20T09:00:00.000Z",
       touchedBy: "Ada",
+      creator: "Ada",
       archivedAt: null,
     });
   });

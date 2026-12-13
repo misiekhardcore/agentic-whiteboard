@@ -5,6 +5,7 @@ export const ROOM_ROUTES = {
   apply: new RegExp(`^/apply/${ROOM_ID}$`),
   save: new RegExp(`^/save/${ROOM_ID}$`),
   revoke: new RegExp(`^/revoke/${ROOM_ID}$`),
+  restore: new RegExp(`^/restore/${ROOM_ID}$`),
   presence: new RegExp(`^/presence/${ROOM_ID}$`),
   ack: new RegExp(`^/ack/${ROOM_ID}$`),
 } as const;

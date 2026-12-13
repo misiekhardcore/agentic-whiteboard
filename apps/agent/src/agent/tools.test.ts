@@ -68,6 +68,7 @@ function workspaces(activeCount = 0) {
         record = { ...record, archived: input.archived };
         return Promise.resolve();
       },
+      move: () => Promise.reject(new Error("not expected")),
       update: (input: Parameters<WorkspaceReader["update"]>[0]) => {
         updates.push(input);
         record = { ...record, name: input.name ?? record.name };
@@ -274,6 +275,12 @@ describe("the agent's tool catalog", () => {
     expect(shapeOfDefinition("doc_append")).toEqual(["workspaceId", "block"]);
     expect(shapeOfDefinition("doc_replace")).toEqual(["workspaceId", "blockId", "block"]);
     expect(shapeOfDefinition("workspace_archive")).toEqual(["workspaceId"]);
+    expect(shapeOfDefinition("workspace_move")).toEqual([
+      "workspaceId",
+      "status",
+      "previousId",
+      "nextId",
+    ]);
     expect(shapeOfDefinition("workspace_update")).toEqual([
       "workspaceId",
       "name",
@@ -412,6 +419,7 @@ describe("the agent's tool catalog", () => {
         restoreWithinLimit: () => Promise.reject(new Error("not expected")),
         remove: () => Promise.reject(new Error("not expected")),
         setArchived: () => Promise.resolve(),
+        move: () => Promise.reject(new Error("The agent does not move here.")),
         update: () => Promise.reject(new Error("The agent does not rename in this test.")),
       },
       rooms: canvasRooms(calls),

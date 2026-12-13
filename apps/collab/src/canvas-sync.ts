@@ -267,6 +267,16 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
       return;
     }
 
+    const restoreMatch = request.method === "POST" ? ROOM_ROUTES.restore.exec(path) : null;
+    if (restoreMatch?.[1] !== undefined) {
+      const restoreRoomId = restoreMatch[1];
+      await withRoom(restoreRoomId, "", response, async (entry) => {
+        await entry.owner.restore();
+        sendJson(response, 204, null);
+      });
+      return;
+    }
+
     sendJson(response, 404, { error: "Not found." });
   }
 

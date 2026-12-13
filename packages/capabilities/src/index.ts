@@ -115,6 +115,7 @@ export { mediaStorageRefusal, mediaUploadRefusal } from "./media/rules";
 export { memberChangeRole } from "./capabilities/member-change-role";
 export { memberInvite } from "./capabilities/member-invite";
 export { memberRemove } from "./capabilities/member-remove";
+export { moveWorkspace } from "./capabilities/move-workspace";
 export { organizationCreate, ORGANIZATION_NAME_MAX } from "./capabilities/organization-create";
 export { organizationRead } from "./capabilities/organization-read";
 export { readWorkspace } from "./capabilities/read-workspace";
@@ -142,6 +143,8 @@ export type {
   OrganizationFacts,
   OrganizationGateway,
   OrganizationView,
+  MovedWorkspaceRecord,
+  MoveWorkspaceRecord,
   NewWorkspaceRecord,
   PendingInvitation,
   UpdatedWorkspaceRecord,

@@ -58,6 +58,12 @@ export function revokeDoc(doc: Y.Doc): void {
   }, "revoke");
 }
 
+export function restoreDoc(doc: Y.Doc): void {
+  doc.transact(() => {
+    doc.getMap(DOC_META).set(META_REVOKED, false);
+  }, "revoke");
+}
+
 function setHeadingLevel(element: Y.XmlElement, level: number): void {
   (element as Y.XmlElement<Record<string, string | number>>).setAttribute("level", level);
 }

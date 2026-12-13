@@ -238,6 +238,7 @@ describe("the agent service's turn surface", () => {
         archived.push(input);
         return Promise.resolve();
       },
+      move: () => Promise.reject(new Error("not expected")),
       update: () => Promise.reject(new Error("not expected")),
     };
     const catalog = createToolCatalog({
@@ -339,6 +340,7 @@ describe("the agent service's turn surface", () => {
       restoreWithinLimit: () => Promise.reject(new Error("not expected")),
       remove: () => Promise.reject(new Error("not expected")),
       setArchived: () => Promise.resolve(),
+      move: () => Promise.reject(new Error("not expected")),
       update: () => Promise.reject(new Error("not expected")),
     };
     const catalog = createToolCatalog({
@@ -553,6 +555,7 @@ describe("the agent service's turn surface", () => {
       restoreWithinLimit: () => Promise.reject(new Error("not expected")),
       remove: () => Promise.reject(new Error("not expected")),
       setArchived: () => Promise.resolve(),
+      move: () => Promise.reject(new Error("not expected")),
       update: () => Promise.reject(new Error("not expected")),
     };
     const catalog = createToolCatalog({
@@ -619,6 +622,7 @@ describe("the agent service's turn surface", () => {
         archived.push(input);
         return Promise.resolve();
       },
+      move: () => Promise.reject(new Error("not expected")),
       update: () => Promise.reject(new Error("not expected")),
     };
     const catalog = createToolCatalog({
@@ -751,29 +755,41 @@ describe("the agent service's turn surface", () => {
     });
   });
 
-  it("stops a run that has spent the credits it reserved", async () => {
+  it("runs the first tool even when the prompt already costs more than a run reserves", async () => {
     const memory = memoryAgentStore();
     memory.addRun(
-      aRun({ conversationId: "conversation-1", messageId: "message-1", inputTokens: 1_000 }),
+      aRun({ conversationId: "conversation-1", messageId: "message-1", inputTokens: 20_000 }),
     );
-    memory.setReservation("run-1", 1);
-    const { model, checkpointer } = scripted([new AIMessage("Never reached.")]);
+    const { model, checkpointer } = scripted([
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          {
+            id: "call-1",
+            name: "doc.read",
+            args: { workspaceId: "ws-1", view: { kind: "outline" } },
+          },
+        ],
+      }),
+      new AIMessage("The document is empty."),
+    ]);
 
-    await withServer(
+    const result = await withServer(
       { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
       async (url) => {
-        await call(`${url}/turns`, {
+        const response = await call(`${url}/turns`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ runId: "run-1", text: "Go." }),
-        }).then((response) => response.text());
+          body: JSON.stringify({ runId: "run-1", text: "What does it say?" }),
+        });
+
+        return response.text();
       },
     );
 
-    expect(memory.runs.get("run-1")).toMatchObject({
-      status: "stopped",
-      abortReason: "out-of-credits",
-    });
+    expect(result).toContain('"type":"tool-input-available"');
+    expect(result).not.toContain("The call was cancelled");
+    expect(memory.runs.get("run-1")).toMatchObject({ status: "idle", abortReason: null });
   });
 
   it("answers a missing run and an unknown stop with 404", async () => {

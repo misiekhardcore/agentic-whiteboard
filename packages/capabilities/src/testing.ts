@@ -41,6 +41,7 @@ export const unusedWorkspaces: WorkspaceReader = {
   restoreWithinLimit: () => Promise.reject(new Error("workspace.restore was not expected")),
   remove: () => Promise.reject(new Error("workspace.delete was not expected")),
   setArchived: () => Promise.reject(new Error("workspace.setArchived was not expected")),
+  move: () => Promise.reject(new Error("workspace.move was not expected")),
   update: () => Promise.reject(new Error("workspace.update was not expected")),
 };
 

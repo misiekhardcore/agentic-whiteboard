@@ -12,6 +12,7 @@ import {
   ensureBlockIds,
   projectDocContent,
   revisionOf,
+  restoreDoc,
   revokeDoc,
 } from "./doc-blocks";
 import { createDocChangeTracker } from "./doc-changes";
@@ -495,6 +496,34 @@ async function handleRequest({
 
       instance.closeConnections(revokedRoomId);
       log(`revoked live sessions for ${revokedRoomId}`);
+      sendJson(response, 204, null);
+    });
+    return;
+  }
+
+  const restoreMatch = request.method === "POST" ? ROOM_ROUTES.restore.exec(path) : null;
+  const restoredRoomId = restoreMatch?.[1];
+  if (restoredRoomId !== undefined) {
+    if (!isServiceRequest(request, secret)) {
+      sendJson(response, 401, { error: "Not the document app." });
+      return;
+    }
+
+    const stored = await snapshots.load(restoredRoomId);
+    if (!stored.exists) {
+      sendJson(response, 404, {
+        error: "That document room does not exist.",
+        code: "not-found",
+      });
+      return;
+    }
+
+    await withRoom(instance, restoredRoomId, response, async (room) => {
+      await room.transact((document) => {
+        restoreDoc(document);
+      });
+      await snapshots.save(restoredRoomId, Y.encodeStateAsUpdate(room.document));
+      log(`restored writes for ${restoredRoomId}`);
       sendJson(response, 204, null);
     });
     return;

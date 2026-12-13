@@ -150,6 +150,12 @@ export function createInMemoryRoomOwner(
       });
     },
 
+    restore(room: RoomRef): Promise<void> {
+      return settled(() => {
+        requireRoom(room).revoked = false;
+      });
+    },
+
     presence(): Promise<{ boards: number }> {
       return Promise.resolve({ boards: 0 });
     },

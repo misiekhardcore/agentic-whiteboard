@@ -31,6 +31,7 @@ export type WorkspaceRecord = {
   name: string;
   accountId: string;
   docRoomId: string;
+  canvasRoomId?: string;
   archived: boolean;
 };
 
@@ -39,9 +40,11 @@ export type WorkspaceSummaryRecord = {
   name: string;
   description: string | null;
   status: WorkspaceStatus;
+  position: number;
   surfaces: WorkspaceSurface[];
   lastActivityAt: string;
   touchedBy: string | null;
+  creator: string | null;
   archivedAt: string | null;
 };
 
@@ -58,6 +61,22 @@ export type WorkspaceUpdateRecord = {
   status?: WorkspaceStatus;
   actorUserId: string | null;
   audit?: AuditSubject;
+};
+
+export type MoveWorkspaceRecord = {
+  id: string;
+  accountId: string;
+  status: WorkspaceStatus;
+  previousId: string | null;
+  nextId: string | null;
+  actorUserId: string | null;
+  audit?: AuditSubject;
+};
+
+export type MovedWorkspaceRecord = {
+  id: string;
+  status: WorkspaceStatus;
+  position: number;
 };
 
 export type UpdatedWorkspaceRecord = {
@@ -100,6 +119,7 @@ export type WorkspaceReader = {
     actorUserId: string | null;
     audit?: AuditSubject;
   }): Promise<void>;
+  move(input: MoveWorkspaceRecord): Promise<MovedWorkspaceRecord>;
   update(input: WorkspaceUpdateRecord): Promise<UpdatedWorkspaceRecord>;
 };
 

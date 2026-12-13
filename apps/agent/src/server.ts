@@ -4,7 +4,6 @@ import type { BaseChatModel } from "@langchain/core/language_models/chat_models"
 import type { BaseMessage } from "@langchain/core/messages";
 import type { BaseCheckpointSaver } from "@langchain/langgraph";
 import { Overwrite } from "@langchain/langgraph";
-import { TOKENS_PER_CREDIT } from "@v2/capabilities";
 import type {
   BillingGateway,
   ChatThreadReader,
@@ -48,13 +47,7 @@ import {
   resumeAgentTurn,
   runAgentTurn,
 } from "./agent/graph";
-import type {
-  AgentGraphDependencies,
-  AgentOutcome,
-  AuthorityCheck,
-  BudgetCheck,
-  Usage,
-} from "./agent/graph";
+import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
 import { branchPrefix, lastHumanText, messageTarget, toUiMessages } from "./agent/messages";
 import { modelFromEnvironment } from "./agent/model";
 import { isFirstTurn, nameThread, titleModelFromEnvironment } from "./agent/title";
@@ -219,6 +212,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           remove: () => Promise.reject(new Error("workspace.delete needs the database store")),
           setArchived: () =>
             Promise.reject(new Error("workspace.setArchived was not expected in this test")),
+          move: () => Promise.reject(new Error("workspace.move needs the database store")),
           update: () => Promise.reject(new Error("workspace.update needs the database store")),
         });
       }
@@ -251,6 +245,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         restoreWithinLimit: (input) => workspaceStore.restoreWithinLimit(input),
         remove: (input) => workspaceStore.remove(input),
         setArchived: (input) => workspaceStore.setArchived(input),
+        move: (input) => workspaceStore.move(input),
         update: (input) => workspaceStore.update(input),
       });
     }
@@ -336,30 +331,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     };
   }
 
-  function budgetFor(deps: Resolved, runId: string): BudgetCheck {
-    return {
-      check: async () => {
-        const grant = await deps.store.reservationCredits(runId);
-        if (grant === null) return { ok: true };
-
-        const current = await deps.store.getRun(runId);
-        if (current === null) return { ok: true };
-
-        const spent = current.inputTokens + current.outputTokens;
-
-        return spent >= grant * TOKENS_PER_CREDIT
-          ? { ok: false, reason: "out-of-credits" }
-          : { ok: true };
-      },
-    };
-  }
-
   function graphFor(deps: Resolved, run: AgentRun): AgentGraphDependencies {
     return {
       model: deps.model as BaseChatModel,
       catalog: deps.catalog,
       authority: authorityFor(deps, run.id),
-      budget: budgetFor(deps, run.id),
       checkpointer: deps.checkpointer as BaseCheckpointSaver,
       run: contextOf(run),
     };
@@ -547,7 +523,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         model: deps.model as BaseChatModel,
         catalog: deps.catalog,
         authority: authorityFor(deps, run.id),
-        budget: budgetFor(deps, run.id),
         checkpointer: deps.checkpointer as BaseCheckpointSaver,
         run: contextOf(run),
         emit,

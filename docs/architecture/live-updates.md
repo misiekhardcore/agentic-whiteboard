@@ -38,7 +38,7 @@ site map, and made every new page a change to the capabilities it reads.
 | Client      | `ChangesProvider` routes keys to the components that named them (`RefreshOnChanges`, `useDataChanges`); `useChangeChannels` owns the socket                                             | One component per job: the registry is page knowledge, the socket is transport. The default reaction is `router.refresh()`, so there is no second client-side copy of the data.  |
 | Route gate  | `followsLiveChanges(pathname)` decides whether the page asks at all: `/workspaces`, `/workspaces/:id` and `/dashboard/organization` do, and `/dashboard` joins when that page exists | The marketing page, the auth utilities and an invitation can render for a visitor with no session, so asking there could only answer 401 - a console error on every public page. |
 | Lifecycle   | The token is renewed every 25 minutes, a failed join is retried three times, and each channel tracks its own first join                                                                 | A token and a membership both expire while a socket stays open, and one topic recovering must not refresh for the other topic's initial subscription.                            |
-| Fallback    | `window.focus` and a re-subscribe both refresh the route                                                                                                                                | A socket reconnects, a laptop sleeps, a tab is backgrounded. Re-reading on those edges is what makes a missed event cost freshness instead of correctness.                       |
+| Fallback    | `window.focus`, a confirmed join and a re-subscribe all refresh the route                                                                                                                | A socket reconnects, a laptop sleeps, a tab is backgrounded, and a write can commit between the server render and the subscribe. Re-reading on those edges is what makes a missed event cost freshness instead of correctness. |
 | Security    | Private channels, `realtime.messages` RLS, a token minted per session                                                                                                                   | Realtime verifies the token and asks Postgres which topics the socket may read. The browser is told the topics; it never chooses them.                                           |
 
 ### Why the token is minted here
@@ -139,8 +139,10 @@ still shows a person their own writes at once; only other tabs wait for focus.
   declares `conversations` and `account` (`lib/ai/thread/turn/turnChanges.ts`)
   and publishes them before the model is asked, so a new conversation's pill and
   the usage meter are right while the answer is still streaming.
-- A missed event is invisible until the next focus, navigation or reconnect. That
-  is the accepted cost of not keeping a client copy of server data.
+- A missed event costs freshness only until the next focus, navigation or
+  confirmed join: the first join re-reads the route, so a write that committed
+  between the server render and the subscription is not lost. That is the
+  accepted cost of not keeping a client copy of server data.
 - Operating the stack now includes Realtime: the container, its two secrets in
   `supabase/.env`, the gateway routes, and `realtime-rls.sql` re-applied
   after a database reset.

@@ -39,6 +39,7 @@ const context = (actor: Actor): CapabilityContext => ({
     restoreWithinLimit: untouchable,
     remove: untouchable,
     setArchived: untouchable,
+    move: untouchable,
     update: untouchable,
   },
   rooms: createInMemoryRoomOwner(),

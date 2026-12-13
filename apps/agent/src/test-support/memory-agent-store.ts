@@ -2,7 +2,6 @@ import type { AgentRun, AgentStores, OpenRunResult, Usage } from "@v2/db";
 
 export function memoryAgentStore(options: { member?: boolean } = {}) {
   const runs = new Map<string, AgentRun>();
-  const grants = new Map<string, number>();
   let membership = options.member ?? true;
 
   const store: AgentStores = {
@@ -75,7 +74,6 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
       runs.set(run.id, reopened);
       return Promise.resolve(reopened);
     },
-    reservationCredits: (runId) => Promise.resolve(grants.get(runId) ?? null),
     addUsage: (runId, usage: Usage) => {
       const run = runs.get(runId);
       if (run === undefined) return Promise.resolve();
@@ -127,9 +125,6 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
     },
     setMembership(value: boolean) {
       membership = value;
-    },
-    setReservation(runId: string, credits: number) {
-      grants.set(runId, credits);
     },
   };
 }

@@ -1,20 +1,30 @@
 import type { WorkspaceStatus } from "@v2/contracts";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
 import type { WorkspaceCardWorkspace } from "./WorkspaceCard";
 import { WorkspaceIndex } from "./WorkspaceIndex";
 
-function card(id: string, name: string, status: WorkspaceStatus): WorkspaceCardWorkspace {
+function card(
+  id: string,
+  name: string,
+  status: WorkspaceStatus,
+  position = 0,
+): WorkspaceCardWorkspace {
   return {
     id,
     name,
     description: null,
     status,
     statusLabel: status,
+    position,
     surfaces: ["doc"],
     lastActivity: "today",
     touchedBy: null,
+    creator: null,
+    archivedAt: null,
   };
 }
 
@@ -45,6 +55,15 @@ describe("WorkspaceIndex", () => {
     expect(text.indexOf("Beta review")).toBeGreaterThan(review);
     expect(text.indexOf("Beta review")).toBeLessThan(done);
     expect(text).toContain("No workspaces in in progress yet.");
+  });
+
+  it("orders the cards of a column by their position", () => {
+    const text = textOf([
+      card("1", "Second card", "PLANNING", 20),
+      card("2", "First card", "PLANNING", 10),
+    ]);
+
+    expect(text.indexOf("First card")).toBeLessThan(text.indexOf("Second card"));
   });
 
   it("keeps the search box and the count line", () => {

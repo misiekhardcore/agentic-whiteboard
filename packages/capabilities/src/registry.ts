@@ -36,6 +36,7 @@ import { mediaRead } from "./capabilities/media-read";
 import { memberChangeRole } from "./capabilities/member-change-role";
 import { memberInvite } from "./capabilities/member-invite";
 import { memberRemove } from "./capabilities/member-remove";
+import { moveWorkspace } from "./capabilities/move-workspace";
 import { organizationCreate } from "./capabilities/organization-create";
 import { organizationRead } from "./capabilities/organization-read";
 import { readWorkspace } from "./capabilities/read-workspace";
@@ -58,6 +59,7 @@ export const capabilities = [
   readWorkspace,
   createWorkspace,
   updateWorkspace,
+  moveWorkspace,
   docConnection,
   docRead,
   docAppend,

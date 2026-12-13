@@ -60,6 +60,7 @@ function workspaces() {
         record = { ...record, archived: input.archived };
         return Promise.resolve();
       },
+      move: () => Promise.reject(new Error("not expected")),
       update: () => Promise.reject(new Error("not expected")),
     },
   };

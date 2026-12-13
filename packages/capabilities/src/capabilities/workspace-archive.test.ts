@@ -102,6 +102,7 @@ function context(
           record = { ...record, archived: input.archived };
           return Promise.resolve();
         },
+        move: () => Promise.reject(new Error("workspace.move was not expected")),
         update: () => Promise.reject(new Error("workspace.update was not expected")),
       },
       rooms,
@@ -201,6 +202,44 @@ describe("workspace.restore", () => {
     if (result.ok) throw new Error("expected the restore to be refused");
     expect(result.error).toContain("3 of 3");
     expect(result.error).toContain("Archive");
+  });
+
+  it("makes the rooms read-only on archive and writable again on restore", async () => {
+    const owner = createInMemoryRoomOwner({
+      rooms: [
+        {
+          room: { kind: "doc", id: "doc-1", accountId: "account-1" },
+          content: { blocks: [] },
+        },
+        {
+          room: { kind: "canvas", id: "ws-1", accountId: "account-1" },
+          content: { shapes: [], bindings: [] },
+        },
+      ],
+    });
+    const capabilityContext = { ...context().context, rooms: owner };
+
+    await invoke(archiveWorkspace, capabilityContext, { workspaceId: "ws-1" });
+
+    await expect(
+      owner.apply({
+        room: { kind: "doc", id: "doc-1", accountId: "account-1" },
+        actor: person,
+        idempotencyKey: "write-1",
+        ops: [],
+      }),
+    ).rejects.toMatchObject({ code: "read-only" });
+
+    await invoke(restoreWorkspace, capabilityContext, { workspaceId: "ws-1" });
+
+    await expect(
+      owner.apply({
+        room: { kind: "doc", id: "doc-1", accountId: "account-1" },
+        actor: person,
+        idempotencyKey: "write-2",
+        ops: [],
+      }),
+    ).resolves.toMatchObject({ applied: 0 });
   });
 
   it("restores on a paid plan without counting", async () => {
