@@ -90,3 +90,17 @@ only a verified provider event writes one.
 | Delete | `workspace.delete` declares `approval: "always"`, removes the row with its document room and ends both rooms in one store call, and keeps activity rows and chat threads. It needs no archive first, and it frees a slot the moment the row is gone. | A full account needs a way to a free slot that keeps nothing, and the approval list is `workspace.archive` and `workspace.delete`. |
 | One figure | `billing.read` answers `workspaces: { used, limit }` from the capability, and the Billing page prints it. | A page that recounts the rows would disagree with the refusal it shows. |
 | The agent | The catalog carries the account's billing read, so `workspace.create` sees the account's own plan, and the refusal reaches the model as a tool result. | An agent on a Pro account must not be told it is on Free. |
+
+## Revision 2026-12-13: the limits a plan still gates
+
+v1 sold six limits: credits, seats, workspace count, share links, PDF export and
+voice input. The first three are in the catalog above. The other three are
+surfaces with their own tickets — share links in #127, PDF export in #129, and
+read-aloud with voice input in #122 — and each reads the plan from the same
+catalog rather than deciding what a plan allows.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| The full list | A plan's limits are credits, seats, workspace count, share links, PDF export and voice input. A new limit joins the catalog before a page or a capability reads it. | One module states every limit, so no surface invents a gate or misses one. |
+| Downgrade | A downgrade keeps every workspace usable and only blocks creating one (or restoring an archived one back into the account). | The limit decides what may be added, never what already exists; a plan change must not take work away. |
+| The refusal | A gated surface refuses with the plan by name and the route that changes it, as a value from the capability. | The page and the agent show the same answer, and neither re-implements the rule. |
