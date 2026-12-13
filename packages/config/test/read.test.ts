@@ -71,8 +71,6 @@ describe("integer", () => {
   it("refuses a value outside the limits and names the variable", () => {
     expect(() => integer({ PORT: "0" }, "PORT", 3000, { min: 1 })).toThrow(/PORT/);
     expect(() => integer({ PORT: "tls" }, "PORT", 3000, { min: 1, max: 65_535 })).toThrow(/PORT/);
-    expect(() => integer({ PORT: "70000" }, "PORT", 3000, { min: 1, max: 65_535 })).toThrow(
-      /PORT/,
-    );
+    expect(() => integer({ PORT: "70000" }, "PORT", 3000, { min: 1, max: 65_535 })).toThrow(/PORT/);
   });
 });

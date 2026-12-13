@@ -1,12 +1,13 @@
 import { fileURLToPath } from "node:url";
 
 import { loadEnvironment } from "@v2/config/env";
+import { integer } from "@v2/config/env/read";
 
 import { createAgentServer } from "./server";
 
 loadEnvironment(fileURLToPath(new URL("../../../", import.meta.url)));
 
-const port = Number(process.env.AGENT_PORT ?? "3002");
+const port = integer(process.env, "AGENT_PORT", 3002, { min: 1, max: 65_535 });
 const server = createAgentServer();
 
 server.listen(port, "0.0.0.0", () => {

@@ -1,3 +1,6 @@
+import type { Environment } from "@v2/config/env/read";
+import { envValue } from "@v2/config/env/read";
+
 export type RoomService = {
   httpUrl: string;
   secret: string;
@@ -11,7 +14,7 @@ export type ServiceKeys = {
   secret: string;
 };
 
-export type ServiceEnvironment = Record<string, string | undefined>;
+export type ServiceEnvironment = Environment;
 
 function httpOriginOf(wsUrl: string): string {
   return wsUrl.replace(/^ws/, "http").replace(/\/+$/, "");
@@ -21,16 +24,16 @@ export function serviceFromEnvironment(
   env: ServiceEnvironment,
   keys: ServiceKeys,
 ): RoomService | null {
-  const secret = env[keys.secret];
-  if (secret === undefined || secret.length === 0) return null;
+  const secret = envValue(env, keys.secret);
+  if (secret === undefined) return null;
 
-  const internal = env[keys.internalUrl];
-  if (internal !== undefined && internal.length > 0) {
+  const internal = envValue(env, keys.internalUrl);
+  if (internal !== undefined) {
     return { httpUrl: internal.replace(/\/+$/, ""), secret };
   }
 
-  const wsUrl = env[keys.url];
-  if (wsUrl === undefined || wsUrl.length === 0) return null;
+  const wsUrl = envValue(env, keys.url);
+  if (wsUrl === undefined) return null;
 
   return { httpUrl: httpOriginOf(wsUrl), secret };
 }

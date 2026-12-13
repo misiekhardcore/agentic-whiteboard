@@ -27,7 +27,7 @@ only database.
 | Entry      | The Envoy gateway on `:8000` is the only public entry point. Clients hold the opaque `sb_` keys; the gateway matches them and rewrites the request with a pre-signed ES256 token, and every service verifies against the one EC public key in `JWT_JWKS`. There is no legacy key generation and no shared secret a client could hold. |
 | Database   | One database, `agentic_whiteboard_v2`, on `127.0.0.1:54322`. `pnpm db:up` writes the app's single connection string into the workspace `.env`. |
 | Mail       | The stack's mail catcher: SMTP on `:2500`, Inbucket at `:9002`. There is no second mail catcher.                    |
-| Config     | Stack secrets live only in the gitignored `supabase/.env`; the app values derived from them are merged into the workspace `.env` idempotently. |
+| Config     | Stack secrets live only in the gitignored `supabase/.env`; the app values derived from them are merged into the workspace `.env` idempotently, and every process reads them through `@v2/config/env/read`. |
 | Policies   | `utils/better-auth-rls.sql` and `utils/realtime-rls.sql` are applied by `pnpm db:policies`, after the app's migrations. |
 | Verification | `pnpm stack:check` proves REST, Storage and a private Realtime broadcast through the gateway, as a script rather than a manual check. |
 

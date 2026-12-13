@@ -6,6 +6,7 @@ import {
   type PlanId,
   type SubscriptionStatus,
 } from "@v2/capabilities";
+import { envValue } from "@v2/config/env/read";
 import Stripe from "stripe";
 
 import { routes } from "@/src/routes";
@@ -318,8 +319,8 @@ export function priceIdsFromEnvironment(
     const name = planDefinition?.providerPriceEnv;
     if (name === null || name === undefined) continue;
 
-    const value = env[name]?.trim();
-    if (value !== undefined && value.length > 0) priceIds[plan] = value;
+    const value = envValue(env, name);
+    if (value !== undefined) priceIds[plan] = value;
   }
 
   return priceIds;

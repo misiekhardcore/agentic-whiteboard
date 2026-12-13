@@ -206,6 +206,19 @@ describe("serviceFromEnvironment", () => {
     expect(serviceFromEnvironment({ DOC_SERVICE_SECRET: "secret" }, keys)).toBeNull();
   });
 
+  it("reads a whitespace-only secret as absent and trims a real one", () => {
+    expect(
+      serviceFromEnvironment({ DOC_SERVICE_URL: "ws://doc:3003", DOC_SERVICE_SECRET: "  " }, keys),
+    ).toBeNull();
+
+    expect(
+      serviceFromEnvironment(
+        { DOC_SERVICE_URL: "ws://doc:3003", DOC_SERVICE_SECRET: " secret " },
+        keys,
+      ),
+    ).toEqual({ httpUrl: "http://doc:3003", secret: "secret" });
+  });
+
   it("prefers the internal address and falls back to the socket origin", () => {
     expect(
       serviceFromEnvironment(
