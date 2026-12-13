@@ -43,6 +43,19 @@ export const restoreWorkspace = defineCapability<
 
     if (outcome.state === "limit-reached") return limitReachedRefusal(limit, outcome.count);
 
+    await Promise.allSettled([
+      context.rooms.restore?.({
+        kind: "doc",
+        id: workspace.docRoomId,
+        accountId: workspace.accountId,
+      }),
+      context.rooms.restore?.({
+        kind: "canvas",
+        id: workspace.canvasRoomId ?? workspace.id,
+        accountId: workspace.accountId,
+      }),
+    ]);
+
     return success({ workspaceId: workspace.id, archived: false as const });
   },
   changes: (output) => [

@@ -53,6 +53,7 @@ export type RoomOwnerPort = {
   apply(input: ApplyInput): Promise<ApplyResult>;
   save(room: RoomRef): Promise<SaveResult>;
   revoke(room: RoomRef): Promise<void>;
+  restore?(room: RoomRef): Promise<void>;
   presence?(room: RoomRef): Promise<{ boards: number }>;
   ack?(room: RoomRef, input: { actionId: string; revision: number }): Promise<AckResult>;
 };

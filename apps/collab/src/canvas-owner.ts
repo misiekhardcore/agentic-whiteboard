@@ -234,6 +234,11 @@ export class TldrawCanvasRoom {
     return Promise.resolve();
   }
 
+  restore(): Promise<void> {
+    updateCanvasRoomState(this.db, this.roomId, (state) => ({ ...state, revoked: false }));
+    return Promise.resolve();
+  }
+
   close(): void {
     this.room.close();
   }
