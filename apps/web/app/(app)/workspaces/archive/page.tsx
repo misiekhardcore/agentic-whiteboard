@@ -10,7 +10,6 @@ import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { AgentSidePanel } from "@/src/ui/chat/AgentSidePanel";
 import { toWorkspaceCard } from "@/src/ui/workspaces/toWorkspaceCard";
 import { WorkspaceCard } from "@/src/ui/workspaces/WorkspaceCard";
-import { WorkspaceCardMenu } from "@/src/ui/workspaces/WorkspaceCardMenu";
 
 export const metadata: Metadata = { title: "Archived workspaces" };
 
@@ -56,11 +55,7 @@ export default async function ArchivedWorkspacesPage() {
         ) : (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {cards.map((workspace) => (
-              <WorkspaceCard
-                key={workspace.id}
-                workspace={workspace}
-                menu={<WorkspaceCardMenu workspace={workspace} />}
-              />
+              <WorkspaceCard key={workspace.id} workspace={workspace} />
             ))}
           </ul>
         )}

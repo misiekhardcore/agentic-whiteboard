@@ -5,6 +5,10 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
   timeZone: "UTC",
 });
 
+export function dayLabel(iso: string): string {
+  return DATE_FORMAT.format(new Date(iso));
+}
+
 export function activityLabel(iso: string, now: Date = new Date()): string {
   const elapsed = now.getTime() - new Date(iso).getTime();
   const minutes = Math.round(elapsed / 60_000);

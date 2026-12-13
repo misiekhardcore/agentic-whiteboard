@@ -74,7 +74,7 @@ export function WorkspaceCardMenu({
           )}
           <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
             <Trash2 aria-hidden />
-            Delete…
+            Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -123,7 +123,7 @@ test("a person archives a card from the board, restores it from the archive page
   await boardCard(page, "Archived flow")
     .getByRole("button", { name: "Actions for Archived flow" })
     .click();
-  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete workspace" }).click();
 
   await expect(

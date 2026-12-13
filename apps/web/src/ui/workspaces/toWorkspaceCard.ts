@@ -18,6 +18,7 @@ export function toWorkspaceCard(
     surfaces: workspace.surfaces,
     lastActivity: activityLabel(workspace.lastActivityAt, now),
     touchedBy: workspace.touchedBy,
+    creator: workspace.creator,
     archivedAt: workspace.archivedAt,
   };
 }

@@ -44,6 +44,7 @@ export type WorkspaceSummaryRecord = {
   surfaces: WorkspaceSurface[];
   lastActivityAt: string;
   touchedBy: string | null;
+  creator: string | null;
   archivedAt: string | null;
 };
 

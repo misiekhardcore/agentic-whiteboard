@@ -107,6 +107,7 @@ describe("the workspace store's index read", () => {
     expect(workspaceRow).toMatchObject({
       lastActivityAt: new Date("2026-11-24T09:00:00.000Z"),
       touchedBy: "Grace",
+      creator: "Ada",
       status: "PLANNING",
       description: "The onboarding flow.",
       surfaces: ["doc", "canvas"],

@@ -23,6 +23,7 @@ function card(
     surfaces: ["doc"],
     lastActivity: "today",
     touchedBy: null,
+    creator: null,
     archivedAt: null,
   };
 }

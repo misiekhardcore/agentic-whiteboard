@@ -34,6 +34,7 @@ export type WorkspaceSummaryRow = {
   surfaces: WorkspaceSurface[];
   lastActivityAt: Date;
   touchedBy: string | null;
+  creator: string | null;
   archivedAt: Date | null;
 };
 
@@ -368,6 +369,33 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
 
       const newest = new Map(activities.map((activity) => [activity.workspaceId, activity]));
 
+      const creations = await database
+        .selectDistinctOn([workspaceActivity.workspaceId], {
+          workspaceId: workspaceActivity.workspaceId,
+          actorName: user.name,
+        })
+        .from(workspaceActivity)
+        .leftJoin(
+          user,
+          sql`${user.id} = coalesce(${workspaceActivity.actorUserId}, ${workspaceActivity.requestedByUserId})`,
+        )
+        .where(
+          and(
+            inArray(
+              workspaceActivity.workspaceId,
+              rows.map((row) => row.id),
+            ),
+            eq(workspaceActivity.kind, "CREATED"),
+          ),
+        )
+        .orderBy(
+          workspaceActivity.workspaceId,
+          desc(workspaceActivity.createdAt),
+          desc(workspaceActivity.sequence),
+        );
+
+      const creators = new Map(creations.map((creation) => [creation.workspaceId, creation]));
+
       return rows.map((row) => {
         const activity = newest.get(row.id);
 
@@ -380,6 +408,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           surfaces: [...WORKSPACE_SURFACES],
           lastActivityAt: activity?.createdAt ?? row.updatedAt,
           touchedBy: activity?.actorName ?? null,
+          creator: creators.get(row.id)?.actorName ?? null,
           archivedAt: row.archivedAt,
         };
       });
