@@ -89,6 +89,30 @@ test("a person creates workspaces, drags them between columns and the order surv
   ).toBeVisible();
 });
 
+test("a card dropped on another column stays there after a reload", async ({ page }) => {
+  await signUp(page, "Drop person");
+  await createWorkspace(page, "Drop alpha");
+  await createWorkspace(page, "Drop beta");
+
+  await page.goto("/workspaces");
+  await expect(page.getByTestId("workspace-board")).toBeVisible();
+
+  await dragOnto(page, boardCard(page, "Drop alpha"), column(page, "In progress"));
+  await expect(page.getByTestId("workspace-board")).toHaveAttribute("data-busy", "false");
+  await expect.poll(async () => cardNames(page, "In progress")).toContain("Drop alpha");
+
+  await page.reload();
+  await expect(page.getByTestId("workspace-board")).toBeVisible();
+  expect(await cardNames(page, "In progress")).toContain("Drop alpha");
+
+  await dragOnto(page, boardCard(page, "Drop alpha"), column(page, "Planning"));
+  await expect(page.getByTestId("workspace-board")).toHaveAttribute("data-busy", "false");
+
+  await page.reload();
+  await expect(page.getByTestId("workspace-board")).toBeVisible();
+  expect(await cardNames(page, "Planning")).toContain("Drop alpha");
+});
+
 test("a person archives a card from the board, restores it from the archive page and deletes it", async ({
   page,
 }) => {

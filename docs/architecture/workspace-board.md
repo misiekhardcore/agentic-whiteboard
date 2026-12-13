@@ -2,7 +2,8 @@
 
 Status: accepted
 Date: 2026-11-22
-Revised: 2026-12-13 — the position column and the canvas room id are written at
+Revised: 2026-12-13 — a drop whose nearest target is the dragged card's own preview
+still settles and writes the move. The position column and the canvas room id are written at
 creation, the move is `workspace.move` with its own audit row, an archive
 revokes both room owners and a restore lifts that revoke. The move also locks
 the neighbour rows and derives the position from the nearest row after the
@@ -24,6 +25,7 @@ the old position behind could tie with a neighbour or silently reverse columns.
 | Position source | The browser names the cards the dragged card lands between; the server derives the number                                          | A client-provided number is an ordering write for a column the client did not prove it can see, and it cannot react to a neighbour that moved.           |
 | Neighbours      | `previousId` and `nextId` must be non-archived rows of the target column and the workspace's own account                           | A stale, archived or foreign neighbour is absent from the column, so the move appends instead of refusing; the drop against a stale board still lands.   |
 | Position math   | Midpoint between the neighbours; one whole step from a missing one; an empty column starts at zero                                 | `doublePrecision` inserts between neighbours without touching siblings, which keeps the common move to one row.                                          |
+| Drop on itself  | A drop settles from the previewed board and writes when that preview changed the card's place, even when the nearest target is the dragged card itself | The preview moves the card under the pointer, so the collision often names the card itself; an early return left the card in its new column on screen and in its old column after a reload |
 | Neighbour lock  | The move locks the named neighbour rows (`for update`, in id order) before it derives the position, then takes the nearest row after `previousId` as `nextId` | Two cards dropped into one gap at the same time cannot derive from the same pair and tie, and a card that already landed in that gap narrows it instead of sharing its position |
 | Underflow       | A gap below `1e-6` renumbers that column to whole steps once, then places between the renumbered neighbours                        | Repeated drops between the same two cards exhaust a double; renumbering is the repair that keeps every other move O(1).                                  |
 | Atomicity       | The stage, the position and any renumber write in one transaction, under an advisory lock on the moved row                         | A half-applied move cannot exist, and two simultaneous drops into one column cannot derive from the same neighbour positions.                            |

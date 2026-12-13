@@ -13,7 +13,7 @@ import type { WorkspaceStatus } from "@v2/contracts";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { columnOf, columnsOf, insertCard, isStatus, neighbours, reorderColumn } from "./boardOrder";
+import { columnOf, columnsOf, insertCard, isStatus, reorderColumn, settleMove } from "./boardOrder";
 import type { WorkspaceColumns } from "./boardOrder";
 import { matchesWorkspace } from "./matchesWorkspace";
 import { WORKSPACE_STATUS_LABELS } from "./statusLabels";
@@ -173,7 +173,6 @@ export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[])
 
     const activeCardId = String(active.id);
     const overCardId = String(over.id);
-    if (activeCardId === overCardId) return;
 
     const current = columnsRef.current;
     const to = columnOf(current, overCardId);
@@ -185,26 +184,39 @@ export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[])
     }
 
     const card = current[from].find((workspace) => workspace.id === activeCardId);
-    if (card === undefined) return;
+    if (card === undefined) {
+      updateColumns(snapshotRef.current);
+      return;
+    }
 
     let next = current;
 
-    if (from !== to) {
-      const overIndex = isStatus(overCardId)
-        ? current[to].length
-        : current[to].findIndex((workspace) => workspace.id === overCardId);
-      next = insertCard(current, card, to, overIndex === -1 ? current[to].length : overIndex);
-      updateColumns(next);
-    } else if (!isStatus(overCardId)) {
-      next = reorderColumn(current, to, activeCardId, overCardId);
+    if (activeCardId !== overCardId) {
+      if (from !== to) {
+        const overIndex = isStatus(overCardId)
+          ? current[to].length
+          : current[to].findIndex((workspace) => workspace.id === overCardId);
+        next = insertCard(current, card, to, overIndex === -1 ? current[to].length : overIndex);
+      } else if (!isStatus(overCardId)) {
+        next = reorderColumn(current, to, activeCardId, overCardId);
+      }
+
       if (next !== current) updateColumns(next);
+    }
+
+    const move = settleMove(next, snapshotRef.current, activeCardId);
+
+    if (move === null) {
+      if (next !== snapshotRef.current) updateColumns(snapshotRef.current);
+      return;
     }
 
     queueMove(
       {
         workspaceId: activeCardId,
-        status: to,
-        ...neighbours(next[to], activeCardId),
+        status: move.status,
+        previousId: move.previousId,
+        nextId: move.nextId,
       },
       snapshotRef.current,
     );

@@ -76,6 +76,40 @@ export function reorderColumn(
   return { ...columns, [status]: next };
 }
 
+export type WorkspacePlacement = {
+  status: WorkspaceStatus;
+  previousId: string | null;
+  nextId: string | null;
+};
+
+export function placementOf(columns: WorkspaceColumns, id: string): WorkspacePlacement | null {
+  if (isStatus(id)) return null;
+
+  const status = columnOf(columns, id);
+  if (status === null) return null;
+
+  return { status, ...neighbours(columns[status], id) };
+}
+
+export function settleMove(
+  columns: WorkspaceColumns,
+  started: WorkspaceColumns,
+  id: string,
+): WorkspacePlacement | null {
+  const landing = placementOf(columns, id);
+  if (landing === null) return null;
+
+  const before = placementOf(started, id);
+  if (before === null) return landing;
+
+  const unmoved =
+    before.status === landing.status &&
+    before.previousId === landing.previousId &&
+    before.nextId === landing.nextId;
+
+  return unmoved ? null : landing;
+}
+
 export function neighbours(
   column: readonly WorkspaceCardWorkspace[],
   id: string,
