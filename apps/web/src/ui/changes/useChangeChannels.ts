@@ -10,6 +10,7 @@ import {
   failedJoinTopic,
   heartbeatFrame,
   joinFrame,
+  joinedTopic,
   renewAuthFrame,
   socketUrl,
 } from "./realtime-protocol";
@@ -26,11 +27,11 @@ type TokenResponse = {
 export function useChangeChannels({
   enabled,
   onKeys,
-  onReconnect,
+  onSubscribed,
 }: {
   enabled: boolean;
   onKeys: (keys: readonly string[]) => void;
-  onReconnect?: () => void;
+  onSubscribed?: () => void;
 }): void {
   useEffect(() => {
     if (!enabled) return;
@@ -41,7 +42,6 @@ export function useChangeChannels({
     let topics: string[] = [];
     let reference = 0;
     let reconnects = 0;
-    let subscribed = false;
     const retries = new Map<string, number>();
     const timers = new Set<ReturnType<typeof setTimeout>>();
     let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -107,11 +107,11 @@ export function useChangeChannels({
         retries.clear();
         socket = new WebSocket(socketUrl({ url: config.url, key: config.key }));
 
+        let subscribed = false;
+
         socket.addEventListener("open", () => {
           reconnects = 0;
           for (const topic of topics) join(topic);
-          if (subscribed) onReconnect?.();
-          subscribed = true;
           heartbeat = setInterval(() => send(heartbeatFrame(++reference)), HEARTBEAT_MS);
           renewal = setTimeout(() => void renew(), TOKEN_RENEW_MS);
         });
@@ -127,6 +127,14 @@ export function useChangeChannels({
           const keys = broadcastChangeKeys(frame);
           if (keys !== null) {
             onKeys(keys);
+            return;
+          }
+
+          if (joinedTopic(frame) !== null) {
+            if (!subscribed) {
+              subscribed = true;
+              onSubscribed?.();
+            }
             return;
           }
 
@@ -152,5 +160,5 @@ export function useChangeChannels({
     void connect();
 
     return stop;
-  }, [enabled, onKeys, onReconnect]);
+  }, [enabled, onKeys, onSubscribed]);
 }

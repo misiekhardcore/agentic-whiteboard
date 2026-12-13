@@ -13,7 +13,7 @@ function LiveChanges({ enabled }: { enabled: boolean }) {
   const router = useRouter();
   const refresh = useCallback(() => router.refresh(), [router]);
 
-  useChangeChannels({ enabled, onKeys: dispatch, onReconnect: refresh });
+  useChangeChannels({ enabled, onKeys: dispatch, onSubscribed: refresh });
 
   useEffect(() => {
     if (!enabled) return;

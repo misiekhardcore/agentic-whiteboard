@@ -5,6 +5,7 @@ import {
   failedJoinTopic,
   heartbeatFrame,
   joinFrame,
+  joinedTopic,
   renewAuthFrame,
   socketUrl,
 } from "./realtime-protocol";
@@ -89,6 +90,29 @@ describe("failedJoinTopic", () => {
       }),
     ).toBeNull();
     expect(failedJoinTopic({ event: "broadcast", ref: "join:x:1" })).toBeNull();
+  });
+});
+
+describe("joinedTopic", () => {
+  it("names the topic of an accepted join, keeping the colons it contains", () => {
+    expect(
+      joinedTopic({
+        event: "phx_reply",
+        ref: "join:app:org:acct-9:4",
+        payload: { status: "ok", response: {} },
+      }),
+    ).toBe("app:org:acct-9");
+  });
+
+  it("ignores a refused join and an unrelated reply", () => {
+    expect(
+      joinedTopic({
+        event: "phx_reply",
+        ref: "join:app:user:user-1:2",
+        payload: { status: "error" },
+      }),
+    ).toBeNull();
+    expect(joinedTopic({ event: "broadcast", ref: "join:x:1" })).toBeNull();
   });
 });
 
