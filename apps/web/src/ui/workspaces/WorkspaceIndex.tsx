@@ -1,6 +1,6 @@
 "use client";
 
-import { closestCorners, DndContext, DragOverlay } from "@dnd-kit/core";
+import { closestCorners, DndContext, DragOverlay, MeasuringStrategy } from "@dnd-kit/core";
 import { Button } from "@konopskidev/ui/components/button";
 import { Input } from "@konopskidev/ui/components/input";
 import { WORKSPACE_STATUSES } from "@v2/contracts";
@@ -19,6 +19,7 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
       id="workspace-board-dnd"
       sensors={board.sensors}
       collisionDetection={closestCorners}
+      measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
       accessibility={{ announcements: board.announcements }}
       onDragStart={board.handleDragStart}
       onDragOver={board.handleDragOver}

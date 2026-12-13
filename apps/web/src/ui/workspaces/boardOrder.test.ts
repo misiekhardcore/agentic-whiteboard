@@ -1,7 +1,14 @@
 import type { WorkspaceStatus } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
-import { columnOf, columnsOf, neighbours, reorderColumn } from "./boardOrder";
+import {
+  columnOf,
+  columnsOf,
+  neighbours,
+  placementOf,
+  reorderColumn,
+  settleMove,
+} from "./boardOrder";
 import type { WorkspaceCardWorkspace } from "./WorkspaceCard";
 
 function card(id: string, name: string, status: WorkspaceStatus, position: number) {
@@ -61,3 +68,67 @@ describe("neighbours", () => {
     expect(neighbours(column, "1")).toEqual({ previousId: "2", nextId: null });
   });
 });
+
+describe("placementOf", () => {
+  it("reads a card's stage and its neighbours, and ignores a column id", () => {
+    const columns = columnsOf([...planning, ...progress]);
+
+    expect(placementOf(columns, "2")).toEqual({
+      status: "PLANNING",
+      previousId: null,
+      nextId: "1",
+    });
+    expect(placementOf(columns, "PLANNING")).toBeNull();
+    expect(placementOf(columns, "missing")).toBeNull();
+  });
+});
+
+describe("settleMove", () => {
+  it("names the move when a preview put the card in another column and the drop landed on it", () => {
+    const started = columnsOf([...planning, ...progress]);
+    const previewed = settlePreview(started, "1", "IN_PROGRESS", 0);
+
+    expect(settleMove(previewed, started, "1")).toEqual({
+      status: "IN_PROGRESS",
+      previousId: null,
+      nextId: "3",
+    });
+  });
+
+  it("names the move when a drop changed the card's place inside one column", () => {
+    const started = columnsOf(planning);
+    const reordered = reorderColumn(started, "PLANNING", "1", "2");
+
+    expect(settleMove(reordered, started, "1")).toEqual({
+      status: "PLANNING",
+      previousId: null,
+      nextId: "2",
+    });
+  });
+
+  it("is null when the card sits where it started", () => {
+    const started = columnsOf([...planning, ...progress]);
+
+    expect(settleMove(started, started, "1")).toBeNull();
+  });
+});
+
+function settlePreview(
+  columns: ReturnType<typeof columnsOf>,
+  id: string,
+  status: WorkspaceStatus,
+  index: number,
+): ReturnType<typeof columnsOf> {
+  const card = columns[columnOf(columns, id) ?? "PLANNING"].find(
+    (workspace) => workspace.id === id,
+  );
+  if (card === undefined) throw new Error(`${id} is not on the board`);
+
+  const moving = { ...card, status, statusLabel: status };
+
+  return {
+    ...columns,
+    [card.status]: columns[card.status].filter((workspace) => workspace.id !== id),
+    [status]: [...columns[status].slice(0, index), moving, ...columns[status].slice(index)],
+  };
+}
