@@ -158,9 +158,9 @@ const verbBaseShape = {
   idempotencyKey: idempotencyKeySchema,
 };
 
-type VerbKeys = { workspaceId: string; idempotencyKey: string };
-
 type VerbBaseShape = typeof verbBaseShape;
+
+type VerbKeys = z.infer<z.ZodObject<VerbBaseShape>>;
 
 type VerbShape<Shape extends z.ZodRawShape> = VerbBaseShape & Shape;
 
