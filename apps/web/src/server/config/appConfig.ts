@@ -2,6 +2,7 @@ import { type Environment, optional, requiredAll } from "@v2/config/env/read";
 
 export const REQUIRED_VARIABLES = [
   "DATABASE_URL",
+  "REDIS_URL",
   "BETTER_AUTH_SECRET",
   "SUPABASE_URL",
   "SUPABASE_SECRET_KEY",
@@ -15,6 +16,7 @@ export type RequiredVariable = (typeof REQUIRED_VARIABLES)[number];
 
 export type AppConfig = {
   databaseUrl: string;
+  redisUrl: string;
   webUrl: string;
   authSecret: string;
   supabase: {
@@ -45,6 +47,7 @@ export function readAppConfig(env: Environment = process.env): AppConfig {
 
   return {
     databaseUrl: read("DATABASE_URL"),
+    redisUrl: read("REDIS_URL"),
     webUrl: optional(env, "WEB_URL", "http://localhost:3000"),
     authSecret: read("BETTER_AUTH_SECRET"),
     supabase: {

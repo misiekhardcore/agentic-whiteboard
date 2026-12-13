@@ -56,6 +56,7 @@ describe("the repository's compose files", () => {
         "meta",
         "minio",
         "minio-createbucket",
+        "redis",
         "rest",
         "realtime",
         "storage",

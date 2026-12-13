@@ -44,7 +44,7 @@ export type {
 } from "./organization-store";
 export { createRateLimitStore, rateLimitStores } from "./rate-limit-store";
 export type {
-  RateLimitDatabase,
+  RateLimitClient,
   RateLimitOutcome,
   RateLimitStore,
   RateLimitWindow,

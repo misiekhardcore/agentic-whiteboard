@@ -1,11 +1,6 @@
-import { and, asc, eq, lte, sql } from "drizzle-orm";
-import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { randomUUID } from "node:crypto";
 
-import { resolveDatabase } from "./database";
-import type { DatabaseSource } from "./database";
-import { rateLimitAttempt } from "./schema";
-
-export type RateLimitDatabase = NodePgDatabase<Record<string, never>>;
+import { createClient } from "redis";
 
 export type RateLimitWindow = {
   action: string;
@@ -22,65 +17,80 @@ export type RateLimitStore = {
   close(): Promise<void>;
 };
 
-const ABANDONED_AFTER_MS = 24 * 60 * 60 * 1_000;
+const socketTroubleIsReportedByTheFailingCommand = () => undefined;
 
-function lockName(action: string, key: string): string {
+function openClient(url: string) {
+  const client = createClient({ url });
+  client.on("error", socketTroubleIsReportedByTheFailingCommand);
+  return client.connect();
+}
+
+export type RateLimitClient = Pick<Awaited<ReturnType<typeof openClient>>, "eval">;
+
+const SPEND_SCRIPT = `
+local cutoff = tonumber(ARGV[1]) - tonumber(ARGV[2])
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', cutoff)
+local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[2]))
+if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[3]) then
+  return { 0, oldest[2] or ARGV[1] }
+end
+redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
+return { 1, 0 }
+`;
+
+function budgetName(action: string, key: string): string {
   return `rate-limit:${action}:${key}`;
 }
 
-export function rateLimitStores(database: RateLimitDatabase): RateLimitStore {
+function outcomeOf(reply: unknown, window: RateLimitWindow): RateLimitOutcome {
+  const [allowed, oldest] = reply as [number, number];
+
+  if (Number(allowed) === 1) return { allowed: true };
+
   return {
-    async spend({ action, key, limit, windowMs, now }) {
-      return database.transaction(async (transaction) => {
-        await transaction.execute(
-          sql`select pg_advisory_xact_lock(hashtext(${lockName(action, key)}))`,
-        );
+    allowed: false,
+    retryAfterSeconds: Math.max(
+      1,
+      Math.ceil((Number(oldest) + window.windowMs - window.now) / 1_000),
+    ),
+  };
+}
 
-        await transaction
-          .delete(rateLimitAttempt)
-          .where(
-            and(
-              eq(rateLimitAttempt.action, action),
-              eq(rateLimitAttempt.key, key),
-              lte(rateLimitAttempt.at, new Date(now - windowMs)),
-            ),
-          );
-        await transaction
-          .delete(rateLimitAttempt)
-          .where(lte(rateLimitAttempt.at, new Date(now - ABANDONED_AFTER_MS)));
-
-        const recent = await transaction
-          .select({ at: rateLimitAttempt.at })
-          .from(rateLimitAttempt)
-          .where(and(eq(rateLimitAttempt.action, action), eq(rateLimitAttempt.key, key)))
-          .orderBy(asc(rateLimitAttempt.at));
-
-        const oldest = recent.at(0)?.at.getTime() ?? now;
-        if (recent.length >= limit) {
-          return {
-            allowed: false,
-            retryAfterSeconds: Math.max(1, Math.ceil((oldest + windowMs - now) / 1_000)),
-          };
-        }
-
-        await transaction.insert(rateLimitAttempt).values({ action, key, at: new Date(now) });
-
-        return { allowed: true };
+export function rateLimitStores(client: RateLimitClient): RateLimitStore {
+  return {
+    async spend(window) {
+      const reply = await client.eval(SPEND_SCRIPT, {
+        keys: [budgetName(window.action, window.key)],
+        arguments: [
+          String(window.now),
+          String(window.windowMs),
+          String(window.limit),
+          `${window.now}:${randomUUID()}`,
+        ],
       });
+
+      return outcomeOf(reply, window);
     },
 
     async close() {},
   };
 }
 
-export function createRateLimitStore(source: DatabaseSource): RateLimitStore {
-  const { database, pool } = resolveDatabase(source);
-  const owned = typeof source === "string";
+export function createRateLimitStore(url: string): RateLimitStore {
+  let connection: ReturnType<typeof openClient> | null = null;
 
   return {
-    ...rateLimitStores(database),
-    close: async () => {
-      if (owned) await pool.end();
+    async spend(window) {
+      connection ??= openClient(url);
+      return rateLimitStores(await connection).spend(window);
+    },
+
+    async close() {
+      if (connection === null) return;
+      const client = await connection;
+      connection = null;
+      await client.quit();
     },
   };
 }

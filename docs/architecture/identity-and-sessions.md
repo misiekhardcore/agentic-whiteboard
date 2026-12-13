@@ -116,18 +116,28 @@ claim, and a client that could choose its key could choose a fresh budget. A
 deployment must therefore terminate at one proxy that appends or overwrites the
 header; several hops behind one another bucket everyone by the nearest one.
 
-A budget is not a counter in a process. Each attempt is a `rate_limit_attempt`
-row keyed by the budget's action (`sign-in-address`, `sign-in-ip`,
+A budget is not a counter in a process. Each budget is one Redis sorted set
+whose name carries its action (`sign-in-address`, `sign-in-ip`,
 `sign-up-address`, `create-organization-ip`, `resend-verification-address` and
 their siblings) and its key, and `packages/db/src/rate-limit-store.ts` spends one
-attempt in a transaction: it deletes the rows outside the window, counts the
-rest, and inserts the new row under `pg_advisory_xact_lock` for that action and
-key. Two web instances therefore read one budget, a rolling deploy does not
-reset it, and two simultaneous attempts cannot both take the last slot.
+attempt with one Lua script: it drops the members outside the window, counts the
+rest, keeps the oldest for the wait, and adds the new member. Redis runs a
+script as one step, so two simultaneous attempts cannot both take the last slot,
+and every web instance reads the same set, so a second instance and a rolling
+deploy do not reset the budget.
 `apps/web/src/server/identity/rateLimit.ts` holds the window rule and takes the
 store as a port, so its test runs two limiters over one store and sees one
-budget. Rows of a key nobody returns to are removed a day after they were
-written.
+budget. A key expires a window after its last attempt, and Redis keeps the keys
+in memory, so a restart starts every window again; the stack's `redis` service
+is in `supabase/docker-compose.yml` and the app reads `REDIS_URL` like
+`DATABASE_URL`.
+
+The store is the third thing the app reads from the stack, after Postgres and
+object storage. Postgres was the first version of it, and it worked: a row per
+attempt, spent in a transaction under an advisory lock. Redis replaces it
+because a spent attempt is one command in memory instead of a write and a scan
+on the database that serves every page, and because the keys need no table, no
+index and no cleanup job.
 
 ### 6. The edge is optimistic; the layout is authoritative
 

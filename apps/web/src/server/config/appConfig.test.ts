@@ -4,6 +4,7 @@ import { REQUIRED_VARIABLES, readAppConfig } from "./appConfig";
 
 const complete: Record<string, string> = {
   DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2",
+  REDIS_URL: "redis://127.0.0.1:63790",
   BETTER_AUTH_SECRET: "a-session-secret",
   SUPABASE_URL: "http://127.0.0.1:8000",
   SUPABASE_SECRET_KEY: "sb_secret_server",
@@ -50,6 +51,7 @@ describe("readAppConfig", () => {
     const config = readAppConfig(complete);
 
     expect(config.databaseUrl).toBe(complete.DATABASE_URL);
+    expect(config.redisUrl).toBe("redis://127.0.0.1:63790");
     expect(config.supabase.url).toBe("http://127.0.0.1:8000");
     expect(config.supabase.secretKey).toBe("sb_secret_server");
     expect(config.supabase.publishableKey).toBe("sb_publishable_browser");

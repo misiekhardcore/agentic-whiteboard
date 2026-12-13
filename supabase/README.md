@@ -1,7 +1,8 @@
 # Self-hosted Supabase (slim)
 
 Postgres, PostgREST, Storage (+ imgproxy) over MinIO, Realtime and the Studio
-dashboard behind one Envoy gateway, plus the stack's own mail catcher. Supabase
+dashboard behind one Envoy gateway, plus Redis for rate limit budgets and the
+stack's own mail catcher. Supabase
 Auth, Edge Functions, Supavisor and Logflare were removed: the app handles auth
 with Better Auth and needs a database, object storage, a dashboard, and Realtime
 for its change events.
@@ -16,6 +17,7 @@ the app values derived from it into the repository's `.env`.
 | ---------- | ------------------- | ------------------------------------- |
 | `api-gw`   | `supabase-envoy`    | `8000` (the only public entry point)  |
 | `db`       | `supabase-db`       | `127.0.0.1:54322`                     |
+| `redis`    | `supabase-redis`    | `127.0.0.1:63790`                     |
 | `rest`     | `supabase-rest`     | internal                              |
 | `storage`  | `supabase-storage`  | internal (via `/storage/v1/`)         |
 | `minio`    | `supabase-minio`    | `127.0.0.1:9000` (S3) / `:9001` (UI)  |
@@ -24,6 +26,10 @@ the app values derived from it into the repository's `.env`.
 | `meta`     | `supabase-meta`     | internal                              |
 | `studio`   | `supabase-studio`   | internal (via `/`)                    |
 | `mail`     | `supabase-mail`     | `127.0.0.1:2500` (SMTP) / `:9002` (UI) |
+
+`redis` keeps no volume: a rate limit budget is spent inside a sliding window,
+and a restart only hands every key a fresh window. The web app reads its address
+from `REDIS_URL`, which `pnpm db:up` writes with the other app values.
 
 There is no `canvas` service. v2's document room owner is `apps/collab`, our own
 workspace package, and runs as its own process from the tree (#77).

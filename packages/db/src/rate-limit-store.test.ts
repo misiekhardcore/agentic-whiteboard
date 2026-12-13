@@ -1,40 +1,40 @@
-import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
 
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
-import { rateLimitStores } from "./rate-limit-store";
-import type { RateLimitDatabase, RateLimitStore } from "./rate-limit-store";
+import { createRateLimitStore } from "./rate-limit-store";
+import type { RateLimitStore, RateLimitWindow } from "./rate-limit-store";
 
-const clients: PGlite[] = [];
-let database: ReturnType<typeof drizzle>;
+const url = process.env.REDIS_URL ?? "redis://127.0.0.1:63790";
 
-beforeEach(async () => {
-  const client = new PGlite();
-  clients.push(client);
-  database = drizzle(client);
-
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
-});
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
-});
+const stores: RateLimitStore[] = [];
 
 function store(): RateLimitStore {
-  return rateLimitStores(database as unknown as RateLimitDatabase);
+  const created = createRateLimitStore(url);
+  stores.push(created);
+  return created;
 }
 
-const rule = { action: "sign-in-address", key: "email:a@example.com", limit: 3, windowMs: 60_000 };
+function budget(overrides: Partial<RateLimitWindow> = {}): RateLimitWindow {
+  return {
+    action: `sign-in-address:${randomUUID()}`,
+    key: "email:a@example.com",
+    limit: 3,
+    windowMs: 60_000,
+    now: 0,
+    ...overrides,
+  };
+}
+
+afterEach(async () => {
+  await Promise.all(stores.splice(0).map((created) => created.close()));
+});
 
 describe("the rate limit store", () => {
   it("shares one budget between two store instances", async () => {
     const first = store();
     const second = store();
+    const rule = budget();
 
     expect(await first.spend({ ...rule, now: 0 })).toEqual({ allowed: true });
     expect(await first.spend({ ...rule, now: 1_000 })).toEqual({ allowed: true });
@@ -48,12 +48,13 @@ describe("the rate limit store", () => {
 
   it("keys a budget by action so two flows do not spend one counter", async () => {
     const limits = store();
+    const rule = budget({ limit: 1 });
 
-    expect(await limits.spend({ ...rule, limit: 1, now: 0 })).toEqual({ allowed: true });
-    expect(await limits.spend({ ...rule, action: "sign-up-address", limit: 1, now: 0 })).toEqual({
+    expect(await limits.spend({ ...rule, now: 0 })).toEqual({ allowed: true });
+    expect(await limits.spend({ ...rule, action: `sign-up-address:${randomUUID()}` })).toEqual({
       allowed: true,
     });
-    expect(await limits.spend({ ...rule, limit: 1, now: 0 })).toEqual({
+    expect(await limits.spend({ ...rule, now: 0 })).toEqual({
       allowed: false,
       retryAfterSeconds: 60,
     });
@@ -61,30 +62,33 @@ describe("the rate limit store", () => {
 
   it("keeps one key's attempts from spending another key's budget", async () => {
     const limits = store();
+    const rule = budget({ limit: 1 });
 
-    expect(await limits.spend({ ...rule, limit: 1, now: 0 })).toEqual({ allowed: true });
-    expect(await limits.spend({ ...rule, key: "email:b@example.com", limit: 1, now: 0 })).toEqual({
+    expect(await limits.spend({ ...rule, now: 0 })).toEqual({ allowed: true });
+    expect(await limits.spend({ ...rule, key: "email:b@example.com", now: 0 })).toEqual({
       allowed: true,
     });
   });
 
   it("allows again once the window has passed", async () => {
     const limits = store();
+    const rule = budget({ limit: 1 });
 
-    expect(await limits.spend({ ...rule, limit: 1, now: 0 })).toEqual({ allowed: true });
-    expect(await limits.spend({ ...rule, limit: 1, now: 30_000 })).toEqual({
+    expect(await limits.spend({ ...rule, now: 0 })).toEqual({ allowed: true });
+    expect(await limits.spend({ ...rule, now: 30_000 })).toEqual({
       allowed: false,
       retryAfterSeconds: 30,
     });
-    expect(await limits.spend({ ...rule, limit: 1, now: 60_001 })).toEqual({ allowed: true });
+    expect(await limits.spend({ ...rule, now: 60_001 })).toEqual({ allowed: true });
   });
 
   it("never reports a retry window shorter than a second", async () => {
     const limits = store();
+    const rule = budget({ limit: 1 });
 
-    await limits.spend({ ...rule, limit: 1, now: 0 });
+    await limits.spend({ ...rule, now: 0 });
 
-    expect(await limits.spend({ ...rule, limit: 1, now: 59_900 })).toEqual({
+    expect(await limits.spend({ ...rule, now: 59_900 })).toEqual({
       allowed: false,
       retryAfterSeconds: 1,
     });
@@ -92,19 +96,29 @@ describe("the rate limit store", () => {
 
   it("forgets a key entirely so a long-idle address starts clean", async () => {
     const limits = store();
+    const rule = budget({ limit: 2, windowMs: 1_000 });
 
-    await limits.spend({ ...rule, limit: 2, windowMs: 1_000, now: 0 });
-    await limits.spend({ ...rule, limit: 2, windowMs: 1_000, now: 0 });
+    await limits.spend({ ...rule, now: 0 });
+    await limits.spend({ ...rule, now: 0 });
 
-    expect(await limits.spend({ ...rule, limit: 2, windowMs: 1_000, now: 5_000 })).toEqual({
-      allowed: true,
-    });
-    expect(await limits.spend({ ...rule, limit: 2, windowMs: 1_000, now: 5_000 })).toEqual({
-      allowed: true,
-    });
-    expect(await limits.spend({ ...rule, limit: 2, windowMs: 1_000, now: 5_000 })).toEqual({
+    expect(await limits.spend({ ...rule, now: 5_000 })).toEqual({ allowed: true });
+    expect(await limits.spend({ ...rule, now: 5_000 })).toEqual({ allowed: true });
+    expect(await limits.spend({ ...rule, now: 5_000 })).toEqual({
       allowed: false,
       retryAfterSeconds: 1,
     });
+  });
+
+  it("lets two clients from one budget reach the last slot once", async () => {
+    const first = store();
+    const second = store();
+    const rule = budget({ limit: 1 });
+
+    const answers = await Promise.all([
+      first.spend({ ...rule, now: 0 }),
+      second.spend({ ...rule, now: 0 }),
+    ]);
+
+    expect(answers.filter((answer) => answer.allowed)).toHaveLength(1);
   });
 });

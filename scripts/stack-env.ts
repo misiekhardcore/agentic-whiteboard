@@ -9,6 +9,7 @@ import {
   STACK_DATABASE,
   STACK_GATEWAY_PORT,
   STACK_POSTGRES_PORT,
+  STACK_REDIS_PORT,
   appEnvFile,
   appEnvironment,
   mergeEnvironmentText,
@@ -43,6 +44,7 @@ export function ensureStackEnvironment(options: { force?: boolean } = {}): void 
     database: STACK_DATABASE,
     password: "postgres",
     exposedPort: STACK_POSTGRES_PORT,
+    redisPort: STACK_REDIS_PORT,
     gatewayPort: STACK_GATEWAY_PORT,
     secrets: stackSecrets(),
   });

@@ -49,6 +49,7 @@ export type StackEnvironmentOptions = {
   database: string;
   password: string;
   exposedPort: string;
+  redisPort: string;
   gatewayPort: string;
   secrets: StackSecrets;
 };
@@ -199,6 +200,7 @@ export function stackEnvironment({
   database,
   password,
   exposedPort,
+  redisPort,
   gatewayPort,
   secrets,
 }: StackEnvironmentOptions): EnvironmentEntry[] {
@@ -206,6 +208,7 @@ export function stackEnvironment({
     ["POSTGRES_HOST", "db"],
     ["POSTGRES_PORT", "5432"],
     ["POSTGRES_EXPOSED_PORT", exposedPort],
+    ["REDIS_EXPOSED_PORT", redisPort],
     ["POSTGRES_DB", database],
     ["POSTGRES_PASSWORD", password],
     ["JWT_EXPIRY", "3600"],
@@ -255,6 +258,7 @@ export function appEnvironment(stack: Record<string, string>): EnvironmentEntry[
       "DATABASE_URL",
       `postgresql://postgres:${stack.POSTGRES_PASSWORD}@127.0.0.1:${stack.POSTGRES_EXPOSED_PORT}/${stack.POSTGRES_DB}`,
     ],
+    ["REDIS_URL", `redis://127.0.0.1:${stack.REDIS_EXPOSED_PORT ?? STACK_REDIS_PORT}`],
     ["SUPABASE_URL", gatewayUrl],
     ["SUPABASE_SECRET_KEY", stack.SUPABASE_SECRET_KEY as string],
     ["SUPABASE_JWT_PRIVATE_KEY", stack.JWT_PRIVATE_KEY as string],
@@ -269,5 +273,6 @@ export function appEnvironment(stack: Record<string, string>): EnvironmentEntry[
 }
 
 export const STACK_POSTGRES_PORT = "54322";
+export const STACK_REDIS_PORT = "63790";
 export const STACK_GATEWAY_PORT = "8000";
 export const STACK_DATABASE = "agentic_whiteboard_v2";
