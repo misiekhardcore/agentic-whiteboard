@@ -1,7 +1,22 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChatMessage } from "./ChatMessage";
+
+type RowProps = {
+  copyValue?: string;
+  onCopy?: (value: string) => void | Promise<void>;
+};
+
+const rows = vi.hoisted((): { props: RowProps }[] => []);
+
+vi.mock("@konopskidev/ui/components/ai/message-actions", () => ({
+  MessageActions: (props: RowProps) => {
+    rows.length = 0;
+    rows.push({ props });
+    return null;
+  },
+}));
 
 const user = {
   id: "user-1",
@@ -25,6 +40,10 @@ function markupOf(message: unknown): string {
 function slotsOf(markup: string): string[] {
   return [...markup.matchAll(/data-slot="([^"]+)"/g)].map((match) => match[1] ?? "");
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("a chat message", () => {
   it("wraps the message in its group, as the message docs compose it", () => {
@@ -66,5 +85,19 @@ describe("a chat message", () => {
       "bubble-content",
     ]);
     expect(markup).toMatch(/data-slot="bubble"[^>]*data-align="end"/);
+  });
+
+  it("copies the message text when the row asks for a copy", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+
+    renderToStaticMarkup(<ChatMessage message={assistant as never} onRetry={() => undefined} />);
+
+    const row = rows.at(-1)?.props;
+    expect(row?.copyValue).toBe("Hello");
+
+    await row?.onCopy?.(row.copyValue ?? "");
+
+    expect(writeText).toHaveBeenCalledWith("Hello");
   });
 });

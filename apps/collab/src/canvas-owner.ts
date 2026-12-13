@@ -2,7 +2,7 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { NodeSqliteWrapper, SQLiteSyncStorage, TLSocketRoom } from "@tldraw/sync-core";
 import { createBindingId, createShapeId, createTLSchema } from "@tldraw/tlschema";
-import type { TLBinding, TLShape } from "@tldraw/tlschema";
+import type { TLUnknownBinding, TLUnknownShape } from "@tldraw/tlschema";
 import {
   actorReference,
   canvasBindingName,
@@ -47,18 +47,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function toRecord(shape: CanvasShape): TLShape {
+function toRecord(shape: CanvasShape): TLUnknownShape {
   return {
     ...shape,
+    index: shape.index as TLUnknownShape["index"],
     id: createShapeId(canvasShapeName(shape.id)),
-  } as unknown as TLShape;
+    parentId: createShapeId(canvasShapeName(shape.parentId)),
+  } satisfies TLUnknownShape;
 }
 
-function toBindingRecord(binding: CanvasBinding): TLBinding {
+function toBindingRecord(binding: CanvasBinding): TLUnknownBinding {
   return {
     ...binding,
     id: createBindingId(canvasBindingName(binding.id)),
-  } as unknown as TLBinding;
+    fromId: createShapeId(canvasShapeName(binding.fromId)),
+    toId: createShapeId(canvasShapeName(binding.toId)),
+  } satisfies TLUnknownBinding;
 }
 
 function fromRecord(record: unknown): CanvasShape | null {
@@ -87,11 +91,6 @@ function fromRecord(record: unknown): CanvasShape | null {
     props: isRecord(record.props) ? (record.props as CanvasShape["props"]) : {},
   };
 }
-
-type CanvasStore = {
-  put(record: unknown): void;
-  delete(id: string): void;
-};
 
 export class TldrawCanvasRoom {
   readonly reference: RoomRef;
@@ -184,8 +183,7 @@ export class TldrawCanvasRoom {
     }
 
     try {
-      await this.room.updateStore((store) => {
-        const canvasStore = store as unknown as CanvasStore;
+      await this.room.updateStore((canvasStore) => {
         for (const id of action.remove) canvasStore.delete(id);
         for (const shape of action.shapes) canvasStore.put(toRecord(shape));
         for (const binding of action.bindings) canvasStore.put(toBindingRecord(binding));
