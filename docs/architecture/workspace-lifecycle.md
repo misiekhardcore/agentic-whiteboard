@@ -59,4 +59,17 @@ mishears a workspace name should not be able to erase one.
 - A retention window or trash for deleted workspaces.
 - Bulk archive or delete.
 - Audit trail for who deleted a workspace.
-- Share links as a narrower capability than membership.
+- Share links as a narrower capability than membership. Resolved below.
+
+## Revision 2026-12-13: sharing is a permission level
+
+Sharing was deferred here as "a narrower capability than membership". It is a
+permission level instead, and this is the rule #127 quotes.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| The levels | `WorkspacePermission` is one of `view`, `share` or `edit`, and a person holds one level per resource. | One scale a reader can compare, instead of a flag per surface. |
+| Ordering | `edit` satisfies `share`, and `share` satisfies `view`. | A stronger level must not need a second request for the weaker one. |
+| Who gets it | `share` is granted to the roles that can edit. | A person who may change a workspace may also let someone else in at the weaker level. |
+| No surface verb | There is no surface-scoped `canvas:write`. A permission names the workspace, not one of its surfaces. | A content surface follows the workspace's lifecycle and permission, never a second rule of its own. |
+| The link | Minting and revoking a share link are human-only: `authorize` returns `AGENT_CALL` for an agent actor and `run` returns the markdown answer ([agent-surface](agent-surface.md)). | A link is an authority grant. An approval cannot stand in for the person who hands it out. |

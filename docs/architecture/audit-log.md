@@ -41,7 +41,8 @@ workspace, and who let it" is a query and not an investigation.
 
 - **History views and revert.** The rows and the prior values are stored so a
   history page and `revertChange` can read them. The pages and the Keep/Revert
-  actions are #80 and #87; this slice does not add a UI.
+  actions are #80, #170 and #186; this slice does not add a UI. The rule they
+  follow is the revision below.
 - **Publishing a content commit.** A capability's declared changes already
   publish after `invoke`. A content commit does not pass through `invoke`, so
   its announcement is #104's, which publishes what these rows record.
@@ -55,6 +56,20 @@ workspace, and who let it" is a query and not an investigation.
   last activity.
 - **An outbox and dispatcher.** Adopt them when the recorder stops sharing the
   content writer's Postgres.
+
+## Revision 2026-12-13: undoing a change is a revert
+
+A person undoes a change from these rows, not from a snapshot browser. Restore
+and revert are one idea: the newest change on a surface is undone first, and
+the log is what says what it was.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| The source | A revert reads the same rows the history page lists. There is no snapshot store and no second timeline. | The log already states who changed what; a snapshot would be a second copy that can disagree. |
+| The reach | One row, or a selection of them, is reverted newest first, over the last hundred changes on each surface, with no time limit. | A fixed window would hide the row the person wants; a hundred is what each surface keeps revertible. |
+| What is written | A revert keeps the change's own kind and carries a marker that names the row it undoes, rather than adding a `REVERTED` kind. | A renamed workspace that is reverted reads as a rename again, and one kind answers "what happened" in both directions. |
+| Revertibility | Every commit records enough for a closed change to be undone, so a write that already finished can still be reverted. | A change the log can read but not undo is a history a person cannot act on. |
+| The agent | A revert is agent-callable and always approved, like the change it undoes. | Undoing is a write, and a model that mishears which change to undo must not erase one. |
 
 ## Consequences
 
