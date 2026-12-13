@@ -132,6 +132,13 @@ in memory, so a restart starts every window again; the stack's `redis` service
 is in `supabase/docker-compose.yml` and the app reads `REDIS_URL` like
 `DATABASE_URL`.
 
+A spend that cannot reach Redis rejects: the attempt is not spent, and the flow
+answers the generic failure instead of lifting the limit. The budget fails
+closed, so a Redis outage stops sign-in rather than removing the limit.
+
+A budget key is written with an expiry, so Redis removes it a window after its
+last attempt; nothing has to prune the store.
+
 The store is the third thing the app reads from the stack, after Postgres and
 object storage. Postgres was the first version of it, and it worked: a row per
 attempt, spent in a transaction under an advisory lock. Redis replaces it

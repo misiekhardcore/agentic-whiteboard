@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { createClient } from "redis";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createRateLimitStore } from "./rate-limit-store";
@@ -107,6 +108,37 @@ describe("the rate limit store", () => {
       allowed: false,
       retryAfterSeconds: 1,
     });
+  });
+
+  it("never allows more attempts than the limit under a burst", async () => {
+    const limits = store();
+    const rule = budget({ limit: 20 });
+
+    const answers = await Promise.all(Array.from({ length: 40 }, () => limits.spend(rule)));
+
+    expect(answers.filter((answer) => answer.allowed)).toHaveLength(20);
+  });
+
+  it("expires a budget a window after its last attempt, so nothing has to prune it", async () => {
+    const limits = store();
+    const rule = budget({ limit: 2, windowMs: 600_000 });
+
+    await limits.spend(rule);
+
+    const client = createClient({ url });
+    await client.connect();
+    const seconds = await client.ttl(`rate-limit:${rule.action}:${rule.key}`);
+    await client.quit();
+
+    expect(seconds).toBeGreaterThan(0);
+    expect(seconds).toBeLessThanOrEqual(600);
+  });
+
+  it("rejects a spend it cannot make, and closes without a connection", async () => {
+    const unreachable = createRateLimitStore("redis://127.0.0.1:63799");
+    stores.push(unreachable);
+
+    await expect(unreachable.spend(budget())).rejects.toThrow();
   });
 
   it("lets two clients from one budget reach the last slot once", async () => {

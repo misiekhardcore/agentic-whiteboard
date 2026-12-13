@@ -20,7 +20,13 @@ export type RateLimitStore = {
 const socketTroubleIsReportedByTheFailingCommand = () => undefined;
 
 function openClient(url: string) {
-  const client = createClient({ url });
+  const client = createClient({
+    url,
+    socket: {
+      connectTimeout: 2_000,
+      reconnectStrategy: (retries, cause) => (retries < 2 ? 100 : cause),
+    },
+  });
   client.on("error", socketTroubleIsReportedByTheFailingCommand);
   return client.connect();
 }
@@ -31,11 +37,12 @@ const SPEND_SCRIPT = `
 local cutoff = tonumber(ARGV[1]) - tonumber(ARGV[2])
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', cutoff)
 local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
-redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[2]))
 if redis.call('ZCARD', KEYS[1]) >= tonumber(ARGV[3]) then
+  redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[2]))
   return { 0, oldest[2] or ARGV[1] }
 end
 redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
+redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[2]))
 return { 1, 0 }
 `;
 
@@ -80,17 +87,25 @@ export function rateLimitStores(client: RateLimitClient): RateLimitStore {
 export function createRateLimitStore(url: string): RateLimitStore {
   let connection: ReturnType<typeof openClient> | null = null;
 
+  const connect = (): ReturnType<typeof openClient> => {
+    connection ??= openClient(url).catch((error: unknown) => {
+      connection = null;
+      throw error;
+    });
+
+    return connection;
+  };
+
   return {
     async spend(window) {
-      connection ??= openClient(url);
-      return rateLimitStores(await connection).spend(window);
+      return rateLimitStores(await connect()).spend(window);
     },
 
     async close() {
       if (connection === null) return;
-      const client = await connection;
+      const client = await connection.catch(() => null);
       connection = null;
-      await client.quit();
+      await client?.quit();
     },
   };
 }
