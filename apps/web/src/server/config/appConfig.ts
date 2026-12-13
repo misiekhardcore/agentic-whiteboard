@@ -9,6 +9,10 @@ export const REQUIRED_VARIABLES = [
   "MEDIA_BUCKET",
 ] as const;
 
+export type RequiredVariable = (typeof REQUIRED_VARIABLES)[number];
+
+type RequiredValues = Record<RequiredVariable, string>;
+
 export type AppConfig = {
   databaseUrl: string;
   webUrl: string;
@@ -30,18 +34,39 @@ function value(env: Record<string, string | undefined>, name: string): string | 
   return raw === undefined || raw.length === 0 ? undefined : raw;
 }
 
-export function readAppConfig(env: Record<string, string | undefined> = process.env): AppConfig {
+function missingMessage(missing: readonly string[]): string {
+  return (
+    `The app cannot start without ${missing.join(", ")}. ` +
+    "`pnpm db:up` writes the stack values into `.env`; copy `.env.example` " +
+    "to `.env` first if the file does not exist."
+  );
+}
+
+function requiredValue(env: Record<string, string | undefined>, name: RequiredVariable): string {
+  const raw = value(env, name);
+
+  if (raw === undefined) {
+    throw new Error(missingMessage([name]));
+  }
+
+  return raw;
+}
+
+function requiredValues(env: Record<string, string | undefined>): RequiredValues {
   const missing = REQUIRED_VARIABLES.filter((name) => value(env, name) === undefined);
 
   if (missing.length > 0) {
-    throw new Error(
-      `The app cannot start without ${missing.join(", ")}. ` +
-        "`pnpm db:up` writes the stack values into `.env`; copy `.env.example` " +
-        "to `.env` first if the file does not exist.",
-    );
+    throw new Error(missingMessage(missing));
   }
 
-  const read = (name: string): string => value(env, name) ?? "";
+  return Object.fromEntries(
+    REQUIRED_VARIABLES.map((name) => [name, requiredValue(env, name)]),
+  ) as RequiredValues;
+}
+
+export function readAppConfig(env: Record<string, string | undefined> = process.env): AppConfig {
+  const required = requiredValues(env);
+  const read = (name: RequiredVariable): string => required[name];
   const supabaseUrl = read("SUPABASE_URL");
   const publishableKey = read("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
 
