@@ -97,6 +97,20 @@ describe("workspace.read", () => {
     });
   });
 
+  it("does not mask an unexpected room owner failure as an empty document", async () => {
+    const defect = new Error("snapshot codec crashed");
+    const broken: RoomOwnerPort = {
+      snapshot: () => Promise.reject(defect),
+      apply: () => Promise.reject(new RoomOwnerError("unavailable", "No room")),
+      save: () => Promise.resolve({ revision: "rev-1" }),
+      revoke: () => Promise.resolve(),
+    };
+
+    await expect(
+      invoke(readWorkspace, context(person, broken), { workspaceId: "ws-1" }),
+    ).rejects.toThrow(defect);
+  });
+
   it("reports a workspace in another account as not found", async () => {
     const result = await invoke(readWorkspace, context(outsider), { workspaceId: "ws-1" });
 
