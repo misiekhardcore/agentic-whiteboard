@@ -287,7 +287,7 @@ The obvious port would keep a library-owned agent loop (`ToolLoopAgent`, or Lang
 | A write waits for a person              | The tool must throw an interrupt from inside `execute`, which is not where LangGraph's resume boundary is | The write never executes; `gate` routes to `approve`        |
 | Every step is auditable                 | Tool calls are hidden inside one SDK call                                                                 | One superstep per call, one event per step                  |
 | A restart costs a step, not a turn      | Only the SDK's own transcript can be replayed                                                             | The checkpoint is the resume point                          |
-| The budget stops mid-work               | The SDK decides when to stop                                                                              | `reason` checks the reservation before each call            |
+| The reservation gates the start         | The SDK decides when to stop                                                                              | `run.reserve` refuses before the run opens                  |
 | Retries are safe                        | `maxRetries` retries the model, not the effect                                                            | Retry policy on `reason`; effects keyed by `turnId + opKey` |
 | One approval mechanism for every writer | Each tool repeats the gate                                                                                | `gate` is the single exit from every specialist             |
 

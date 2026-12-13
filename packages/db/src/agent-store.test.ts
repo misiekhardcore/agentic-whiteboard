@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { agentStores } from "./agent-store";
 import type { AgentDatabase, AgentStores } from "./agent-store";
-import { creditReservation, member, organization, user, workspace } from "./schema";
+import { member, organization, user, workspace } from "./schema";
 
 const clients: PGlite[] = [];
 let client: PGlite;
@@ -66,19 +66,6 @@ afterEach(async () => {
 });
 
 describe("the agent run store", () => {
-  it("reads the credits reserved for a run, and none for a run without a reservation", async () => {
-    await database.insert(creditReservation).values({
-      runId: "run-1",
-      ownerType: "organization",
-      ownerId: "org-1",
-      memberId: "member-1",
-      credits: 5,
-      periodStart: NOW,
-    });
-
-    expect(await store.reservationCredits("run-1")).toBe(5);
-    expect(await store.reservationCredits("run-2")).toBeNull();
-  });
   it("opens one run per message identity and answers a resend with the same row", async () => {
     const first = await store.openRun(run, NOW);
     expect(first.state).toBe("opened");
