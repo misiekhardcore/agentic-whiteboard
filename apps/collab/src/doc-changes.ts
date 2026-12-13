@@ -3,7 +3,7 @@ import { auditSummary } from "@v2/contracts";
 import type { AuditSummary } from "@v2/contracts";
 import type * as Y from "yjs";
 
-import { DOC_BLOCKS_FIELD, isRevisionOrigin, projectBlocks } from "./doc-blocks";
+import { DOC_BLOCKS_FIELD, isRevisionOrigin, projectIdentifiedBlocks } from "./doc-blocks";
 
 export type DocChangeKind = "DOC_EDITED" | "DOC_SAVED";
 
@@ -37,7 +37,7 @@ export type DocChangeTracker = {
 
 function signatureOf(fragment: Y.XmlFragment): Map<string, string> {
   return new Map(
-    projectBlocks(fragment).map((block) => [
+    projectIdentifiedBlocks(fragment).map((block) => [
       block.id,
       `${block.kind}\u0000${block.level ?? ""}\u0000${block.text}`,
     ]),

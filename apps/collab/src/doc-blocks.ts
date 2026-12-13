@@ -109,8 +109,20 @@ export function projectBlocks(fragment: Y.XmlFragment): DocBlock[] {
     .flatMap((node) => (node instanceof Y.XmlElement ? [blockOf(node)] : []));
 }
 
+export function projectIdentifiedBlocks(fragment: Y.XmlFragment): DocBlock[] {
+  return fragment
+    .toArray()
+    .flatMap((node) =>
+      node instanceof Y.XmlElement && blockIdOf(node) !== null ? [blockOf(node)] : [],
+    );
+}
+
 export function projectDocContent(doc: Y.Doc): DocProjection {
   return { blocks: projectBlocks(doc.getXmlFragment(DOC_BLOCKS_FIELD)) };
+}
+
+export function projectIdentifiedContent(doc: Y.Doc): DocProjection {
+  return { blocks: projectIdentifiedBlocks(doc.getXmlFragment(DOC_BLOCKS_FIELD)) };
 }
 
 export function ensureBlockIds(doc: Y.Doc): boolean {
@@ -203,6 +215,8 @@ export function applyDocOps(
   if (input.ops.length === 0) {
     return { revision: revisionOf(doc), applied: 0, added: [], modified: [] };
   }
+
+  ensureBlockIds(doc);
 
   const fragment = doc.getXmlFragment(DOC_BLOCKS_FIELD);
   const plan = planDocBatch(projectDocContent(doc), input.ops);
