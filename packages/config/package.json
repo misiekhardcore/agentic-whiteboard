@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./env": "./env/load.ts",
+    "./env/read": "./env/read.ts",
     "./stack": "./stack/env.ts",
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./eslint": "./eslint/base.mjs",
