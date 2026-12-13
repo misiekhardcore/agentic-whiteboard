@@ -1,7 +1,6 @@
 "use client";
 
 import { MessageActions } from "@konopskidev/ui/components/ai/message-actions";
-import type { MessageActionsProps } from "@konopskidev/ui/components/ai/message-actions";
 import { Reasoning } from "@konopskidev/ui/components/ai/reasoning";
 import { Response } from "@konopskidev/ui/components/ai/response";
 import { Tool } from "@konopskidev/ui/components/ai/tool";
@@ -34,8 +33,6 @@ async function copyMessage(value: string): Promise<void> {
   await navigator.clipboard.writeText(value);
 }
 
-const copyAction = copyMessage as unknown as MessageActionsProps["onCopy"];
-
 function readAloud(value: string): void {
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(new SpeechSynthesisUtterance(value));
@@ -63,7 +60,7 @@ export function ChatMessage({
   const mine = message.role === "user";
   const actionText = actionTextOf(message);
   const canEdit = mine && !copied && !branching;
-  const onCopy = actionText.length > 0 ? copyAction : undefined;
+  const onCopy = actionText.length > 0 ? copyMessage : undefined;
   const onReadAloud = actionText.length > 0 ? () => readAloud(actionText) : undefined;
   const onRegenerate = !(onRetry === undefined || copied) ? onRetry : undefined;
   const editMessage = onEdit === undefined || !canEdit ? undefined : () => onEdit(message);

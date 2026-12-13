@@ -5,3 +5,6 @@ packages:
 # esbuild ships a native binary and its install script must run.
 allowBuilds:
   esbuild: true
+
+minimumReleaseAgeExclude:
+  - "@konopskidev/ui"
