@@ -114,10 +114,37 @@ address exists. The IP budget keys on the **last** hop of `x-forwarded-for`, the
 one the nearest proxy appended: the first entry is usually the client's own
 claim, and a client that could choose its key could choose a fresh budget. A
 deployment must therefore terminate at one proxy that appends or overwrites the
-header; several hops behind one another bucket everyone by the nearest one. The
-limiter itself is process-local: a multi-instance deployment needs a shared
-store before this is a security control rather than a speed bump. That is
-recorded as a limitation, not hidden.
+header; several hops behind one another bucket everyone by the nearest one.
+
+A budget is not a counter in a process. Each budget is one Redis sorted set
+whose name carries its action (`sign-in-address`, `sign-in-ip`,
+`sign-up-address`, `create-organization-ip`, `resend-verification-address` and
+their siblings) and its key, and `packages/db/src/rate-limit-store.ts` spends one
+attempt with one Lua script: it drops the members outside the window, counts the
+rest, keeps the oldest for the wait, and adds the new member. Redis runs a
+script as one step, so two simultaneous attempts cannot both take the last slot,
+and every web instance reads the same set, so a second instance and a rolling
+deploy do not reset the budget.
+`apps/web/src/server/identity/rateLimit.ts` holds the window rule and takes the
+store as a port, so its test runs two limiters over one store and sees one
+budget. A key expires a window after its last attempt, and Redis keeps the keys
+in memory, so a restart starts every window again; the stack's `redis` service
+is in `supabase/docker-compose.yml` and the app reads `REDIS_URL` like
+`DATABASE_URL`.
+
+A spend that cannot reach Redis rejects: the attempt is not spent, and the flow
+answers the generic failure instead of lifting the limit. The budget fails
+closed, so a Redis outage stops sign-in rather than removing the limit.
+
+A budget key is written with an expiry, so Redis removes it a window after its
+last attempt; nothing has to prune the store.
+
+The store is the third thing the app reads from the stack, after Postgres and
+object storage. Postgres was the first version of it, and it worked: a row per
+attempt, spent in a transaction under an advisory lock. Redis replaces it
+because a spent attempt is one command in memory instead of a write and a scan
+on the database that serves every page, and because the keys need no table, no
+index and no cleanup job.
 
 ### 6. The edge is optimistic; the layout is authoritative
 
@@ -237,7 +264,7 @@ are checked when configured, with the deployment's own origin.
 
 - The account switcher in the header and per-role navigation. This slice
   produces the sections; #95 builds the switcher that lists the same memberships.
-- A shared rate-limit store and a real mail transport.
+- A real mail transport.
 - The agent's message path does not exist in v2 yet. When it lands, it posts
   through `requireActor()` like every other route; the route-table test will
   fail if it does not.

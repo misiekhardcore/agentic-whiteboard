@@ -16,10 +16,23 @@ jobs:
     timeout-minutes: 15
 
     # The stack values a deployment has, so the app's boot check and the build
-    # see them. Nothing here opens a connection or starts a database: the cheap
-    # path stays cheap.
+    # see them. Nothing here opens a database connection: the cheap path stays
+    # cheap. Redis is the one service container, because the rate limit store's
+    # test spends real budgets.
+    services:
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+      REDIS_URL: redis://127.0.0.1:6379
       SUPABASE_URL: http://127.0.0.1:8000
       SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
       SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000

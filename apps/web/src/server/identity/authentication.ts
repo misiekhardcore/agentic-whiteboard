@@ -1,32 +1,41 @@
+import type { RateLimitStore } from "@v2/db";
 import { APIError } from "better-auth/api";
 
 import { appOrigin, auth } from "./auth";
 import { authErrorMessage } from "./authErrorMessage";
 import { clientIp } from "./clientIp";
 import { createSlidingWindowLimiter } from "./rateLimit";
+import type { WindowRule } from "./rateLimit";
+import { rateLimitStore } from "./rateLimitStore";
 
 export type AuthResult = { ok: true } | { ok: false; error: string };
 
 const FIFTEEN_MINUTES = 15 * 60 * 1_000;
 const HOUR = 60 * 60 * 1_000;
 
-const addressSignIn = createSlidingWindowLimiter({ limit: 5, windowMs: FIFTEEN_MINUTES });
-const ipSignIn = createSlidingWindowLimiter({ limit: 20, windowMs: FIFTEEN_MINUTES });
-const addressSignUp = createSlidingWindowLimiter({ limit: 5, windowMs: HOUR });
-const ipSignUp = createSlidingWindowLimiter({ limit: 10, windowMs: HOUR });
-const addressReset = createSlidingWindowLimiter({ limit: 3, windowMs: FIFTEEN_MINUTES });
-const ipReset = createSlidingWindowLimiter({ limit: 10, windowMs: FIFTEEN_MINUTES });
+const SIGN_IN_ADDRESS: WindowRule = {
+  action: "sign-in-address",
+  limit: 5,
+  windowMs: FIFTEEN_MINUTES,
+};
+const SIGN_IN_IP: WindowRule = { action: "sign-in-ip", limit: 20, windowMs: FIFTEEN_MINUTES };
+const SIGN_UP_ADDRESS: WindowRule = { action: "sign-up-address", limit: 5, windowMs: HOUR };
+const SIGN_UP_IP: WindowRule = { action: "sign-up-ip", limit: 10, windowMs: HOUR };
+const RESET_ADDRESS: WindowRule = { action: "reset-address", limit: 3, windowMs: FIFTEEN_MINUTES };
+const RESET_IP: WindowRule = { action: "reset-ip", limit: 10, windowMs: FIFTEEN_MINUTES };
+const RESET_TOKEN: WindowRule = { action: "reset-token", limit: 3, windowMs: FIFTEEN_MINUTES };
 
 function normalizedEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-function spend(
-  attempts: { limiter: ReturnType<typeof createSlidingWindowLimiter>; key: string }[],
+async function spend(
+  attempts: { rule: WindowRule; key: string }[],
   now: number,
-): AuthResult | null {
+  store: RateLimitStore,
+): Promise<AuthResult | null> {
   for (const attempt of attempts) {
-    const result = attempt.limiter.check(attempt.key, now);
+    const result = await createSlidingWindowLimiter(attempt.rule, store).check(attempt.key, now);
     if (!result.allowed) {
       const wait =
         result.retryAfterSeconds >= 60
@@ -60,18 +69,21 @@ export async function signIn({
   password,
   headers,
   now = Date.now(),
+  store = rateLimitStore(),
 }: {
   email: string;
   password: string;
   headers: Headers;
   now?: number;
+  store?: RateLimitStore;
 }): Promise<AuthResult> {
-  const limited = spend(
+  const limited = await spend(
     [
-      { limiter: addressSignIn, key: `email:${normalizedEmail(email)}` },
-      { limiter: ipSignIn, key: `ip:${clientIp(headers)}` },
+      { rule: SIGN_IN_ADDRESS, key: `email:${normalizedEmail(email)}` },
+      { rule: SIGN_IN_IP, key: `ip:${clientIp(headers)}` },
     ],
     now,
+    store,
   );
   if (limited !== null) return limited;
 
@@ -90,19 +102,22 @@ export async function signUp({
   password,
   headers,
   now = Date.now(),
+  store = rateLimitStore(),
 }: {
   name: string;
   email: string;
   password: string;
   headers: Headers;
   now?: number;
+  store?: RateLimitStore;
 }): Promise<AuthResult> {
-  const limited = spend(
+  const limited = await spend(
     [
-      { limiter: addressSignUp, key: `email:${normalizedEmail(email)}` },
-      { limiter: ipSignUp, key: `ip:${clientIp(headers)}` },
+      { rule: SIGN_UP_ADDRESS, key: `email:${normalizedEmail(email)}` },
+      { rule: SIGN_UP_IP, key: `ip:${clientIp(headers)}` },
     ],
     now,
+    store,
   );
   if (limited !== null) return limited;
 
@@ -122,17 +137,20 @@ export async function requestPasswordReset({
   email,
   headers,
   now = Date.now(),
+  store = rateLimitStore(),
 }: {
   email: string;
   headers: Headers;
   now?: number;
+  store?: RateLimitStore;
 }): Promise<AuthResult> {
-  const limited = spend(
+  const limited = await spend(
     [
-      { limiter: addressReset, key: `email:${normalizedEmail(email)}` },
-      { limiter: ipReset, key: `ip:${clientIp(headers)}` },
+      { rule: RESET_ADDRESS, key: `email:${normalizedEmail(email)}` },
+      { rule: RESET_IP, key: `ip:${clientIp(headers)}` },
     ],
     now,
+    store,
   );
   if (limited !== null) return limited;
 
@@ -152,12 +170,14 @@ export async function resetPassword({
   token,
   password,
   now = Date.now(),
+  store = rateLimitStore(),
 }: {
   token: string;
   password: string;
   now?: number;
+  store?: RateLimitStore;
 }): Promise<AuthResult> {
-  const limited = spend([{ limiter: addressReset, key: `reset:${token}` }], now);
+  const limited = await spend([{ rule: RESET_TOKEN, key: `reset:${token}` }], now, store);
   if (limited !== null) return limited;
 
   try {

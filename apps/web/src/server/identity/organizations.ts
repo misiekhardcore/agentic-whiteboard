@@ -8,18 +8,29 @@ import {
 } from "@v2/capabilities";
 import type { OrganizationView } from "@v2/capabilities";
 import type { Refusal, Role } from "@v2/contracts";
+import type { RateLimitStore } from "@v2/db";
 
 import { capabilityContext } from "../capability-context";
 
 import { auth } from "./auth";
 import { clientIp } from "./clientIp";
 import { createSlidingWindowLimiter } from "./rateLimit";
+import type { WindowRule } from "./rateLimit";
+import { rateLimitStore } from "./rateLimitStore";
 import type { SessionActor } from "./types";
 
 const HOUR = 60 * 60 * 1_000;
 
-const createByAddress = createSlidingWindowLimiter({ limit: 5, windowMs: HOUR });
-const createByIp = createSlidingWindowLimiter({ limit: 10, windowMs: HOUR });
+const CREATE_ORGANIZATION_ADDRESS: WindowRule = {
+  action: "create-organization-address",
+  limit: 5,
+  windowMs: HOUR,
+};
+const CREATE_ORGANIZATION_IP: WindowRule = {
+  action: "create-organization-ip",
+  limit: 10,
+  windowMs: HOUR,
+};
 
 export type AccountResult =
   { ok: true; notice: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
@@ -53,19 +64,24 @@ export async function createOrganization({
   session,
   headers,
   now = Date.now(),
+  store = rateLimitStore(),
 }: {
   name: string;
   session: SessionActor;
   headers: Headers;
   now?: number;
+  store?: RateLimitStore;
 }): Promise<AccountResult> {
-  const keys = [
-    { limiter: createByAddress, key: `email:${session.person.email.toLowerCase()}` },
-    { limiter: createByIp, key: `ip:${clientIp(headers)}` },
+  const attempts = [
+    {
+      rule: CREATE_ORGANIZATION_ADDRESS,
+      key: `email:${session.person.email.toLowerCase()}`,
+    },
+    { rule: CREATE_ORGANIZATION_IP, key: `ip:${clientIp(headers)}` },
   ];
 
-  for (const attempt of keys) {
-    const check = attempt.limiter.check(attempt.key, now);
+  for (const attempt of attempts) {
+    const check = await createSlidingWindowLimiter(attempt.rule, store).check(attempt.key, now);
     if (!check.allowed) {
       return { ok: false, error: waitSentence(check.retryAfterSeconds) };
     }

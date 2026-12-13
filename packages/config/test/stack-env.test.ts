@@ -191,6 +191,7 @@ describe("stackEnvironment", () => {
       database: "agentic_whiteboard_v2",
       password: "postgres",
       exposedPort: "54322",
+      redisPort: "63790",
       gatewayPort: "8000",
       secrets,
     }),
@@ -200,6 +201,7 @@ describe("stackEnvironment", () => {
     expect(stack.POSTGRES_DB).toBe("agentic_whiteboard_v2");
     expect(stack.POSTGRES_PASSWORD).toBe("postgres");
     expect(stack.POSTGRES_EXPOSED_PORT).toBe("54322");
+    expect(stack.REDIS_EXPOSED_PORT).toBe("63790");
     expect(stack.API_GW_HTTP_PORT).toBe("8000");
     expect(stack.SUPABASE_PUBLIC_URL).toBe("http://localhost:8000");
     expect(stack.REALTIME_DB_ENC_KEY).toBe(secrets.realtimeEncKey);
@@ -286,6 +288,7 @@ describe("appEnvironment", () => {
     POSTGRES_DB: "agentic_whiteboard_v2",
     POSTGRES_PASSWORD: "postgres",
     POSTGRES_EXPOSED_PORT: "54322",
+    REDIS_EXPOSED_PORT: "63790",
     API_GW_HTTP_PORT: "8000",
     SUPABASE_PUBLIC_URL: "http://localhost:8000",
     SUPABASE_SECRET_KEY: "sb_secret_server",
@@ -299,6 +302,7 @@ describe("appEnvironment", () => {
     expect(app.DATABASE_URL).toBe(
       "postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2",
     );
+    expect(app.REDIS_URL).toBe("redis://127.0.0.1:63790");
     expect(app.SUPABASE_URL).toBe("http://127.0.0.1:8000");
     expect(app.SUPABASE_SECRET_KEY).toBe("sb_secret_server");
     expect(app.SUPABASE_JWT_PRIVATE_KEY).toBe('{"kty":"EC","crv":"P-256","d":"private"}');
@@ -308,6 +312,13 @@ describe("appEnvironment", () => {
     expect(app.MEDIA_BUCKET).toBe("media");
     expect(app.SMTP_HOST).toBe("127.0.0.1");
     expect(app.SMTP_PORT).toBe("2500");
+  });
+
+  it("names the Redis port even for a stack env written before Redis existed", () => {
+    const older = { ...stack };
+    delete (older as Partial<typeof stack>).REDIS_EXPOSED_PORT;
+
+    expect(Object.fromEntries(appEnvironment(older)).REDIS_URL).toBe("redis://127.0.0.1:63790");
   });
 
   it("keeps the browser-safe key apart from the server key", () => {
