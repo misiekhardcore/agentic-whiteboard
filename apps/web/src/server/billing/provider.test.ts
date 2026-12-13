@@ -96,6 +96,27 @@ describe("the Stripe provider", () => {
     }
   });
 
+  it("refuses a webhook when the deployment has no secret key", () => {
+    const unconfigured = createStripeProvider({
+      secretKey: undefined,
+      webhookSecret: WEBHOOK_SECRET,
+      priceIds: PRICE_IDS,
+      appOrigin: "https://app.example",
+    });
+    const payload = subscriptionPayload();
+    let refusal: unknown = null;
+
+    try {
+      unconfigured.parseWebhook({ payload, signature: signed(payload) });
+    } catch (error) {
+      refusal = error;
+    }
+
+    expect(refusal).toBeInstanceOf(BillingProviderError);
+    expect(refusal).toMatchObject({ code: "unconfigured" });
+    expect((refusal as BillingProviderError).message).toContain("STRIPE_SECRET_KEY");
+  });
+
   it("ignores a subscription whose price is not in the catalog", () => {
     const payload = subscriptionPayload("price_unknown");
 

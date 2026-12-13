@@ -129,14 +129,6 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
     return client;
   }
 
-  function webhookClient(): StripeClient {
-    if (options.client !== undefined) return options.client;
-    if (options.secretKey !== undefined && options.secretKey.length > 0) return stripe();
-
-    client = new Stripe("sk_webhook_verification_only");
-    return client;
-  }
-
   function subscriptionEvent(
     subscription: Stripe.Subscription,
     id: string,
@@ -285,10 +277,11 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
         );
       }
 
+      const webhooks = stripe().webhooks;
       let event: Stripe.Event;
 
       try {
-        event = webhookClient().webhooks.constructEvent(payload, signature, options.webhookSecret);
+        event = webhooks.constructEvent(payload, signature, options.webhookSecret);
       } catch {
         throw new BillingProviderError("invalid-signature", "The webhook signature is invalid.");
       }
