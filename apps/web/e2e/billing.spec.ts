@@ -62,6 +62,26 @@ test("a paid subscription changes the plan and the allowance", async ({ page }) 
   expect(await budget.json()).toMatchObject({ budget: { limit: pro.creditsPerMonth } });
 });
 
+test("a delivery whose signature does not match is refused and writes nothing", async ({
+  request,
+}) => {
+  const id = `evt_e2e_rejected_${Date.now()}`;
+  const event = subscriptionUpdatedEvent({
+    id,
+    ownerType: "person",
+    ownerId: "person-with-a-bad-signature",
+    priceId: E2E_PRICE_IDS.pro,
+  });
+
+  const response = await request.post("/api/billing/webhook", {
+    data: event.payload,
+    headers: { "content-type": "application/json", "stripe-signature": "t=1,v1=deadbeef" },
+  });
+
+  expect(response.status()).toBe(400);
+  expect(await queryDb(`select event_id from billing_event where event_id = $1`, [id])).toEqual([]);
+});
+
 test("a member reads the plan but is offered no controls", async ({ page }) => {
   const person = await signUp(page, "Mia Member");
   await joinDemoAccount(person.email, "member");

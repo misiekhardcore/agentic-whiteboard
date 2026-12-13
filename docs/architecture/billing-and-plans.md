@@ -28,6 +28,7 @@ grant anything.
 | Effective plan  | A paid entitlement applies while its `period_end` is in the future; afterwards the read answers the free plan without anyone writing a row.                                               | A cancellation keeps the access already paid for until the date the provider stated, then ends it. The view and the rules cannot disagree because both read the same effective plan. |
 | Seats           | A checkout uses the account's active member count by default; a smaller requested quantity is refused and the refusal names the number.                                                  | A plan can never be bought for fewer people than the account has, and "too few" is not actionable without the number.                                                              |
 | Roles           | One table adds `billing.read` and `billing.manage`: every member reads, an owner or admin changes the plan, and a personal account is managed by its person. The agent does neither.        | A member sees the plan and the invoices without the controls; a direct request is refused by the capability, not by hidden markup.                                                  |
+| Webhook check   | `parseWebhook` verifies with the same client checkout uses, so a deployment without `STRIPE_SECRET_KEY` refuses every delivery as `unconfigured` before it reads the signature. No placeholder key stands in for a real one. | Verification is a local HMAC check, but a deployment that cannot open checkout must not apply the plan changes it receives either: it fails at its first request and names the missing variable. |
 | Provider port   | Stripe sits behind `BillingGateway` for the kernel and a normalized-event adapter in the app. The adapter verifies the signature and maps a price id to a plan.                            | The entitlement, seat and period rules are testable without Stripe or a network, and no provider type reaches the kernel.                                                          |
 | Checkout surface | Checkout is embedded in a sheet beside the plans page: the port answers a session client secret, never a redirect address, and the page opens a paid plan without leaving the app.        | A person who opened checkout to change one setting keeps the page they were reading, and the app never sends them to a second tab of somebody else's design.                    |
 | Checkout return | A completed embedded checkout writes no row. The sheet closes, the page refreshes for the provider's event, and the local stack forwards events with the Stripe CLI.                        | The redirect is gone but the rule is not: only a verified event grants a period, so a page that never sees the event shows the old plan instead of a plan nobody paid for.        |
@@ -51,6 +52,9 @@ grant anything.
   was.
 - A replayed event is one row of history and no second period. An event with an
   invalid signature is refused with a 400 and logged; it is never applied.
+- The webhook route has a test that stubs an unconfigured provider and asserts
+  a delivery is answered 503, so a missing key cannot come back as a 400 the
+  provider treats as final.
 - A scheduled cancellation keeps the plan and shows its end date. When the date
   passes the effective plan falls back to free, and a later event can grant the
   next period without a migration.

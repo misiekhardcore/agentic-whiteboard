@@ -12,6 +12,7 @@ export const E2E_PRICE_IDS = {
 } as const;
 
 type SubscriptionEventInput = {
+  id?: string;
   ownerType: "person" | "organization";
   ownerId: string;
   priceId: string;
@@ -29,7 +30,7 @@ export function subscriptionUpdatedEvent(input: SubscriptionEventInput): {
   const periodEnd = seconds + 30 * 24 * 60 * 60;
 
   const payload = JSON.stringify({
-    id: `evt_e2e_${randomUUID()}`,
+    id: input.id ?? `evt_e2e_${randomUUID()}`,
     object: "event",
     type: "customer.subscription.updated",
     data: {
