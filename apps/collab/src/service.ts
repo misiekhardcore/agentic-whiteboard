@@ -10,7 +10,7 @@ import * as Y from "yjs";
 import {
   applyDocOps,
   ensureBlockIds,
-  projectDocContent,
+  projectIdentifiedContent,
   revisionOf,
   restoreDoc,
   revokeDoc,
@@ -351,7 +351,7 @@ async function handleRequest({
       sendJson(response, 200, {
         roomId: snapshotRoomId,
         revision: revisionOf(room.document),
-        content: projectDocContent(room.document),
+        content: projectIdentifiedContent(room.document),
       });
     });
     return;

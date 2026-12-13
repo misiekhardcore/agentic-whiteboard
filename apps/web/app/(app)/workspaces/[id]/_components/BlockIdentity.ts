@@ -1,23 +1,22 @@
 import { Extension } from "@tiptap/core";
-import type { Editor } from "@tiptap/core";
-
-let assigning = false;
+import type { Attrs } from "@tiptap/pm/model";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 
 const IDENTIFIED_BLOCKS = ["paragraph", "heading", "mediaImage"];
+
+const BLOCK_IDENTITY_KEY = new PluginKey("blockIdentity");
 
 function newBlockId(): string {
   const random = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
   return `block_${random}`;
 }
 
-function assignBlockIds(editor: Editor): void {
-  if (assigning) return;
-
-  const transaction = editor.state.tr;
+export function assignBlockIds(state: EditorState): Transaction | null {
   const seen = new Set<string>();
-  let changed = false;
+  const unnamed: { position: number; attrs: Attrs; blockId: string }[] = [];
 
-  editor.state.doc.forEach((node, offset) => {
+  state.doc.forEach((node, offset) => {
     if (!IDENTIFIED_BLOCKS.includes(node.type.name)) return;
 
     const blockId: unknown = node.attrs.blockId;
@@ -26,30 +25,41 @@ function assignBlockIds(editor: Editor): void {
       return;
     }
 
-    transaction.setNodeMarkup(offset, undefined, { ...node.attrs, blockId: newBlockId() });
-    changed = true;
+    const assigned = newBlockId();
+    seen.add(assigned);
+    unnamed.push({ position: offset, attrs: node.attrs, blockId: assigned });
   });
 
-  if (!changed) return;
+  if (unnamed.length === 0) return null;
 
-  transaction.setMeta("addToHistory", false);
-  assigning = true;
-  try {
-    editor.view.dispatch(transaction);
-  } finally {
-    assigning = false;
+  const transaction = state.tr;
+  for (const entry of unnamed) {
+    transaction.setNodeMarkup(entry.position, undefined, {
+      ...entry.attrs,
+      blockId: entry.blockId,
+    });
   }
+  transaction.setMeta("addToHistory", false);
+
+  return transaction;
 }
 
 export const BlockIdentity = Extension.create({
   name: "blockIdentity",
 
   onCreate() {
-    assignBlockIds(this.editor);
+    const transaction = assignBlockIds(this.editor.state);
+
+    if (transaction !== null) this.editor.view.dispatch(transaction);
   },
 
-  onTransaction({ transaction }) {
-    if (transaction.docChanged) assignBlockIds(this.editor);
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: BLOCK_IDENTITY_KEY,
+        appendTransaction: (_transactions, _oldState, state) => assignBlockIds(state),
+      }),
+    ];
   },
 
   addGlobalAttributes() {

@@ -325,6 +325,51 @@ describe("the document room owner", () => {
     expect(occurrences(xmlOf(second.document), "Inserted from the server")).toBe(1);
   });
 
+  it("names a block that arrived without an id before it reads or applies", async () => {
+    const stores = memoryStores();
+    await stores.snapshots.ensure("doc-1");
+    const service = serviceWith(stores, "instance-a");
+    const port = await service.listen(0);
+    const base = `http://127.0.0.1:${port}`;
+    const headers = {
+      authorization: `Bearer ${secret}`,
+      "content-type": "application/json",
+    };
+
+    const writer = connect(port, "doc-1");
+    const reader = connect(port, "doc-1");
+    await until(() => writer.provider.synced && reader.provider.synced);
+
+    const untitled = new Y.XmlElement("paragraph");
+    const typed = new Y.XmlText();
+    typed.insert(0, "Typed before the id");
+    untitled.insert(0, [typed]);
+    writer.document.getXmlFragment(DOC_BLOCKS_FIELD).push([untitled]);
+
+    await until(() => xmlOf(reader.document).includes("Typed before the id"));
+
+    const before = await fetch(`${base}/snapshot/doc-1`, {
+      headers: { authorization: `Bearer ${secret}` },
+    });
+    expect(before.status).toBe(200);
+    await expect(before.json()).resolves.toMatchObject({ content: { blocks: [] } });
+
+    const body = applyBody("op-unnamed", [appendBlock("block-after", "Inserted after")]);
+    const applied = await fetch(`${base}/apply/doc-1`, { method: "POST", headers, body });
+    expect(applied.status).toBe(200);
+
+    const after = await fetch(`${base}/snapshot/doc-1`, {
+      headers: { authorization: `Bearer ${secret}` },
+    });
+    const content = (await after.json()) as { content: { blocks: { id: string; text: string }[] } };
+
+    expect(content.content.blocks.map((block) => block.text)).toEqual([
+      "Typed before the id",
+      "Inserted after",
+    ]);
+    expect(content.content.blocks[0]?.id).toMatch(BLOCK_ID_PATTERN);
+  });
+
   it("applies neither operation when the second is invalid", async () => {
     const stores = memoryStores();
     await stores.snapshots.ensure("doc-1");
