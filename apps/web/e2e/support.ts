@@ -107,14 +107,14 @@ function randomAddress(): string {
 }
 
 export async function signUp(page: Page, name = "E2E person"): Promise<E2EPerson> {
-  return signUpWith(page, { name, email: `e2e-${randomUUID()}@example.com` });
+  return signUpWithEmail(page, { name, email: `e2e-${randomUUID()}@example.com` });
 }
 
 export async function markEmailVerifiedInDatabase(email: string): Promise<void> {
   await queryDb(`update "user" set email_verified = true where email = $1`, [email]);
 }
 
-export async function signUpWith(
+export async function signUpWithEmail(
   page: Page,
   { name, email }: { name: string; email: string },
 ): Promise<E2EPerson> {
