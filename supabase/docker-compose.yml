@@ -22,7 +22,7 @@ services:
 
   studio:
     container_name: supabase-studio
-    image: supabase/studio:2026.11.02-sha-a05e7ec
+    image: supabase/studio:2026.11.02-sha-a05e7ec@sha256:727a7f37b15f4c76c44e0d765e6be231d8d71c67f2933b2df8c6cbcc9b04c5d0
     restart: unless-stopped
     healthcheck:
       test:
@@ -73,7 +73,7 @@ services:
   # Envoy is the API gateway: one URL in front of REST, Storage, Meta and Studio.
   api-gw:
     container_name: supabase-envoy
-    image: envoyproxy/envoy:v1.39.6
+    image: envoyproxy/envoy:v1.39.6@sha256:1fde8efee875e4e4f6a39a90fe49d9338e1caacce5762034ef9fb4bbb9ad6aed
     restart: unless-stopped
     networks:
       default:
@@ -112,7 +112,7 @@ services:
 
   rest:
     container_name: supabase-rest
-    image: postgrest/postgrest:v14.18
+    image: postgrest/postgrest:v14.18@sha256:c7cd7e265a85b05248abf53f4473fcec7e327c282d0bd0cf60f1551996d09fcf
     restart: unless-stopped
     depends_on:
       db:
@@ -149,7 +149,7 @@ services:
   realtime:
     # This container name looks inconsistent but is correct because realtime constructs tenant id by parsing the subdomain
     container_name: realtime-dev.supabase-realtime
-    image: supabase/realtime:v2.148.3
+    image: supabase/realtime:v2.148.3@sha256:25cf375b9b7cb71d90cdf6e04a1a30996e39a8df866ebd0525bba1d959edc8d6
     restart: unless-stopped
     depends_on:
       db:
@@ -215,7 +215,7 @@ services:
   # Storage keeps the bucket and object records in Postgres.
   minio:
     container_name: supabase-minio
-    image: cgr.dev/chainguard/minio
+    image: cgr.dev/chainguard/minio:latest@sha256:f6ecf956e424c4c2e1fc441a1066a49bf6fc941712572799185bc9670a595990
     restart: unless-stopped
     ports:
       - 127.0.0.1:9000:9000/tcp
@@ -235,7 +235,7 @@ services:
   # One shot: creates the S3 bucket Storage writes into, then exits.
   minio-createbucket:
     container_name: supabase-minio-createbucket
-    image: cgr.dev/chainguard/minio-client:latest-dev
+    image: cgr.dev/chainguard/minio-client:latest-dev@sha256:7d0068d26ca0ecfe404614b8bdc898cf0e66a936e72019e4353ccce290a3210f
     depends_on:
       minio:
         condition: service_healthy
@@ -252,7 +252,7 @@ services:
   # Storage API. It talks to Postgres through PostgREST.
   storage:
     container_name: supabase-storage
-    image: supabase/storage-api:v1.81.0
+    image: supabase/storage-api:v1.81.0@sha256:98ffec5d0678803783c30e404c27f4ec65e97efbe014088f2a86b4b8b54b9f54
     restart: unless-stopped
     depends_on:
       db:
@@ -315,7 +315,7 @@ services:
 
   imgproxy:
     container_name: supabase-imgproxy
-    image: darthsim/imgproxy:v4.0.21
+    image: darthsim/imgproxy:v4.0.21@sha256:69ae09dbc3349944564cb2f66cf35f80a4a9a78fda73d06061a337849520ab1f
     restart: unless-stopped
     volumes:
       # The file backend's volume, kept so the objects written before the S3
@@ -340,7 +340,7 @@ services:
 
   meta:
     container_name: supabase-meta
-    image: supabase/postgres-meta:v0.100.0
+    image: supabase/postgres-meta:v0.100.0@sha256:145325b7e39f8ef4931d6e8cfd3f6f4d655de09d72a2ccc96d9513542c2202bd
     restart: unless-stopped
     depends_on:
       db:
@@ -360,7 +360,7 @@ services:
     # The init scripts below run only on an empty data volume. An existing
     # cluster keeps its schema as it was, so `pnpm db:down` (which drops the
     # named volume) then `db:up` starts from a fresh one after a change to them.
-    image: supabase/postgres:17.6.1.136
+    image: supabase/postgres:17.6.1.136@sha256:f371b5f3f2ac0a05703f33d6e6134515fb2498cab708fb948a0aeb7481467c00
     restart: unless-stopped
     # Exposed on 54322 so it does not collide with other local Postgres containers.
     ports:
@@ -420,7 +420,7 @@ services:
   # one a window after its last attempt.
   redis:
     container_name: supabase-redis
-    image: redis:7.4-alpine
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     restart: unless-stopped
     ports:
       - 127.0.0.1:${REDIS_EXPOSED_PORT:-63790}:6379/tcp
@@ -435,7 +435,7 @@ services:
   # this profile on: SMTP on :2500, the mailbox at :9002.
   mail:
     container_name: supabase-mail
-    image: inbucket/inbucket:3.0.3
+    image: inbucket/inbucket:3.0.3@sha256:dc912ab76de647ca2a363fe285515e512e964cf699166773f3c2c73f5e7f71c0
     restart: unless-stopped
     ports:
       - 127.0.0.1:2500:2500/tcp
