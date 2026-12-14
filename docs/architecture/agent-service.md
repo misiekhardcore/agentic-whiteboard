@@ -211,16 +211,16 @@ capability change is that `chat.thread.rename` admits an agent actor for the
 thread its run answers for.
 
 
-## Revision 2026-12-14: the thread payload names its schema version
+## Revision 2026-12-14: the thread is read in the shape the contract declares
 
-`GET /threads/:conversationId` answers with `schemaVersion`, and `AgentThread` in
-`@v2/contracts` declares it. `readAgentThread` reads a payload only when the
-version matches. A payload with another version, or with no version at all, is
-refused with a visible sentence instead of repaired field by field, so two
-independently deployed services cannot quietly share a body they disagree
-about. The web app no longer fills in a missing `approvals` list: the
-contract's required field is the only shape.
+`GET /threads/:conversationId` answers an `AgentThread`, and `readAgentThread`
+in `@v2/contracts` reads a payload only when it has that shape. The web app no
+longer fills in a missing `approvals` list: a body without it, or without a run
+status, is refused with "The conversation could not be read." instead of being
+repaired field by field.
 
-The version is a plain number because both services ship from one repository,
-so a mismatch comes from one deploy being older than the other. Bump it when the
-payload changes in a way the older reader cannot understand.
+A version field was considered and dropped. Every service ships from one
+repository and one deploy, so an older reader meeting a newer body would come
+only from a partial restart, a rollback of one service or a stale dev process.
+The shape check already refuses a body the reader cannot understand, and it
+does so without a second number to keep in step with the payload.

@@ -1,4 +1,3 @@
-import { AGENT_THREAD_SCHEMA_VERSION } from "@v2/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionActor } from "@/src/server/identity/types";
@@ -40,14 +39,7 @@ function get(threadId?: string): Promise<Response> {
   return GET(new Request(url));
 }
 
-const thread = {
-  schemaVersion: AGENT_THREAD_SCHEMA_VERSION,
-  runId: null,
-  messages: [],
-  status: "idle",
-  abortReason: null,
-  approvals: [],
-};
+const thread = { runId: null, messages: [], status: "idle", abortReason: null, approvals: [] };
 
 beforeEach(() => {
   state.session = ada;

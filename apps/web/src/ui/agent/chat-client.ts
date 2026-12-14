@@ -46,10 +46,9 @@ export async function fetchThread(threadId: string): Promise<AgentThread | { err
 
     const thread = readAgentThread(await response.json());
 
-    if (thread.state === "unsupported-version") return { error: thread.message };
-    if (thread.state === "unreadable") return { error: "The conversation could not be read." };
+    if (thread === null) return { error: "The conversation could not be read." };
 
-    return thread.thread;
+    return thread;
   } catch {
     return { error: "The conversation could not be read." };
   }

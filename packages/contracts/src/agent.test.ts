@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  AGENT_THREAD_SCHEMA_VERSION,
-  AGENT_THREAD_VERSION_UNSUPPORTED,
-  readAgentThread,
-} from "./agent";
+import { readAgentThread } from "./agent";
 
 const thread = {
-  schemaVersion: AGENT_THREAD_SCHEMA_VERSION,
   runId: "run-1",
   messages: [],
   status: "idle",
@@ -16,36 +11,23 @@ const thread = {
 };
 
 describe("readAgentThread", () => {
-  it("reads a payload in the version this app speaks", () => {
-    expect(readAgentThread(thread)).toEqual({ state: "read", thread });
-  });
-
-  it("refuses a newer version instead of guessing what it means", () => {
-    expect(readAgentThread({ ...thread, schemaVersion: AGENT_THREAD_SCHEMA_VERSION + 1 })).toEqual({
-      state: "unsupported-version",
-      message: AGENT_THREAD_VERSION_UNSUPPORTED,
-    });
-  });
-
-  it("refuses an older payload that names no version", () => {
-    const { schemaVersion, ...unversioned } = thread;
-    void schemaVersion;
-
-    expect(readAgentThread(unversioned)).toEqual({
-      state: "unsupported-version",
-      message: AGENT_THREAD_VERSION_UNSUPPORTED,
-    });
+  it("reads a payload in the shape the contract declares", () => {
+    expect(readAgentThread(thread)).toEqual(thread);
   });
 
   it("refuses a payload with no approvals list instead of repairing it", () => {
     const { approvals, ...unlisted } = thread;
     void approvals;
 
-    expect(readAgentThread(unlisted)).toEqual({ state: "unreadable" });
+    expect(readAgentThread(unlisted)).toBeNull();
+  });
+
+  it("refuses a payload whose status is not a run status", () => {
+    expect(readAgentThread({ ...thread, status: "finished" })).toBeNull();
   });
 
   it("refuses something that is not a thread at all", () => {
-    expect(readAgentThread(null)).toEqual({ state: "unreadable" });
-    expect(readAgentThread({ error: "no" })).toEqual({ state: "unreadable" });
+    expect(readAgentThread(null)).toBeNull();
+    expect(readAgentThread({ error: "no" })).toBeNull();
   });
 });

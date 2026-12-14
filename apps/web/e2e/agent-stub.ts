@@ -2,7 +2,7 @@ import { appendFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { AGENT_THREAD_SCHEMA_VERSION, type AgentThread } from "@v2/contracts";
+import type { AgentThread } from "@v2/contracts";
 import { createDatabase } from "@v2/db";
 import { authorizeServiceRequest } from "@v2/http";
 
@@ -220,7 +220,6 @@ const server = createServer((request, response) => {
 
   if (request.method === "GET" && url.pathname.startsWith("/threads/")) {
     const thread: AgentThread = {
-      schemaVersion: AGENT_THREAD_SCHEMA_VERSION,
       runId: null,
       messages: [],
       status: "idle",
