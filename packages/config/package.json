@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     "./env": "./env/load.ts",
+    "./env/model-key": "./env/model-key.ts",
     "./env/read": "./env/read.ts",
     "./stack": "./stack/env.ts",
     "./tsconfig.base.json": "./tsconfig.base.json",

@@ -655,6 +655,24 @@ importers:
         specifier: ^5.1.0
         version: 5.1.2(@types/node@26.6.10)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
+  packages/secrets:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.10
+      '@v2/config':
+        specifier: workspace:*
+        version: link:../config
+      eslint:
+        specifier: ^10.15.0
+        version: 10.15.0(jiti@2.7.0)
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: ^5.1.0
+        version: 5.1.2(@types/node@26.6.10)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+
 packages:
 
   '@ai-sdk/gateway@4.0.157':
