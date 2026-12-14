@@ -112,6 +112,29 @@ describe("canvas.read", () => {
     expect(result.shapes).toHaveLength(200);
   });
 
+  it("reports the geo the board really drew", async () => {
+    const ellipse = { ...shape(0), props: { w: 100, h: 100, geo: "ellipse" } };
+
+    const result = await invoke(canvasRead, context({ shapes: [ellipse], bindings: [] }), {
+      workspaceId: "ws-1",
+    });
+
+    if (!result.ok) throw new Error("expected the canvas to be read");
+    expect(result.shapes[0]).toMatchObject({ type: "geo", geo: "ellipse" });
+  });
+
+  it("names no geo the write verbs cannot draw", async () => {
+    const hexagon = { ...shape(0), props: { w: 100, h: 100, geo: "hexagon" } };
+
+    const result = await invoke(canvasRead, context({ shapes: [hexagon], bindings: [] }), {
+      workspaceId: "ws-1",
+    });
+
+    if (!result.ok) throw new Error("expected the canvas to be read");
+    expect(result.shapes[0]).toMatchObject({ type: "geo", id: "s0" });
+    expect(result.shapes[0]).not.toHaveProperty("geo");
+  });
+
   it("says a canvas it returned whole is whole", async () => {
     const result = await invoke(canvasRead, context({ shapes: [shape(0)], bindings: [] }), {
       workspaceId: "ws-1",
