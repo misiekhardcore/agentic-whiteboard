@@ -119,6 +119,26 @@ describe("invoke", () => {
       "A port this caller did not provide was touched.",
     );
   });
+
+  it("fills a port the caller set to undefined", async () => {
+    let received: CapabilityContext | undefined;
+    const inspecting = defineCapability({
+      name: "test.context-undefined",
+      description: "Keeps the context it received.",
+      input: z.object({}),
+      run: (context) => {
+        received = context;
+        return success({});
+      },
+    });
+
+    await invoke(inspecting, { actor: person, workspaces: undefined }, {});
+
+    expect(received?.workspaces).toBe(absentPorts.workspaces);
+    expect(() => received?.workspaces?.findById("workspace-1")).toThrow(
+      "A port this caller did not provide was touched.",
+    );
+  });
 });
 
 const writer = defineCapability({

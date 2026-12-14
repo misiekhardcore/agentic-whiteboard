@@ -17,13 +17,11 @@ export async function workspaceLimitFor(
   context: CapabilityContext,
   input: { accountId: string; userId: string },
 ): Promise<WorkspaceLimit> {
-  const billing = context.billing;
-
-  if (billing === undefined) {
+  if (context.billing === undefined) {
     return { limit: null, plan: defaultPlan(), audience: "person" };
   }
 
-  const account = await billing.account({
+  const account = await context.billing.account({
     userId: input.userId,
     accountId: input.accountId,
   });
@@ -32,7 +30,7 @@ export async function workspaceLimitFor(
     return { limit: null, plan: defaultPlan(), audience: "person" };
   }
 
-  const records = await billing.records({
+  const records = await context.billing.records({
     owner: account.owner,
     memberId: account.memberId,
   });

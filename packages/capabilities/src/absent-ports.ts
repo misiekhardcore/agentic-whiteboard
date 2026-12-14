@@ -12,8 +12,10 @@ function absent(...args: unknown[]): never {
   throw new Error("A port this caller did not provide was touched.");
 }
 
-export function callContext(context: CapabilityContext): ReadyContext {
-  return { ...absentPorts, ...context };
+export function callContext(context: Partial<CapabilityContext>): ReadyContext {
+  const provided = Object.entries(context).filter(([, value]) => value !== undefined);
+
+  return { ...absentPorts, ...Object.fromEntries(provided) } as unknown as ReadyContext;
 }
 
 export const absentPorts = {

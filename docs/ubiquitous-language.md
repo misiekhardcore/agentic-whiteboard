@@ -116,7 +116,7 @@ is a defect.
 | media         | A stored image: its row in Postgres plus its bytes in object storage. Scoped to the account it was uploaded into, which is what decides who may read it; only its uploader may delete it. | `packages/capabilities` |
 | media row     | The record a read or a delete is answered from: id, uploader, account, declared content type, byte size and storage key. The bytes never enter the database.                              | `packages/db`           |
 | media storage port | The object store as a capability sees it: put a bounded blob under a key, read it back, drop it. The adapter owns the protocol; nothing above it names a URL or a bucket.            | `packages/contracts`    |
-| absent port | The stand-in the kernel puts in a call context for a gateway its caller did not supply. Reaching it throws, so a handler that needs a gateway its caller lacks fails loudly instead of reading `undefined`. | `packages/capabilities` |
+| absent port | The stand-in the kernel puts in a call context for a gateway its caller did not supply. Reaching it throws, so a handler that needs a gateway its caller lacks fails loudly instead of reading `undefined`. A caller may pass a partial context, and a gateway given as `undefined` counts as left out. | `packages/capabilities` |
 | storage key   | The name a media object is stored under in the bucket, minted with the media id. Never shown to a browser; a reader asks the app for the file by its media id instead.                    | `packages/capabilities` |
 | media bucket  | The private bucket every media object is written into, created once with `pnpm media:bucket`. An app without it answers 503 rather than writing a row it cannot read back.               | `packages/config`       |
 

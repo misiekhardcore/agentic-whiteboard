@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@langchain/core/language_models/base";
-import { absentPorts, capabilities, isPreparedCall, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
+import { callContext, capabilities, isPreparedCall, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
 import type {
   AuditRecorderPort,
   BillingGateway,
@@ -144,16 +144,16 @@ export function createToolCatalog(ports: {
   const contextFor = (
     run: AgentRunContext,
     approvedByUserId: string | null = null,
-  ): CapabilityContext => ({
-    ...absentPorts,
-    actor: actorFor(run),
-    workspaces: ports.workspaces,
-    rooms: ports.rooms,
-    audit: ports.audit,
-    billing: ports.billing ?? noBillingAccount,
-    threads: ports.threads ?? absentPorts.threads,
-    approvedByUserId,
-  });
+  ): CapabilityContext =>
+    callContext({
+      actor: actorFor(run),
+      workspaces: ports.workspaces,
+      rooms: ports.rooms,
+      audit: ports.audit,
+      billing: ports.billing ?? noBillingAccount,
+      threads: ports.threads,
+      approvedByUserId,
+    });
 
   const contextForPerson = (
     run: AgentRunContext,
