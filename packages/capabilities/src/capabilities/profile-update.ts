@@ -20,7 +20,7 @@ export const profileUpdate = defineCapability<
   PersonProfile | typeof AGENT_CALL
 >({
   name: "profile.update",
-  description: "Human-only: change your name and picture.",
+  description: "Change the person's name and picture.",
   input: z.object({
     name: z.string().max(PROFILE_NAME_MAX).optional(),
     image: z.any().optional(),

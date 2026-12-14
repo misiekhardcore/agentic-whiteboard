@@ -22,7 +22,7 @@ export const organizationUpdate = defineCapability<
   MembershipRecord | typeof AGENT_CALL
 >({
   name: "organization.update",
-  description: "Human-only: change the account's name and picture.",
+  description: "Change the account's name and picture.",
   input: z.object({
     name: z.string().optional(),
     logo: z.any().optional(),

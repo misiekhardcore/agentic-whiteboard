@@ -12,7 +12,7 @@ export const sessionRevokeAll = defineCapability<
   PersonProfile | typeof AGENT_CALL
 >({
   name: "session.revokeAll",
-  description: "Human-only: end your sessions.",
+  description: "End every session of the person.",
   input: z.object({}),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;

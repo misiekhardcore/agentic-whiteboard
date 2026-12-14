@@ -13,7 +13,7 @@ export const accountList = defineCapability<
   PersonProfile | typeof AGENT_CALL
 >({
   name: "account.list",
-  description: "Human-only: list your accounts.",
+  description: "List the accounts the person belongs to, with their role and the active one.",
   input: z.object({}),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;

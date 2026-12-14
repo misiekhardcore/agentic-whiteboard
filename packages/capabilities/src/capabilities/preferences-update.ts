@@ -24,7 +24,7 @@ export const preferencesUpdate = defineCapability<
   PersonProfile | typeof AGENT_CALL
 >({
   name: "preferences.update",
-  description: "Human-only: change theme and time zone.",
+  description: "Change the person's theme and time zone.",
   input: z.object({
     theme: z.enum(THEMES).optional(),
     timeZone: z.string().min(1).optional(),

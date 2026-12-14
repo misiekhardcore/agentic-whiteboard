@@ -153,6 +153,8 @@ export {
   ALLOWED_MEDIA_TYPES,
   MAX_MEDIA_BYTES,
   MEDIA_SIZE_LIMIT_LABEL,
+  MEDIA_TYPE_LABELS,
+  MEDIA_TYPE_LIST_LABEL,
   MediaStorageError,
 } from "./media";
 export type {

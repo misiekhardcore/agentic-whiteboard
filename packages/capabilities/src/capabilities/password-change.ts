@@ -14,7 +14,7 @@ export const passwordChange = defineCapability<
   PersonProfile | typeof AGENT_CALL
 >({
   name: "password.change",
-  description: "Human-only: change your password.",
+  description: "Change the person's password from the current one.",
   input: z.object({
     currentPassword: z.string().min(1),
     newPassword: z
