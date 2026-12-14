@@ -101,18 +101,6 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
       return Promise.resolve(reopened);
     },
     isRunning: (runId) => Promise.resolve(runs.get(runId)?.status === "running"),
-    findWorkspace: (id) =>
-      Promise.resolve(
-        id === "ws-1"
-          ? {
-              id: "ws-1",
-              name: "Product brief",
-              accountId: "account-1",
-              docRoomId: "doc-1",
-              archived: false,
-            }
-          : null,
-      ),
     actorStillValid: () => Promise.resolve(membership),
     close: () => Promise.resolve(),
   };

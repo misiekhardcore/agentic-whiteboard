@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
+import type { WorkspaceRecord, WorkspaceSummaryRecord } from "@v2/capabilities";
 import { isWorkspaceStatus, WORKSPACE_SURFACES } from "@v2/contracts";
-import type { AuditRecorder, JsonValue, WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
+import type { AuditRecorder, JsonValue, WorkspaceStatus } from "@v2/contracts";
 import { and, asc, count, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
@@ -23,19 +24,6 @@ export type WorkspaceAudit = {
   proposalId: string | null;
   startedAt: number;
   input: unknown;
-};
-
-export type WorkspaceSummaryRow = {
-  id: string;
-  name: string;
-  description: string | null;
-  status: WorkspaceStatus;
-  position: number;
-  surfaces: WorkspaceSurface[];
-  lastActivityAt: Date;
-  touchedBy: string | null;
-  creator: string | null;
-  archivedAt: Date | null;
 };
 
 export type CreatedWorkspaceRow = {
@@ -75,8 +63,8 @@ export type MovedWorkspaceRow = {
 };
 
 export type WorkspaceStores = {
-  findById(id: string): Promise<WorkspaceRow | null>;
-  list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRow[]>;
+  findById(id: string): Promise<WorkspaceRecord | null>;
+  list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRecord[]>;
   countActive(accountId: string): Promise<number>;
   createWithinLimit(input: {
     accountId: string;
@@ -162,6 +150,17 @@ function auditRow(input: {
     details: input.details,
     reverts: null,
     transactionId: null,
+  };
+}
+
+function recordOf(row: WorkspaceRow): WorkspaceRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    accountId: row.accountId,
+    docRoomId: row.docRoomId,
+    canvasRoomId: row.canvasRoomId ?? undefined,
+    archived: row.archivedAt !== null,
   };
 }
 
@@ -386,7 +385,8 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
 
     async findById(id) {
       const rows = await database.select().from(workspace).where(eq(workspace.id, id)).limit(1);
-      return rows.at(0) ?? null;
+      const row = rows.at(0);
+      return row === undefined ? null : recordOf(row);
     },
 
     async list(accountId, { includeArchived }) {
@@ -473,10 +473,10 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           status: isWorkspaceStatus(row.status) ? row.status : "PLANNING",
           position: row.position,
           surfaces: [...WORKSPACE_SURFACES],
-          lastActivityAt: activity?.createdAt ?? row.updatedAt,
+          lastActivityAt: (activity?.createdAt ?? row.updatedAt).toISOString(),
           touchedBy: activity?.actorName ?? null,
           creator: creators.get(row.id)?.actorName ?? null,
-          archivedAt: row.archivedAt,
+          archivedAt: row.archivedAt?.toISOString() ?? null,
         };
       });
     },

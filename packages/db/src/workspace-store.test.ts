@@ -73,10 +73,39 @@ describe("the workspace store's index read", () => {
 
     expect(active.map((item) => item.id)).toEqual(["ws-1"]);
     expect(active[0]?.archivedAt).toBeNull();
+    expect(active[0]?.lastActivityAt).toBe("2026-11-20T09:00:00.000Z");
     expect(all.map((item) => item.id).sort()).toEqual(["ws-1", "ws-archived"]);
-    expect(all.find((item) => item.id === "ws-archived")?.archivedAt).toEqual(
-      new Date("2026-11-01T09:00:00.000Z"),
+    expect(all.find((item) => item.id === "ws-archived")?.archivedAt).toBe(
+      "2026-11-01T09:00:00.000Z",
     );
+  });
+
+  it("reads one workspace as the record its reader declares", async () => {
+    const { store, database } = await stores();
+    await database
+      .insert(workspace)
+      .values([
+        row({ canvasRoomId: "canvas-1" }),
+        row({ id: "ws-archived", archivedAt: new Date("2026-11-01T09:00:00.000Z") }),
+      ]);
+
+    await expect(store.findById("ws-1")).resolves.toEqual({
+      id: "ws-1",
+      name: "Activation",
+      accountId: "account-1",
+      docRoomId: "doc-1",
+      canvasRoomId: "canvas-1",
+      archived: false,
+    });
+    await expect(store.findById("ws-archived")).resolves.toEqual({
+      id: "ws-archived",
+      name: "Activation",
+      accountId: "account-1",
+      docRoomId: "doc-1",
+      canvasRoomId: undefined,
+      archived: true,
+    });
+    await expect(store.findById("ws-missing")).resolves.toBeNull();
   });
 
   it("states the newest activity and the person it names", async () => {
@@ -105,7 +134,7 @@ describe("the workspace store's index read", () => {
     const [workspaceRow] = await store.list("account-1", { includeArchived: false });
 
     expect(workspaceRow).toMatchObject({
-      lastActivityAt: new Date("2026-11-24T09:00:00.000Z"),
+      lastActivityAt: "2026-11-24T09:00:00.000Z",
       touchedBy: "Grace",
       creator: "Ada",
       status: "PLANNING",
@@ -132,7 +161,7 @@ describe("the workspace store's index read", () => {
     const [workspaceRow] = await store.list("account-1", { includeArchived: false });
 
     expect(workspaceRow).toMatchObject({
-      lastActivityAt: new Date("2026-11-22T09:00:00.000Z"),
+      lastActivityAt: "2026-11-22T09:00:00.000Z",
       touchedBy: null,
     });
   });
@@ -146,8 +175,7 @@ describe("the workspace store's archive stamp", () => {
 
     await store.setArchived({ id: "ws-1", archived: true, actorUserId: ada.id });
 
-    const archived = await store.findById("ws-1");
-    expect(archived?.archivedAt).not.toBeNull();
+    await expect(store.findById("ws-1")).resolves.toMatchObject({ archived: true });
 
     const kinds = async () =>
       (
@@ -160,8 +188,7 @@ describe("the workspace store's archive stamp", () => {
 
     await store.setArchived({ id: "ws-1", archived: false, actorUserId: ada.id });
 
-    const restored = await store.findById("ws-1");
-    expect(restored?.archivedAt).toBeNull();
+    await expect(store.findById("ws-1")).resolves.toMatchObject({ archived: false });
     expect(await kinds()).toEqual(["ARCHIVED", "RESTORED"]);
   });
 });
@@ -471,7 +498,10 @@ describe("the workspace store's update", () => {
     const { store, database } = await stores();
     await database.insert(user).values(ada);
     await database.insert(workspace).values(row());
-    const before = await store.findById("ws-1");
+    const [before] = await database
+      .select({ updatedAt: workspace.updatedAt })
+      .from(workspace)
+      .where(eq(workspace.id, "ws-1"));
 
     const updated = await store.update({
       id: "ws-1",
@@ -488,7 +518,10 @@ describe("the workspace store's update", () => {
       status: "PLANNING",
     });
 
-    const after = await store.findById("ws-1");
+    const [after] = await database
+      .select({ updatedAt: workspace.updatedAt })
+      .from(workspace)
+      .where(eq(workspace.id, "ws-1"));
     expect(after?.updatedAt.getTime()).toBe(before?.updatedAt.getTime());
     expect(await kindsOf(database)).toEqual([]);
   });

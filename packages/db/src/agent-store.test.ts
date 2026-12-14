@@ -210,17 +210,6 @@ describe("the agent run store", () => {
     ).resolves.toBe(false);
   });
 
-  it("reads the workspace row the capability authorizes against", async () => {
-    await expect(store.findWorkspace("ws-2")).resolves.toEqual({
-      id: "ws-2",
-      name: "Second",
-      accountId: "org-1",
-      docRoomId: "room-2",
-      archived: false,
-    });
-    await expect(store.findWorkspace("ws-missing")).resolves.toBeNull();
-  });
-
   it("cascades a workspace's runs when the workspace is deleted", async () => {
     await store.openRun(run, NOW);
     await client.exec("DELETE FROM \"workspace\" WHERE id = 'ws-1'");

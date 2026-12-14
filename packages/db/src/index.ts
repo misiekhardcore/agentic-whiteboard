@@ -76,5 +76,4 @@ export type {
   RestoreWorkspaceResult,
   WorkspaceLimitReached,
   WorkspaceStore,
-  WorkspaceSummaryRow,
 } from "./workspace-store";

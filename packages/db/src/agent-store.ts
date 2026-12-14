@@ -4,7 +4,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { DatabaseSource } from "./database";
 import { resolveDatabase } from "./database";
-import { agentRun, member, user, workspace } from "./schema";
+import { agentRun, member, user } from "./schema";
 import type { AgentRunRow } from "./schema";
 
 export type AgentDatabase = NodePgDatabase<Record<string, never>>;
@@ -74,13 +74,6 @@ export type AgentStore = {
   addUsage(runId: string, usage: Usage, now: Date): Promise<void>;
   reapExpired(now: Date, graceSeconds?: number): Promise<AgentRun[]>;
   isRunning(runId: string): Promise<boolean>;
-  findWorkspace(id: string): Promise<{
-    id: string;
-    name: string;
-    accountId: string;
-    docRoomId: string;
-    archived: boolean;
-  } | null>;
   actorStillValid(input: { userId: string; accountId: string }): Promise<boolean>;
 };
 
@@ -302,31 +295,6 @@ export function agentStores(database: AgentDatabase): AgentStores {
         .where(eq(agentRun.id, runId))
         .limit(1);
       return rows.at(0)?.status === "running";
-    },
-
-    async findWorkspace(id) {
-      const rows = await database
-        .select({
-          id: workspace.id,
-          name: workspace.name,
-          accountId: workspace.accountId,
-          docRoomId: workspace.docRoomId,
-          archivedAt: workspace.archivedAt,
-        })
-        .from(workspace)
-        .where(eq(workspace.id, id))
-        .limit(1);
-
-      const row = rows.at(0);
-      return row === undefined
-        ? null
-        : {
-            id: row.id,
-            name: row.name,
-            accountId: row.accountId,
-            docRoomId: row.docRoomId,
-            archived: row.archivedAt !== null,
-          };
     },
 
     async actorStillValid({ userId, accountId }) {
