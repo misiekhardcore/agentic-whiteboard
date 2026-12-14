@@ -118,26 +118,16 @@ export async function signUpWith(
   page: Page,
   { name, email }: { name: string; email: string },
 ): Promise<E2EPerson> {
-  return createAccount(page, { name, email });
-}
-
-export async function signUpAndVerifyInDatabase(
-  page: Page,
-  name = "E2E person",
-): Promise<E2EPerson> {
-  return signUpWithAndVerifyInDatabase(page, {
-    name,
-    email: `e2e-${randomUUID()}@example.com`,
-  });
-}
-
-export async function signUpWithAndVerifyInDatabase(
-  page: Page,
-  { name, email }: { name: string; email: string },
-): Promise<E2EPerson> {
   const person = await createAccount(page, { name, email });
   await markEmailVerifiedInDatabase(email);
   return person;
+}
+
+export async function signUpUnverified(
+  page: Page,
+  { name, email }: { name: string; email: string },
+): Promise<E2EPerson> {
+  return createAccount(page, { name, email });
 }
 
 export async function joinDemoAccount(email: string, role = "owner"): Promise<void> {
@@ -161,7 +151,7 @@ export async function setActiveDemoAccount(page: Page): Promise<void> {
 }
 
 export async function enterDemoWorkspace(page: Page): Promise<E2EPerson> {
-  const person = await signUpAndVerifyInDatabase(page);
+  const person = await signUp(page);
   await joinDemoAccount(person.email);
   await setActiveDemoAccount(page);
   return person;

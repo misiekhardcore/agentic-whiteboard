@@ -5,7 +5,7 @@ import { signEs256, type Jwk } from "@v2/config/stack";
 
 import { joinFrame, socketUrl } from "../src/ui/changes/realtime-protocol";
 
-import { enterDemoWorkspace, queryDb, signUpAndVerifyInDatabase } from "./support";
+import { enterDemoWorkspace, queryDb, signUp } from "./support";
 
 test.describe("live changes over a real stack", () => {
   test.skip(
@@ -17,7 +17,7 @@ test.describe("live changes over a real stack", () => {
     page,
     request,
   }) => {
-    const person = await signUpAndVerifyInDatabase(page);
+    const person = await signUp(page);
     const rows = await queryDb<{ id: string }>(`select id from "user" where email = $1`, [
       person.email,
     ]);
@@ -45,7 +45,7 @@ test.describe("live changes over a real stack", () => {
   test("a second tab that never gained focus re-reads the index from the personal topic", async ({
     page,
   }) => {
-    await signUpAndVerifyInDatabase(page);
+    await signUp(page);
 
     const second = await page.context().newPage();
     await second.goto("/workspaces");
@@ -62,7 +62,7 @@ test.describe("live changes over a real stack", () => {
   });
 
   test("a tab that did not act sees a member change on the account topic", async ({ page }) => {
-    await signUpAndVerifyInDatabase(page);
+    await signUp(page);
     await page.goto("/dashboard/organization");
     await page.getByLabel("Organization name").fill("Realtime Studio");
     await page.getByRole("button", { name: "Create organization" }).click();
@@ -92,7 +92,7 @@ test.describe("live changes over a real stack", () => {
     const outsiderPage = await outsiderContext.newPage();
 
     try {
-      const outsider = await signUpAndVerifyInDatabase(outsiderPage, "Outside Person");
+      const outsider = await signUp(outsiderPage, "Outside Person");
       const rows = await queryDb<{ id: string; email: string }>(
         `select id, email from "user" where email = any($1::text[])`,
         [[owner.email, outsider.email]],

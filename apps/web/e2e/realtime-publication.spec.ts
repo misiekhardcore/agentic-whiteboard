@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { enterDemoWorkspace, queryDb, signUpAndVerifyInDatabase } from "./support";
+import { enterDemoWorkspace, queryDb, signUp } from "./support";
 
 type SinkMessage = {
   topic: string;
@@ -51,7 +51,7 @@ async function waitForMessage(
 test("creating a workspace publishes the workspaces key to the person's topic", async ({
   page,
 }) => {
-  const person = await signUpAndVerifyInDatabase(page);
+  const person = await signUp(page);
   const rows = await queryDb<{ id: string }>(`select id from "user" where email = $1`, [
     person.email,
   ]);

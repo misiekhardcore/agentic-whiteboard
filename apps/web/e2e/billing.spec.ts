@@ -4,19 +4,14 @@ import { DEFAULT_PLAN_ID, PLANS, planById } from "@v2/capabilities";
 import { formatCreditsPerMonth, formatPrice } from "../src/ui/billing/formatPlan";
 
 import { deliverWebhook, E2E_PRICE_IDS, subscriptionUpdatedEvent } from "./billing-webhook";
-import {
-  joinDemoAccount,
-  queryDb,
-  setActiveDemoAccount,
-  signUpAndVerifyInDatabase,
-} from "./support";
+import { joinDemoAccount, queryDb, setActiveDemoAccount, signUp } from "./support";
 
 const free = planById(DEFAULT_PLAN_ID);
 
 if (free === null) throw new Error("The free plan is missing from the catalog");
 
 test("a new account lands on the free plan and the page reads the catalog", async ({ page }) => {
-  await signUpAndVerifyInDatabase(page, "Bella Billing");
+  await signUp(page, "Bella Billing");
 
   await page.goto("/dashboard/billing");
   await expect(page.getByRole("heading", { name: "Billing" })).toBeVisible();
@@ -35,7 +30,7 @@ test("a new account lands on the free plan and the page reads the catalog", asyn
 });
 
 test("a paid subscription changes the plan and the allowance", async ({ page }) => {
-  const person = await signUpAndVerifyInDatabase(page, "Priya Plan");
+  const person = await signUp(page, "Priya Plan");
   const people = await queryDb<{ id: string }>(`select id from "user" where email = $1`, [
     person.email,
   ]);
@@ -88,7 +83,7 @@ test("a delivery whose signature does not match is refused and writes nothing", 
 });
 
 test("a member reads the plan but is offered no controls", async ({ page }) => {
-  const person = await signUpAndVerifyInDatabase(page, "Mia Member");
+  const person = await signUp(page, "Mia Member");
   await joinDemoAccount(person.email, "member");
   await setActiveDemoAccount(page);
 

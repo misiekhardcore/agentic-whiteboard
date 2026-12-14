@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { creditsForTokens, defaultPlan } from "@v2/capabilities";
 
 import { STUB_INPUT_TOKENS, STUB_OUTPUT_TOKENS } from "./agent-usage";
-import { queryDb, signUpAndVerifyInDatabase } from "./support";
+import { queryDb, signUp } from "./support";
 
 const CHARGED_PER_PROMPT = creditsForTokens(STUB_INPUT_TOKENS + STUB_OUTPUT_TOKENS);
 const free = defaultPlan();
@@ -41,7 +41,7 @@ async function reservationsOf(memberId: string): Promise<number> {
 test("one prompt charges the person's credits and settles the reservation", async ({ page }) => {
   test.setTimeout(180_000);
 
-  const person = await signUpAndVerifyInDatabase(page, "Cleo Credits");
+  const person = await signUp(page, "Cleo Credits");
   const { memberId } = await personalMembership(person.email);
 
   await page.goto("/workspaces");
@@ -65,7 +65,7 @@ test("one prompt charges the person's credits and settles the reservation", asyn
 });
 
 test("an exhausted allowance shows the refusal and sends nothing", async ({ page }) => {
-  const person = await signUpAndVerifyInDatabase(page, "Eli Exhausted");
+  const person = await signUp(page, "Eli Exhausted");
   const { userId, memberId } = await personalMembership(person.email);
 
   await queryDb(

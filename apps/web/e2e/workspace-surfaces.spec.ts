@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { enterDemoWorkspace, signUpAndVerifyInDatabase } from "./support";
+import { enterDemoWorkspace, signUp } from "./support";
 
 const WIDE = { width: 1280, height: 900 };
 const NARROW = { width: 390, height: 844 };
@@ -157,7 +157,7 @@ test("the agent panel moves below the page on a narrow window", async ({ page })
 test("the dashboard keeps the chat on the page, in a wider column than v1's narrow one", async ({
   page,
 }) => {
-  await signUpAndVerifyInDatabase(page);
+  await signUp(page);
   await page.setViewportSize(WIDE);
 
   await expect(page.getByRole("heading", { name: "What are we planning today?" })).toBeVisible();
@@ -207,7 +207,7 @@ async function createWorkspaceFrom(
 }
 
 test("the dashboard button creates a named workspace with a description", async ({ page }) => {
-  await signUpAndVerifyInDatabase(page);
+  await signUp(page);
 
   await createWorkspaceFrom(
     page,
@@ -219,7 +219,7 @@ test("the dashboard button creates a named workspace with a description", async 
 });
 
 test("the sidebar entry creates a named workspace with a description", async ({ page }) => {
-  await signUpAndVerifyInDatabase(page);
+  await signUp(page);
 
   await createWorkspaceFrom(
     page,
@@ -231,7 +231,7 @@ test("the sidebar entry creates a named workspace with a description", async ({ 
 });
 
 test("the index header button creates a named workspace with a description", async ({ page }) => {
-  await signUpAndVerifyInDatabase(page);
+  await signUp(page);
 
   await createWorkspaceFrom(
     page,
@@ -243,7 +243,7 @@ test("the index header button creates a named workspace with a description", asy
 });
 
 test("the empty index button creates a named workspace with a description", async ({ page }) => {
-  await signUpAndVerifyInDatabase(page);
+  await signUp(page);
 
   await createWorkspaceFrom(
     page,
@@ -255,7 +255,7 @@ test("the empty index button creates a named workspace with a description", asyn
 });
 
 test("the create dialog cancels without making a workspace", async ({ page }) => {
-  await signUpAndVerifyInDatabase(page);
+  await signUp(page);
   await page.goto("/workspaces");
 
   await page.getByRole("button", { name: "New workspace", exact: true }).click();

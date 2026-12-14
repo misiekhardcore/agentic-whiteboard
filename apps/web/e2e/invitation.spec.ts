@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { enterDemoWorkspace, queryDb, signUpWithAndVerifyInDatabase } from "./support";
+import { enterDemoWorkspace, queryDb, signUpWith } from "./support";
 
 test("the invited person joins once and a second acceptance is refused", async ({
   page,
@@ -23,7 +23,7 @@ test("the invited person joins once and a second acceptance is refused", async (
   const inviteePage = await inviteeContext.newPage();
 
   try {
-    await signUpWithAndVerifyInDatabase(inviteePage, { name: "Invitee", email: inviteeEmail });
+    await signUpWith(inviteePage, { name: "Invitee", email: inviteeEmail });
     await inviteePage.goto(`/invite/${invitationId}`);
 
     await expect(inviteePage.getByText("Join Demo account")).toBeVisible();

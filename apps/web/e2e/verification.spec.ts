@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { enterDemoWorkspace, queryDb, readVerificationLink, signUpWith } from "./support";
+import { enterDemoWorkspace, queryDb, readVerificationLink, signUpUnverified } from "./support";
 
 function address(prefix: string): string {
   return `${prefix}-${randomUUID()}@example.com`;
@@ -18,7 +18,7 @@ async function verifiedAt(email: string): Promise<boolean> {
 
 test("the sign-up mail carries a link that verifies the address", async ({ page }) => {
   const email = address("verify");
-  await signUpWith(page, { name: "Vera Verify", email });
+  await signUpUnverified(page, { name: "Vera Verify", email });
 
   expect(await verifiedAt(email)).toBe(false);
 
@@ -33,7 +33,7 @@ test("a verification link verifies the address and gives a fresh browser no sess
   browser,
 }) => {
   const email = address("once");
-  await signUpWith(page, { name: "Ola Once", email });
+  await signUpUnverified(page, { name: "Ola Once", email });
   const link = await readVerificationLink(email);
 
   const reader = await browser.newContext();
@@ -72,7 +72,7 @@ test("an unverified session is told to verify before accepting an invitation", a
   const inviteePage = await inviteeContext.newPage();
 
   try {
-    await signUpWith(inviteePage, { name: "Una Unverified", email });
+    await signUpUnverified(inviteePage, { name: "Una Unverified", email });
     await inviteePage.goto(`/invite/${invitationId}`);
 
     await expect(

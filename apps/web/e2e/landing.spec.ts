@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { signUpAndVerifyInDatabase } from "./support";
+import { signUp } from "./support";
 
 test("a stranger reads what this is before signing up", async ({ page }) => {
   await page.goto("/");
@@ -24,7 +24,7 @@ test("choosing a plan carries it through sign-up", async ({ page }) => {
 });
 
 test("a signed-in visit to the root opens the dashboard", async ({ page }) => {
-  await signUpAndVerifyInDatabase(page);
+  await signUp(page);
 
   await page.goto("/");
 

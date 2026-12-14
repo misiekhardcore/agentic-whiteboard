@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { queryDb, signUpAndVerifyInDatabase, signUpWithAndVerifyInDatabase } from "./support";
+import { queryDb, signUp, signUpWith } from "./support";
 
 test("a new person's account is a one-person organization with nobody to invite", async ({
   page,
 }) => {
-  const person = await signUpAndVerifyInDatabase(page, "Ada Personal");
+  const person = await signUp(page, "Ada Personal");
 
   await page.goto("/dashboard/organization");
   await expect(page.getByText("New organization", { exact: true })).toBeVisible();
@@ -30,7 +30,7 @@ test("a person creates one organization, invites someone, changes their role and
   page,
   browser,
 }) => {
-  const owner = await signUpAndVerifyInDatabase(page, "Ada Owner");
+  const owner = await signUp(page, "Ada Owner");
 
   await page.goto("/dashboard/organization");
   await expect(page.getByText("New organization", { exact: true })).toBeVisible();
@@ -60,7 +60,7 @@ test("a person creates one organization, invites someone, changes their role and
   const inviteePage = await inviteeContext.newPage();
 
   try {
-    await signUpWithAndVerifyInDatabase(inviteePage, { name: "Grace Member", email: inviteeEmail });
+    await signUpWith(inviteePage, { name: "Grace Member", email: inviteeEmail });
     await inviteePage.goto(`/invite/${invitationId}`);
     await inviteePage.getByRole("button", { name: "Accept invitation" }).click();
     await inviteePage.waitForURL((url) => url.pathname === "/dashboard");
