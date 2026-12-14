@@ -141,6 +141,31 @@ test("the theme lands on the document, survives a reload and is saved on the acc
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
 });
 
+test("a saved theme paints on a browser that never chose one", async ({ page, browser }) => {
+  const person = await signUp(page, "Tess Theme");
+  await openSettings(page);
+
+  await page.locator("#preferences-theme").selectOption("dark");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
+
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+
+  try {
+    await otherPage.goto("/sign-in");
+    expect(await otherPage.evaluate(() => window.localStorage.getItem("theme"))).toBeNull();
+
+    await signIn(otherPage, person);
+
+    await expect(otherPage.locator("html")).toHaveClass(/\bdark\b/);
+    await otherPage.goto("/dashboard/settings");
+    await expect(otherPage.locator("#preferences-theme")).toHaveValue("dark");
+  } finally {
+    await otherContext.close();
+  }
+});
+
 test("changing the password needs the current one, ends the other session and keeps this one", async ({
   page,
   browser,
