@@ -1,10 +1,4 @@
-import {
-  unusedBilling,
-  unusedOrganizations,
-  unusedPeople,
-  unusedThreads,
-  unusedWorkspaces,
-} from "@v2/capabilities/testing";
+import { unavailablePorts } from "@v2/capabilities/testing";
 import type { ChangeBatch } from "@v2/contracts";
 import { createInMemoryRoomOwner, unconfiguredMediaStorage } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
@@ -20,17 +14,12 @@ const session: SessionActor = {
 };
 
 const dependencies: AppDependencies = {
-  workspaces: unusedWorkspaces,
+  ...unavailablePorts,
   rooms: createInMemoryRoomOwner(),
-  organizations: unusedOrganizations,
-  people: unusedPeople,
-  billing: unusedBilling,
-  threads: unusedThreads,
   media: unconfiguredMediaStorage(),
   mediaRows: {
+    ...unavailablePorts.mediaRows,
     findById: () => Promise.resolve(null),
-    insert: () => Promise.reject(new Error("media insert was not expected")),
-    remove: () => Promise.reject(new Error("media remove was not expected")),
   },
   audit: { record: () => Promise.resolve() },
 };

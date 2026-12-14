@@ -13,6 +13,7 @@ export const profileRead = defineCapability<
   name: "profile.read",
   description:
     "Read the person's name, email, picture, theme, time zone and whether the account has a password.",
+  ports: ["people"],
   input: z.object({}),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;

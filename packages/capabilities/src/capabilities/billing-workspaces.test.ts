@@ -1,11 +1,10 @@
 import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
 import type { BillingAccount, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { billingRead, invoke } from "../index";
-import { unusedBilling, unusedOrganizations, unusedThreads, unusedWorkspaces } from "../testing";
+import { unavailablePorts } from "../testing";
 
 const person: Actor = { type: "user", userId: "account-1", accountId: "account-1" };
 
@@ -34,15 +33,12 @@ function recordsFor(planId: "free" | "pro"): BillingRecords {
 function context(records: BillingRecords, active: number): CapabilityContext {
   return {
     actor: person,
-    workspaces: { ...unusedWorkspaces, countActive: () => Promise.resolve(active) },
-    rooms: createInMemoryRoomOwner(),
-    organizations: unusedOrganizations,
+    workspaces: { ...unavailablePorts.workspaces, countActive: () => Promise.resolve(active) },
     billing: {
-      ...unusedBilling,
+      ...unavailablePorts.billing,
       account: () => Promise.resolve(account),
       records: () => Promise.resolve(records),
     },
-    threads: unusedThreads,
   };
 }
 
@@ -60,7 +56,7 @@ describe("billing.read and the workspace count", () => {
       {
         ...context(recordsFor("free"), 1),
         workspaces: {
-          ...unusedWorkspaces,
+          ...unavailablePorts.workspaces,
           countActive: (accountId) => {
             counted = accountId;
             return Promise.resolve(1);

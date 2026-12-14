@@ -17,6 +17,7 @@ export const runReserve = defineCapability<
 >({
   name: "run.reserve",
   description: "Reserve the credits a run needs before it starts.",
+  ports: ["billing"],
   input: z.object({ runId: z.string().min(1) }),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;

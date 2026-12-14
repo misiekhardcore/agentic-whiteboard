@@ -1,7 +1,7 @@
 import type { ToolDefinition } from "@langchain/core/language_models/base";
 import { capabilities } from "@v2/capabilities";
 import type { BillingGateway, WorkspaceReader } from "@v2/capabilities";
-import { auditMatching, unusedBilling, unusedWorkspaces } from "@v2/capabilities/testing";
+import { auditMatching, unavailablePorts } from "@v2/capabilities/testing";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -104,7 +104,7 @@ const inDays = (days: number): string =>
 
 function billingFor(planId: "free" | "pro"): BillingGateway {
   return {
-    ...unusedBilling,
+    ...unavailablePorts.billing,
     account: () =>
       Promise.resolve({
         owner: { ownerType: "person", ownerId: run.accountId },
@@ -363,7 +363,7 @@ describe("the agent's tool catalog", () => {
       remove: () => Promise.reject(new Error("not used")),
     };
     const catalog = createToolCatalog({
-      workspaces: unusedWorkspaces,
+      workspaces: unavailablePorts.workspaces,
       rooms: createInMemoryRoomOwner(),
       threads,
     });
@@ -386,6 +386,81 @@ describe("the agent's tool catalog", () => {
       output: { ok: true, thread: { title: "Invoicing" } },
     });
     expect(renamed).toEqual([{ id: "thread-1", title: "Invoicing" }]);
+  });
+
+  it("reads the row it authorized once, and the handler runs with that row", async () => {
+    const reads: string[] = [];
+    const updates: { id: string }[] = [];
+    const catalog = createToolCatalog({
+      workspaces: {
+        ...unavailablePorts.workspaces,
+        findById: (id) => {
+          reads.push(id);
+          return Promise.resolve({
+            id,
+            name: `Demo workspace ${reads.length}`,
+            accountId: run.accountId,
+            docRoomId: "doc-1",
+            archived: false,
+          });
+        },
+        update: (input) => {
+          updates.push(input);
+          return Promise.resolve({
+            id: input.id,
+            name: input.name ?? "Demo workspace",
+            description: null,
+            status: input.status ?? "PLANNING",
+          });
+        },
+      },
+      rooms: createInMemoryRoomOwner(),
+    });
+
+    const prepared = preparedOf(
+      await catalog.prepare(
+        {
+          id: "call-1",
+          name: "workspace.update",
+          args: { workspaceId: "ws-run", name: "Renamed" },
+        },
+        run,
+      ),
+    );
+    const result = await catalog.execute(prepared, run);
+
+    expect(result.ok).toBe(true);
+    expect(reads).toEqual(["ws-run"]);
+    expect(updates).toHaveLength(1);
+  });
+
+  it("authorizes a commit as the approver, not with the row prepare saw", async () => {
+    let record = {
+      id: "ws-run",
+      name: "Demo workspace",
+      accountId: run.accountId,
+      docRoomId: "doc-1",
+      archived: false,
+    };
+    const catalog = createToolCatalog({
+      workspaces: {
+        ...unavailablePorts.workspaces,
+        findById: () => Promise.resolve(record),
+        setArchived: () => Promise.resolve(),
+      },
+      rooms: createInMemoryRoomOwner(),
+    });
+    const prepared = preparedOf(
+      await catalog.prepare(
+        { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-run" } },
+        run,
+      ),
+    );
+
+    record = { ...record, accountId: "another-account" };
+    const result = await catalog.commit({ prepared, approverUserId: "user-2", run });
+
+    expect(result).toMatchObject({ ok: false, output: { code: "forbidden" } });
   });
 
   it("sends the provider the capability's own schema, limits included", () => {
@@ -489,6 +564,19 @@ describe("the agent's tool catalog", () => {
 
     expect(applied).toMatchObject({ ok: true, output: { ok: true, applied: 1 } });
     expect(replayed).toMatchObject({ ok: true, output: { ok: true, applied: 0 } });
+  });
+
+  it("reports a malformed argument as invalid input, not as a missing item", async () => {
+    const { catalog } = catalogFor();
+
+    const outcome = await catalog.prepare(
+      { id: "call-1", name: "workspace.archive", args: {} },
+      run,
+    );
+
+    expect(outcome.kind).toBe("refused");
+    if (outcome.kind !== "refused") throw new Error("expected a refusal");
+    expect(outcome.result).toMatchObject({ ok: false, output: { code: "invalid-input" } });
   });
 
   it("refuses to run a gated call through the ordinary path", async () => {

@@ -15,6 +15,7 @@ export const passwordChange = defineCapability<
 >({
   name: "password.change",
   description: "Change the person's password from the current one.",
+  ports: ["people"],
   input: z.object({
     currentPassword: z.string().min(1),
     newPassword: z

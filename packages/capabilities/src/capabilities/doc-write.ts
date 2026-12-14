@@ -3,7 +3,8 @@ import type { ContentOp, DocBlockWrite, Result } from "@v2/contracts";
 import { z } from "zod";
 
 import { workspaceReadOnly } from "../can";
-import type { CapabilityContext, WorkspaceRecord } from "../context";
+import type { WorkspaceRecord } from "../context";
+import type { PortContext } from "../ports";
 import { refusal, roomRefusal, success } from "../result";
 
 export const BLOCK_KINDS = ["paragraph", "heading"] as const;
@@ -35,7 +36,7 @@ export function blockIdFor(idempotencyKey: string): string {
 }
 
 export async function writeDoc(
-  context: CapabilityContext,
+  context: PortContext<readonly ["rooms"]>,
   workspace: WorkspaceRecord,
   input: {
     idempotencyKey: string;

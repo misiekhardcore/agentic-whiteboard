@@ -21,6 +21,7 @@ export const profileUpdate = defineCapability<
 >({
   name: "profile.update",
   description: "Change the person's name and picture.",
+  ports: ["people", "media", "mediaRows"],
   input: z.object({
     name: z.string().max(PROFILE_NAME_MAX).optional(),
     image: z.any().optional(),

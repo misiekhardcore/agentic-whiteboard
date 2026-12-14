@@ -1,11 +1,10 @@
 import type { Actor, MediaStoragePort } from "@v2/contracts";
-import { createInMemoryMediaStorage, createInMemoryRoomOwner } from "@v2/contracts/testing";
+import { createInMemoryMediaStorage } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import type { CapabilityContext, MediaRow, MediaRowStore, OrganizationGateway } from "../context";
-import { invoke, organizationUpdate } from "../index";
-import { unusedBilling, unusedPeople, unusedThreads, unusedWorkspaces } from "../testing";
+import { invoke, isPreparedCall, organizationUpdate } from "../index";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "org-1" };
 const agent: Actor = {
@@ -68,16 +67,7 @@ function images(): Images {
 }
 
 function context(actor: Actor, organizations: OrganizationGateway): CapabilityContext {
-  return {
-    actor,
-    workspaces: unusedWorkspaces,
-    rooms: createInMemoryRoomOwner(),
-    organizations,
-    billing: unusedBilling,
-    threads: unusedThreads,
-    people: unusedPeople,
-    ...images(),
-  };
+  return { actor, organizations, ...images() };
 }
 
 const png = (): ArrayBuffer => new Uint8Array(8).buffer;
@@ -181,7 +171,8 @@ describe("organization.update", () => {
     const ctx = context(agent, gateway("owner", { rename }));
     const input = { name: "Orbit Studio" };
 
-    await expect(organizationUpdate.call.authorize(ctx, input)).resolves.toBe(AGENT_CALL);
+    const authorization = await organizationUpdate.call.authorize(ctx, input);
+    expect(isPreparedCall(authorization) && authorization.row).toBe(AGENT_CALL);
 
     const result = await invoke(organizationUpdate, ctx, input);
 

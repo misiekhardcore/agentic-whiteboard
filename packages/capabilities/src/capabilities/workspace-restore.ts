@@ -15,6 +15,7 @@ export const restoreWorkspace = defineCapability<
   WorkspaceRecord
 >({
   name: "workspace.restore",
+  ports: ["workspaces", "rooms", "billing"],
   description:
     "Restore an archived workspace so its document accepts writes again; it takes a workspace slot back.",
   ownerRecordsChange: true,

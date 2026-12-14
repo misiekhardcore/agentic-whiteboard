@@ -19,6 +19,7 @@ export const organizationCreate = defineCapability<
 >({
   name: "organization.create",
   description: "Create an organization owned by the signed-in person, with a generated slug.",
+  ports: ["organizations"],
   input: z.object({
     name: z.string().max(ORGANIZATION_NAME_MAX, `Use at most ${ORGANIZATION_NAME_MAX} characters.`),
   }),

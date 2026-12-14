@@ -29,9 +29,11 @@ agent may propose removing a workspace, but _who answers for it_.
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | One definition        | A capability declares name, description, a Zod input, authorization, handler, change keys and presentation | The model, the form and the thread read one record; the input schema cannot drift between them.                                                                                                          |
 | No output schema      | A capability states its result in its TypeScript type; `invoke` returns the handler's answer as it is | The input is the only schema a provider receives. A second schema per capability re-checked types the compiler already held, and parsed every call for nothing.                                      |
-| Single entry          | `invoke(capability, ctx, raw)` is the only way a capability runs                                                            | Validation, authorization and the result contract cannot be skipped by a new caller.                                                                                                                  |
-| Authorization         | `authorize(ctx, input)` loads and returns the row the handler uses; `null` reports it as missing                            | The permission check and the write share one read, so there is no second fetch and no gap between them. Missing, not forbidden, keeps an id from confirming itself.                                   |
-| Id shape              | A declared id is validated against the shape the table stores before authorization runs                                     | A mangled argument (a description, a quoted reasoning trace) fails with a field message the caller can act on, instead of a lookup that reads as a missing row.                                       |
+| Single entry          | `invoke(capability, ctx, raw)` is the only way a capability runs; it also accepts a prepared call so a caller never authorizes twice | Validation, authorization and the result contract cannot be skipped by a new caller, and the path that already authorized keeps that answer.                                                            |
+| Authorization         | `call.authorize(ctx, input)` loads the row and returns it with the parsed input as a prepared call, or returns a refusal      | The permission check and the write share one read, so there is no second fetch and no gap between them. The caller keeps the prepared call and hands it to `invoke`.                                 |
+| Prepared call         | A refused authorize is a value: `invalid-input` with field errors, or `not-found`. It is never `null`-as-missing               | `null` cannot tell a mangled argument from a row that is gone, and the catalog reported both as "That item could not be found." A refusal names what to fix.                                            |
+| Named ports           | A capability names the ports it uses, and the kernel hands `authorize` and `run` only those ports                              | A missing port is then a fact the capability can guard, not a stub every builder must invent, and a new port no longer forces an edit in every context literal.                                       |
+| Id shape              | A declared id is validated against the shape the table stores before authorization runs                                     | A mangled argument (a description, a quoted reasoning trace) fails with an `invalid-input` refusal and a field message the caller can act on, instead of a lookup that reads as a missing row.        |
 | Results               | Every output is `{ ok: true, … }                                                                                            | { ok: false, error, hint? }`                                                                                                                                                                          | A refusal is a value the model can act on and a person can read, not an exception.                                                       |
 | Answer vs approval   | Every capability is a tool. A capability the agent may not perform returns its answer from its own `run`; `approval` says an agent call that it may perform waits for a person | Acting, answering and asking are three different decisions, and the handler that knows the operation is the place to write two of them. |
 | Approval transport    | `toolApproval: "user-approval"` plus `toolApprovalSecret`                                                                   | Approval answers travel through the browser. The SDK signs each request, so an answer the client was never shown is rejected instead of executing the tool.                                           |
@@ -74,8 +76,8 @@ prompt's usage rather than replacing it.
 
 The thread such a continuation streams is the browser's own, not a re-read of
 the stored turn: the answer is the client's history, and every tool call it
-carries is authorized again by `invoke` when it runs, so a replayed answer can
-only ever repeat work the replayer is already allowed to do. What the server
+carries is prepared and authorized again before it runs, so a replayed answer
+can only ever repeat work the replayer is already allowed to do. What the server
 still decides is whether anything runs — the signature says the request was
 ours, and the conversation's `AWAITING_APPROVAL` row says it is still owed.
 
@@ -96,11 +98,13 @@ person types ──► POST /api/agent/prompts ──► open prompt (QUEUED →
                                              │         └─ thread shows Approve / Deny
                                              │
                                              └─ tool call without approval
-                                                  └─ invoke() → authorize → handler
+                                                  └─ prepare() → authorize → prepared call
+                                                       └─ invoke(prepared) → handler
 
 Approve ──► POST (continuation) ──► same prompt back to RUNNING
                                    └─ signed answer verified
-                                   └─ invoke() → authorize → handler
+                                   └─ authorize as the approver → prepared call
+                                   └─ invoke(prepared) → handler
                                    └─ usage accrued, prompt → COMPLETED
 ```
 

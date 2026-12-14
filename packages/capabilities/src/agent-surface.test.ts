@@ -1,11 +1,12 @@
 import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
 import type { CapabilityContext } from "./context";
 import { capabilities } from "./registry";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "./testing";
+import { unavailablePorts } from "./testing";
+
+import { isPreparedCall } from "./index";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const agent: Actor = {
@@ -25,62 +26,7 @@ const accountOwned = capabilities.filter((capability) =>
   /^(billing|organization|member)\./.test(capability.name),
 );
 
-function untouchable(): never {
-  throw new Error("An answered agent call reached a port");
-}
-
-const context = (actor: Actor): CapabilityContext => ({
-  actor,
-  workspaces: {
-    findById: untouchable,
-    list: untouchable,
-    countActive: untouchable,
-    createWithinLimit: untouchable,
-    restoreWithinLimit: untouchable,
-    remove: untouchable,
-    setArchived: untouchable,
-    move: untouchable,
-    update: untouchable,
-  },
-  rooms: createInMemoryRoomOwner(),
-  people: {
-    profile: untouchable,
-    updateProfile: untouchable,
-    updatePreferences: untouchable,
-    changePassword: untouchable,
-    revokeSessions: untouchable,
-    accounts: untouchable,
-  },
-  organizations: {
-    facts: untouchable,
-    view: untouchable,
-    membership: untouchable,
-    member: untouchable,
-    create: untouchable,
-    invite: untouchable,
-    remove: untouchable,
-    changeRole: untouchable,
-    rename: untouchable,
-    setLogo: untouchable,
-  },
-  billing: {
-    account: untouchable,
-    records: untouchable,
-    checkout: untouchable,
-    portal: untouchable,
-    reserveCredits: untouchable,
-    settleRun: untouchable,
-  },
-  threads: {
-    findById: untouchable,
-    list: untouchable,
-    create: untouchable,
-    fork: untouchable,
-    rename: untouchable,
-    setArchived: untouchable,
-    remove: untouchable,
-  },
-});
+const context = (actor: Actor): CapabilityContext => ({ actor, ...unavailablePorts });
 
 const argsFor: Record<string, unknown> = {
   "billing.read": {},
@@ -122,9 +68,11 @@ describe("how the agent is answered instead of acting", () => {
       const input = argsFor[capability.name];
       expect(input, capability.name).toBeDefined();
 
-      await expect(capability.call.authorize(context(agent), input), capability.name).resolves.toBe(
-        AGENT_CALL,
-      );
+      const authorization = await capability.call.authorize(context(agent), input);
+
+      expect(isPreparedCall(authorization), capability.name).toBe(true);
+      if (!isPreparedCall(authorization)) throw new Error(`expected ${capability.name} to admit`);
+      expect(authorization.row, capability.name).toBe(AGENT_CALL);
 
       const result = await capability.call.invoke(context(agent), input);
 
@@ -145,7 +93,13 @@ describe("how the agent is answered instead of acting", () => {
   it("answers a person's call with the operation, never the agent's text", async () => {
     const docSave = capabilities.find((candidate) => candidate.name === "doc.save")!;
     const result = await docSave.call.invoke(
-      { ...context(person), workspaces: { ...unusedWorkspaces } },
+      {
+        ...context(person),
+        workspaces: {
+          ...unavailablePorts.workspaces,
+          findById: () => Promise.resolve(null),
+        },
+      },
       { workspaceId: "ws-1" },
     );
 
@@ -188,11 +142,11 @@ describe("how the agent is answered instead of acting", () => {
   });
 });
 
-describe("the fakes the other suites spread in", () => {
-  it("still answers nothing, so a port a test does not use never runs", async () => {
-    await expect(unusedOrganizations.facts("user-1")).resolves.toBeNull();
-    await expect(
-      unusedBilling.account({ userId: "user-1", accountId: "account-1" }),
-    ).resolves.toBeNull();
+describe("the unavailable ports the other suites spread in", () => {
+  it("fails loudly when a test reaches a port it did not provide", () => {
+    expect(() => unavailablePorts.organizations.facts("user-1")).toThrow(
+      "A port this capability did not name was touched.",
+    );
+    expect(() => unavailablePorts.billing.account({ userId: "user-1", accountId: "a" })).toThrow();
   });
 });

@@ -3,8 +3,8 @@ import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { deleteWorkspace, invoke } from "../index";
-import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { auditMatching, unusedBilling, unusedOrganizations, unusedThreads } from "../testing";
+import type { CapabilityContext, WorkspaceReader, WorkspaceRecord } from "../index";
+import { auditMatching } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -23,7 +23,7 @@ const workspace: WorkspaceRecord = {
   archived: false,
 };
 
-type Removal = Parameters<CapabilityContext["workspaces"]["remove"]>[0];
+type Removal = Parameters<WorkspaceReader["remove"]>[0];
 
 function context(options: { record?: WorkspaceRecord } = {}): {
   context: CapabilityContext;
@@ -66,9 +66,6 @@ function context(options: { record?: WorkspaceRecord } = {}): {
         update: () => Promise.reject(new Error("workspace.update was not expected")),
       },
       rooms,
-      organizations: unusedOrganizations,
-      billing: unusedBilling,
-      threads: unusedThreads,
     },
   };
 }

@@ -22,6 +22,7 @@ export const memberRemove = defineCapability<
 >({
   name: "member.remove",
   description: "Remove a member from the active organization.",
+  ports: ["organizations"],
   input: z.object({ memberId: z.string().min(1) }),
   authorize: async (context, input) => {
     if (context.actor.type === "agent") return AGENT_CALL;

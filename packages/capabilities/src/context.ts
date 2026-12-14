@@ -294,12 +294,12 @@ export type MediaRowStore = {
 
 export type CapabilityContext = {
   actor: Actor;
-  workspaces: WorkspaceReader;
-  rooms: RoomOwnerPort;
-  organizations: OrganizationGateway;
+  workspaces?: WorkspaceReader;
+  rooms?: RoomOwnerPort;
+  organizations?: OrganizationGateway;
   people?: PersonGateway;
-  billing: BillingGateway;
-  threads: ChatThreadReader;
+  billing?: BillingGateway;
+  threads?: ChatThreadReader;
   media?: MediaStoragePort;
   mediaRows?: MediaRowStore;
   audit?: AuditRecorderPort;

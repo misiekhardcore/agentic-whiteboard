@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { docAppend, docReplace, invoke } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces, unusedThreads } from "../testing";
+import { unavailablePorts } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -52,13 +52,10 @@ function context(
   return {
     actor,
     workspaces: {
-      ...unusedWorkspaces,
+      ...unavailablePorts.workspaces,
       findById: (id) => Promise.resolve(id === record.id ? record : null),
     },
     rooms,
-    organizations: unusedOrganizations,
-    billing: unusedBilling,
-    threads: unusedThreads,
   };
 }
 

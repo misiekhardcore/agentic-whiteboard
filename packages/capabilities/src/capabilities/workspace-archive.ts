@@ -13,6 +13,7 @@ export const archiveWorkspace = defineCapability<
   WorkspaceRecord
 >({
   name: "workspace.archive",
+  ports: ["workspaces", "rooms"],
   description: "Archive a workspace; its document becomes read-only.",
   approval: "always",
   ownerRecordsChange: true,

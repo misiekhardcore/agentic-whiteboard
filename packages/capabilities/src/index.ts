@@ -176,9 +176,12 @@ export {
   defineDocCapability,
   RUN_SUPPLIED_FIELDS,
 } from "./define";
-export type { CapabilityCall, ModelSchema, RunSuppliedField } from "./define";
+export type { AppCapability, CapabilityCall, ModelSchema, RunSuppliedField } from "./define";
+export { isPreparedCall, preparedCall } from "./authorize";
+export type { Authorization, PreparedCall } from "./authorize";
+export { PORT_NAMES } from "./ports";
+export type { AllPorts, PortContext, PortName } from "./ports";
 export { approvalGatedCapabilities } from "./registry";
-export type { AppCapability } from "./define";
 export { auditSubjectOf, personOf, requestedByOf, runOf } from "./audit";
 export { AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
 export { invoke } from "./invoke";

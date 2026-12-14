@@ -18,6 +18,7 @@ export const billingCheckout = defineCapability<
 >({
   name: "billing.checkout",
   description: "Start an embedded checkout for a paid plan and the account seat count.",
+  ports: ["billing"],
   input: z.object({
     planId: z.enum(PLAN_IDS),
     seats: z.number().int().positive().max(10_000).optional(),

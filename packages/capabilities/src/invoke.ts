@@ -1,10 +1,12 @@
 import { changesByTopic } from "@v2/contracts";
-import type { AuditOutcome, Capability, Result } from "@v2/contracts";
+import type { AuditOutcome, Refusal, Result } from "@v2/contracts";
 
 import { auditChangeOf, createdWorkspaceIdOf, surfaceTargetOf, workspaceIdOf } from "./audit";
+import type { PreparedCall } from "./authorize";
+import { authorizeCall, isPreparedCall } from "./authorize";
 import type { CapabilityContext } from "./context";
-import { inputFieldErrors } from "./internals";
-import { refusal } from "./result";
+import type { AllPorts, PortContext, PortedCapability } from "./ports";
+import { narrowedContext } from "./ports";
 
 type CallAudit = {
   outcome: AuditOutcome;
@@ -14,8 +16,14 @@ type CallAudit = {
   targetSurfaceId: string | null;
 };
 
-async function recordCall<Input, Output extends object, Resource>(
-  capability: Capability<CapabilityContext, Input, Output, Resource>,
+function outcomeOfRefusal(code: string): AuditOutcome {
+  if (code === "invalid-input") return "INVALID_INPUT";
+  if (code === "not-found") return "NOT_FOUND";
+  return "REFUSED";
+}
+
+async function recordCall<Input, Output extends object, Resource, Ports extends AllPorts>(
+  capability: PortedCapability<Input, Output, Resource, Ports>,
   context: CapabilityContext,
   audit: CallAudit,
 ): Promise<void> {
@@ -44,69 +52,60 @@ async function recordCall<Input, Output extends object, Resource>(
   }
 }
 
-export async function invoke<Input, Output extends object, Resource>(
-  capability: Capability<CapabilityContext, Input, Output, Resource>,
+export async function invoke<
+  Input,
+  Output extends object,
+  Resource,
+  Ports extends AllPorts = AllPorts,
+>(
+  capability: PortedCapability<Input, Output, Resource, Ports>,
   context: CapabilityContext,
-  raw: unknown,
+  input: unknown,
 ): Promise<Result<Output>> {
   const startedAt = Date.now();
-  const parsed = capability.input.safeParse(raw);
+  let authorization: PreparedCall | Refusal;
 
-  if (!parsed.success) {
-    await recordCall(capability, context, {
-      outcome: "INVALID_INPUT",
-      startedAt,
-      raw,
-      workspaceId: workspaceIdOf(raw),
-      targetSurfaceId: null,
-    });
-
-    return refusal("invalid-input", "Check the details and try again.", {
-      fieldErrors: inputFieldErrors(parsed.error),
-      hint: "Fix the fields it names and call it again with every required field.",
-    });
-  }
-
-  let authorized: Resource | null;
   try {
-    authorized =
-      capability.authorize === undefined
-        ? (undefined as Resource)
-        : await capability.authorize(context, parsed.data);
+    authorization = isPreparedCall(input) ? input : await authorizeCall(capability, context, input);
   } catch (error) {
     await recordCall(capability, context, {
       outcome: "FAILED",
       startedAt,
-      raw: parsed.data,
-      workspaceId: workspaceIdOf(parsed.data),
+      raw: input,
+      workspaceId: workspaceIdOf(input),
       targetSurfaceId: null,
     });
     throw error;
   }
 
-  if (authorized === null) {
+  if (!isPreparedCall(authorization)) {
     await recordCall(capability, context, {
-      outcome: "NOT_FOUND",
+      outcome: outcomeOfRefusal(authorization.code),
       startedAt,
-      raw: parsed.data,
-      workspaceId: workspaceIdOf(parsed.data),
+      raw: input,
+      workspaceId: workspaceIdOf(input),
       targetSurfaceId: null,
     });
 
-    return refusal("not-found", "That item could not be found.");
+    return authorization;
   }
 
-  const resource = authorized as Resource;
+  const args = authorization.args;
+  const resource = authorization.row;
 
   let output: Result<Output>;
   try {
-    output = await capability.run(context, parsed.data, resource);
+    output = await capability.run(
+      narrowedContext(capability.ports, context) as PortContext<Ports>,
+      args as Input,
+      resource as Resource,
+    );
   } catch (error) {
     await recordCall(capability, context, {
       outcome: "FAILED",
       startedAt,
-      raw: parsed.data,
-      workspaceId: workspaceIdOf(parsed.data),
+      raw: args,
+      workspaceId: workspaceIdOf(args),
       targetSurfaceId: null,
     });
     throw error;
@@ -116,8 +115,8 @@ export async function invoke<Input, Output extends object, Resource>(
     await recordCall(capability, context, {
       outcome: "REFUSED",
       startedAt,
-      raw: parsed.data,
-      workspaceId: workspaceIdOf(parsed.data),
+      raw: args,
+      workspaceId: workspaceIdOf(args),
       targetSurfaceId: null,
     });
     return output;
@@ -139,12 +138,12 @@ export async function invoke<Input, Output extends object, Resource>(
   if (capability.ownerRecordsChange !== true) {
     const surface = capability.surface ?? "WORKSPACE";
     const workspaceId =
-      workspaceIdOf(parsed.data) ?? workspaceIdOf(result) ?? createdWorkspaceIdOf(result);
+      workspaceIdOf(args) ?? workspaceIdOf(result) ?? createdWorkspaceIdOf(result);
 
     await recordCall(capability, context, {
       outcome: "SUCCEEDED",
       startedAt,
-      raw: parsed.data,
+      raw: args,
       workspaceId,
       targetSurfaceId: surfaceTargetOf(surface, workspaceId, resource),
     });

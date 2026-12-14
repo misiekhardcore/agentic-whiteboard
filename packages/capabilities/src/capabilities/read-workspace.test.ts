@@ -5,13 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { invoke, readWorkspace } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import {
-  unusedBilling,
-  unusedOrganizations,
-  unusedPeople,
-  unusedWorkspaces,
-  unusedThreads,
-} from "../testing";
+import { unavailablePorts } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -27,7 +21,7 @@ const workspace: WorkspaceRecord = {
 const context = (actor: Actor, rooms?: RoomOwnerPort): CapabilityContext => ({
   actor,
   workspaces: {
-    ...unusedWorkspaces,
+    ...unavailablePorts.workspaces,
     findById: (id) => Promise.resolve(id === workspace.id ? workspace : null),
   },
   rooms:
@@ -41,10 +35,6 @@ const context = (actor: Actor, rooms?: RoomOwnerPort): CapabilityContext => ({
         },
       ],
     }),
-  organizations: unusedOrganizations,
-  people: unusedPeople,
-  billing: unusedBilling,
-  threads: unusedThreads,
 });
 
 describe("workspace.read", () => {
@@ -76,7 +66,7 @@ describe("workspace.read", () => {
     const archived: WorkspaceRecord = { ...workspace, archived: true };
     const contextForArchived: CapabilityContext = {
       ...context(person),
-      workspaces: { ...unusedWorkspaces, findById: () => Promise.resolve(archived) },
+      workspaces: { ...unavailablePorts.workspaces, findById: () => Promise.resolve(archived) },
     };
 
     const result = await invoke(readWorkspace, contextForArchived, { workspaceId: "ws-1" });

@@ -1,5 +1,5 @@
 import type { Actor, MediaStoragePort } from "@v2/contracts";
-import { createInMemoryMediaStorage, createInMemoryRoomOwner } from "@v2/contracts/testing";
+import { createInMemoryMediaStorage } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
@@ -13,13 +13,13 @@ import type {
 import {
   accountList,
   invoke,
+  isPreparedCall,
   passwordChange,
   preferencesUpdate,
   profileRead,
   profileUpdate,
   sessionRevokeAll,
 } from "../index";
-import { unusedBilling, unusedOrganizations, unusedThreads, unusedWorkspaces } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "user-1" };
 const agent: Actor = {
@@ -82,16 +82,7 @@ function images(): Images {
 }
 
 function context(actor: Actor, gateway: PersonGateway): CapabilityContext {
-  return {
-    actor,
-    workspaces: unusedWorkspaces,
-    rooms: createInMemoryRoomOwner(),
-    organizations: unusedOrganizations,
-    billing: unusedBilling,
-    threads: unusedThreads,
-    people: gateway,
-    ...images(),
-  };
+  return { actor, people: gateway, ...images() };
 }
 
 const png = (bytes = 8): ArrayBuffer => new Uint8Array(bytes).buffer;
@@ -118,9 +109,8 @@ describe("profile.read", () => {
   it("answers the agent with the settings answer instead of a profile", async () => {
     const result = await invoke(profileRead, context(agent, people()), {});
 
-    await expect(profileRead.call.authorize(context(agent, people()), {})).resolves.toBe(
-      AGENT_CALL,
-    );
+    const authorization = await profileRead.call.authorize(context(agent, people()), {});
+    expect(isPreparedCall(authorization) && authorization.row).toBe(AGENT_CALL);
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
     expect(result.error).toBe(AGENT_ANSWERS["profile.read"]);
@@ -201,7 +191,8 @@ describe("profile.update", () => {
     const ctx = context(agent, people({ updateProfile }));
     const input = { name: "Dana" };
 
-    await expect(profileUpdate.call.authorize(ctx, input)).resolves.toBe(AGENT_CALL);
+    const authorization = await profileUpdate.call.authorize(ctx, input);
+    expect(isPreparedCall(authorization) && authorization.row).toBe(AGENT_CALL);
 
     const result = await invoke(profileUpdate, ctx, input);
 

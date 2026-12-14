@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { PORT_NAMES } from "./ports";
 import { approvalGatedCapabilities, capabilities } from "./registry";
 
 type ShapeField = { description?: string; enum?: readonly string[] };
@@ -117,6 +118,19 @@ describe("the capability registry's tool projection", () => {
         .success,
     ).toBe(false);
     expect(input.safeParse({ ...base, shapes: [{ type: "note", text: "ok" }] }).success).toBe(true);
+  });
+});
+
+describe("the ports a capability names", () => {
+  it("names known ports and never the same one twice", () => {
+    for (const capability of capabilities) {
+      expect(capability.ports.length, capability.name).toBeGreaterThan(0);
+      expect(new Set(capability.ports).size, capability.name).toBe(capability.ports.length);
+
+      for (const port of capability.ports) {
+        expect(PORT_NAMES, capability.name).toContain(port);
+      }
+    }
   });
 });
 

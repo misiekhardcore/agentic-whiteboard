@@ -1,7 +1,7 @@
 import type { ApplyInput, ApplyResult, CanvasAction, RoomOwnerPort, RoomRef } from "@v2/contracts";
 
 import type { CapabilityContext } from "../context";
-import { unusedBilling, unusedOrganizations, unusedThreads, unusedWorkspaces } from "../testing";
+import { unavailablePorts } from "../testing";
 
 export function contextFor(
   rooms: RoomOwnerPort,
@@ -18,13 +18,10 @@ export function contextFor(
   return {
     actor: { type: "user", userId: "user-1", accountId: "account-1" },
     workspaces: {
-      ...unusedWorkspaces,
+      ...unavailablePorts.workspaces,
       findById: (id) => Promise.resolve(id === workspace.id ? workspace : null),
     },
     rooms,
-    organizations: unusedOrganizations,
-    billing: unusedBilling,
-    threads: unusedThreads,
   };
 }
 

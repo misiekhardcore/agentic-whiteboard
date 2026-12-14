@@ -13,6 +13,7 @@ describe("defineCapability's tool projection", () => {
     const capability = defineCapability({
       ...shape,
       name: "test.tool",
+      ports: [],
       description: "Read something.",
     });
 
@@ -32,6 +33,7 @@ describe("defineCapability's tool projection", () => {
       }),
       run: () => success({ ok: true }),
       name: "test.supplied",
+      ports: [],
       description: "Read a workspace.",
     });
 
@@ -43,6 +45,7 @@ describe("defineCapability's tool projection", () => {
       input: z.object({ text: z.string().max(40) }),
       run: () => success({ ok: true }),
       name: "test.limited",
+      ports: [],
       description: "Write something short.",
     });
 

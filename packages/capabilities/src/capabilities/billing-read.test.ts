@@ -1,11 +1,10 @@
 import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { billingRead, invoke } from "../index";
-import { unusedOrganizations, unusedThreads, unusedWorkspaces } from "../testing";
+import { unavailablePorts } from "../testing";
 
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
@@ -61,11 +60,8 @@ function gateway(overrides: Partial<BillingGateway> = {}): BillingGateway {
 function context(actor: Actor, billing: BillingGateway): CapabilityContext {
   return {
     actor,
-    workspaces: unusedWorkspaces,
-    rooms: createInMemoryRoomOwner(),
-    organizations: unusedOrganizations,
+    workspaces: { ...unavailablePorts.workspaces, countActive: () => Promise.resolve(0) },
     billing,
-    threads: unusedThreads,
   };
 }
 

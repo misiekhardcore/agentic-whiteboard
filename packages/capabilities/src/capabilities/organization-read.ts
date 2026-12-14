@@ -13,6 +13,7 @@ export const organizationRead = defineCapability<
 >({
   name: "organization.read",
   description: "Read the Organization section: role, members, invitations.",
+  ports: ["organizations"],
   input: z.object({}),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;

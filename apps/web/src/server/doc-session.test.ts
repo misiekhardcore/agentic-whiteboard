@@ -42,7 +42,7 @@ vi.mock("@/src/server/dependencies", async () => {
   return {
     getDependencies: () => ({
       workspaces: {
-        ...capabilities.unusedWorkspaces,
+        ...capabilities.unavailablePorts.workspaces,
         findById: (id: string) =>
           Promise.resolve(
             state.workspace !== null && state.workspace.id === id ? state.workspace : null,
@@ -57,10 +57,6 @@ vi.mock("@/src/server/dependencies", async () => {
           },
         ],
       }),
-      organizations: capabilities.unusedOrganizations,
-      people: capabilities.unusedPeople,
-      billing: capabilities.unusedBilling,
-      threads: capabilities.unusedThreads,
     }),
   };
 });

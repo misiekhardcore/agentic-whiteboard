@@ -2,7 +2,7 @@ import type { Actor, AuditChange } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { unusedBilling, unusedOrganizations, unusedThreads, unusedWorkspaces } from "./testing";
+import { unavailablePorts } from "./testing";
 
 import {
   defineCanvasCapability,
@@ -37,16 +37,7 @@ function context(
     rows: audit.rows,
     context: {
       actor,
-      workspaces: { ...unusedWorkspaces },
-      rooms: {
-        snapshot: () => Promise.reject(new Error("not used")),
-        apply: () => Promise.reject(new Error("not used")),
-        save: () => Promise.reject(new Error("not used")),
-        revoke: () => Promise.resolve(),
-      },
-      organizations: unusedOrganizations,
-      billing: unusedBilling,
-      threads: unusedThreads,
+      ...unavailablePorts,
       audit,
       ...extra,
     },
@@ -55,6 +46,7 @@ function context(
 
 const readLength = defineCapability({
   name: "test.read-length",
+  ports: [],
   description: "Reads the length of a string it was authorized for.",
   input: z.object({ value: z.string() }),
   authorize: (_ctx, input) => ({ value: input.value }),
@@ -87,6 +79,7 @@ describe("invoke records one audit row per call", () => {
     const { context: ctx, rows } = context();
     const refusing = defineCapability({
       name: "test.refuse",
+      ports: [],
       description: "Always refuses.",
       input: z.object({}),
       run: () => ({ ok: false, code: "forbidden", error: "Not now." }) as const,
@@ -103,6 +96,7 @@ describe("invoke records one audit row per call", () => {
     const { context: ctx, rows } = context();
     const missing = defineCapability({
       name: "test.missing",
+      ports: [],
       description: "Never finds its row.",
       input: z.object({}),
       authorize: () => null,
@@ -138,6 +132,7 @@ describe("invoke records one audit row per call", () => {
     const { context: ctx, rows } = context();
     const broken = defineCapability({
       name: "test.broken",
+      ports: [],
       description: "Throws.",
       input: z.object({}),
       run: () => {
@@ -153,12 +148,14 @@ describe("invoke records one audit row per call", () => {
     const { context: ctx, rows } = context();
     const readsDoc = defineDocCapability({
       name: "test.read-doc",
+      ports: [],
       description: "Reads a document.",
       input: z.object({}),
       run: () => success({}),
     });
     const readsCanvas = defineCanvasCapability({
       name: "test.read-canvas",
+      ports: [],
       description: "Reads a canvas.",
       input: z.object({}),
       run: () => success({}),
@@ -174,6 +171,7 @@ describe("invoke records one audit row per call", () => {
     const { context: ctx, rows } = context();
     const ownChange = defineCapability({
       name: "test.own-change",
+      ports: [],
       description: "The store writes the row.",
       input: z.object({ workspaceId: z.string() }),
       surface: "DOC",

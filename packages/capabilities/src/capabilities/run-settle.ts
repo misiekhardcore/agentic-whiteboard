@@ -16,6 +16,7 @@ export const runSettle = defineCapability<
 >({
   name: "run.settle",
   description: "Settle a finished run's reservation and charge the tokens it used.",
+  ports: ["billing"],
   input: z.object({
     runId: z.string().min(1),
     inputTokens: z.number().int().nonnegative(),

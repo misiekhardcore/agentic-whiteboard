@@ -3,8 +3,9 @@ import type { CanvasAction, CanvasVerbPayload, ContentOp, Result, RoomRef } from
 import { z } from "zod";
 
 import { workspaceReadOnly } from "../can";
-import type { CapabilityContext, WorkspaceRecord } from "../context";
+import type { WorkspaceRecord } from "../context";
 import { defineCanvasCapability } from "../define";
+import type { PortContext } from "../ports";
 import { refusal, roomRefusal, success } from "../result";
 
 import { idempotencyKeySchema } from "./doc-write";
@@ -103,7 +104,7 @@ export function canvasRoomFor(workspace: WorkspaceRecord): RoomRef {
 }
 
 async function applyCanvasVerb(
-  context: CapabilityContext,
+  context: PortContext<readonly ["rooms"]>,
   workspace: WorkspaceRecord,
   input: { idempotencyKey: string; payload: CanvasVerbPayload },
 ): Promise<Result<CanvasVerbOutcome>> {
@@ -188,6 +189,7 @@ function writeVerb<Input extends VerbKeys, Shape extends z.ZodRawShape>(spec: {
 }) {
   return defineCanvasCapability<Input, CanvasVerbOutcome, WorkspaceRecord>({
     name: spec.name,
+    ports: ["workspaces", "rooms"],
     description: spec.description,
     input: spec.input,
     authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),

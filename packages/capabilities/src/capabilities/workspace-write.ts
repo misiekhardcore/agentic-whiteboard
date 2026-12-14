@@ -1,8 +1,9 @@
 import { can } from "../can";
-import type { CapabilityContext, WorkspaceRecord } from "../context";
+import type { WorkspaceRecord } from "../context";
+import type { PortContext } from "../ports";
 
 export async function authorizeWorkspaceWrite(
-  context: CapabilityContext,
+  context: PortContext<readonly ["workspaces"]>,
   workspaceId: string,
 ): Promise<WorkspaceRecord | null> {
   const workspace = await context.workspaces.findById(workspaceId);

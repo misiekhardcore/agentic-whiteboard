@@ -18,6 +18,7 @@ export const createWorkspace = defineCapability<
   { accountId: string }
 >({
   name: "workspace.create",
+  ports: ["workspaces", "billing"],
   description:
     "Create a blank workspace in the account, named or default. The account's plan limits how many it holds.",
   ownerRecordsChange: true,

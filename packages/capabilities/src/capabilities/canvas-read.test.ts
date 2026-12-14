@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { canvasRead, invoke } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces, unusedThreads } from "../testing";
+import { unavailablePorts } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 
@@ -37,7 +37,7 @@ function context(content: CanvasContent): CapabilityContext {
   return {
     actor: person,
     workspaces: {
-      ...unusedWorkspaces,
+      ...unavailablePorts.workspaces,
       findById: (id) => Promise.resolve(id === workspace.id ? workspace : null),
     },
     rooms: createInMemoryRoomOwner({
@@ -48,9 +48,6 @@ function context(content: CanvasContent): CapabilityContext {
         },
       ],
     }),
-    organizations: unusedOrganizations,
-    billing: unusedBilling,
-    threads: unusedThreads,
   };
 }
 

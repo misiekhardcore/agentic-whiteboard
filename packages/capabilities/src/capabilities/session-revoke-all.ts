@@ -13,6 +13,7 @@ export const sessionRevokeAll = defineCapability<
 >({
   name: "session.revokeAll",
   description: "End every session of the person.",
+  ports: ["people"],
   input: z.object({}),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;

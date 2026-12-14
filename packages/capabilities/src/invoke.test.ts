@@ -1,30 +1,23 @@
 import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { unusedBilling, unusedOrganizations, unusedWorkspaces, unusedThreads } from "./testing";
+import { unavailablePorts } from "./testing";
 
-import { defineCapability, invoke, success } from "./index";
+import { defineCapability, invoke, isPreparedCall, success } from "./index";
 import type { CapabilityContext } from "./index";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 
-const context = (actor: Actor = person): CapabilityContext => {
-  const workspaces = { ...unusedWorkspaces };
-  return {
-    actor,
-    workspaces,
-    rooms: createInMemoryRoomOwner(),
-    organizations: unusedOrganizations,
-    billing: unusedBilling,
-    threads: unusedThreads,
-  };
-};
+const context = (actor: Actor = person): CapabilityContext => ({
+  actor,
+  ...unavailablePorts,
+});
 
 const readLength = defineCapability({
   name: "test.read-length",
   description: "Reads the length of a string it was authorized for.",
+  ports: [],
   input: z.object({ value: z.string() }),
   authorize: (_ctx, input) => ({ value: input.value }),
   run: (_ctx, _input, resource) => success({ length: resource.value.length }),
@@ -51,17 +44,26 @@ describe("invoke", () => {
     });
   });
 
+  it("returns invalid input as a value from authorize instead of a missing row", async () => {
+    const authorization = await readLength.call.authorize(context(), { value: 42 });
+
+    expect(authorization).toMatchObject({ ok: false, code: "invalid-input" });
+    if (isPreparedCall(authorization)) throw new Error("expected a refusal");
+    expect(authorization.fieldErrors).toHaveProperty("value");
+  });
+
   it("returns invalid input as a value instead of throwing", async () => {
     const result = await invoke(readLength, context(), { value: 42 });
 
     expect(result).toMatchObject({ ok: false, code: "invalid-input" });
   });
 
-  it("renders a null authorization as not found", async () => {
+  it("renders a refused authorization as not found, and never runs the handler", async () => {
     let ran = false;
     const gated = defineCapability({
       name: "test.gated",
       description: "Only runs when its row is found.",
+      ports: [],
       input: z.object({}),
       authorize: () => null,
       run: () => {
@@ -75,11 +77,54 @@ describe("invoke", () => {
     expect(result).toMatchObject({ ok: false, code: "not-found" });
     expect(ran).toBe(false);
   });
+
+  it("runs a prepared call without authorizing it a second time", async () => {
+    const authorize = vi.fn(readLength.authorize);
+    const once = defineCapability({
+      name: "test.authorized-once",
+      description: "Counts its authorization.",
+      ports: [],
+      input: z.object({ value: z.string() }),
+      authorize,
+      run: (_ctx, _input, resource) => success({ value: resource.value }),
+    });
+
+    const authorization = await once.call.authorize(context(), { value: "hello" });
+    expect(isPreparedCall(authorization)).toBe(true);
+    if (!isPreparedCall(authorization)) throw new Error("expected a prepared call");
+    expect(authorization.args).toEqual({ value: "hello" });
+    expect(authorization.row).toEqual({ value: "hello" });
+
+    const result = await once.call.invoke(context(), authorization);
+
+    expect(result).toEqual({ ok: true, value: "hello" });
+    expect(authorize).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands the handler only the ports the capability named", async () => {
+    const named = defineCapability({
+      name: "test.named-ports",
+      description: "Reports which ports it received.",
+      ports: ["workspaces"],
+      input: z.object({}),
+      run: (context) =>
+        success({
+          workspaces: "workspaces" in context,
+          rooms: "rooms" in context,
+          billing: "billing" in context,
+        }),
+    });
+
+    const result = await invoke(named, context(), {});
+
+    expect(result).toEqual({ ok: true, workspaces: true, rooms: false, billing: false });
+  });
 });
 
 const writer = defineCapability({
   name: "test.write",
   description: "Writes and declares the datasets the write changed.",
+  ports: [],
   input: z.object({}),
   run: () => success({ saved: true }),
   changes: () => [
@@ -112,6 +157,7 @@ describe("invoke and the changes a call declared", () => {
     const refusing = defineCapability({
       name: "test.refusing-write",
       description: "Declares a change but answers a refusal.",
+      ports: [],
       input: z.object({}),
       run: () => ({ ok: false, code: "forbidden", error: "Not this time." }) as const,
       changes: () => [{ key: "workspaces", scope: "account" }],
