@@ -40,7 +40,7 @@ export function BrandLockup({
     </>
   );
 
-  const lockupClassName = classes("inline-flex items-center gap-2.5", className);
+  const lockupClassName = classes("inline-flex items-center gap-2.5 no-underline", className);
 
   if (href) {
     return (

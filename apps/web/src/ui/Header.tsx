@@ -28,7 +28,7 @@ export function Header({
 
   return (
     <header className="flex h-(--app-header-height) shrink-0 items-center justify-between gap-4 border-b border-border px-4 sm:px-6">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 no-underline">
         <SidebarTrigger />
 
         <BrandLockup href={routes.dashboard} textClassName="whitespace-nowrap" />
