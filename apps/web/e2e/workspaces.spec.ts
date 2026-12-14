@@ -1,9 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-import { enterDemoWorkspace, joinDemoAccount, setActiveDemoAccount, signUp } from "./support";
+import {
+  enterDemoWorkspace,
+  joinDemoAccount,
+  setActiveDemoAccount,
+  signUpAndVerifyInDatabase,
+} from "./support";
 
 test("the index creates a named workspace from a dialog and lands in it", async ({ page }) => {
-  await signUp(page);
+  await signUpAndVerifyInDatabase(page);
   await page.goto("/workspaces");
 
   await expect(page.getByRole("heading", { name: "Workspaces", exact: true })).toBeVisible();
@@ -61,7 +66,7 @@ test("a member does not see Members, and the route answers as missing", async ({
   const memberPage = await memberContext.newPage();
 
   try {
-    const member = await signUp(memberPage, "Grace Member");
+    const member = await signUpAndVerifyInDatabase(memberPage, "Grace Member");
     await joinDemoAccount(member.email, "member");
     await setActiveDemoAccount(memberPage);
 
@@ -82,7 +87,7 @@ test("a member does not see Members, and the route answers as missing", async ({
 });
 
 test("the free plan refuses a fourth workspace and a delete frees a slot", async ({ page }) => {
-  await signUp(page, "Fiona Free");
+  await signUpAndVerifyInDatabase(page, "Fiona Free");
 
   for (const name of ["First plan", "Second plan", "Third plan"]) {
     await page.goto("/workspaces");

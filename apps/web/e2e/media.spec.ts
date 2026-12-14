@@ -6,7 +6,7 @@ import {
   joinDemoAccount,
   queryDb,
   setActiveDemoAccount,
-  signUp,
+  signUpAndVerifyInDatabase,
 } from "./support";
 
 const DEMO_WORKSPACE = "ws_demo";
@@ -87,7 +87,7 @@ test("pasting an image stores it, shows it to a second session and keeps it afte
 
   try {
     const otherPage = await otherContext.newPage();
-    const person = await signUp(otherPage, "Media viewer");
+    const person = await signUpAndVerifyInDatabase(otherPage, "Media viewer");
     await joinDemoAccount(person.email);
     await setActiveDemoAccount(otherPage);
 
@@ -176,7 +176,7 @@ test("a stored image is served to its account only and its uploader removes it",
 
   try {
     const otherPage = await otherContext.newPage();
-    await signUp(otherPage, "Outside the account");
+    await signUpAndVerifyInDatabase(otherPage, "Outside the account");
 
     expect((await otherPage.request.get(address)).status()).toBe(404);
     expect((await otherPage.request.delete(address)).status()).toBe(404);

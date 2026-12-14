@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { type Page } from "@playwright/test";
 import { createDatabase } from "@v2/db";
@@ -8,6 +9,13 @@ export const PASSWORD = "e2e-password-123";
 const DATABASE_URL =
   process.env.DATABASE_URL ??
   "postgresql://postgres:postgres@localhost:54322/agentic_whiteboard_v2";
+
+const MAIL_CATCHER_URL = (process.env.E2E_MAIL_CATCHER_URL ?? "http://127.0.0.1:9002").replace(
+  /\/$/,
+  "",
+);
+
+const VERIFICATION_SUBJECT = "Verify your email address";
 
 export async function queryDb<Row extends Record<string, unknown>>(
   sql: string,
@@ -25,15 +33,60 @@ export async function queryDb<Row extends Record<string, unknown>>(
 
 export type E2EPerson = { name: string; email: string; password: string };
 
-export async function signUp(page: Page, name = "E2E person"): Promise<E2EPerson> {
-  return signUpWith(page, { name, email: `e2e-${randomUUID()}@example.com` });
+type MailHeader = { id: string; subject: string };
+type MailMessage = MailHeader & { body?: { text?: string; html?: string } };
+
+function mailboxName(email: string): string {
+  const at = email.indexOf("@");
+  return at === -1 ? email : email.slice(0, at);
 }
 
-function randomAddress(): string {
-  return `198.18.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+function mailboxPath(mailbox: string): string {
+  return `${MAIL_CATCHER_URL}/api/v1/mailbox/${encodeURIComponent(mailbox)}`;
 }
 
-export async function signUpWith(
+async function inbox(mailbox: string): Promise<MailHeader[]> {
+  const response = await fetch(mailboxPath(mailbox));
+  if (!response.ok) {
+    throw new Error(`The mail catcher answered ${response.status} for the ${mailbox} mailbox.`);
+  }
+  return (await response.json()) as MailHeader[];
+}
+
+async function newestMessage(mailbox: string, subject: string): Promise<MailHeader> {
+  const deadline = Date.now() + 20_000;
+
+  while (Date.now() < deadline) {
+    const matches = (await inbox(mailbox)).filter((message) => message.subject === subject);
+    const newest = matches.at(-1);
+    if (newest !== undefined) return newest;
+    await sleep(250);
+  }
+
+  throw new Error(`No "${subject}" message reached the ${mailbox} mailbox.`);
+}
+
+function linkIn(message: MailMessage): string {
+  const text = message.body?.text ?? "";
+  const html = message.body?.html ?? "";
+  const link = `${text}\n${html}`.match(/https?:\/\/[^\s"'<>]*verify-email[^\s"'<>]*/)?.[0];
+  if (link === undefined) {
+    throw new Error(`The "${message.subject}" message carries no verification link.`);
+  }
+  return link.replaceAll("&amp;", "&");
+}
+
+export async function readVerificationLink(email: string): Promise<string> {
+  const mailbox = mailboxName(email);
+  const header = await newestMessage(mailbox, VERIFICATION_SUBJECT);
+  const response = await fetch(`${mailboxPath(mailbox)}/${encodeURIComponent(header.id)}`);
+  if (!response.ok) {
+    throw new Error(`The mail catcher answered ${response.status} for message ${header.id}.`);
+  }
+  return linkIn((await response.json()) as MailMessage);
+}
+
+async function createAccount(
   page: Page,
   { name, email }: { name: string; email: string },
 ): Promise<E2EPerson> {
@@ -46,9 +99,45 @@ export async function signUpWith(
   await page.getByRole("button", { name: "Create account" }).click();
   await page.waitForURL((url) => url.pathname === "/dashboard");
 
-  await queryDb(`update "user" set email_verified = true where email = $1`, [email]);
-
   return { name, email, password: PASSWORD };
+}
+
+function randomAddress(): string {
+  return `198.18.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}`;
+}
+
+export async function signUp(page: Page, name = "E2E person"): Promise<E2EPerson> {
+  return signUpWith(page, { name, email: `e2e-${randomUUID()}@example.com` });
+}
+
+export async function markEmailVerifiedInDatabase(email: string): Promise<void> {
+  await queryDb(`update "user" set email_verified = true where email = $1`, [email]);
+}
+
+export async function signUpWith(
+  page: Page,
+  { name, email }: { name: string; email: string },
+): Promise<E2EPerson> {
+  return createAccount(page, { name, email });
+}
+
+export async function signUpAndVerifyInDatabase(
+  page: Page,
+  name = "E2E person",
+): Promise<E2EPerson> {
+  return signUpWithAndVerifyInDatabase(page, {
+    name,
+    email: `e2e-${randomUUID()}@example.com`,
+  });
+}
+
+export async function signUpWithAndVerifyInDatabase(
+  page: Page,
+  { name, email }: { name: string; email: string },
+): Promise<E2EPerson> {
+  const person = await createAccount(page, { name, email });
+  await markEmailVerifiedInDatabase(email);
+  return person;
 }
 
 export async function joinDemoAccount(email: string, role = "owner"): Promise<void> {
@@ -72,7 +161,7 @@ export async function setActiveDemoAccount(page: Page): Promise<void> {
 }
 
 export async function enterDemoWorkspace(page: Page): Promise<E2EPerson> {
-  const person = await signUp(page);
+  const person = await signUpAndVerifyInDatabase(page);
   await joinDemoAccount(person.email);
   await setActiveDemoAccount(page);
   return person;

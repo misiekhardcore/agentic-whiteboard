@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { signUp } from "./support";
+import { signUpAndVerifyInDatabase } from "./support";
 
 async function createWorkspace(page: Page, name: string): Promise<void> {
   await page.goto("/workspaces");
@@ -42,7 +42,7 @@ async function cardNames(page: Page, label: string): Promise<string[]> {
 test("a person creates workspaces, drags them between columns and the order survives a reload", async ({
   page,
 }) => {
-  await signUp(page, "Board person");
+  await signUpAndVerifyInDatabase(page, "Board person");
 
   await createWorkspace(page, "Board first");
   await createWorkspace(page, "Board second");
@@ -90,7 +90,7 @@ test("a person creates workspaces, drags them between columns and the order surv
 });
 
 test("a card dropped on another column stays there after a reload", async ({ page }) => {
-  await signUp(page, "Drop person");
+  await signUpAndVerifyInDatabase(page, "Drop person");
   await createWorkspace(page, "Drop alpha");
   await createWorkspace(page, "Drop beta");
 
@@ -116,7 +116,7 @@ test("a card dropped on another column stays there after a reload", async ({ pag
 test("a person archives a card from the board, restores it from the archive page and deletes it", async ({
   page,
 }) => {
-  await signUp(page, "Archive person");
+  await signUpAndVerifyInDatabase(page, "Archive person");
   await createWorkspace(page, "Archived flow");
 
   await page.goto("/workspaces");

@@ -8,7 +8,7 @@ import {
   joinDemoAccount,
   queryDb,
   setActiveDemoAccount,
-  signUp,
+  signUpAndVerifyInDatabase,
 } from "./support";
 
 async function openAccountMenu(page: Page): Promise<void> {
@@ -21,7 +21,7 @@ async function signOut(page: Page): Promise<void> {
 }
 
 test("signing up lands on the dashboard and survives a reload", async ({ page }) => {
-  const person = await signUp(page);
+  const person = await signUpAndVerifyInDatabase(page);
 
   await expect(page.getByRole("heading", { name: "What are we planning today?" })).toBeVisible();
   await openAccountMenu(page);
@@ -38,7 +38,7 @@ test("signing up lands on the dashboard and survives a reload", async ({ page })
 });
 
 test("a wrong password and an unknown address answer the same sentence", async ({ page }) => {
-  const person = await signUp(page);
+  const person = await signUpAndVerifyInDatabase(page);
   await signOut(page);
   await page.waitForURL((url) => url.pathname === "/sign-in");
 
@@ -59,7 +59,7 @@ test("a wrong password and an unknown address answer the same sentence", async (
 });
 
 test("a signed-out workspace visit returns to that exact route after sign-in", async ({ page }) => {
-  const person = await signUp(page);
+  const person = await signUpAndVerifyInDatabase(page);
   await joinDemoAccount(person.email);
   await setActiveDemoAccount(page);
   await signOut(page);
@@ -82,7 +82,7 @@ test("signing out deletes the session row, so an old cookie is unauthenticated",
   page,
   browser,
 }) => {
-  await signUp(page);
+  await signUpAndVerifyInDatabase(page);
   const oldCookie = await page.context().storageState();
 
   await signOut(page);
@@ -103,7 +103,7 @@ test("a reset link sets a new password and ends the sessions opened before it", 
   page,
   browser,
 }) => {
-  const person = await signUp(page);
+  const person = await signUpAndVerifyInDatabase(page);
   const oldCookie = await page.context().storageState();
   const newPassword = "e2e-new-password-456";
 
@@ -158,7 +158,7 @@ test("a workspace in another account is not found and does not switch the accoun
   const outsiderPage = await outsider.newPage();
 
   try {
-    await signUp(outsiderPage, "Outsider");
+    await signUpAndVerifyInDatabase(outsiderPage, "Outsider");
     await outsiderPage.goto("/workspaces/ws_demo");
 
     await expect(

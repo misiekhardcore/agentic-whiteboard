@@ -1,7 +1,12 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { enterDemoWorkspace, joinDemoAccount, setActiveDemoAccount, signUp } from "./support";
+import {
+  enterDemoWorkspace,
+  joinDemoAccount,
+  setActiveDemoAccount,
+  signUpAndVerifyInDatabase,
+} from "./support";
 
 const modifier = process.platform === "darwin" ? "Meta" : "Control";
 
@@ -16,7 +21,7 @@ async function openDocument(page: Page, workspaceId: string) {
 
 test("two tabs edit the same document and a reload restores it", async ({ context }) => {
   const first = await context.newPage();
-  const person = await signUp(first);
+  const person = await signUpAndVerifyInDatabase(first);
   await joinDemoAccount(person.email);
   await setActiveDemoAccount(first);
 
