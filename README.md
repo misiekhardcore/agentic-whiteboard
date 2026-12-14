@@ -77,7 +77,8 @@ model the panel says so instead of spinning. The record is
 | `packages/http`         | The JSON answer and body, the room route patterns and the room-owner refusal every service door shares.                                           |
 | `packages/room-client`  | The app's and the agent's `RoomOwnerPort`: the room's kind chooses the document or the canvas service, one set of doors and error codes for both. |
 | `packages/db`           | Drizzle schema, the Postgres client, the migrations, the document snapshot and room lease stores.                                                 |
-| `packages/config`       | The shared TypeScript base, ESLint preset and Vitest preset.                                                                                      |
+| `packages/config`       | The shared TypeScript base, ESLint preset and Vitest preset, and the `MODEL_KEY_KEK` parser.                                                      |
+| `packages/secrets`      | `seal` and `open`: AES-256-GCM over a provider API key with the account id as associated data.                                                    |
 | `apps/web`              | Next.js routes, the adapters that implement the kernel's ports, the token route and the document editor.                                          |
 | `apps/collab`           | The room owners: Hocuspocus for documents, tldraw sync for canvases, token verification, the room lease and debounced snapshots.                  |
 | `apps/agent`            | The agent service: the LangGraph graph, the tool catalog, the run wrapper and the AI SDK stream.                                                  |
