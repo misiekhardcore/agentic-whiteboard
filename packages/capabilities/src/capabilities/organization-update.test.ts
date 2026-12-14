@@ -1,9 +1,9 @@
-import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
+import type { Actor, MediaStoragePort } from "@v2/contracts";
+import { createInMemoryMediaStorage, createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
-import type { CapabilityContext, OrganizationGateway } from "../context";
+import type { CapabilityContext, MediaRow, MediaRowStore, OrganizationGateway } from "../context";
 import { invoke, organizationUpdate } from "../index";
 import { unusedBilling, unusedPeople, unusedThreads, unusedWorkspaces } from "../testing";
 
@@ -42,6 +42,31 @@ function gateway(
   return Object.assign(base, overrides);
 }
 
+type Images = {
+  media: MediaStoragePort;
+  mediaRows: MediaRowStore & { all(): MediaRow[] };
+};
+
+function images(): Images {
+  const rows = new Map<string, MediaRow>();
+
+  return {
+    media: createInMemoryMediaStorage(),
+    mediaRows: {
+      findById: (id) => Promise.resolve(rows.get(id) ?? null),
+      insert: (row) => {
+        rows.set(row.id, row);
+        return Promise.resolve();
+      },
+      remove: (id) => {
+        rows.delete(id);
+        return Promise.resolve();
+      },
+      all: () => [...rows.values()],
+    },
+  };
+}
+
 function context(actor: Actor, organizations: OrganizationGateway): CapabilityContext {
   return {
     actor,
@@ -51,6 +76,7 @@ function context(actor: Actor, organizations: OrganizationGateway): CapabilityCo
     billing: unusedBilling,
     threads: unusedThreads,
     people: unusedPeople,
+    ...images(),
   };
 }
 
@@ -68,14 +94,15 @@ describe("organization.update", () => {
     expect(rename).toHaveBeenCalledWith({ organizationId: "org-1", name: "Orbit Studio" });
   });
 
-  it("lets an admin change the account's picture", async () => {
+  it("lets an admin store the account's picture and save its address", async () => {
     const setLogo = vi.fn<
       (input: { organizationId: string; logo: string | null }) => Promise<void>
     >(() => Promise.resolve());
+    const stored = images();
 
     const result = await invoke(
       organizationUpdate,
-      context(person, gateway("admin", { setLogo })),
+      { ...context(person, gateway("admin", { setLogo })), ...stored },
       { logo: { contentType: "image/png", bytes: png() } },
     );
 
@@ -83,7 +110,10 @@ describe("organization.update", () => {
     expect(setLogo).toHaveBeenCalledTimes(1);
     const input = setLogo.mock.calls[0]?.[0];
     expect(input?.organizationId).toBe("org-1");
-    expect(input?.logo).toMatch(/^data:image\/png;base64,/);
+    expect(input?.logo).toMatch(/^\/api\/media\/[0-9a-f-]{36}$/);
+    expect(stored.mediaRows.all()).toMatchObject([
+      { accountId: "org-1", uploadedByUserId: "user-1", contentType: "image/png" },
+    ]);
   });
 
   it("refuses an admin renaming the account and writes nothing", async () => {

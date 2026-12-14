@@ -2,7 +2,7 @@
 
 import type { Theme } from "@v2/capabilities";
 import { refresh } from "next/cache";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { routes, signInPath } from "@/src/routes";
@@ -15,7 +15,6 @@ import {
   updateProfile,
 } from "@/src/server/settings";
 import type { SettingsResult } from "@/src/server/settings";
-import { THEME_COOKIE, THEME_MAX_AGE_SECONDS } from "@/src/server/theme";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -72,14 +71,6 @@ export async function updatePreferencesAction(
   const result = await updatePreferences({ ...preferences, session, headers: await headers() });
 
   if (!result.ok) return stateOf(result);
-  if (theme !== undefined) {
-    (await cookies()).set(THEME_COOKIE, theme, {
-      path: "/",
-      maxAge: THEME_MAX_AGE_SECONDS,
-      sameSite: "lax",
-      httpOnly: true,
-    });
-  }
 
   refresh();
   return stateOf(result);

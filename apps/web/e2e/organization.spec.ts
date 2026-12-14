@@ -153,7 +153,13 @@ test("the owner renames the organization and sets its logo, and a member is refu
     [organizationId],
   );
   expect(stored[0]?.name).toBe(renamed);
-  expect(stored[0]?.logo?.startsWith("data:image/png;base64,")).toBe(true);
+  expect(stored[0]?.logo).toMatch(/^\/api\/media\/[0-9a-f-]{36}$/);
+
+  const mediaRows = await queryDb<{ account_id: string; content_type: string }>(
+    "select account_id, content_type from media where account_id = $1",
+    [organizationId],
+  );
+  expect(mediaRows).toEqual([{ account_id: organizationId, content_type: "image/png" }]);
 
   await page.reload();
   await expect(page.getByRole("button", { name: "Switch account" })).toContainText(renamed);

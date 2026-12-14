@@ -7,11 +7,10 @@ import { can } from "../can";
 import type { MembershipRecord } from "../context";
 import { defineCapability } from "../define";
 import { personOf } from "../internals";
+import { removeImage, storeImage } from "../media/images";
 import { PERSONAL_ACCOUNT_MEMBERS } from "../personal-account";
-import { avatarDataUrl, isRefusal } from "../profile/avatar";
+import { avatarImage } from "../profile/avatar";
 import { refusal, success } from "../result";
-
-export const ORGANIZATION_LOGO_MAX = 512 * 1024;
 
 export const organizationUpdate = defineCapability<
   {
@@ -42,6 +41,8 @@ export const organizationUpdate = defineCapability<
     if (membership === AGENT_CALL) {
       return refusal("forbidden", AGENT_ANSWERS["organization.update"]);
     }
+
+    const person = personOf(context.actor);
 
     if (membership.personal) {
       return refusal("forbidden", PERSONAL_ACCOUNT_MEMBERS);
@@ -77,18 +78,36 @@ export const organizationUpdate = defineCapability<
       }
     }
 
+    if (branding && !can(context.actor, "organization.update", resource)) {
+      return refusal("forbidden", "Only an owner or admin can change the account's picture.");
+    }
+
     let logo: string | null | undefined;
     if (input.logo === null) {
       logo = null;
     } else if (input.logo !== undefined) {
-      const stored = avatarDataUrl(input.logo);
-      if (isRefusal(stored)) return stored;
-      logo = stored;
+      const uploaded = avatarImage(input.logo);
+      if (!uploaded.ok) return uploaded;
+
+      const stored = await storeImage(context, {
+        accountId: membership.organizationId,
+        uploadedByUserId: person.userId,
+        contentType: uploaded.contentType,
+        bytes: uploaded.bytes,
+      });
+      if (!stored.ok) return stored;
+
+      logo = stored.url;
     }
 
-    if (branding && !can(context.actor, "organization.update", resource)) {
-      return refusal("forbidden", "Only an owner or admin can change the account's picture.");
-    }
+    const view =
+      logo === undefined
+        ? null
+        : await context.organizations.view({
+            userId: person.userId,
+            accountId: membership.organizationId,
+          });
+    const previousLogo = view === null ? null : view.account.logo;
 
     try {
       if (name !== undefined) {
@@ -106,6 +125,8 @@ export const organizationUpdate = defineCapability<
     } catch (error) {
       return accountRefusal(error);
     }
+
+    if (logo !== undefined) await removeImage(context, previousLogo);
 
     const saved: { name?: string; logo?: string | null } = {};
     if (name !== undefined) saved.name = name;

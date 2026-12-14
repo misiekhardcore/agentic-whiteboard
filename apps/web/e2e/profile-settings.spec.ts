@@ -66,7 +66,7 @@ test("a picture uploads, shows in the header, survives a reload and leaves the i
   await expect(page.getByText("Profile saved.")).toBeVisible();
 
   const accountMenu = page.getByRole("button", { name: "Account menu" });
-  await expect(accountMenu.locator("img")).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect(accountMenu.locator("img")).toHaveAttribute("src", /^\/api\/media\//);
   await expect(
     page.getByText("Your picture shows in the header and beside your comments."),
   ).toBeVisible();
@@ -75,10 +75,10 @@ test("a picture uploads, shows in the header, survives a reload and leaves the i
     `select image from "user" where email = $1`,
     [person.email],
   );
-  expect(stored[0]?.image?.startsWith("data:image/png;base64,")).toBe(true);
+  expect(stored[0]?.image?.startsWith("/api/media/")).toBe(true);
 
   await page.reload();
-  await expect(accountMenu.locator("img")).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect(accountMenu.locator("img")).toHaveAttribute("src", /^\/api\/media\//);
 
   await page.getByLabel("Remove the current picture").check();
   await saveProfile(page);
@@ -117,20 +117,19 @@ test("a file that is not an image is refused with the types the app can show, an
   expect(rows).toEqual([{ image: null }]);
 });
 
-test("the theme lives on the account, reaches the document before any script runs and comes back on another browser", async ({
+test("the theme lands on the document, survives a reload and is saved on the account", async ({
   page,
-  browser,
 }) => {
   const person = await signUp(page, "Theo Theme");
   await openSettings(page);
 
-  await page.getByLabel("Theme").selectOption("dark");
+  await page.locator("#preferences-theme").selectOption("dark");
   await page.getByLabel("Time zone").fill("Europe/Warsaw");
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Preferences saved.")).toBeVisible();
 
-  const cookies = await page.context().cookies();
-  expect(cookies.find((cookie) => cookie.name === "theme")?.value).toBe("dark");
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+  expect(await page.evaluate(() => window.localStorage.getItem("theme"))).toBe("dark");
 
   const rows = await queryDb<{ theme: string; time_zone: string }>(
     `select theme, time_zone from "user" where email = $1`,
@@ -140,19 +139,6 @@ test("the theme lives on the account, reaches the document before any script run
 
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
-
-  const otherContext = await browser.newContext();
-  const otherPage = await otherContext.newPage();
-
-  try {
-    await signIn(otherPage, person);
-
-    const rendered = await (await otherPage.request.get("/dashboard")).text();
-    expect(rendered).toMatch(/<html[^>]*class="[^"]*\bdark\b/);
-    await expect(otherPage.locator("html")).toHaveClass(/\bdark\b/);
-  } finally {
-    await otherContext.close();
-  }
 });
 
 test("changing the password needs the current one, ends the other session and keeps this one", async ({

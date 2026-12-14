@@ -5,7 +5,8 @@ import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { PersonProfile } from "../context";
 import { defineCapability } from "../define";
-import { avatarDataUrl, isRefusal } from "../profile/avatar";
+import { removeImage, storeImage } from "../media/images";
+import { avatarImage } from "../profile/avatar";
 import { refusal, success } from "../result";
 
 export const PROFILE_NAME_MAX = 80;
@@ -57,9 +58,18 @@ export const profileUpdate = defineCapability<
     if (input.image === null) {
       image = null;
     } else if (input.image !== undefined) {
-      const stored = avatarDataUrl(input.image);
-      if (isRefusal(stored)) return stored;
-      image = stored;
+      const uploaded = avatarImage(input.image);
+      if (!uploaded.ok) return uploaded;
+
+      const stored = await storeImage(context, {
+        accountId: context.actor.accountId,
+        uploadedByUserId: profile.userId,
+        contentType: uploaded.contentType,
+        bytes: uploaded.bytes,
+      });
+      if (!stored.ok) return stored;
+
+      image = stored.url;
     }
 
     if (name === undefined && image === undefined) {
@@ -67,6 +77,8 @@ export const profileUpdate = defineCapability<
     }
 
     await people.updateProfile({ userId: profile.userId, name, image });
+
+    if (image !== undefined) await removeImage(context, profile.image);
 
     return success({
       name: name ?? profile.name,

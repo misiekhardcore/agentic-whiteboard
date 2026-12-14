@@ -7,13 +7,13 @@ export const AVATAR_MAX_BYTES = 512 * 1024;
 
 const TYPE_LIST = "PNG, JPEG, GIF, WebP or AVIF";
 
-export function avatarDataUrl({
+export function avatarImage({
   contentType,
   bytes,
 }: {
   contentType: string;
   bytes: unknown;
-}): string | Refusal {
+}): { ok: true; contentType: string; bytes: ArrayBuffer } | Refusal {
   if (!(ALLOWED_MEDIA_TYPES as readonly string[]).includes(contentType)) {
     return refusal("unsupported-type", `Choose an image the app can show: ${TYPE_LIST}.`);
   }
@@ -30,9 +30,5 @@ export function avatarDataUrl({
     return refusal("too-large", "That picture is larger than 512 KB. Choose a smaller one.");
   }
 
-  return `data:${contentType};base64,${Buffer.from(bytes).toString("base64")}`;
-}
-
-export function isRefusal(value: string | Refusal): value is Refusal {
-  return typeof value !== "string";
+  return { ok: true, contentType, bytes };
 }

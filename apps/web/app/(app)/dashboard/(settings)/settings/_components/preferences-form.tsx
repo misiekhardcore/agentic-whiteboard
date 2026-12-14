@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
+import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import type { PersonProfile } from "@v2/capabilities";
 import { useActionState } from "react";
 
@@ -12,6 +13,7 @@ import { updatePreferencesAction } from "../actions";
 import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 
 export function PreferencesForm({ profile }: { profile: PersonProfile }) {
+  const { setTheme } = useTheme();
   const [state, formAction, pending] = useActionState(
     updatePreferencesAction,
     EMPTY_AUTH_FORM_STATE,
@@ -26,6 +28,7 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
             id="preferences-theme"
             name="theme"
             defaultValue={profile.theme}
+            onChange={(event) => setTheme(event.target.value)}
             className="border-input bg-background h-9 rounded-md border px-3 text-sm"
           >
             <option value="system">System</option>

@@ -21,26 +21,27 @@ the answer. Each one describes the whole operation, and nothing measures the
 block: the guard that capped its size is gone, because a per-call character
 count cannot see whether the prompt still fits.
 
-## The picture belongs to the person
+## A picture is an uploaded image
 
-`media` stores one image for a workspace and its rule needs `workspace.write`. A
-person's picture is not a workspace file, so `profile.update` stores it on
-`user.image` as a small data URL, valid only for the image types the media
-allow-list names and capped at 512 KB. Nothing else reads that column. A shared
-organization's logo uses the same encoding on `organization.logo`, and only an
-owner or admin writes it.
+`media` stores one image for a workspace and its rule needs `workspace.write`, so
+a picture is not a workspace file. `profile.update` and `organization.update`
+put the bytes in the same media storage through `storeImage` and keep the address
+it answers, `/api/media/<id>`, on `user.image` or `organization.logo`. The types
+are the media allow-list and the cap is 512 KB. `/api/media/[id]` reads the row
+back: `can()` lets the account read it and lets the uploader read their own
+picture in every account, so a personal picture still shows after the account
+switcher moves the session to an organization. Replacing or removing a picture
+deletes the row and the object it named. A social sign-in leaves an outside URL
+in the same column, and `removeImage` leaves that URL alone.
 
-## The theme is mirrored in a cookie
+## The theme lives in the browser's store
 
-The account row is the source of truth for the theme. Storing it only there
-flashes the default until hydration, so the chosen theme is mirrored in a
-`theme` cookie. The root layout reads the cookie, puts `.dark` on `<html>` when
-the stored choice is dark, and an inline script resolves `system` from the
-operating system before first paint. Signing in and saving preferences refresh
-the cookie from the account row; `/dashboard/settings` is where it changes. The
-sign-in action writes that cookie from the row it just signed in, not from the
-request that still carries the previous browser's cookie: the new session exists
-only in the response, so a request-scoped lookup would find nothing.
+The account row records the theme so the choice can follow the person, and the
+browser needs the choice before the first paint. `next-themes`, mounted in
+`providers.tsx`, keeps it in `localStorage` and runs its own inline script, so
+`<html>` carries `.dark` before any component hydrates. The preferences form
+calls `setTheme` when the selection changes and the save writes the same value to
+the account row. The app keeps no `theme` cookie.
 
 ## The account switcher is the shell's
 

@@ -71,9 +71,9 @@ const row: MediaRow = {
   storageKey: "media-a",
 };
 
-function actorIn(accountId: string): SessionActor {
+function actorIn(accountId: string, userId = "user-1"): SessionActor {
   return {
-    actor: { type: "user", userId: "user-1", accountId },
+    actor: { type: "user", userId, accountId },
     person: { name: "Ada", email: "ada@example.com", emailVerified: true },
     account: { id: accountId, organizationId: accountId, name: "Demo account" },
     role: "owner",
@@ -119,10 +119,16 @@ describe("the file route", () => {
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
   });
 
-  it("answers another account's id as not found", async () => {
-    state.session = actorIn("acct-b");
+  it("answers another person in another account as not found", async () => {
+    state.session = actorIn("acct-b", "user-2");
 
     expect((await get()).status).toBe(404);
+  });
+
+  it("serves the uploader their own picture from every account", async () => {
+    state.session = actorIn("acct-b");
+
+    expect((await get()).status).toBe(200);
   });
 
   it("answers 503 rather than 404 when the deployment stores no media", async () => {

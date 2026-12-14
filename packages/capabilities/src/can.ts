@@ -190,7 +190,9 @@ const THREAD_POLICY: Record<ThreadAction, Record<Caller, ThreadPolicy>> = {
 
 const MEDIA_POLICY: Record<MediaAction, Record<Caller, MediaPolicy>> = {
   "media.read": {
-    user: (actor, resource) => actor.accountId === resource.accountId,
+    user: (actor, resource) =>
+      actor.accountId === resource.accountId ||
+      (actor.type === "user" && actor.userId === resource.uploadedByUserId),
     agent: (actor, resource) => actor.accountId === resource.accountId,
   },
   "media.delete": {

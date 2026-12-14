@@ -1,9 +1,15 @@
-import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
+import type { Actor, MediaStoragePort } from "@v2/contracts";
+import { createInMemoryMediaStorage, createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
-import type { CapabilityContext, PersonGateway, PersonProfile } from "../context";
+import type {
+  CapabilityContext,
+  MediaRow,
+  MediaRowStore,
+  PersonGateway,
+  PersonProfile,
+} from "../context";
 import {
   accountList,
   invoke,
@@ -49,6 +55,31 @@ function people(overrides: Partial<PersonGateway> = {}): PersonGateway {
   };
 }
 
+type Images = {
+  media: MediaStoragePort;
+  mediaRows: MediaRowStore & { all(): MediaRow[] };
+};
+
+function images(): Images {
+  const rows = new Map<string, MediaRow>();
+
+  return {
+    media: createInMemoryMediaStorage(),
+    mediaRows: {
+      findById: (id) => Promise.resolve(rows.get(id) ?? null),
+      insert: (row) => {
+        rows.set(row.id, row);
+        return Promise.resolve();
+      },
+      remove: (id) => {
+        rows.delete(id);
+        return Promise.resolve();
+      },
+      all: () => [...rows.values()],
+    },
+  };
+}
+
 function context(actor: Actor, gateway: PersonGateway): CapabilityContext {
   return {
     actor,
@@ -58,6 +89,7 @@ function context(actor: Actor, gateway: PersonGateway): CapabilityContext {
     billing: unusedBilling,
     threads: unusedThreads,
     people: gateway,
+    ...images(),
   };
 }
 
@@ -83,21 +115,26 @@ describe("profile.read", () => {
 });
 
 describe("profile.update", () => {
-  it("stores the trimmed name and the uploaded picture for the person behind the call", async () => {
+  it("stores the trimmed name and the uploaded picture in the media storage", async () => {
     const updateProfile = vi.fn<
       (input: { userId: string; name?: string; image?: string | null }) => Promise<void>
     >(() => Promise.resolve());
+    const stored = images();
 
-    const result = await invoke(profileUpdate, context(person, people({ updateProfile })), {
-      name: "  Dana  ",
-      image: { contentType: "image/png", bytes: png() },
-    });
+    const result = await invoke(
+      profileUpdate,
+      { ...context(person, people({ updateProfile })), ...stored },
+      { name: "  Dana  ", image: { contentType: "image/png", bytes: png() } },
+    );
 
     expect(result).toMatchObject({ ok: true, name: "Dana" });
     expect(updateProfile).toHaveBeenCalledTimes(1);
     const input = updateProfile.mock.calls[0]?.[0];
     expect(input).toMatchObject({ userId: "user-1", name: "Dana" });
-    expect(input?.image).toMatch(/^data:image\/png;base64,/);
+    expect(input?.image).toMatch(/^\/api\/media\/[0-9a-f-]{36}$/);
+    expect(stored.mediaRows.all()).toMatchObject([
+      { accountId: "user-1", uploadedByUserId: "user-1", contentType: "image/png" },
+    ]);
   });
 
   it("clears the picture when the person removes it", async () => {

@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { routes, signInPath } from "@/src/routes";
@@ -13,8 +13,6 @@ import {
 import { type AuthFormState } from "@/src/server/identity/formState";
 import { isOAuthProvider, startProviderSignIn } from "@/src/server/identity/providerSignIn";
 import { safeRedirectTo } from "@/src/server/identity/safeRedirectTo";
-import { loadProfileById } from "@/src/server/settings";
-import { THEME_COOKIE, THEME_MAX_AGE_SECONDS } from "@/src/server/theme";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -36,16 +34,6 @@ export async function signInAction(
   const requestHeaders = await headers();
   const result = await signIn({ email, password, headers: requestHeaders });
   if (!result.ok) return { error: result.error, values: { email } };
-
-  const profile = await loadProfileById(result.userId);
-  if (profile !== null) {
-    (await cookies()).set(THEME_COOKIE, profile.theme, {
-      path: "/",
-      maxAge: THEME_MAX_AGE_SECONDS,
-      sameSite: "lax",
-      httpOnly: true,
-    });
-  }
 
   redirect(redirectTo ?? routes.home);
 }

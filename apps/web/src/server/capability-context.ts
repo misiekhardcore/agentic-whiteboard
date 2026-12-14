@@ -17,6 +17,8 @@ export function capabilityContext(session: SessionActor, headers?: Headers): Cap
     people: peopleGateway(headers),
     billing: dependencies.billing,
     threads: dependencies.threads,
+    media: dependencies.media,
+    mediaRows: dependencies.mediaRows,
     audit: dependencies.audit,
     publishChanges: changesPublisher(),
   };
