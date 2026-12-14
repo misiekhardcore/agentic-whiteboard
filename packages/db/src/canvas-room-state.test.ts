@@ -5,22 +5,18 @@ import { DatabaseSync } from "node:sqlite";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  ensureCanvasRoomStateTable,
-  readCanvasRoomState,
-  updateCanvasRoomState,
-  writeCanvasRoomState,
-} from "./canvas-room-state";
+import { createSqliteCanvasRoomStateStore, ensureCanvasRoomStateTable } from "./canvas-room-state";
 
 const directories: string[] = [];
 
-function open(): { db: DatabaseSync; path: string } {
+function openStore(roomId = "room-1") {
   const directory = mkdtempSync(join(tmpdir(), "canvas-state-"));
   directories.push(directory);
   const path = join(directory, "room.db");
   const db = new DatabaseSync(path);
   ensureCanvasRoomStateTable(db);
-  return { db, path };
+
+  return { db, path, store: createSqliteCanvasRoomStateStore(db, roomId) };
 }
 
 afterEach(() => {
@@ -29,57 +25,81 @@ afterEach(() => {
   }
 });
 
-describe("the canvas room state", () => {
-  it("starts at revision 1 with nothing applied and nothing revoked", () => {
-    const { db } = open();
+describe("the canvas room state store", () => {
+  it("starts a room at revision 1 with nothing applied and nothing revoked", () => {
+    const { store } = openStore();
 
-    expect(readCanvasRoomState(db, "room-1")).toEqual({
+    expect(store.read()).toEqual({ revision: 1, applied: {}, revoked: false });
+  });
+
+  it("advances the revision and records the action when it applies one", () => {
+    const { store } = openStore();
+
+    expect(store.apply({ actionId: "call-1", mode: "server" })).toEqual({
+      revision: 2,
+      applied: { "call-1": 2 },
+      revoked: false,
+    });
+    expect(store.read()).toEqual({ revision: 2, applied: { "call-1": 2 }, revoked: false });
+  });
+
+  it("parks a client action at revision zero until the board acks it", () => {
+    const { store } = openStore();
+
+    expect(store.apply({ actionId: "call-1", mode: "client" })).toEqual({
       revision: 1,
-      applied: {},
+      applied: { "call-1": 0 },
+      revoked: false,
+    });
+
+    expect(store.ack({ actionId: "call-1", revision: 2 })).toEqual({
+      revision: 2,
+      applied: { "call-1": 2 },
       revoked: false,
     });
   });
 
+  it("refuses an ack for a stale revision or an action that is not waiting", () => {
+    const { store } = openStore();
+    store.apply({ actionId: "call-1", mode: "client" });
+
+    expect(store.ack({ actionId: "call-1", revision: 3 })).toBeNull();
+    expect(store.ack({ actionId: "call-2", revision: 2 })).toBeNull();
+    expect(store.read()).toEqual({ revision: 1, applied: { "call-1": 0 }, revoked: false });
+  });
+
+  it("records revoke and restore", () => {
+    const { store } = openStore();
+
+    expect(store.revoke(true).revoked).toBe(true);
+    expect(store.read().revoked).toBe(true);
+    expect(store.revoke(false).revoked).toBe(false);
+    expect(store.read().revoked).toBe(false);
+  });
+
   it("keeps the revision, the applied actions and the revoke flag across a reopen", () => {
-    const first = open();
-    writeCanvasRoomState(first.db, "room-1", {
-      revision: 3,
-      applied: { "call-1": 2, "call-2": 0 },
-      revoked: true,
-    });
+    const first = openStore();
+    first.store.apply({ actionId: "call-1", mode: "server" });
+    first.store.apply({ actionId: "call-2", mode: "client" });
+    first.store.revoke(true);
     first.db.close();
 
     const reopened = new DatabaseSync(first.path);
-    expect(readCanvasRoomState(reopened, "room-1")).toEqual({
-      revision: 3,
+    const store = createSqliteCanvasRoomStateStore(reopened, "room-1");
+    expect(store.read()).toEqual({
+      revision: 2,
       applied: { "call-1": 2, "call-2": 0 },
       revoked: true,
     });
     reopened.close();
   });
 
-  it("writes the state a change returns, and nothing when it throws", () => {
-    const { db } = open();
-
-    expect(
-      updateCanvasRoomState(db, "room-1", (state) => ({ ...state, revision: state.revision + 1 })),
-    ).toEqual({ revision: 2, applied: {}, revoked: false });
-    expect(readCanvasRoomState(db, "room-1").revision).toBe(2);
-
-    expect(() =>
-      updateCanvasRoomState(db, "room-1", () => {
-        throw new Error("stale action");
-      }),
-    ).toThrow("stale action");
-    expect(readCanvasRoomState(db, "room-1").revision).toBe(2);
-  });
-
   it("falls back to nothing applied and not revoked for a row it cannot read", () => {
-    const { db } = open();
+    const { db, store } = openStore("room-2");
     db.prepare(
       "INSERT INTO canvas_room_state (room_id, revision, applied_json, revoked_json) VALUES (?, ?, ?, ?)",
     ).run("room-2", 4, "not json", "not json");
 
-    expect(readCanvasRoomState(db, "room-2")).toEqual({ revision: 4, applied: {}, revoked: false });
+    expect(store.read()).toEqual({ revision: 4, applied: {}, revoked: false });
   });
 });

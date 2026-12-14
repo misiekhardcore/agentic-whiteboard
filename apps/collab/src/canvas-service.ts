@@ -12,6 +12,7 @@ import {
   mintRoomToken as mintRoomTokenOriginal,
 } from "@v2/contracts";
 import type { ApplyMode } from "@v2/contracts";
+import { createSqliteCanvasRoomStateStore } from "@v2/db/canvas-room-state";
 import { createSqliteRoomLeaseStore } from "@v2/db/room-lease";
 import { readJson, ROOM_ROUTES, sendJson, sendRoomOwnerError } from "@v2/http";
 import { WebSocketServer } from "ws";
@@ -88,6 +89,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
       log: (message) => console.error(`[collab] ${message}`),
       onLost: closeRoom,
     });
+    const state = createSqliteCanvasRoomStateStore(db, roomId);
 
     const claim = await leases.claim(roomId);
     if (!claim.ok) {
@@ -103,7 +105,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
 
     let created: CanvasRoom;
     try {
-      created = createCanvasRoom({ db, roomId, accountId });
+      created = createCanvasRoom({ db, state, roomId, accountId });
     } catch (error) {
       await leases.release(roomId);
       db.close();
@@ -191,7 +193,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     if (snapshotMatch?.[1] !== undefined) {
       const roomId = snapshotMatch[1];
       await withRoom(roomId, "", response, async (entry) => {
-        const snapshot = await entry.owner.snapshot();
+        const snapshot = await entry.owner.snapshot(entry.owner.reference);
         sendJson(response, 200, {
           revision: revisionNumber(snapshot.revision),
           content: snapshot.content,
@@ -261,8 +263,9 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
 
       const actionId = raw.actionId;
       const revision = raw.revision;
-      await withRoom(ackRoomId, "", response, (entry) => {
-        sendJson(response, 200, { ok: true, ...entry.owner.ack(actionId, revision) });
+      await withRoom(ackRoomId, "", response, async (entry) => {
+        const acked = await entry.owner.ack(entry.owner.reference, { actionId, revision });
+        sendJson(response, 200, { ok: true, ...acked });
       });
       return;
     }
@@ -271,7 +274,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     if (saveMatch?.[1] !== undefined) {
       const saveRoomId = saveMatch[1];
       await withRoom(saveRoomId, "", response, async (entry) => {
-        const saved = await entry.owner.save();
+        const saved = await entry.owner.save(entry.owner.reference);
         sendJson(response, 200, { revision: revisionNumber(saved.revision) });
       });
       return;
@@ -281,7 +284,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     if (revokeMatch?.[1] !== undefined) {
       const revokeRoomId = revokeMatch[1];
       await withRoom(revokeRoomId, "", response, async (entry) => {
-        await entry.owner.revoke();
+        await entry.owner.revoke(entry.owner.reference);
         sendJson(response, 204, null);
       });
       return;
@@ -291,7 +294,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     if (restoreMatch?.[1] !== undefined) {
       const restoreRoomId = restoreMatch[1];
       await withRoom(restoreRoomId, "", response, async (entry) => {
-        await entry.owner.restore();
+        await entry.owner.restore(entry.owner.reference);
         sendJson(response, 204, null);
       });
       return;
