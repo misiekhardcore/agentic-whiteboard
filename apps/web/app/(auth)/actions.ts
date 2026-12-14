@@ -31,7 +31,8 @@ export async function signInAction(
     return { error: "Enter your email and password.", values: { email } };
   }
 
-  const result = await signIn({ email, password, headers: await headers() });
+  const requestHeaders = await headers();
+  const result = await signIn({ email, password, headers: requestHeaders });
   if (!result.ok) return { error: result.error, values: { email } };
 
   redirect(redirectTo ?? routes.home);

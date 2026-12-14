@@ -160,13 +160,46 @@ export type OrganizationFacts = {
 };
 
 export type OrganizationView = {
-  account: { id: string; name: string; personal: boolean };
-  role: Role | null;
+  account: { id: string; name: string; slug: string; logo: string | null; personal: boolean };
+  role: Role;
   facts: OrganizationFacts;
   owned: AccountSummary[];
   memberOf: AccountSummary[];
   members: MemberRecord[];
   invitations: PendingInvitation[];
+};
+
+export type Theme = "light" | "dark" | "system";
+
+export type PersonProfile = {
+  userId: string;
+  name: string;
+  email: string;
+  emailVerified: boolean;
+  image: string | null;
+  theme: Theme;
+  timeZone: string;
+  hasPassword: boolean;
+};
+
+export type AccountChoice = {
+  id: string;
+  name: string;
+  role: Role | null;
+  personal: boolean;
+};
+
+export type PersonGateway = {
+  profile(userId: string): Promise<PersonProfile | null>;
+  updateProfile(input: { userId: string; name?: string; image?: string | null }): Promise<void>;
+  updatePreferences(input: { userId: string; theme?: Theme; timeZone?: string }): Promise<void>;
+  changePassword(input: {
+    userId: string;
+    currentPassword: string;
+    newPassword: string;
+  }): Promise<"changed" | "wrong-password" | "no-password">;
+  revokeSessions(userId: string): Promise<void>;
+  accounts(userId: string): Promise<AccountChoice[]>;
 };
 
 export type OrganizationGateway = {
@@ -178,6 +211,8 @@ export type OrganizationGateway = {
   invite(input: { organizationId: string; email: string; role: Role }): Promise<void>;
   remove(input: { organizationId: string; memberId: string }): Promise<void>;
   changeRole(input: { organizationId: string; memberId: string; role: Role }): Promise<void>;
+  rename(input: { organizationId: string; name: string }): Promise<void>;
+  setLogo(input: { organizationId: string; logo: string | null }): Promise<void>;
 };
 
 export type ChangesPublisher = (batches: readonly ChangeBatch[]) => void;
@@ -262,6 +297,7 @@ export type CapabilityContext = {
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
   organizations: OrganizationGateway;
+  people?: PersonGateway;
   billing: BillingGateway;
   threads: ChatThreadReader;
   media?: MediaStoragePort;

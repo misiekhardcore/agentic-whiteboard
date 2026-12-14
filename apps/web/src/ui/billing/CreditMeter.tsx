@@ -5,10 +5,10 @@ import type { ShellUsage } from "../usage";
 function countLabel(usage: ShellUsage): string {
   if (usage.limit <= 0) return `${usage.used} credits`;
   if (usage.reserved > 0) {
-    return `${usage.used} + ${usage.reserved} reserved / ${usage.limit} credits`;
+    return `${usage.used + usage.reserved}/${usage.limit}`;
   }
 
-  return `${usage.used} / ${usage.limit} credits`;
+  return `${usage.used}/${usage.limit}`;
 }
 
 export function CreditMeter({ usage, className }: { usage: ShellUsage; className?: string }) {

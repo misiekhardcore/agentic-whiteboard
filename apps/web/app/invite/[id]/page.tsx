@@ -11,6 +11,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { Providers } from "../../providers";
+
 import { AcceptInvitationForm } from "./accept-form";
 
 import { routes, signInPath, signUpPath } from "@/src/routes";
@@ -71,21 +73,23 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[id]
   );
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-muted px-4 py-16">
-      <div className="w-full max-w-sm">
-        <Card>
-          <CardHeader>
-            <CardTitle>Join {invitation.organizationName}</CardTitle>
-            <CardDescription>
-              {invitation.inviterName} invited{" "}
-              <span className="text-foreground">{invitation.email}</span> to join as{" "}
-              {invitation.role}.
-            </CardDescription>
-          </CardHeader>
+    <Providers>
+      <main className="flex min-h-svh items-center justify-center bg-muted px-4 py-16">
+        <div className="w-full max-w-sm">
+          <Card>
+            <CardHeader>
+              <CardTitle>Join {invitation.organizationName}</CardTitle>
+              <CardDescription>
+                {invitation.inviterName} invited{" "}
+                <span className="text-foreground">{invitation.email}</span> to join as{" "}
+                {invitation.role}.
+              </CardDescription>
+            </CardHeader>
 
-          <CardContent className="flex flex-col gap-4">{content}</CardContent>
-        </Card>
-      </div>
-    </main>
+            <CardContent className="flex flex-col gap-4">{content}</CardContent>
+          </Card>
+        </div>
+      </main>
+    </Providers>
   );
 }

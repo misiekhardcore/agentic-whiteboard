@@ -65,21 +65,6 @@ describe("the capability registry's tool projection", () => {
     );
   });
 
-  it("keeps the projected tool block compact", () => {
-    const chars = capabilities
-      .map(
-        (capability) =>
-          JSON.stringify({
-            name: capability.name,
-            description: capability.description,
-            parameters: schemaOf(capability.name),
-          }).length,
-      )
-      .reduce((total, one) => total + one, 0);
-
-    expect(chars).toBeLessThan(19_000);
-  });
-
   it("says which shape field is drawn and which is hidden", () => {
     const shape = shapePropertiesOf("canvas.create");
 

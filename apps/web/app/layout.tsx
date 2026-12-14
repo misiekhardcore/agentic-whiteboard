@@ -5,11 +5,9 @@ import type { ReactNode } from "react";
 import { FONT_CLASSNAMES } from "./fonts";
 import { siteMetadata } from "./metadata/siteMetadata";
 import { siteViewport } from "./metadata/siteViewport";
-import { Providers } from "./providers";
 
 export const metadata = siteMetadata;
 export const viewport = siteViewport;
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
@@ -19,7 +17,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
     >
       <body className="min-h-svh bg-background font-sans text-foreground antialiased">
-        <Providers>{children}</Providers>
+        {children}
       </body>
     </html>
   );

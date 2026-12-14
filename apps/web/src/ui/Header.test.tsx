@@ -10,7 +10,7 @@ import type { SessionActor } from "@/src/server/identity/types";
 
 const session: SessionActor = {
   actor: { type: "user", userId: "user-1", accountId: "org-1" },
-  person: { name: "Ada Lovelace", email: "ada@example.com", emailVerified: true },
+  person: { name: "Ada Lovelace", email: "ada@example.com", emailVerified: true, image: null },
   account: { id: "org-1", organizationId: "org-1", name: "Personal account" },
   role: "member",
 };
@@ -47,7 +47,7 @@ describe("Header", () => {
 
     expect(text).toContain("WorkspAIce");
     expect(text).toContain("Free");
-    expect(text).toContain("3 / 20 credits");
+    expect(text).toContain("3/20");
     expect(text).toContain("AL");
     expect(text).toContain("Dashboard");
   });
@@ -67,6 +67,6 @@ describe("Header", () => {
     const text = textOf(null);
 
     expect(text).toContain("WorkspAIce");
-    expect(text).not.toContain("3 / 20");
+    expect(text).not.toContain("3/20");
   });
 });

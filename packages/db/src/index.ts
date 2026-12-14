@@ -42,6 +42,8 @@ export type {
   OrganizationStore,
   OrganizationViewRow,
 } from "./organization-store";
+export { createProfileStore } from "./profile-store";
+export type { AccountChoiceRow, PersonProfileRow, ProfileStore, Theme } from "./profile-store";
 export { createRateLimitStore, rateLimitStores } from "./rate-limit-store";
 export type {
   RateLimitClient,

@@ -120,6 +120,13 @@
       "when": 1797600000000,
       "tag": "0017_workspace_board",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797700000000,
+      "tag": "0018_profile_settings",
+      "breakpoints": true
     }
   ]
 }

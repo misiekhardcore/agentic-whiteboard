@@ -61,7 +61,7 @@ describe("the organization store", () => {
 
     expect(personal).toMatchObject({
       account: { id: "user-bob", personal: true },
-      role: null,
+      role: "owner",
       owned: [],
       members: [],
       invitations: [],

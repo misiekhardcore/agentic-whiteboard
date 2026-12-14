@@ -11,6 +11,7 @@ export type ChangeBatch = {
 };
 
 export const CHANGE_KEYS = {
+  profile: "profile",
   workspaces: "workspaces",
   threads: "threads",
   credits: "credits",

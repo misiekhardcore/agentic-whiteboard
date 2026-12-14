@@ -139,15 +139,32 @@ export async function joinDemoAccount(email: string, role = "owner"): Promise<vo
   );
 }
 
-export async function setActiveDemoAccount(page: Page): Promise<void> {
+export async function setActiveAccount(page: Page, organizationId: string): Promise<void> {
   const response = await page.request.post("/api/auth/organization/set-active", {
-    data: { organizationId: "acct_demo" },
+    data: { organizationId },
     headers: { origin: new URL(page.url()).origin },
   });
 
   if (!response.ok()) {
     throw new Error(`set-active failed with ${response.status()}: ${await response.text()}`);
   }
+}
+
+export async function setActiveDemoAccount(page: Page): Promise<void> {
+  await setActiveAccount(page, "acct_demo");
+}
+
+export async function signIn(
+  page: Page,
+  { email, password }: { email: string; password: string },
+): Promise<void> {
+  await page.context().setExtraHTTPHeaders({ "x-forwarded-for": randomAddress() });
+
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL((url) => url.pathname === "/dashboard");
 }
 
 export async function enterDemoWorkspace(page: Page): Promise<E2EPerson> {

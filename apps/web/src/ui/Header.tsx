@@ -1,5 +1,6 @@
 import { Badge } from "@konopskidev/ui/components/badge";
 import { SidebarTrigger } from "@konopskidev/ui/components/sidebar";
+import type { AccountOption } from "@v2/capabilities";
 
 import { AccountMenu } from "./AccountMenu";
 import { UpgradeControl } from "./billing/UpgradeControl";
@@ -16,16 +17,18 @@ export function Header({
   session,
   navigation,
   usage,
+  accounts = [],
 }: {
   session: SessionActor;
   navigation: Navigation;
   usage: ShellUsage | null;
+  accounts?: AccountOption[];
 }) {
   const dashboard = navigation.primary.find((item) => item.href === routes.dashboard);
 
   return (
     <header className="flex h-(--app-header-height) shrink-0 items-center justify-between gap-4 border-b border-border px-4 sm:px-6">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2 no-underline">
         <SidebarTrigger />
 
         <BrandLockup href={routes.dashboard} textClassName="whitespace-nowrap" />
@@ -47,10 +50,9 @@ export function Header({
           </>
         )}
 
-        <span data-slot="account-switcher" className="contents" />
         <span data-slot="notifications" className="contents" />
 
-        <AccountMenu session={session} />
+        <AccountMenu session={session} accounts={accounts} />
       </div>
     </header>
   );

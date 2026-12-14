@@ -6,10 +6,16 @@ import {
   CardTitle,
 } from "@konopskidev/ui/components/card";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+
+import { PreferencesForm } from "./_components/preferences-form";
+import { ProfileForm } from "./_components/profile-form";
+import { SecurityForm } from "./_components/security-form";
 
 import { routes, signInPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
+import { loadProfile } from "@/src/server/settings";
 
 export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
@@ -18,39 +24,45 @@ export default async function SettingsPage() {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardSettings));
 
+  const profile = await loadProfile(session, await headers());
+  if (profile === null) return null;
+
   return (
     <>
       <header className="flex flex-col gap-1">
-        <h1 className="font-display text-h2 font-semibold">Settings</h1>
-        <p className="text-sm text-muted-foreground">
-          The account you are acting in and the person acting in it.
+        <h1 className="font-display text-h2 font-semibold">Profile</h1>
+        <p className="text-muted-foreground text-sm">
+          Your name, picture and preferences follow you to every account and every device.
         </p>
       </header>
 
       <Card>
         <CardHeader>
-          <CardTitle>Your account</CardTitle>
-          <CardDescription>Read from the session on every request.</CardDescription>
+          <CardTitle>Profile</CardTitle>
+          <CardDescription>How you appear across the product.</CardDescription>
         </CardHeader>
         <CardContent>
-          <dl className="grid gap-3 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-muted-foreground">Name</dt>
-              <dd className="font-medium">{session.person.name}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Email</dt>
-              <dd className="font-medium">{session.person.email}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Account</dt>
-              <dd className="font-medium">{session.account.name}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Role</dt>
-              <dd className="font-medium">{session.role ?? "Personal account"}</dd>
-            </div>
-          </dl>
+          <ProfileForm profile={profile} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Preferences</CardTitle>
+          <CardDescription>The theme and the time zone you read the product in.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <PreferencesForm profile={profile} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Security</CardTitle>
+          <CardDescription>Your password and the sessions that hold it.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <SecurityForm hasPassword={profile.hasPassword} />
         </CardContent>
       </Card>
     </>

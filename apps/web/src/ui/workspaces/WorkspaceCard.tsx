@@ -1,7 +1,8 @@
 import { Badge } from "@konopskidev/ui/components/badge";
 import type { WorkspaceStatus, WorkspaceSurface } from "@v2/contracts";
-import { FileText, PenTool } from "lucide-react";
 import Link from "next/link";
+
+import { initialsOf } from "../initials";
 
 import { dayLabel } from "./activityLabel";
 import { WorkspaceCardMenu } from "./WorkspaceCardMenu";
@@ -22,20 +23,6 @@ export type WorkspaceCardWorkspace = {
   archivedAt?: string | null;
 };
 
-const SURFACES: Record<WorkspaceSurface, { Icon: typeof FileText; label: string }> = {
-  doc: { Icon: FileText, label: "Document" },
-  canvas: { Icon: PenTool, label: "Canvas" },
-};
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
 export function WorkspaceCard({
   workspace,
   showStage = true,
@@ -51,21 +38,18 @@ export function WorkspaceCard({
   const timestamp = archived
     ? `Archived ${dayLabel(workspace.archivedAt ?? "")}`
     : `Last activity ${workspace.lastActivity}${workspace.touchedBy === null ? "" : ` · ${workspace.touchedBy}`}`;
-  const surfaceLabels = workspace.surfaces.map((surface) => SURFACES[surface].label);
 
   return (
     <Wrapper className="card flex h-full flex-col gap-3 p-4 transition-colors hover:border-primary/40">
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="truncate font-medium">
-            <Link
-              href={routes.workspace(workspace.id)}
-              draggable={false}
-              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {workspace.name}
-            </Link>
-          </h2>
+          <Link
+            href={routes.workspace(workspace.id)}
+            draggable={false}
+            className="text-inherit no-underline"
+          >
+            <h2 className="truncate font-medium">{workspace.name}</h2>
+          </Link>
           <p className="line-clamp-2 min-h-10 text-sm text-muted-foreground">
             {workspace.description ?? "No description yet."}
           </p>
@@ -84,26 +68,14 @@ export function WorkspaceCard({
                 aria-hidden
                 className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-medium uppercase"
               >
-                {initials(workspace.creator)}
+                {initialsOf(workspace.creator)}
               </span>
               <span className="truncate">{workspace.creator}</span>
             </>
           )}
         </span>
 
-        <span className="flex shrink-0 items-center gap-2">
-          <span
-            className="flex items-center gap-1.5"
-            aria-label={`Surfaces: ${surfaceLabels.join(", ")}`}
-          >
-            {workspace.surfaces.map((surface) => {
-              const { Icon } = SURFACES[surface];
-              return <Icon key={surface} aria-hidden className="size-4" />;
-            })}
-          </span>
-
-          {!!showStage && <Badge variant="secondary">{workspace.statusLabel}</Badge>}
-        </span>
+        {!!showStage && <Badge variant="secondary">{workspace.statusLabel}</Badge>}
       </div>
     </Wrapper>
   );

@@ -28,12 +28,12 @@ describe("navigationFor", () => {
   });
 
   it("shows the Members section to owners and admins", () => {
-    expect(settingsFor("owner")).toEqual(["General", "Billing", "Members"]);
-    expect(settingsFor("admin")).toEqual(["General", "Billing", "Members"]);
+    expect(settingsFor("owner")).toEqual(["Profile", "Billing", "Members"]);
+    expect(settingsFor("admin")).toEqual(["Profile", "Billing", "Members"]);
   });
 
   it("hides the Members section from a member but keeps Billing visible", () => {
-    expect(settingsFor("member")).toEqual(["General", "Billing"]);
+    expect(settingsFor("member")).toEqual(["Profile", "Billing"]);
   });
 
   it("groups the sidebar after v1, without the entries that have no page", () => {
@@ -67,6 +67,6 @@ describe("navigationFor", () => {
   });
 
   it("names the Organization section on a personal account, which has no member list", () => {
-    expect(settingsFor(null)).toEqual(["General", "Billing", "Organization"]);
+    expect(settingsFor(null)).toEqual(["Profile", "Billing", "Organization"]);
   });
 });

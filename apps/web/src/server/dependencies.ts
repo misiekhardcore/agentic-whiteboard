@@ -9,6 +9,7 @@ import { resolveCanvasService } from "./canvas-service";
 import { databaseHandle } from "./database";
 import { resolveDocService } from "./doc-service";
 import { organizationGateway } from "./identity/organization-gateway";
+import { peopleGateway } from "./identity/people-gateway";
 import { mediaStorage } from "./media";
 import { threadGateway } from "./thread-gateway";
 import type { AppDependencies } from "./workspace-view";
@@ -78,6 +79,7 @@ export function getDependencies(): AppDependencies {
       canvas: asRoomService(canvas),
     }),
     organizations: organizationGateway(),
+    people: peopleGateway(),
     billing: billingGateway(),
     threads: threadGateway(),
     media: mediaStorage(),

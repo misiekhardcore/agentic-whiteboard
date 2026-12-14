@@ -36,9 +36,6 @@ describe("WorkspaceCard", () => {
     expect(text).toContain("Onboarding flow");
     expect(text).toContain("The first week.");
     expect(text).toContain("Ada");
-    expect(renderToStaticMarkup(<WorkspaceCard workspace={card()} />)).toContain(
-      'aria-label="Surfaces: Document, Canvas"',
-    );
     expect(text).toContain("Last activity 2 hours ago · Grace");
     expect(text).toContain("Planning");
   });

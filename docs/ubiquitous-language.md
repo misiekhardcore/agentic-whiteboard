@@ -33,6 +33,10 @@ is a defect.
 | active account   | The account the session is acting as. Switching it changes the session only; no row moves between accounts.                                                | `apps/web` |
 | invitation       | A pending offer to one email address to join an organization with a role. Accepting is the invited person's own act and happens once, and only with a verified address; a spent or expired invitation is refused. | `apps/web` |
 | verified address | An address the person proved they can read by following the link sent to it. Only a verified address can accept an invitation, because registering an address is not owning it. | `apps/web` |
+| profile | The person's own display name and picture, read and changed only by that person. A change renames the author line, the audit rows and the agent's attribution, because those read the person row rather than a copy of the string. | `apps/web` |
+| preferences | The person's own theme and time zone. They follow the person to every device, and `system` follows the operating system. | `apps/web` |
+| picture | An image on a person or on a shared account. The image types are the media allow-list's, and the fallback is initials. A person's picture is not a workspace file. | `packages/capabilities` |
+| account switcher | The shell's one list of every account the person belongs to, with their role, inside the header's account menu. Switching re-scopes the session; the last account used is kept. | `apps/web` |
 | attempt budget | The attempts one action allows one key — an address or an IP — inside a sliding window. It lives in Redis under the action and the key, so every web instance reads one budget; a refusal names the wait. | `apps/web` |
 | identity token | A short-lived Ed25519-signed JWT minted by the auth service that names the person and the account they act in — never a role. `@v2/identity` verifies it against the published JWKS and turns it into the same `actor` a session produces, so a process without a session store can authorize a call. | `packages/identity` |
 

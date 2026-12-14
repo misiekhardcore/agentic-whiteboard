@@ -2,6 +2,7 @@ import type { CapabilityContext, WorkspaceRecord } from "@v2/capabilities";
 import {
   unusedBilling,
   unusedOrganizations,
+  unusedPeople,
   unusedThreads,
   unusedWorkspaces,
 } from "@v2/capabilities/testing";
@@ -39,6 +40,7 @@ function context(record: WorkspaceRecord = workspace): CapabilityContext {
     },
     rooms: createInMemoryRoomOwner(),
     organizations: unusedOrganizations,
+    people: unusedPeople,
     billing: unusedBilling,
     threads: unusedThreads,
   };

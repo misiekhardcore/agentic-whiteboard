@@ -1,7 +1,12 @@
 import { expect } from "vitest";
 
 import type { BillingGateway } from "./billing/types";
-import type { ChatThreadReader, OrganizationGateway, WorkspaceReader } from "./context";
+import type {
+  ChatThreadReader,
+  OrganizationGateway,
+  PersonGateway,
+  WorkspaceReader,
+} from "./context";
 
 export const auditMatching = (subject: Record<string, unknown>): unknown =>
   expect.objectContaining(subject);
@@ -15,6 +20,17 @@ export const unusedOrganizations: OrganizationGateway = {
   invite: () => Promise.reject(new Error("organization.invite was not expected")),
   remove: () => Promise.reject(new Error("organization.remove was not expected")),
   changeRole: () => Promise.reject(new Error("organization.changeRole was not expected")),
+  rename: () => Promise.reject(new Error("organization.rename was not expected")),
+  setLogo: () => Promise.reject(new Error("organization.setLogo was not expected")),
+};
+
+export const unusedPeople: PersonGateway = {
+  profile: () => Promise.resolve(null),
+  updateProfile: () => Promise.reject(new Error("profile.update was not expected")),
+  updatePreferences: () => Promise.reject(new Error("preferences.update was not expected")),
+  changePassword: () => Promise.reject(new Error("password.change was not expected")),
+  revokeSessions: () => Promise.reject(new Error("session.revokeAll was not expected")),
+  accounts: () => Promise.resolve([]),
 };
 
 export const unusedBilling: BillingGateway = {

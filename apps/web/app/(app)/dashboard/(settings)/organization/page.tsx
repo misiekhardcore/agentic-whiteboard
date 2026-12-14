@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@konopskidev/ui/components/card";
+import { can } from "@v2/capabilities";
 import type { AccountSummary, OrganizationView } from "@v2/capabilities";
 import { CHANGE_KEYS } from "@v2/contracts";
 import type { Metadata } from "next";
@@ -17,6 +18,7 @@ import { ResendVerificationForm, SwitchAccountForm } from "./_components/account
 import { CreateOrganizationForm } from "./_components/create-organization-form";
 import { InviteMemberForm } from "./_components/invite-member-form";
 import { ChangeRoleForm, RemoveMemberForm } from "./_components/member-controls";
+import { OrganizationForm } from "./_components/organization-form";
 
 import { requireActor } from "@/src/server/identity/actor";
 import { loadOrganizationView } from "@/src/server/identity/organizations";
@@ -40,6 +42,7 @@ export default async function OrganizationSettingsPage() {
       ) : (
         <SharedAccountSection
           view={view}
+          session={session}
           personUserId={session.actor.userId}
           personEmail={session.person.email}
         />
@@ -145,15 +148,18 @@ function PersonalAccountSection({ view }: { view: OrganizationView }) {
 
 function SharedAccountSection({
   view,
+  session,
   personUserId,
   personEmail,
 }: {
   view: OrganizationView;
+  session: Awaited<ReturnType<typeof requireActor>>;
   personUserId: string;
   personEmail: string;
 }) {
   const isManager = view.role === "owner" || view.role === "admin";
   const isOwner = view.role === "owner";
+  const resource = { accountId: view.account.id, role: view.role };
 
   return (
     <>
@@ -163,6 +169,21 @@ function SharedAccountSection({
           Signed in as {personEmail} · your role is {view.role}
         </p>
       </header>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Organization</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <OrganizationForm
+            name={view.account.name}
+            logo={view.account.logo}
+            address={view.account.slug}
+            canRename={session !== null && can(session.actor, "organization.rename", resource)}
+            canEditLogo={session !== null && can(session.actor, "organization.update", resource)}
+          />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

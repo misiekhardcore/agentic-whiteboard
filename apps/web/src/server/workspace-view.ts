@@ -4,6 +4,7 @@ import type {
   ChatThreadReader,
   MediaRowStore,
   OrganizationGateway,
+  PersonGateway,
   WorkspaceReader,
 } from "@v2/capabilities";
 import type {
@@ -18,6 +19,7 @@ export type AppDependencies = {
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
   organizations: OrganizationGateway;
+  people: PersonGateway;
   billing: BillingGateway;
   threads: ChatThreadReader;
   media: MediaStoragePort;

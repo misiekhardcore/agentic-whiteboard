@@ -30,7 +30,7 @@ export function navigationFor({
   accountId: string;
 }): Navigation {
   const settings: NavigationItem[] = [
-    { href: routes.dashboardSettings, label: "General" },
+    { href: routes.dashboardSettings, label: "Profile" },
     { href: routes.dashboardBilling, label: "Billing" },
   ];
 

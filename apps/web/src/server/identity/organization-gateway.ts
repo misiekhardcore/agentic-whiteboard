@@ -20,7 +20,7 @@ function roleOf(value: string | null): Role {
 function viewOf(row: OrganizationViewRow): OrganizationView {
   return {
     account: row.account,
-    role: row.role === null ? null : roleOf(row.role),
+    role: roleOf(row.role),
     facts: row.facts,
     owned: row.owned.map((account) => ({ ...account, role: roleOf(account.role) })),
     memberOf: row.memberOf.map((account) => ({ ...account, role: roleOf(account.role) })),
@@ -152,6 +152,10 @@ export function organizationGateway(headers?: Headers): OrganizationGateway {
         throw new AccountActionError("invalid-input", "That member could not be found.");
       }
     },
+
+    rename: ({ organizationId, name }) => organizationStore().rename({ organizationId, name }),
+
+    setLogo: ({ organizationId, logo }) => organizationStore().setLogo({ organizationId, logo }),
 
     async changeRole({ organizationId, memberId, role }) {
       try {

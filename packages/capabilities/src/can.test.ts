@@ -113,6 +113,29 @@ describe("can", () => {
   });
 });
 
+describe("can: media", () => {
+  const picture = { accountId: "org-1", uploadedByUserId: "user-1" };
+
+  it("lets the account read the picture", () => {
+    expect(can(person("org-1"), "media.read", picture)).toBe(true);
+    expect(can(agent("org-1"), "media.read", picture)).toBe(true);
+  });
+
+  it("lets the uploader read their own picture in every account", () => {
+    expect(can(person("user-1"), "media.read", picture)).toBe(true);
+    expect(can(person("org-2"), "media.read", picture)).toBe(true);
+  });
+
+  it("keeps another person outside the account away", () => {
+    const outsider = { type: "user" as const, userId: "user-2", accountId: "user-2" };
+
+    expect(can(outsider, "media.read", picture)).toBe(false);
+    expect(can(agent("org-2"), "media.read", { ...picture, uploadedByUserId: "user-2" })).toBe(
+      false,
+    );
+  });
+});
+
 describe("can: account management", () => {
   const owner = person("org-1");
   const admin = person("org-1");

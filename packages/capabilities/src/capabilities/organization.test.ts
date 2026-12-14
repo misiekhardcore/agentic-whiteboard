@@ -48,6 +48,8 @@ function gateway(overrides: Partial<OrganizationGateway> = {}): OrganizationGate
     invite: () => Promise.resolve(),
     remove: () => Promise.resolve(),
     changeRole: () => Promise.resolve(),
+    rename: () => Promise.resolve(),
+    setLogo: () => Promise.resolve(),
     ...overrides,
   };
 }
@@ -170,8 +172,8 @@ describe("organization.create", () => {
 describe("organization.read", () => {
   it("answers the personal account's facts without a membership", async () => {
     const view = {
-      account: { id: "user-1", name: "Ada", personal: true },
-      role: null,
+      account: { id: "user-1", name: "Ada", slug: "user-1", logo: null, personal: true },
+      role: "owner" as const,
       facts: { emailVerified: true, ownedOrganizations: 0 },
       owned: [],
       memberOf: [],
@@ -190,7 +192,7 @@ describe("organization.read", () => {
 
   function sharedView(role: "owner" | "admin" | "member") {
     return {
-      account: { id: "org-1", name: "Demo account", personal: false },
+      account: { id: "org-1", name: "Demo account", slug: "demo", logo: null, personal: false },
       role,
       facts: { emailVerified: true, ownedOrganizations: 0 },
       owned: [],

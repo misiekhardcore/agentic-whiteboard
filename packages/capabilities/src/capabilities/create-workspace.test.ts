@@ -5,7 +5,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext, WorkspaceReader } from "../context";
 import { createWorkspace, invoke, WORKSPACE_DESCRIPTION_MAX } from "../index";
-import { auditMatching, unusedOrganizations, unusedThreads, unusedWorkspaces } from "../testing";
+import {
+  auditMatching,
+  unusedOrganizations,
+  unusedPeople,
+  unusedThreads,
+  unusedWorkspaces,
+} from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const agent: Actor = {
@@ -68,6 +74,7 @@ function context(
     },
     rooms: createInMemoryRoomOwner(),
     organizations: unusedOrganizations,
+    people: unusedPeople,
     billing: billingFor(records),
     threads: unusedThreads,
   };

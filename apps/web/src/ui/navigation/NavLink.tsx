@@ -22,8 +22,8 @@ export function NavLink({
       aria-current={ariaCurrent}
       className={
         active
-          ? "font-medium text-foreground"
-          : "text-muted-foreground transition-colors hover:text-foreground"
+          ? "no-underline font-medium text-foreground"
+          : "no-underline text-muted-foreground transition-colors hover:text-foreground"
       }
     >
       {label}
