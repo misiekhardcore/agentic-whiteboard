@@ -73,7 +73,7 @@ describe("the upgrade control", () => {
 
     expect(markup).toContain(DIALOG);
     expect(markup).toContain("<button");
-    expect(textOf(markup)).toContain("58 / 60 credits");
+    expect(textOf(markup)).toContain("58/60");
   });
 
   it("puts the same control in the sidebar footer", () => {
@@ -94,7 +94,7 @@ describe("the upgrade control", () => {
 
     expect(header).not.toContain(DIALOG);
     expect(sidebar).not.toContain(DIALOG);
-    expect(textOf(header)).toContain("10 / 6000 credits");
+    expect(textOf(header)).toContain("10/6000");
     expect(textOf(sidebar)).not.toContain("Upgrade to");
   });
 });

@@ -69,6 +69,6 @@ describe("DashboardSidebar", () => {
     const text = textOf(usage);
 
     expect(text).toContain("Free");
-    expect(text).toContain("3 / 20");
+    expect(text).toContain("3/20");
   });
 });

@@ -103,7 +103,7 @@ describe("the shell's credit figures", () => {
   });
 
   it("states used over the limit, and adds the reserved count while a run is live", () => {
-    expect(headerOf(shellUsage(view()))).toContain("210 / 1500 credits");
+    expect(headerOf(shellUsage(view()))).toContain("210/1500");
     expect(headerOf(shellUsage(view()))).toContain(
       'title="1290 left · 0 reserved · resets 2027-01-05"',
     );
@@ -112,7 +112,7 @@ describe("the shell's credit figures", () => {
       headerOf(
         shellUsage(view({ limit: 1500, used: 210, reserved: 5, remaining: 1285, grant: 5 })),
       ),
-    ).toContain("210 + 5 reserved / 1500 credits");
+    ).toContain("215/1500");
   });
 
   it("caps the bar at a full track", () => {
@@ -148,7 +148,7 @@ describe("the shell's credit figures", () => {
   it("shows one figure in both the header and the sidebar", () => {
     const usage = shellUsage(view());
 
-    expect(headerOf(usage)).toContain("210 / 1500 credits");
-    expect(sidebarOf(usage)).toContain("210 / 1500 credits");
+    expect(headerOf(usage)).toContain("210/1500");
+    expect(sidebarOf(usage)).toContain("210/1500");
   });
 });

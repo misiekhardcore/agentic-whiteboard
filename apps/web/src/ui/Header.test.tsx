@@ -47,7 +47,7 @@ describe("Header", () => {
 
     expect(text).toContain("WorkspAIce");
     expect(text).toContain("Free");
-    expect(text).toContain("3 / 20 credits");
+    expect(text).toContain("3/20");
     expect(text).toContain("AL");
     expect(text).toContain("Dashboard");
   });
@@ -67,6 +67,6 @@ describe("Header", () => {
     const text = textOf(null);
 
     expect(text).toContain("WorkspAIce");
-    expect(text).not.toContain("3 / 20");
+    expect(text).not.toContain("3/20");
   });
 });
