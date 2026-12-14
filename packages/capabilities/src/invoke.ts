@@ -131,7 +131,7 @@ export async function invoke<Input, Output extends object, Resource>(
       try {
         context.publishChanges(batches);
       } catch (error) {
-        void error;
+        console.error("[changes] a publisher rejected a committed write's change keys", error);
       }
     }
   }

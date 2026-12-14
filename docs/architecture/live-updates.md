@@ -124,6 +124,13 @@ outside a request (a seed, a migration, a test harness) has no scheduler, logs
 once and still succeeds. A read declares no change, so a page render publishes
 nothing.
 
+The port's contract: it returns instead of throwing. `invoke` does not trust that,
+because a second implementation would otherwise fail silently — a publisher that
+throws is logged once per committed write, with a `[changes]` prefix and no
+change keys or payloads, and the write stays successful. Delivery is freshness,
+never correctness, so a failed publish must not turn a committed write into a
+refusal.
+
 The tab that made the request does not depend on step 4. A server action's
 response refreshes its own route, and a prompt's response carries the same keys
 so the composer can apply them to the open page. A deployment without Realtime
