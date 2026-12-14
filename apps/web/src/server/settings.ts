@@ -18,11 +18,9 @@ export type SettingsResult =
   { ok: true; notice: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 function refused(refusal: Refusal): SettingsResult {
-  return {
-    ok: false,
-    error: refusal.error,
-    ...(refusal.fieldErrors === undefined ? {} : { fieldErrors: refusal.fieldErrors }),
-  };
+  if (refusal.fieldErrors === undefined) return { ok: false, error: refusal.error };
+
+  return { ok: false, error: refusal.error, fieldErrors: refusal.fieldErrors };
 }
 
 export async function loadProfile(
@@ -56,10 +54,7 @@ export async function updateProfile({
   session: SessionActor;
   headers: Headers;
 }): Promise<SettingsResult> {
-  const result = await invoke(profileUpdate, capabilityContext(session, headers), {
-    ...(name === undefined ? {} : { name }),
-    ...(image === undefined ? {} : { image }),
-  });
+  const result = await invoke(profileUpdate, capabilityContext(session, headers), { name, image });
 
   return result.ok ? { ok: true, notice: "Profile saved." } : refused(result);
 }
@@ -76,8 +71,8 @@ export async function updatePreferences({
   headers: Headers;
 }): Promise<SettingsResult> {
   const result = await invoke(preferencesUpdate, capabilityContext(session, headers), {
-    ...(theme === undefined ? {} : { theme }),
-    ...(timeZone === undefined ? {} : { timeZone }),
+    theme,
+    timeZone,
   });
 
   return result.ok ? { ok: true, notice: "Preferences saved." } : refused(result);

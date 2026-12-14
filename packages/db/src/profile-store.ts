@@ -61,22 +61,14 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
     async updateProfile({ userId, name, image }) {
       await database
         .update(user)
-        .set({
-          ...(name === undefined ? {} : { name }),
-          ...(image === undefined ? {} : { image }),
-          updatedAt: new Date(),
-        })
+        .set({ name, image, updatedAt: new Date() })
         .where(eq(user.id, userId));
     },
 
     async updatePreferences({ userId, theme, timeZone }) {
       await database
         .update(user)
-        .set({
-          ...(theme === undefined ? {} : { theme }),
-          ...(timeZone === undefined ? {} : { timeZone }),
-          updatedAt: new Date(),
-        })
+        .set({ theme, timeZone, updatedAt: new Date() })
         .where(eq(user.id, userId));
     },
 

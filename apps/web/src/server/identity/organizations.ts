@@ -177,10 +177,11 @@ export async function updateOrganization({
   session: SessionActor;
   headers: Headers;
 }): Promise<AccountResult> {
-  const result = await invoke(organizationUpdate, capabilityContext(session, headers), {
-    ...(name === undefined ? {} : { name }),
-    ...(logo === undefined ? {} : { logo }),
-  });
+  const changes: { name?: string; logo?: { contentType: string; bytes: ArrayBuffer } | null } = {};
+  if (name !== undefined) changes.name = name;
+  if (logo !== undefined) changes.logo = logo;
+
+  const result = await invoke(organizationUpdate, capabilityContext(session, headers), changes);
 
   return result.ok ? { ok: true, notice: "Organization saved." } : refusalResult(result);
 }

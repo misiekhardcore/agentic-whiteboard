@@ -107,10 +107,11 @@ export const organizationUpdate = defineCapability<
       return accountRefusal(error);
     }
 
-    return success({
-      ...(name === undefined ? {} : { name }),
-      ...(logo === undefined ? {} : { logo }),
-    });
+    const saved: { name?: string; logo?: string | null } = {};
+    if (name !== undefined) saved.name = name;
+    if (logo !== undefined) saved.logo = logo;
+
+    return success(saved);
   },
   changes: () => [{ key: CHANGE_KEYS.organization, scope: "account" }],
 });

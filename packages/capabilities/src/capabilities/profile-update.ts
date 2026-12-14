@@ -66,11 +66,7 @@ export const profileUpdate = defineCapability<
       return refusal("invalid-input", "Change your name or your picture.");
     }
 
-    await people.updateProfile({
-      userId: profile.userId,
-      ...(name === undefined ? {} : { name }),
-      ...(image === undefined ? {} : { image }),
-    });
+    await people.updateProfile({ userId: profile.userId, name, image });
 
     return success({
       name: name ?? profile.name,

@@ -60,11 +60,7 @@ export const preferencesUpdate = defineCapability<
 
     const timeZone = input.timeZone?.trim();
 
-    await people.updatePreferences({
-      userId: profile.userId,
-      ...(input.theme === undefined ? {} : { theme: input.theme }),
-      ...(timeZone === undefined ? {} : { timeZone }),
-    });
+    await people.updatePreferences({ userId: profile.userId, theme: input.theme, timeZone });
 
     return success({
       theme: input.theme ?? profile.theme,

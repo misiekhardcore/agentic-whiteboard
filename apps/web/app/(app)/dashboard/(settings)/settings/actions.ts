@@ -42,15 +42,12 @@ export async function updateProfileAction(
   const picture = formData.get("picture");
   const file = picture instanceof File && picture.size > 0 ? picture : null;
 
-  const result = await updateProfile({
-    ...(name.length === 0 ? {} : { name }),
-    ...(removed ? { image: null } : {}),
-    ...(file === null
-      ? {}
-      : { image: { contentType: file.type, bytes: await file.arrayBuffer() } }),
-    session,
-    headers: await headers(),
-  });
+  const profile: { name?: string; image?: { contentType: string; bytes: ArrayBuffer } | null } = {};
+  if (name.length > 0) profile.name = name;
+  if (removed) profile.image = null;
+  if (file !== null) profile.image = { contentType: file.type, bytes: await file.arrayBuffer() };
+
+  const result = await updateProfile({ ...profile, session, headers: await headers() });
 
   if (!result.ok) return stateOf(result);
 
@@ -68,12 +65,11 @@ export async function updatePreferencesAction(
   const theme = themeOf(field(formData, "theme"));
   const timeZone = field(formData, "timeZone");
 
-  const result = await updatePreferences({
-    ...(theme === undefined ? {} : { theme }),
-    ...(timeZone.length === 0 ? {} : { timeZone }),
-    session,
-    headers: await headers(),
-  });
+  const preferences: { theme?: Theme; timeZone?: string } = {};
+  if (theme !== undefined) preferences.theme = theme;
+  if (timeZone.length > 0) preferences.timeZone = timeZone;
+
+  const result = await updatePreferences({ ...preferences, session, headers: await headers() });
 
   if (!result.ok) return stateOf(result);
   if (theme !== undefined) {
