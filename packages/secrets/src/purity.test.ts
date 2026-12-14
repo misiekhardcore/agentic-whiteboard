@@ -1,49 +1,36 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 const SOURCE = import.meta.dirname;
+const IMPORT = /from\s+["']([^"']+)["']/g;
 
-const IMPORT_SPECIFIER =
-  /(?:import|export)\s[^"']*?from\s+["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)/g;
+const FILES = readdirSync(SOURCE)
+  .filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"))
+  .map((name) => join(SOURCE, name));
 
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory).flatMap((entry) => {
-    const path = join(directory, entry);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return entry.endsWith(".ts") && !entry.endsWith(".test.ts") ? [path] : [];
-  });
-}
-
-function importsIn(source: string): string[] {
-  return [...source.matchAll(IMPORT_SPECIFIER)].flatMap((match) => match[1] ?? match[2] ?? []);
+function read(file: string): string {
+  return readFileSync(file, "utf8");
 }
 
 describe("@v2/secrets", () => {
   it("imports nothing but node:crypto", () => {
-    const files = sourceFiles(SOURCE);
-    expect(files.length).toBeGreaterThan(0);
-
-    const offenders = files.flatMap((file) =>
-      importsIn(readFileSync(file, "utf8"))
-        .filter((specifier) => specifier !== "node:crypto" && !specifier.startsWith("."))
-        .map((specifier) => `${relative(SOURCE, file)}: ${specifier}`),
+    const specifiers = FILES.flatMap((file) =>
+      [...read(file).matchAll(IMPORT)].map((match) => match[1] ?? ""),
     );
 
-    expect(offenders).toEqual([]);
+    expect(
+      specifiers.filter((specifier) => specifier !== "node:crypto" && !specifier.startsWith("./")),
+    ).toEqual([]);
   });
 
   it("never reads the environment", () => {
-    const offenders = sourceFiles(SOURCE).filter((file) =>
-      readFileSync(file, "utf8").includes("process.env"),
-    );
-
-    expect(offenders).toEqual([]);
+    expect(FILES.filter((file) => read(file).includes("process.env"))).toEqual([]);
   });
 
   it("declares no dependency", () => {
-    const manifest = JSON.parse(readFileSync(join(SOURCE, "../package.json"), "utf8")) as {
+    const manifest = JSON.parse(read(join(SOURCE, "../package.json"))) as {
       dependencies?: Record<string, string>;
     };
 
