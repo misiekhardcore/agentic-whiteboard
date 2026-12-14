@@ -72,11 +72,10 @@ plan-shaped create is a second write path beside the atomic ones.
 - `workspace.create` is ungated. Creating a workspace is not destructive, and
   the ticket that owns destructive gates (#79) remains the only source of
   approval.
-- Every model call now carries all twenty-seven tool schemas — about 13.6k
-  characters, a fixed cost the conversation has to fit beside. The request
-  budget trims the transcript to fit and asks once more with half when a
-  provider refuses the size, and the reads answer in pages rather than whole
-  documents.
+- Every model call carries every capability's tool schema, which is a fixed cost
+  the conversation has to fit beside. The request budget trims the transcript to
+  fit and asks once more with half when a provider refuses the size, and the
+  reads answer in pages rather than whole documents.
 - There is no card, no `data-guidance` part and no save button. An account
   answer is markdown in the transcript, rendered by the same message component
   as every other answer, with its link.
