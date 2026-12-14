@@ -17,7 +17,9 @@ hold. Each capability returns `AGENT_CALL` from `authorize` and
 `refusal("forbidden", AGENT_ANSWERS[name])` from `run`, so the model relays a
 markdown answer and performs no write. The profile and organization capabilities
 project into the tool block because the model must be able to call them to get
-the answer; their descriptions stay short so the block stays inside its budget.
+the answer. Each one describes the whole operation, and nothing measures the
+block: the guard that capped its size is gone, because a per-call character
+count cannot see whether the prompt still fits.
 
 ## The picture belongs to the person
 

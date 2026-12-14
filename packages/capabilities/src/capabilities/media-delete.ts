@@ -13,7 +13,7 @@ export const mediaDelete = defineCapability<
   MediaRow | typeof AGENT_CALL
 >({
   name: "media.delete",
-  description: "Remove your uploaded image.",
+  description: "Remove one of the actor's own uploaded images, its bytes and its row together.",
   input: z.object({ id: z.string().min(1) }),
   authorize: async (context, input) => {
     if (context.actor.type === "agent") return AGENT_CALL;

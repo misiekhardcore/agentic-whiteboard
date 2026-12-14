@@ -17,7 +17,7 @@ export const listWorkspaces = defineCapability<
   { accountId: string }
 >({
   name: "workspace.list",
-  description: "List workspaces, newest first.",
+  description: "List workspaces, newest first: one page with nextCursor and total.",
   input: z.object({
     includeArchived: z.boolean().optional(),
     limit: z.number().int().min(1).max(MAX_LIST_PAGE).optional(),

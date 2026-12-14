@@ -18,7 +18,7 @@ export const readWorkspace = defineCapability<
   WorkspaceRecord
 >({
   name: "workspace.read",
-  description: "Read a workspace.",
+  description: "Read a workspace's name, document revision and read-only state.",
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);

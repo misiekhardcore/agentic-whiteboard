@@ -13,7 +13,7 @@ export const mediaCreate = defineCapability<
   WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "media.create",
-  description: "Store one image for a workspace.",
+  description: "Store one image for a workspace when its declared type is on the list.",
   input: z.object({
     workspaceId: z.string().min(1),
     contentType: z.string().min(1),

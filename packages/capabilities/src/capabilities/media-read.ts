@@ -12,7 +12,7 @@ export const mediaRead = defineCapability<
   MediaRow
 >({
   name: "media.read",
-  description: "Read one stored image.",
+  description: "Read one stored image as bytes, if the actor's account holds it.",
   input: z.object({ id: z.string().min(1) }),
   authorize: async (context, input) => {
     if (context.mediaRows === undefined) return null;

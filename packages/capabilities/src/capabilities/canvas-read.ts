@@ -111,7 +111,7 @@ export const canvasRead = defineCanvasCapability<
   WorkspaceRecord
 >({
   name: "canvas.read",
-  description: "Read canvas shapes in z-order.",
+  description: "Read canvas shapes in z-order with the ids the write verbs take.",
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);

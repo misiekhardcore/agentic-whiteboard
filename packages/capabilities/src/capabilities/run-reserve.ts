@@ -16,7 +16,7 @@ export const runReserve = defineCapability<
   BillingAccount | typeof AGENT_CALL
 >({
   name: "run.reserve",
-  description: "Reserve a run's credits.",
+  description: "Reserve the credits a run needs before it starts.",
   input: z.object({ runId: z.string().min(1) }),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;
