@@ -11,6 +11,7 @@ import type { AccountOption, PersonProfile, Theme } from "@v2/capabilities";
 import type { Refusal } from "@v2/contracts";
 
 import { capabilityContext } from "./capability-context";
+import { peopleGateway } from "./identity/people-gateway";
 import type { SessionActor } from "./identity/types";
 
 export type SettingsResult =
@@ -30,6 +31,10 @@ export async function loadProfile(
 ): Promise<PersonProfile | null> {
   const result = await invoke(profileRead, capabilityContext(session, headers), {});
   return result.ok ? result.profile : null;
+}
+
+export async function loadProfileById(userId: string): Promise<PersonProfile | null> {
+  return peopleGateway().profile(userId);
 }
 
 export async function loadAccounts(

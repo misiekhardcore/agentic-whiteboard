@@ -37,7 +37,10 @@ flashes the default until hydration, so the chosen theme is mirrored in a
 `theme` cookie. The root layout reads the cookie, puts `.dark` on `<html>` when
 the stored choice is dark, and an inline script resolves `system` from the
 operating system before first paint. Signing in and saving preferences refresh
-the cookie from the account row; `/dashboard/settings` is where it changes.
+the cookie from the account row; `/dashboard/settings` is where it changes. The
+sign-in action writes that cookie from the row it just signed in, not from the
+request that still carries the previous browser's cookie: the new session exists
+only in the response, so a request-scoped lookup would find nothing.
 
 ## The account switcher is the shell's
 
@@ -45,3 +48,12 @@ the cookie from the account row; `/dashboard/settings` is where it changes.
 marks the active one. The header renders that one list, and switching writes the
 session's active organization so the next navigation re-scopes the product. The
 session keeps the last account used, so reopening the product returns to it.
+
+## A password change keeps this browser
+
+Ending the other sessions is `revoke-other-sessions`, not `changePassword`'s own
+`revokeOtherSessions` flag. That flag deletes every session and mints a new one,
+which the browser only learns after the response; the action's re-render then
+reads the retired cookie and bounces through sign-in. Changing the password
+first and revoking the others after leaves this session's token valid, so the
+notice appears where the person is standing.

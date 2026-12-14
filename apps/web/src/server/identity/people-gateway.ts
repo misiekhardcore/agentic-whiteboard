@@ -64,13 +64,15 @@ export function peopleGateway(headers?: Headers): PersonGateway {
     async changePassword({ currentPassword, newPassword }) {
       try {
         await auth.api.changePassword({
-          body: { currentPassword, newPassword, revokeOtherSessions: true },
+          body: { currentPassword, newPassword, revokeOtherSessions: false },
           headers: requireHeaders(),
         });
       } catch (error) {
         if (wrongPassword(error)) return "wrong-password";
         throw error;
       }
+
+      await auth.api.revokeOtherSessions({ headers: requireHeaders() });
 
       return "changed";
     },

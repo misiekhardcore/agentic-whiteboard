@@ -10,6 +10,8 @@ import { rateLimitStore } from "./rateLimitStore";
 
 export type AuthResult = { ok: true } | { ok: false; error: string };
 
+export type SignedInResult = { ok: true; userId: string } | { ok: false; error: string };
+
 const FIFTEEN_MINUTES = 15 * 60 * 1_000;
 const HOUR = 60 * 60 * 1_000;
 
@@ -33,7 +35,7 @@ async function spend(
   attempts: { rule: WindowRule; key: string }[],
   now: number,
   store: RateLimitStore,
-): Promise<AuthResult | null> {
+): Promise<{ ok: false; error: string } | null> {
   for (const attempt of attempts) {
     const result = await createSlidingWindowLimiter(attempt.rule, store).check(attempt.key, now);
     if (!result.allowed) {
@@ -56,7 +58,7 @@ function codeOf(error: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
-function refusal(error: unknown, fallback: string): AuthResult {
+function refusal(error: unknown, fallback: string): { ok: false; error: string } {
   console.error(
     "[identity] authentication call failed:",
     error instanceof Error ? error.message : error,
@@ -76,7 +78,7 @@ export async function signIn({
   headers: Headers;
   now?: number;
   store?: RateLimitStore;
-}): Promise<AuthResult> {
+}): Promise<SignedInResult> {
   const limited = await spend(
     [
       { rule: SIGN_IN_ADDRESS, key: `email:${normalizedEmail(email)}` },
@@ -88,12 +90,15 @@ export async function signIn({
   if (limited !== null) return limited;
 
   try {
-    await auth.api.signInEmail({ body: { email: normalizedEmail(email), password }, headers });
+    const signedIn = await auth.api.signInEmail({
+      body: { email: normalizedEmail(email), password },
+      headers,
+    });
+
+    return { ok: true, userId: signedIn.user.id };
   } catch (error) {
     return refusal(error, "Could not sign you in. Try again.");
   }
-
-  return { ok: true };
 }
 
 export async function signUp({
