@@ -124,19 +124,34 @@ describe("invoke and the changes a call declared", () => {
     expect(publishChanges).not.toHaveBeenCalled();
   });
 
-  it("does not fail a committed write when the publisher throws", async () => {
-    const result = await invoke(
-      writer,
-      {
-        ...context(),
-        publishChanges: () => {
-          throw new Error("the scheduler refused the context");
-        },
-      },
-      {},
-    );
+  it("records a throwing publisher once and keeps the committed write", async () => {
+    const failure = new Error("the scheduler refused the context");
+    const records: unknown[][] = [];
+    const log = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      records.push(args);
+    });
 
-    expect(result).toEqual({ ok: true, saved: true });
+    try {
+      const result = await invoke(
+        writer,
+        {
+          ...context(),
+          publishChanges: () => {
+            throw failure;
+          },
+        },
+        {},
+      );
+
+      expect(result).toEqual({ ok: true, saved: true });
+      expect(log).toHaveBeenCalledTimes(1);
+      const [message, ...rest] = records[0] ?? [];
+      expect(String(message)).toMatch(/^\[changes\]/);
+      expect([message, ...rest]).toContain(failure);
+      expect(JSON.stringify(records)).not.toContain("app:org:account-1");
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("runs without a publisher, as a seed script or a test harness does", async () => {
