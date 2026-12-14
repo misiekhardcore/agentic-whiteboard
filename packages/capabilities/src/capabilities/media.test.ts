@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import type { CapabilityContext, MediaRow, MediaRowStore, WorkspaceRecord } from "../index";
 import { invoke, mediaCreate, mediaDelete, mediaRead } from "../index";
-import { unusedBilling, unusedOrganizations, unusedThreads } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const teammate: Actor = { type: "user", userId: "user-2", accountId: "account-1" };
@@ -82,9 +81,6 @@ function context(actor: Actor, driven: Harness = harness()): CapabilityContext &
       save: () => Promise.reject(new Error("rooms.save was not expected")),
       revoke: () => Promise.reject(new Error("rooms.revoke was not expected")),
     },
-    organizations: unusedOrganizations,
-    billing: unusedBilling,
-    threads: unusedThreads,
     media: driven.storage,
     mediaRows: driven.rows,
     ...driven,

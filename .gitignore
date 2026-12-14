@@ -28,3 +28,6 @@ apps/web/public/tldraw/
 
 # Local state from scripts/cloud (database, logs, headless Chromium).
 .tmp-cloud/
+
+# Git worktrees for parallel work.
+.worktrees/

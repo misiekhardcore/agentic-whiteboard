@@ -17,6 +17,10 @@ export async function workspaceLimitFor(
   context: CapabilityContext,
   input: { accountId: string; userId: string },
 ): Promise<WorkspaceLimit> {
+  if (context.billing === undefined) {
+    return { limit: null, plan: defaultPlan(), audience: "person" };
+  }
+
   const account = await context.billing.account({
     userId: input.userId,
     accountId: input.accountId,

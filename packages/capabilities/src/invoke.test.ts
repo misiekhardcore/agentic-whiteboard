@@ -1,26 +1,18 @@
 import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { unusedBilling, unusedOrganizations, unusedWorkspaces, unusedThreads } from "./testing";
+import { absentPorts } from "./absent-ports";
 
-import { defineCapability, invoke, success } from "./index";
+import { defineCapability, invoke, isPreparedCall, success } from "./index";
 import type { CapabilityContext } from "./index";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 
-const context = (actor: Actor = person): CapabilityContext => {
-  const workspaces = { ...unusedWorkspaces };
-  return {
-    actor,
-    workspaces,
-    rooms: createInMemoryRoomOwner(),
-    organizations: unusedOrganizations,
-    billing: unusedBilling,
-    threads: unusedThreads,
-  };
-};
+const context = (actor: Actor = person): CapabilityContext => ({
+  actor,
+  ...absentPorts,
+});
 
 const readLength = defineCapability({
   name: "test.read-length",
@@ -51,13 +43,21 @@ describe("invoke", () => {
     });
   });
 
+  it("returns invalid input as a value from authorize instead of a missing row", async () => {
+    const authorization = await readLength.call.authorize(context(), { value: 42 });
+
+    expect(authorization).toMatchObject({ ok: false, code: "invalid-input" });
+    if (isPreparedCall(authorization)) throw new Error("expected a refusal");
+    expect(authorization.fieldErrors).toHaveProperty("value");
+  });
+
   it("returns invalid input as a value instead of throwing", async () => {
     const result = await invoke(readLength, context(), { value: 42 });
 
     expect(result).toMatchObject({ ok: false, code: "invalid-input" });
   });
 
-  it("renders a null authorization as not found", async () => {
+  it("renders a refused authorization as not found, and never runs the handler", async () => {
     let ran = false;
     const gated = defineCapability({
       name: "test.gated",
@@ -74,6 +74,70 @@ describe("invoke", () => {
 
     expect(result).toMatchObject({ ok: false, code: "not-found" });
     expect(ran).toBe(false);
+  });
+
+  it("runs a prepared call without authorizing it a second time", async () => {
+    const authorize = vi.fn(readLength.authorize);
+    const once = defineCapability({
+      name: "test.authorized-once",
+      description: "Counts its authorization.",
+      input: z.object({ value: z.string() }),
+      authorize,
+      run: (_ctx, _input, resource) => success({ value: resource.value }),
+    });
+
+    const authorization = await once.call.authorize(context(), { value: "hello" });
+    expect(isPreparedCall(authorization)).toBe(true);
+    if (!isPreparedCall(authorization)) throw new Error("expected a prepared call");
+    expect(authorization.args).toEqual({ value: "hello" });
+    expect(authorization.row).toEqual({ value: "hello" });
+
+    const result = await once.call.invoke(context(), authorization);
+
+    expect(result).toEqual({ ok: true, value: "hello" });
+    expect(authorize).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands the handler the caller's context, and fills a port the caller left out", async () => {
+    let received: CapabilityContext | undefined;
+    const inspecting = defineCapability({
+      name: "test.context",
+      description: "Keeps the context it received.",
+      input: z.object({}),
+      run: (context) => {
+        received = context;
+        return success({});
+      },
+    });
+
+    const partial = { actor: person, workspaces: absentPorts.workspaces };
+    await invoke(inspecting, partial, {});
+
+    expect(received?.actor).toEqual(person);
+    expect(received?.workspaces).toBe(absentPorts.workspaces);
+    expect(() => received?.organizations?.facts("user-1")).toThrow(
+      "A port this caller did not provide was touched.",
+    );
+  });
+
+  it("fills a port the caller set to undefined", async () => {
+    let received: CapabilityContext | undefined;
+    const inspecting = defineCapability({
+      name: "test.context-undefined",
+      description: "Keeps the context it received.",
+      input: z.object({}),
+      run: (context) => {
+        received = context;
+        return success({});
+      },
+    });
+
+    await invoke(inspecting, { actor: person, workspaces: undefined }, {});
+
+    expect(received?.workspaces).toBe(absentPorts.workspaces);
+    expect(() => received?.workspaces?.findById("workspace-1")).toThrow(
+      "A port this caller did not provide was touched.",
+    );
   });
 });
 

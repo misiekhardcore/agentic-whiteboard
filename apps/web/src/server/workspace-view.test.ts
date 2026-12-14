@@ -1,12 +1,12 @@
 import type { WorkspaceRecord } from "@v2/capabilities";
-import type { Actor, RoomOwnerPort } from "@v2/contracts";
+import type { RoomOwnerPort } from "@v2/contracts";
 import { RoomOwnerError } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionActor } from "./identity/types";
 
-const actor: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const actor = { type: "user", userId: "user-1", accountId: "account-1" } as const;
 
 const session: SessionActor = {
   actor,
@@ -29,29 +29,18 @@ const state = vi.hoisted((): { rooms: RoomOwnerPort; workspace: WorkspaceRecord 
 }));
 
 vi.mock("@/src/server/dependencies", async () => {
-  const capabilities = await import("@v2/capabilities/testing");
-  const contracts = await import("@v2/contracts/testing");
+  const capabilities = await import("@v2/capabilities");
 
   return {
     getDependencies: () => ({
       workspaces: {
-        ...capabilities.unusedWorkspaces,
+        ...capabilities.absentPorts.workspaces,
         findById: (id: string) =>
           Promise.resolve(
             state.workspace !== null && state.workspace.id === id ? state.workspace : null,
           ),
       },
       rooms: state.rooms,
-      organizations: capabilities.unusedOrganizations,
-      people: capabilities.unusedPeople,
-      billing: capabilities.unusedBilling,
-      threads: capabilities.unusedThreads,
-      media: contracts.unconfiguredMediaStorage(),
-      mediaRows: {
-        findById: () => Promise.resolve(null),
-        insert: () => Promise.reject(new Error("media insert was not expected")),
-        remove: () => Promise.reject(new Error("media remove was not expected")),
-      },
     }),
   };
 });

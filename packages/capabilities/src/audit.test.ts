@@ -2,7 +2,7 @@ import type { Actor, AuditChange } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
-import { unusedBilling, unusedOrganizations, unusedThreads, unusedWorkspaces } from "./testing";
+import { absentPorts } from "./absent-ports";
 
 import {
   defineCanvasCapability,
@@ -37,16 +37,7 @@ function context(
     rows: audit.rows,
     context: {
       actor,
-      workspaces: { ...unusedWorkspaces },
-      rooms: {
-        snapshot: () => Promise.reject(new Error("not used")),
-        apply: () => Promise.reject(new Error("not used")),
-        save: () => Promise.reject(new Error("not used")),
-        revoke: () => Promise.resolve(),
-      },
-      organizations: unusedOrganizations,
-      billing: unusedBilling,
-      threads: unusedThreads,
+      ...absentPorts,
       audit,
       ...extra,
     },

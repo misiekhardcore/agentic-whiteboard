@@ -1,5 +1,4 @@
 import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CapabilityContext, OrganizationGateway } from "../context";
@@ -11,7 +10,6 @@ import {
   organizationCreate,
   organizationRead,
 } from "../index";
-import { unusedBilling, unusedWorkspaces, unusedThreads } from "../testing";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -54,15 +52,11 @@ function gateway(overrides: Partial<OrganizationGateway> = {}): OrganizationGate
   };
 }
 
-function context(actor: Actor, organizations: OrganizationGateway): CapabilityContext {
-  return {
-    actor,
-    workspaces: unusedWorkspaces,
-    rooms: createInMemoryRoomOwner(),
-    organizations,
-    billing: unusedBilling,
-    threads: unusedThreads,
-  };
+function context(
+  actor: Actor,
+  organizations: OrganizationGateway,
+): CapabilityContext & { organizations: OrganizationGateway } {
+  return { actor, organizations };
 }
 
 describe("the account writes declare their dataset", () => {

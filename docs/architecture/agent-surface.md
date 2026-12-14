@@ -33,12 +33,13 @@ operation's behaviour already lives:
 
 | Case | `authorize` | `run` |
 | --- | --- | --- |
-| The agent may perform it | Loads the row, or `undefined` when there is none | Performs the operation |
-| The agent answers instead | Returns `AGENT_CALL` | Returns `refusal("forbidden", AGENT_ANSWERS[name])` |
+| The agent may perform it | Returns a prepared call whose row is the loaded row, or `undefined` when there is none | Performs the operation |
+| The agent answers instead | Returns a prepared call whose row is `AGENT_CALL` | Returns `refusal("forbidden", AGENT_ANSWERS[name])` |
+
+`call.authorize` returns `{ args, row }` as a prepared call. The agent's `prepare` keeps it and `execute` hands it to `invoke`, so one agent call authorizes once. `commit` authorizes again as the approver and runs the handler with the row the approver saw, not the row `prepare` kept.
 
 `AGENT_CALL` is a sentinel that carries no row. Authorization admitting the call
-is the point: an account-owned operation has nothing for the agent to load, and a
-port stubbed for an agent run must not turn the answer into "that item could not
+is the point: an account-owned operation has nothing for the agent to load, and an absent port must not turn the answer into "that item could not
 be found". The answer is then an ordinary tool result — the refusal's `error` —
 which the model relays to the person. There is no card, no second surface and no
 hint field to keep in sync.

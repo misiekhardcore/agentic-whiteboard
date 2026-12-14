@@ -1,10 +1,9 @@
 import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 
+import { absentPorts } from "../absent-ports";
 import type { CapabilityContext, WorkspaceReader, WorkspaceSummaryRecord } from "../context";
 import { invoke, listWorkspaces } from "../index";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces, unusedThreads } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const agent: Actor = {
@@ -33,11 +32,7 @@ function summary(overrides: Partial<WorkspaceSummaryRecord> = {}): WorkspaceSumm
 function context(actor: Actor, workspaces: Partial<WorkspaceReader> = {}): CapabilityContext {
   return {
     actor,
-    workspaces: { ...unusedWorkspaces, ...workspaces },
-    rooms: createInMemoryRoomOwner(),
-    organizations: unusedOrganizations,
-    billing: unusedBilling,
-    threads: unusedThreads,
+    workspaces: { ...absentPorts.workspaces, ...workspaces },
   };
 }
 

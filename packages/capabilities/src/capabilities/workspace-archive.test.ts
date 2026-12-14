@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
 import { archiveWorkspace, invoke, restoreWorkspace } from "../index";
-import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { auditMatching, unusedOrganizations, unusedThreads } from "../testing";
+import type { CapabilityContext, WorkspaceReader, WorkspaceRecord } from "../index";
+import { auditMatching } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -59,8 +59,8 @@ function billingFor(records: BillingRecords): BillingGateway {
   };
 }
 
-type Archival = Parameters<CapabilityContext["workspaces"]["setArchived"]>[0];
-type Restoration = Parameters<CapabilityContext["workspaces"]["restoreWithinLimit"]>[0];
+type Archival = Parameters<WorkspaceReader["setArchived"]>[0];
+type Restoration = Parameters<WorkspaceReader["restoreWithinLimit"]>[0];
 
 function context(
   options: {
@@ -106,9 +106,7 @@ function context(
         update: () => Promise.reject(new Error("workspace.update was not expected")),
       },
       rooms,
-      organizations: unusedOrganizations,
       billing: billingFor(options.records ?? recordsFor("free")),
-      threads: unusedThreads,
     },
   };
 }

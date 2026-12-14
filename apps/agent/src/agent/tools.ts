@@ -1,18 +1,19 @@
 import type { ToolDefinition } from "@langchain/core/language_models/base";
-import { capabilities, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
+import { callContext, capabilities, isPreparedCall, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
 import type {
+  AuditRecorderPort,
   BillingGateway,
   CapabilityCall,
   CapabilityContext,
   ChatThreadReader,
   ModelSchema,
+  PreparedCall as AuthorizedCall,
   RunSuppliedField,
   WorkspaceReader,
 } from "@v2/capabilities";
 import type {
   AgentActor,
   ApprovalKind,
-  AuditRecorder,
   Refusal,
   Result,
   RoomOwnerPort,
@@ -43,6 +44,7 @@ export type PreparedCall = {
   name: string;
   args: Record<string, unknown>;
   call: CapabilityCall;
+  authorization: AuthorizedCall;
   description: string;
   approval: ApprovalKind | null;
 };
@@ -116,17 +118,7 @@ function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
   } satisfies Result<object>;
 }
 
-const unansweredThreads: ChatThreadReader = {
-  findById: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-  list: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-  create: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-  fork: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-  rename: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-  setArchived: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-  remove: () => Promise.reject(new Error("a chat thread capability answers the agent")),
-};
-
-const unansweredBilling: BillingGateway = {
+const noBillingAccount: BillingGateway = {
   account: () => Promise.resolve(null),
   records: () =>
     Promise.resolve({
@@ -145,52 +137,37 @@ const unansweredBilling: BillingGateway = {
 export function createToolCatalog(ports: {
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
-  audit?: AuditRecorder;
+  audit?: AuditRecorderPort;
   threads?: ChatThreadReader;
   billing?: BillingGateway;
 }): ToolCatalog {
   const contextFor = (
     run: AgentRunContext,
     approvedByUserId: string | null = null,
+  ): CapabilityContext =>
+    callContext({
+      actor: actorFor(run),
+      workspaces: ports.workspaces,
+      rooms: ports.rooms,
+      audit: ports.audit,
+      billing: ports.billing ?? noBillingAccount,
+      threads: ports.threads,
+      approvedByUserId,
+    });
+
+  const contextForPerson = (
+    run: AgentRunContext,
+    approverUserId: string,
+    approvedByUserId: string | null = null,
   ): CapabilityContext => ({
-    actor: actorFor(run),
-    workspaces: ports.workspaces,
-    rooms: ports.rooms,
-    audit: ports.audit,
-    approvedByUserId,
-    organizations: {
-      facts: () => Promise.resolve(null),
-      view: () => Promise.resolve(null),
-      membership: () => Promise.resolve(null),
-      member: () => Promise.resolve(null),
-      create: () => Promise.reject(new Error("organization.create was not expected")),
-      invite: () => Promise.reject(new Error("organization.invite was not expected")),
-      remove: () => Promise.reject(new Error("organization.remove was not expected")),
-      changeRole: () => Promise.reject(new Error("organization.changeRole was not expected")),
-      rename: () => Promise.reject(new Error("organization.rename was not expected")),
-      setLogo: () => Promise.reject(new Error("organization.setLogo was not expected")),
-    },
-    billing: ports.billing ?? unansweredBilling,
-    threads: ports.threads ?? unansweredThreads,
+    ...contextFor(run, approvedByUserId),
+    actor: personFor(approverUserId, run.accountId),
   });
 
   function capabilityNamed(name: string): ToolCapability | undefined {
     const capabilityName = capabilityNameOf(name);
     return capabilities.find((candidate) => candidate.name === capabilityName);
   }
-
-  const personAllows = async (
-    prepared: PreparedCall,
-    approverUserId: string,
-    run: AgentRunContext,
-  ): Promise<boolean> => {
-    const allowed = await prepared.call.authorize(
-      { ...contextFor(run), actor: personFor(approverUserId, run.accountId) },
-      prepared.args,
-    );
-
-    return allowed !== null;
-  };
 
   const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
     if (prepared.approval !== null) {
@@ -200,7 +177,7 @@ export function createToolCatalog(ports: {
       };
     }
 
-    const result = await prepared.call.invoke(contextFor(run), prepared.args);
+    const result = await prepared.call.invoke(contextFor(run), prepared.authorization);
     return { ok: result.ok, output: result };
   };
 
@@ -231,20 +208,10 @@ export function createToolCatalog(ports: {
         ...runValuesOf(capability, run, call.id),
       };
 
-      const allowed = await capability.call.authorize(contextFor(run), args);
+      const authorization = await capability.call.authorize(contextFor(run), args);
 
-      if (allowed === null) {
-        return {
-          kind: "refused",
-          result: {
-            ok: false,
-            output: {
-              ok: false,
-              code: "not-found",
-              error: "That item could not be found.",
-            } satisfies Result<object>,
-          },
-        };
+      if (!isPreparedCall(authorization)) {
+        return { kind: "refused", result: { ok: false, output: authorization } };
       }
 
       return {
@@ -254,6 +221,7 @@ export function createToolCatalog(ports: {
           name: capability.name,
           args,
           call: capability.call,
+          authorization,
           description: capability.description,
           approval: capability.approval ?? null,
         },
@@ -263,7 +231,12 @@ export function createToolCatalog(ports: {
     execute,
 
     async availability({ prepared, approverUserId, run }) {
-      return (await personAllows(prepared, approverUserId, run))
+      const authorization = await prepared.call.authorize(
+        contextForPerson(run, approverUserId),
+        prepared.args,
+      );
+
+      return isPreparedCall(authorization)
         ? { available: true }
         : {
             available: false,
@@ -272,7 +245,16 @@ export function createToolCatalog(ports: {
     },
 
     async commit({ prepared, approverUserId, run }): Promise<ToolResult> {
-      if (!(await personAllows(prepared, approverUserId, run))) {
+      const authorization = await prepared.call.authorize(
+        contextForPerson(run, approverUserId, approverUserId),
+        prepared.args,
+      );
+
+      if (!isPreparedCall(authorization)) {
+        if (authorization.code === "invalid-input") {
+          return { ok: false, output: authorization };
+        }
+
         return {
           ok: false,
           output: refusalOutput(
@@ -281,7 +263,7 @@ export function createToolCatalog(ports: {
         };
       }
 
-      const result = await prepared.call.invoke(contextFor(run, approverUserId), prepared.args);
+      const result = await prepared.call.invoke(contextFor(run, approverUserId), authorization);
       return { ok: result.ok, output: result };
     },
   };

@@ -1,6 +1,9 @@
 import type { Capability, InputSchema, Result } from "@v2/contracts";
 import { z } from "zod";
 
+import type { ReadyContext } from "./absent-ports";
+import type { Authorization } from "./authorize";
+import { authorizeCall } from "./authorize";
 import type { CapabilityContext } from "./context";
 import { invoke } from "./invoke";
 
@@ -13,12 +16,12 @@ const runSupplied: ReadonlySet<string> = new Set(RUN_SUPPLIED_FIELDS);
 export type ModelSchema = z.ZodObject<z.ZodRawShape>;
 
 export type CapabilityCall = {
-  authorize(context: CapabilityContext, raw: unknown): Promise<unknown>;
-  invoke(context: CapabilityContext, raw: unknown): Promise<Result<object>>;
+  authorize(context: CapabilityContext, raw: unknown): Promise<Authorization>;
+  invoke(context: CapabilityContext, input: unknown): Promise<Result<object>>;
 };
 
 export type AppCapability<Input, Output extends object, Resource> = Capability<
-  CapabilityContext,
+  ReadyContext,
   Input,
   Output,
   Resource
@@ -66,14 +69,8 @@ export function defineCapability<Input, Output extends object, Resource = undefi
     ...capability,
     modelSchema: modelInputOf(capability.input),
     call: {
-      authorize: async (context, raw) => {
-        const parsed = capability.input.safeParse(raw);
-        if (!parsed.success) return null;
-        if (capability.authorize === undefined) return undefined;
-
-        return await capability.authorize(context, parsed.data);
-      },
-      invoke: (context, raw) => invoke(capability, context, raw),
+      authorize: (context, raw) => authorizeCall(capability, context, raw),
+      invoke: (context, input) => invoke(capability, context, input),
     },
   };
 }

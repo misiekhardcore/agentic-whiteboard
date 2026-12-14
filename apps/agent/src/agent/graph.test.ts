@@ -1,5 +1,6 @@
 import { AIMessage, HumanMessage, isToolMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
+import { preparedCall } from "@v2/capabilities";
 import type { UIMessageChunk } from "ai";
 import { describe, expect, it } from "vitest";
 
@@ -39,8 +40,9 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
           toolCallId: call.id,
           name: call.name,
           args: call.args as Record<string, unknown>,
+          authorization: preparedCall(call.args, undefined),
           call: {
-            authorize: () => Promise.resolve(undefined),
+            authorize: () => Promise.resolve(preparedCall(call.args, undefined)),
             invoke: () => Promise.resolve({ ok: true }),
           },
           description: "Read the document.",

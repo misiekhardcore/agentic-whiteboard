@@ -1,16 +1,10 @@
 import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
+import { absentPorts } from "../absent-ports";
 import type { CapabilityContext, MoveWorkspaceRecord, WorkspaceRecord } from "../index";
 import { invoke, moveWorkspace } from "../index";
-import {
-  auditMatching,
-  unusedBilling,
-  unusedOrganizations,
-  unusedThreads,
-  unusedWorkspaces,
-} from "../testing";
+import { auditMatching } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -41,17 +35,13 @@ function context(
     context: {
       actor,
       workspaces: {
-        ...unusedWorkspaces,
+        ...absentPorts.workspaces,
         findById: (id) => Promise.resolve(id === record.id ? record : null),
         move: (input) => {
           moves.push(input);
           return Promise.resolve({ id: input.id, status: input.status, position: 5 });
         },
       },
-      rooms: createInMemoryRoomOwner(),
-      organizations: unusedOrganizations,
-      billing: unusedBilling,
-      threads: unusedThreads,
     },
   };
 }

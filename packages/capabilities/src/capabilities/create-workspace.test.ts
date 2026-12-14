@@ -1,17 +1,11 @@
 import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
 
+import { absentPorts } from "../absent-ports";
 import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext, WorkspaceReader } from "../context";
 import { createWorkspace, invoke, WORKSPACE_DESCRIPTION_MAX } from "../index";
-import {
-  auditMatching,
-  unusedOrganizations,
-  unusedPeople,
-  unusedThreads,
-  unusedWorkspaces,
-} from "../testing";
+import { auditMatching } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const agent: Actor = {
@@ -68,15 +62,11 @@ function context(
   return {
     actor,
     workspaces: {
-      ...unusedWorkspaces,
+      ...absentPorts.workspaces,
       createWithinLimit: () => Promise.resolve({ state: "created", workspace: created }),
       ...workspaces,
     },
-    rooms: createInMemoryRoomOwner(),
-    organizations: unusedOrganizations,
-    people: unusedPeople,
     billing: billingFor(records),
-    threads: unusedThreads,
   };
 }
 

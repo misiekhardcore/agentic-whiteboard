@@ -2,8 +2,9 @@ import { CANVAS_GEO_TYPES, revisionString } from "@v2/contracts";
 import type { CanvasAction, CanvasVerbPayload, ContentOp, Result, RoomRef } from "@v2/contracts";
 import { z } from "zod";
 
+import type { ReadyContext } from "../absent-ports";
 import { workspaceReadOnly } from "../can";
-import type { CapabilityContext, WorkspaceRecord } from "../context";
+import type { WorkspaceRecord } from "../context";
 import { defineCanvasCapability } from "../define";
 import { refusal, roomRefusal, success } from "../result";
 
@@ -103,7 +104,7 @@ export function canvasRoomFor(workspace: WorkspaceRecord): RoomRef {
 }
 
 async function applyCanvasVerb(
-  context: CapabilityContext,
+  context: ReadyContext,
   workspace: WorkspaceRecord,
   input: { idempotencyKey: string; payload: CanvasVerbPayload },
 ): Promise<Result<CanvasVerbOutcome>> {

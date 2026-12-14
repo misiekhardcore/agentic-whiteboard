@@ -1,6 +1,5 @@
 import { ARCHIVED_THREAD_LIFETIME_DAYS } from "@v2/contracts";
 import type { Actor } from "@v2/contracts";
-import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -15,7 +14,6 @@ import {
   restoreChatThread,
 } from "../index";
 import type { CapabilityContext, ChatThreadReader, ChatThreadRecord } from "../index";
-import { unusedBilling, unusedOrganizations, unusedWorkspaces } from "../testing";
 
 const ada: Actor = { type: "user", userId: "user-ada", accountId: "account-1" };
 const grace: Actor = { type: "user", userId: "user-grace", accountId: "account-1" };
@@ -124,14 +122,7 @@ function port(initial: ChatThreadRecord[] = [thread]): {
 }
 
 function context(actor: Actor, threads: ChatThreadReader): CapabilityContext {
-  return {
-    actor,
-    workspaces: unusedWorkspaces,
-    rooms: createInMemoryRoomOwner(),
-    organizations: unusedOrganizations,
-    billing: unusedBilling,
-    threads,
-  };
+  return { actor, threads };
 }
 
 afterEach(() => {

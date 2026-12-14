@@ -1,0 +1,88 @@
+import type { CapabilityContext } from "./context";
+
+type GatewayName = Exclude<
+  keyof CapabilityContext,
+  "actor" | "audit" | "approvedByUserId" | "proposalId" | "publishChanges"
+>;
+
+export type ReadyContext = CapabilityContext & Required<Pick<CapabilityContext, GatewayName>>;
+
+function absent(...args: unknown[]): never {
+  void args;
+  throw new Error("A port this caller did not provide was touched.");
+}
+
+export function callContext(context: Partial<CapabilityContext>): ReadyContext {
+  const provided = Object.entries(context).filter(([, value]) => value !== undefined);
+
+  return { ...absentPorts, ...Object.fromEntries(provided) } as unknown as ReadyContext;
+}
+
+export const absentPorts = {
+  workspaces: {
+    findById: absent,
+    list: absent,
+    countActive: absent,
+    createWithinLimit: absent,
+    restoreWithinLimit: absent,
+    remove: absent,
+    setArchived: absent,
+    move: absent,
+    update: absent,
+  },
+  rooms: {
+    snapshot: absent,
+    apply: absent,
+    save: absent,
+    revoke: absent,
+    presence: absent,
+    ack: absent,
+  },
+  organizations: {
+    facts: absent,
+    view: absent,
+    membership: absent,
+    member: absent,
+    create: absent,
+    invite: absent,
+    remove: absent,
+    changeRole: absent,
+    rename: absent,
+    setLogo: absent,
+  },
+  people: {
+    profile: absent,
+    updateProfile: absent,
+    updatePreferences: absent,
+    changePassword: absent,
+    revokeSessions: absent,
+    accounts: absent,
+  },
+  billing: {
+    account: absent,
+    records: absent,
+    checkout: absent,
+    portal: absent,
+    reserveCredits: absent,
+    settleRun: absent,
+  },
+  threads: {
+    findById: absent,
+    list: absent,
+    create: absent,
+    fork: absent,
+    rename: absent,
+    setArchived: absent,
+    remove: absent,
+  },
+  media: {
+    put: absent,
+    read: absent,
+    remove: absent,
+  },
+  mediaRows: {
+    findById: absent,
+    insert: absent,
+    remove: absent,
+  },
+};
