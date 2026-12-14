@@ -1,15 +1,15 @@
 import { exhaustionMessage, invoke, runBudgetRead } from "@v2/capabilities";
 
-import { getDependencies } from "@/src/server/dependencies";
+import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
 
-export async function GET(): Promise<Response> {
+export async function GET(request: Request): Promise<Response> {
   const session = await requireActor();
   if (session === null) {
     return Response.json({ error: "Sign in to see your credits." }, { status: 401 });
   }
 
-  const result = await invoke(runBudgetRead, { actor: session.actor, ...getDependencies() }, {});
+  const result = await invoke(runBudgetRead, capabilityContext(session, request.headers), {});
 
   if (!result.ok) {
     return Response.json(

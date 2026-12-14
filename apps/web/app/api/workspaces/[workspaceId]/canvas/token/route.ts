@@ -1,12 +1,11 @@
 import { mintRoomToken } from "@v2/contracts";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
-import { getDependencies } from "@/src/server/dependencies";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ workspaceId: string }> },
 ): Promise<Response> {
   const session = await requireActor();
@@ -21,7 +20,7 @@ export async function GET(
     return Response.json({ error: "The canvas service is not configured." }, { status: 503 });
   }
 
-  const view = await loadWorkspaceView(workspaceId, session.actor, getDependencies());
+  const view = await loadWorkspaceView(workspaceId, session, request.headers);
   if (view.state === "refused") {
     const status = view.code === "not-found" ? 404 : 403;
     return Response.json({ error: view.message }, { status });

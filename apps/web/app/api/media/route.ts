@@ -1,7 +1,7 @@
 import { invoke, mediaCreate } from "@v2/capabilities";
 import { MAX_MEDIA_BYTES } from "@v2/contracts";
 
-import { getDependencies } from "@/src/server/dependencies";
+import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
 import { statusOf } from "@/src/server/refusal-status";
 
@@ -40,11 +40,11 @@ export async function POST(request: Request): Promise<Response> {
   const file = form.get("file");
   if (!(file instanceof File)) return refusal("Attach the file to store.", 400);
 
-  const result = await invoke(
-    mediaCreate,
-    { actor: session.actor, ...getDependencies() },
-    { workspaceId, contentType: file.type, bytes: await file.arrayBuffer() },
-  );
+  const result = await invoke(mediaCreate, capabilityContext(session, request.headers), {
+    workspaceId,
+    contentType: file.type,
+    bytes: await file.arrayBuffer(),
+  });
 
   if (!result.ok) {
     return Response.json(

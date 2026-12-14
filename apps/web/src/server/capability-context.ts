@@ -10,16 +10,10 @@ export function capabilityContext(session: SessionActor, headers?: Headers): Cap
   const dependencies = getDependencies();
 
   return {
+    ...dependencies,
     actor: session.actor,
-    workspaces: dependencies.workspaces,
-    rooms: dependencies.rooms,
     organizations: organizationGateway(headers),
     people: peopleGateway(headers),
-    billing: dependencies.billing,
-    threads: dependencies.threads,
-    media: dependencies.media,
-    mediaRows: dependencies.mediaRows,
-    audit: dependencies.audit,
     publishChanges: changesPublisher(),
   };
 }

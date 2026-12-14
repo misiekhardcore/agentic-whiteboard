@@ -1,4 +1,12 @@
-import type { WorkspaceReader } from "@v2/capabilities";
+import type {
+  BillingGateway,
+  ChatThreadReader,
+  MediaRowStore,
+  OrganizationGateway,
+  PersonGateway,
+  WorkspaceReader,
+} from "@v2/capabilities";
+import type { AuditRecorder, MediaStoragePort, RoomOwnerPort } from "@v2/contracts";
 import { createMediaStore, createWorkspaceStore } from "@v2/db";
 import type { MediaStore, WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
@@ -12,7 +20,18 @@ import { organizationGateway } from "./identity/organization-gateway";
 import { peopleGateway } from "./identity/people-gateway";
 import { mediaStorage } from "./media";
 import { threadGateway } from "./thread-gateway";
-import type { AppDependencies } from "./workspace-view";
+
+export type AppDependencies = {
+  workspaces: WorkspaceReader;
+  rooms: RoomOwnerPort;
+  organizations: OrganizationGateway;
+  people: PersonGateway;
+  billing: BillingGateway;
+  threads: ChatThreadReader;
+  media: MediaStoragePort;
+  mediaRows: MediaRowStore;
+  audit?: AuditRecorder;
+};
 
 let store: WorkspaceStore | null = null;
 let mediaStore: MediaStore | null = null;

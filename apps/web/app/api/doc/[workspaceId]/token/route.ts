@@ -1,10 +1,9 @@
-import { getDependencies } from "@/src/server/dependencies";
 import { resolveDocService } from "@/src/server/doc-service";
 import { loadDocSession } from "@/src/server/doc-session";
 import { requireActor } from "@/src/server/identity/actor";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ workspaceId: string }> },
 ): Promise<Response> {
   const session = await requireActor();
@@ -16,8 +15,8 @@ export async function GET(
 
   const docSession = await loadDocSession({
     workspaceId,
-    actor: session.actor,
-    context: { actor: session.actor, ...getDependencies() },
+    session,
+    headers: request.headers,
     service: resolveDocService(),
   });
 

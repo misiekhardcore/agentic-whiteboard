@@ -47,6 +47,18 @@ vi.mock("@/src/server/dependencies", () => ({
   }),
 }));
 
+vi.mock("@/src/server/identity/organization-gateway", () => ({
+  organizationGateway: () => ({}),
+}));
+
+vi.mock("@/src/server/identity/people-gateway", () => ({
+  peopleGateway: () => ({}),
+}));
+
+vi.mock("@/src/server/realtime/publisher", () => ({
+  changesPublisher: () => () => undefined,
+}));
+
 import { DELETE, GET } from "./route";
 
 import type { SessionActor } from "@/src/server/identity/types";

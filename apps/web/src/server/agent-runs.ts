@@ -26,7 +26,6 @@ import type { AgentRun, AgentStores } from "@v2/db";
 import { agentBaseUrl, agentHeaders } from "./agent-url";
 import { capabilityContext } from "./capability-context";
 import { databaseHandle } from "./database";
-import { getDependencies } from "./dependencies";
 import type { SessionActor } from "./identity/types";
 import { threadStoreHandle } from "./thread-gateway";
 
@@ -208,12 +207,11 @@ export async function openTurn(input: {
   text: string;
   editMessageId?: string | null;
   retry?: boolean;
+  headers?: Headers;
 }): Promise<OpenTurn> {
-  const thread = await invoke(
-    readChatThread,
-    { actor: input.session.actor, ...getDependencies() },
-    { threadId: input.threadId },
-  );
+  const context = capabilityContext(input.session, input.headers);
+
+  const thread = await invoke(readChatThread, context, { threadId: input.threadId });
 
   if (!thread.ok) {
     return { state: "refused", code: thread.code, message: thread.error };
@@ -223,11 +221,7 @@ export async function openTurn(input: {
   const workspaceId = input.workspaceId ?? contextWorkspaceId;
 
   if (workspaceId !== null) {
-    const workspace = await invoke(
-      readWorkspace,
-      { actor: input.session.actor, ...getDependencies() },
-      { workspaceId },
-    );
+    const workspace = await invoke(readWorkspace, context, { workspaceId });
 
     if (!workspace.ok) {
       return { state: "refused", code: workspace.code, message: workspace.error };
@@ -400,11 +394,7 @@ export type ThreadOutcome =
   | { state: "unavailable"; message: string };
 
 export async function loadThread(session: SessionActor, threadId: string): Promise<ThreadOutcome> {
-  const thread = await invoke(
-    readChatThread,
-    { actor: session.actor, ...getDependencies() },
-    { threadId },
-  );
+  const thread = await invoke(readChatThread, capabilityContext(session), { threadId });
 
   if (!thread.ok) {
     return { state: "refused", code: thread.code, message: thread.error };
