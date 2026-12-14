@@ -61,7 +61,9 @@ export function peopleGateway(headers?: Headers): PersonGateway {
 
     updatePreferences: (input) => profileStore().updatePreferences(input),
 
-    async changePassword({ currentPassword, newPassword }) {
+    async changePassword({ userId, currentPassword, newPassword }) {
+      if (!(await profileStore().hasPassword(userId))) return "no-password";
+
       try {
         await auth.api.changePassword({
           body: { currentPassword, newPassword, revokeOtherSessions: false },

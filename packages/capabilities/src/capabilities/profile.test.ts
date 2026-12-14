@@ -289,6 +289,19 @@ describe("password.change", () => {
     expect(result.fieldErrors?.currentPassword).toBeTypeOf("string");
   });
 
+  it("says an account that signs in with a provider has no password", async () => {
+    const changePassword = vi.fn(() => Promise.resolve("no-password" as const));
+
+    const result = await invoke(passwordChange, context(person, people({ changePassword })), {
+      currentPassword: "old-password",
+      newPassword: "new-password",
+    });
+
+    expect(result).toMatchObject({ ok: false, code: "conflict" });
+    if (result.ok) throw new Error("expected the change to be refused");
+    expect(result.error).toContain("signs in with a provider");
+  });
+
   it("answers the agent with the settings answer and writes nothing", async () => {
     const changePassword = vi.fn(() => Promise.resolve("changed" as const));
 

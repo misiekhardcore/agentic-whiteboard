@@ -5,7 +5,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@konopskidev/ui/components/
 import { Button } from "@konopskidev/ui/components/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
+import { AVATAR_SIZE_LIMIT_LABEL, PROFILE_NAME_MAX } from "@v2/capabilities";
 import type { PersonProfile } from "@v2/capabilities";
+import { MEDIA_TYPE_LIST_LABEL } from "@v2/contracts";
 import { useActionState } from "react";
 
 import { updateProfileAction } from "../actions";
@@ -38,18 +40,17 @@ export function ProfileForm({ profile }: { profile: PersonProfile }) {
             name="name"
             autoComplete="name"
             defaultValue={profile.name}
-            maxLength={80}
+            maxLength={PROFILE_NAME_MAX}
             required
           />
-          <FieldDescription>
-            The header, comments, the audit trail and the agent read this name.
-          </FieldDescription>
         </Field>
 
         <Field>
           <FieldLabel htmlFor="profile-picture">Picture</FieldLabel>
           <Input id="profile-picture" name="picture" type="file" accept="image/*" />
-          <FieldDescription>PNG, JPEG, GIF, WebP or AVIF, up to 512 KB.</FieldDescription>
+          <FieldDescription>
+            {MEDIA_TYPE_LIST_LABEL}, up to {AVATAR_SIZE_LIMIT_LABEL}.
+          </FieldDescription>
         </Field>
 
         {profile.image !== null && (
@@ -61,8 +62,7 @@ export function ProfileForm({ profile }: { profile: PersonProfile }) {
 
         <Field>
           <FieldLabel>Email</FieldLabel>
-          <Input value={profile.email} readOnly disabled />
-          <FieldDescription>Your address identifies you and does not change here.</FieldDescription>
+          <p className="text-sm">{profile.email}</p>
         </Field>
       </FieldGroup>
 

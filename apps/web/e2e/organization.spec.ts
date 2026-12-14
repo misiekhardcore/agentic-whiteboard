@@ -136,8 +136,8 @@ test("the owner renames the organization and sets its logo, and a member is refu
     throw new Error("The organization row was not written.");
   }
 
-  const addressField = page.getByLabel("Address");
-  await expect(addressField).toHaveValue(address);
+  const addressLine = page.getByText(address, { exact: true });
+  await expect(addressLine).toBeVisible();
 
   await page.getByLabel("Organization name").fill(renamed);
   await page
@@ -146,7 +146,7 @@ test("the owner renames the organization and sets its logo, and a member is refu
   await page.getByRole("button", { name: "Save organization" }).click();
   await expect(page.getByText("Organization saved.")).toBeVisible();
   await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
-  await expect(addressField).toHaveValue(address);
+  await expect(addressLine).toBeVisible();
 
   const stored = await queryDb<{ name: string; logo: string | null }>(
     `select name, logo from organization where id = $1`,

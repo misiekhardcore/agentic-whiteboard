@@ -196,7 +196,7 @@ export type PersonGateway = {
     userId: string;
     currentPassword: string;
     newPassword: string;
-  }): Promise<"changed" | "wrong-password">;
+  }): Promise<"changed" | "wrong-password" | "no-password">;
   revokeSessions(userId: string): Promise<void>;
   accounts(userId: string): Promise<AccountChoice[]>;
 };

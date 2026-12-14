@@ -173,9 +173,6 @@ function SharedAccountSection({
       <Card>
         <CardHeader>
           <CardTitle>Organization</CardTitle>
-          <CardDescription>
-            The account’s name, picture and address. Members join it but cannot rename it.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           <OrganizationForm

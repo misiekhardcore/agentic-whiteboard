@@ -5,6 +5,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@konopskidev/ui/components/
 import { Button } from "@konopskidev/ui/components/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
+import { AVATAR_SIZE_LIMIT_LABEL, ORGANIZATION_NAME_MAX } from "@v2/capabilities";
+import { MEDIA_TYPE_LIST_LABEL } from "@v2/contracts";
 import { useActionState } from "react";
 
 import { updateOrganizationAction } from "../actions";
@@ -29,6 +31,7 @@ export function OrganizationForm({
     updateOrganizationAction,
     EMPTY_AUTH_FORM_STATE,
   );
+  const nameFieldId = canRename ? "organization-name" : undefined;
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
@@ -44,34 +47,33 @@ export function OrganizationForm({
 
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="organization-name">Organization name</FieldLabel>
-          <Input
-            id="organization-name"
-            name="name"
-            defaultValue={name}
-            maxLength={60}
-            readOnly={!canRename}
-            disabled={!canRename}
-          />
-          <FieldDescription>
-            {canRename ? "Only the owner can rename the account." : "Only the owner renames it."}
-          </FieldDescription>
+          <FieldLabel htmlFor={nameFieldId}>Organization name</FieldLabel>
+          {canRename ? (
+            <Input
+              id="organization-name"
+              name="name"
+              defaultValue={name}
+              maxLength={ORGANIZATION_NAME_MAX}
+              required
+            />
+          ) : (
+            <p className="text-sm">{name}</p>
+          )}
         </Field>
 
         {!!canEditLogo && (
           <Field>
             <FieldLabel htmlFor="organization-logo">Logo</FieldLabel>
             <Input id="organization-logo" name="logo" type="file" accept="image/*" />
-            <FieldDescription>PNG, JPEG, GIF, WebP or AVIF, up to 512 KB.</FieldDescription>
+            <FieldDescription>
+              {MEDIA_TYPE_LIST_LABEL}, up to {AVATAR_SIZE_LIMIT_LABEL}.
+            </FieldDescription>
           </Field>
         )}
 
         <Field>
-          <FieldLabel htmlFor="organization-address">Address</FieldLabel>
-          <Input id="organization-address" value={address} readOnly disabled />
-          <FieldDescription>
-            A UUID minted when the account was created; it never changes.
-          </FieldDescription>
+          <FieldLabel>Address</FieldLabel>
+          <p className="text-sm">{address}</p>
         </Field>
       </FieldGroup>
 

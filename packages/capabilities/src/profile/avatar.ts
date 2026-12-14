@@ -5,7 +5,7 @@ import { refusal } from "../result";
 
 export const AVATAR_MAX_BYTES = 512 * 1024;
 
-const AVATAR_SIZE_LIMIT_LABEL = "512 KB";
+export const AVATAR_SIZE_LIMIT_LABEL = "512 KB";
 
 export function avatarImage({
   contentType,

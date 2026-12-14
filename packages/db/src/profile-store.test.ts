@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { DatabaseSource } from "./database";
 import { createProfileStore } from "./profile-store";
 import type { ProfileStore } from "./profile-store";
-import { member, organization, user } from "./schema";
+import { account, member, organization, user } from "./schema";
 
 function source(database: ReturnType<typeof drizzle>): DatabaseSource {
   return { database: database as never, pool: { end: () => Promise.resolve() } as never };
@@ -55,6 +55,18 @@ describe("the profile store", () => {
       theme: "system",
       timeZone: "UTC",
     });
+  });
+
+  it("tells an account with a password from one that signs in with a provider", async () => {
+    await database.insert(account).values({
+      id: "account-ada",
+      accountId: "ada@example.com",
+      providerId: "credential",
+      userId: "user-ada",
+    });
+
+    expect(await store.hasPassword("user-ada")).toBe(true);
+    expect(await store.hasPassword("user-bob")).toBe(false);
   });
 
   it("updates the name and the picture", async () => {

@@ -129,7 +129,7 @@ export { knownTimeZone, preferencesUpdate, THEMES } from "./capabilities/prefere
 export { profileRead } from "./capabilities/profile-read";
 export { PROFILE_NAME_MAX, profileUpdate } from "./capabilities/profile-update";
 export { sessionRevokeAll } from "./capabilities/session-revoke-all";
-export { AVATAR_MAX_BYTES } from "./profile/avatar";
+export { AVATAR_MAX_BYTES, AVATAR_SIZE_LIMIT_LABEL } from "./profile/avatar";
 export { readWorkspace } from "./capabilities/read-workspace";
 export { updateWorkspace } from "./capabilities/update-workspace";
 export { WORKSPACE_DESCRIPTION_MAX, WORKSPACE_NAME_MAX } from "./capabilities/workspace-fields";

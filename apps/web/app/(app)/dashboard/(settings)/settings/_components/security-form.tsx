@@ -4,6 +4,7 @@ import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
+import { PASSWORD_MIN_LENGTH } from "@v2/capabilities";
 import { useActionState } from "react";
 
 import { changePasswordAction, signOutEverywhereAction } from "../actions";
@@ -34,10 +35,10 @@ export function SecurityForm() {
               name="newPassword"
               type="password"
               autoComplete="new-password"
-              minLength={8}
+              minLength={PASSWORD_MIN_LENGTH}
               required
             />
-            <FieldDescription>At least 8 characters. Every other session ends.</FieldDescription>
+            <FieldDescription>At least {PASSWORD_MIN_LENGTH} characters.</FieldDescription>
           </Field>
           <Field>
             <FieldLabel htmlFor="confirm-password">Confirm the new password</FieldLabel>
@@ -46,7 +47,7 @@ export function SecurityForm() {
               name="confirmPassword"
               type="password"
               autoComplete="new-password"
-              minLength={8}
+              minLength={PASSWORD_MIN_LENGTH}
               required
             />
           </Field>

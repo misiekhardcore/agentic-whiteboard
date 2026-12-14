@@ -46,6 +46,13 @@ export const passwordChange = defineCapability<
       newPassword: input.newPassword,
     });
 
+    if (outcome === "no-password") {
+      return refusal(
+        "conflict",
+        "This account signs in with a provider, so it has no password to change. Set one with Forgot password on the sign-in page.",
+      );
+    }
+
     if (outcome === "wrong-password") {
       return refusal("invalid-input", "That current password is not right.", {
         fieldErrors: { currentPassword: "That current password is not right." },

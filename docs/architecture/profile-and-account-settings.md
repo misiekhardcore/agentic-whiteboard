@@ -52,6 +52,24 @@ marks the active one. The header renders that one list, and switching writes the
 session's active organization so the next navigation re-scopes the product. The
 session keeps the last account used, so reopening the product returns to it.
 
+## A person who signed in with a provider has no password
+
+`Platform` stores one account row per way a person signs in, and a password lives
+on a `credential` row. A person who joined with Google or GitHub has no such row,
+so `person.changePassword` has nothing to compare the current password with.
+`ProfileStore.hasPassword` answers that question, the gateway turns a missing
+credential row into `"no-password"`, and the capability refuses with `conflict`
+and a sentence that names the way out: set one with Forgot password. The form
+still asks for the current password, because the same form serves the person who
+has one.
+
+The picture column holds an address, either the provider's URL that sign-in wrote
+or the `/api/media/<id>` an upload wrote. A person may replace the provider
+picture, and `removeImage` deletes storage only for the addresses this app minted.
+Better Auth updates the row from the provider profile only on a link and when
+`updateUserInfoOnLink` is set, which it is not, so a chosen picture survives the
+next sign-in.
+
 ## A password change keeps this browser
 
 Ending the other sessions is `revoke-other-sessions`, not `changePassword`'s own

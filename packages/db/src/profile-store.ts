@@ -2,7 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
-import { member, organization, user } from "./schema";
+import { account, member, organization, user } from "./schema";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -25,6 +25,7 @@ export type AccountChoiceRow = {
 
 export type ProfileStore = {
   profile(userId: string): Promise<PersonProfileRow | null>;
+  hasPassword(userId: string): Promise<boolean>;
   updateProfile(input: { userId: string; name?: string; image?: string | null }): Promise<void>;
   updatePreferences(input: { userId: string; theme?: Theme; timeZone?: string }): Promise<void>;
   accounts(userId: string): Promise<AccountChoiceRow[]>;
@@ -56,6 +57,16 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
 
       const row = rows.at(0);
       return row === undefined ? null : { ...row, theme: themeOf(row.theme) };
+    },
+
+    async hasPassword(userId) {
+      const rows = await database
+        .select({ id: account.id })
+        .from(account)
+        .where(and(eq(account.userId, userId), eq(account.providerId, "credential")))
+        .limit(1);
+
+      return rows.length > 0;
     },
 
     async updateProfile({ userId, name, image }) {
