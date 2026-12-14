@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { queryDb, signUp, signUpWith } from "./support";
+import { queryDb, signUp, signUpWithEmail } from "./support";
 
 test("a new person's account is a one-person organization with nobody to invite", async ({
   page,
@@ -60,7 +60,7 @@ test("a person creates one organization, invites someone, changes their role and
   const inviteePage = await inviteeContext.newPage();
 
   try {
-    await signUpWith(inviteePage, { name: "Grace Member", email: inviteeEmail });
+    await signUpWithEmail(inviteePage, { name: "Grace Member", email: inviteeEmail });
     await inviteePage.goto(`/invite/${invitationId}`);
     await inviteePage.getByRole("button", { name: "Accept invitation" }).click();
     await inviteePage.waitForURL((url) => url.pathname === "/dashboard");
