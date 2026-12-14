@@ -17,6 +17,21 @@ export const CANVAS_ARROW_SHAPE_TYPE = "arrow";
 export const CANVAS_BINDING_TYPES = [CANVAS_ARROW_SHAPE_TYPE] as const;
 export type CanvasBindingType = (typeof CANVAS_BINDING_TYPES)[number];
 
+export const CANVAS_GEO_TYPES = [
+  "rectangle",
+  "ellipse",
+  "triangle",
+  "diamond",
+  "cloud",
+  "star",
+  "oval",
+] as const;
+export type CanvasGeo = (typeof CANVAS_GEO_TYPES)[number];
+
+export function isCanvasGeo(value: unknown): value is CanvasGeo {
+  return typeof value === "string" && CANVAS_GEO_TYPES.includes(value as CanvasGeo);
+}
+
 export const CANVAS_BINDING_TERMINALS = ["start", "end"] as const;
 export type CanvasBindingTerminal = (typeof CANVAS_BINDING_TERMINALS)[number];
 

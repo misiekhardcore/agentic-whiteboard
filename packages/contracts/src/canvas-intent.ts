@@ -1,4 +1,4 @@
-import type { CanvasShape } from "./canvas";
+import type { CanvasGeo, CanvasShape } from "./canvas";
 import type { JsonValue } from "./json";
 
 type FocusedBase = {
@@ -12,7 +12,7 @@ export type FocusedGeoShape = FocusedBase & {
   type: "geo";
   w?: number;
   h?: number;
-  geo?: "rectangle" | "ellipse" | "triangle" | "diamond" | "cloud" | "star" | "oval";
+  geo?: CanvasGeo;
   text?: string;
   color?: string;
 };

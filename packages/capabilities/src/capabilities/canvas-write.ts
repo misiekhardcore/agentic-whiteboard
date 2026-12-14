@@ -1,4 +1,4 @@
-import { revisionString } from "@v2/contracts";
+import { CANVAS_GEO_TYPES, revisionString } from "@v2/contracts";
 import type { CanvasAction, CanvasVerbPayload, ContentOp, Result, RoomRef } from "@v2/contracts";
 import { z } from "zod";
 
@@ -43,7 +43,7 @@ export const focusedShapeSchema = z.strictObject({
   y: z.number().finite().optional(),
   w: z.number().positive().max(100_000).optional(),
   h: z.number().positive().max(100_000).optional(),
-  geo: z.enum(["rectangle", "ellipse", "triangle", "diamond", "cloud", "star", "oval"]).optional(),
+  geo: z.enum(CANVAS_GEO_TYPES).optional(),
   text: z.string().max(10_000).optional().describe("the text drawn on the shape"),
   color: z.enum(SHAPE_COLORS).optional(),
   note: z.string().max(2_000).optional().describe("a hidden annotation, never drawn"),

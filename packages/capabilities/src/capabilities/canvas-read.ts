@@ -1,4 +1,4 @@
-import { canvasShapeName, isCanvasContent, sortCanvasShapes } from "@v2/contracts";
+import { canvasShapeName, isCanvasContent, isCanvasGeo, sortCanvasShapes } from "@v2/contracts";
 import type { CanvasBinding, CanvasShape, FocusedShapeOrUnknown, Snapshot } from "@v2/contracts";
 import { z } from "zod";
 
@@ -64,16 +64,18 @@ function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): Focu
   const color = typeof props.color === "string" ? props.color : undefined;
 
   switch (shape.type) {
-    case "geo":
+    case "geo": {
+      const geo = isCanvasGeo(props.geo) ? props.geo : undefined;
       return {
         ...base,
         type: "geo",
         w: numberProp(props.w),
         h: numberProp(props.h),
-        geo: typeof props.geo === "string" ? (props.geo as "rectangle") : undefined,
+        ...(geo === undefined ? {} : { geo }),
         text,
         color,
       };
+    }
     case "text":
       return { ...base, type: "text", w: numberProp(props.w), text: text ?? "", color };
     case "note":

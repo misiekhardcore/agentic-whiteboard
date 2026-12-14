@@ -72,6 +72,7 @@ export {
 } from "./changes";
 export {
   CANVAS_AGENT_ACTION_FIELD,
+  CANVAS_GEO_TYPES,
   CANVAS_ID_PATTERN,
   CANVAS_PAGE_ID,
   CANVAS_SHAPE_ID_PREFIX,
@@ -83,6 +84,7 @@ export {
   canvasShapeName,
   isCanvasBinding,
   isCanvasContent,
+  isCanvasGeo,
   sortCanvasBindings,
   sortCanvasShapes,
 } from "./canvas";
@@ -90,6 +92,7 @@ export type {
   CanvasAction,
   CanvasBinding,
   CanvasBindingTerminal,
+  CanvasGeo,
   CanvasContent,
   CanvasShape,
 } from "./canvas";
