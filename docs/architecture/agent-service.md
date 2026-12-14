@@ -210,3 +210,17 @@ capability, tool or approval: it is a system write inside a run. The one
 capability change is that `chat.thread.rename` admits an agent actor for the
 thread its run answers for.
 
+
+## Revision 2026-12-14: the thread is read in the shape the contract declares
+
+`GET /threads/:conversationId` answers an `AgentThread`, and `readAgentThread`
+in `@v2/contracts` reads a payload only when it has that shape. The web app no
+longer fills in a missing `approvals` list: a body without it, or without a run
+status, is refused with "The conversation could not be read." instead of being
+repaired field by field.
+
+A version field was considered and dropped. Every service ships from one
+repository and one deploy, so an older reader meeting a newer body would come
+only from a partial restart, a rollback of one service or a stale dev process.
+The shape check already refuses a body the reader cannot understand, and it
+does so without a second number to keep in step with the payload.

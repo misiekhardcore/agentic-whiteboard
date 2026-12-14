@@ -24,6 +24,20 @@ export type AgentThread = {
   approvals: AgentApprovalView[];
 };
 
+export function readAgentThread(value: unknown): AgentThread | null {
+  if (typeof value !== "object" || value === null) return null;
+
+  const thread = value as Record<string, unknown>;
+  const read =
+    (thread.runId === null || typeof thread.runId === "string") &&
+    Array.isArray(thread.messages) &&
+    isAgentRunStatus(thread.status) &&
+    (thread.abortReason === null || typeof thread.abortReason === "string") &&
+    Array.isArray(thread.approvals);
+
+  return read ? (thread as AgentThread) : null;
+}
+
 export type AgentApprovalView = {
   runId: string;
   toolCallId: string;
