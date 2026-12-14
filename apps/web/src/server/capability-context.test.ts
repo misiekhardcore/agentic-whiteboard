@@ -1,4 +1,4 @@
-import { unavailablePorts } from "@v2/capabilities/testing";
+import { absentPorts } from "@v2/capabilities";
 import type { ChangeBatch } from "@v2/contracts";
 import { createInMemoryRoomOwner, unconfiguredMediaStorage } from "@v2/contracts/testing";
 import { describe, expect, it, vi } from "vitest";
@@ -14,11 +14,11 @@ const session: SessionActor = {
 };
 
 const dependencies: AppDependencies = {
-  ...unavailablePorts,
+  ...absentPorts,
   rooms: createInMemoryRoomOwner(),
   media: unconfiguredMediaStorage(),
   mediaRows: {
-    ...unavailablePorts.mediaRows,
+    ...absentPorts.mediaRows,
     findById: () => Promise.resolve(null),
   },
   audit: { record: () => Promise.resolve() },

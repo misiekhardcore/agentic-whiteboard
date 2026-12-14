@@ -23,7 +23,6 @@ export const organizationUpdate = defineCapability<
 >({
   name: "organization.update",
   description: "Change the account's name and picture.",
-  ports: ["organizations", "media", "mediaRows"],
   input: z.object({
     name: z.string().optional(),
     logo: z.any().optional(),

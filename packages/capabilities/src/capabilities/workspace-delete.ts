@@ -13,7 +13,6 @@ export const deleteWorkspace = defineCapability<
   WorkspaceRecord
 >({
   name: "workspace.delete",
-  ports: ["workspaces", "rooms"],
   description:
     "Delete a workspace with its document and canvas; its activity rows stay. This cannot be undone, and archiving keeps the work instead.",
   approval: "always",

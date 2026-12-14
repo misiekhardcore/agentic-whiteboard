@@ -49,7 +49,6 @@ export const createChatThread = defineCapability<
   { userId: string; accountId: string } | typeof AGENT_CALL
 >({
   name: "chat.thread.create",
-  ports: ["threads"],
   description: "Create a chat thread, started about a workspace or with no context.",
   input: z.object({ workspaceId: z.string().min(1).nullable().optional() }),
   authorize: (context) => {
@@ -78,7 +77,6 @@ export const branchChatThread = defineCapability<
   ChatThreadRecord | typeof AGENT_CALL
 >({
   name: "chat.thread.branch",
-  ports: ["threads"],
   description: "Start a new chat that begins with a copy of this one through a chosen message.",
   input: z.object({
     threadId: z.string().min(1),
@@ -146,7 +144,6 @@ export const listChatThreads = defineCapability<
   { userId: string } | typeof AGENT_CALL
 >({
   name: "chat.thread.list",
-  ports: ["threads"],
   description: "List the person's chats, newest first: one page with nextCursor and total.",
   input: z.object({
     includeArchived: z.boolean().optional(),
@@ -183,7 +180,6 @@ export const readChatThread = defineCapability<
   ChatThreadRecord | typeof AGENT_CALL
 >({
   name: "chat.thread.read",
-  ports: ["threads"],
   description: "Read one of the person's chats with its context and last activity.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -207,7 +203,6 @@ export const renameChatThread = defineCapability<
   ChatThreadRecord
 >({
   name: "chat.thread.rename",
-  ports: ["threads"],
   description: "Rename one of the person's chats; nothing else changes.",
   input: z.object({
     threadId: z.string().min(1),
@@ -232,7 +227,6 @@ export const archiveChatThread = defineCapability<
   ChatThreadRecord | typeof AGENT_CALL
 >({
   name: "chat.thread.archive",
-  ports: ["threads"],
   description: "Archive one of the person's chats; it stays readable for thirty days.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -267,7 +261,6 @@ export const restoreChatThread = defineCapability<
   ChatThreadRecord | typeof AGENT_CALL
 >({
   name: "chat.thread.restore",
-  ports: ["threads"],
   description: "Restore an archived chat before its thirty days end.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -298,7 +291,6 @@ export const deleteChatThread = defineCapability<
   ChatThreadRecord | typeof AGENT_CALL
 >({
   name: "chat.thread.delete",
-  ports: ["threads"],
   description: "Delete one of the person's chats and its transcript together.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {

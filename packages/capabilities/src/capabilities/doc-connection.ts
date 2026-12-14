@@ -12,7 +12,6 @@ export const docConnection = defineDocCapability<
   WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "doc.connection",
-  ports: ["workspaces"],
   description: "Authorize one connection attempt to a workspace's document room.",
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: async (context, input) => {

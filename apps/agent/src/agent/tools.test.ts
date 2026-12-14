@@ -1,7 +1,7 @@
 import type { ToolDefinition } from "@langchain/core/language_models/base";
-import { capabilities } from "@v2/capabilities";
 import type { BillingGateway, WorkspaceReader } from "@v2/capabilities";
-import { auditMatching, unavailablePorts } from "@v2/capabilities/testing";
+import { capabilities, absentPorts } from "@v2/capabilities";
+import { auditMatching } from "@v2/capabilities/testing";
 import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
@@ -104,7 +104,7 @@ const inDays = (days: number): string =>
 
 function billingFor(planId: "free" | "pro"): BillingGateway {
   return {
-    ...unavailablePorts.billing,
+    ...absentPorts.billing,
     account: () =>
       Promise.resolve({
         owner: { ownerType: "person", ownerId: run.accountId },
@@ -363,7 +363,7 @@ describe("the agent's tool catalog", () => {
       remove: () => Promise.reject(new Error("not used")),
     };
     const catalog = createToolCatalog({
-      workspaces: unavailablePorts.workspaces,
+      workspaces: absentPorts.workspaces,
       rooms: createInMemoryRoomOwner(),
       threads,
     });
@@ -393,7 +393,7 @@ describe("the agent's tool catalog", () => {
     const updates: { id: string }[] = [];
     const catalog = createToolCatalog({
       workspaces: {
-        ...unavailablePorts.workspaces,
+        ...absentPorts.workspaces,
         findById: (id) => {
           reads.push(id);
           return Promise.resolve({
@@ -444,7 +444,7 @@ describe("the agent's tool catalog", () => {
     };
     const catalog = createToolCatalog({
       workspaces: {
-        ...unavailablePorts.workspaces,
+        ...absentPorts.workspaces,
         findById: () => Promise.resolve(record),
         setArchived: () => Promise.resolve(),
       },

@@ -1,10 +1,10 @@
 import type { Actor } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
+import { absentPorts } from "./absent-ports";
 import { AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
 import type { CapabilityContext } from "./context";
 import { capabilities } from "./registry";
-import { unavailablePorts } from "./testing";
 
 import { isPreparedCall } from "./index";
 
@@ -26,7 +26,7 @@ const accountOwned = capabilities.filter((capability) =>
   /^(billing|organization|member)\./.test(capability.name),
 );
 
-const context = (actor: Actor): CapabilityContext => ({ actor, ...unavailablePorts });
+const context = (actor: Actor): CapabilityContext => ({ actor, ...absentPorts });
 
 const argsFor: Record<string, unknown> = {
   "billing.read": {},
@@ -96,7 +96,7 @@ describe("how the agent is answered instead of acting", () => {
       {
         ...context(person),
         workspaces: {
-          ...unavailablePorts.workspaces,
+          ...absentPorts.workspaces,
           findById: () => Promise.resolve(null),
         },
       },
@@ -144,9 +144,9 @@ describe("how the agent is answered instead of acting", () => {
 
 describe("the unavailable ports the other suites spread in", () => {
   it("fails loudly when a test reaches a port it did not provide", () => {
-    expect(() => unavailablePorts.organizations.facts("user-1")).toThrow(
-      "A port this capability did not name was touched.",
+    expect(() => absentPorts.organizations.facts("user-1")).toThrow(
+      "A port this caller did not provide was touched.",
     );
-    expect(() => unavailablePorts.billing.account({ userId: "user-1", accountId: "a" })).toThrow();
+    expect(() => absentPorts.billing.account({ userId: "user-1", accountId: "a" })).toThrow();
   });
 });

@@ -29,12 +29,12 @@ const state = vi.hoisted((): { rooms: RoomOwnerPort; workspace: WorkspaceRecord 
 }));
 
 vi.mock("@/src/server/dependencies", async () => {
-  const capabilities = await import("@v2/capabilities/testing");
+  const capabilities = await import("@v2/capabilities");
 
   return {
     getDependencies: () => ({
       workspaces: {
-        ...capabilities.unavailablePorts.workspaces,
+        ...capabilities.absentPorts.workspaces,
         findById: (id: string) =>
           Promise.resolve(
             state.workspace !== null && state.workspace.id === id ? state.workspace : null,

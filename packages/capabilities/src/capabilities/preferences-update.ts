@@ -25,7 +25,6 @@ export const preferencesUpdate = defineCapability<
 >({
   name: "preferences.update",
   description: "Change the person's theme and time zone.",
-  ports: ["people"],
   input: z.object({
     theme: z.enum(THEMES).optional(),
     timeZone: z.string().min(1).optional(),

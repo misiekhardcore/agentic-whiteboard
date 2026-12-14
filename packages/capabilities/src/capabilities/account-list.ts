@@ -14,7 +14,6 @@ export const accountList = defineCapability<
 >({
   name: "account.list",
   description: "List the accounts the person belongs to, with their role and the active one.",
-  ports: ["people"],
   input: z.object({}),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;

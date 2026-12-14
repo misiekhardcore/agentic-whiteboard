@@ -1,10 +1,10 @@
 import type { Actor } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 
+import { absentPorts } from "../absent-ports";
 import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { billingRead, invoke } from "../index";
-import { unavailablePorts } from "../testing";
 
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
@@ -60,7 +60,7 @@ function gateway(overrides: Partial<BillingGateway> = {}): BillingGateway {
 function context(actor: Actor, billing: BillingGateway): CapabilityContext {
   return {
     actor,
-    workspaces: { ...unavailablePorts.workspaces, countActive: () => Promise.resolve(0) },
+    workspaces: { ...absentPorts.workspaces, countActive: () => Promise.resolve(0) },
     billing,
   };
 }

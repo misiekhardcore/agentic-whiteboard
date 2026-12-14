@@ -36,13 +36,13 @@ const workspace: WorkspaceRecord = {
 const state = vi.hoisted((): { workspace: WorkspaceRecord | null } => ({ workspace: null }));
 
 vi.mock("@/src/server/dependencies", async () => {
-  const capabilities = await import("@v2/capabilities/testing");
+  const capabilities = await import("@v2/capabilities");
   const contracts = await import("@v2/contracts/testing");
 
   return {
     getDependencies: () => ({
       workspaces: {
-        ...capabilities.unavailablePorts.workspaces,
+        ...capabilities.absentPorts.workspaces,
         findById: (id: string) =>
           Promise.resolve(
             state.workspace !== null && state.workspace.id === id ? state.workspace : null,

@@ -2,7 +2,7 @@ import type { Actor } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { unavailablePorts } from "./testing";
+import { absentPorts } from "./absent-ports";
 
 import { defineCapability, invoke, isPreparedCall, success } from "./index";
 import type { CapabilityContext } from "./index";
@@ -11,13 +11,12 @@ const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" }
 
 const context = (actor: Actor = person): CapabilityContext => ({
   actor,
-  ...unavailablePorts,
+  ...absentPorts,
 });
 
 const readLength = defineCapability({
   name: "test.read-length",
   description: "Reads the length of a string it was authorized for.",
-  ports: [],
   input: z.object({ value: z.string() }),
   authorize: (_ctx, input) => ({ value: input.value }),
   run: (_ctx, _input, resource) => success({ length: resource.value.length }),
@@ -63,7 +62,6 @@ describe("invoke", () => {
     const gated = defineCapability({
       name: "test.gated",
       description: "Only runs when its row is found.",
-      ports: [],
       input: z.object({}),
       authorize: () => null,
       run: () => {
@@ -83,7 +81,6 @@ describe("invoke", () => {
     const once = defineCapability({
       name: "test.authorized-once",
       description: "Counts its authorization.",
-      ports: [],
       input: z.object({ value: z.string() }),
       authorize,
       run: (_ctx, _input, resource) => success({ value: resource.value }),
@@ -101,30 +98,32 @@ describe("invoke", () => {
     expect(authorize).toHaveBeenCalledTimes(1);
   });
 
-  it("hands the handler only the ports the capability named", async () => {
-    const named = defineCapability({
-      name: "test.named-ports",
-      description: "Reports which ports it received.",
-      ports: ["workspaces"],
+  it("hands the handler the caller's context, and fills a port the caller left out", async () => {
+    let received: CapabilityContext | undefined;
+    const inspecting = defineCapability({
+      name: "test.context",
+      description: "Keeps the context it received.",
       input: z.object({}),
-      run: (context) =>
-        success({
-          workspaces: "workspaces" in context,
-          rooms: "rooms" in context,
-          billing: "billing" in context,
-        }),
+      run: (context) => {
+        received = context;
+        return success({});
+      },
     });
 
-    const result = await invoke(named, context(), {});
+    const partial = { actor: person, workspaces: absentPorts.workspaces };
+    await invoke(inspecting, partial, {});
 
-    expect(result).toEqual({ ok: true, workspaces: true, rooms: false, billing: false });
+    expect(received?.actor).toEqual(person);
+    expect(received?.workspaces).toBe(absentPorts.workspaces);
+    expect(() => received?.organizations?.facts("user-1")).toThrow(
+      "A port this caller did not provide was touched.",
+    );
   });
 });
 
 const writer = defineCapability({
   name: "test.write",
   description: "Writes and declares the datasets the write changed.",
-  ports: [],
   input: z.object({}),
   run: () => success({ saved: true }),
   changes: () => [
@@ -157,7 +156,6 @@ describe("invoke and the changes a call declared", () => {
     const refusing = defineCapability({
       name: "test.refusing-write",
       description: "Declares a change but answers a refusal.",
-      ports: [],
       input: z.object({}),
       run: () => ({ ok: false, code: "forbidden", error: "Not this time." }) as const,
       changes: () => [{ key: "workspaces", scope: "account" }],

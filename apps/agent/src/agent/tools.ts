@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@langchain/core/language_models/base";
-import { capabilities, isPreparedCall, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
+import { absentPorts, capabilities, isPreparedCall, RUN_SUPPLIED_FIELDS } from "@v2/capabilities";
 import type {
   AuditRecorderPort,
   BillingGateway,
@@ -118,6 +118,22 @@ function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
   } satisfies Result<object>;
 }
 
+const noBillingAccount: BillingGateway = {
+  account: () => Promise.resolve(null),
+  records: () =>
+    Promise.resolve({
+      entitlement: null,
+      credits: { used: 0, reserved: 0 },
+      subscription: null,
+      paymentFailure: null,
+      invoices: [],
+    }),
+  checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
+  portal: () => Promise.reject(new Error("billing.portal was not expected")),
+  reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
+  settleRun: () => Promise.reject(new Error("run.settle was not expected")),
+};
+
 export function createToolCatalog(ports: {
   workspaces: WorkspaceReader;
   rooms: RoomOwnerPort;
@@ -129,12 +145,13 @@ export function createToolCatalog(ports: {
     run: AgentRunContext,
     approvedByUserId: string | null = null,
   ): CapabilityContext => ({
+    ...absentPorts,
     actor: actorFor(run),
     workspaces: ports.workspaces,
     rooms: ports.rooms,
     audit: ports.audit,
-    billing: ports.billing,
-    threads: ports.threads,
+    billing: ports.billing ?? noBillingAccount,
+    threads: ports.threads ?? absentPorts.threads,
     approvedByUserId,
   });
 

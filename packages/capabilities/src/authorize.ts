@@ -1,9 +1,9 @@
 import type { InputSchema, Refusal } from "@v2/contracts";
 
+import type { ReadyContext } from "./absent-ports";
+import { callContext } from "./absent-ports";
 import type { CapabilityContext } from "./context";
 import { inputFieldErrors } from "./internals";
-import type { AllPorts, PortContext } from "./ports";
-import { narrowedContext } from "./ports";
 import { refusal } from "./result";
 
 const PREPARED_CALL = Symbol("prepared-call");
@@ -24,17 +24,13 @@ export function isPreparedCall(value: unknown): value is PreparedCall {
 
 export type Authorization = PreparedCall | Refusal;
 
-type AuthorizableCapability<Input, Resource, Ports extends AllPorts> = {
+type AuthorizableCapability<Input, Resource> = {
   input: InputSchema<Input>;
-  ports: Ports;
-  authorize?: (
-    context: PortContext<Ports>,
-    input: Input,
-  ) => Promise<Resource | null> | Resource | null;
+  authorize?: (context: ReadyContext, input: Input) => Promise<Resource | null> | Resource | null;
 };
 
-export async function authorizeCall<Input, Resource, Ports extends AllPorts = AllPorts>(
-  capability: AuthorizableCapability<Input, Resource, Ports>,
+export async function authorizeCall<Input, Resource>(
+  capability: AuthorizableCapability<Input, Resource>,
   context: CapabilityContext,
   raw: unknown,
 ): Promise<Authorization> {
@@ -49,10 +45,7 @@ export async function authorizeCall<Input, Resource, Ports extends AllPorts = Al
 
   if (capability.authorize === undefined) return preparedCall(parsed.data, undefined);
 
-  const row = await capability.authorize(
-    narrowedContext(capability.ports, context) as PortContext<Ports>,
-    parsed.data,
-  );
+  const row = await capability.authorize(callContext(context), parsed.data);
 
   if (row === null) return refusal("not-found", "That item could not be found.");
 

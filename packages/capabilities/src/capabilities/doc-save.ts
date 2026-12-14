@@ -15,7 +15,6 @@ export const docSave = defineDocCapability<
   WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "doc.save",
-  ports: ["workspaces", "rooms"],
   description: "Persist a workspace document now and return the revision it holds.",
   ownerRecordsChange: true,
   changes: (output) => [{ key: CHANGE_KEYS.workspace(output.workspaceId), scope: "account" }],

@@ -14,7 +14,6 @@ export const mediaCreate = defineCapability<
 >({
   name: "media.create",
   description: "Store one image for a workspace when its declared type is on the list.",
-  ports: ["workspaces", "media", "mediaRows"],
   input: z.object({
     workspaceId: z.string().min(1),
     contentType: z.string().min(1),

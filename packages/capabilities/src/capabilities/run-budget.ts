@@ -17,7 +17,6 @@ export const runBudgetRead = defineCapability<
 >({
   name: "run.budget",
   description: "Read the credits a run may use, and whether one can start now.",
-  ports: ["billing"],
   input: z.object({}),
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;

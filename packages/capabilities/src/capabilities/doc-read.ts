@@ -44,7 +44,6 @@ export const docRead = defineDocCapability<
   WorkspaceRecord
 >({
   name: "doc.read",
-  ports: ["workspaces", "rooms"],
   description: "Read a document: outline, id range or search; one page, nextCursor, total.",
   input: z.object({
     workspaceId: z.string().min(1),

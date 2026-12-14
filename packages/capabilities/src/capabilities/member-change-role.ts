@@ -22,7 +22,6 @@ export const memberChangeRole = defineCapability<
 >({
   name: "member.changeRole",
   description: "Change a member's role in the active organization.",
-  ports: ["organizations"],
   input: z.object({
     memberId: z.string().min(1),
     role: z.enum(["owner", "admin", "member"]),

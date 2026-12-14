@@ -17,7 +17,6 @@ export const memberInvite = defineCapability<
 >({
   name: "member.invite",
   description: "Invite an email address to the active organization with a role.",
-  ports: ["organizations"],
   input: z.object({
     email: z.string().trim().min(3).max(320),
     role: z.enum(["owner", "admin", "member"]),

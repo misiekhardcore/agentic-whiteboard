@@ -23,7 +23,6 @@ export const docReplace = defineDocCapability<
   WorkspaceRecord
 >({
   name: "doc.replace",
-  ports: ["workspaces", "rooms"],
   description: "Replace one block by id; a heading level defaults to 1.",
   ownerRecordsChange: true,
   input: z.object({

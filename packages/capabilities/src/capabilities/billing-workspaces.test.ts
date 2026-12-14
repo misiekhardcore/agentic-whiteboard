@@ -1,10 +1,10 @@
 import type { Actor } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
+import { absentPorts } from "../absent-ports";
 import type { BillingAccount, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { billingRead, invoke } from "../index";
-import { unavailablePorts } from "../testing";
 
 const person: Actor = { type: "user", userId: "account-1", accountId: "account-1" };
 
@@ -33,9 +33,9 @@ function recordsFor(planId: "free" | "pro"): BillingRecords {
 function context(records: BillingRecords, active: number): CapabilityContext {
   return {
     actor: person,
-    workspaces: { ...unavailablePorts.workspaces, countActive: () => Promise.resolve(active) },
+    workspaces: { ...absentPorts.workspaces, countActive: () => Promise.resolve(active) },
     billing: {
-      ...unavailablePorts.billing,
+      ...absentPorts.billing,
       account: () => Promise.resolve(account),
       records: () => Promise.resolve(records),
     },
@@ -56,7 +56,7 @@ describe("billing.read and the workspace count", () => {
       {
         ...context(recordsFor("free"), 1),
         workspaces: {
-          ...unavailablePorts.workspaces,
+          ...absentPorts.workspaces,
           countActive: (accountId) => {
             counted = accountId;
             return Promise.resolve(1);

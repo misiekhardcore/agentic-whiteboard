@@ -1,10 +1,10 @@
 import type { Actor } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 
+import { absentPorts } from "../absent-ports";
 import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { billingCheckout, billingPortal, invoke } from "../index";
-import { unavailablePorts } from "../testing";
 
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
@@ -58,7 +58,7 @@ describe("billing.checkout", () => {
       Promise.resolve({ clientSecret: "cs_1_secret_1" }),
     );
     const billing = {
-      ...unavailablePorts.billing,
+      ...absentPorts.billing,
       account: () => Promise.resolve(organization("owner")),
       records: () => Promise.resolve(records()),
       checkout,
@@ -81,7 +81,7 @@ describe("billing.checkout", () => {
   it("lets a personal account buy its own plan with one seat", async () => {
     const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
-      ...unavailablePorts.billing,
+      ...absentPorts.billing,
       account: () => Promise.resolve(personal),
       records: () => Promise.resolve(records()),
       checkout,
@@ -96,7 +96,7 @@ describe("billing.checkout", () => {
   it("refuses a seat quantity below the number of active members and names the number", async () => {
     const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
-      ...unavailablePorts.billing,
+      ...absentPorts.billing,
       account: () => Promise.resolve(organization("owner")),
       records: () => Promise.resolve(records()),
       checkout,
@@ -116,7 +116,7 @@ describe("billing.checkout", () => {
   it("refuses a member, and no checkout is opened", async () => {
     const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
-      ...unavailablePorts.billing,
+      ...absentPorts.billing,
       account: () => Promise.resolve(organization("member")),
       records: () => Promise.resolve(records()),
       checkout,
@@ -130,7 +130,7 @@ describe("billing.checkout", () => {
 
   it("refuses a plan that belongs to another audience", async () => {
     const billing = {
-      ...unavailablePorts.billing,
+      ...absentPorts.billing,
       account: () => Promise.resolve(personal),
       records: () => Promise.resolve(records()),
     };
@@ -145,7 +145,7 @@ describe("billing.checkout", () => {
   it("refuses the free plan, which cannot be bought", async () => {
     const result = await invoke(
       billingCheckout,
-      context(person, { ...unavailablePorts.billing, account: () => Promise.resolve(personal) }),
+      context(person, { ...absentPorts.billing, account: () => Promise.resolve(personal) }),
       { planId: "free" },
     );
 
@@ -155,7 +155,7 @@ describe("billing.checkout", () => {
   it("sends an existing subscriber to Manage instead of opening a second subscription", async () => {
     const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
-      ...unavailablePorts.billing,
+      ...absentPorts.billing,
       account: () => Promise.resolve(organization("owner")),
       records: () =>
         Promise.resolve(
@@ -185,7 +185,7 @@ describe("billing.checkout", () => {
   });
 
   it("answers the agent with its answer instead of opening checkout", async () => {
-    const result = await invoke(billingCheckout, context(agent, unavailablePorts.billing), {
+    const result = await invoke(billingCheckout, context(agent, absentPorts.billing), {
       planId: "pro",
     });
 
@@ -213,7 +213,7 @@ describe("billing.portal", () => {
   it("opens the provider's portal for an owner and returns its address", async () => {
     const portal = vi.fn(() => Promise.resolve({ url: "https://portal.example/session" }));
     const billing = {
-      ...unavailablePorts.billing,
+      ...absentPorts.billing,
       account: () => Promise.resolve(organization("admin")),
       records: () => Promise.resolve(subscribed),
       portal,
@@ -231,7 +231,7 @@ describe("billing.portal", () => {
   it("refuses a member, and no portal is opened", async () => {
     const portal = vi.fn(() => Promise.resolve({ url: "https://portal.example/session" }));
     const billing = {
-      ...unavailablePorts.billing,
+      ...absentPorts.billing,
       account: () => Promise.resolve(organization("member")),
       records: () => Promise.resolve(subscribed),
       portal,
@@ -245,7 +245,7 @@ describe("billing.portal", () => {
 
   it("refuses an account that has no provider customer yet", async () => {
     const billing = {
-      ...unavailablePorts.billing,
+      ...absentPorts.billing,
       account: () => Promise.resolve(personal),
       records: () => Promise.resolve(records()),
     };

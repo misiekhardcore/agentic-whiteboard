@@ -2,9 +2,9 @@ import type { Actor, CanvasBinding, CanvasContent, CanvasShape } from "@v2/contr
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
+import { absentPorts } from "../absent-ports";
 import { canvasRead, invoke } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { unavailablePorts } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 
@@ -37,7 +37,7 @@ function context(content: CanvasContent): CapabilityContext {
   return {
     actor: person,
     workspaces: {
-      ...unavailablePorts.workspaces,
+      ...absentPorts.workspaces,
       findById: (id) => Promise.resolve(id === workspace.id ? workspace : null),
     },
     rooms: createInMemoryRoomOwner({

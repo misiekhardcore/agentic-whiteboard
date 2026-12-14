@@ -1,9 +1,9 @@
 import type { Actor } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 
+import { absentPorts } from "../absent-ports";
 import type { CapabilityContext, WorkspaceReader, WorkspaceSummaryRecord } from "../context";
 import { invoke, listWorkspaces } from "../index";
-import { unavailablePorts } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const agent: Actor = {
@@ -32,7 +32,7 @@ function summary(overrides: Partial<WorkspaceSummaryRecord> = {}): WorkspaceSumm
 function context(actor: Actor, workspaces: Partial<WorkspaceReader> = {}): CapabilityContext {
   return {
     actor,
-    workspaces: { ...unavailablePorts.workspaces, ...workspaces },
+    workspaces: { ...absentPorts.workspaces, ...workspaces },
   };
 }
 

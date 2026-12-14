@@ -3,9 +3,9 @@ import { RoomOwnerError } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
+import { absentPorts } from "../absent-ports";
 import { invoke, readWorkspace } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
-import { unavailablePorts } from "../testing";
 
 const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
 const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
@@ -21,7 +21,7 @@ const workspace: WorkspaceRecord = {
 const context = (actor: Actor, rooms?: RoomOwnerPort): CapabilityContext => ({
   actor,
   workspaces: {
-    ...unavailablePorts.workspaces,
+    ...absentPorts.workspaces,
     findById: (id) => Promise.resolve(id === workspace.id ? workspace : null),
   },
   rooms:
@@ -66,7 +66,7 @@ describe("workspace.read", () => {
     const archived: WorkspaceRecord = { ...workspace, archived: true };
     const contextForArchived: CapabilityContext = {
       ...context(person),
-      workspaces: { ...unavailablePorts.workspaces, findById: () => Promise.resolve(archived) },
+      workspaces: { ...absentPorts.workspaces, findById: () => Promise.resolve(archived) },
     };
 
     const result = await invoke(readWorkspace, contextForArchived, { workspaceId: "ws-1" });
