@@ -1,7 +1,6 @@
 import { IDEMPOTENCY_KEY_PATTERN } from "@v2/contracts";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
-import { getDependencies } from "@/src/server/dependencies";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
 
@@ -36,7 +35,7 @@ export async function POST(
     return Response.json({ error: "The canvas service is not configured." }, { status: 503 });
   }
 
-  const view = await loadWorkspaceView(workspaceId, session.actor, getDependencies());
+  const view = await loadWorkspaceView(workspaceId, session, request.headers);
   if (view.state === "refused") {
     return Response.json(
       { error: view.message },

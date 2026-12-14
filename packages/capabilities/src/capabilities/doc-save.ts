@@ -1,3 +1,4 @@
+import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
@@ -10,12 +11,13 @@ import { authorizeWorkspaceWrite } from "./workspace-write";
 
 export const docSave = defineDocCapability<
   { workspaceId: string },
-  { revision: string },
+  { revision: string; workspaceId: string },
   WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "doc.save",
   description: "Persist a workspace document now and return the revision it holds.",
   ownerRecordsChange: true,
+  changes: (output) => [{ key: CHANGE_KEYS.workspace(output.workspaceId), scope: "account" }],
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: (context, input) =>
     context.actor.type === "agent"
@@ -35,7 +37,7 @@ export const docSave = defineDocCapability<
         accountId: workspace.accountId,
       });
 
-      return success({ revision: saved.revision });
+      return success({ revision: saved.revision, workspaceId: workspace.id });
     } catch (error) {
       return roomRefusal(error, "document");
     }

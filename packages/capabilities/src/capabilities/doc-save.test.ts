@@ -62,7 +62,7 @@ describe("doc.save", () => {
 
     const result = await invoke(docSave, context(person, rooms), { workspaceId: "ws-1" });
 
-    expect(result).toEqual({ ok: true, revision: "rev-1" });
+    expect(result).toEqual({ ok: true, revision: "rev-1", workspaceId: "ws-1" });
 
     const snapshot = await rooms.snapshot({
       kind: "doc",

@@ -1,6 +1,6 @@
 import { invoke, mediaDelete, mediaRead } from "@v2/capabilities";
 
-import { getDependencies } from "@/src/server/dependencies";
+import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
 import { statusOf } from "@/src/server/refusal-status";
 
@@ -11,7 +11,7 @@ function refusal(error: string, status: number): Response {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const session = await requireActor();
@@ -19,7 +19,7 @@ export async function GET(
 
   const { id } = await params;
 
-  const result = await invoke(mediaRead, { actor: session.actor, ...getDependencies() }, { id });
+  const result = await invoke(mediaRead, capabilityContext(session, request.headers), { id });
 
   if (!result.ok) return refusal(result.error, statusOf(result.code));
 
@@ -35,7 +35,7 @@ export async function GET(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
   const session = await requireActor();
@@ -43,7 +43,7 @@ export async function DELETE(
 
   const { id } = await params;
 
-  const result = await invoke(mediaDelete, { actor: session.actor, ...getDependencies() }, { id });
+  const result = await invoke(mediaDelete, capabilityContext(session, request.headers), { id });
 
   if (!result.ok) return refusal(result.error, statusOf(result.code));
 

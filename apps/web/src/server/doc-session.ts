@@ -1,11 +1,12 @@
 import { docConnection, invoke } from "@v2/capabilities";
-import type { CapabilityContext } from "@v2/capabilities";
 import { mintRoomToken, ROOM_TOKEN_TTL_SECONDS } from "@v2/contracts";
 import type { Actor, RefusalCode } from "@v2/contracts";
 import type { FetchLike } from "@v2/room-client";
 
+import { capabilityContext } from "./capability-context";
 import { probeDocService } from "./doc-service";
 import type { DocService } from "./doc-service";
+import type { SessionActor } from "./identity/types";
 
 export type DocConnection = {
   url: string;
@@ -22,15 +23,15 @@ export type DocSession =
 
 export async function loadDocSession({
   workspaceId,
-  actor,
-  context,
+  session,
+  headers,
   service,
   fetchImpl = fetch,
   now = Date.now(),
 }: {
   workspaceId: string;
-  actor: Actor;
-  context: CapabilityContext;
+  session: SessionActor;
+  headers?: Headers;
   service: DocService | null;
   fetchImpl?: FetchLike;
   now?: number;
@@ -49,11 +50,14 @@ export async function loadDocSession({
     };
   }
 
-  const result = await invoke(docConnection, context, { workspaceId });
+  const result = await invoke(docConnection, capabilityContext(session, headers), {
+    workspaceId,
+  });
   if (!result.ok) {
     return { state: "refused", code: result.code, message: result.error };
   }
 
+  const actor = session.actor;
   const token = mintRoomToken({
     audience: "doc",
     userId: userIdOf(actor),

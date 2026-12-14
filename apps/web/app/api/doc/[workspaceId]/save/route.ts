@@ -1,13 +1,13 @@
 import { docSave, invoke } from "@v2/capabilities";
 
-import { getDependencies } from "@/src/server/dependencies";
+import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
 import { statusOf } from "@/src/server/refusal-status";
 
 const NO_STORE = { "cache-control": "no-store" };
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ workspaceId: string }> },
 ): Promise<Response> {
   const session = await requireActor();
@@ -17,11 +17,9 @@ export async function POST(
 
   const { workspaceId } = await params;
 
-  const result = await invoke(
-    docSave,
-    { actor: session.actor, ...getDependencies() },
-    { workspaceId },
-  );
+  const result = await invoke(docSave, capabilityContext(session, request.headers), {
+    workspaceId,
+  });
 
   if (!result.ok) {
     return Response.json(

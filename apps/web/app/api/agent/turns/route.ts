@@ -58,6 +58,7 @@ export async function POST(request: Request): Promise<Response> {
     text,
     editMessageId,
     retry,
+    headers: request.headers,
   });
 
   if (opened.state === "refused") {

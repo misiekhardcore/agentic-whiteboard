@@ -46,6 +46,18 @@ vi.mock("@/src/server/dependencies", () => ({
   }),
 }));
 
+vi.mock("@/src/server/identity/organization-gateway", () => ({
+  organizationGateway: () => ({}),
+}));
+
+vi.mock("@/src/server/identity/people-gateway", () => ({
+  peopleGateway: () => ({}),
+}));
+
+vi.mock("@/src/server/realtime/publisher", () => ({
+  changesPublisher: () => () => undefined,
+}));
+
 import { POST as saveRoute } from "../../../app/api/doc/[workspaceId]/save/route";
 
 import type { SessionActor } from "./types";

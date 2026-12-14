@@ -4,6 +4,7 @@ import { Button } from "@konopskidev/ui/components/button";
 import { Card } from "@konopskidev/ui/components/card";
 import { Input } from "@konopskidev/ui/components/input";
 import { WORKSPACE_NAME_MAX } from "@v2/capabilities";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
@@ -16,7 +17,6 @@ import { setArchivedAction, updateWorkspaceAction } from "./actions";
 import { routes, signInPath } from "@/src/routes";
 import { readAgentHealth } from "@/src/server/agent-health";
 import { probeCanvasService, resolveCanvasService } from "@/src/server/canvas-service";
-import { getDependencies } from "@/src/server/dependencies";
 import { probeDocService, resolveDocService } from "@/src/server/doc-service";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
@@ -37,9 +37,10 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
   const docService = resolveDocService();
   const canvasService = resolveCanvasService();
 
-  const viewPromise = loadWorkspaceView(id, session.actor, getDependencies()).catch(
-    (): ViewState => ({ state: "unavailable", message: "The workspace could not be read." }),
-  );
+  const viewPromise = loadWorkspaceView(id, session, await headers()).catch((): ViewState => ({
+    state: "unavailable",
+    message: "The workspace could not be read.",
+  }));
 
   const [view, agent, docServiceUp, canvasServiceUp] = await Promise.all([
     viewPromise,

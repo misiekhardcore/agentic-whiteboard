@@ -1,31 +1,8 @@
 import { invoke, readWorkspace } from "@v2/capabilities";
-import type {
-  BillingGateway,
-  ChatThreadReader,
-  MediaRowStore,
-  OrganizationGateway,
-  PersonGateway,
-  WorkspaceReader,
-} from "@v2/capabilities";
-import type {
-  Actor,
-  AuditRecorder,
-  MediaStoragePort,
-  RefusalCode,
-  RoomOwnerPort,
-} from "@v2/contracts";
+import type { RefusalCode } from "@v2/contracts";
 
-export type AppDependencies = {
-  workspaces: WorkspaceReader;
-  rooms: RoomOwnerPort;
-  organizations: OrganizationGateway;
-  people: PersonGateway;
-  billing: BillingGateway;
-  threads: ChatThreadReader;
-  media: MediaStoragePort;
-  mediaRows: MediaRowStore;
-  audit?: AuditRecorder;
-};
+import { capabilityContext } from "./capability-context";
+import type { SessionActor } from "./identity/types";
 
 export type WorkspaceView =
   | { state: "ready"; title: string; revision: string | null; readOnly: boolean }
@@ -33,10 +10,10 @@ export type WorkspaceView =
 
 export async function loadWorkspaceView(
   workspaceId: string,
-  actor: Actor,
-  dependencies: AppDependencies,
+  session: SessionActor,
+  headers?: Headers,
 ): Promise<WorkspaceView> {
-  const result = await invoke(readWorkspace, { actor, ...dependencies }, { workspaceId });
+  const result = await invoke(readWorkspace, capabilityContext(session, headers), { workspaceId });
 
   if (!result.ok) {
     return { state: "refused", code: result.code, message: result.error };
