@@ -6,7 +6,7 @@
     ".": "./src/index.ts",
     "./demo": "./src/demo.ts",
     "./doc-room": "./src/doc-room.ts",
-    "./canvas-lease": "./src/canvas-lease.ts",
+    "./room-lease": "./src/room-lease.ts",
     "./canvas-room-state": "./src/canvas-room-state.ts"
   },
   "scripts": {

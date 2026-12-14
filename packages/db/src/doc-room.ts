@@ -4,7 +4,11 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { recordChange } from "./audit-store";
 import { createDatabase } from "./database";
+import { createPostgresRoomLeaseStore } from "./room-lease";
+import type { RoomLeaseStore } from "./room-lease";
 import { docRoom } from "./schema";
+
+export type { LeaseClaim, RoomLeaseStore } from "./room-lease";
 
 export type DocRoomDatabase = NodePgDatabase<Record<string, never>>;
 
@@ -28,19 +32,6 @@ export type DocSnapshotStore = {
     changes: readonly AuditChange[],
   ): Promise<void>;
   workspaceOf(roomId: string): Promise<DocWorkspaceTarget | null>;
-};
-
-export type LeaseClaim =
-  | { ok: true }
-  | {
-      ok: false;
-      holder: string | null;
-    };
-
-export type RoomLeaseStore = {
-  acquire(input: { roomId: string; holder: string; ttlSeconds: number }): Promise<LeaseClaim>;
-  renew(input: { roomId: string; holder: string; ttlSeconds: number }): Promise<boolean>;
-  release(input: { roomId: string; holder: string }): Promise<void>;
 };
 
 export type DocRoomStores = {
@@ -124,55 +115,10 @@ function createSnapshotStore(database: DocRoomDatabase): DocSnapshotStore {
   };
 }
 
-function createLeaseStore(database: DocRoomDatabase): RoomLeaseStore {
-  return {
-    async acquire({ roomId, holder, ttlSeconds }) {
-      const claimed = await database.execute<{ holder: string }>(sql`
-        insert into "doc_room_lease" ("room_id", "holder", "expires_at")
-        values (${roomId}, ${holder}, now() + (${ttlSeconds}::int * interval '1 second'))
-        on conflict ("room_id") do update
-          set "holder" = excluded."holder",
-              "expires_at" = excluded."expires_at"
-          where "doc_room_lease"."holder" = excluded."holder"
-             or "doc_room_lease"."expires_at" <= now()
-        returning "holder"
-      `);
-
-      if (claimed.rows.length > 0) return { ok: true };
-
-      const current = await database.execute<{ holder: string }>(sql`
-        select "holder" from "doc_room_lease" where "room_id" = ${roomId} limit 1
-      `);
-
-      return { ok: false, holder: current.rows.at(0)?.holder ?? null };
-    },
-
-    async renew({ roomId, holder, ttlSeconds }) {
-      const renewed = await database.execute<{ room_id: string }>(sql`
-        update "doc_room_lease"
-        set "expires_at" = now() + (${ttlSeconds}::int * interval '1 second')
-        where "room_id" = ${roomId}
-          and "holder" = ${holder}
-          and "expires_at" > now()
-        returning "room_id"
-      `);
-
-      return renewed.rows.length > 0;
-    },
-
-    async release({ roomId, holder }) {
-      await database.execute(sql`
-        delete from "doc_room_lease"
-        where "room_id" = ${roomId} and "holder" = ${holder}
-      `);
-    },
-  };
-}
-
 export function docRoomStores(database: DocRoomDatabase): DocRoomStores {
   return {
     snapshots: createSnapshotStore(database),
-    leases: createLeaseStore(database),
+    leases: createPostgresRoomLeaseStore(database),
   };
 }
 

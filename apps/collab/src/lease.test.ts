@@ -1,4 +1,7 @@
+import { DatabaseSync } from "node:sqlite";
+
 import type { LeaseClaim, RoomLeaseStore } from "@v2/db/doc-room";
+import { createSqliteRoomLeaseStore } from "@v2/db/room-lease";
 import { describe, expect, it } from "vitest";
 
 import { createRoomLeases } from "./lease";
@@ -84,6 +87,29 @@ describe("room leases", () => {
       ok: false,
       holder: "instance-b",
     });
+  });
+
+  it("does not take back a canvas room another instance takes over", async () => {
+    let now = 1_000;
+    const db = new DatabaseSync(":memory:");
+    const store = createSqliteRoomLeaseStore({ db, now: () => now });
+    const first = createRoomLeases({ store, holder: "instance-a", ttlSeconds: 1, log });
+    const second = createRoomLeases({ store, holder: "instance-b", ttlSeconds: 1, log });
+
+    await expect(first.claim("board-1")).resolves.toEqual({ ok: true });
+
+    now += 2_000;
+    await expect(second.claim("board-1")).resolves.toEqual({ ok: true });
+
+    await first.renewAll();
+
+    const third = createRoomLeases({ store, holder: "instance-c", ttlSeconds: 1, log });
+    await expect(third.claim("board-1")).resolves.toEqual({
+      ok: false,
+      holder: "instance-b",
+    });
+
+    db.close();
   });
 
   it("releases only the rooms this instance still holds", async () => {

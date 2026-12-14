@@ -12,18 +12,14 @@ import {
   mintRoomToken as mintRoomTokenOriginal,
 } from "@v2/contracts";
 import type { ApplyMode } from "@v2/contracts";
-import {
-  claimCanvasLease,
-  clearExpiredCanvasLeases,
-  ensureCanvasLeaseTable,
-  findCanvasLeaseHolder,
-  releaseCanvasLease,
-} from "@v2/db/canvas-lease";
+import { createSqliteRoomLeaseStore } from "@v2/db/room-lease";
 import { readJson, ROOM_ROUTES, sendJson, sendRoomOwnerError } from "@v2/http";
 import { WebSocketServer } from "ws";
 
 import { createCanvasRoom } from "./canvas-owner";
 import type { CanvasRoom } from "./canvas-owner";
+import { createRoomLeases } from "./lease";
+import type { RoomLeases } from "./lease";
 import { authorizeServiceRequest } from "./service-secret";
 
 export type CanvasSyncOptions = {
@@ -41,8 +37,7 @@ const DEFAULT_LEASE_SECONDS = 30;
 type RoomEntry = CanvasRoom & {
   roomId: string;
   accountId: string;
-  holder: string;
-  leaseTimer: NodeJS.Timeout;
+  leases: RoomLeases;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -70,27 +65,52 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
     else openBoards.set(roomId, next);
   }
 
-  function getRoom(roomId: string, accountId: string): RoomEntry {
+  function closeRoom(roomId: string): void {
+    const entry = rooms.get(roomId);
+    if (entry === undefined) return;
+    rooms.delete(roomId);
+    try {
+      entry.close();
+    } catch (error) {
+      console.error("[collab] canvas room close failed", error);
+    }
+  }
+
+  async function getRoom(roomId: string, accountId: string): Promise<RoomEntry> {
     const existing = rooms.get(roomId);
     if (existing !== undefined) return existing;
 
     const db = new DatabaseSync(join(dataDir, `${encodeURIComponent(roomId)}.db`));
-    acquireLease(db, roomId, instanceId, leaseSeconds);
-    const created = createCanvasRoom({ db, roomId, accountId });
+    const leases = createRoomLeases({
+      store: createSqliteRoomLeaseStore({ db }),
+      holder: instanceId,
+      ttlSeconds: leaseSeconds,
+      log: (message) => console.error(`[collab] ${message}`),
+      onLost: closeRoom,
+    });
 
-    const leaseTimer = setInterval(
-      () => {
-        try {
-          claimCanvasLease(db, roomId, instanceId, Date.now() + leaseSeconds * 1000);
-        } catch (error) {
-          console.error("[collab] canvas lease renewal failed", error);
-        }
-      },
-      Math.max(1, Math.floor((leaseSeconds * 1000) / 2)),
-    );
-    leaseTimer.unref();
+    const claim = await leases.claim(roomId);
+    if (!claim.ok) {
+      db.close();
+      throw new Error(`The canvas room is held by ${claim.holder ?? "another instance"}`);
+    }
 
-    const entry = { ...created, roomId, accountId, holder: instanceId, leaseTimer };
+    const claimedMeanwhile = rooms.get(roomId);
+    if (claimedMeanwhile !== undefined) {
+      db.close();
+      return claimedMeanwhile;
+    }
+
+    let created: CanvasRoom;
+    try {
+      created = createCanvasRoom({ db, roomId, accountId });
+    } catch (error) {
+      await leases.release(roomId);
+      db.close();
+      throw error;
+    }
+
+    const entry = { ...created, roomId, accountId, leases };
     rooms.set(roomId, entry);
     return entry;
   }
@@ -103,7 +123,7 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
   ): Promise<void> {
     let entry: RoomEntry;
     try {
-      entry = getRoom(roomId, accountId);
+      entry = await getRoom(roomId, accountId);
     } catch (error) {
       sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
       return;
@@ -288,50 +308,72 @@ export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
   });
 
   wss.on("connection", (ws, req) => {
-    const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
-    const roomId = url.pathname.replace(/^\/connect\//, "").replace(/^\//, "");
-    const token = url.searchParams.get("token") ?? "";
+    void (async () => {
+      const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
+      const roomId = url.pathname.replace(/^\/connect\//, "").replace(/^\//, "");
+      const token = url.searchParams.get("token") ?? "";
 
-    const claims = verifyRoomToken({ token, audience: "canvas", secret });
-    if (claims === null || claims.roomId !== roomId) {
-      ws.close(4000, "not-authorized");
-      return;
-    }
+      const claims = verifyRoomToken({ token, audience: "canvas", secret });
+      if (claims === null || claims.roomId !== roomId) {
+        ws.close(4000, "not-authorized");
+        return;
+      }
 
-    let entry: RoomEntry;
-    try {
-      entry = getRoom(roomId, claims.accountId);
-    } catch (error) {
-      ws.close(1013, error instanceof Error ? error.message : "room-held");
-      return;
-    }
+      let entry: RoomEntry;
+      try {
+        entry = await getRoom(roomId, claims.accountId);
+      } catch (error) {
+        ws.close(1013, error instanceof Error ? error.message : "room-held");
+        return;
+      }
 
-    countBoard(roomId, 1);
-    ws.once("close", () => countBoard(roomId, -1));
+      countBoard(roomId, 1);
+      ws.once("close", () => countBoard(roomId, -1));
 
-    entry.room.handleSocketConnect({
-      sessionId: randomUUID(),
-      socket: ws,
-      isReadonly: claims.readOnly,
-    });
+      entry.room.handleSocketConnect({
+        sessionId: randomUUID(),
+        socket: ws,
+        isReadonly: claims.readOnly,
+      });
+    })();
   });
 
+  let renewal: NodeJS.Timeout | null = null;
+
+  function renewLeases(): void {
+    for (const entry of rooms.values()) {
+      void entry.leases.renewAll().catch((error: unknown) => {
+        console.error("[collab] canvas lease renewal failed", error);
+      });
+    }
+  }
+
   async function listen(port = options.port ?? 0): Promise<number> {
-    return new Promise<number>((resolve, reject) => {
+    const actual = await new Promise<number>((resolve, reject) => {
       server.once("error", reject);
       server.listen(port, () => {
         const address = server.address();
         resolve(typeof address === "object" && address !== null ? address.port : port);
       });
     });
+
+    if (renewal === null) {
+      renewal = setInterval(renewLeases, Math.max(1, Math.floor((leaseSeconds * 1000) / 2)));
+      renewal.unref();
+    }
+
+    return actual;
   }
 
   async function destroy(): Promise<void> {
+    if (renewal !== null) {
+      clearInterval(renewal);
+      renewal = null;
+    }
     await new Promise<void>((resolve) => server.close(() => resolve()));
     for (const [roomId, entry] of rooms) {
-      clearInterval(entry.leaseTimer);
       try {
-        releaseCanvasLease(entry.db, roomId, instanceId);
+        await entry.leases.release(roomId);
       } catch (error) {
         console.error("[collab] canvas lease release failed", error);
       }
@@ -361,23 +403,4 @@ export function effectiveMode(
 ): "server" | "client" {
   if (requested !== "auto") return requested;
   return caller === "agent" && boards > 0 ? "client" : "server";
-}
-
-export function acquireLease(
-  db: DatabaseSync,
-  roomId: string,
-  holder: string,
-  leaseSeconds: number,
-): void {
-  ensureCanvasLeaseTable(db);
-
-  const now = Date.now();
-  clearExpiredCanvasLeases(db, now);
-
-  const current = findCanvasLeaseHolder(db, roomId);
-  if (current !== null && current !== holder) {
-    throw new Error(`The canvas room is held by ${current}`);
-  }
-
-  claimCanvasLease(db, roomId, holder, now + leaseSeconds * 1000);
 }

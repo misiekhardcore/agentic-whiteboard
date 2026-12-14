@@ -13,11 +13,13 @@ export function createRoomLeases({
   holder,
   ttlSeconds,
   log,
+  onLost,
 }: {
   store: RoomLeaseStore;
   holder: string;
   ttlSeconds: number;
   log: (message: string) => void;
+  onLost?: (roomId: string) => void;
 }): RoomLeases {
   const claimed = new Set<string>();
 
@@ -41,6 +43,7 @@ export function createRoomLeases({
         if (!renewed) {
           claimed.delete(roomId);
           log(`lost the lease on ${roomId}`);
+          onLost?.(roomId);
         }
       }
     },
