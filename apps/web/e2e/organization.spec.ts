@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { queryDb, signUp, signUpWithEmail } from "./support";
+import { queryDb, setActiveAccount, signUp, signUpWithEmail } from "./support";
+
+const PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+const png = (): Buffer => Buffer.from(PNG_BASE64, "base64");
 
 test("a new person's account is a one-person organization with nobody to invite", async ({
   page,
@@ -73,7 +78,7 @@ test("a person creates one organization, invites someone, changes their role and
     await expect(page.locator("#main").getByText(inviteeEmail, { exact: true })).toBeVisible();
 
     await page.getByLabel("Member role").selectOption("member");
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Role updated.")).toBeVisible();
 
     const roles = await queryDb<{ role: string }>(
@@ -104,5 +109,76 @@ test("a person creates one organization, invites someone, changes their role and
     await expect(inviteePage.getByText("Orbit Studio")).toHaveCount(0);
   } finally {
     await inviteeContext.close();
+  }
+});
+
+test("the owner renames the organization and sets its logo, and a member is refused the section", async ({
+  page,
+  browser,
+}) => {
+  await signUp(page, "Olga Owner");
+
+  const name = `Orbit Studio ${randomUUID().slice(0, 8)}`;
+  const renamed = `${name} Renamed`;
+
+  await page.goto("/dashboard/organization");
+  await page.getByLabel("Organization name").fill(name);
+  await page.getByRole("button", { name: "Create organization" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+
+  const created = await queryDb<{ id: string; slug: string }>(
+    `select id, slug from organization where name = $1`,
+    [name],
+  );
+  const organizationId = created[0]?.id;
+  const address = created[0]?.slug;
+  if (organizationId === undefined || address === undefined) {
+    throw new Error("The organization row was not written.");
+  }
+
+  const addressField = page.getByLabel("Address");
+  await expect(addressField).toHaveValue(address);
+
+  await page.getByLabel("Organization name").fill(renamed);
+  await page
+    .getByLabel("Logo")
+    .setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png() });
+  await page.getByRole("button", { name: "Save organization" }).click();
+  await expect(page.getByText("Organization saved.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
+  await expect(addressField).toHaveValue(address);
+
+  const stored = await queryDb<{ name: string; logo: string | null }>(
+    `select name, logo from organization where id = $1`,
+    [organizationId],
+  );
+  expect(stored[0]?.name).toBe(renamed);
+  expect(stored[0]?.logo?.startsWith("data:image/png;base64,")).toBe(true);
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Switch account" })).toContainText(renamed);
+
+  const memberContext = await browser.newContext();
+  const memberPage = await memberContext.newPage();
+
+  try {
+    const member = await signUp(memberPage, "Mo Member");
+    await queryDb(
+      `insert into member (id, organization_id, user_id, role)
+         select $1, $2, id, 'member' from "user" where email = $3
+       on conflict (organization_id, user_id) do nothing`,
+      [randomUUID(), organizationId, member.email],
+    );
+    await setActiveAccount(memberPage, organizationId);
+
+    await memberPage.goto("/dashboard/organization");
+    await expect(
+      memberPage.getByRole("heading", { name: "That section is not available" }),
+    ).toBeVisible();
+    await expect(memberPage.getByRole("button", { name: "Save organization" })).toHaveCount(0);
+    await expect(memberPage.getByLabel("Organization name")).toHaveCount(0);
+    await expect(memberPage.getByRole("button", { name: "Switch account" })).toContainText(renamed);
+  } finally {
+    await memberContext.close();
   }
 });

@@ -1,0 +1,274 @@
+import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import {
+  PASSWORD,
+  joinDemoAccount,
+  queryDb,
+  setActiveDemoAccount,
+  signIn,
+  signUp,
+} from "./support";
+
+const PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+const png = (): Buffer => Buffer.from(PNG_BASE64, "base64");
+
+async function openSettings(page: Page): Promise<void> {
+  await page.goto("/dashboard/settings");
+  await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
+}
+
+async function saveProfile(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Save profile" }).click();
+}
+
+test("a person renames themselves and the name reaches the header, the members list and the row", async ({
+  page,
+}) => {
+  const person = await signUp(page, "Ada Old");
+  await joinDemoAccount(person.email);
+  await setActiveDemoAccount(page);
+
+  await openSettings(page);
+  await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
+  await page.getByLabel("Display name").fill("Ada New");
+  await saveProfile(page);
+  await expect(page.getByText("Profile saved.")).toBeVisible();
+
+  await expect(page.getByRole("button", { name: "Account menu" })).toContainText("Ada New");
+
+  const rows = await queryDb<{ name: string; image: string | null }>(
+    `select name, image from "user" where email = $1`,
+    [person.email],
+  );
+  expect(rows).toEqual([{ name: "Ada New", image: null }]);
+
+  await page.reload();
+  await expect(page.getByLabel("Display name")).toHaveValue("Ada New");
+
+  await page.goto("/dashboard/organization");
+  await expect(page.locator("#main").getByText("Ada New (you)")).toBeVisible();
+});
+
+test("a picture uploads, shows in the header, survives a reload and leaves the initials when removed", async ({
+  page,
+}) => {
+  const person = await signUp(page, "Grace Hopper");
+  await openSettings(page);
+  await expect(page.getByText("No picture yet; your initials stand in.")).toBeVisible();
+
+  await page
+    .getByLabel("Picture")
+    .setInputFiles({ name: "portrait.png", mimeType: "image/png", buffer: png() });
+  await saveProfile(page);
+  await expect(page.getByText("Profile saved.")).toBeVisible();
+
+  const accountMenu = page.getByRole("button", { name: "Account menu" });
+  await expect(accountMenu.locator("img")).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect(
+    page.getByText("Your picture shows in the header and beside your comments."),
+  ).toBeVisible();
+
+  const stored = await queryDb<{ image: string | null }>(
+    `select image from "user" where email = $1`,
+    [person.email],
+  );
+  expect(stored[0]?.image?.startsWith("data:image/png;base64,")).toBe(true);
+
+  await page.reload();
+  await expect(accountMenu.locator("img")).toHaveAttribute("src", /^data:image\/png;base64,/);
+
+  await page.getByLabel("Remove the current picture").check();
+  await saveProfile(page);
+  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await expect(accountMenu.locator("img")).toHaveCount(0);
+  await expect(page.getByText("No picture yet; your initials stand in.")).toBeVisible();
+
+  const after = await queryDb<{ image: string | null }>(
+    `select image from "user" where email = $1`,
+    [person.email],
+  );
+  expect(after).toEqual([{ image: null }]);
+});
+
+test("a file that is not an image is refused with the types the app can show, and nothing is stored", async ({
+  page,
+}) => {
+  const person = await signUp(page, "Nadia Notes");
+  await openSettings(page);
+
+  await page.getByLabel("Picture").setInputFiles({
+    name: "notes.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("not an image"),
+  });
+  await saveProfile(page);
+
+  await expect(
+    page.getByText("Choose an image the app can show: PNG, JPEG, GIF, WebP or AVIF."),
+  ).toBeVisible();
+
+  const rows = await queryDb<{ image: string | null }>(
+    `select image from "user" where email = $1`,
+    [person.email],
+  );
+  expect(rows).toEqual([{ image: null }]);
+});
+
+test("the theme lives on the account, reaches the document before any script runs and comes back on another browser", async ({
+  page,
+  browser,
+}) => {
+  const person = await signUp(page, "Theo Theme");
+  await openSettings(page);
+
+  await page.getByLabel("Theme").selectOption("dark");
+  await page.getByLabel("Time zone").fill("Europe/Warsaw");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
+
+  const cookies = await page.context().cookies();
+  expect(cookies.find((cookie) => cookie.name === "theme")?.value).toBe("dark");
+
+  const rows = await queryDb<{ theme: string; time_zone: string }>(
+    `select theme, time_zone from "user" where email = $1`,
+    [person.email],
+  );
+  expect(rows).toEqual([{ theme: "dark", time_zone: "Europe/Warsaw" }]);
+
+  await page.reload();
+  await expect(page.locator("html")).toHaveClass(/\bdark\b/);
+
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+
+  try {
+    await signIn(otherPage, person);
+
+    const rendered = await (await otherPage.request.get("/dashboard")).text();
+    expect(rendered).toMatch(/<html[^>]*class="[^"]*\bdark\b/);
+    await expect(otherPage.locator("html")).toHaveClass(/\bdark\b/);
+  } finally {
+    await otherContext.close();
+  }
+});
+
+test("changing the password needs the current one, ends the other session and keeps this one", async ({
+  page,
+  browser,
+}) => {
+  const person = await signUp(page, "Pat Security");
+  const newPassword = "e2e-changed-password-789";
+
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+
+  try {
+    await signIn(otherPage, person);
+
+    await openSettings(page);
+    await page.getByLabel("Current password").fill("definitely-wrong");
+    await page.getByLabel("New password", { exact: true }).fill(newPassword);
+    await page.getByLabel("Confirm the new password").fill(newPassword);
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page.getByText("That current password is not right.")).toBeVisible();
+
+    const untouched = await queryDb<{ sessions: number }>(
+      `select count(*)::int as sessions
+         from session s
+         join "user" u on u.id = s.user_id
+        where u.email = $1`,
+      [person.email],
+    );
+    expect(untouched[0]?.sessions).toBeGreaterThan(1);
+
+    await page.getByLabel("Current password").fill(PASSWORD);
+    await page.getByLabel("New password", { exact: true }).fill(newPassword);
+    await page.getByLabel("Confirm the new password").fill(newPassword);
+    await page.getByRole("button", { name: "Change password" }).click();
+    await expect(page.getByText("Password changed. Every other session has ended.")).toBeVisible();
+
+    await otherPage.goto("/workspaces");
+    await otherPage.waitForURL((url) => url.pathname === "/sign-in");
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
+
+    const replayed = await browser.newContext();
+
+    try {
+      const replayPage = await replayed.newPage();
+      await signIn(replayPage, { email: person.email, password: newPassword });
+      await expect(
+        replayPage.getByRole("heading", { name: "What are we planning today?" }),
+      ).toBeVisible();
+    } finally {
+      await replayed.close();
+    }
+  } finally {
+    await otherContext.close();
+  }
+});
+
+test("sign out everywhere returns this session to sign in and the old cookie no longer works", async ({
+  page,
+  browser,
+}) => {
+  const person = await signUp(page, "Sonia Sessions");
+  const oldCookie = await page.context().storageState();
+
+  await openSettings(page);
+  await page.getByRole("button", { name: "Sign out everywhere" }).click();
+  await page.waitForURL((url) => url.pathname === "/sign-in");
+
+  const replayed = await browser.newContext({ storageState: oldCookie });
+  const replayPage = await replayed.newPage();
+
+  try {
+    await replayPage.goto("/workspaces");
+    await replayPage.waitForURL((url) => url.pathname === "/sign-in");
+  } finally {
+    await replayed.close();
+  }
+
+  expect(person.email).toContain("@example.com");
+});
+
+test("the header lists every account with its role, switches between them and keeps the last one", async ({
+  page,
+}) => {
+  const person = await signUp(page, "Ann Member");
+  await joinDemoAccount(person.email);
+
+  await page.goto("/dashboard");
+  const switcher = page.getByRole("button", { name: "Switch account" });
+  await expect(switcher).toContainText("Ann Member");
+
+  await switcher.click();
+  await expect(page.getByText("Your accounts")).toBeVisible();
+  await expect(page.getByRole("menuitem").filter({ hasText: "Ann Member" })).toContainText(
+    "Personal",
+  );
+  await expect(page.getByRole("menuitem").filter({ hasText: "Demo account" })).toContainText(
+    "owner",
+  );
+
+  await page.getByRole("menuitem").filter({ hasText: "Demo account" }).click();
+  await page.waitForURL((url) => url.pathname === "/dashboard");
+  await expect(switcher).toContainText("Demo account");
+  await expect(switcher).toContainText("owner");
+
+  await page.reload();
+  await expect(switcher).toContainText("Demo account");
+
+  const rows = await queryDb<{ active_organization_id: string | null }>(
+    `select s.active_organization_id
+       from session s
+       join "user" u on u.id = s.user_id
+      where u.email = $1`,
+    [person.email],
+  );
+  expect(rows.some((row) => row.active_organization_id === "acct_demo")).toBe(true);
+});
