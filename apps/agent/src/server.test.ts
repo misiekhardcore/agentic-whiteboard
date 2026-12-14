@@ -3,7 +3,7 @@ import type { BaseMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
 import { auditMatching } from "@v2/capabilities/testing";
-import type { AgentThread } from "@v2/contracts";
+import { AGENT_THREAD_SCHEMA_VERSION, type AgentThread } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import type { AgentStores } from "@v2/db";
 import { afterEach, describe, expect, it } from "vitest";
@@ -159,6 +159,7 @@ describe("the agent service's turn surface", () => {
       status: "idle",
       abortReason: null,
     });
+    expect(result.thread.schemaVersion).toBe(AGENT_THREAD_SCHEMA_VERSION);
     expect(result.thread.messages.map((message) => message.role)).toEqual(["user", "assistant"]);
     expect(result.thread.messages.at(-1)?.parts).toContainEqual({
       type: "text",

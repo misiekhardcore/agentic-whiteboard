@@ -12,6 +12,7 @@ import type {
 } from "@v2/capabilities";
 import { required } from "@v2/config/env/read";
 import {
+  AGENT_THREAD_SCHEMA_VERSION,
   CHAT_BRANCH_MISSING,
   CHAT_BRANCH_UNFINISHED,
   CHAT_EDIT_BUSY,
@@ -813,6 +814,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     }
 
     sendJson(response, 200, {
+      schemaVersion: AGENT_THREAD_SCHEMA_VERSION,
       runId: run?.id ?? null,
       messages,
       status,

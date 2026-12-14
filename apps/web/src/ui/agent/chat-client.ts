@@ -1,9 +1,10 @@
 import type { RunBudget } from "@v2/capabilities";
-import type {
-  AgentApprovalView,
-  AgentThread,
-  ApprovalDecision,
-  ChatThreadSummary,
+import {
+  readAgentThread,
+  type AgentApprovalView,
+  type AgentThread,
+  type ApprovalDecision,
+  type ChatThreadSummary,
 } from "@v2/contracts";
 
 const AGENT_THREAD_URL = "/api/agent/thread";
@@ -43,9 +44,12 @@ export async function fetchThread(threadId: string): Promise<AgentThread | { err
       return { error: await errorFrom(response, "The conversation could not be read.") };
     }
 
-    const thread = (await response.json()) as AgentThread;
+    const thread = readAgentThread(await response.json());
 
-    return { ...thread, approvals: thread.approvals ?? [] };
+    if (thread.state === "unsupported-version") return { error: thread.message };
+    if (thread.state === "unreadable") return { error: "The conversation could not be read." };
+
+    return thread.thread;
   } catch {
     return { error: "The conversation could not be read." };
   }

@@ -210,3 +210,17 @@ capability, tool or approval: it is a system write inside a run. The one
 capability change is that `chat.thread.rename` admits an agent actor for the
 thread its run answers for.
 
+
+## Revision 2026-12-14: the thread payload names its schema version
+
+`GET /threads/:conversationId` answers with `schemaVersion`, and `AgentThread` in
+`@v2/contracts` declares it. `readAgentThread` reads a payload only when the
+version matches. A payload with another version, or with no version at all, is
+refused with a visible sentence instead of repaired field by field, so two
+independently deployed services cannot quietly share a body they disagree
+about. The web app no longer fills in a missing `approvals` list: the
+contract's required field is the only shape.
+
+The version is a plain number because both services ship from one repository,
+so a mismatch comes from one deploy being older than the other. Bump it when the
+payload changes in a way the older reader cannot understand.
