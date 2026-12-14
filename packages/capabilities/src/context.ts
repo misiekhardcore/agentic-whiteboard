@@ -161,7 +161,7 @@ export type OrganizationFacts = {
 
 export type OrganizationView = {
   account: { id: string; name: string; slug: string; logo: string | null; personal: boolean };
-  role: Role | null;
+  role: Role;
   facts: OrganizationFacts;
   owned: AccountSummary[];
   memberOf: AccountSummary[];

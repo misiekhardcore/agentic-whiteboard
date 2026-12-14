@@ -20,7 +20,7 @@ function roleOf(value: string | null): Role {
 function viewOf(row: OrganizationViewRow): OrganizationView {
   return {
     account: row.account,
-    role: row.role === null ? null : roleOf(row.role),
+    role: roleOf(row.role),
     facts: row.facts,
     owned: row.owned.map((account) => ({ ...account, role: roleOf(account.role) })),
     memberOf: row.memberOf.map((account) => ({ ...account, role: roleOf(account.role) })),

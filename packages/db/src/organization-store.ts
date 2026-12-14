@@ -35,7 +35,7 @@ export type OrganizationFactsRow = {
 
 export type OrganizationViewRow = {
   account: { id: string; name: string; slug: string; logo: string | null; personal: boolean };
-  role: string | null;
+  role: string;
   facts: OrganizationFactsRow;
   owned: AccountSummaryRow[];
   memberOf: AccountSummaryRow[];
@@ -142,7 +142,7 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
       if (accountId === userId) {
         return {
           account: { id: userId, name: person.name, slug: userId, logo: null, personal: true },
-          role: null,
+          role: "owner",
           facts,
           owned,
           memberOf,

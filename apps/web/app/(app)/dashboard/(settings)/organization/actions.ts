@@ -167,7 +167,7 @@ export async function updateOrganizationAction(
 
   const result = await updateOrganization({
     name: field(formData, "name"),
-    ...(file === null ? {} : { logo: { contentType: file.type, bytes: await file.arrayBuffer() } }),
+    logo: file === null ? undefined : { contentType: file.type, bytes: await file.arrayBuffer() },
     session,
     headers: await headers(),
   });

@@ -26,8 +26,7 @@ export const organizationRead = defineCapability<
 
     if (view.account.personal) return view;
 
-    return view.role !== null &&
-      can(context.actor, "member.read", { accountId: view.account.id, role: view.role })
+    return can(context.actor, "member.read", { accountId: view.account.id, role: view.role })
       ? view
       : null;
   },

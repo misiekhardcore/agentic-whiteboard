@@ -159,7 +159,7 @@ function SharedAccountSection({
 }) {
   const isManager = view.role === "owner" || view.role === "admin";
   const isOwner = view.role === "owner";
-  const resource = { accountId: view.account.id, role: view.role ?? "member" };
+  const resource = { accountId: view.account.id, role: view.role };
 
   return (
     <>
