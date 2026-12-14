@@ -69,6 +69,18 @@ describe("the profile store", () => {
     expect(await store.hasPassword("user-bob")).toBe(false);
   });
 
+  it("reads whether the person signs in with a password", async () => {
+    await database.insert(account).values({
+      id: "account-ada",
+      accountId: "ada@example.com",
+      providerId: "credential",
+      userId: "user-ada",
+    });
+
+    expect(await store.profile("user-ada")).toMatchObject({ hasPassword: true });
+    expect(await store.profile("user-bob")).toMatchObject({ hasPassword: false });
+  });
+
   it("updates the name and the picture", async () => {
     await store.updateProfile({
       userId: "user-ada",

@@ -37,6 +37,7 @@ const ada: PersonProfile = {
   image: null,
   theme: "system",
   timeZone: "UTC",
+  hasPassword: true,
 };
 
 function people(overrides: Partial<PersonGateway> = {}): PersonGateway {
@@ -100,6 +101,18 @@ describe("profile.read", () => {
     const result = await invoke(profileRead, context(person, people()), {});
 
     expect(result).toEqual({ ok: true, profile: ada });
+  });
+
+  it("says a person who signed in with a provider has no password", async () => {
+    const providerSignUp: PersonProfile = { ...ada, hasPassword: false };
+
+    const result = await invoke(
+      profileRead,
+      context(person, people({ profile: () => Promise.resolve(providerSignUp) })),
+      {},
+    );
+
+    expect(result).toEqual({ ok: true, profile: providerSignUp });
   });
 
   it("answers the agent with the settings answer instead of a profile", async () => {

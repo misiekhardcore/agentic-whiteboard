@@ -179,6 +179,7 @@ export type PersonProfile = {
   image: string | null;
   theme: Theme;
   timeZone: string;
+  hasPassword: boolean;
 };
 
 export type AccountChoice = {

@@ -223,6 +223,27 @@ test("changing the password needs the current one, ends the other session and ke
   }
 });
 
+test("a person who signs in with a provider gets no password form, and still signs out everywhere", async ({
+  page,
+}) => {
+  const person = await signUp(page, "Ola Provider");
+
+  await queryDb(
+    `delete from account
+      where provider_id = 'credential'
+        and user_id = (select id from "user" where email = $1)`,
+    [person.email],
+  );
+
+  await openSettings(page);
+  await expect(page.getByText("You sign in with a provider")).toBeVisible();
+  await expect(page.getByLabel("Current password")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change password" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Sign out everywhere" }).click();
+  await page.waitForURL((url) => url.pathname === "/sign-in");
+});
+
 test("sign out everywhere returns this session to sign in and the old cookie no longer works", async ({
   page,
   browser,

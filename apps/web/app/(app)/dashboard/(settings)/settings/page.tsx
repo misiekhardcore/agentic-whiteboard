@@ -62,7 +62,7 @@ export default async function SettingsPage() {
           <CardDescription>Your password and the sessions that hold it.</CardDescription>
         </CardHeader>
         <CardContent>
-          <SecurityForm />
+          <SecurityForm hasPassword={profile.hasPassword} />
         </CardContent>
       </Card>
     </>

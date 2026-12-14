@@ -59,9 +59,10 @@ on a `credential` row. A person who joined with Google or GitHub has no such row
 so `person.changePassword` has nothing to compare the current password with.
 `ProfileStore.hasPassword` answers that question, the gateway turns a missing
 credential row into `"no-password"`, and the capability refuses with `conflict`
-and a sentence that names the way out: set one with Forgot password. The form
-still asks for the current password, because the same form serves the person who
-has one.
+when a caller asks anyway. `profile.read` returns `hasPassword` as part of the
+profile, so the settings page shows the change form only to the person who has
+one. Everyone else reads a sentence that sends them to Forgot password, which
+mints the credential row, and keeps the Sign out everywhere button beside it.
 
 The picture column holds an address, either the provider's URL that sign-in wrote
 or the `/api/media/<id>` an upload wrote. A person may replace the provider

@@ -14,6 +14,7 @@ export type PersonProfileRow = {
   image: string | null;
   theme: Theme;
   timeZone: string;
+  hasPassword: boolean;
 };
 
 export type AccountChoiceRow = {
@@ -50,13 +51,27 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
           image: user.image,
           theme: user.theme,
           timeZone: user.timeZone,
+          credentialAccountId: account.id,
         })
         .from(user)
+        .leftJoin(account, and(eq(account.userId, user.id), eq(account.providerId, "credential")))
         .where(eq(user.id, userId))
         .limit(1);
 
       const row = rows.at(0);
-      return row === undefined ? null : { ...row, theme: themeOf(row.theme) };
+
+      return row === undefined
+        ? null
+        : {
+            userId: row.userId,
+            name: row.name,
+            email: row.email,
+            emailVerified: row.emailVerified,
+            image: row.image,
+            theme: themeOf(row.theme),
+            timeZone: row.timeZone,
+            hasPassword: row.credentialAccountId !== null,
+          };
     },
 
     async hasPassword(userId) {

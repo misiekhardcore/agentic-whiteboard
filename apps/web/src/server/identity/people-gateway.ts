@@ -13,6 +13,7 @@ function profileOf(row: {
   image: string | null;
   theme: string;
   timeZone: string;
+  hasPassword: boolean;
 }): PersonProfile {
   return {
     userId: row.userId,
@@ -22,6 +23,7 @@ function profileOf(row: {
     image: row.image,
     theme: themeOf(row.theme),
     timeZone: row.timeZone,
+    hasPassword: row.hasPassword,
   };
 }
 
