@@ -3,7 +3,6 @@ import { SidebarTrigger } from "@konopskidev/ui/components/sidebar";
 import type { AccountOption } from "@v2/capabilities";
 
 import { AccountMenu } from "./AccountMenu";
-import { AccountSwitcher } from "./AccountSwitcher";
 import { UpgradeControl } from "./billing/UpgradeControl";
 import { BrandLockup } from "./BrandLockup";
 import { HeaderThemeSwitcher } from "./HeaderThemeSwitcher";
@@ -51,12 +50,9 @@ export function Header({
           </>
         )}
 
-        <span data-slot="account-switcher" className="contents">
-          <AccountSwitcher accounts={accounts} />
-        </span>
         <span data-slot="notifications" className="contents" />
 
-        <AccountMenu session={session} />
+        <AccountMenu session={session} accounts={accounts} />
       </div>
     </header>
   );

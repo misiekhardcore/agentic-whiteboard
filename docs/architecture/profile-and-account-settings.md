@@ -45,12 +45,15 @@ calls `setTheme` when the selection changes and the save writes the same value t
 the account row. The other areas mount the same provider without a stored theme,
 and the app keeps no `theme` cookie.
 
-## The account switcher is the shell's
+## The account menu holds the accounts, settings and sign out
 
 `account.list` returns every account the person belongs to with their role and
-marks the active one. The header renders that one list, and switching writes the
-session's active organization so the next navigation re-scopes the product. The
-session keeps the last account used, so reopening the product returns to it.
+marks the active one. The header has one menu, opened from the avatar and the
+person's name: it shows the person, then that list, then Settings and Sign out.
+Switching writes the session's active organization so the next navigation
+re-scopes the product, and the session keeps the last account used, so reopening
+the product returns to it. A single menu avoids two controls that both answer
+"which account am I in?".
 
 ## A person who signed in with a provider has no password
 

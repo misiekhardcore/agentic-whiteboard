@@ -57,8 +57,7 @@ to ship them.
 - Tasks, Activity (the page) and Billing navigation items and their routes:
   #84, #87 and #96 own those surfaces, and the shell never links a page that
   would 404.
-- The account switcher and the notification bell: the header exposes named slots
-  for #95 and #84.
+- The notification bell: the header exposes a named slot for #84.
 - Live refresh of the index: the capability declares its dataset; #104 owns the
   publication and the socket.
 - A page at `/dashboard`: its own slice; `/` opens the index until then.

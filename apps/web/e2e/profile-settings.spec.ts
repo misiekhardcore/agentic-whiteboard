@@ -275,10 +275,10 @@ test("the header lists every account with its role, switches between them and ke
   await joinDemoAccount(person.email);
 
   await page.goto("/dashboard");
-  const switcher = page.getByRole("button", { name: "Switch account" });
-  await expect(switcher).toContainText("Ann Member");
+  const menu = page.getByRole("button", { name: "Account menu" });
+  await expect(menu).toContainText("Ann Member");
 
-  await switcher.click();
+  await menu.click();
   await expect(page.getByText("Your accounts")).toBeVisible();
   await expect(page.getByRole("menuitem").filter({ hasText: "Ann Member" })).toContainText(
     "Personal",
@@ -286,14 +286,19 @@ test("the header lists every account with its role, switches between them and ke
   await expect(page.getByRole("menuitem").filter({ hasText: "Demo account" })).toContainText(
     "owner",
   );
+  await expect(
+    page.getByRole("menuitem").filter({ hasText: "Ann Member" }).getByRole("button"),
+  ).toHaveAttribute("aria-current", "true");
 
   await page.getByRole("menuitem").filter({ hasText: "Demo account" }).click();
   await page.waitForURL((url) => url.pathname === "/dashboard");
-  await expect(switcher).toContainText("Demo account");
-  await expect(switcher).toContainText("owner");
+  await expect(menu).toContainText("Ann Member");
 
   await page.reload();
-  await expect(switcher).toContainText("Demo account");
+  await menu.click();
+  await expect(
+    page.getByRole("menuitem").filter({ hasText: "Demo account" }).getByRole("button"),
+  ).toHaveAttribute("aria-current", "true");
 
   const rows = await queryDb<{ active_organization_id: string | null }>(
     `select s.active_organization_id

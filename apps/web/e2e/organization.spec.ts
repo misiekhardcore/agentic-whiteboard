@@ -162,7 +162,9 @@ test("the owner renames the organization and sets its logo, and a member is refu
   expect(mediaRows).toEqual([{ account_id: organizationId, content_type: "image/png" }]);
 
   await page.reload();
-  await expect(page.getByRole("button", { name: "Switch account" })).toContainText(renamed);
+  await page.getByRole("button", { name: "Account menu" }).click();
+  await expect(page.getByRole("menuitem").filter({ hasText: renamed })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   const memberContext = await browser.newContext();
   const memberPage = await memberContext.newPage();
@@ -183,7 +185,8 @@ test("the owner renames the organization and sets its logo, and a member is refu
     ).toBeVisible();
     await expect(memberPage.getByRole("button", { name: "Save organization" })).toHaveCount(0);
     await expect(memberPage.getByLabel("Organization name")).toHaveCount(0);
-    await expect(memberPage.getByRole("button", { name: "Switch account" })).toContainText(renamed);
+    await memberPage.getByRole("button", { name: "Account menu" }).click();
+    await expect(memberPage.getByRole("menuitem").filter({ hasText: renamed })).toBeVisible();
   } finally {
     await memberContext.close();
   }
