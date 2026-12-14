@@ -542,6 +542,9 @@ importers:
       '@langchain/langgraph-checkpoint-postgres':
         specifier: ^1.1.4
         version: 1.1.4(@langchain/core@1.5.1(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))(@langchain/langgraph-checkpoint@1.2.3(@langchain/core@1.5.1(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(ws@8.23.1)))
+      '@v2/capabilities':
+        specifier: workspace:*
+        version: link:../capabilities
       '@v2/contracts':
         specifier: workspace:*
         version: link:../contracts

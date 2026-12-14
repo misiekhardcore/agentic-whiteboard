@@ -50,43 +50,7 @@ export function getDependencies(): AppDependencies {
   const mediaRows = mediaStore ?? createMediaStore(databaseHandle);
   mediaStore = mediaRows;
 
-  const workspaces: WorkspaceReader = {
-    async findById(id) {
-      const row = await workspaceStore.findById(id);
-      if (row === null) return null;
-      return {
-        id: row.id,
-        name: row.name,
-        accountId: row.accountId,
-        docRoomId: row.docRoomId,
-        canvasRoomId: row.canvasRoomId ?? undefined,
-        archived: row.archivedAt !== null,
-      };
-    },
-
-    list: async (accountId, options) => {
-      const rows = await workspaceStore.list(accountId, options);
-      return rows.map((row) => ({
-        ...row,
-        lastActivityAt: row.lastActivityAt.toISOString(),
-        archivedAt: row.archivedAt?.toISOString() ?? null,
-      }));
-    },
-
-    countActive: (accountId) => workspaceStore.countActive(accountId),
-
-    createWithinLimit: (input) => workspaceStore.createWithinLimit(input),
-
-    restoreWithinLimit: (input) => workspaceStore.restoreWithinLimit(input),
-
-    remove: (input) => workspaceStore.remove(input),
-
-    setArchived: (input) => workspaceStore.setArchived(input),
-
-    move: (input) => workspaceStore.move(input),
-
-    update: (input) => workspaceStore.update(input),
-  };
+  const workspaces: WorkspaceReader = workspaceStore;
 
   const doc = resolveDocService();
   const canvas = resolveCanvasService();

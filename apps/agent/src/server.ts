@@ -202,7 +202,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
       if (databaseHandle === undefined) {
         return agentWorkspaces({
-          findById: (id) => store.findWorkspace(id),
+          findById: () => Promise.reject(new Error("workspace.read needs the database store")),
           list: () => Promise.reject(new Error("workspace.list needs the database store")),
           countActive: () => Promise.resolve(0),
           createWithinLimit: () =>
@@ -219,35 +219,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
       const workspaceStore = createWorkspaceStore(databaseHandle);
       audit = workspaceStore.audit;
-      return agentWorkspaces({
-        findById: async (id) => {
-          const row = await workspaceStore.findById(id);
-          return row === null
-            ? null
-            : {
-                id: row.id,
-                name: row.name,
-                accountId: row.accountId,
-                docRoomId: row.docRoomId,
-                archived: row.archivedAt !== null,
-              };
-        },
-        list: async (accountId, options) => {
-          const rows = await workspaceStore.list(accountId, options);
-          return rows.map((row) => ({
-            ...row,
-            lastActivityAt: row.lastActivityAt.toISOString(),
-            archivedAt: row.archivedAt?.toISOString() ?? null,
-          }));
-        },
-        countActive: (accountId) => workspaceStore.countActive(accountId),
-        createWithinLimit: (input) => workspaceStore.createWithinLimit(input),
-        restoreWithinLimit: (input) => workspaceStore.restoreWithinLimit(input),
-        remove: (input) => workspaceStore.remove(input),
-        setArchived: (input) => workspaceStore.setArchived(input),
-        move: (input) => workspaceStore.move(input),
-        update: (input) => workspaceStore.update(input),
-      });
+      return agentWorkspaces(workspaceStore);
     }
 
     function billing(): BillingGateway | undefined {
