@@ -49,3 +49,23 @@ table-driven membership question Realtime asks, so it cannot drift from `can()`.
   the build on the cheap path, and gives the stack its own job for the suites
   that need a real Postgres.
 - Hosting, proxying, backups and health endpoints remain the L8 epic.
+
+## Revision 2026-12-14: every image is pinned by digest
+
+The stack job in CI failed once while `minio-createbucket` exited with no
+output, and passed on a rerun of the same commit. Two images moved: `minio`
+carried no tag, so it meant `latest`, and `minio-client` carried `latest-dev`,
+so the bucket step could change under a commit that did not change.
+
+Every service now names its tag and its digest, `repo:tag@sha256:...`. A stack
+then runs the bytes that were verified, on any machine, until someone edits the
+file on purpose. Moving an image is a visible change in the diff, and it goes
+through CI like any other change.
+
+A digest is the multi-architecture index, so the same file works on amd64 and
+arm64 hosts. `docker buildx imagetools inspect <image>` is the command that
+answers a new digest when a bump is wanted.
+
+`redis:7.4-alpine` carried a moving minor tag for the same reason: a new patch
+of 7.4 would arrive without a commit. It is pinned too, so the stack has no
+floating reference left.
