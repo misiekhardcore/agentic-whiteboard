@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import * as Y from "yjs";
 
 import { createBlockElement, DOC_BLOCKS_FIELD, projectDocContent } from "./doc-blocks";
-import { createDocService } from "./service";
-import type { DocService } from "./service";
+import { createDocService } from "./doc-service";
+import type { DocService } from "./doc-service";
 import { memoryStores } from "./test-support/memory-stores";
 
 const secret = "doc-secret";

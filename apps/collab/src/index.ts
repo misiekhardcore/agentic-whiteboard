@@ -5,7 +5,7 @@ import { createDocRoom } from "@v2/db/doc-room";
 
 import { createCanvasSyncService } from "./canvas-sync";
 import { resolveCanvasServiceConfig, resolveDocServiceConfig } from "./config";
-import { createDocService } from "./service";
+import { createDocService } from "./doc-service";
 
 loadEnvironment(fileURLToPath(new URL("../../../", import.meta.url)));
 
