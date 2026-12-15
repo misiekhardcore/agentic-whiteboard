@@ -49,7 +49,9 @@ export default async function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Preferences</CardTitle>
-          <CardDescription>The theme and the time zone you read the product in.</CardDescription>
+          <CardDescription>
+            The theme, time zone and read aloud settings you use across the product.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <PreferencesForm profile={profile} />

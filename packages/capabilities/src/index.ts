@@ -126,7 +126,12 @@ export { organizationCreate, ORGANIZATION_NAME_MAX } from "./capabilities/organi
 export { organizationRead } from "./capabilities/organization-read";
 export { organizationUpdate } from "./capabilities/organization-update";
 export { passwordChange, PASSWORD_MIN_LENGTH } from "./capabilities/password-change";
-export { knownTimeZone, preferencesUpdate, THEMES } from "./capabilities/preferences-update";
+export {
+  knownTimeZone,
+  MAX_READ_ALOUD_VOICE_NAME,
+  preferencesUpdate,
+  THEMES,
+} from "./capabilities/preferences-update";
 export { profileRead } from "./capabilities/profile-read";
 export { PROFILE_NAME_MAX, profileUpdate } from "./capabilities/profile-update";
 export { sessionRevokeAll } from "./capabilities/session-revoke-all";

@@ -46,6 +46,8 @@ import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
+import { ReadAloudButton } from "@/src/ui/speech/ReadAloudButton";
+import { useReadAloud } from "@/src/ui/speech/useReadAloud";
 
 function BranchJump({
   target,
@@ -120,7 +122,17 @@ export function ChatPanel({
     status,
     freshHandovers,
     freshWorkspaces,
+    readAloud,
+    readAloudVoice,
+    readAloudError,
+    changeReadAloud,
   } = session;
+  const speech = useReadAloud({
+    messages,
+    isBusy: session.streaming,
+    enabled: readAloud,
+    voiceName: readAloudVoice,
+  });
   const workspaceId = runWorkspaceIdOf(context);
   const [credits, setCredits] = useState<RunBudgetPayload | null>(null);
 
@@ -178,6 +190,22 @@ export function ChatPanel({
   const subtitle = session.historyOpen
     ? "Open a chat to continue it, or start a new one."
     : statusLine(session.run, streaming);
+
+  function toggleReadAloud() {
+    const next = !readAloud;
+    if (!next) speech.cancel();
+    void changeReadAloud(next);
+  }
+
+  function stopPrompt() {
+    speech.cancel();
+    void session.stopRun();
+  }
+
+  const creditsExhausted = credits !== null && !credits.budget.allowed;
+  const replyReader = speech.supported ? speech.readMessage : undefined;
+  const readAloudValue = speech.supported ? readAloud : undefined;
+  const readAloudChange = speech.supported ? toggleReadAloud : undefined;
 
   return (
     <div data-testid="chat-panel" className="flex h-full min-h-0 stack card p-6">
@@ -341,7 +369,10 @@ export function ChatPanel({
                             branching={session.branching === message.id}
                             onEdit={editMessage}
                             onBranch={branchFrom}
+                            onRead={replyReader}
                             onRetry={retryReply}
+                            onStop={speech.cancel}
+                            speaking={speech.speakingId === message.id}
                           />
                         </MessageScrollerItem>
                       );
@@ -377,7 +408,7 @@ export function ChatPanel({
 
           <div className="flex flex-col gap-2">
             <ChatContextLine context={context} />
-            {credits !== null && !credits.budget.allowed ? (
+            {!!creditsExhausted && credits !== null && (
               <div
                 className="stack rounded-md border border-dashed p-4"
                 data-testid="credits-exhausted"
@@ -400,20 +431,35 @@ export function ChatPanel({
                   />
                 )}
               </div>
-            ) : (
+            )}
+            {!creditsExhausted && !speech.supported && (
+              <ReadAloudButton
+                supported={false}
+                enabled={readAloud}
+                isSpeaking={false}
+                onToggle={toggleReadAloud}
+              />
+            )}
+            {!creditsExhausted && (
               <PromptInput
                 value={draft}
                 onValueChange={setDraft}
                 onSubmit={(submission) => void session.send(submission, context)}
-                onStop={() => void session.stopRun()}
+                onStop={stopPrompt}
                 status={status}
+                readAloud={readAloudValue}
+                onReadAloudChange={readAloudChange}
                 labels={{
                   message: "Message the agent",
                   send: "Send",
                   stop: "Stop the run",
+                  read: "Turn on read aloud",
+                  stopReading: "Turn off read aloud",
                 }}
               />
             )}
+            {speech.error !== null && <ChatError error={speech.error} />}
+            {readAloudError !== null && <ChatError error={readAloudError} />}
             {examples !== undefined && (
               <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
             )}

@@ -2,7 +2,7 @@ import { and, eq, isNull } from "drizzle-orm";
 
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
-import { account, member, organization, user } from "./schema";
+import { account, member, organization, user, userSettings } from "./schema";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -14,7 +14,14 @@ export type PersonProfileRow = {
   image: string | null;
   theme: Theme;
   timeZone: string;
+  readAloud: boolean;
+  readAloudVoice: string;
   hasPassword: boolean;
+};
+
+export type PersonalSettingsRow = {
+  readAloud: boolean;
+  readAloudVoice: string;
 };
 
 export type AccountChoiceRow = {
@@ -29,6 +36,9 @@ export type ProfileStore = {
   hasPassword(userId: string): Promise<boolean>;
   updateProfile(input: { userId: string; name?: string; image?: string | null }): Promise<void>;
   updatePreferences(input: { userId: string; theme?: Theme; timeZone?: string }): Promise<void>;
+  personalSettings(userId: string): Promise<PersonalSettingsRow>;
+  saveReadAloud(input: { userId: string; enabled: boolean }): Promise<void>;
+  saveReadAloudVoice(input: { userId: string; voice: string }): Promise<void>;
   accounts(userId: string): Promise<AccountChoiceRow[]>;
   close(): Promise<void>;
 };
@@ -51,10 +61,13 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
           image: user.image,
           theme: user.theme,
           timeZone: user.timeZone,
+          readAloud: userSettings.readAloud,
+          readAloudVoice: userSettings.readAloudVoice,
           credentialAccountId: account.id,
         })
         .from(user)
         .leftJoin(account, and(eq(account.userId, user.id), eq(account.providerId, "credential")))
+        .leftJoin(userSettings, eq(userSettings.userId, user.id))
         .where(eq(user.id, userId))
         .limit(1);
 
@@ -70,6 +83,8 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
             image: row.image,
             theme: themeOf(row.theme),
             timeZone: row.timeZone,
+            readAloud: row.readAloud ?? false,
+            readAloudVoice: row.readAloudVoice ?? "",
             hasPassword: row.credentialAccountId !== null,
           };
     },
@@ -96,6 +111,44 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
         .update(user)
         .set({ theme, timeZone, updatedAt: new Date() })
         .where(eq(user.id, userId));
+    },
+
+    async personalSettings(userId) {
+      const rows = await database
+        .select({
+          readAloud: userSettings.readAloud,
+          readAloudVoice: userSettings.readAloudVoice,
+        })
+        .from(userSettings)
+        .where(eq(userSettings.userId, userId))
+        .limit(1);
+
+      const row = rows.at(0);
+
+      return {
+        readAloud: row?.readAloud ?? false,
+        readAloudVoice: row?.readAloudVoice ?? "",
+      };
+    },
+
+    async saveReadAloud({ userId, enabled }) {
+      await database
+        .insert(userSettings)
+        .values({ userId, readAloud: enabled, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: userSettings.userId,
+          set: { readAloud: enabled, updatedAt: new Date() },
+        });
+    },
+
+    async saveReadAloudVoice({ userId, voice }) {
+      await database
+        .insert(userSettings)
+        .values({ userId, readAloudVoice: voice, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: userSettings.userId,
+          set: { readAloudVoice: voice, updatedAt: new Date() },
+        });
     },
 
     async accounts(userId) {

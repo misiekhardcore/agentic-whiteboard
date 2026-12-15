@@ -37,6 +37,8 @@ const ada: PersonProfile = {
   image: null,
   theme: "system",
   timeZone: "UTC",
+  readAloud: false,
+  readAloudVoice: "",
   hasPassword: true,
 };
 
@@ -45,6 +47,8 @@ function people(overrides: Partial<PersonGateway> = {}): PersonGateway {
     profile: () => Promise.resolve(ada),
     updateProfile: () => Promise.resolve(),
     updatePreferences: () => Promise.resolve(),
+    saveReadAloud: () => Promise.resolve(),
+    saveReadAloudVoice: () => Promise.resolve(),
     changePassword: () => Promise.resolve("changed"),
     revokeSessions: () => Promise.resolve(),
     accounts: () =>
@@ -250,16 +254,68 @@ describe("preferences.update", () => {
     expect(updatePreferences).not.toHaveBeenCalled();
   });
 
+  it("turns read aloud on and returns the accepted choice", async () => {
+    const saveReadAloud = vi.fn(() => Promise.resolve());
+    const result = await invoke(preferencesUpdate, context(person, people({ saveReadAloud })), {
+      readAloud: true,
+    });
+
+    expect(result).toMatchObject({ ok: true, readAloud: true });
+    expect(saveReadAloud).toHaveBeenCalledWith({ userId: "user-1", enabled: true });
+  });
+
+  it("stores the chosen voice by its trimmed name and returns it", async () => {
+    const saveReadAloudVoice = vi.fn(() => Promise.resolve());
+    const result = await invoke(
+      preferencesUpdate,
+      context(person, people({ saveReadAloudVoice })),
+      { readAloudVoice: "  Daniel  " },
+    );
+
+    expect(result).toMatchObject({ ok: true, readAloudVoice: "Daniel" });
+    expect(saveReadAloudVoice).toHaveBeenCalledWith({ userId: "user-1", voice: "Daniel" });
+  });
+
+  it("clears the voice back to the browser default", async () => {
+    const saveReadAloudVoice = vi.fn(() => Promise.resolve());
+    const result = await invoke(
+      preferencesUpdate,
+      context(person, people({ saveReadAloudVoice })),
+      { readAloudVoice: "" },
+    );
+
+    expect(result).toMatchObject({ ok: true, readAloudVoice: "" });
+    expect(saveReadAloudVoice).toHaveBeenCalledWith({ userId: "user-1", voice: "" });
+  });
+
+  it("refuses a voice name longer than the limit", async () => {
+    const saveReadAloudVoice = vi.fn(() => Promise.resolve());
+    const result = await invoke(
+      preferencesUpdate,
+      context(person, people({ saveReadAloudVoice })),
+      { readAloudVoice: "v".repeat(121) },
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "invalid-input" });
+    expect(saveReadAloudVoice).not.toHaveBeenCalled();
+  });
+
   it("answers the agent with the settings answer and writes nothing", async () => {
     const updatePreferences = vi.fn(() => Promise.resolve());
-    const result = await invoke(preferencesUpdate, context(agent, people({ updatePreferences })), {
-      theme: "dark",
-    });
+    const saveReadAloud = vi.fn(() => Promise.resolve());
+    const saveReadAloudVoice = vi.fn(() => Promise.resolve());
+    const result = await invoke(
+      preferencesUpdate,
+      context(agent, people({ updatePreferences, saveReadAloud, saveReadAloudVoice })),
+      { theme: "dark", readAloud: true, readAloudVoice: "Daniel" },
+    );
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
     expect(result.error).toBe(AGENT_ANSWERS["preferences.update"]);
     expect(updatePreferences).not.toHaveBeenCalled();
+    expect(saveReadAloud).not.toHaveBeenCalled();
+    expect(saveReadAloudVoice).not.toHaveBeenCalled();
   });
 });
 

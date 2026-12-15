@@ -179,6 +179,8 @@ export type PersonProfile = {
   image: string | null;
   theme: Theme;
   timeZone: string;
+  readAloud: boolean;
+  readAloudVoice: string;
   hasPassword: boolean;
 };
 
@@ -193,6 +195,8 @@ export type PersonGateway = {
   profile(userId: string): Promise<PersonProfile | null>;
   updateProfile(input: { userId: string; name?: string; image?: string | null }): Promise<void>;
   updatePreferences(input: { userId: string; theme?: Theme; timeZone?: string }): Promise<void>;
+  saveReadAloud(input: { userId: string; enabled: boolean }): Promise<void>;
+  saveReadAloudVoice(input: { userId: string; voice: string }): Promise<void>;
   changePassword(input: {
     userId: string;
     currentPassword: string;

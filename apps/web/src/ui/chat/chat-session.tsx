@@ -24,6 +24,7 @@ import type { ChatSurfaceContext } from "./chat-context";
 import { chatRunReducer, initialChatRunState } from "./chat-run-state";
 import { useChatThreads } from "./useChatThreads";
 
+import { setReadAloudAction } from "@/app/(app)/preferences-actions";
 import {
   AGENT_TURNS_URL,
   answerApproval,
@@ -43,7 +44,13 @@ function textOf(message: UIMessage): string {
 
 type PendingSend = { text: string; context: ChatSurfaceContext | null };
 
-function useChatSessionValue() {
+function useChatSessionValue({
+  initialReadAloud,
+  initialReadAloudVoice,
+}: {
+  initialReadAloud: boolean;
+  initialReadAloudVoice: string;
+}) {
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
@@ -68,6 +75,30 @@ function useChatSessionValue() {
   const { run, approvals, deciding, decisionError, composerNotice, draft, editingMessageId } =
     state;
   const [branching, setBranching] = useState<string | null>(null);
+  const [readAloudChoice, setReadAloudChoice] = useState<{
+    from: boolean;
+    to: boolean;
+  } | null>(null);
+  const [readAloudError, setReadAloudError] = useState<string | null>(null);
+  const readAloud =
+    readAloudChoice !== null && readAloudChoice.from === initialReadAloud
+      ? readAloudChoice.to
+      : initialReadAloud;
+
+  const changeReadAloud = useCallback(
+    async (enabled: boolean) => {
+      const from = readAloud;
+      setReadAloudChoice({ from, to: enabled });
+      setReadAloudError(null);
+
+      const result = await setReadAloudAction(enabled);
+      if (!result.ok) {
+        setReadAloudChoice({ from, to: !enabled });
+        setReadAloudError(result.error);
+      }
+    },
+    [readAloud],
+  );
 
   const setDraft = useCallback((text: string) => dispatch({ type: "drafted", text }), []);
   const editMessage = useCallback((message: UIMessage) => {
@@ -335,6 +366,10 @@ function useChatSessionValue() {
     stopRun,
     freshHandovers,
     freshWorkspaces,
+    readAloud,
+    readAloudVoice: initialReadAloudVoice,
+    readAloudError,
+    changeReadAloud,
   };
 }
 
@@ -342,8 +377,16 @@ export type ChatSession = ReturnType<typeof useChatSessionValue>;
 
 const ChatSessionContext = createContext<ChatSession | null>(null);
 
-export function ChatSessionProvider({ children }: { children: ReactNode }) {
-  const session = useChatSessionValue();
+export function ChatSessionProvider({
+  initialReadAloud = false,
+  initialReadAloudVoice = "",
+  children,
+}: {
+  initialReadAloud?: boolean;
+  initialReadAloudVoice?: string;
+  children: ReactNode;
+}) {
+  const session = useChatSessionValue({ initialReadAloud, initialReadAloudVoice });
 
   return <ChatSessionContext.Provider value={session}>{children}</ChatSessionContext.Provider>;
 }

@@ -44,7 +44,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       >
         <ChangesSurface>
           <RefreshOnChanges keys={[CHANGE_KEYS.credits]} />
-          <ChatSessionProvider>{children}</ChatSessionProvider>
+          <ChatSessionProvider
+            initialReadAloud={profile?.readAloud ?? false}
+            initialReadAloudVoice={profile?.readAloudVoice ?? ""}
+          >
+            {children}
+          </ChatSessionProvider>
         </ChangesSurface>
       </AppShell>
     </Providers>

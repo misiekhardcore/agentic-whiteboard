@@ -13,6 +13,8 @@ function profileOf(row: {
   image: string | null;
   theme: string;
   timeZone: string;
+  readAloud: boolean;
+  readAloudVoice: string;
   hasPassword: boolean;
 }): PersonProfile {
   return {
@@ -23,6 +25,8 @@ function profileOf(row: {
     image: row.image,
     theme: themeOf(row.theme),
     timeZone: row.timeZone,
+    readAloud: row.readAloud,
+    readAloudVoice: row.readAloudVoice,
     hasPassword: row.hasPassword,
   };
 }
@@ -62,6 +66,10 @@ export function peopleGateway(headers?: Headers): PersonGateway {
     updateProfile: (input) => profileStore().updateProfile(input),
 
     updatePreferences: (input) => profileStore().updatePreferences(input),
+
+    saveReadAloud: (input) => profileStore().saveReadAloud(input),
+
+    saveReadAloudVoice: (input) => profileStore().saveReadAloudVoice(input),
 
     async changePassword({ userId, currentPassword, newPassword }) {
       if (!(await profileStore().hasPassword(userId))) return "no-password";

@@ -87,6 +87,37 @@ describe("a chat message", () => {
     expect(markup).toMatch(/data-slot="bubble"[^>]*data-align="end"/);
   });
 
+  it("offers a reply a speaker only when reading is supported, and stops it while speaking", () => {
+    const withSpeaker = renderToStaticMarkup(
+      <ChatMessage
+        message={assistant as never}
+        onRetry={() => undefined}
+        onRead={() => undefined}
+      />,
+    );
+    const speaking = renderToStaticMarkup(
+      <ChatMessage
+        message={assistant as never}
+        onRetry={() => undefined}
+        onRead={() => undefined}
+        speaking
+      />,
+    );
+    const unsupported = renderToStaticMarkup(
+      <ChatMessage message={assistant as never} onRetry={() => undefined} />,
+    );
+    const prompt = renderToStaticMarkup(
+      <ChatMessage message={user as never} onBranch={() => undefined} onRead={() => undefined} />,
+    );
+
+    expect(withSpeaker).toContain('aria-label="Read this reply aloud"');
+    expect(withSpeaker).toContain('aria-pressed="false"');
+    expect(speaking).toContain('aria-label="Stop reading this reply"');
+    expect(speaking).toContain('aria-pressed="true"');
+    expect(unsupported).not.toContain("Read this reply aloud");
+    expect(prompt).not.toContain("Read this reply aloud");
+  });
+
   it("copies the message text when the row asks for a copy", async () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { clipboard: { writeText } });

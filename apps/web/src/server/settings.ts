@@ -78,6 +78,45 @@ export async function updatePreferences({
   return result.ok ? { ok: true, notice: "Preferences saved." } : refused(result);
 }
 
+export async function saveReadAloud({
+  enabled,
+  session,
+  headers,
+}: {
+  enabled: boolean;
+  session: SessionActor;
+  headers: Headers;
+}): Promise<SettingsResult> {
+  const result = await invoke(preferencesUpdate, capabilityContext(session, headers), {
+    readAloud: enabled,
+  });
+
+  return result.ok
+    ? { ok: true, notice: `Saved. Read aloud is ${result.readAloud ? "on" : "off"}.` }
+    : refused(result);
+}
+
+export async function saveReadAloudVoice({
+  voice,
+  session,
+  headers,
+}: {
+  voice: string;
+  session: SessionActor;
+  headers: Headers;
+}): Promise<SettingsResult> {
+  const result = await invoke(preferencesUpdate, capabilityContext(session, headers), {
+    readAloudVoice: voice,
+  });
+
+  return result.ok
+    ? {
+        ok: true,
+        notice: `Saved. Replies will be read in ${result.readAloudVoice || "your browser's default voice"}.`,
+      }
+    : refused(result);
+}
+
 export async function changePassword({
   currentPassword,
   newPassword,
