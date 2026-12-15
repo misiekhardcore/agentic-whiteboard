@@ -21,7 +21,13 @@ import { canvasHandoversOf } from "./canvas-handover";
 import type { CanvasHandover } from "./canvas-handover";
 import { turnBodyFor } from "./chat-context";
 import type { ChatSurfaceContext } from "./chat-context";
-import { chatRunReducer, initialChatRunState } from "./chat-run-state";
+import {
+  chatRunReducer,
+  idleTurnWatch,
+  initialChatRunState,
+  turnAwaiting,
+  watchTurn,
+} from "./chat-run-state";
 import { useChatThreads } from "./useChatThreads";
 
 import { setReadAloudAction } from "@/app/(app)/preferences-actions";
@@ -118,7 +124,7 @@ function useChatSessionValue({
     [setComposerNotice, setDraft],
   );
   const pendingSend = useRef<PendingSend | null>(null);
-  const sent = useRef(false);
+  const turn = useRef(idleTurnWatch);
   const announceChanges = useChangesDispatch();
   const seenHandovers = useRef(new Set<string>());
   const knownWorkspaces = useRef(new Set<string>());
@@ -172,7 +178,7 @@ function useChatSessionValue({
 
   const sendText = useCallback(
     async (text: string, threadId: string, context: ChatSurfaceContext | null) => {
-      sent.current = true;
+      turn.current = turnAwaiting();
 
       await sendMessage({ text }, { body: turnBodyFor(threadId, context) });
     },
@@ -203,7 +209,7 @@ function useChatSessionValue({
 
       sendComposerText("");
       clearAlerts();
-      sent.current = true;
+      turn.current = turnAwaiting();
       await sendMessage(
         { text: submission.text },
         {
@@ -241,7 +247,7 @@ function useChatSessionValue({
       }
 
       clearAlerts();
-      sent.current = true;
+      turn.current = turnAwaiting();
       await sendMessage(
         { text: textOf(prompt) },
         {
@@ -295,8 +301,9 @@ function useChatSessionValue({
   }, [selectedId, sendText]);
 
   useEffect(() => {
-    if (!sent.current || streaming) return;
-    sent.current = false;
+    const watched = watchTurn(turn.current, status);
+    turn.current = watched.watch;
+    if (!watched.settled) return;
 
     announceChanges([CHANGE_KEYS.credits]);
 
@@ -304,7 +311,7 @@ function useChatSessionValue({
       await load();
       await reloadThreads();
     })();
-  }, [announceChanges, load, reloadThreads, streaming]);
+  }, [announceChanges, load, reloadThreads, status]);
 
   useDataChanges(
     [CHANGE_KEYS.threads],

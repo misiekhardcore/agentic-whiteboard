@@ -1,5 +1,11 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import { AIMessage, HumanMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
+import {
+  AIMessage,
+  AIMessageChunk,
+  HumanMessage,
+  SystemMessage,
+  ToolMessage,
+} from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { BaseCheckpointSaver, LangGraphRunnableConfig } from "@langchain/langgraph";
 import {
@@ -378,26 +384,147 @@ function toolCallsOf(message: BaseMessage | undefined) {
   return message !== undefined && AIMessage.isInstance(message) ? (message.tool_calls ?? []) : [];
 }
 
+type StreamingBound = {
+  stream(
+    input: BaseMessage[],
+    options?: { signal?: AbortSignal },
+  ): Promise<AsyncIterable<BaseMessage>>;
+};
+
+function textDeltaOf(message: BaseMessage): string {
+  const content = (message as { content?: unknown }).content;
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+
+  return content
+    .map((block) => {
+      if (typeof block !== "object" || block === null) return "";
+      const { type, text, delta } = block as {
+        type?: unknown;
+        text?: unknown;
+        delta?: unknown;
+      };
+      if (type !== "text" && type !== "text_delta") return "";
+      if (typeof text === "string") return text;
+      return typeof delta === "string" ? delta : "";
+    })
+    .join("");
+}
+
+function mergedChunk(left: BaseMessage | null, right: BaseMessage): BaseMessage {
+  if (left === null) return right;
+  if (AIMessageChunk.isInstance(left) && AIMessageChunk.isInstance(right)) {
+    return left.concat(right);
+  }
+
+  return right;
+}
+
+function answerOf(message: BaseMessage): BaseMessage {
+  if (!AIMessageChunk.isInstance(message)) return message;
+
+  return new AIMessage({
+    content: message.content,
+    tool_calls: message.tool_calls,
+    invalid_tool_calls: message.invalid_tool_calls,
+    additional_kwargs: message.additional_kwargs,
+    response_metadata: message.response_metadata,
+    usage_metadata: message.usage_metadata,
+    id: message.id,
+    name: message.name,
+  });
+}
+
+async function streamAnswer(
+  bound: StreamingBound,
+  messages: BaseMessage[],
+  options: {
+    emit: (chunk: UIMessageChunk) => void;
+    newId: () => string;
+    signal?: AbortSignal;
+    onVisible: () => void;
+  },
+): Promise<BaseMessage> {
+  const stream = await bound.stream(messages, { signal: options.signal });
+  let combined: BaseMessage | null = null;
+  let reasoningId: string | null = null;
+  let textId: string | null = null;
+
+  const endReasoning = () => {
+    if (reasoningId === null) return;
+    options.emit({ type: "reasoning-end", id: reasoningId });
+    reasoningId = null;
+  };
+  const endText = () => {
+    if (textId === null) return;
+    options.emit({ type: "text-end", id: textId });
+    textId = null;
+  };
+
+  for await (const chunk of stream) {
+    combined = mergedChunk(combined, chunk);
+
+    const reasoning = reasoningTextOf(chunk);
+    if (reasoning.length > 0) {
+      endText();
+      if (reasoningId === null) {
+        reasoningId = options.newId();
+        options.emit({ type: "reasoning-start", id: reasoningId });
+      }
+      options.emit({ type: "reasoning-delta", id: reasoningId, delta: reasoning });
+      options.onVisible();
+    }
+
+    const text = textDeltaOf(chunk);
+    if (text.length > 0) {
+      endReasoning();
+      if (textId === null) {
+        textId = options.newId();
+        options.emit({ type: "text-start", id: textId });
+      }
+      options.emit({ type: "text-delta", id: textId, delta: text });
+      options.onVisible();
+    }
+  }
+
+  endReasoning();
+  endText();
+
+  if (combined === null) throw new Error("the model returned no answer");
+
+  return answerOf(combined);
+}
+
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
   const newId = dependencies.newId ?? (() => crypto.randomUUID());
 
   async function ask(
-    bound: { invoke: typeof model.invoke },
+    bound: StreamingBound,
     system: string,
     history: readonly BaseMessage[],
   ): Promise<BaseMessage> {
-    const call = () => bound.invoke([new SystemMessage(system), ...history], { signal });
+    const messages = [new SystemMessage(system), ...history];
     const pause = dependencies.pause ?? pauseFor;
     const waits = dependencies.rateLimitWaits ?? RATE_LIMIT_WAITS;
 
     let waited = 0;
 
     for (;;) {
+      let spoke = false;
       try {
-        return await call();
+        return await streamAnswer(bound, messages, {
+          emit: (chunk) => dependencies.emit?.(chunk),
+          newId,
+          signal,
+          onVisible: () => {
+            spoke = true;
+          },
+        });
       } catch (error) {
+        if (spoke) throw error;
+
         const limit = limitKindOf(error);
         if (limit === null) throw error;
 
@@ -433,22 +560,6 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
 
     const usage = usageOf(response);
     if (usage !== null) dependencies.onUsage?.(usage);
-
-    const reasoning = reasoningTextOf(response);
-    if (reasoning.length > 0) {
-      const rid = newId();
-      dependencies.emit?.({ type: "reasoning-start", id: rid });
-      dependencies.emit?.({ type: "reasoning-delta", id: rid, delta: reasoning });
-      dependencies.emit?.({ type: "reasoning-end", id: rid });
-    }
-
-    const content = response.text;
-    if (content.length > 0) {
-      const tid = newId();
-      dependencies.emit?.({ type: "text-start", id: tid });
-      dependencies.emit?.({ type: "text-delta", id: tid, delta: content });
-      dependencies.emit?.({ type: "text-end", id: tid });
-    }
 
     return { messages: [response] };
   }

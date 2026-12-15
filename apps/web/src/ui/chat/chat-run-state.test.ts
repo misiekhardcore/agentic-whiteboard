@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { chatRunReducer, initialChatRunState } from "./chat-run-state";
+import {
+  chatRunReducer,
+  idleTurnWatch,
+  initialChatRunState,
+  turnAwaiting,
+  watchTurn,
+} from "./chat-run-state";
 
 const running = { runId: "run-1", status: "running" as const, abortReason: null };
 
@@ -39,6 +45,28 @@ describe("the chat run state", () => {
     expect(cleared.run).toEqual({ runId: null, status: "idle", abortReason: null });
     expect(cleared.approvals).toEqual([]);
     expect(cleared.draft).toBe("keep me");
+  });
+
+  it("waits for a sent turn to stream before it reconciles the thread", () => {
+    const idling = watchTurn(turnAwaiting(), "ready");
+
+    expect(idling.settled).toBe(false);
+    expect(idling.watch.awaiting).toBe(true);
+
+    const submitted = watchTurn(idling.watch, "submitted");
+    expect(submitted.settled).toBe(false);
+
+    const streaming = watchTurn(submitted.watch, "streaming");
+    expect(streaming.settled).toBe(false);
+
+    const finished = watchTurn(streaming.watch, "ready");
+    expect(finished.settled).toBe(true);
+    expect(finished.watch.awaiting).toBe(false);
+  });
+
+  it("settles a turn that fails before it streams and ignores idle renders", () => {
+    expect(watchTurn(turnAwaiting(), "error").settled).toBe(true);
+    expect(watchTurn(idleTurnWatch, "ready").settled).toBe(false);
   });
 
   it("names the approval it is deciding, and the error that ends the wait", () => {

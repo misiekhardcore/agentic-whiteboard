@@ -1,4 +1,6 @@
-import { AIMessage, HumanMessage, isToolMessage } from "@langchain/core/messages";
+import { AIMessage, AIMessageChunk, HumanMessage, isToolMessage } from "@langchain/core/messages";
+import type { BaseMessage } from "@langchain/core/messages";
+import { ChatGenerationChunk } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
 import { preparedCall } from "@v2/capabilities";
 import type { UIMessageChunk } from "ai";
@@ -224,6 +226,76 @@ describe("the agent graph", () => {
       { type: "text-delta", id: "id-2", delta: "The document says hello." },
       { type: "text-end", id: "id-2" },
     ]);
+  });
+
+  it("sends the answer to the panel as the model streams it", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    class StreamingModel extends ScriptedChatModel {
+      constructor() {
+        super([]);
+      }
+
+      override async *_streamResponseChunks(
+        messages: BaseMessage[],
+        options?: { signal?: AbortSignal },
+      ): AsyncGenerator<ChatGenerationChunk> {
+        this.calls.push({ messages, signal: options?.signal });
+
+        yield new ChatGenerationChunk({
+          message: new AIMessageChunk({ content: "The doc" }),
+          text: "The doc",
+        });
+
+        await gate;
+
+        yield new ChatGenerationChunk({
+          message: new AIMessageChunk({ content: " says hi." }),
+          text: " says hi.",
+        });
+      }
+    }
+
+    let announce!: () => void;
+    const streamed = new Promise<void>((resolve) => {
+      announce = resolve;
+    });
+    const emitted: UIMessageChunk[] = [];
+    const deps = dependencies(new StreamingModel(), {
+      emit: (chunk) => {
+        emitted.push(chunk);
+        if (chunk.type === "text-delta") announce();
+      },
+    });
+
+    const turn = runAgentTurn(deps, "What does the document say?").catch((error: unknown) => error);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        streamed,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("the answer waited for the whole stream")),
+            500,
+          );
+        }),
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      release();
+    }
+
+    expect(await turn).toEqual({ status: "idle" });
+    const deltas = emitted.filter(
+      (chunk): chunk is Extract<UIMessageChunk, { type: "text-delta" }> =>
+        chunk.type === "text-delta",
+    );
+    expect(deltas.map((chunk) => chunk.delta)).toEqual(["The doc", " says hi."]);
+    expect(new Set(deltas.map((chunk) => chunk.id)).size).toBe(1);
+    expect(deltas[0]?.id.length).toBeGreaterThan(0);
   });
 
   it("sends no reasoning parts for a model that sends none", async () => {
