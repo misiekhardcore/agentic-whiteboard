@@ -214,6 +214,23 @@ describe("profile.update", () => {
 });
 
 describe("preferences.update", () => {
+  it("refuses an empty change and writes nothing", async () => {
+    const updatePreferences = vi.fn(() => Promise.resolve());
+    const saveReadAloud = vi.fn(() => Promise.resolve());
+    const saveReadAloudVoice = vi.fn(() => Promise.resolve());
+
+    const result = await invoke(
+      preferencesUpdate,
+      context(person, people({ updatePreferences, saveReadAloud, saveReadAloudVoice })),
+      {},
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "invalid-input" });
+    expect(updatePreferences).not.toHaveBeenCalled();
+    expect(saveReadAloud).not.toHaveBeenCalled();
+    expect(saveReadAloudVoice).not.toHaveBeenCalled();
+  });
+
   it("stores the theme and the time zone on the person", async () => {
     const updatePreferences = vi.fn(() => Promise.resolve());
 

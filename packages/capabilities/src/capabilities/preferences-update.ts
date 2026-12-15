@@ -20,6 +20,22 @@ export function knownTimeZone(timeZone: string): boolean {
   }
 }
 
+const preferencesInput = z
+  .object({
+    theme: z.enum(THEMES).optional(),
+    timeZone: z.string().min(1).optional(),
+    readAloud: z.boolean().optional(),
+    readAloudVoice: z.string().trim().max(MAX_READ_ALOUD_VOICE_NAME).optional(),
+  })
+  .refine(
+    (input) =>
+      input.theme !== undefined ||
+      input.timeZone !== undefined ||
+      input.readAloud !== undefined ||
+      input.readAloudVoice !== undefined,
+    "Choose a preference to change.",
+  );
+
 export const preferencesUpdate = defineCapability<
   { theme?: Theme; timeZone?: string; readAloud?: boolean; readAloudVoice?: string },
   { theme: Theme; timeZone: string; readAloud: boolean; readAloudVoice: string },
@@ -27,12 +43,7 @@ export const preferencesUpdate = defineCapability<
 >({
   name: "preferences.update",
   description: "Change the person's theme, time zone, read aloud switch and voice.",
-  input: z.object({
-    theme: z.enum(THEMES).optional(),
-    timeZone: z.string().min(1).optional(),
-    readAloud: z.boolean().optional(),
-    readAloudVoice: z.string().trim().max(MAX_READ_ALOUD_VOICE_NAME).optional(),
-  }),
+  input: preferencesInput,
   authorize: async (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;
     if (context.people === undefined) return null;
@@ -50,15 +61,6 @@ export const preferencesUpdate = defineCapability<
 
     if (!can(context.actor, "preferences.update", { userId: profile.userId })) {
       return refusal("forbidden", "You can only change your own preferences.");
-    }
-
-    if (
-      input.theme === undefined &&
-      input.timeZone === undefined &&
-      input.readAloud === undefined &&
-      input.readAloudVoice === undefined
-    ) {
-      return refusal("invalid-input", "Choose a preference to change.");
     }
 
     const timeZone = input.timeZone?.trim();

@@ -9,7 +9,7 @@ import { NativeSelect, NativeSelectOption } from "@konopskidev/ui/components/nat
 import { Switch } from "@konopskidev/ui/components/switch";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import type { PersonProfile } from "@v2/capabilities";
-import { useActionState, useMemo, useState, useTransition } from "react";
+import { useActionState, useMemo, useRef, useState, useTransition } from "react";
 
 import { updatePreferencesAction } from "../actions";
 
@@ -26,37 +26,41 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
   );
   const voices = useSpeechVoices();
   const [readAloud, setReadAloud] = useState(profile.readAloud);
-  const [voice, setVoice] = useState(profile.readAloudVoice);
-  const [readAloudError, setReadAloudError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ error: string } | { notice: string } | null>(null);
   const [savingPreference, startTransition] = useTransition();
+  const confirmedVoice = useRef(profile.readAloudVoice);
 
   const choices = useMemo(() => speechVoiceChoices(voices, READ_ALOUD_LANGUAGE), [voices]);
-  const storedMissing = voice.length > 0 && !choices.some((choice) => choice.name === voice);
-  const statusText = savingPreference ? "Saving…" : (savedNotice ?? "");
+  const storedMissing =
+    profile.readAloudVoice.length > 0 &&
+    !choices.some((choice) => choice.name === profile.readAloudVoice);
+  const statusText = savingPreference
+    ? "Saving…"
+    : feedback !== null && "notice" in feedback
+      ? feedback.notice
+      : "";
 
   function savePreference({
     apply,
     revert,
     action,
   }: {
-    apply: () => void;
-    revert: () => void;
+    apply?: () => void;
+    revert?: () => void;
     action: () => Promise<{ ok: true; notice: string } | { ok: false; error: string }>;
   }) {
-    apply();
-    setReadAloudError(null);
-    setSavedNotice(null);
+    apply?.();
+    setFeedback(null);
 
     startTransition(async () => {
       const result = await action();
       if (!result.ok) {
-        revert();
-        setReadAloudError(result.error);
+        revert?.();
+        setFeedback({ error: result.error });
         return;
       }
 
-      setSavedNotice(result.notice);
+      setFeedback({ notice: result.notice });
     });
   }
 
@@ -68,13 +72,19 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
     });
   }
 
-  function changeVoice(next: string) {
-    const previous = voice;
+  function changeVoice(select: HTMLSelectElement) {
+    const next = select.value;
+    const previous = confirmedVoice.current;
 
     savePreference({
-      apply: () => setVoice(next),
-      revert: () => setVoice(previous),
-      action: () => setReadAloudVoiceAction(next),
+      revert: () => {
+        select.value = previous;
+      },
+      action: async () => {
+        const result = await setReadAloudVoiceAction(next);
+        if (result.ok) confirmedVoice.current = next;
+        return result;
+      },
     });
   }
 
@@ -150,15 +160,17 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
           <Label htmlFor="read-aloud-voice">Voice</Label>
           <NativeSelect
             id="read-aloud-voice"
-            value={voice}
-            onChange={(event) => changeVoice(event.target.value)}
+            defaultValue={profile.readAloudVoice}
+            onChange={(event) => changeVoice(event.currentTarget)}
             disabled={savingPreference}
             aria-describedby="read-aloud-voice-description"
             className="max-w-xs"
           >
             <NativeSelectOption value="">Browser default</NativeSelectOption>
             {!!storedMissing && (
-              <NativeSelectOption value={voice}>{voice} (not on this device)</NativeSelectOption>
+              <NativeSelectOption value={profile.readAloudVoice}>
+                {profile.readAloudVoice} (not on this device)
+              </NativeSelectOption>
             )}
             {choices.map((choice) => (
               <NativeSelectOption key={choice.name} value={choice.name}>
@@ -173,9 +185,9 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
           </p>
         </div>
 
-        {readAloudError !== null && (
+        {feedback !== null && "error" in feedback && (
           <Alert variant="destructive">
-            <AlertDescription>{readAloudError}</AlertDescription>
+            <AlertDescription>{feedback.error}</AlertDescription>
           </Alert>
         )}
 
