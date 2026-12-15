@@ -8,7 +8,8 @@ CREATE TABLE "model_config" (
 	"updated_by_user_id" text NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"last_failure_reason" text,
-	"last_failed_at" timestamp with time zone
+	"last_failed_at" timestamp with time zone,
+	CONSTRAINT "model_config_account_id_organization_id_fk" FOREIGN KEY ("account_id") REFERENCES "public"."organization"("id") ON DELETE cascade ON UPDATE no action
 );
 --> statement-breakpoint
 ALTER TABLE "agent_run" ADD COLUMN "model_config_account_id" text;--> statement-breakpoint

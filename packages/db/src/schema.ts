@@ -378,7 +378,9 @@ export type BillingSubscriptionRow = typeof billingSubscription.$inferSelect;
 export type BillingInvoiceRow = typeof billingInvoice.$inferSelect;
 
 export const modelConfig = pgTable("model_config", {
-  accountId: text("account_id").primaryKey(),
+  accountId: text("account_id")
+    .primaryKey()
+    .references(() => organization.id, { onDelete: "cascade" }),
   provider: text("provider").$type<ModelProvider>().notNull(),
   baseUrl: text("base_url"),
   modelName: text("model_name").notNull(),

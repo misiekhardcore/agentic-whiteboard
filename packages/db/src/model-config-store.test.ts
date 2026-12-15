@@ -1,14 +1,17 @@
 import { fileURLToPath } from "node:url";
 
 import { PGlite } from "@electric-sql/pglite";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { ModelConfigDatabase, ModelConfigStores } from "./model-config-store";
 import { modelConfigStores } from "./model-config-store";
+import { organization } from "./schema";
 
 const clients: PGlite[] = [];
+let database: ReturnType<typeof drizzle>;
 let store: ModelConfigStores;
 
 const SAVED_AT = new Date("2026-12-15T09:00:00Z");
@@ -30,11 +33,12 @@ const record = {
 beforeEach(async () => {
   const client = new PGlite();
   clients.push(client);
-  const database = drizzle(client);
+  database = drizzle(client);
 
   await migrate(database, {
     migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
   });
+  await database.insert(organization).values({ id: "org-1", name: "Orbit", slug: "orbit" });
 
   store = modelConfigStores(database as unknown as ModelConfigDatabase);
 });
@@ -97,5 +101,17 @@ describe("the model config store", () => {
         at: FAILED_AT,
       }),
     ).resolves.toBeUndefined();
+  });
+
+  it("refuses a configuration for an account that is not an organization", async () => {
+    await expect(store.save({ ...record, accountId: "org-missing" })).rejects.toThrow();
+  });
+
+  it("removes the configuration when its organization is deleted", async () => {
+    await store.save(record);
+
+    await database.delete(organization).where(eq(organization.id, "org-1"));
+
+    await expect(store.find("org-1")).resolves.toBeNull();
   });
 });
