@@ -1,15 +1,9 @@
-import { fileURLToPath } from "node:url";
-
-import { PGlite } from "@electric-sql/pglite";
-import { vector } from "@electric-sql/pglite-pgvector";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { helpStores } from "./help-store";
 import type { HelpDatabase, HelpStores } from "./help-store";
+import { testDatabase } from "./test-support/database";
 
-const clients: PGlite[] = [];
 let store: HelpStores;
 
 const DIMENSIONS = 768;
@@ -24,19 +18,8 @@ function embeddingOf(...values: number[]): number[] {
 }
 
 beforeEach(async () => {
-  const client = new PGlite({ extensions: { vector } });
-  clients.push(client);
-  const database = drizzle(client);
-
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
-
+  const { database } = await testDatabase();
   store = helpStores(database as unknown as HelpDatabase);
-});
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
 });
 
 describe("the help index record table", () => {

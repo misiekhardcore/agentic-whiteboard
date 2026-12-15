@@ -1,17 +1,10 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { PGlite } from "@electric-sql/pglite";
-import { vector } from "@electric-sql/pglite-pgvector";
-import { afterEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
-const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url));
-const clients: PGlite[] = [];
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
-});
+import { migrationsFolder, testClient } from "./test-support/database";
 
 async function statements(file: string): Promise<string[]> {
   const sql = await readFile(join(migrationsFolder, file), "utf8");
@@ -39,8 +32,7 @@ async function creditMigration(): Promise<{ before: string[]; target: string }> 
 
 it("links every credit row to a membership and gives a departed person one", async () => {
   const { before, target } = await creditMigration();
-  const client = new PGlite({ extensions: { vector } });
-  clients.push(client);
+  const client = testClient();
 
   await apply(client, before);
   await client.exec(`

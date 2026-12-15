@@ -1,19 +1,21 @@
 import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
+import { OpenAIEmbeddings } from "@langchain/openai";
 import { describe, expect, it } from "vitest";
 
-import {
-  DEFAULT_EMBEDDING_MODEL,
-  EMBEDDING_DIMENSIONS,
-  helpEmbeddingsFromEnvironment,
-} from "./embeddings";
+import { EMBEDDING_DIMENSIONS, helpEmbeddingsFromEnvironment } from "./embeddings";
+
+const gemini = {
+  RAG_AI_PROVIDER: "gemini",
+  RAG_AI_MODEL: "gemini-embedding-001",
+  GEMINI_API_KEY: "test-key",
+  GEMINI_BASE_URL: "https://generativelanguage.googleapis.com",
+};
 
 describe("the help embedding configuration", () => {
-  it("uses gemini-embedding-001 at 768 dimensions with separate task types", () => {
-    const embeddings = helpEmbeddingsFromEnvironment({ GEMINI_API_KEY: "test-key" });
+  it("builds Gemini document and query embeddings from the selected model", () => {
+    const embeddings = helpEmbeddingsFromEnvironment(gemini);
 
-    expect(embeddings).not.toBeNull();
-    expect(embeddings?.model).toBe(DEFAULT_EMBEDDING_MODEL);
-    expect(DEFAULT_EMBEDDING_MODEL).toBe("gemini-embedding-001");
+    expect(embeddings?.model).toBe("gemini-embedding-001");
     expect(EMBEDDING_DIMENSIONS).toBe(768);
 
     const document = embeddings?.document as GoogleGenerativeAIEmbeddings;
@@ -23,24 +25,44 @@ describe("the help embedding configuration", () => {
     expect(document.model).toBe("gemini-embedding-001");
     expect(document.outputDimensionality).toBe(768);
     expect(document.taskType).toBe("RETRIEVAL_DOCUMENT");
-    expect(query.outputDimensionality).toBe(768);
     expect(query.taskType).toBe("RETRIEVAL_QUERY");
   });
 
-  it("lets EMBEDDING_MODEL override the model name", () => {
+  it("builds OpenAI embeddings at 768 dimensions when openai is selected", () => {
     const embeddings = helpEmbeddingsFromEnvironment({
-      GEMINI_API_KEY: "test-key",
-      EMBEDDING_MODEL: "gemini-embedding-custom",
+      RAG_AI_PROVIDER: "openai",
+      RAG_AI_MODEL: "text-embedding-3-small",
+      OPENAI_API_KEY: "test-key",
+      OPENAI_BASE_URL: "https://api.openai.com/v1",
     });
 
-    expect(embeddings?.model).toBe("gemini-embedding-custom");
-    expect((embeddings?.document as GoogleGenerativeAIEmbeddings).model).toBe(
-      "gemini-embedding-custom",
-    );
+    const document = embeddings?.document as OpenAIEmbeddings;
+    expect(document).toBeInstanceOf(OpenAIEmbeddings);
+    expect(embeddings?.model).toBe("text-embedding-3-small");
+    expect(document.model).toBe("text-embedding-3-small");
+    expect(document.dimensions).toBe(768);
+    expect(embeddings?.query).toBe(document);
   });
 
-  it("needs GEMINI_API_KEY", () => {
+  it("requires the provider, the model and the provider credentials", () => {
     expect(helpEmbeddingsFromEnvironment({})).toBeNull();
-    expect(helpEmbeddingsFromEnvironment({ GEMINI_API_KEY: "   " })).toBeNull();
+    expect(() => helpEmbeddingsFromEnvironment({ RAG_AI_PROVIDER: "gemini" })).toThrow(
+      "RAG_AI_MODEL",
+    );
+    expect(() => helpEmbeddingsFromEnvironment({ RAG_AI_MODEL: "gemini-embedding-001" })).toThrow(
+      "RAG_AI_PROVIDER",
+    );
+    expect(() =>
+      helpEmbeddingsFromEnvironment({
+        RAG_AI_PROVIDER: "gemini",
+        RAG_AI_MODEL: "gemini-embedding-001",
+      }),
+    ).toThrow("GEMINI_API_KEY");
+  });
+
+  it("refuses an embedding provider it does not support", () => {
+    expect(() =>
+      helpEmbeddingsFromEnvironment({ RAG_AI_PROVIDER: "groq", RAG_AI_MODEL: "m" }),
+    ).toThrow("RAG_AI_PROVIDER");
   });
 });

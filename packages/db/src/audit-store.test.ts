@@ -1,32 +1,13 @@
-import { fileURLToPath } from "node:url";
-
-import { PGlite } from "@electric-sql/pglite";
-import { vector } from "@electric-sql/pglite-pgvector";
 import type { AuditChange } from "@v2/contracts";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { recordChange } from "./audit-store";
 import { workspaceActivity } from "./schema";
-
-const clients: PGlite[] = [];
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
-});
+import { testDatabase } from "./test-support/database";
 
 async function database() {
-  const client = new PGlite({ extensions: { vector } });
-  clients.push(client);
-  const db = drizzle(client);
-
-  await migrate(db, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
-
-  return db;
+  return (await testDatabase()).database;
 }
 
 function change(overrides: Partial<AuditChange> = {}): AuditChange {

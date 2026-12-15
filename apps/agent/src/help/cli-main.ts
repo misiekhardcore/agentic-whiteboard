@@ -12,7 +12,9 @@ loadEnvironment(fileURLToPath(new URL("../../../../", import.meta.url)));
 const command = parseHelpCommand(process.argv.slice(2));
 const embeddings = helpEmbeddingsFromEnvironment(process.env);
 if (embeddings === null) {
-  throw new Error("GEMINI_API_KEY is required: the help index embeds every chunk with it.");
+  throw new Error(
+    "RAG_AI_PROVIDER and RAG_AI_MODEL are required: the help index embeds every chunk with them.",
+  );
 }
 
 const store = createHelpStore(

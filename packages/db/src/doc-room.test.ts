@@ -1,29 +1,11 @@
-import { fileURLToPath } from "node:url";
-
-import { PGlite } from "@electric-sql/pglite";
-import { vector } from "@electric-sql/pglite-pgvector";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { docRoomStores } from "./doc-room";
 import type { DocRoomDatabase } from "./doc-room";
-
-const clients: PGlite[] = [];
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
-});
+import { testDatabase } from "./test-support/database";
 
 async function stores() {
-  const client = new PGlite({ extensions: { vector } });
-  clients.push(client);
-  const database = drizzle(client);
-
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
-
+  const { database } = await testDatabase();
   return docRoomStores(database as unknown as DocRoomDatabase);
 }
 

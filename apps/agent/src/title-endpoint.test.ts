@@ -94,8 +94,9 @@ describe("the title endpoint configuration", () => {
   it("selects its own model, key and reasoning effort when the endpoint is set", async () => {
     const endpoint = await fixture(completion('"Invoicing schema plan."'));
     const model = titleModelFromEnvironment({
-      TITLE_AI_BASE_URL: endpoint.url,
-      TITLE_AI_API_KEY: "title-key",
+      OPENAI_BASE_URL: endpoint.url,
+      OPENAI_API_KEY: "title-key",
+      TITLE_AI_PROVIDER: "openai",
       TITLE_AI_MODEL: "title-model",
       TITLE_AI_REASONING_EFFORT: "low",
     });
@@ -118,8 +119,9 @@ describe("the title endpoint configuration", () => {
   it("sends no reasoning effort unless the person configured one", async () => {
     const endpoint = await fixture(completion("Invoicing schema"));
     const model = titleModelFromEnvironment({
-      TITLE_AI_BASE_URL: endpoint.url,
-      TITLE_AI_API_KEY: "title-key",
+      OPENAI_BASE_URL: endpoint.url,
+      OPENAI_API_KEY: "title-key",
+      TITLE_AI_PROVIDER: "openai",
       TITLE_AI_MODEL: "title-model",
     });
     const { threads } = memoryThreads("New chat");
@@ -130,14 +132,14 @@ describe("the title endpoint configuration", () => {
     expect(endpoint.requests[0]).not.toHaveProperty("reasoning_effort");
   });
 
-  it("has no title model until every part of the endpoint is set", () => {
+  it("has no title model until the selected provider has its key and url", () => {
     expect(titleModelFromEnvironment({})).toBeNull();
-    expect(
+    expect(() =>
       titleModelFromEnvironment({
-        TITLE_AI_BASE_URL: "http://title.local/v1",
+        TITLE_AI_PROVIDER: "openai",
         TITLE_AI_MODEL: "m",
       }),
-    ).toBeNull();
+    ).toThrow("OPENAI_API_KEY");
   });
 });
 
@@ -146,8 +148,9 @@ describe("a title endpoint that fails", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const endpoint = await fixture({ status: 500, body: { error: { message: "down" } } });
     const model = titleModelFromEnvironment({
-      TITLE_AI_BASE_URL: endpoint.url,
-      TITLE_AI_API_KEY: "title-key",
+      OPENAI_BASE_URL: endpoint.url,
+      OPENAI_API_KEY: "title-key",
+      TITLE_AI_PROVIDER: "openai",
       TITLE_AI_MODEL: "title-model",
     });
     const { row, threads } = memoryThreads("Plan the invoicing");
@@ -163,8 +166,9 @@ describe("a title endpoint that fails", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const endpoint = await fixture(completion('  "\n".  '));
     const model = titleModelFromEnvironment({
-      TITLE_AI_BASE_URL: endpoint.url,
-      TITLE_AI_API_KEY: "title-key",
+      OPENAI_BASE_URL: endpoint.url,
+      OPENAI_API_KEY: "title-key",
+      TITLE_AI_PROVIDER: "openai",
       TITLE_AI_MODEL: "title-model",
     });
     const { row, threads } = memoryThreads("Plan the invoicing");

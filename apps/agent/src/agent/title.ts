@@ -1,9 +1,10 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
-import { ChatOpenAI } from "@langchain/openai";
 import { type Environment, envValue } from "@v2/config/env/read";
 import { CHAT_TITLE_MAX } from "@v2/contracts";
+
+import { chatModelFromEnvironment, chatSelectionFromEnvironment } from "./providers";
 
 export const TITLE_SOURCE_MAX_LENGTH = 2_000;
 
@@ -20,22 +21,14 @@ export type TitleModelEnvironment = Environment;
 export function titleModelFromEnvironment(
   env: TitleModelEnvironment = process.env,
 ): BaseChatModel | null {
-  const baseUrl = envValue(env, "TITLE_AI_BASE_URL");
-  const apiKey = envValue(env, "TITLE_AI_API_KEY");
-  const model = envValue(env, "TITLE_AI_MODEL");
-  if (baseUrl === undefined || apiKey === undefined || model === undefined) return null;
+  const selection = chatSelectionFromEnvironment(env, "TITLE");
+  if (selection === null) return null;
 
   const reasoningEffort = envValue(env, "TITLE_AI_REASONING_EFFORT");
 
-  return new ChatOpenAI({
-    apiKey,
-    model,
-    temperature: 0,
+  return chatModelFromEnvironment(env, selection, {
     maxRetries: 0,
-    configuration: { baseURL: baseUrl },
-    ...(reasoningEffort === undefined
-      ? {}
-      : { modelKwargs: { reasoning_effort: reasoningEffort } }),
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
   });
 }
 

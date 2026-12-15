@@ -1,18 +1,13 @@
-import { fileURLToPath } from "node:url";
-
-import { PGlite } from "@electric-sql/pglite";
-import { vector } from "@electric-sql/pglite-pgvector";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { agentStores } from "./agent-store";
 import type { AgentDatabase, AgentStores } from "./agent-store";
 import { member, organization, user, workspace } from "./schema";
+import { testDatabase } from "./test-support/database";
+import type { TestDatabase } from "./test-support/database";
 
-const clients: PGlite[] = [];
-let client: PGlite;
-let database: ReturnType<typeof drizzle>;
+let client: Awaited<ReturnType<typeof testDatabase>>["client"];
+let database: TestDatabase;
 let store: AgentStores;
 
 const NOW = new Date("2026-11-30T12:00:00Z");
@@ -27,13 +22,7 @@ const run = {
 };
 
 beforeEach(async () => {
-  client = new PGlite({ extensions: { vector } });
-  clients.push(client);
-  database = drizzle(client);
-
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
+  ({ client, database } = await testDatabase());
 
   await database.insert(user).values([
     { id: "user-ada", name: "Ada", email: "ada@example.com" },
@@ -60,10 +49,6 @@ beforeEach(async () => {
   });
 
   store = agentStores(database as unknown as AgentDatabase);
-});
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((open) => open.close()));
 });
 
 describe("the agent run store", () => {

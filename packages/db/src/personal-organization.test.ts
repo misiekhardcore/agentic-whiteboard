@@ -1,29 +1,20 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { PGlite } from "@electric-sql/pglite";
-import { vector } from "@electric-sql/pglite-pgvector";
+import type { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { createBillingStore } from "./billing-store";
 import type { DatabaseSource } from "./database";
 import { entitlement, member, organization, user } from "./schema";
+import { migrationsFolder, testClient, testDatabase } from "./test-support/database";
+import type { TestDatabase } from "./test-support/database";
 
-const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url));
-
-const clients: PGlite[] = [];
 const people = [
   { id: "user-ada", name: "Ada", email: "ada@example.com" },
   { id: "user-bob", name: "Bob", email: "bob@example.com" },
 ];
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
-});
 
 async function statements(file: string): Promise<string[]> {
   const sql = await readFile(join(migrationsFolder, file), "utf8");
@@ -51,19 +42,16 @@ async function personalMigration(): Promise<string> {
   return found;
 }
 
-async function open(): Promise<{ database: ReturnType<typeof drizzle> }> {
-  const client = new PGlite({ extensions: { vector } });
-  clients.push(client);
-  const database = drizzle(client);
-  await migrate(database, { migrationsFolder });
+async function open(): Promise<{ database: TestDatabase }> {
+  const { database } = await testDatabase();
   return { database };
 }
 
-function source(database: ReturnType<typeof drizzle>): DatabaseSource {
+function source(database: TestDatabase): DatabaseSource {
   return { database: database as never, pool: { end: () => Promise.resolve() } as never };
 }
 
-async function plansOf(database: ReturnType<typeof drizzle>, ownerId: string): Promise<string[]> {
+async function plansOf(database: TestDatabase, ownerId: string): Promise<string[]> {
   const rows = await database.select().from(entitlement).where(eq(entitlement.ownerId, ownerId));
   return rows.map((row) => `${row.ownerType}:${row.planId}`).sort();
 }
@@ -108,8 +96,7 @@ describe("a personal account is a one-person organization", () => {
   });
 
   it("backfills the organization and the membership for a person who predates it", async () => {
-    const client = new PGlite({ extensions: { vector } });
-    clients.push(client);
+    const client = testClient();
     const migration = await personalMigration();
     const before = (await migrations()).filter((name) => name < migration);
     await apply(client, before);

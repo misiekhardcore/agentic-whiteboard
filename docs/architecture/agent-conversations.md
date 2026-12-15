@@ -122,8 +122,9 @@ asked for.
 So the order is derived first, generated second, and never blocking. The
 conversation row is created with the derived title in the same transaction as
 its first prompt; `refineConversationTitle` then runs unawaited, reads the newest
-prompts, asks the title endpoint (its own `TITLE_AI_*` configuration, which may
-be a different server from the agent's), cleans the answer and writes it only
+prompts, asks the title endpoint (its own `TITLE_AI_PROVIDER` and `TITLE_AI_MODEL`
+configuration, which may use a different provider from the agent's), cleans the
+answer and writes it only
 while `titleGeneratedAt` is still null. It publishes `conversations` as a change,
 which is how an open page shows the new name without a reload. A fork starts
 with no prompts, so its first prompt is the new turn that triggers the same job.

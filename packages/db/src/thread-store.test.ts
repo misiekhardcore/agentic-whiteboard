@@ -1,27 +1,17 @@
-import { fileURLToPath } from "node:url";
-
-import { PGlite } from "@electric-sql/pglite";
-import { vector } from "@electric-sql/pglite-pgvector";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { organization, user, workspace } from "./schema";
+import { testDatabase } from "./test-support/database";
 import { threadStores } from "./thread-store";
 import type { ThreadDatabase, ThreadStore } from "./thread-store";
 
-const clients: PGlite[] = [];
-let client: PGlite;
+let client: Awaited<ReturnType<typeof testDatabase>>["client"];
 let store: ThreadStore;
 
 beforeEach(async () => {
-  client = new PGlite({ extensions: { vector } });
-  clients.push(client);
-  const database = drizzle(client);
-
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
+  const opened = await testDatabase();
+  client = opened.client;
+  const database = opened.database;
 
   await database.insert(user).values([
     { id: "user-ada", name: "Ada", email: "ada@example.com" },
@@ -37,10 +27,6 @@ beforeEach(async () => {
   ]);
 
   store = threadStores(database as unknown as ThreadDatabase);
-});
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((open) => open.close()));
 });
 
 async function openThread(
