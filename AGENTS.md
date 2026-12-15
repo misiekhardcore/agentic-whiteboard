@@ -57,7 +57,7 @@ a list inside an issue. The project is the plan.
 - Then move it to `In progress`; a PR moves it to `In review`; a merge, `Done`.
 - A PR names the issue it works on in the issue's `Development` section. A
   closing keyword such as `Closes #151` links only when the PR targets the
-  default branch, which is `main`. Every PR here targets `v2`, so link the PR
+  default branch, which is `main`. We tend to work using epic branches, so link the PR
   with the `addCloseIssueReferences` GraphQL mutation on the issue, and check
   that the PR's `closingIssuesReferences` names the issue before you ask for
   review.
