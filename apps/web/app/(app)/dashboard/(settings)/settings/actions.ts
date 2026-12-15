@@ -1,6 +1,6 @@
 "use server";
 
-import type { Theme } from "@v2/capabilities";
+import type { Preferences, Theme } from "@v2/capabilities";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -66,16 +66,11 @@ export async function updatePreferencesAction(
   const readAloud = formData.get("readAloud") === "true";
   const readAloudVoice = field(formData, "readAloudVoice");
 
-  const preferences: {
-    theme?: Theme;
-    timeZone?: string;
-    readAloud: boolean;
-    readAloudVoice: string;
-  } = { readAloud, readAloudVoice };
+  const preferences: Partial<Preferences> = { readAloud, readAloudVoice };
   if (theme !== undefined) preferences.theme = theme;
   if (timeZone.length > 0) preferences.timeZone = timeZone;
 
-  const result = await updatePreferences({ ...preferences, session, headers: await headers() });
+  const result = await updatePreferences({ preferences, session, headers: await headers() });
 
   if (!result.ok) return stateOf(result);
 

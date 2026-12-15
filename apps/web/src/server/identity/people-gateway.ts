@@ -1,4 +1,4 @@
-import type { AccountChoice, PersonGateway, PersonProfile, Theme } from "@v2/capabilities";
+import type { AccountChoice, PersonGateway, PersonProfile, Preferences } from "@v2/capabilities";
 import { isRole } from "@v2/contracts";
 import { APIError } from "better-auth/api";
 
@@ -11,10 +11,7 @@ function profileOf(row: {
   email: string;
   emailVerified: boolean;
   image: string | null;
-  theme: string;
-  timeZone: string;
-  readAloud: boolean;
-  readAloudVoice: string;
+  preferences: Preferences;
   hasPassword: boolean;
 }): PersonProfile {
   return {
@@ -23,16 +20,9 @@ function profileOf(row: {
     email: row.email,
     emailVerified: row.emailVerified,
     image: row.image,
-    theme: themeOf(row.theme),
-    timeZone: row.timeZone,
-    readAloud: row.readAloud,
-    readAloudVoice: row.readAloudVoice,
+    preferences: row.preferences,
     hasPassword: row.hasPassword,
   };
-}
-
-function themeOf(value: string): Theme {
-  return value === "light" || value === "dark" ? value : "system";
 }
 
 function accountsOf(
@@ -66,10 +56,6 @@ export function peopleGateway(headers?: Headers): PersonGateway {
     updateProfile: (input) => profileStore().updateProfile(input),
 
     updatePreferences: (input) => profileStore().updatePreferences(input),
-
-    saveReadAloud: (input) => profileStore().saveReadAloud(input),
-
-    saveReadAloudVoice: (input) => profileStore().saveReadAloudVoice(input),
 
     async changePassword({ userId, currentPassword, newPassword }) {
       if (!(await profileStore().hasPassword(userId))) return "no-password";

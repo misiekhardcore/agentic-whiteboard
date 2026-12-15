@@ -252,15 +252,21 @@ test("the voice chosen in settings is the one that reads replies and is re-read 
   await signUp(page, "Read Aloud Voice");
 
   await page.goto("/dashboard/settings");
-  const picker = page.getByLabel("Voice");
-  await expect(picker).toHaveValue("");
-  await expect(picker.locator('option[value="Test Male"]')).toHaveCount(1);
-  await picker.selectOption("Test Male");
+  const picker = page.getByRole("combobox", { name: "Voice" });
+  await expect(picker).toContainText("Browser default");
+  await expect(
+    page.getByText(
+      "Voices come from your browser and operating system, so the list differs between devices.",
+    ),
+  ).toBeVisible();
+  await picker.click();
+  await page.getByRole("option", { name: "Test Male", exact: true }).click();
+  await expect(picker).toContainText("Test Male");
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Preferences saved.")).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel("Voice")).toHaveValue("Test Male");
+  await expect(page.getByRole("combobox", { name: "Voice" })).toContainText("Test Male");
 
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Turn on read aloud" }).click();

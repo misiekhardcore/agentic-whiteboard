@@ -1,27 +1,25 @@
 "use client";
 
 import { ThemeProvider } from "@konopskidev/ui/components/theme-provider";
-import type { Theme } from "@v2/capabilities";
+import type { Preferences } from "@v2/capabilities";
 import type { ReactNode } from "react";
 
 import { ChangesProvider } from "@/src/ui/changes/ChangesProvider";
 import { ChatSessionProvider } from "@/src/ui/chat/chat-session";
 
 export function Providers({
-  theme = "system",
-  chat = {},
+  preferences = {},
   children,
 }: {
-  theme?: Theme;
-  chat?: { readAloud?: boolean; readAloudVoice?: string };
+  preferences?: Partial<Preferences>;
   children: ReactNode;
 }) {
   return (
-    <ThemeProvider defaultTheme={theme}>
+    <ThemeProvider defaultTheme={preferences.theme}>
       <ChangesProvider>
         <ChatSessionProvider
-          initialReadAloud={chat.readAloud}
-          initialReadAloudVoice={chat.readAloudVoice}
+          initialReadAloud={preferences.readAloud}
+          initialReadAloudVoice={preferences.readAloudVoice}
         >
           {children}
         </ChatSessionProvider>

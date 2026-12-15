@@ -9,6 +9,7 @@ import type {
   MediaRowStore,
   PersonGateway,
   PersonProfile,
+  Preferences,
 } from "../context";
 import {
   accountList,
@@ -29,16 +30,20 @@ const agent: Actor = {
   requestedByUserId: "user-1",
 };
 
+const adaPreferences: Preferences = {
+  theme: "system",
+  timeZone: "UTC",
+  readAloud: false,
+  readAloudVoice: "",
+};
+
 const ada: PersonProfile = {
   userId: "user-1",
   name: "Ada",
   email: "ada@example.com",
   emailVerified: true,
   image: null,
-  theme: "system",
-  timeZone: "UTC",
-  readAloud: false,
-  readAloudVoice: "",
+  preferences: adaPreferences,
   hasPassword: true,
 };
 
@@ -47,8 +52,6 @@ function people(overrides: Partial<PersonGateway> = {}): PersonGateway {
     profile: () => Promise.resolve(ada),
     updateProfile: () => Promise.resolve(),
     updatePreferences: () => Promise.resolve(),
-    saveReadAloud: () => Promise.resolve(),
-    saveReadAloudVoice: () => Promise.resolve(),
     changePassword: () => Promise.resolve("changed"),
     revokeSessions: () => Promise.resolve(),
     accounts: () =>
@@ -216,22 +219,47 @@ describe("profile.update", () => {
 describe("preferences.update", () => {
   it("refuses an empty change and writes nothing", async () => {
     const updatePreferences = vi.fn(() => Promise.resolve());
-    const saveReadAloud = vi.fn(() => Promise.resolve());
-    const saveReadAloudVoice = vi.fn(() => Promise.resolve());
 
     const result = await invoke(
       preferencesUpdate,
-      context(person, people({ updatePreferences, saveReadAloud, saveReadAloudVoice })),
+      context(person, people({ updatePreferences })),
       {},
     );
 
     expect(result).toMatchObject({ ok: false, code: "invalid-input" });
     expect(updatePreferences).not.toHaveBeenCalled();
-    expect(saveReadAloud).not.toHaveBeenCalled();
-    expect(saveReadAloudVoice).not.toHaveBeenCalled();
   });
 
-  it("stores the theme and the time zone on the person", async () => {
+  it("stores theme, time zone, read aloud and voice together with one update", async () => {
+    const updatePreferences = vi.fn(() => Promise.resolve());
+
+    const result = await invoke(preferencesUpdate, context(person, people({ updatePreferences })), {
+      theme: "dark",
+      timeZone: "Europe/Warsaw",
+      readAloud: true,
+      readAloudVoice: "Daniel",
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      theme: "dark",
+      timeZone: "Europe/Warsaw",
+      readAloud: true,
+      readAloudVoice: "Daniel",
+    });
+    expect(updatePreferences).toHaveBeenCalledTimes(1);
+    expect(updatePreferences).toHaveBeenCalledWith({
+      userId: "user-1",
+      preferences: {
+        theme: "dark",
+        timeZone: "Europe/Warsaw",
+        readAloud: true,
+        readAloudVoice: "Daniel",
+      },
+    });
+  });
+
+  it("keeps the stored preferences beside the chosen theme and time zone", async () => {
     const updatePreferences = vi.fn(() => Promise.resolve());
 
     const result = await invoke(preferencesUpdate, context(person, people({ updatePreferences })), {
@@ -242,8 +270,7 @@ describe("preferences.update", () => {
     expect(result).toMatchObject({ ok: true, theme: "dark", timeZone: "Europe/Warsaw" });
     expect(updatePreferences).toHaveBeenCalledWith({
       userId: "user-1",
-      theme: "dark",
-      timeZone: "Europe/Warsaw",
+      preferences: { theme: "dark", timeZone: "Europe/Warsaw" },
     });
   });
 
@@ -272,67 +299,66 @@ describe("preferences.update", () => {
   });
 
   it("turns read aloud on and returns the accepted choice", async () => {
-    const saveReadAloud = vi.fn(() => Promise.resolve());
-    const result = await invoke(preferencesUpdate, context(person, people({ saveReadAloud })), {
+    const updatePreferences = vi.fn(() => Promise.resolve());
+    const result = await invoke(preferencesUpdate, context(person, people({ updatePreferences })), {
       readAloud: true,
     });
 
     expect(result).toMatchObject({ ok: true, readAloud: true });
-    expect(saveReadAloud).toHaveBeenCalledWith({ userId: "user-1", enabled: true });
+    expect(updatePreferences).toHaveBeenCalledWith({
+      userId: "user-1",
+      preferences: { readAloud: true },
+    });
   });
 
   it("stores the chosen voice by its trimmed name and returns it", async () => {
-    const saveReadAloudVoice = vi.fn(() => Promise.resolve());
-    const result = await invoke(
-      preferencesUpdate,
-      context(person, people({ saveReadAloudVoice })),
-      { readAloudVoice: "  Daniel  " },
-    );
+    const updatePreferences = vi.fn(() => Promise.resolve());
+    const result = await invoke(preferencesUpdate, context(person, people({ updatePreferences })), {
+      readAloudVoice: "  Daniel  ",
+    });
 
     expect(result).toMatchObject({ ok: true, readAloudVoice: "Daniel" });
-    expect(saveReadAloudVoice).toHaveBeenCalledWith({ userId: "user-1", voice: "Daniel" });
+    expect(updatePreferences).toHaveBeenCalledWith({
+      userId: "user-1",
+      preferences: { readAloudVoice: "Daniel" },
+    });
   });
 
   it("clears the voice back to the browser default", async () => {
-    const saveReadAloudVoice = vi.fn(() => Promise.resolve());
-    const result = await invoke(
-      preferencesUpdate,
-      context(person, people({ saveReadAloudVoice })),
-      { readAloudVoice: "" },
-    );
+    const updatePreferences = vi.fn(() => Promise.resolve());
+    const result = await invoke(preferencesUpdate, context(person, people({ updatePreferences })), {
+      readAloudVoice: "",
+    });
 
     expect(result).toMatchObject({ ok: true, readAloudVoice: "" });
-    expect(saveReadAloudVoice).toHaveBeenCalledWith({ userId: "user-1", voice: "" });
+    expect(updatePreferences).toHaveBeenCalledWith({
+      userId: "user-1",
+      preferences: { readAloudVoice: "" },
+    });
   });
 
   it("refuses a voice name longer than the limit", async () => {
-    const saveReadAloudVoice = vi.fn(() => Promise.resolve());
-    const result = await invoke(
-      preferencesUpdate,
-      context(person, people({ saveReadAloudVoice })),
-      { readAloudVoice: "v".repeat(121) },
-    );
+    const updatePreferences = vi.fn(() => Promise.resolve());
+    const result = await invoke(preferencesUpdate, context(person, people({ updatePreferences })), {
+      readAloudVoice: "v".repeat(121),
+    });
 
     expect(result).toMatchObject({ ok: false, code: "invalid-input" });
-    expect(saveReadAloudVoice).not.toHaveBeenCalled();
+    expect(updatePreferences).not.toHaveBeenCalled();
   });
 
   it("answers the agent with the settings answer and writes nothing", async () => {
     const updatePreferences = vi.fn(() => Promise.resolve());
-    const saveReadAloud = vi.fn(() => Promise.resolve());
-    const saveReadAloudVoice = vi.fn(() => Promise.resolve());
-    const result = await invoke(
-      preferencesUpdate,
-      context(agent, people({ updatePreferences, saveReadAloud, saveReadAloudVoice })),
-      { theme: "dark", readAloud: true, readAloudVoice: "Daniel" },
-    );
+    const result = await invoke(preferencesUpdate, context(agent, people({ updatePreferences })), {
+      theme: "dark",
+      readAloud: true,
+      readAloudVoice: "Daniel",
+    });
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
     expect(result.error).toBe(AGENT_ANSWERS["preferences.update"]);
     expect(updatePreferences).not.toHaveBeenCalled();
-    expect(saveReadAloud).not.toHaveBeenCalled();
-    expect(saveReadAloudVoice).not.toHaveBeenCalled();
   });
 });
 

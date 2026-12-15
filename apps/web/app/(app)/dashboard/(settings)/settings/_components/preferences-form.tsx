@@ -5,11 +5,18 @@ import { Button } from "@konopskidev/ui/components/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
 import { Label } from "@konopskidev/ui/components/label";
-import { NativeSelect, NativeSelectOption } from "@konopskidev/ui/components/native-select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@konopskidev/ui/components/select";
 import { Switch } from "@konopskidev/ui/components/switch";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
-import type { PersonProfile } from "@v2/capabilities";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import type { Preferences, Theme } from "@v2/capabilities";
+import { useActionState, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 
 import { updatePreferencesAction } from "../actions";
 
@@ -17,43 +24,65 @@ import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 import { READ_ALOUD_LANGUAGE, speechVoiceChoices } from "@/src/ui/speech/read-aloud";
 import { useSpeechVoices } from "@/src/ui/speech/useSpeechVoices";
 
-export function PreferencesForm({ profile }: { profile: PersonProfile }) {
+const THEME_OPTIONS: readonly { value: Theme; label: string }[] = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+];
+
+const BROWSER_DEFAULT_VOICE = "__browser_default__";
+
+export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   const { setTheme } = useTheme();
   const [state, formAction, pending] = useActionState(
     updatePreferencesAction,
     EMPTY_AUTH_FORM_STATE,
   );
   const voices = useSpeechVoices();
-  const [readAloud, setReadAloud] = useState(profile.readAloud);
-  const selectedVoice = useRef(profile.readAloudVoice);
-  const voiceSelect = useRef<HTMLSelectElement>(null);
+  const [theme, setThemeChoice] = useState<Theme>(preferences.theme);
+  const [readAloud, setReadAloud] = useState(preferences.readAloud);
+  const [voice, setVoice] = useState(preferences.readAloudVoice);
 
   const choices = useMemo(() => speechVoiceChoices(voices, READ_ALOUD_LANGUAGE), [voices]);
   const storedMissing =
-    profile.readAloudVoice.length > 0 &&
-    !choices.some((choice) => choice.name === profile.readAloudVoice);
+    preferences.readAloudVoice.length > 0 &&
+    !choices.some((choice) => choice.name === preferences.readAloudVoice);
+  const voiceValue = voice === "" ? BROWSER_DEFAULT_VOICE : voice;
 
-  useEffect(() => {
-    if (voiceSelect.current !== null) voiceSelect.current.value = selectedVoice.current;
-  }, [choices]);
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    formAction(new FormData(event.currentTarget));
+  }
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form onSubmit={submit} className="flex flex-col gap-5">
+      <input type="hidden" name="theme" value={theme} />
+      <input type="hidden" name="readAloud" value={readAloud ? "true" : "false"} />
+      <input type="hidden" name="readAloudVoice" value={voice} />
+
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="preferences-theme">Theme</FieldLabel>
-          <select
-            id="preferences-theme"
-            name="theme"
-            defaultValue={profile.theme}
-            onChange={(event) => setTheme(event.target.value)}
+          <Select
+            value={theme}
+            onValueChange={(value) => {
+              const next = value as Theme;
+              setThemeChoice(next);
+              setTheme(next);
+            }}
             disabled={pending}
-            className="border-input bg-background h-9 rounded-md border px-3 text-sm"
           >
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
+            <SelectTrigger id="preferences-theme" className="w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {THEME_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <FieldDescription>
             System follows the operating system; the choice applies on every device.
           </FieldDescription>
@@ -64,7 +93,7 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
           <Input
             id="preferences-time-zone"
             name="timeZone"
-            defaultValue={profile.timeZone}
+            defaultValue={preferences.timeZone}
             placeholder="Europe/Warsaw"
             disabled={pending}
           />
@@ -73,8 +102,6 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
       </FieldGroup>
 
       <div className="flex flex-col gap-5 border-t border-border pt-5">
-        <input type="hidden" name="readAloud" value={readAloud ? "true" : "false"} />
-
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <Label htmlFor="read-aloud">Read agent replies aloud</Label>
@@ -94,30 +121,34 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
 
         <div className="flex flex-col gap-2">
           <Label htmlFor="read-aloud-voice">Voice</Label>
-          <NativeSelect
-            ref={voiceSelect}
-            id="read-aloud-voice"
-            name="readAloudVoice"
-            defaultValue={profile.readAloudVoice}
-            onChange={(event) => {
-              selectedVoice.current = event.currentTarget.value;
+          <Select
+            value={voiceValue}
+            onValueChange={(value) => {
+              setVoice(value === BROWSER_DEFAULT_VOICE ? "" : value);
             }}
             disabled={pending}
-            aria-describedby="read-aloud-voice-description"
-            className="max-w-xs"
           >
-            <NativeSelectOption value="">Browser default</NativeSelectOption>
-            {!!storedMissing && (
-              <NativeSelectOption value={profile.readAloudVoice}>
-                {profile.readAloudVoice} (not on this device)
-              </NativeSelectOption>
-            )}
-            {choices.map((choice) => (
-              <NativeSelectOption key={choice.name} value={choice.name}>
-                {choice.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
+            <SelectTrigger
+              id="read-aloud-voice"
+              aria-describedby="read-aloud-voice-description"
+              className="w-64"
+            >
+              <SelectValue placeholder="Browser default" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={BROWSER_DEFAULT_VOICE}>Browser default</SelectItem>
+              {!!storedMissing && (
+                <SelectItem value={preferences.readAloudVoice}>
+                  {preferences.readAloudVoice} (not on this device)
+                </SelectItem>
+              )}
+              {choices.map((choice) => (
+                <SelectItem key={choice.name} value={choice.name}>
+                  {choice.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <p id="read-aloud-voice-description" className="text-muted-foreground text-xs">
             {choices.length === 0
               ? "Your browser has not offered an English voice yet. It appears once the list has loaded."

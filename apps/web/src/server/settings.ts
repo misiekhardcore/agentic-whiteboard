@@ -7,7 +7,7 @@ import {
   profileUpdate,
   sessionRevokeAll,
 } from "@v2/capabilities";
-import type { AccountOption, PersonProfile, Theme } from "@v2/capabilities";
+import type { AccountOption, PersonProfile, Preferences } from "@v2/capabilities";
 import type { Refusal } from "@v2/contracts";
 
 import { capabilityContext } from "./capability-context";
@@ -60,46 +60,17 @@ export async function updateProfile({
 }
 
 export async function updatePreferences({
-  theme,
-  timeZone,
-  readAloud,
-  readAloudVoice,
+  preferences,
   session,
   headers,
 }: {
-  theme?: Theme;
-  timeZone?: string;
-  readAloud?: boolean;
-  readAloudVoice?: string;
+  preferences: Partial<Preferences>;
   session: SessionActor;
   headers: Headers;
 }): Promise<SettingsResult> {
-  const result = await invoke(preferencesUpdate, capabilityContext(session, headers), {
-    theme,
-    timeZone,
-    readAloud,
-    readAloudVoice,
-  });
+  const result = await invoke(preferencesUpdate, capabilityContext(session, headers), preferences);
 
   return result.ok ? { ok: true, notice: "Preferences saved." } : refused(result);
-}
-
-export async function saveReadAloud({
-  enabled,
-  session,
-  headers,
-}: {
-  enabled: boolean;
-  session: SessionActor;
-  headers: Headers;
-}): Promise<SettingsResult> {
-  const result = await invoke(preferencesUpdate, capabilityContext(session, headers), {
-    readAloud: enabled,
-  });
-
-  return result.ok
-    ? { ok: true, notice: `Saved. Read aloud is ${result.readAloud ? "on" : "off"}.` }
-    : refused(result);
 }
 
 export async function changePassword({

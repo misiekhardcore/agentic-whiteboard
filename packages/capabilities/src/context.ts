@@ -171,16 +171,20 @@ export type OrganizationView = {
 
 export type Theme = "light" | "dark" | "system";
 
+export type Preferences = {
+  theme: Theme;
+  timeZone: string;
+  readAloud: boolean;
+  readAloudVoice: string;
+};
+
 export type PersonProfile = {
   userId: string;
   name: string;
   email: string;
   emailVerified: boolean;
   image: string | null;
-  theme: Theme;
-  timeZone: string;
-  readAloud: boolean;
-  readAloudVoice: string;
+  preferences: Preferences;
   hasPassword: boolean;
 };
 
@@ -194,9 +198,7 @@ export type AccountChoice = {
 export type PersonGateway = {
   profile(userId: string): Promise<PersonProfile | null>;
   updateProfile(input: { userId: string; name?: string; image?: string | null }): Promise<void>;
-  updatePreferences(input: { userId: string; theme?: Theme; timeZone?: string }): Promise<void>;
-  saveReadAloud(input: { userId: string; enabled: boolean }): Promise<void>;
-  saveReadAloudVoice(input: { userId: string; voice: string }): Promise<void>;
+  updatePreferences(input: { userId: string; preferences: Partial<Preferences> }): Promise<void>;
   changePassword(input: {
     userId: string;
     currentPassword: string;

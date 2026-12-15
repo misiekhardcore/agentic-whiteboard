@@ -54,8 +54,6 @@ export const absentPorts = {
     profile: absent,
     updateProfile: absent,
     updatePreferences: absent,
-    saveReadAloud: absent,
-    saveReadAloudVoice: absent,
     changePassword: absent,
     revokeSessions: absent,
     accounts: absent,

@@ -42,9 +42,11 @@ and the signed-in area mounts `Providers` in `app/(app)/layout.tsx` with
 paints in the person's choice. `next-themes` runs its own inline script, so
 `<html>` carries `.dark` before any component hydrates, and a value already in
 `localStorage` wins over the default. The preferences form holds the theme, time zone,
-read-aloud switch and voice in one form with one Save preferences button; the
-theme select calls `setTheme` when the selection changes and the save writes the
-same value to the settings row. The other areas mount the same provider without a
+read-aloud switch and voice in one form with one Save preferences button; they
+are one `Preferences` value on the profile and save together through one
+`preferences.update` capability and one `updatePreferences` writer. The theme
+select calls `setTheme` when the selection changes and the save writes the same
+value to the settings row. The other areas mount the same provider without a
 stored theme, and the app keeps no `theme` cookie.
 
 ## The account menu holds the accounts, settings and sign out

@@ -52,7 +52,7 @@ export default async function SettingsPage() {
           <CardDescription>The settings you use across the product.</CardDescription>
         </CardHeader>
         <CardContent>
-          <PreferencesForm profile={profile} />
+          <PreferencesForm preferences={profile.preferences} />
         </CardContent>
       </Card>
 

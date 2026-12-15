@@ -1,10 +1,9 @@
+import type { Preferences, Theme } from "@v2/capabilities";
 import { and, eq, isNull } from "drizzle-orm";
 
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
 import { account, member, organization, user, userSettings } from "./schema";
-
-export type Theme = "light" | "dark" | "system";
 
 export type PersonProfileRow = {
   userId: string;
@@ -12,10 +11,7 @@ export type PersonProfileRow = {
   email: string;
   emailVerified: boolean;
   image: string | null;
-  theme: Theme;
-  timeZone: string;
-  readAloud: boolean;
-  readAloudVoice: string;
+  preferences: Preferences;
   hasPassword: boolean;
 };
 
@@ -30,9 +26,7 @@ export type ProfileStore = {
   profile(userId: string): Promise<PersonProfileRow | null>;
   hasPassword(userId: string): Promise<boolean>;
   updateProfile(input: { userId: string; name?: string; image?: string | null }): Promise<void>;
-  updatePreferences(input: { userId: string; theme?: Theme; timeZone?: string }): Promise<void>;
-  saveReadAloud(input: { userId: string; enabled: boolean }): Promise<void>;
-  saveReadAloudVoice(input: { userId: string; voice: string }): Promise<void>;
+  updatePreferences(input: { userId: string; preferences: Partial<Preferences> }): Promise<void>;
   accounts(userId: string): Promise<AccountChoiceRow[]>;
   close(): Promise<void>;
 };
@@ -41,17 +35,10 @@ function themeOf(value: string): Theme {
   return value === "light" || value === "dark" ? value : "system";
 }
 
-type UserSettingsChanges = Partial<{
-  theme: Theme;
-  timeZone: string;
-  readAloud: boolean;
-  readAloudVoice: string;
-}>;
-
 export function createProfileStore(source: DatabaseSource): ProfileStore {
   const { database, pool } = resolveDatabase(source);
 
-  async function upsertSettings(userId: string, changes: UserSettingsChanges): Promise<void> {
+  async function upsertSettings(userId: string, changes: Partial<Preferences>): Promise<void> {
     const values = { ...changes, updatedAt: new Date() };
 
     await database
@@ -91,10 +78,12 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
             email: row.email,
             emailVerified: row.emailVerified,
             image: row.image,
-            theme: themeOf(row.theme ?? "system"),
-            timeZone: row.timeZone ?? "UTC",
-            readAloud: row.readAloud ?? false,
-            readAloudVoice: row.readAloudVoice ?? "",
+            preferences: {
+              theme: themeOf(row.theme ?? "system"),
+              timeZone: row.timeZone ?? "UTC",
+              readAloud: row.readAloud ?? false,
+              readAloudVoice: row.readAloudVoice ?? "",
+            },
             hasPassword: row.credentialAccountId !== null,
           };
     },
@@ -116,19 +105,15 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
         .where(eq(user.id, userId));
     },
 
-    async updatePreferences({ userId, theme, timeZone }) {
+    async updatePreferences({ userId, preferences }) {
+      const { theme, timeZone, readAloud, readAloudVoice } = preferences;
+
       await upsertSettings(userId, {
         ...(theme === undefined ? {} : { theme }),
         ...(timeZone === undefined ? {} : { timeZone }),
+        ...(readAloud === undefined ? {} : { readAloud }),
+        ...(readAloudVoice === undefined ? {} : { readAloudVoice }),
       });
-    },
-
-    async saveReadAloud({ userId, enabled }) {
-      await upsertSettings(userId, { readAloud: enabled });
-    },
-
-    async saveReadAloudVoice({ userId, voice }) {
-      await upsertSettings(userId, { readAloudVoice: voice });
     },
 
     async accounts(userId) {

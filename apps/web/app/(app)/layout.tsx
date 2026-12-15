@@ -34,13 +34,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const usage = shellUsage(billing);
 
   return (
-    <Providers
-      theme={profile?.theme}
-      chat={{
-        readAloud: profile?.readAloud,
-        readAloudVoice: profile?.readAloudVoice,
-      }}
-    >
+    <Providers preferences={profile?.preferences}>
       <ChangesSurface>
         <AppShell
           session={session}

@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
-import type { PersonProfile, Theme } from "../context";
+import type { PersonProfile, Preferences } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
@@ -37,8 +37,8 @@ const preferencesInput = z
   );
 
 export const preferencesUpdate = defineCapability<
-  { theme?: Theme; timeZone?: string; readAloud?: boolean; readAloudVoice?: string },
-  { theme: Theme; timeZone: string; readAloud: boolean; readAloudVoice: string },
+  Partial<Preferences>,
+  Preferences,
   PersonProfile | typeof AGENT_CALL
 >({
   name: "preferences.update",
@@ -72,22 +72,15 @@ export const preferencesUpdate = defineCapability<
       });
     }
 
-    if (input.theme !== undefined || timeZone !== undefined) {
-      await people.updatePreferences({ userId: profile.userId, theme: input.theme, timeZone });
-    }
-    if (input.readAloud !== undefined) {
-      await people.saveReadAloud({ userId: profile.userId, enabled: input.readAloud });
-    }
-    if (readAloudVoice !== undefined) {
-      await people.saveReadAloudVoice({ userId: profile.userId, voice: readAloudVoice });
-    }
+    const changes: Partial<Preferences> = {};
+    if (input.theme !== undefined) changes.theme = input.theme;
+    if (timeZone !== undefined) changes.timeZone = timeZone;
+    if (input.readAloud !== undefined) changes.readAloud = input.readAloud;
+    if (readAloudVoice !== undefined) changes.readAloudVoice = readAloudVoice;
 
-    return success({
-      theme: input.theme ?? profile.theme,
-      timeZone: timeZone ?? profile.timeZone,
-      readAloud: input.readAloud ?? profile.readAloud,
-      readAloudVoice: readAloudVoice ?? profile.readAloudVoice,
-    });
+    await people.updatePreferences({ userId: profile.userId, preferences: changes });
+
+    return success({ ...profile.preferences, ...changes });
   },
   changes: () => [{ key: CHANGE_KEYS.profile, scope: "person" }],
 });

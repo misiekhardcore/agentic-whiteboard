@@ -163,6 +163,7 @@ export type {
   OrganizationGateway,
   PersonGateway,
   PersonProfile,
+  Preferences,
   Theme,
   OrganizationView,
   MovedWorkspaceRecord,
