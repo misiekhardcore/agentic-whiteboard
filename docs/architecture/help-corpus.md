@@ -60,13 +60,15 @@ The splitter runs in `apps/agent/src/help/corpus.ts`.
   precision).
 
 Help retrieval selects its embedding provider and model with `RAG_AI_PROVIDER`
-and `RAG_AI_MODEL`; neither has a default. `gemini` embeds at 768 dimensions with
-`RETRIEVAL_DOCUMENT` for pages and `RETRIEVAL_QUERY` for questions; `openai`
-embeds at 768 dimensions with its configured model. The selected provider reads
-its key and URL from `GEMINI_API_KEY` and `GEMINI_BASE_URL`, or `OPENAI_API_KEY`
-and `OPENAI_BASE_URL`. All four are read only by `apps/agent`; no other package
-declares a model provider. The `embedding_model` column lets a later model
-change be detected rather than silently mixing vector spaces.
+and `RAG_AI_MODEL`; neither has a default. `gemini` uses Google's embeddings at
+768 dimensions with `RETRIEVAL_DOCUMENT` for pages and `RETRIEVAL_QUERY` for
+questions; `openai` and `openrouter` use their OpenAI-compatible embeddings
+endpoint at 768 dimensions. The selected provider reads its key and URL from its
+own `*_API_KEY` and `*_BASE_URL` variables, for example `GEMINI_API_KEY` and
+`GEMINI_BASE_URL` or `OPENROUTER_API_KEY` and `OPENROUTER_BASE_URL`. All are read
+only by `apps/agent`; no other package declares a model provider. The
+`embedding_model` column lets a later model change be detected rather than
+silently mixing vector spaces.
 
 The migration runs `CREATE EXTENSION IF NOT EXISTS vector` before it creates
 the table, so a database needs pgvector available. The Supabase Postgres image

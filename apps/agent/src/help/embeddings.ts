@@ -36,8 +36,15 @@ export function helpEmbeddingsFromEnvironment(
     throw new Error("RAG_AI_MODEL is required when RAG_AI_PROVIDER is set.");
   }
 
-  if (provider === "gemini") {
-    const credentials = providerCredentials(env, provider, "RAG_AI_PROVIDER");
+  if (provider !== "gemini" && provider !== "openai" && provider !== "openrouter") {
+    throw new Error(
+      `RAG_AI_PROVIDER must be gemini, openai or openrouter; received "${provider}".`,
+    );
+  }
+
+  const credentials = providerCredentials(env, provider, "RAG_AI_PROVIDER");
+
+  if (credentials.provider === "gemini") {
     const shared = {
       apiKey: credentials.apiKey,
       baseUrl: credentials.baseUrl,
@@ -58,17 +65,12 @@ export function helpEmbeddingsFromEnvironment(
     };
   }
 
-  if (provider === "openai") {
-    const credentials = providerCredentials(env, provider, "RAG_AI_PROVIDER");
-    const embeddings = new OpenAIEmbeddings({
-      apiKey: credentials.apiKey,
-      model,
-      dimensions: EMBEDDING_DIMENSIONS,
-      configuration: { baseURL: credentials.baseUrl },
-    });
+  const embeddings = new OpenAIEmbeddings({
+    apiKey: credentials.apiKey,
+    model,
+    dimensions: EMBEDDING_DIMENSIONS,
+    configuration: { baseURL: credentials.baseUrl },
+  });
 
-    return { model, document: embeddings, query: embeddings };
-  }
-
-  throw new Error(`RAG_AI_PROVIDER must be one of gemini, openai; received "${provider}".`);
+  return { model, document: embeddings, query: embeddings };
 }

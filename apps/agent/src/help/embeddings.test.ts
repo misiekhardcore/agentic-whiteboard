@@ -44,6 +44,20 @@ describe("the help embedding configuration", () => {
     expect(embeddings?.query).toBe(document);
   });
 
+  it("uses the OpenAI-compatible endpoint of another provider such as openrouter", () => {
+    const embeddings = helpEmbeddingsFromEnvironment({
+      RAG_AI_PROVIDER: "openrouter",
+      RAG_AI_MODEL: "google/gemini-embedding-001",
+      OPENROUTER_API_KEY: "test-key",
+      OPENROUTER_BASE_URL: "https://openrouter.ai/api/v1",
+    });
+
+    const document = embeddings?.document as OpenAIEmbeddings;
+    expect(document).toBeInstanceOf(OpenAIEmbeddings);
+    expect(embeddings?.model).toBe("google/gemini-embedding-001");
+    expect(document.dimensions).toBe(768);
+  });
+
   it("requires the provider, the model and the provider credentials", () => {
     expect(helpEmbeddingsFromEnvironment({})).toBeNull();
     expect(() => helpEmbeddingsFromEnvironment({ RAG_AI_PROVIDER: "gemini" })).toThrow(
@@ -60,9 +74,12 @@ describe("the help embedding configuration", () => {
     ).toThrow("GEMINI_API_KEY");
   });
 
-  it("refuses an embedding provider it does not support", () => {
+  it("refuses a provider without an embeddings API", () => {
     expect(() =>
       helpEmbeddingsFromEnvironment({ RAG_AI_PROVIDER: "groq", RAG_AI_MODEL: "m" }),
+    ).toThrow("RAG_AI_PROVIDER");
+    expect(() =>
+      helpEmbeddingsFromEnvironment({ RAG_AI_PROVIDER: "none", RAG_AI_MODEL: "m" }),
     ).toThrow("RAG_AI_PROVIDER");
   });
 });
