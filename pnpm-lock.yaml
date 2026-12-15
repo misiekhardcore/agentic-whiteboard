@@ -337,8 +337,8 @@ importers:
         specifier: ^4.9.0
         version: 4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@konopskidev/ui':
-        specifier: 0.13.2
-        version: 0.13.2(@shadcn/react@0.3.1(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.0.184(zod@4.6.7))(lucide-react@1.81.0(@types/react@19.3.3)(react@19.3.1))(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-markdown@10.1.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(remark-gfm@4.0.1)(tailwindcss@4.3.5)
+        specifier: 0.13.3
+        version: 0.13.3(@shadcn/react@0.3.1(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.0.184(zod@4.6.7))(lucide-react@1.81.0(@types/react@19.3.3)(react@19.3.1))(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-markdown@10.1.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(remark-gfm@4.0.1)(tailwindcss@4.3.5)
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.3)(react@19.3.1)
@@ -1649,8 +1649,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@konopskidev/ui@0.13.2':
-    resolution: {integrity: sha512-hqJAWbf+jlV6cGiqNp3rpwO7S1W/LhlhmjWtSHphpkhICFSCtZjc+B2KERyIrr5cQf9Z0WBsF8r3bqKRzinjCg==}
+  '@konopskidev/ui@0.13.3':
+    resolution: {integrity: sha512-G1Wi50Du/onIhNNBTB4yx1MH5l8w6ALNpnRlFL+AYCv4QDEISAexJ2ljo+/vk3/LffYGKuVnWC1i2f7Nc4C+ww==}
     engines: {node: '>=20'}
     peerDependencies:
       '@base-ui/react': ^1.9.0
@@ -6411,7 +6411,7 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@konopskidev/ui@0.13.2(@shadcn/react@0.3.1(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.0.184(zod@4.6.7))(lucide-react@1.81.0(@types/react@19.3.3)(react@19.3.1))(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-markdown@10.1.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(remark-gfm@4.0.1)(tailwindcss@4.3.5)':
+  '@konopskidev/ui@0.13.3(@shadcn/react@0.3.1(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.0.184(zod@4.6.7))(lucide-react@1.81.0(@types/react@19.3.3)(react@19.3.1))(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react-markdown@10.1.0(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(remark-gfm@4.0.1)(tailwindcss@4.3.5)':
     dependencies:
       class-variance-authority: 0.7.1
       cn: 0.5.2
