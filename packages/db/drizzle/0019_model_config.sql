@@ -11,6 +11,5 @@ CREATE TABLE "model_config" (
 	"last_failed_at" timestamp with time zone
 );
 --> statement-breakpoint
-ALTER TABLE "agent_run" ADD COLUMN "model_source" text;--> statement-breakpoint
-ALTER TABLE "agent_run" ADD COLUMN "model_provider" text;--> statement-breakpoint
-ALTER TABLE "agent_run" ADD COLUMN "model_name" text;
+ALTER TABLE "agent_run" ADD COLUMN "model_config_account_id" text;--> statement-breakpoint
+ALTER TABLE "agent_run" ADD CONSTRAINT "agent_run_model_config_account_id_model_config_account_id_fk" FOREIGN KEY ("model_config_account_id") REFERENCES "public"."model_config"("account_id") ON DELETE set null ON UPDATE no action;

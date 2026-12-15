@@ -407,9 +407,9 @@ export const agentRun = pgTable(
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
-    modelSource: text("model_source"),
-    modelProvider: text("model_provider"),
-    modelName: text("model_name"),
+    modelConfigAccountId: text("model_config_account_id").references(() => modelConfig.accountId, {
+      onDelete: "set null",
+    }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

@@ -44,7 +44,7 @@ id and a personal account's id is the person's, so one table keyed by
 | Missing master key | The app boots. A settings save answers "not configured" and the page says so. A run that needs an account key fails with `model-key-unreadable`. | A deployment without the master key still serves every workspace. It loses only the feature that needs the master key. |
 | No test call | A save does not call the provider. A wrong key shows up as a failure in the chat on the first run. | A provider call on save costs a request per keystroke of the form, and a bad key is not a reason to refuse to store it. |
 | Precedence | An account row wins. The deployment's `AGENT_MODEL_*` values are the fallback for accounts with no row. | A customer who brings a key expects it to be used. A deployment keeps working for everyone else. |
-| Run metrics | `agent_run` gains `model_source` (`organization` or `deployment`), `model_provider` and `model_name`, all nullable and written when the run starts. Token counts stay as they are. | They answer "whose key, which model" per run, which is what a cost view needs later. A run that never built a model has nothing to record. |
+| Run metrics | `agent_run` gains nullable `model_config_account_id`, a foreign key to `model_config.account_id`, written when the run starts. A null reference means the deployment's model. Token counts stay as they are. | The reference answers "which account's key" per run, and joining the row gives the provider and model name, which is what a cost view needs later. A run that never built a model leaves it null. |
 | Credits | Nothing counts credits from these columns. | Usage is a metric in this slice. A ledger is a separate decision. |
 
 ## Threat model
@@ -85,7 +85,7 @@ owner/admin            web (Next)                        agent
 | Failure | Handling |
 | --- | --- |
 | No master key on the deployment | Saves are refused with a clear message; a run that needs an account key fails with `model-key-unreadable`. The app keeps serving. |
-| No row for the account | The deployment's model is used, and the run records `model_source: deployment`. |
+| No row for the account | The deployment's model is used, and the run leaves `model_config_account_id` null. |
 | Provider answers 401 | The run fails with `model-unauthorized`, and `last_failure_reason` and `last_failed_at` are written to the row. |
 | Provider answers 429 | The run fails with `model-rate-limited`, recorded the same way. |
 | Ciphertext will not open | The run fails with `model-key-unreadable`. Nothing falls back to the deployment key in silence. |
