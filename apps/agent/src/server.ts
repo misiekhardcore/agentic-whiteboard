@@ -242,8 +242,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
       return createHelpSearcher({
         store: helpStores(databaseHandle.database),
-        embeddingModel: embeddings.model,
-        documentEmbeddings: embeddings.document,
         queryEmbeddings: embeddings.query,
       });
     }

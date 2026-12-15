@@ -15,8 +15,16 @@ export type ProviderName = keyof typeof PROVIDER_PREFIXES;
 
 const PROVIDER_NAMES = Object.keys(PROVIDER_PREFIXES).join(", ");
 
+export const EMBEDDING_PROVIDERS = ["gemini", "openai", "openrouter"] as const;
+
+export type EmbeddingProviderName = (typeof EMBEDDING_PROVIDERS)[number];
+
 function isProviderName(value: string): value is ProviderName {
   return Object.hasOwn(PROVIDER_PREFIXES, value);
+}
+
+export function embeddingProvider(value: string): EmbeddingProviderName | null {
+  return EMBEDDING_PROVIDERS.find((provider) => provider === value) ?? null;
 }
 
 export type ProviderCredentials = {

@@ -43,7 +43,7 @@ async function personalMigration(): Promise<string> {
 }
 
 async function open(): Promise<{ database: TestDatabase }> {
-  const { database } = await testDatabase();
+  const database = await testDatabase();
   return { database };
 }
 

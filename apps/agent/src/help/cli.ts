@@ -1,8 +1,8 @@
 import { HELP_RESULT_LIMIT } from "@v2/capabilities";
 import type { HelpPage } from "@v2/capabilities";
 import type { HelpStores } from "@v2/db";
+import { readHelpPages } from "@v2/help-corpus";
 
-import { readHelpPages } from "./corpus";
 import type { HelpEmbeddings } from "./embeddings";
 import { indexHelpCorpus } from "./indexing";
 import { createHelpSearcher } from "./vector-store";
@@ -56,8 +56,6 @@ export async function runHelpCommand(input: {
   if (command.action === "search") {
     const searcher = createHelpSearcher({
       store,
-      embeddingModel: embeddings.model,
-      documentEmbeddings: embeddings.document,
       queryEmbeddings: embeddings.query,
     });
     const passages = await searcher.search({

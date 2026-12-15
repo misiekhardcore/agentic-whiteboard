@@ -28,8 +28,7 @@ export async function migrateTestDatabase(client: PGlite): Promise<TestDatabase>
   return database;
 }
 
-export async function testDatabase(): Promise<{ client: PGlite; database: TestDatabase }> {
+export async function testDatabase(): Promise<TestDatabase> {
   const client = testClient();
-  const database = await migrateTestDatabase(client);
-  return { client, database };
+  return migrateTestDatabase(client);
 }

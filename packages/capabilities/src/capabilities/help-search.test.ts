@@ -59,15 +59,13 @@ describe("the help.search capability", () => {
     }
   });
 
-  it("returns at most five passages, best first, and drops everything below the floor", async () => {
+  it("returns the passages the help port gives, in its order", async () => {
     const rows = [
-      passage("one", 0.5),
       passage("two", 0.99),
-      passage("three", 0.7),
-      passage("four", 0.8),
-      passage("five", 0.6),
       passage("six", 0.95),
-      passage("low", 0.2),
+      passage("four", 0.8),
+      passage("three", 0.7),
+      passage("five", 0.6),
     ];
     const ctx = context(person, rows);
 
@@ -91,8 +89,8 @@ describe("the help.search capability", () => {
     expect(result.passages[0]?.excerpt).toContain("A help passage about credits");
   });
 
-  it("returns an empty list when every passage is below the floor", async () => {
-    const ctx = context(person, [passage("low", 0.1)]);
+  it("returns an empty list when the port finds no passage", async () => {
+    const ctx = context(person, []);
     const result = await invoke(helpSearch, ctx, { query: "unknown thing" });
 
     expect(result).toEqual({ ok: true, passages: [] });

@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { agentStores } from "./agent-store";
 import type { AgentDatabase, AgentStores } from "./agent-store";
 import { member, organization, user, workspace } from "./schema";
-import { testDatabase } from "./test-support/database";
+import { migrateTestDatabase, testClient } from "./test-support/database";
 import type { TestDatabase } from "./test-support/database";
 
-let client: Awaited<ReturnType<typeof testDatabase>>["client"];
+let client: ReturnType<typeof testClient>;
 let database: TestDatabase;
 let store: AgentStores;
 
@@ -22,7 +22,8 @@ const run = {
 };
 
 beforeEach(async () => {
-  ({ client, database } = await testDatabase());
+  client = testClient();
+  database = await migrateTestDatabase(client);
 
   await database.insert(user).values([
     { id: "user-ada", name: "Ada", email: "ada@example.com" },

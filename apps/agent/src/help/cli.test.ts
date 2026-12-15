@@ -1,97 +1,8 @@
-import type { HelpChunkInput, HelpStores } from "@v2/db";
 import { describe, expect, it } from "vitest";
 
+import { fakeHelpEmbeddings, helpPage, memoryHelpStore } from "../test-support/memory-help-store";
+
 import { formatSearchResults, parseHelpCommand, runHelpCommand } from "./cli";
-
-function page(slug: string, heading: string, content: string) {
-  return {
-    slug,
-    title: `Page ${slug}`,
-    summary: "A page.",
-    tags: ["test"],
-    body: `## ${heading}\n\n${content}`,
-  };
-}
-
-function fakeEmbeddings() {
-  const calls: string[] = [];
-  return {
-    calls,
-    model: "gemini-embedding-001",
-    document: {
-      embedDocuments: (texts: string[]) => {
-        calls.push(...texts);
-        return Promise.resolve(texts.map(() => [1, 0]));
-      },
-      embedQuery: (text: string) => {
-        calls.push(text);
-        return Promise.resolve([1, 0]);
-      },
-    },
-    query: {
-      embedDocuments: (texts: string[]) => Promise.resolve(texts.map(() => [1, 0])),
-      embedQuery: (text: string) => {
-        calls.push(text);
-        return Promise.resolve([1, 0]);
-      },
-    },
-  };
-}
-
-function memoryStore(): HelpStores & {
-  records: Map<string, { groupId: string | null; updatedAt: number }>;
-  chunks: Map<string, HelpChunkInput>;
-} {
-  const records = new Map<string, { groupId: string | null; updatedAt: number }>();
-  const chunks = new Map<string, HelpChunkInput>();
-  let clock = 1000;
-
-  return {
-    records,
-    chunks,
-    now: () => Promise.resolve((clock += 1)),
-    upsertRecords: (keys, options) => {
-      const groupIds = options.groupIds ?? keys.map(() => null);
-      const updatedAt = Math.max(clock, options.timeAtLeast ?? 0);
-      for (const [index, key] of keys.entries()) {
-        records.set(key, { groupId: groupIds[index] ?? null, updatedAt });
-      }
-      return Promise.resolve();
-    },
-    existingRecords: (keys) => Promise.resolve(keys.map((key) => records.has(key))),
-    listRecordKeys: (options) =>
-      Promise.resolve(
-        [...records.entries()]
-          .filter(([, row]) => options.before === undefined || row.updatedAt < options.before)
-          .map(([key]) => key)
-          .slice(0, options.limit ?? Number.POSITIVE_INFINITY),
-      ),
-    deleteRecords: (keys) => {
-      for (const key of keys) records.delete(key);
-      return Promise.resolve();
-    },
-    addChunks: (rows) => {
-      for (const row of rows) chunks.set(row.id, row);
-      return Promise.resolve();
-    },
-    deleteChunks: (ids) => {
-      for (const id of ids) chunks.delete(id);
-      return Promise.resolve();
-    },
-    searchChunks: (input) =>
-      Promise.resolve(
-        [...chunks.values()].map((row) => ({
-          ...row,
-          score: 0.87,
-        })),
-      ).then((rows) => rows.slice(0, input.limit).filter((row) => row.score >= input.floor)),
-    truncate: () => {
-      chunks.clear();
-      records.clear();
-      return Promise.resolve();
-    },
-  };
-}
 
 describe("the help command line", () => {
   it("parses index, reset and search commands", () => {
@@ -119,13 +30,13 @@ describe("the help command line", () => {
   });
 
   it("indexes the pages into the store", async () => {
-    const store = memoryStore();
-    const embeddings = fakeEmbeddings();
+    const store = memoryHelpStore();
+    const embeddings = fakeHelpEmbeddings();
     const lines: string[] = [];
 
     await runHelpCommand({
       command: { action: "index" },
-      pages: [page("one", "First", "A first sentence about workspaces.")],
+      pages: [helpPage("one", { First: "A first sentence about workspaces." })],
       store,
       embeddings,
       stdout: (line) => lines.push(line),
@@ -137,8 +48,8 @@ describe("the help command line", () => {
   });
 
   it("resets both tables and indexes again", async () => {
-    const store = memoryStore();
-    const embeddings = fakeEmbeddings();
+    const store = memoryHelpStore();
+    const embeddings = fakeHelpEmbeddings();
     store.records.set("stale", { groupId: null, updatedAt: 1 });
     store.chunks.set("stale-chunk", {
       id: "stale-chunk",
@@ -153,7 +64,7 @@ describe("the help command line", () => {
 
     await runHelpCommand({
       command: { action: "reset" },
-      pages: [page("one", "First", "A first sentence about workspaces.")],
+      pages: [helpPage("one", { First: "A first sentence about workspaces." })],
       store,
       embeddings,
       stdout: () => undefined,
@@ -166,11 +77,11 @@ describe("the help command line", () => {
   });
 
   it("searches the index and prints the matches", async () => {
-    const store = memoryStore();
-    const embeddings = fakeEmbeddings();
+    const store = memoryHelpStore();
+    const embeddings = fakeHelpEmbeddings();
     await runHelpCommand({
       command: { action: "index" },
-      pages: [page("credits", "What is a credit", "A credit is a thousand tokens.")],
+      pages: [helpPage("credits", { "What is a credit": "A credit is a thousand tokens." })],
       store,
       embeddings,
       stdout: () => undefined,
@@ -187,6 +98,6 @@ describe("the help command line", () => {
 
     expect(embeddings.calls).toContain("What is a credit?");
     expect(lines.join("\n")).toContain("Page credits");
-    expect(lines.join("\n")).toContain("0.870");
+    expect(lines.join("\n")).toContain("1.000");
   });
 });

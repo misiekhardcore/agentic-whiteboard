@@ -17,7 +17,6 @@ export type HelpIndexStore = Pick<
   | "deleteRecords"
   | "addChunks"
   | "deleteChunks"
-  | "searchChunks"
 >;
 
 export type HelpIndexResult = Awaited<ReturnType<typeof index>>;
@@ -47,7 +46,6 @@ export async function indexHelpCorpus(input: {
     store: input.store,
     embeddingModel: input.embeddingModel,
     documentEmbeddings: input.embeddings,
-    queryEmbeddings: input.embeddings,
   });
 
   return index({

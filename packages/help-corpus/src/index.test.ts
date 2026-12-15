@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { loadHelpPage, loadHelpPages } from "./corpus";
+import { readHelpPage, readHelpPages } from "./index";
 
-describe("the web help pages", () => {
+describe("the help pages on disk", () => {
   it("reads all eleven pages from docs/help at build time", async () => {
-    const pages = await loadHelpPages();
+    const pages = await readHelpPages();
 
     expect(pages).toHaveLength(11);
     expect(pages.map((page) => page.slug)).toContain("credits");
@@ -18,11 +18,11 @@ describe("the web help pages", () => {
   });
 
   it("answers one known page and refuses an unknown slug", async () => {
-    const credits = await loadHelpPage("credits");
+    const credits = await readHelpPage("credits");
 
     expect(credits?.slug).toBe("credits");
     expect(credits?.title).toBe("Credits");
     expect(credits?.body).toMatch(/## /);
-    expect(await loadHelpPage("not-a-help-page")).toBeNull();
+    expect(await readHelpPage("not-a-help-page")).toBeNull();
   });
 });

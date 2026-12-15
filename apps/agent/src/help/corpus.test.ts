@@ -1,7 +1,8 @@
 import { HELP_PAGE_SLUGS } from "@v2/capabilities";
+import { readHelpPages } from "@v2/help-corpus";
 import { describe, expect, it } from "vitest";
 
-import { chunkHelpPages, readHelpPages, tokenEstimate } from "./corpus";
+import { chunkHelpPages, tokenEstimate } from "./corpus";
 
 const EXPECTED_SLUGS = [
   "getting-started",

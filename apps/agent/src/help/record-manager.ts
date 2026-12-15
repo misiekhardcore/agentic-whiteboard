@@ -18,13 +18,6 @@ export function createHelpRecordManager(store: HelpRecordStore): RecordManagerIn
     getTime: () => store.now(),
 
     async update(keys: string[], updateOptions: UpdateOptions = {}) {
-      if (keys.length === 0) return;
-
-      const groupIds = updateOptions.groupIds ?? keys.map(() => null);
-      if (groupIds.length !== keys.length) {
-        throw new Error("The record manager needs one group id per key.");
-      }
-
       if (updateOptions.timeAtLeast !== undefined) {
         const now = await store.now();
         if (now < updateOptions.timeAtLeast) {
@@ -33,7 +26,7 @@ export function createHelpRecordManager(store: HelpRecordStore): RecordManagerIn
       }
 
       await store.upsertRecords(keys, {
-        groupIds,
+        ...(updateOptions.groupIds === undefined ? {} : { groupIds: updateOptions.groupIds }),
         ...(updateOptions.timeAtLeast === undefined
           ? {}
           : { timeAtLeast: updateOptions.timeAtLeast }),

@@ -1,7 +1,6 @@
+import { readHelpPages } from "@v2/help-corpus";
 import type { Metadata } from "next";
 import Link from "next/link";
-
-import { loadHelpPages } from "@/src/server/help/corpus";
 
 export const metadata: Metadata = {
   title: "Help",
@@ -10,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function HelpPage() {
-  const pages = await loadHelpPages();
+  const pages = await readHelpPages();
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-12 sm:px-6">

@@ -7,7 +7,7 @@ import { workspaceActivity } from "./schema";
 import { testDatabase } from "./test-support/database";
 
 async function database() {
-  return (await testDatabase()).database;
+  return testDatabase();
 }
 
 function change(overrides: Partial<AuditChange> = {}): AuditChange {

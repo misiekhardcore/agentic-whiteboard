@@ -7,7 +7,7 @@ import { workspaceStores } from "./workspace-store";
 import type { WorkspaceDatabase } from "./workspace-store";
 
 async function stores() {
-  const { database } = await testDatabase();
+  const database = await testDatabase();
   return { store: workspaceStores(database as unknown as WorkspaceDatabase), database };
 }
 

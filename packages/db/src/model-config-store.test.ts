@@ -27,7 +27,7 @@ const record = {
 };
 
 beforeEach(async () => {
-  ({ database } = await testDatabase());
+  database = await testDatabase();
 
   await database.insert(organization).values({ id: "org-1", name: "Orbit", slug: "orbit" });
 

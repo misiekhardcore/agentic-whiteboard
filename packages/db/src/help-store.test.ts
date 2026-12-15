@@ -18,7 +18,7 @@ function embeddingOf(...values: number[]): number[] {
 }
 
 beforeEach(async () => {
-  const { database } = await testDatabase();
+  const database = await testDatabase();
   store = helpStores(database as unknown as HelpDatabase);
 });
 
@@ -50,6 +50,12 @@ describe("the help index record table", () => {
     await store.upsertRecords([RECORD_A, RECORD_B], { groupIds: ["one", "two"] });
 
     expect(await store.listRecordKeys({ groupIds: ["one"] })).toEqual([RECORD_A]);
+  });
+
+  it("refuses a key list without one group id per key", async () => {
+    await expect(
+      store.upsertRecords([RECORD_A, RECORD_B], { groupIds: ["one"] }),
+    ).rejects.toThrow();
   });
 });
 

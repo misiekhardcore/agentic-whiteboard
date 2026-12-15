@@ -29,7 +29,7 @@ async function membership(id: string, organizationId: string, userId: string, ro
 }
 
 beforeEach(async () => {
-  ({ database } = await testDatabase());
+  database = await testDatabase();
 
   await person("user-ada", "Ada");
   await person("user-bob", "Bob");

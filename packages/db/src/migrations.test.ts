@@ -6,7 +6,7 @@ import { workspace } from "./schema";
 import { testDatabase } from "./test-support/database";
 
 it("applies the baseline migration to a fresh database", async () => {
-  const { database } = await testDatabase();
+  const database = await testDatabase();
 
   await database.insert(workspace).values(DEMO_WORKSPACE);
 

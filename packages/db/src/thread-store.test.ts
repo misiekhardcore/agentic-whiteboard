@@ -1,17 +1,16 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { organization, user, workspace } from "./schema";
-import { testDatabase } from "./test-support/database";
+import { migrateTestDatabase, testClient } from "./test-support/database";
 import { threadStores } from "./thread-store";
 import type { ThreadDatabase, ThreadStore } from "./thread-store";
 
-let client: Awaited<ReturnType<typeof testDatabase>>["client"];
+let client: ReturnType<typeof testClient>;
 let store: ThreadStore;
 
 beforeEach(async () => {
-  const opened = await testDatabase();
-  client = opened.client;
-  const database = opened.database;
+  client = testClient();
+  const database = await migrateTestDatabase(client);
 
   await database.insert(user).values([
     { id: "user-ada", name: "Ada", email: "ada@example.com" },

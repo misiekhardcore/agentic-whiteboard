@@ -4,12 +4,16 @@ import { VectorStore } from "@langchain/core/vectorstores";
 import type { HelpPassageRecord, HelpSearchPort } from "@v2/capabilities";
 import type { HelpStores } from "@v2/db";
 
-export type HelpChunkStore = Pick<HelpStores, "addChunks" | "deleteChunks" | "searchChunks">;
+export type HelpChunkStore = Pick<HelpStores, "addChunks" | "deleteChunks">;
 
 export type HelpVectorStoreFields = {
   store: HelpChunkStore;
   embeddingModel: string;
   documentEmbeddings: EmbeddingsInterface;
+};
+
+export type HelpSearcherFields = {
+  store: Pick<HelpStores, "searchChunks">;
   queryEmbeddings: EmbeddingsInterface;
 };
 
@@ -24,7 +28,7 @@ export class HelpVectorStore extends VectorStore {
   readonly documentEmbeddings: EmbeddingsInterface;
 
   constructor(fields: HelpVectorStoreFields) {
-    super(fields.queryEmbeddings, {});
+    super(fields.documentEmbeddings, {});
     this.store = fields.store;
     this.embeddingModel = fields.embeddingModel;
     this.documentEmbeddings = fields.documentEmbeddings;
@@ -85,53 +89,19 @@ export class HelpVectorStore extends VectorStore {
     await this.store.deleteChunks(ids);
   }
 
-  async similaritySearchVectorWithScore(
-    query: number[],
-    k: number,
-    filter?: this["FilterType"],
-  ): Promise<[Document, number][]> {
-    const floor =
-      typeof filter === "object" && filter !== null && "floor" in filter
-        ? Number((filter as { floor?: unknown }).floor)
-        : 0;
-    const rows = await this.store.searchChunks({
-      embedding: query,
-      limit: k,
-      floor: Number.isFinite(floor) ? floor : 0,
-    });
-
-    return rows.map((row) => [
-      new Document({
-        pageContent: row.content,
-        metadata: {
-          id: row.id,
-          title: row.title,
-          heading: row.heading,
-          anchor: row.anchor,
-          url: row.url,
-          embeddingModel: row.embeddingModel,
-        },
-      }),
-      row.score,
-    ]);
+  similaritySearchVectorWithScore(): Promise<[Document, number][]> {
+    return Promise.reject(
+      new Error("The help vector store indexes chunks; use createHelpSearcher to search."),
+    );
   }
 }
 
-export function createHelpSearcher(fields: HelpVectorStoreFields): HelpSearchPort {
-  const vectorStore = new HelpVectorStore(fields);
-
+export function createHelpSearcher({ store, queryEmbeddings }: HelpSearcherFields): HelpSearchPort {
   return {
     search: async ({ query, limit, floor }): Promise<HelpPassageRecord[]> => {
-      const vector = await fields.queryEmbeddings.embedQuery(query);
-      const matches = await vectorStore.similaritySearchVectorWithScore(vector, limit, { floor });
-
-      return matches.map(([document, score]) => ({
-        id: textMetadata(document, "id"),
-        title: textMetadata(document, "title"),
-        content: document.pageContent,
-        url: textMetadata(document, "url"),
-        score,
-      }));
+      const embedding = await queryEmbeddings.embedQuery(query);
+      const rows = await store.searchChunks({ embedding, limit, floor });
+      return rows.map(({ id, title, content, url, score }) => ({ id, title, content, url, score }));
     },
   };
 }

@@ -1,11 +1,10 @@
 import { HELP_PAGE_SLUGS } from "@v2/capabilities";
+import { readHelpPage } from "@v2/help-corpus";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-
-import { loadHelpPage } from "@/src/server/help/corpus";
 
 export const dynamicParams = false;
 
@@ -15,7 +14,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/help/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const page = await loadHelpPage(slug);
+  const page = await readHelpPage(slug);
   if (page === null) return { title: "Help" };
 
   return { title: page.title, description: page.summary };
@@ -23,7 +22,7 @@ export async function generateMetadata({ params }: PageProps<"/help/[slug]">): P
 
 export default async function HelpPageView({ params }: PageProps<"/help/[slug]">) {
   const { slug } = await params;
-  const page = await loadHelpPage(slug);
+  const page = await readHelpPage(slug);
   if (page === null) notFound();
 
   return (

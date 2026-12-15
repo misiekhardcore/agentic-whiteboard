@@ -17,7 +17,7 @@ const row = {
 };
 
 beforeEach(async () => {
-  const { database } = await testDatabase();
+  const database = await testDatabase();
 
   await database.insert(user).values({ id: "user-ada", name: "Ada", email: "ada@example.com" });
 

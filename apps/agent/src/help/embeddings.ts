@@ -3,7 +3,7 @@ import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { type Environment, envValue } from "@v2/config/env/read";
 
-import { providerCredentials } from "../agent/providers";
+import { EMBEDDING_PROVIDERS, embeddingProvider, providerCredentials } from "../agent/providers";
 
 export const EMBEDDING_DIMENSIONS = 768;
 
@@ -36,13 +36,14 @@ export function helpEmbeddingsFromEnvironment(
     throw new Error("RAG_AI_MODEL is required when RAG_AI_PROVIDER is set.");
   }
 
-  if (provider !== "gemini" && provider !== "openai" && provider !== "openrouter") {
+  const selected = embeddingProvider(provider);
+  if (selected === null) {
     throw new Error(
-      `RAG_AI_PROVIDER must be gemini, openai or openrouter; received "${provider}".`,
+      `RAG_AI_PROVIDER must be one of ${EMBEDDING_PROVIDERS.join(", ")}; received "${provider}".`,
     );
   }
 
-  const credentials = providerCredentials(env, provider, "RAG_AI_PROVIDER");
+  const credentials = providerCredentials(env, selected, "RAG_AI_PROVIDER");
 
   if (credentials.provider === "gemini") {
     const shared = {

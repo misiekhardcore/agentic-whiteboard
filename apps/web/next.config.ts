@@ -10,7 +10,13 @@ const allowedDevOrigins = process.env.ALLOWED_DEV_ORIGINS?.split(",")
   .filter((origin) => origin.length > 0);
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@v2/capabilities", "@v2/config", "@v2/contracts", "@v2/db"],
+  transpilePackages: [
+    "@v2/capabilities",
+    "@v2/config",
+    "@v2/contracts",
+    "@v2/db",
+    "@v2/help-corpus",
+  ],
   serverExternalPackages: ["pg", "tldraw"],
   turbopack: {
     rules: {

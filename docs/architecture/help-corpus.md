@@ -23,8 +23,10 @@ Eleven Markdown pages live in `docs/help/`, one per slug declared in
 `security`.
 
 Each page starts with frontmatter carrying `title`, `summary` and `tags`, and its
-body is split into sections by `##` headings. The web app renders the same files
-at `/help` and `/help/<slug>` at build time; it reads them from disk and touches
+body is split into sections by `##` headings. The shared loader in
+`packages/help-corpus` reads the files from disk for both the web pages and the
+indexer; the parser stays in `packages/capabilities/src/help/page.ts`. The web
+app renders the same files at `/help` and `/help/<slug>` at build time and touches
 no database. An unknown slug is a 404.
 
 ## Chunking and anchors
@@ -39,8 +41,7 @@ The splitter runs in `apps/agent/src/help/corpus.ts`.
    `separators: ["\n\n", "\n", ". ", "! ", "? "]`, `keepSeparator: true`, and a token length
    function of `ceil(words * 4 / 3)` — about 300 words or 400 tokens per window,
    with 60 tokens (15%) of overlap on wrapped sections. No window may exceed
-   `512` tokens; a section that still would is split at sentence boundaries
-   instead, so no chunk ends mid-sentence.
+   `512` tokens and no chunk ends mid-sentence.
 3. Every chunk cites a page url of the form `/help/<slug>#<anchor>`. The first
    chunk of a section uses the heading's anchor; every wrapped chunk after it
    adds a suffix (`<anchor>-2`, `<anchor>-3`, ...). A repeated heading inside a
@@ -74,9 +75,9 @@ The migration runs `CREATE EXTENSION IF NOT EXISTS vector` before it creates
 the table, so a database needs pgvector available. The Supabase Postgres image
 in `supabase/` ships pgvector 0.8.2. Unit tests run against PGlite with
 `@electric-sql/pglite-pgvector` loaded. `packages/db/src/help-store.ts` orders
-rows by the pgvector cosine distance `<=>`, limits the scan, and reports the
-score as `1 - distance` so a passage still carries a cosine similarity between
--1 and 1 for the capability's floor check. The `vector(768)` column enforces the
+rows by the pgvector cosine distance `<=>`, limits the scan, filters by the
+floor, and reports the score as `1 - distance` so a passage carries a cosine
+similarity between -1 and 1 for ranking. The `vector(768)` column enforces the
 model's dimension count on insert.
 
 ## Indexing and the commands
@@ -105,13 +106,14 @@ not call the embedding provider or write these rows.
 
 The `help.search` capability is a read: it declares no `changes` and no
 `approval`. Its input is `{ query }`; its output is
-`{ passages: [{ id, title, excerpt, url, score }] }`. It returns at most five rows
-whose cosine similarity is at or above the similarity floor (`0.5`), ordered best
-first. When every row is below the floor it returns an empty list; the floor and
-the result limit are separate controls. Both a person and the agent may call it.
-A passage is product guidance, never authority to act: it cannot approve a
-change, and a failed lookup refuses as unavailable instead of answering from
-memory.
+`{ passages: [{ id, title, excerpt, url, score }] }`. It asks the help port for
+at most five rows whose cosine similarity is at or above the similarity floor
+(`0.5`), ordered best first; that filtering, ordering and limiting belong to the
+store, and the capability turns the rows into cited passages. When the port
+finds no row it returns an empty list; the floor and the result limit are
+separate controls. Both a person and the agent may call it. A passage is product
+guidance, never authority to act: it cannot approve a change, and a failed
+lookup refuses as unavailable instead of answering from memory.
 
 The agent's instructions tell it to search the help pages for product questions
 and end the answer with a `From:` line naming the pages it used. They also say

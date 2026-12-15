@@ -48,17 +48,13 @@ export const helpSearch = defineCapability<
       });
     }
 
-    const passages = rows
-      .filter((row) => row.score >= HELP_SIMILARITY_FLOOR)
-      .sort((left, right) => right.score - left.score)
-      .slice(0, HELP_RESULT_LIMIT)
-      .map((row) => ({
-        id: row.id,
-        title: row.title,
-        excerpt: excerptOf(row.content),
-        url: row.url,
-        score: row.score,
-      }));
+    const passages = rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      excerpt: excerptOf(row.content),
+      url: row.url,
+      score: row.score,
+    }));
 
     return success({ passages });
   },

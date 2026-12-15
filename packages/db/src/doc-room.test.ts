@@ -5,7 +5,7 @@ import type { DocRoomDatabase } from "./doc-room";
 import { testDatabase } from "./test-support/database";
 
 async function stores() {
-  const { database } = await testDatabase();
+  const database = await testDatabase();
   return docRoomStores(database as unknown as DocRoomDatabase);
 }
 

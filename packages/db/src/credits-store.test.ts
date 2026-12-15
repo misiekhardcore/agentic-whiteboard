@@ -64,7 +64,7 @@ async function spent(memberId: string, used: number): Promise<void> {
 }
 
 beforeEach(async () => {
-  ({ database } = await testDatabase());
+  database = await testDatabase();
 
   await database.insert(user).values([
     { id: "user-ada", name: "Ada", email: "ada@example.com" },
