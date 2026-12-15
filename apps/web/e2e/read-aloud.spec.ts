@@ -228,10 +228,12 @@ test("a reply's speaker stops it instead of starting it again", async ({ page })
   await expect
     .poll(() => spoken(page), { timeout: 15_000, intervals: [50] })
     .toEqual(["Stub agent: Plan the schema.", "Then ship it."]);
+  const stop = page.getByRole("button", { name: "Stop reading aloud", exact: true }).last();
+  await expect(stop).toBeVisible();
   const queued = await spoken(page);
   const cancelledBefore = await cancelled(page);
 
-  await replay.click();
+  await stop.click();
   await expect.poll(() => cancelled(page)).toBeGreaterThan(cancelledBefore);
   expect(await spoken(page)).toEqual(queued);
 });

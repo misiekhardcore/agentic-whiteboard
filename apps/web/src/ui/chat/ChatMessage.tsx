@@ -106,6 +106,7 @@ export function ChatMessage({
               <MessageFooter>
                 <MessageActions
                   copyValue={actionText}
+                  isReading={speaking}
                   onCopy={onCopy}
                   onReadAloud={onReadAloud}
                   onRegenerate={onRegenerate}

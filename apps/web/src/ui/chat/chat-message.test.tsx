@@ -5,6 +5,7 @@ import { ChatMessage } from "./ChatMessage";
 
 type RowProps = {
   copyValue?: string;
+  isReading?: boolean;
   onCopy?: (value: string) => void | Promise<void>;
   onReadAloud?: () => void | Promise<void>;
 };
@@ -119,6 +120,7 @@ describe("a chat message", () => {
         onStop={stop}
       />,
     );
+    expect(rows.at(-1)?.props.isReading).toBe(false);
     void rows.at(-1)?.props.onReadAloud?.();
     expect(read).toHaveBeenCalledWith(assistant);
     expect(stop).not.toHaveBeenCalled();
@@ -132,6 +134,7 @@ describe("a chat message", () => {
         speaking
       />,
     );
+    expect(rows.at(-1)?.props.isReading).toBe(true);
     void rows.at(-1)?.props.onReadAloud?.();
     expect(stop).toHaveBeenCalledTimes(1);
     expect(read).toHaveBeenCalledTimes(1);

@@ -20,7 +20,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@hocuspocus/provider": "^4.9.0",
-    "@konopskidev/ui": "0.13.3",
+    "@konopskidev/ui": "0.14.0",
     "@shadcn/react": "^0.3.1",
     "@stripe/react-stripe-js": "^8.0.0",
     "@stripe/stripe-js": "^10.5.0",
