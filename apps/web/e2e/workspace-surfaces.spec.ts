@@ -83,6 +83,7 @@ test("a workspace page keeps the agent panel on the right, acting on that worksp
   await page.setViewportSize(WIDE);
 
   await expectPanelOnTheRight(page, page.getByRole("heading", { name: "Demo workspace" }));
+  await expect(page.getByText("Document service unavailable")).toHaveCount(0);
 
   const panel = agentPanel(page);
   await expect(panel.getByTestId("chat-context")).toHaveText(
