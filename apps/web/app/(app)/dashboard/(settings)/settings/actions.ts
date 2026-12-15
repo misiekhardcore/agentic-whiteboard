@@ -63,8 +63,15 @@ export async function updatePreferencesAction(
 
   const theme = themeOf(field(formData, "theme"));
   const timeZone = field(formData, "timeZone");
+  const readAloud = formData.get("readAloud") === "true";
+  const readAloudVoice = field(formData, "readAloudVoice");
 
-  const preferences: { theme?: Theme; timeZone?: string } = {};
+  const preferences: {
+    theme?: Theme;
+    timeZone?: string;
+    readAloud: boolean;
+    readAloudVoice: string;
+  } = { readAloud, readAloudVoice };
   if (theme !== undefined) preferences.theme = theme;
   if (timeZone.length > 0) preferences.timeZone = timeZone;
 

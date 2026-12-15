@@ -62,32 +62,26 @@ export async function updateProfile({
 export async function updatePreferences({
   theme,
   timeZone,
+  readAloud,
+  readAloudVoice,
   session,
   headers,
 }: {
   theme?: Theme;
   timeZone?: string;
+  readAloud?: boolean;
+  readAloudVoice?: string;
   session: SessionActor;
   headers: Headers;
 }): Promise<SettingsResult> {
   const result = await invoke(preferencesUpdate, capabilityContext(session, headers), {
     theme,
     timeZone,
+    readAloud,
+    readAloudVoice,
   });
 
   return result.ok ? { ok: true, notice: "Preferences saved." } : refused(result);
-}
-
-type ReadAloudChoice = { readAloud: boolean; readAloudVoice: string };
-
-async function saveReadAloudPreference(
-  session: SessionActor,
-  headers: Headers,
-  input: { readAloud?: boolean; readAloudVoice?: string },
-  notice: (choice: ReadAloudChoice) => string,
-): Promise<SettingsResult> {
-  const result = await invoke(preferencesUpdate, capabilityContext(session, headers), input);
-  return result.ok ? { ok: true, notice: notice(result) } : refused(result);
 }
 
 export async function saveReadAloud({
@@ -99,30 +93,13 @@ export async function saveReadAloud({
   session: SessionActor;
   headers: Headers;
 }): Promise<SettingsResult> {
-  return saveReadAloudPreference(
-    session,
-    headers,
-    { readAloud: enabled },
-    (choice) => `Saved. Read aloud is ${choice.readAloud ? "on" : "off"}.`,
-  );
-}
+  const result = await invoke(preferencesUpdate, capabilityContext(session, headers), {
+    readAloud: enabled,
+  });
 
-export async function saveReadAloudVoice({
-  voice,
-  session,
-  headers,
-}: {
-  voice: string;
-  session: SessionActor;
-  headers: Headers;
-}): Promise<SettingsResult> {
-  return saveReadAloudPreference(
-    session,
-    headers,
-    { readAloudVoice: voice },
-    (choice) =>
-      `Saved. Replies will be read in ${choice.readAloudVoice || "your browser's default voice"}.`,
-  );
+  return result.ok
+    ? { ok: true, notice: `Saved. Read aloud is ${result.readAloud ? "on" : "off"}.` }
+    : refused(result);
 }
 
 export async function changePassword({

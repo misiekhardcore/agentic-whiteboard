@@ -154,8 +154,8 @@ test("the settings page changes the preference the composer follows", async ({ p
 
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "true");
-  const preferenceStatus = page.getByRole("status").filter({ hasText: /^Saved\./ });
-  await expect(preferenceStatus).toHaveText("Saved. Read aloud is on.");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
 
   await page.goto("/dashboard");
   await expect(page.getByRole("button", { name: "Turn off read aloud" })).toHaveAttribute(
@@ -167,7 +167,8 @@ test("the settings page changes the preference the composer follows", async ({ p
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-checked", "false");
-  await expect(preferenceStatus).toHaveText("Saved. Read aloud is off.");
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
 
   await page.goto("/dashboard");
   await expect(page.getByRole("button", { name: "Turn on read aloud" })).toHaveAttribute(
@@ -253,9 +254,8 @@ test("the voice chosen in settings is the one that reads replies and is re-read 
   await expect(picker).toHaveValue("");
   await expect(picker.locator('option[value="Test Male"]')).toHaveCount(1);
   await picker.selectOption("Test Male");
-  await expect(page.getByRole("status").filter({ hasText: /^Saved\./ })).toHaveText(
-    "Saved. Replies will be read in Test Male.",
-  );
+  await page.getByRole("button", { name: "Save preferences" }).click();
+  await expect(page.getByText("Preferences saved.")).toBeVisible();
 
   await page.reload();
   await expect(page.getByLabel("Voice")).toHaveValue("Test Male");

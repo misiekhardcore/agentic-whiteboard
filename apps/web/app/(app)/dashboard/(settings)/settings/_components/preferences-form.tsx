@@ -9,11 +9,10 @@ import { NativeSelect, NativeSelectOption } from "@konopskidev/ui/components/nat
 import { Switch } from "@konopskidev/ui/components/switch";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import type { PersonProfile } from "@v2/capabilities";
-import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 
 import { updatePreferencesAction } from "../actions";
 
-import { setReadAloudAction, setReadAloudVoiceAction } from "@/app/(app)/preferences-actions";
 import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 import { READ_ALOUD_LANGUAGE, speechVoiceChoices } from "@/src/ui/speech/read-aloud";
 import { useSpeechVoices } from "@/src/ui/speech/useSpeechVoices";
@@ -26,124 +25,56 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
   );
   const voices = useSpeechVoices();
   const [readAloud, setReadAloud] = useState(profile.readAloud);
-  const [feedback, setFeedback] = useState<{ error: string } | { notice: string } | null>(null);
-  const [savingPreference, startTransition] = useTransition();
-  const confirmedVoice = useRef(profile.readAloudVoice);
+  const selectedVoice = useRef(profile.readAloudVoice);
   const voiceSelect = useRef<HTMLSelectElement>(null);
 
   const choices = useMemo(() => speechVoiceChoices(voices, READ_ALOUD_LANGUAGE), [voices]);
   const storedMissing =
     profile.readAloudVoice.length > 0 &&
     !choices.some((choice) => choice.name === profile.readAloudVoice);
-  const statusText = savingPreference
-    ? "Saving…"
-    : feedback !== null && "notice" in feedback
-      ? feedback.notice
-      : "";
 
   useEffect(() => {
-    if (voiceSelect.current !== null) voiceSelect.current.value = confirmedVoice.current;
+    if (voiceSelect.current !== null) voiceSelect.current.value = selectedVoice.current;
   }, [choices]);
 
-  function savePreference({
-    apply,
-    revert,
-    action,
-  }: {
-    apply?: () => void;
-    revert?: () => void;
-    action: () => Promise<{ ok: true; notice: string } | { ok: false; error: string }>;
-  }) {
-    apply?.();
-    setFeedback(null);
-
-    startTransition(async () => {
-      const result = await action();
-      if (!result.ok) {
-        revert?.();
-        setFeedback({ error: result.error });
-        return;
-      }
-
-      setFeedback({ notice: result.notice });
-    });
-  }
-
-  function changeReadAloud(enabled: boolean) {
-    savePreference({
-      apply: () => setReadAloud(enabled),
-      revert: () => setReadAloud(!enabled),
-      action: () => setReadAloudAction(enabled),
-    });
-  }
-
-  function changeVoice(select: HTMLSelectElement) {
-    const next = select.value;
-    const previous = confirmedVoice.current;
-
-    savePreference({
-      revert: () => {
-        select.value = previous;
-      },
-      action: async () => {
-        const result = await setReadAloudVoiceAction(next);
-        if (result.ok) confirmedVoice.current = next;
-        return result;
-      },
-    });
-  }
-
   return (
-    <div className="flex flex-col gap-6">
-      <form action={formAction} className="flex flex-col gap-4">
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="preferences-theme">Theme</FieldLabel>
-            <select
-              id="preferences-theme"
-              name="theme"
-              defaultValue={profile.theme}
-              onChange={(event) => setTheme(event.target.value)}
-              className="border-input bg-background h-9 rounded-md border px-3 text-sm"
-            >
-              <option value="system">System</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-            <FieldDescription>
-              System follows the operating system; the choice applies on every device.
-            </FieldDescription>
-          </Field>
+    <form action={formAction} className="flex flex-col gap-5">
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="preferences-theme">Theme</FieldLabel>
+          <select
+            id="preferences-theme"
+            name="theme"
+            defaultValue={profile.theme}
+            onChange={(event) => setTheme(event.target.value)}
+            disabled={pending}
+            className="border-input bg-background h-9 rounded-md border px-3 text-sm"
+          >
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+          <FieldDescription>
+            System follows the operating system; the choice applies on every device.
+          </FieldDescription>
+        </Field>
 
-          <Field>
-            <FieldLabel htmlFor="preferences-time-zone">Time zone</FieldLabel>
-            <Input
-              id="preferences-time-zone"
-              name="timeZone"
-              defaultValue={profile.timeZone}
-              placeholder="Europe/Warsaw"
-            />
-            <FieldDescription>Dates and times in the product use this zone.</FieldDescription>
-          </Field>
-        </FieldGroup>
-
-        {state.error !== null && (
-          <Alert variant="destructive">
-            <AlertDescription>{state.error}</AlertDescription>
-          </Alert>
-        )}
-        {!!state.notice && (
-          <Alert>
-            <AlertDescription>{state.notice}</AlertDescription>
-          </Alert>
-        )}
-
-        <Button type="submit" disabled={pending} className="self-start">
-          {pending ? "Saving…" : "Save preferences"}
-        </Button>
-      </form>
+        <Field>
+          <FieldLabel htmlFor="preferences-time-zone">Time zone</FieldLabel>
+          <Input
+            id="preferences-time-zone"
+            name="timeZone"
+            defaultValue={profile.timeZone}
+            placeholder="Europe/Warsaw"
+            disabled={pending}
+          />
+          <FieldDescription>Dates and times in the product use this zone.</FieldDescription>
+        </Field>
+      </FieldGroup>
 
       <div className="flex flex-col gap-5 border-t border-border pt-5">
+        <input type="hidden" name="readAloud" value={readAloud ? "true" : "false"} />
+
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <Label htmlFor="read-aloud">Read agent replies aloud</Label>
@@ -155,8 +86,8 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
           <Switch
             id="read-aloud"
             checked={readAloud}
-            onCheckedChange={changeReadAloud}
-            disabled={savingPreference}
+            onCheckedChange={setReadAloud}
+            disabled={pending}
             aria-describedby="read-aloud-description"
           />
         </div>
@@ -166,9 +97,12 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
           <NativeSelect
             ref={voiceSelect}
             id="read-aloud-voice"
+            name="readAloudVoice"
             defaultValue={profile.readAloudVoice}
-            onChange={(event) => changeVoice(event.currentTarget)}
-            disabled={savingPreference}
+            onChange={(event) => {
+              selectedVoice.current = event.currentTarget.value;
+            }}
+            disabled={pending}
             aria-describedby="read-aloud-voice-description"
             className="max-w-xs"
           >
@@ -190,17 +124,22 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
               : "Voices come from your browser and operating system, so the list differs between devices."}
           </p>
         </div>
-
-        {feedback !== null && "error" in feedback && (
-          <Alert variant="destructive">
-            <AlertDescription>{feedback.error}</AlertDescription>
-          </Alert>
-        )}
-
-        <p role="status" className="text-muted-foreground text-xs">
-          {statusText}
-        </p>
       </div>
-    </div>
+
+      {state.error !== null && (
+        <Alert variant="destructive">
+          <AlertDescription>{state.error}</AlertDescription>
+        </Alert>
+      )}
+      {!!state.notice && (
+        <Alert>
+          <AlertDescription>{state.notice}</AlertDescription>
+        </Alert>
+      )}
+
+      <Button type="submit" disabled={pending} className="self-start">
+        {pending ? "Saving…" : "Save preferences"}
+      </Button>
+    </form>
   );
 }
