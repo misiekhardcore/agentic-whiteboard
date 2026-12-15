@@ -90,8 +90,8 @@ exposes the read and the mutation.
 - A reasoning model streams reasoning before visible text, so read aloud begins
   when the answer starts, not when the model starts working. The composer's
   "The agent is drafting…" line covers that window.
-- `speechSynthesis` is not available everywhere; the button stays visible,
-  disabled, with the reason in its tooltip, and a reply card carries no speaker.
+- `speechSynthesis` is not available everywhere; the composer's speaker still
+  toggles the preference, nothing is spoken, and a reply card carries no speaker.
 - Voice names are per browser and operating system, so a stored choice can name
   a voice another device does not have. That device reads in its own default and
   the picker still shows the saved name, marked as unavailable there, rather

@@ -38,8 +38,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <Providers
         theme={profile?.theme}
         chat={{
-          readAloud: profile?.readAloud ?? false,
-          readAloudVoice: profile?.readAloudVoice ?? "",
+          readAloud: profile?.readAloud,
+          readAloudVoice: profile?.readAloudVoice,
         }}
       >
         <AppShell

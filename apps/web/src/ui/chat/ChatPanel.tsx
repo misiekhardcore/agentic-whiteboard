@@ -46,7 +46,6 @@ import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
-import { ReadAloudButton } from "@/src/ui/speech/ReadAloudButton";
 import { useChatReadAloud } from "@/src/ui/speech/useChatReadAloud";
 
 function BranchJump({
@@ -184,8 +183,6 @@ export function ChatPanel({
     : statusLine(session.run, streaming);
 
   const creditsExhausted = credits !== null && !credits.budget.allowed;
-  const readAloudValue = speech.supported ? speech.enabled : undefined;
-  const readAloudChange = speech.supported ? speech.toggle : undefined;
 
   return (
     <div data-testid="chat-panel" className="flex h-full min-h-0 stack card p-6">
@@ -412,14 +409,6 @@ export function ChatPanel({
                 )}
               </div>
             )}
-            {!creditsExhausted && !speech.supported && (
-              <ReadAloudButton
-                supported={false}
-                enabled={speech.enabled}
-                isSpeaking={false}
-                onToggle={speech.toggle}
-              />
-            )}
             {!creditsExhausted && (
               <PromptInput
                 value={draft}
@@ -427,8 +416,8 @@ export function ChatPanel({
                 onSubmit={(submission) => void session.send(submission, context)}
                 onStop={speech.stopPrompt}
                 status={status}
-                readAloud={readAloudValue}
-                onReadAloudChange={readAloudChange}
+                readAloud={speech.enabled}
+                onReadAloudChange={speech.toggle}
                 labels={{
                   message: "Message the agent",
                   send: "Send",

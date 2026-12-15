@@ -8,24 +8,21 @@ import { ChatSessionProvider } from "@/src/ui/chat/chat-session";
 
 export function Providers({
   theme = "system",
-  chat,
+  chat = {},
   children,
 }: {
   theme?: Theme;
-  chat?: { readAloud: boolean; readAloudVoice: string };
+  chat?: { readAloud?: boolean; readAloudVoice?: string };
   children: ReactNode;
 }) {
-  const content =
-    chat === undefined ? (
-      children
-    ) : (
+  return (
+    <ThemeProvider defaultTheme={theme}>
       <ChatSessionProvider
         initialReadAloud={chat.readAloud}
         initialReadAloudVoice={chat.readAloudVoice}
       >
         {children}
       </ChatSessionProvider>
-    );
-
-  return <ThemeProvider defaultTheme={theme}>{content}</ThemeProvider>;
+    </ThemeProvider>
+  );
 }
