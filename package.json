@@ -36,7 +36,7 @@
     "test:config": "pnpm --filter @v2/config test",
     "test:contracts": "pnpm --filter @v2/contracts test",
     "test:db": "pnpm --filter @v2/db test",
-    "test:help-corpus": "pnpm --filter @v2/help-corpus test",
+    "test:help-docs": "pnpm --filter @v2/help-docs test",
     "test:http": "pnpm --filter @v2/http test",
     "test:identity": "pnpm --filter @v2/identity test",
     "test:room-client": "pnpm --filter @v2/room-client test",

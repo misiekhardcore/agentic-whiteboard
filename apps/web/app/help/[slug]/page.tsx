@@ -1,5 +1,5 @@
 import { HELP_PAGE_SLUGS } from "@v2/capabilities";
-import { readHelpPage } from "@v2/help-corpus";
+import { readHelpPage } from "@v2/help-docs";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";

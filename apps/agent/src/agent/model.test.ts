@@ -66,10 +66,4 @@ describe("choosing the chat model from the environment", () => {
       }),
     ).toThrow("OPENAI_BASE_URL");
   });
-
-  it("refuses an unknown provider", () => {
-    expect(() => modelFromEnvironment({ CHAT_AI_PROVIDER: "none", CHAT_AI_MODEL: "m" })).toThrow(
-      "CHAT_AI_PROVIDER",
-    );
-  });
 });

@@ -1,5 +1,5 @@
 {
-  "name": "@v2/help-corpus",
+  "name": "@v2/help-docs",
   "private": true,
   "type": "module",
   "exports": {

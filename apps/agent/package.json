@@ -31,7 +31,7 @@
     "@v2/capabilities": "workspace:*",
     "@v2/contracts": "workspace:*",
     "@v2/db": "workspace:*",
-    "@v2/help-corpus": "workspace:*",
+    "@v2/help-docs": "workspace:*",
     "@v2/http": "workspace:*",
     "@v2/room-client": "workspace:*",
     "ai": "^7.0.184",

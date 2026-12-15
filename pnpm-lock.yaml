@@ -229,9 +229,9 @@ importers:
       '@v2/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@v2/help-corpus':
+      '@v2/help-docs':
         specifier: workspace:*
-        version: link:../../packages/help-corpus
+        version: link:../../packages/help-docs
       '@v2/http':
         specifier: workspace:*
         version: link:../../packages/http
@@ -390,9 +390,9 @@ importers:
       '@v2/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@v2/help-corpus':
+      '@v2/help-docs':
         specifier: workspace:*
-        version: link:../../packages/help-corpus
+        version: link:../../packages/help-docs
       '@v2/http':
         specifier: workspace:*
         version: link:../../packages/http
@@ -601,7 +601,7 @@ importers:
         specifier: ^5.1.0
         version: 5.1.2(@types/node@26.6.10)(vite@8.3.8(@types/node@26.6.10)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
-  packages/help-corpus:
+  packages/help-docs:
     dependencies:
       '@v2/capabilities':
         specifier: workspace:*

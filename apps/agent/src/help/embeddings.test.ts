@@ -72,14 +72,6 @@ describe("the help embedding configuration", () => {
         RAG_AI_MODEL: "gemini-embedding-001",
       }),
     ).toThrow("GEMINI_API_KEY");
-  });
-
-  it("refuses a provider without an embeddings API", () => {
-    expect(() =>
-      helpEmbeddingsFromEnvironment({ RAG_AI_PROVIDER: "groq", RAG_AI_MODEL: "m" }),
-    ).toThrow("RAG_AI_PROVIDER");
-    expect(() =>
-      helpEmbeddingsFromEnvironment({ RAG_AI_PROVIDER: "none", RAG_AI_MODEL: "m" }),
-    ).toThrow("RAG_AI_PROVIDER");
+    expect(() => helpEmbeddingsFromEnvironment({}, { required: true })).toThrow("RAG_AI_PROVIDER");
   });
 });

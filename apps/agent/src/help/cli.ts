@@ -1,7 +1,7 @@
 import { HELP_RESULT_LIMIT } from "@v2/capabilities";
 import type { HelpPage } from "@v2/capabilities";
 import type { HelpStores } from "@v2/db";
-import { readHelpPages } from "@v2/help-corpus";
+import { readHelpPages } from "@v2/help-docs";
 
 import type { HelpEmbeddings } from "./embeddings";
 import { indexHelpCorpus } from "./indexing";

@@ -1,4 +1,4 @@
-import { readHelpPages } from "@v2/help-corpus";
+import { readHelpPages } from "@v2/help-docs";
 import type { Metadata } from "next";
 import Link from "next/link";
 

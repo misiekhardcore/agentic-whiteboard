@@ -24,7 +24,7 @@ Eleven Markdown pages live in `docs/help/`, one per slug declared in
 
 Each page starts with frontmatter carrying `title`, `summary` and `tags`, and its
 body is split into sections by `##` headings. The shared loader in
-`packages/help-corpus` reads the files from disk for both the web pages and the
+`packages/help-docs` reads the files from disk for both the web pages and the
 indexer; the parser stays in `packages/capabilities/src/help/page.ts`. The web
 app renders the same files at `/help` and `/help/<slug>` at build time and touches
 no database. An unknown slug is a 404.

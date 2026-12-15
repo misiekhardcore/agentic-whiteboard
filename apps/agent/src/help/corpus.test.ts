@@ -1,5 +1,5 @@
 import { HELP_PAGE_SLUGS } from "@v2/capabilities";
-import { readHelpPages } from "@v2/help-corpus";
+import { readHelpPages } from "@v2/help-docs";
 import { describe, expect, it } from "vitest";
 
 import { chunkHelpPages, tokenEstimate } from "./corpus";

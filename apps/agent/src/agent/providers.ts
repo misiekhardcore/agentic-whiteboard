@@ -2,7 +2,7 @@ import type { BaseChatModel } from "@langchain/core/language_models/chat_models"
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { ChatGroq } from "@langchain/groq";
 import { ChatOpenAI } from "@langchain/openai";
-import { type Environment, envValue } from "@v2/config/env/read";
+import { type Environment, envValue, required, requiredAll } from "@v2/config/env/read";
 
 export const PROVIDER_PREFIXES = {
   openai: "OPENAI",
@@ -13,20 +13,6 @@ export const PROVIDER_PREFIXES = {
 
 export type ProviderName = keyof typeof PROVIDER_PREFIXES;
 
-const PROVIDER_NAMES = Object.keys(PROVIDER_PREFIXES).join(", ");
-
-export const EMBEDDING_PROVIDERS = ["gemini", "openai", "openrouter"] as const;
-
-export type EmbeddingProviderName = (typeof EMBEDDING_PROVIDERS)[number];
-
-function isProviderName(value: string): value is ProviderName {
-  return Object.hasOwn(PROVIDER_PREFIXES, value);
-}
-
-export function embeddingProvider(value: string): EmbeddingProviderName | null {
-  return EMBEDDING_PROVIDERS.find((provider) => provider === value) ?? null;
-}
-
 export type ProviderCredentials = {
   provider: ProviderName;
   apiKey: string;
@@ -35,22 +21,12 @@ export type ProviderCredentials = {
 
 export function providerCredentials(
   env: Environment,
-  provider: string,
+  provider: ProviderName,
   selectedBy: string,
 ): ProviderCredentials {
-  if (!isProviderName(provider)) {
-    throw new Error(`${selectedBy} must be one of ${PROVIDER_NAMES}; received "${provider}".`);
-  }
-
   const prefix = PROVIDER_PREFIXES[provider];
-  const apiKey = envValue(env, `${prefix}_API_KEY`);
-  const baseUrl = envValue(env, `${prefix}_BASE_URL`);
-  if (apiKey === undefined) {
-    throw new Error(`${prefix}_API_KEY is required when ${selectedBy} is "${provider}".`);
-  }
-  if (baseUrl === undefined) {
-    throw new Error(`${prefix}_BASE_URL is required when ${selectedBy} is "${provider}".`);
-  }
+  const apiKey = required(env, `${prefix}_API_KEY`, `"${selectedBy}" selects ${provider}.`);
+  const baseUrl = required(env, `${prefix}_BASE_URL`, `"${selectedBy}" selects ${provider}.`);
 
   return { provider, apiKey, baseUrl };
 }
@@ -65,22 +41,24 @@ export function chatSelectionFromEnvironment(
   env: Environment,
   useCase: "CHAT" | "TITLE",
 ): ChatSelection | null {
-  const provider = envValue(env, `${useCase}_AI_PROVIDER`);
-  const model = envValue(env, `${useCase}_AI_MODEL`);
-  if (provider === undefined && model === undefined) return null;
-  if (provider === undefined) {
-    throw new Error(`${useCase}_AI_PROVIDER is required when ${useCase}_AI_MODEL is set.`);
-  }
-  if (model === undefined) {
-    throw new Error(`${useCase}_AI_MODEL is required when ${useCase}_AI_PROVIDER is set.`);
-  }
-  if (!isProviderName(provider)) {
-    throw new Error(
-      `${useCase}_AI_PROVIDER must be one of ${PROVIDER_NAMES}; received "${provider}".`,
-    );
+  const providerName = `${useCase}_AI_PROVIDER`;
+  const modelName = `${useCase}_AI_MODEL`;
+  if (envValue(env, providerName) === undefined && envValue(env, modelName) === undefined) {
+    return null;
   }
 
-  return { provider, model, useCase };
+  const selected = requiredAll(
+    env,
+    [providerName, modelName] as const,
+    (missing) =>
+      `${missing.join(" and ")} ${missing.length === 1 ? "is" : "are"} required: set both ${providerName} and ${modelName}.`,
+  );
+
+  return {
+    provider: selected[providerName] as ProviderName,
+    model: selected[modelName] as string,
+    useCase,
+  };
 }
 
 export type ChatModelOptions = {

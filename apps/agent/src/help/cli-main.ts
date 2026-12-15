@@ -10,12 +10,7 @@ import { helpEmbeddingsFromEnvironment } from "./embeddings";
 loadEnvironment(fileURLToPath(new URL("../../../../", import.meta.url)));
 
 const command = parseHelpCommand(process.argv.slice(2));
-const embeddings = helpEmbeddingsFromEnvironment(process.env);
-if (embeddings === null) {
-  throw new Error(
-    "RAG_AI_PROVIDER and RAG_AI_MODEL are required: the help index embeds every chunk with them.",
-  );
-}
+const embeddings = helpEmbeddingsFromEnvironment(process.env, { required: true });
 
 const store = createHelpStore(
   required(process.env, "DATABASE_URL", "the help index lives in the v2 database."),
