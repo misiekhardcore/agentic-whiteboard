@@ -22,6 +22,7 @@ export type AgentRun = {
   leaseExpiresAt: Date | null;
   inputTokens: number;
   outputTokens: number;
+  modelConfigOrgId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };

@@ -25,15 +25,15 @@ answers four questions before any code is written.
 
 The account is the tenancy scope. A shared account's id is the organization's
 id and a personal account's id is the person's, so one table keyed by
-`account_id` serves both.
+`org_id` serves both.
 
 ## Decisions
 
 | Area | Decision | Why |
 | --- | --- | --- |
-| Storage | One `model_config` row per account, primary key `account_id`. It holds `provider`, `base_url`, `model_name`, `key_ciphertext`, `key_mask`, `updated_by_user_id`, `updated_at`, `last_failure_reason` and `last_failed_at`. | The whole model configuration is one fact, so one row owns it. Custom environment variables may join it later in their own table; this row does not become a general key-value store. A custom environment variable seen through the merged view would otherwise look like a field the settings card can edit. |
-| No foreign key | `account_id` is text with no reference. Deletion cleanup runs from the organization's own delete flow, which does not exist yet. | A single column cannot reference `organization.id` and `user.id` at once, and a wrong reference would refuse every personal account. |
-| Encryption | `@v2/secrets` seals with AES-256-GCM from `node:crypto`. Each sealed value is `v1:<base64(iv \| tag \| ciphertext)>`. The account id is the associated data. | The version says which key made the value, so a later key change needs no guess. The associated data makes a ciphertext copied onto another account's row fail to open. |
+| Storage | One `model_config` row per account, primary key `org_id`. It holds `provider`, `base_url`, `model_name`, `key_ciphertext`, `key_mask`, `updated_by_user_id`, `updated_at`, `last_failure_reason` and `last_failed_at`. | The whole model configuration is one fact, so one row owns it. Custom environment variables may join it later in their own table; this row does not become a general key-value store. A custom environment variable seen through the merged view would otherwise look like a field the settings card can edit. |
+| Foreign key | `org_id` references `organization.id` with `on delete cascade`. | A personal account is also an `organization` row, a personal organization whose id is the person's id, so every account id is an organization id. Deleting the organization removes its configuration instead of leaving an orphan row. |
+| Encryption | `@v2/secrets` seals with AES-256-GCM from `node:crypto`. Each sealed value is `v1:<base64(iv \| tag \| ciphertext)>`. The org id is the associated data. | The version says which key made the value, so a later key change needs no guess. The associated data makes a ciphertext copied onto another account's row fail to open. |
 | Master key | `MODEL_KEY_KEK` is a 32-byte key in the deployment's environment. `@v2/config` parses it; `@v2/secrets` takes the buffer as an argument and never reads `process.env`. | The kernel stays pure, and the crypto package stays testable with a literal key. The master key never sits in the database, so a database dump alone opens nothing. |
 | Who decrypts | The agent service only. It reads the row through `@v2/db`, opens it, and builds the model. The web app seals on save; it never opens. | A key that crosses the network is a key in a log, a trace or a proxy buffer. The agent already holds the database pool and the `account_id` of the run. |
 | Shape of the write | `organization.modelConfig.write` takes provider, base URL, model name and the key. An empty key field means "keep the stored key". | A form that redraws with a mask loses the secret, and a saved mask would overwrite the real key. Vercel and Langfuse both store a mask beside the value for this reason. |
@@ -44,7 +44,7 @@ id and a personal account's id is the person's, so one table keyed by
 | Missing master key | The app boots. A settings save answers "not configured" and the page says so. A run that needs an account key fails with `model-key-unreadable`. | A deployment without the master key still serves every workspace. It loses only the feature that needs the master key. |
 | No test call | A save does not call the provider. A wrong key shows up as a failure in the chat on the first run. | A provider call on save costs a request per keystroke of the form, and a bad key is not a reason to refuse to store it. |
 | Precedence | An account row wins. The deployment's `AGENT_MODEL_*` values are the fallback for accounts with no row. | A customer who brings a key expects it to be used. A deployment keeps working for everyone else. |
-| Run metrics | `agent_run` gains `model_source` (`organization` or `deployment`), `model_provider` and `model_name`, all nullable and written when the run starts. Token counts stay as they are. | They answer "whose key, which model" per run, which is what a cost view needs later. A run that never built a model has nothing to record. |
+| Run metrics | `agent_run` gains nullable `model_config_org_id`, a foreign key to `model_config.org_id`, written when the run starts. A null reference means the deployment's model. Token counts stay as they are. | The reference answers "which account's key" per run, and joining the row gives the provider and model name, which is what a cost view needs later. A run that never built a model leaves it null. |
 | Credits | Nothing counts credits from these columns. | Usage is a metric in this slice. A ledger is a separate decision. |
 
 ## Threat model
@@ -67,14 +67,14 @@ id and a personal account's id is the person's, so one table keyed by
 owner/admin            web (Next)                        agent
     │                     │                                │
     ├─ save the form ─────►│ session + can()                │
-    │                     ├─ seal(key, kek, accountId)     │
+    │                     ├─ seal(key, kek, orgId)         │
     │                     ├─ upsert model_config ──────────►│ Postgres
     │◄──── { mask } ───────┤                                │
     │                     │                                │
     │                     │     run starts                 │
     │                     │◄───────────────────────────────┤
     │                     │                                ├─ read model_config
-    │                     │                                ├─ open(ciphertext, kek, accountId)
+    │                     │                                ├─ open(ciphertext, kek, orgId)
     │                     │                                ├─ ChatOpenAI / ChatGroq
     │                     │                                ├─ record source, provider, name
     │                     │                                │  on agent_run
@@ -85,7 +85,7 @@ owner/admin            web (Next)                        agent
 | Failure | Handling |
 | --- | --- |
 | No master key on the deployment | Saves are refused with a clear message; a run that needs an account key fails with `model-key-unreadable`. The app keeps serving. |
-| No row for the account | The deployment's model is used, and the run records `model_source: deployment`. |
+| No row for the account | The deployment's model is used, and the run leaves `model_config_org_id` null. |
 | Provider answers 401 | The run fails with `model-unauthorized`, and `last_failure_reason` and `last_failed_at` are written to the row. |
 | Provider answers 429 | The run fails with `model-rate-limited`, recorded the same way. |
 | Ciphertext will not open | The run fails with `model-key-unreadable`. Nothing falls back to the deployment key in silence. |
@@ -108,8 +108,6 @@ owner/admin            web (Next)                        agent
 
 - Master key rotation and a key ring: a second `MODEL_KEY_KEK`, a `v2` seal and
   a re-seal pass. The `v1:` prefix is what makes this possible later.
-- Cleaning up `model_config` when an organization is deleted, once a delete flow
-  exists.
 - Custom environment variables for the agent, in their own table.
 - A test call from the settings card.
 - A credits ledger over the new run columns.
