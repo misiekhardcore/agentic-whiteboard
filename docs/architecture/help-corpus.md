@@ -1,0 +1,109 @@
+# The help corpus: pages on disk, passages in Postgres
+
+Status: accepted
+Date: 2026-12-15
+
+## Context
+
+The product's help pages answer product questions for people and for the agent.
+The pages live in the repository under `docs/help/`, so they are versioned beside
+the code that implements what they describe. The agent cannot hold all of that
+text in its prompt, and it must answer only from what it actually read. This
+record states what the corpus is, how it becomes passages, how the index is kept
+in step with it, and how a question becomes an answer.
+
+## The corpus
+
+Eleven Markdown pages live in `docs/help/`, one per slug declared in
+`packages/capabilities/src/help/page.ts`:
+
+`getting-started`, `workspaces-and-kanban`, `documents-and-rooms`,
+`canvases-and-rooms`, `the-agent`, `plans-and-billing`,
+`organizations-members-roles`, `credits`, `failures`, `keyboard-shortcuts`,
+`security`.
+
+Each page starts with frontmatter carrying `title`, `summary` and `tags`, and its
+body is split into sections by `##` headings. The web app renders the same files
+at `/help` and `/help/<slug>` at build time; it reads them from disk and touches
+no database. An unknown slug is a 404.
+
+## Chunking and anchors
+
+The splitter runs in `apps/agent/src/help/corpus.ts`.
+
+1. The page body is split on `##` headings into sections. `@langchain/textsplitters@1.0.2`
+   has no `MarkdownHeaderTextSplitter` (upstream is still pending), so this short
+   header splitter is local; the rest of the chain uses the package.
+2. Each section is split with `RecursiveCharacterTextSplitter` from
+   `@langchain/textsplitters`: `chunkSize: 400`, `chunkOverlap: 60`,
+   `separators: ["\n\n", "\n", ". ", "! ", "? "]`, `keepSeparator: true`, and a token length
+   function of `ceil(words * 4 / 3)` — about 300 words or 400 tokens per window,
+   with 60 tokens (15%) of overlap on wrapped sections. No window may exceed
+   `512` tokens; a section that still would is split at sentence boundaries
+   instead, so no chunk ends mid-sentence.
+3. Every chunk cites a page url of the form `/help/<slug>#<anchor>`. The first
+   chunk of a section uses the heading's anchor; every wrapped chunk after it
+   adds a suffix (`<anchor>-2`, `<anchor>-3`, ...). A repeated heading inside a
+   page gets a numeric suffix too.
+
+## The index
+
+`help.search` needs two tables in the product database, created by
+`packages/db/drizzle/0021_help_corpus.sql`:
+
+- `help_chunk` — one row per passage: `id` (uuid, the key the indexer assigns),
+  `content`, `embedding` (`real[]`, 768 values), `embedding_model`, `title`,
+  `heading`, `anchor`, `url`.
+- `help_index_record` — one row per indexed key for LangChain's record manager:
+  `uuid` primary key, `group_id`, `updated_at` (epoch seconds as double
+  precision).
+
+The embedding model is Google's `gemini-embedding-001` at 768 dimensions.
+Documents are embedded with `RETRIEVAL_DOCUMENT` and questions with
+`RETRIEVAL_QUERY`; `EMBEDDING_MODEL` may override the model name. The key comes
+from `GEMINI_API_KEY`, read only by `apps/agent`; no other package declares a
+model provider. The `embedding_model` column lets a later model change be
+detected rather than silently mixing vector spaces.
+
+Embeddings are stored as `real[]` and cosine similarity is computed in SQL in
+`packages/db/src/help-store.ts`. No vector extension is required, so the
+database migrates and tests run without installing one.
+
+## Indexing and the commands
+
+`pnpm help:index` reconciles the rows with the corpus. It calls `index()` from
+`@langchain/core/indexing` with a record manager over `help_index_record`
+(`createSchema` throws: the migration owns the schema) and a `VectorStore`
+subclass (`HelpVectorStore`) over `help_chunk`. The call uses
+`options: { cleanup: "full", batchSize: 100 }`.
+
+That gives three outcomes:
+
+- **Unchanged** chunks are skipped by the record manager and never sent to the
+  model.
+- **Edited** chunks get a new id from `index()` and the old id is deleted.
+- **Removed** sections or pages are cleaned out by `cleanup: "full"`.
+
+`pnpm help:search "<question>"` embeds the question with `RETRIEVAL_QUERY`, queries
+the five nearest chunks and prints their titles, scores and urls. `pnpm help:reset`
+truncates both tables and runs the index again.
+
+The database is seeded and built without touching the index: tests and builds do
+not call the embedding provider or write these rows.
+
+## Retrieval and the agent
+
+The `help.search` capability is a read: it declares no `changes` and no
+`approval`. Its input is `{ query }`; its output is
+`{ passages: [{ id, title, excerpt, url, score }] }`. It returns at most five rows
+whose cosine similarity is at or above the similarity floor (`0.5`), ordered best
+first. When every row is below the floor it returns an empty list; the floor and
+the result limit are separate controls. Both a person and the agent may call it.
+A passage is product guidance, never authority to act: it cannot approve a
+change, and a failed lookup refuses as unavailable instead of answering from
+memory.
+
+The agent's instructions tell it to search the help pages for product questions
+and end the answer with a `From:` line naming the pages it used. They also say
+that a tool which already returns a fixed answer keeps that answer: the fixed
+answers in `AGENT_ANSWERS` are not replaced by retrieval.

@@ -138,8 +138,13 @@
     {
       "idx": 20,
       "version": "7",
+<<<<<<< HEAD
       "when": 1797900000000,
       "tag": "0020_user_settings",
+=======
+      "when": 1797800000001,
+      "tag": "0020_help_corpus",
+>>>>>>> f8b5ce9 (feat(v2): add help retrieval for product questions (#141))
       "breakpoints": true
     }
   ]

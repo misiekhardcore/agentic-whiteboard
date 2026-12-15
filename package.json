@@ -48,6 +48,9 @@
     "stack:check": "tsx scripts/stack-smoke.ts",
     "db:generate": "pnpm --filter @v2/db generate",
     "media:bucket": "tsx scripts/media-bucket.ts",
+    "help:index": "tsx apps/agent/src/help/cli-main.ts index",
+    "help:search": "tsx apps/agent/src/help/cli-main.ts search",
+    "help:reset": "tsx apps/agent/src/help/cli-main.ts reset",
     "db:setup": "pnpm db:migrate && pnpm db:seed && pnpm db:policies",
     "db:migrate": "pnpm --filter @v2/db migrate",
     "db:seed": "pnpm --filter @v2/db seed"

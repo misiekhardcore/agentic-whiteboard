@@ -11,9 +11,11 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; notNull: false; default: false }>({
@@ -436,3 +438,23 @@ export const agentRun = pgTable(
 );
 
 export type AgentRunRow = typeof agentRun.$inferSelect;
+
+export const helpIndexRecord = pgTable("help_index_record", {
+  uuid: uuid("uuid").primaryKey(),
+  groupId: text("group_id"),
+  updatedAt: doublePrecision("updated_at").notNull(),
+});
+
+export const helpChunk = pgTable("help_chunk", {
+  id: uuid("id").primaryKey(),
+  content: text("content").notNull(),
+  embedding: real("embedding").array().notNull(),
+  embeddingModel: text("embedding_model").notNull(),
+  title: text("title").notNull(),
+  heading: text("heading").notNull(),
+  anchor: text("anchor").notNull(),
+  url: text("url").notNull(),
+});
+
+export type HelpIndexRecordRow = typeof helpIndexRecord.$inferSelect;
+export type HelpChunkRow = typeof helpChunk.$inferSelect;

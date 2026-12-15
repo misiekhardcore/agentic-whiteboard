@@ -35,6 +35,8 @@ export type { Plan, PlanAudience, PlanDifference, PlanId } from "./billing/plans
 export { resolveSeats } from "./billing/seats";
 export type { SeatDecision } from "./billing/seats";
 export { customerOf, subscriptionIsLive } from "./billing/subscription";
+export { headingAnchor, HELP_PAGE_SLUGS, parseHelpPage } from "./help/page";
+export type { HelpPage, HelpPageSlug } from "./help/page";
 export type {
   BillingAccount,
   BillingGateway,
@@ -113,6 +115,8 @@ export { docConnection } from "./capabilities/doc-connection";
 export { docRead } from "./capabilities/doc-read";
 export { docReplace } from "./capabilities/doc-replace";
 export { docSave } from "./capabilities/doc-save";
+export { helpSearch, HELP_RESULT_LIMIT, HELP_SIMILARITY_FLOOR } from "./capabilities/help-search";
+export type { HelpPassage } from "./capabilities/help-search";
 export { listWorkspaces } from "./capabilities/list-workspaces";
 export { mediaCreate } from "./capabilities/media-create";
 export { mediaDelete } from "./capabilities/media-delete";
@@ -154,6 +158,8 @@ export type {
   ChatThreadRecord,
   ChatThreadSummaryRecord,
   ChangesPublisher,
+  HelpPassageRecord,
+  HelpSearchPort,
   MediaRow,
   MediaRowStore,
   MemberRecord,

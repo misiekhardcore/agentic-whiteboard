@@ -81,6 +81,9 @@ pnpm build         # Next build and the agent bundle
 pnpm db:up         # Postgres via compose (:54322)
 pnpm db:setup      # migrate + seed the demo workspace, then the policies
 pnpm db:migrate    # migrations only; also db:seed, db:policies, db:generate
+pnpm help:index    # reconcile the help index rows with docs/help
+pnpm help:search   # print the top five help pages for a question
+pnpm help:reset    # truncate both help tables and index again
 pnpm test:e2e      # Playwright against the running stack
 pnpm dev           # web, agent and document service (run db:setup first)
 ```

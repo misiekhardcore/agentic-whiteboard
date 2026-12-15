@@ -8,6 +8,7 @@ import type {
   BillingGateway,
   ChatThreadReader,
   ChatThreadRecord,
+  HelpSearchPort,
   WorkspaceReader,
 } from "@v2/capabilities";
 import { required } from "@v2/config/env/read";
@@ -27,6 +28,7 @@ import {
   createDatabase,
   createThreadStore,
   createWorkspaceStore,
+  helpStores,
 } from "@v2/db";
 import type { AgentRun, AgentStores, ThreadRecord, ThreadStores } from "@v2/db";
 import {
@@ -53,6 +55,8 @@ import { modelFromEnvironment } from "./agent/model";
 import { isFirstTurn, nameThread, titleModelFromEnvironment } from "./agent/title";
 import { agentWorkspaces, createToolCatalog } from "./agent/tools";
 import type { AgentRunContext, ToolCatalog } from "./agent/tools";
+import { helpEmbeddingsFromEnvironment } from "./help/embeddings";
+import { createHelpSearcher } from "./help/vector-store";
 
 export const HEALTH_PATH = "/health";
 
@@ -67,6 +71,7 @@ export type AgentServerOptions = {
   model?: BaseChatModel | null;
   titleModel?: BaseChatModel | null;
   catalog?: ToolCatalog;
+  help?: HelpSearchPort;
   workspaces?: WorkspaceReader;
   checkpointer?: BaseCheckpointSaver;
   threads?: ThreadStores;
@@ -228,6 +233,21 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         : agentBilling(createBillingStore(databaseHandle));
     }
 
+    function help(): HelpSearchPort | undefined {
+      if (options.help !== undefined) return options.help;
+      if (databaseHandle === undefined) return undefined;
+
+      const embeddings = helpEmbeddingsFromEnvironment();
+      if (embeddings === null) return undefined;
+
+      return createHelpSearcher({
+        store: helpStores(databaseHandle.database),
+        embeddingModel: embeddings.model,
+        documentEmbeddings: embeddings.document,
+        queryEmbeddings: embeddings.query,
+      });
+    }
+
     const now = options.now ?? (() => new Date());
     const newId = options.newId ?? (() => crypto.randomUUID());
     const checkpointer =
@@ -246,6 +266,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       createToolCatalog({
         workspaces: workspaces(),
         billing: billing(),
+        help: help(),
         rooms: createRoomClient({
           doc: serviceFromEnvironment(process.env, {
             url: "DOC_SERVICE_URL",

@@ -120,6 +120,13 @@ is a defect.
 | storage key   | The name a media object is stored under in the bucket, minted with the media id. Never shown to a browser; a reader asks the app for the file by its media id instead.                    | `packages/capabilities` |
 | media bucket  | The private bucket every media object is written into, created once with `pnpm media:bucket`. An app without it answers 503 rather than writing a row it cannot read back.               | `packages/config`       |
 
+## Help
+
+| Term         | Definition                                                                                                                                                                                                                                                                          | Owner                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| passage      | One indexed window of a help page section: its title, text, source url and similarity score. The search result carries passages, never authority to act, and a passage cannot approve a change.                                                                                    | `apps/agent`            |
+| help.search  | The read capability that finds the passages closest to a question, returning at most five above the similarity floor, or an empty list when all are below it. Its pages are product guidance, not a replacement for a fixed answer.                                                | `packages/capabilities` |
+
 ## Billing and plans
 
 | Term            | Definition                                                                                                                                                                                 | Owner         |

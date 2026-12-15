@@ -85,4 +85,7 @@ export const absentPorts = {
     insert: absent,
     remove: absent,
   },
+  help: {
+    search: absent,
+  },
 };
