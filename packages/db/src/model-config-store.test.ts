@@ -18,7 +18,7 @@ const SAVED_AT = new Date("2026-12-15T09:00:00Z");
 const FAILED_AT = new Date("2026-12-15T09:05:00Z");
 
 const record = {
-  accountId: "org-1",
+  orgId: "org-1",
   provider: "openai" as const,
   baseUrl: "https://api.openai.com/v1",
   modelName: "gpt-4.1-mini",
@@ -81,7 +81,7 @@ describe("the model config store", () => {
     await store.save(record);
 
     await store.recordFailure({
-      accountId: "org-1",
+      orgId: "org-1",
       reason: "model-unauthorized: invalid api key",
       at: FAILED_AT,
     });
@@ -96,7 +96,7 @@ describe("the model config store", () => {
   it("ignores a failure for an account with no row", async () => {
     await expect(
       store.recordFailure({
-        accountId: "org-missing",
+        orgId: "org-missing",
         reason: "model-rate-limited",
         at: FAILED_AT,
       }),
@@ -104,7 +104,7 @@ describe("the model config store", () => {
   });
 
   it("refuses a configuration for an account that is not an organization", async () => {
-    await expect(store.save({ ...record, accountId: "org-missing" })).rejects.toThrow();
+    await expect(store.save({ ...record, orgId: "org-missing" })).rejects.toThrow();
   });
 
   it("removes the configuration when its organization is deleted", async () => {

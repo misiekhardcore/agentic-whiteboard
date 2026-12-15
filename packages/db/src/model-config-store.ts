@@ -9,7 +9,7 @@ import { modelConfig } from "./schema";
 export type ModelConfigDatabase = NodePgDatabase<Record<string, never>>;
 
 export type ModelConfigRecord = {
-  accountId: string;
+  orgId: string;
   provider: ModelProvider;
   baseUrl: string | null;
   modelName: string;
@@ -22,13 +22,13 @@ export type ModelConfigRecord = {
 };
 
 export type ModelConfigFailure = {
-  accountId: string;
+  orgId: string;
   reason: string;
   at: Date;
 };
 
 export type ModelConfigStores = {
-  find(accountId: string): Promise<ModelConfigRecord | null>;
+  find(orgId: string): Promise<ModelConfigRecord | null>;
   save(record: ModelConfigRecord): Promise<void>;
   recordFailure(input: ModelConfigFailure): Promise<void>;
 };
@@ -39,11 +39,11 @@ export type ModelConfigStore = ModelConfigStores & {
 
 export function modelConfigStores(database: ModelConfigDatabase): ModelConfigStores {
   return {
-    async find(accountId) {
+    async find(orgId) {
       const rows = await database
         .select()
         .from(modelConfig)
-        .where(eq(modelConfig.accountId, accountId))
+        .where(eq(modelConfig.orgId, orgId))
         .limit(1);
       return rows.at(0) ?? null;
     },
@@ -53,7 +53,7 @@ export function modelConfigStores(database: ModelConfigDatabase): ModelConfigSto
         .insert(modelConfig)
         .values(record)
         .onConflictDoUpdate({
-          target: modelConfig.accountId,
+          target: modelConfig.orgId,
           set: {
             provider: record.provider,
             baseUrl: record.baseUrl,
@@ -68,11 +68,11 @@ export function modelConfigStores(database: ModelConfigDatabase): ModelConfigSto
         });
     },
 
-    async recordFailure({ accountId, reason, at }) {
+    async recordFailure({ orgId, reason, at }) {
       await database
         .update(modelConfig)
         .set({ lastFailureReason: reason, lastFailedAt: at })
-        .where(eq(modelConfig.accountId, accountId));
+        .where(eq(modelConfig.orgId, orgId));
     },
   };
 }

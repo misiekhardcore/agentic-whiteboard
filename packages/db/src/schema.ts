@@ -378,7 +378,7 @@ export type BillingSubscriptionRow = typeof billingSubscription.$inferSelect;
 export type BillingInvoiceRow = typeof billingInvoice.$inferSelect;
 
 export const modelConfig = pgTable("model_config", {
-  accountId: text("account_id")
+  orgId: text("org_id")
     .primaryKey()
     .references(() => organization.id, { onDelete: "cascade" }),
   provider: text("provider").$type<ModelProvider>().notNull(),
@@ -409,7 +409,7 @@ export const agentRun = pgTable(
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
-    modelConfigAccountId: text("model_config_account_id").references(() => modelConfig.accountId, {
+    modelConfigOrgId: text("model_config_org_id").references(() => modelConfig.orgId, {
       onDelete: "set null",
     }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
