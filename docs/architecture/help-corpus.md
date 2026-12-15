@@ -52,8 +52,9 @@ The splitter runs in `apps/agent/src/help/corpus.ts`.
 `packages/db/drizzle/0021_help_corpus.sql`:
 
 - `help_chunk` — one row per passage: `id` (uuid, the key the indexer assigns),
-  `content`, `embedding` (`real[]`, 768 values), `embedding_model`, `title`,
-  `heading`, `anchor`, `url`.
+  `content`, `embedding` (`vector(768)` from pgvector), `embedding_model`, `title`,
+  `heading`, `anchor`, `url`. An HNSW index (`help_chunk_embedding_idx`) with the
+  `vector_cosine_ops` operator class serves the nearest-neighbour lookup.
 - `help_index_record` — one row per indexed key for LangChain's record manager:
   `uuid` primary key, `group_id`, `updated_at` (epoch seconds as double
   precision).
@@ -65,9 +66,14 @@ from `GEMINI_API_KEY`, read only by `apps/agent`; no other package declares a
 model provider. The `embedding_model` column lets a later model change be
 detected rather than silently mixing vector spaces.
 
-Embeddings are stored as `real[]` and cosine similarity is computed in SQL in
-`packages/db/src/help-store.ts`. No vector extension is required, so the
-database migrates and tests run without installing one.
+The migration runs `CREATE EXTENSION IF NOT EXISTS vector` before it creates
+the table, so a database needs pgvector available. The Supabase Postgres image
+in `supabase/` ships pgvector 0.8.2. Unit tests run against PGlite with
+`@electric-sql/pglite-pgvector` loaded. `packages/db/src/help-store.ts` orders
+rows by the pgvector cosine distance `<=>`, limits the scan, and reports the
+score as `1 - distance` so a passage still carries a cosine similarity between
+-1 and 1 for the capability's floor check. The `vector(768)` column enforces the
+model's dimension count on insert.
 
 ## Indexing and the commands
 

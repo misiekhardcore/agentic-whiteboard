@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -51,7 +52,7 @@ async function personalMigration(): Promise<string> {
 }
 
 async function open(): Promise<{ database: ReturnType<typeof drizzle> }> {
-  const client = new PGlite();
+  const client = new PGlite({ extensions: { vector } });
   clients.push(client);
   const database = drizzle(client);
   await migrate(database, { migrationsFolder });
@@ -107,7 +108,7 @@ describe("a personal account is a one-person organization", () => {
   });
 
   it("backfills the organization and the membership for a person who predates it", async () => {
-    const client = new PGlite();
+    const client = new PGlite({ extensions: { vector } });
     clients.push(client);
     const migration = await personalMigration();
     const before = (await migrations()).filter((name) => name < migration);

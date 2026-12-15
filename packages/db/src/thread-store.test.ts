@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,7 +15,7 @@ let client: PGlite;
 let store: ThreadStore;
 
 beforeEach(async () => {
-  client = new PGlite();
+  client = new PGlite({ extensions: { vector } });
   clients.push(client);
   const database = drizzle(client);
 

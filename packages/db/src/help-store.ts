@@ -1,4 +1,4 @@
-import { and, asc, desc, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { resolveDatabase } from "./database";
@@ -190,21 +190,8 @@ export function helpStores(database: HelpDatabase): HelpStores {
     async searchChunks({ embedding, limit, floor }) {
       if (embedding.length === 0 || limit <= 0) return [];
 
-      const queryArray = sql`array[${sql.join(
-        embedding.map((value) => sql`${value}`),
-        sql`, `,
-      )}]::real[]`;
-
-      const similarity = sql<number>`(
-        (
-          select coalesce(sum(pair.left_value * pair.right_value), 0)
-          from unnest(${helpChunk.embedding}, ${queryArray}) as pair(left_value, right_value)
-        ) / nullif(
-          sqrt((select coalesce(sum(value * value), 0) from unnest(${helpChunk.embedding}) as value)) *
-          sqrt((select coalesce(sum(value * value), 0) from unnest(${queryArray}) as value)),
-          0
-        )
-      )`;
+      const queryVector = sql`${JSON.stringify(embedding)}::vector`;
+      const distance = sql<number>`${helpChunk.embedding} <=> ${queryVector}`;
 
       const rows = await database
         .select({
@@ -215,10 +202,10 @@ export function helpStores(database: HelpDatabase): HelpStores {
           heading: helpChunk.heading,
           anchor: helpChunk.anchor,
           url: helpChunk.url,
-          score: similarity,
+          score: sql<number>`1 - (${distance})`,
         })
         .from(helpChunk)
-        .orderBy(desc(similarity))
+        .orderBy(asc(distance))
         .limit(limit);
 
       return rows

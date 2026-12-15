@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
 import type { AuditChange } from "@v2/contracts";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
@@ -17,7 +18,7 @@ afterEach(async () => {
 });
 
 async function database() {
-  const client = new PGlite();
+  const client = new PGlite({ extensions: { vector } });
   clients.push(client);
   const db = drizzle(client);
 

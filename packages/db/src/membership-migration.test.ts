@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
 import { afterEach, expect, it } from "vitest";
 
 const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url));
@@ -38,7 +39,7 @@ async function creditMigration(): Promise<{ before: string[]; target: string }> 
 
 it("links every credit row to a membership and gives a departed person one", async () => {
   const { before, target } = await creditMigration();
-  const client = new PGlite();
+  const client = new PGlite({ extensions: { vector } });
   clients.push(client);
 
   await apply(client, before);

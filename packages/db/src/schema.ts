@@ -11,11 +11,11 @@ import {
   jsonb,
   pgTable,
   primaryKey,
-  real,
   text,
   timestamp,
   uniqueIndex,
   uuid,
+  vector,
 } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; notNull: false; default: false }>({
@@ -445,16 +445,22 @@ export const helpIndexRecord = pgTable("help_index_record", {
   updatedAt: doublePrecision("updated_at").notNull(),
 });
 
-export const helpChunk = pgTable("help_chunk", {
-  id: uuid("id").primaryKey(),
-  content: text("content").notNull(),
-  embedding: real("embedding").array().notNull(),
-  embeddingModel: text("embedding_model").notNull(),
-  title: text("title").notNull(),
-  heading: text("heading").notNull(),
-  anchor: text("anchor").notNull(),
-  url: text("url").notNull(),
-});
+export const helpChunk = pgTable(
+  "help_chunk",
+  {
+    id: uuid("id").primaryKey(),
+    content: text("content").notNull(),
+    embedding: vector("embedding", { dimensions: 768 }).notNull(),
+    embeddingModel: text("embedding_model").notNull(),
+    title: text("title").notNull(),
+    heading: text("heading").notNull(),
+    anchor: text("anchor").notNull(),
+    url: text("url").notNull(),
+  },
+  (table) => [
+    index("help_chunk_embedding_idx").using("hnsw", table.embedding.op("vector_cosine_ops")),
+  ],
+);
 
 export type HelpIndexRecordRow = typeof helpIndexRecord.$inferSelect;
 export type HelpChunkRow = typeof helpChunk.$inferSelect;

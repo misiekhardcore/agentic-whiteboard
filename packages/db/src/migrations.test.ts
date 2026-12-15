@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { PGlite } from "@electric-sql/pglite";
+import { vector } from "@electric-sql/pglite-pgvector";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -16,7 +17,7 @@ afterEach(async () => {
 });
 
 it("applies the baseline migration to a fresh database", async () => {
-  const client = new PGlite();
+  const client = new PGlite({ extensions: { vector } });
   clients.push(client);
   const database = drizzle(client);
 
