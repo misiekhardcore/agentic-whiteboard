@@ -3,7 +3,7 @@ import type { Plan, PlanAudience, PlanId } from "./plans";
 
 export const TOKENS_PER_CREDIT = 1_000;
 
-export const RUN_CREDIT_GRANT = 5;
+export const RUN_CREDIT_GRANT = 2;
 
 export type CreditUsage = { used: number; reserved: number };
 
