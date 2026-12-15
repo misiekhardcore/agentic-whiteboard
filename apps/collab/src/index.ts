@@ -3,9 +3,9 @@ import { fileURLToPath } from "node:url";
 import { loadEnvironment } from "@v2/config/env";
 import { createDocRoom } from "@v2/db/doc-room";
 
-import { createCanvasSyncService } from "./canvas-sync";
+import { createCanvasService } from "./canvas-service";
 import { resolveCanvasServiceConfig, resolveDocServiceConfig } from "./config";
-import { createDocService } from "./service";
+import { createDocService } from "./doc-service";
 
 loadEnvironment(fileURLToPath(new URL("../../../", import.meta.url)));
 
@@ -26,7 +26,7 @@ const port = await service.listen(config.port);
 console.info(`[doc] document service ${config.instanceId} listening on :${port}`);
 
 const canvasConfig = resolveCanvasServiceConfig();
-const canvasService = createCanvasSyncService({
+const canvasService = createCanvasService({
   dataDir: canvasConfig.dataDir,
   secret: canvasConfig.secret,
   instanceId: canvasConfig.instanceId,

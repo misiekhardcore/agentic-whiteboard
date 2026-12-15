@@ -141,6 +141,7 @@ it rather than repeating its argument.
 | The sandbox database loads `embedded-postgres` from its state directory, as CommonJS or ESM. | The package lives beside the state it serves rather than next to the script, and either entry point must work. |
 | Seed and migration are idempotent, so an existing database is the normal case. | `db:setup` runs on every `db:up` without wiping the developer's data. |
 | The canvas lease's DDL and SQL stay in `@v2/db`. | One package owns schema and SQL. |
+| Claim, renew and release live once in `apps/collab`'s `RoomLeases` over a `RoomLeaseStore`; a Postgres adapter serves document rooms and a SQLite adapter serves canvas rooms. A failed renewal stops the owner from serving the room: canvas closes the room and document closes its connections. | The canvas renewal used to re-take the row after another instance took the room, so a lost lease was never reported. |
 
 ## Open questions
 

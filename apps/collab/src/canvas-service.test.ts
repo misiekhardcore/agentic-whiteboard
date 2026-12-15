@@ -5,9 +5,9 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 
-import { createCanvasSyncService } from "./canvas-sync";
+import { createCanvasService } from "./canvas-service";
 
-let service: ReturnType<typeof createCanvasSyncService>;
+let service: ReturnType<typeof createCanvasService>;
 let baseUrl: string;
 let dataDir: string;
 
@@ -16,7 +16,7 @@ const authorization = { authorization: `Bearer ${secret}`, "content-type": "appl
 
 beforeAll(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "canvas-sync-"));
-  service = createCanvasSyncService({ dataDir, secret, instanceId: "instance-a" });
+  service = createCanvasService({ dataDir, secret, instanceId: "instance-a" });
   const port = await service.listen(0);
   baseUrl = `http://127.0.0.1:${port}`;
 });
@@ -294,7 +294,7 @@ describe("the canvas sync service", () => {
       body: applyBody("op-hold", []),
     });
 
-    const second = createCanvasSyncService({
+    const second = createCanvasService({
       dataDir,
       secret,
       instanceId: "instance-b",

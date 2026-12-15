@@ -7,7 +7,7 @@ import { atom, createTLStore, createTLSchema } from "tldraw";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 
-import { createCanvasSyncService } from "./canvas-sync";
+import { createCanvasService } from "./canvas-service";
 
 type StatusEvent = { status: "online" | "offline" } | { status: "error"; reason: string };
 
@@ -77,7 +77,7 @@ class NodeSyncSocket {
   }
 }
 
-let service: ReturnType<typeof createCanvasSyncService>;
+let service: ReturnType<typeof createCanvasService>;
 let baseUrl: string;
 let dataDir: string;
 
@@ -86,7 +86,7 @@ const authorization = { authorization: `Bearer ${secret}`, "content-type": "appl
 
 beforeAll(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "canvas-client-"));
-  service = createCanvasSyncService({ dataDir, secret, instanceId: "client-test" });
+  service = createCanvasService({ dataDir, secret, instanceId: "client-test" });
   const port = await service.listen(0);
   baseUrl = `http://127.0.0.1:${port}`;
 });

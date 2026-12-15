@@ -80,6 +80,7 @@ export function createDocService({
     holder: instanceId,
     ttlSeconds: leaseSeconds,
     log,
+    onLost: (roomId) => server.hocuspocus.closeConnections(roomId),
   });
   const revisions = createRevisionTracker({ debounceMs: revisionDebounceMs });
   const changes = createDocChangeTracker();
