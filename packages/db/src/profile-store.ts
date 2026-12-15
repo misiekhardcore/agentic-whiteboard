@@ -59,8 +59,8 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
           email: user.email,
           emailVerified: user.emailVerified,
           image: user.image,
-          theme: user.theme,
-          timeZone: user.timeZone,
+          theme: userSettings.theme,
+          timeZone: userSettings.timeZone,
           readAloud: userSettings.readAloud,
           readAloudVoice: userSettings.readAloudVoice,
           credentialAccountId: account.id,
@@ -81,8 +81,8 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
             email: row.email,
             emailVerified: row.emailVerified,
             image: row.image,
-            theme: themeOf(row.theme),
-            timeZone: row.timeZone,
+            theme: themeOf(row.theme ?? "system"),
+            timeZone: row.timeZone ?? "UTC",
             readAloud: row.readAloud ?? false,
             readAloudVoice: row.readAloudVoice ?? "",
             hasPassword: row.credentialAccountId !== null,
@@ -107,10 +107,16 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
     },
 
     async updatePreferences({ userId, theme, timeZone }) {
+      const changes = {
+        ...(theme === undefined ? {} : { theme }),
+        ...(timeZone === undefined ? {} : { timeZone }),
+        updatedAt: new Date(),
+      };
+
       await database
-        .update(user)
-        .set({ theme, timeZone, updatedAt: new Date() })
-        .where(eq(user.id, userId));
+        .insert(userSettings)
+        .values({ userId, ...changes })
+        .onConflictDoUpdate({ target: userSettings.userId, set: changes });
     },
 
     async personalSettings(userId) {

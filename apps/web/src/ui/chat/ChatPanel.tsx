@@ -47,7 +47,7 @@ import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
 import { ReadAloudButton } from "@/src/ui/speech/ReadAloudButton";
-import { useReadAloud } from "@/src/ui/speech/useReadAloud";
+import { useChatReadAloud } from "@/src/ui/speech/useChatReadAloud";
 
 function BranchJump({
   target,
@@ -122,17 +122,9 @@ export function ChatPanel({
     status,
     freshHandovers,
     freshWorkspaces,
-    readAloud,
-    readAloudVoice,
     readAloudError,
-    changeReadAloud,
   } = session;
-  const speech = useReadAloud({
-    messages,
-    isBusy: session.streaming,
-    enabled: readAloud,
-    voiceName: readAloudVoice,
-  });
+  const speech = useChatReadAloud(session);
   const workspaceId = runWorkspaceIdOf(context);
   const [credits, setCredits] = useState<RunBudgetPayload | null>(null);
 
@@ -191,21 +183,9 @@ export function ChatPanel({
     ? "Open a chat to continue it, or start a new one."
     : statusLine(session.run, streaming);
 
-  function toggleReadAloud() {
-    const next = !readAloud;
-    if (!next) speech.cancel();
-    void changeReadAloud(next);
-  }
-
-  function stopPrompt() {
-    speech.cancel();
-    void session.stopRun();
-  }
-
   const creditsExhausted = credits !== null && !credits.budget.allowed;
-  const replyReader = speech.supported ? speech.readMessage : undefined;
-  const readAloudValue = speech.supported ? readAloud : undefined;
-  const readAloudChange = speech.supported ? toggleReadAloud : undefined;
+  const readAloudValue = speech.supported ? speech.enabled : undefined;
+  const readAloudChange = speech.supported ? speech.toggle : undefined;
 
   return (
     <div data-testid="chat-panel" className="flex h-full min-h-0 stack card p-6">
@@ -369,7 +349,7 @@ export function ChatPanel({
                             branching={session.branching === message.id}
                             onEdit={editMessage}
                             onBranch={branchFrom}
-                            onRead={replyReader}
+                            onRead={speech.reader}
                             onRetry={retryReply}
                             onStop={speech.cancel}
                             speaking={speech.speakingId === message.id}
@@ -435,9 +415,9 @@ export function ChatPanel({
             {!creditsExhausted && !speech.supported && (
               <ReadAloudButton
                 supported={false}
-                enabled={readAloud}
+                enabled={speech.enabled}
                 isSpeaking={false}
-                onToggle={toggleReadAloud}
+                onToggle={speech.toggle}
               />
             )}
             {!creditsExhausted && (
@@ -445,7 +425,7 @@ export function ChatPanel({
                 value={draft}
                 onValueChange={setDraft}
                 onSubmit={(submission) => void session.send(submission, context)}
-                onStop={stopPrompt}
+                onStop={speech.stopPrompt}
                 status={status}
                 readAloud={readAloudValue}
                 onReadAloudChange={readAloudChange}

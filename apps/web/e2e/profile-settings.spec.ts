@@ -132,7 +132,10 @@ test("the theme lands on the document, survives a reload and is saved on the acc
   expect(await page.evaluate(() => window.localStorage.getItem("theme"))).toBe("dark");
 
   const rows = await queryDb<{ theme: string; time_zone: string }>(
-    `select theme, time_zone from "user" where email = $1`,
+    `select us.theme, us.time_zone
+       from user_settings us
+       join "user" u on u.id = us.user_id
+      where u.email = $1`,
     [person.email],
   );
   expect(rows).toEqual([{ theme: "dark", time_zone: "Europe/Warsaw" }]);
