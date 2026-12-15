@@ -8,10 +8,8 @@ import { actionTextOf } from "../chat/agent-transcript";
 import {
   browserSupportsSynthesis,
   cancelBrowserSpeech,
-  readBrowserVoices,
   speakWithBrowser,
   subscribeToNothing,
-  subscribeToVoiceChanges,
 } from "./browser-speech";
 import {
   chooseSpeechVoice,
@@ -19,20 +17,7 @@ import {
   READ_ALOUD_LANGUAGE,
   speechErrorMessage,
 } from "./read-aloud";
-import type { SpeechVoice } from "./read-aloud";
-
-export function useSpeechVoices(): SpeechVoice[] {
-  const [voices, setVoices] = useState<SpeechVoice[]>([]);
-
-  useEffect(() => {
-    const load = () => setVoices(readBrowserVoices());
-
-    load();
-    return subscribeToVoiceChanges(load);
-  }, []);
-
-  return voices;
-}
+import { useSpeechVoices } from "./useSpeechVoices";
 
 export type ReadAloud = {
   supported: boolean;
