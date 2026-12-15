@@ -9,7 +9,7 @@ import { NativeSelect, NativeSelectOption } from "@konopskidev/ui/components/nat
 import { Switch } from "@konopskidev/ui/components/switch";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import type { PersonProfile } from "@v2/capabilities";
-import { useActionState, useMemo, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import { updatePreferencesAction } from "../actions";
 
@@ -29,6 +29,7 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
   const [feedback, setFeedback] = useState<{ error: string } | { notice: string } | null>(null);
   const [savingPreference, startTransition] = useTransition();
   const confirmedVoice = useRef(profile.readAloudVoice);
+  const voiceSelect = useRef<HTMLSelectElement>(null);
 
   const choices = useMemo(() => speechVoiceChoices(voices, READ_ALOUD_LANGUAGE), [voices]);
   const storedMissing =
@@ -39,6 +40,10 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
     : feedback !== null && "notice" in feedback
       ? feedback.notice
       : "";
+
+  useEffect(() => {
+    if (voiceSelect.current !== null) voiceSelect.current.value = confirmedVoice.current;
+  }, [choices]);
 
   function savePreference({
     apply,
@@ -159,6 +164,7 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
         <div className="flex flex-col gap-2">
           <Label htmlFor="read-aloud-voice">Voice</Label>
           <NativeSelect
+            ref={voiceSelect}
             id="read-aloud-voice"
             defaultValue={profile.readAloudVoice}
             onChange={(event) => changeVoice(event.currentTarget)}

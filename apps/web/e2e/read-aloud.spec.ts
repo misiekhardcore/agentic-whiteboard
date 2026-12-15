@@ -185,7 +185,7 @@ test("a reply can be read again from its own speaker", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Stop the run" })).toHaveCount(0);
   expect(await spoken(page)).toEqual([]);
 
-  const replay = page.getByRole("button", { name: "Read aloud" }).last();
+  const replay = page.getByRole("button", { name: "Read aloud", exact: true }).last();
   await expect(replay).toBeVisible();
   await replay.click();
 
@@ -220,7 +220,7 @@ test("a reply's speaker stops it instead of starting it again", async ({ page })
     "Stub agent: Plan the schema. Then ship it.",
   );
   await expect(page.getByRole("button", { name: "Stop the run" })).toHaveCount(0);
-  const replay = page.getByRole("button", { name: "Read aloud" }).last();
+  const replay = page.getByRole("button", { name: "Read aloud", exact: true }).last();
   await expect(replay).toBeVisible();
 
   await replay.click();
