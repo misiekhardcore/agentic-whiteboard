@@ -22,7 +22,7 @@ import { createRoomLeases } from "./lease";
 import type { RoomLeases } from "./lease";
 import { authorizeServiceRequest } from "./service-secret";
 
-export type CanvasSyncOptions = {
+export type CanvasServiceOptions = {
   dataDir?: string;
   secret?: string;
   instanceId?: string;
@@ -44,7 +44,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function createCanvasSyncService(options: CanvasSyncOptions = {}) {
+export function createCanvasService(options: CanvasServiceOptions = {}) {
   const dataDir = options.dataDir ?? DEFAULT_DATA_DIR;
   const secret = options.secret ?? DEFAULT_SECRET;
   const instanceId = options.instanceId ?? `canvas-${process.pid}`;
