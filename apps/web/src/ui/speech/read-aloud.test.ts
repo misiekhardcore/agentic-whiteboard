@@ -71,12 +71,17 @@ describe("pendingSpeech", () => {
     expect(spoken("Version 3.14 is out.")).toEqual(["Version 3.14 is out."]);
   });
 
-  it("keeps a common abbreviation inside its sentence", () => {
+  it("keeps a common abbreviation inside its sentence and speaks its pronunciation", () => {
     expect(spoken("Use e.g. this shape. Then stop.")).toEqual([
-      "Use e.g. this shape.",
+      "Use for example this shape.",
       "Then stop.",
     ]);
-    expect(spoken("Dr. Smith wrote it. Done.")).toEqual(["Dr. Smith wrote it.", "Done."]);
+    expect(spoken("Dr. Smith wrote it. Done.")).toEqual(["Doctor Smith wrote it.", "Done."]);
+  });
+
+  it("keeps the sentence terminator when an abbreviation ends the sentence", () => {
+    expect(spoken("Use bananas, etc.")).toEqual(["Use bananas, et cetera."]);
+    expect(spoken("Wait! Really? Yes…")).toEqual(["Wait!", "Really?", "Yes…"]);
   });
 
   it("ends a sentence at punctuation wrapped in markdown emphasis", () => {

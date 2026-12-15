@@ -15,20 +15,26 @@ const TERMINATORS = new Set([".", "!", "?", "…"]);
 
 const CLOSING_MARKS = new Set(['"', "'", "”", "’", "»", ")", "]", "}", "*", "_", "~"]);
 
-const ABBREVIATIONS = new Set([
-  "e.g",
-  "i.e",
-  "etc",
-  "vs",
-  "mr",
-  "mrs",
-  "ms",
-  "dr",
-  "prof",
-  "st",
-  "fig",
-  "approx",
-]);
+const ABBREVIATION_PRONUNCIATIONS: Record<string, string> = {
+  "e.g.": "for example",
+  "i.e.": "that is",
+  "etc.": "et cetera",
+  "vs.": "versus",
+  "Mr.": "Mister",
+  "Mrs.": "Missus",
+  "Ms.": "Miss",
+  "Dr.": "Doctor",
+  "Prof.": "Professor",
+  "St.": "Saint",
+  "Fig.": "Figure",
+  "approx.": "approximately",
+};
+
+const ABBREVIATIONS = new Set(
+  Object.keys(ABBREVIATION_PRONUNCIATIONS).map((abbreviation) =>
+    abbreviation.slice(0, -1).toLowerCase(),
+  ),
+);
 
 const FENCE = "```";
 
@@ -88,24 +94,41 @@ const EMOJI = /\p{Extended_Pictographic}/gu;
 
 const EMOJI_SEQUENCE_MARKS = /\p{Regional_Indicator}|\p{Emoji_Modifier}|\uFE0F|\u200D/gu;
 
+function expandAbbreviations(text: string): string {
+  let expanded = text;
+
+  for (const [abbreviation, spoken] of Object.entries(ABBREVIATION_PRONUNCIATIONS)) {
+    const escaped = abbreviation.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pattern = new RegExp(`(?<!\\w)${escaped}(?!\\w)`, "g");
+
+    expanded = expanded.replace(pattern, (match, offset: number, whole: string) =>
+      offset + match.length === whole.length ? `${spoken}.` : spoken,
+    );
+  }
+
+  return expanded;
+}
+
 function spokenProse(markdown: string): string {
-  return markdown
-    .replace(IMAGE, "$1")
-    .replace(LINK, "$1")
-    .replace(BARE_URL, " ")
-    .replace(INLINE_CODE, "$1")
-    .replace(HEADING, "")
-    .replace(QUOTE, "")
-    .replace(LIST_MARKER, "")
-    .replace(RULE, "")
-    .replace(TABLE_DELIMITER, "")
-    .replace(KEYCAP, "")
-    .replace(EMOJI, "")
-    .replace(EMOJI_SEQUENCE_MARKS, "")
-    .replace(EMPHASIS, "")
-    .replace(/\|/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return expandAbbreviations(
+    markdown
+      .replace(IMAGE, "$1")
+      .replace(LINK, "$1")
+      .replace(BARE_URL, " ")
+      .replace(INLINE_CODE, "$1")
+      .replace(HEADING, "")
+      .replace(QUOTE, "")
+      .replace(LIST_MARKER, "")
+      .replace(RULE, "")
+      .replace(TABLE_DELIMITER, "")
+      .replace(KEYCAP, "")
+      .replace(EMOJI, "")
+      .replace(EMOJI_SEQUENCE_MARKS, "")
+      .replace(EMPHASIS, "")
+      .replace(/\|/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
 }
 
 function baseLanguage(tag: string): string {

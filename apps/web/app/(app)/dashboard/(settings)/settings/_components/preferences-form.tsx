@@ -16,7 +16,7 @@ import { updatePreferencesAction } from "../actions";
 import { setReadAloudAction, setReadAloudVoiceAction } from "@/app/(app)/preferences-actions";
 import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 import { READ_ALOUD_LANGUAGE, speechVoiceChoices } from "@/src/ui/speech/read-aloud";
-import { useSpeechVoices } from "@/src/ui/speech/useSpeechVoices";
+import { useSpeechVoices } from "@/src/ui/speech/useReadAloud";
 
 export function PreferencesForm({ profile }: { profile: PersonProfile }) {
   const { setTheme } = useTheme();

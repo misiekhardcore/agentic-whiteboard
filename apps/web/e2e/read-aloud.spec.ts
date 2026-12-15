@@ -185,7 +185,7 @@ test("a reply can be read again from its own speaker", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Stop the run" })).toHaveCount(0);
   expect(await spoken(page)).toEqual([]);
 
-  const replay = page.getByRole("button", { name: "Read this reply aloud" });
+  const replay = page.getByRole("button", { name: "Read aloud" }).last();
   await expect(replay).toBeVisible();
   await replay.click();
 
@@ -220,16 +220,18 @@ test("a reply's speaker stops it instead of starting it again", async ({ page })
     "Stub agent: Plan the schema. Then ship it.",
   );
   await expect(page.getByRole("button", { name: "Stop the run" })).toHaveCount(0);
-  const replay = page.getByRole("button", { name: "Read this reply aloud" });
+  const replay = page.getByRole("button", { name: "Read aloud" }).last();
   await expect(replay).toBeVisible();
 
   await replay.click();
-  await expect(page.getByRole("button", { name: "Stop reading this reply" })).toBeVisible();
+  await expect
+    .poll(() => spoken(page), { timeout: 15_000, intervals: [50] })
+    .toEqual(["Stub agent: Plan the schema.", "Then ship it."]);
   const queued = await spoken(page);
-  expect(queued).toEqual(["Stub agent: Plan the schema.", "Then ship it."]);
+  const cancelledBefore = await cancelled(page);
 
-  await page.getByRole("button", { name: "Stop reading this reply" }).click();
-  await expect(page.getByRole("button", { name: "Read this reply aloud" })).toBeVisible();
+  await replay.click();
+  await expect.poll(() => cancelled(page)).toBeGreaterThan(cancelledBefore);
   expect(await spoken(page)).toEqual(queued);
 });
 

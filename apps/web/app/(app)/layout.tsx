@@ -34,14 +34,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const usage = shellUsage(billing);
 
   return (
-    <ChangesSurface>
-      <Providers
-        theme={profile?.theme}
-        chat={{
-          readAloud: profile?.readAloud,
-          readAloudVoice: profile?.readAloudVoice,
-        }}
-      >
+    <Providers
+      theme={profile?.theme}
+      chat={{
+        readAloud: profile?.readAloud,
+        readAloudVoice: profile?.readAloudVoice,
+      }}
+    >
+      <ChangesSurface>
         <AppShell
           session={session}
           banner={failure === null ? undefined : <PaymentBanner failure={failure} />}
@@ -51,7 +51,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <RefreshOnChanges keys={[CHANGE_KEYS.credits]} />
           {children}
         </AppShell>
-      </Providers>
-    </ChangesSurface>
+      </ChangesSurface>
+    </Providers>
   );
 }

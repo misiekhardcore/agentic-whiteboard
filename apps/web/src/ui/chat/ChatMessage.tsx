@@ -21,7 +21,7 @@ import {
 } from "@konopskidev/ui/components/tooltip";
 import { CHAT_BRANCH_MARKER } from "@v2/contracts";
 import type { UIMessage } from "ai";
-import { GitBranch, Square, Volume2 } from "lucide-react";
+import { GitBranch } from "lucide-react";
 
 import { actionTextOf } from "./agent-transcript";
 
@@ -62,7 +62,10 @@ export function ChatMessage({
   const actionText = actionTextOf(message);
   const canEdit = mine && !copied && !branching;
   const onCopy = actionText.length > 0 ? copyMessage : undefined;
-  const showSpeaker = !mine && actionText.length > 0 && onRead !== undefined;
+  const onReadAloud =
+    actionText.length > 0 && onRead !== undefined
+      ? () => (speaking ? onStop?.() : onRead(message))
+      : undefined;
   const onRegenerate = !(onRetry === undefined || copied) ? onRetry : undefined;
   const editMessage = onEdit === undefined || !canEdit ? undefined : () => onEdit(message);
 
@@ -99,40 +102,16 @@ export function ChatMessage({
           })}
 
           {actionText.length > 0 &&
-            !!(onRetry !== undefined || onBranch !== undefined || showSpeaker) && (
+            (onRetry !== undefined || onBranch !== undefined || onReadAloud !== undefined) && (
               <MessageFooter>
                 <MessageActions
                   copyValue={actionText}
                   onCopy={onCopy}
+                  onReadAloud={onReadAloud}
                   onRegenerate={onRegenerate}
                   onEdit={editMessage}
                   aria-pressed={editing}
                 />
-
-                {!!showSpeaker && onRead !== undefined && (
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipContent>
-                        {speaking ? "Stop reading this reply" : "Read this reply aloud"}
-                      </TooltipContent>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-muted-foreground"
-                          aria-label={
-                            speaking ? "Stop reading this reply" : "Read this reply aloud"
-                          }
-                          aria-pressed={speaking}
-                          onClick={() => (speaking ? onStop?.() : onRead(message))}
-                        >
-                          {speaking ? <Square aria-hidden /> : <Volume2 aria-hidden />}
-                        </Button>
-                      </TooltipTrigger>
-                    </Tooltip>
-                  </TooltipProvider>
-                )}
 
                 {onBranch !== undefined && (
                   <TooltipProvider>

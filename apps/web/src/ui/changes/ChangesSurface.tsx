@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import type { ReactNode } from "react";
 
-import { ChangesProvider, useChangesDispatch } from "./ChangesProvider";
+import { useChangesDispatch } from "./ChangesProvider";
 import { followsLiveChanges } from "./followsLiveChanges";
 import { useChangeChannels } from "./useChangeChannels";
 
@@ -30,9 +30,9 @@ export function ChangesSurface({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
   return (
-    <ChangesProvider>
+    <>
       <LiveChanges enabled={followsLiveChanges(pathname)} />
       {children}
-    </ChangesProvider>
+    </>
   );
 }

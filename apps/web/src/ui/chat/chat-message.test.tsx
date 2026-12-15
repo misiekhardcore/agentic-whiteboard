@@ -6,6 +6,7 @@ import { ChatMessage } from "./ChatMessage";
 type RowProps = {
   copyValue?: string;
   onCopy?: (value: string) => void | Promise<void>;
+  onReadAloud?: () => void | Promise<void>;
 };
 
 const rows = vi.hoisted((): { props: RowProps }[] => []);
@@ -87,35 +88,53 @@ describe("a chat message", () => {
     expect(markup).toMatch(/data-slot="bubble"[^>]*data-align="end"/);
   });
 
-  it("offers a reply a speaker only when reading is supported, and stops it while speaking", () => {
-    const withSpeaker = renderToStaticMarkup(
+  it("hands the message actions a read handler for replies and prompts when reading is supported", () => {
+    renderToStaticMarkup(
       <ChatMessage
         message={assistant as never}
         onRetry={() => undefined}
         onRead={() => undefined}
       />,
     );
-    const speaking = renderToStaticMarkup(
+    expect(rows.at(-1)?.props.onReadAloud).toBeTypeOf("function");
+
+    renderToStaticMarkup(
+      <ChatMessage message={user as never} onBranch={() => undefined} onRead={() => undefined} />,
+    );
+    expect(rows.at(-1)?.props.onReadAloud).toBeTypeOf("function");
+
+    renderToStaticMarkup(<ChatMessage message={assistant as never} onRetry={() => undefined} />);
+    expect(rows.at(-1)?.props.onReadAloud).toBeUndefined();
+  });
+
+  it("reads the message, and stops it instead while that message speaks", () => {
+    const read = vi.fn();
+    const stop = vi.fn();
+
+    renderToStaticMarkup(
       <ChatMessage
         message={assistant as never}
         onRetry={() => undefined}
-        onRead={() => undefined}
+        onRead={read}
+        onStop={stop}
+      />,
+    );
+    void rows.at(-1)?.props.onReadAloud?.();
+    expect(read).toHaveBeenCalledWith(assistant);
+    expect(stop).not.toHaveBeenCalled();
+
+    renderToStaticMarkup(
+      <ChatMessage
+        message={assistant as never}
+        onRetry={() => undefined}
+        onRead={read}
+        onStop={stop}
         speaking
       />,
     );
-    const unsupported = renderToStaticMarkup(
-      <ChatMessage message={assistant as never} onRetry={() => undefined} />,
-    );
-    const prompt = renderToStaticMarkup(
-      <ChatMessage message={user as never} onBranch={() => undefined} onRead={() => undefined} />,
-    );
-
-    expect(withSpeaker).toContain('aria-label="Read this reply aloud"');
-    expect(withSpeaker).toContain('aria-pressed="false"');
-    expect(speaking).toContain('aria-label="Stop reading this reply"');
-    expect(speaking).toContain('aria-pressed="true"');
-    expect(unsupported).not.toContain("Read this reply aloud");
-    expect(prompt).not.toContain("Read this reply aloud");
+    void rows.at(-1)?.props.onReadAloud?.();
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("copies the message text when the row asks for a copy", async () => {
