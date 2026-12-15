@@ -59,20 +59,9 @@ describe("the profile store", () => {
     });
   });
 
-  it("defaults read aloud to off and no chosen voice when the person has no settings row", async () => {
-    await expect(store.personalSettings("user-ada")).resolves.toEqual({
-      readAloud: false,
-      readAloudVoice: "",
-    });
-  });
-
   it("creates the settings row on the first read aloud save and keeps the stored choice", async () => {
     await store.saveReadAloud({ userId: "user-ada", enabled: true });
 
-    expect(await store.personalSettings("user-ada")).toEqual({
-      readAloud: true,
-      readAloudVoice: "",
-    });
     expect(await store.profile("user-ada")).toMatchObject({
       readAloud: true,
       readAloudVoice: "",
@@ -83,14 +72,14 @@ describe("the profile store", () => {
     await store.saveReadAloud({ userId: "user-ada", enabled: true });
     await store.saveReadAloudVoice({ userId: "user-ada", voice: "Daniel" });
 
-    expect(await store.personalSettings("user-ada")).toEqual({
+    expect(await store.profile("user-ada")).toMatchObject({
       readAloud: true,
       readAloudVoice: "Daniel",
     });
 
     await store.saveReadAloud({ userId: "user-ada", enabled: false });
 
-    expect(await store.personalSettings("user-ada")).toEqual({
+    expect(await store.profile("user-ada")).toMatchObject({
       readAloud: false,
       readAloudVoice: "Daniel",
     });
@@ -100,7 +89,7 @@ describe("the profile store", () => {
     await store.saveReadAloudVoice({ userId: "user-ada", voice: "Daniel" });
     await store.saveReadAloudVoice({ userId: "user-ada", voice: "" });
 
-    expect((await store.personalSettings("user-ada")).readAloudVoice).toBe("");
+    expect((await store.profile("user-ada"))?.readAloudVoice).toBe("");
   });
 
   it("tells an account with a password from one that signs in with a provider", async () => {

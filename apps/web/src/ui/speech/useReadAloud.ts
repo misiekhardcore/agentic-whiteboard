@@ -71,6 +71,14 @@ export function useReadAloud({
       const generation = generationRef.current;
       const voice = chooseSpeechVoice(voices, READ_ALOUD_LANGUAGE, voiceName);
 
+      const settle = () => {
+        queuedRef.current = Math.max(queuedRef.current - 1, 0);
+        if (queuedRef.current === 0) {
+          setIsSpeaking(false);
+          setSpeakingId(null);
+        }
+      };
+
       for (const sentence of sentences) {
         queuedRef.current += 1;
 
@@ -89,20 +97,12 @@ export function useReadAloud({
             },
             onEnd: () => {
               if (!current()) return;
-              queuedRef.current = Math.max(queuedRef.current - 1, 0);
-              if (queuedRef.current === 0) {
-                setIsSpeaking(false);
-                setSpeakingId(null);
-              }
+              settle();
             },
             onError: (code) => {
               if (!current()) return;
-              queuedRef.current = Math.max(queuedRef.current - 1, 0);
+              settle();
               setError(speechErrorMessage(code));
-              if (queuedRef.current === 0) {
-                setIsSpeaking(false);
-                setSpeakingId(null);
-              }
             },
           },
         });
@@ -111,28 +111,32 @@ export function useReadAloud({
     [voices, voiceName],
   );
 
-  const cancel = useCallback(() => {
+  const halt = useCallback(() => {
     const reply = lastAssistantMessage(messagesRef.current);
     if (reply) spokenRef.current.set(reply.id, actionTextOf(reply).length);
 
     generationRef.current += 1;
     queuedRef.current = 0;
     cancelBrowserSpeech();
+  }, []);
+
+  const cancel = useCallback(() => {
+    halt();
     setIsSpeaking(false);
     setSpeakingId(null);
     setError(null);
     skippingRef.current = false;
-  }, []);
+  }, [halt]);
 
   const readMessage = useCallback(
     (message: UIMessage) => {
       const text = actionTextOf(message);
-      if (!supported || text.trim().length === 0) return;
+      if (text.trim().length === 0) return;
 
       cancel();
       speakSentences(pendingSpeech(text, 0, true).utterances, message.id);
     },
-    [cancel, speakSentences, supported],
+    [cancel, speakSentences],
   );
 
   useEffect(() => {
@@ -156,50 +160,29 @@ export function useReadAloud({
     const text = actionTextOf(reply);
     const spoken = spokenRef.current.get(reply.id) ?? 0;
 
-    if (!isBusy) {
-      if (!enabled) {
-        spokenRef.current.set(reply.id, text.length);
-        return;
-      }
-
-      if (!spokenRef.current.has(reply.id)) {
-        spokenRef.current.set(reply.id, text.length);
-        return;
-      }
-
-      const pending = pendingSpeech(text, spoken, true);
-      spokenRef.current.set(reply.id, pending.spoken);
-      speakSentences(pending.utterances, reply.id);
-      return;
-    }
-
     if (!enabled) {
       spokenRef.current.set(reply.id, text.length);
       return;
     }
 
-    if (skippingRef.current) {
+    if (!isBusy && !spokenRef.current.has(reply.id)) {
+      spokenRef.current.set(reply.id, text.length);
+      return;
+    }
+
+    if (isBusy && skippingRef.current) {
       const skipped = pendingSpeech(text, spoken, false);
       spokenRef.current.set(reply.id, skipped.spoken);
       if (skipped.spoken > spoken) skippingRef.current = false;
       return;
     }
 
-    const pending = pendingSpeech(text, spoken, false);
+    const pending = pendingSpeech(text, spoken, !isBusy);
     spokenRef.current.set(reply.id, pending.spoken);
     speakSentences(pending.utterances, reply.id);
   }, [cancel, enabled, isBusy, messages, speakSentences, supported]);
 
-  useEffect(() => {
-    const spoken = spokenRef.current;
-    return () => {
-      const reply = lastAssistantMessage(messagesRef.current);
-      if (reply) spoken.set(reply.id, actionTextOf(reply).length);
-      generationRef.current += 1;
-      queuedRef.current = 0;
-      cancelBrowserSpeech();
-    };
-  }, []);
+  useEffect(() => halt, [halt]);
 
   return { supported, isSpeaking, speakingId, error, cancel, readMessage };
 }

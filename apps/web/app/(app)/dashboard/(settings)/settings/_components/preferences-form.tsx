@@ -35,15 +35,23 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
   const storedMissing = voice.length > 0 && !choices.some((choice) => choice.name === voice);
   const statusText = savingPreference ? "Saving…" : (savedNotice ?? "");
 
-  function changeReadAloud(enabled: boolean) {
-    setReadAloud(enabled);
+  function savePreference({
+    apply,
+    revert,
+    action,
+  }: {
+    apply: () => void;
+    revert: () => void;
+    action: () => Promise<{ ok: true; notice: string } | { ok: false; error: string }>;
+  }) {
+    apply();
     setReadAloudError(null);
     setSavedNotice(null);
 
     startTransition(async () => {
-      const result = await setReadAloudAction(enabled);
+      const result = await action();
       if (!result.ok) {
-        setReadAloud(!enabled);
+        revert();
         setReadAloudError(result.error);
         return;
       }
@@ -52,21 +60,21 @@ export function PreferencesForm({ profile }: { profile: PersonProfile }) {
     });
   }
 
+  function changeReadAloud(enabled: boolean) {
+    savePreference({
+      apply: () => setReadAloud(enabled),
+      revert: () => setReadAloud(!enabled),
+      action: () => setReadAloudAction(enabled),
+    });
+  }
+
   function changeVoice(next: string) {
     const previous = voice;
-    setVoice(next);
-    setReadAloudError(null);
-    setSavedNotice(null);
 
-    startTransition(async () => {
-      const result = await setReadAloudVoiceAction(next);
-      if (!result.ok) {
-        setVoice(previous);
-        setReadAloudError(result.error);
-        return;
-      }
-
-      setSavedNotice(result.notice);
+    savePreference({
+      apply: () => setVoice(next),
+      revert: () => setVoice(previous),
+      action: () => setReadAloudVoiceAction(next),
     });
   }
 

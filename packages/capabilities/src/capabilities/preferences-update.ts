@@ -61,14 +61,14 @@ export const preferencesUpdate = defineCapability<
       return refusal("invalid-input", "Choose a preference to change.");
     }
 
-    if (input.timeZone !== undefined && !knownTimeZone(input.timeZone.trim())) {
+    const timeZone = input.timeZone?.trim();
+    const readAloudVoice = input.readAloudVoice;
+
+    if (timeZone !== undefined && !knownTimeZone(timeZone)) {
       return refusal("invalid-input", "Choose a time zone the browser knows.", {
         fieldErrors: { timeZone: "Choose a time zone the browser knows." },
       });
     }
-
-    const timeZone = input.timeZone?.trim();
-    const readAloudVoice = input.readAloudVoice?.trim();
 
     if (input.theme !== undefined || timeZone !== undefined) {
       await people.updatePreferences({ userId: profile.userId, theme: input.theme, timeZone });

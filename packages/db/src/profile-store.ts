@@ -19,11 +19,6 @@ export type PersonProfileRow = {
   hasPassword: boolean;
 };
 
-export type PersonalSettingsRow = {
-  readAloud: boolean;
-  readAloudVoice: string;
-};
-
 export type AccountChoiceRow = {
   id: string;
   name: string;
@@ -36,7 +31,6 @@ export type ProfileStore = {
   hasPassword(userId: string): Promise<boolean>;
   updateProfile(input: { userId: string; name?: string; image?: string | null }): Promise<void>;
   updatePreferences(input: { userId: string; theme?: Theme; timeZone?: string }): Promise<void>;
-  personalSettings(userId: string): Promise<PersonalSettingsRow>;
   saveReadAloud(input: { userId: string; enabled: boolean }): Promise<void>;
   saveReadAloudVoice(input: { userId: string; voice: string }): Promise<void>;
   accounts(userId: string): Promise<AccountChoiceRow[]>;
@@ -47,8 +41,24 @@ function themeOf(value: string): Theme {
   return value === "light" || value === "dark" ? value : "system";
 }
 
+type UserSettingsChanges = Partial<{
+  theme: Theme;
+  timeZone: string;
+  readAloud: boolean;
+  readAloudVoice: string;
+}>;
+
 export function createProfileStore(source: DatabaseSource): ProfileStore {
   const { database, pool } = resolveDatabase(source);
+
+  async function upsertSettings(userId: string, changes: UserSettingsChanges): Promise<void> {
+    const values = { ...changes, updatedAt: new Date() };
+
+    await database
+      .insert(userSettings)
+      .values({ userId, ...values })
+      .onConflictDoUpdate({ target: userSettings.userId, set: values });
+  }
 
   return {
     async profile(userId) {
@@ -107,54 +117,18 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
     },
 
     async updatePreferences({ userId, theme, timeZone }) {
-      const changes = {
+      await upsertSettings(userId, {
         ...(theme === undefined ? {} : { theme }),
         ...(timeZone === undefined ? {} : { timeZone }),
-        updatedAt: new Date(),
-      };
-
-      await database
-        .insert(userSettings)
-        .values({ userId, ...changes })
-        .onConflictDoUpdate({ target: userSettings.userId, set: changes });
-    },
-
-    async personalSettings(userId) {
-      const rows = await database
-        .select({
-          readAloud: userSettings.readAloud,
-          readAloudVoice: userSettings.readAloudVoice,
-        })
-        .from(userSettings)
-        .where(eq(userSettings.userId, userId))
-        .limit(1);
-
-      const row = rows.at(0);
-
-      return {
-        readAloud: row?.readAloud ?? false,
-        readAloudVoice: row?.readAloudVoice ?? "",
-      };
+      });
     },
 
     async saveReadAloud({ userId, enabled }) {
-      await database
-        .insert(userSettings)
-        .values({ userId, readAloud: enabled, updatedAt: new Date() })
-        .onConflictDoUpdate({
-          target: userSettings.userId,
-          set: { readAloud: enabled, updatedAt: new Date() },
-        });
+      await upsertSettings(userId, { readAloud: enabled });
     },
 
     async saveReadAloudVoice({ userId, voice }) {
-      await database
-        .insert(userSettings)
-        .values({ userId, readAloudVoice: voice, updatedAt: new Date() })
-        .onConflictDoUpdate({
-          target: userSettings.userId,
-          set: { readAloudVoice: voice, updatedAt: new Date() },
-        });
+      await upsertSettings(userId, { readAloudVoice: voice });
     },
 
     async accounts(userId) {

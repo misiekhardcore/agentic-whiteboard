@@ -148,22 +148,24 @@ export function pendingSpeech(reply: string, spoken: number, final: boolean): Pe
     if (text.length > 0) utterances.push(text);
   };
 
+  const consume = (to: number) => {
+    cursor = to;
+    sentenceStart = to;
+    consumed = to;
+  };
+
   while (cursor < reply.length) {
     if (!inFence && reply.startsWith(FENCE, cursor)) {
       speak(reply.slice(sentenceStart, cursor));
       inFence = true;
-      cursor += FENCE.length;
-      sentenceStart = cursor;
-      consumed = cursor;
+      consume(cursor + FENCE.length);
       continue;
     }
 
     if (inFence) {
       if (reply.startsWith(FENCE, cursor)) {
         inFence = false;
-        cursor += FENCE.length;
-        sentenceStart = cursor;
-        consumed = cursor;
+        consume(cursor + FENCE.length);
         continue;
       }
 
@@ -175,9 +177,7 @@ export function pendingSpeech(reply: string, spoken: number, final: boolean): Pe
 
     if (char === "\n") {
       speak(reply.slice(sentenceStart, cursor));
-      cursor += 1;
-      sentenceStart = cursor;
-      consumed = cursor;
+      consume(cursor + 1);
       continue;
     }
 
@@ -188,10 +188,9 @@ export function pendingSpeech(reply: string, spoken: number, final: boolean): Pe
 
       if (end !== null && !abbreviation) {
         speak(reply.slice(sentenceStart, end));
-        cursor = end;
-        while (cursor < reply.length && /\s/.test(reply.charAt(cursor))) cursor += 1;
-        sentenceStart = cursor;
-        consumed = cursor;
+        let next = end;
+        while (next < reply.length && /\s/.test(reply.charAt(next))) next += 1;
+        consume(next);
         continue;
       }
     }

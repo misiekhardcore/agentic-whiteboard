@@ -78,6 +78,18 @@ export async function updatePreferences({
   return result.ok ? { ok: true, notice: "Preferences saved." } : refused(result);
 }
 
+type ReadAloudChoice = { readAloud: boolean; readAloudVoice: string };
+
+async function saveReadAloudPreference(
+  session: SessionActor,
+  headers: Headers,
+  input: { readAloud?: boolean; readAloudVoice?: string },
+  notice: (choice: ReadAloudChoice) => string,
+): Promise<SettingsResult> {
+  const result = await invoke(preferencesUpdate, capabilityContext(session, headers), input);
+  return result.ok ? { ok: true, notice: notice(result) } : refused(result);
+}
+
 export async function saveReadAloud({
   enabled,
   session,
@@ -87,13 +99,12 @@ export async function saveReadAloud({
   session: SessionActor;
   headers: Headers;
 }): Promise<SettingsResult> {
-  const result = await invoke(preferencesUpdate, capabilityContext(session, headers), {
-    readAloud: enabled,
-  });
-
-  return result.ok
-    ? { ok: true, notice: `Saved. Read aloud is ${result.readAloud ? "on" : "off"}.` }
-    : refused(result);
+  return saveReadAloudPreference(
+    session,
+    headers,
+    { readAloud: enabled },
+    (choice) => `Saved. Read aloud is ${choice.readAloud ? "on" : "off"}.`,
+  );
 }
 
 export async function saveReadAloudVoice({
@@ -105,16 +116,13 @@ export async function saveReadAloudVoice({
   session: SessionActor;
   headers: Headers;
 }): Promise<SettingsResult> {
-  const result = await invoke(preferencesUpdate, capabilityContext(session, headers), {
-    readAloudVoice: voice,
-  });
-
-  return result.ok
-    ? {
-        ok: true,
-        notice: `Saved. Replies will be read in ${result.readAloudVoice || "your browser's default voice"}.`,
-      }
-    : refused(result);
+  return saveReadAloudPreference(
+    session,
+    headers,
+    { readAloudVoice: voice },
+    (choice) =>
+      `Saved. Replies will be read in ${choice.readAloudVoice || "your browser's default voice"}.`,
+  );
 }
 
 export async function changePassword({
