@@ -216,6 +216,10 @@ test("a reply's speaker stops it instead of starting it again", async ({ page })
   await signUp(page, "Read Aloud Stop");
 
   await sendPrompt(page, "Plan the schema. Then ship it.");
+  await expect(page.getByTestId("chat-panel")).toContainText(
+    "Stub agent: Plan the schema. Then ship it.",
+  );
+  await expect(page.getByRole("button", { name: "Stop the run" })).toHaveCount(0);
   const replay = page.getByRole("button", { name: "Read this reply aloud" });
   await expect(replay).toBeVisible();
 
@@ -269,6 +273,7 @@ test("read aloud is off by default, and turning it off silences the queue", asyn
 
   await sendPrompt(page, "Plan the schema");
   await expect(page.getByTestId("chat-panel")).toContainText("Stub agent: Plan the schema");
+  await expect(page.getByRole("button", { name: "Stop the run" })).toHaveCount(0);
   expect(await spoken(page)).toEqual([]);
 
   await page.getByRole("button", { name: "Turn on read aloud" }).click();
@@ -279,6 +284,10 @@ test("read aloud is off by default, and turning it off silences the queue", asyn
     .toBe("Stub agent: Plan the schema.");
   await page.getByRole("button", { name: "Turn off read aloud" }).click();
   expect(await cancelled(page)).toBeGreaterThan(0);
+  await expect(page.getByTestId("chat-panel")).toContainText(
+    "Stub agent: Plan the schema. Then ship the release.",
+  );
+  await expect(page.getByRole("button", { name: "Stop the run" })).toHaveCount(0);
 
   await sendPrompt(page, "Plan the schema once more");
   await expect(page.getByTestId("chat-panel")).toContainText(
