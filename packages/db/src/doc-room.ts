@@ -118,7 +118,7 @@ function createSnapshotStore(database: DocRoomDatabase): DocSnapshotStore {
 export function docRoomStores(database: DocRoomDatabase): DocRoomStores {
   return {
     snapshots: createSnapshotStore(database),
-    leases: createPostgresRoomLeaseStore(database),
+    leases: createPostgresRoomLeaseStore({ db: database }),
   };
 }
 

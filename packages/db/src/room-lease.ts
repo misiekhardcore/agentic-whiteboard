@@ -18,46 +18,46 @@ export type RoomLeaseStore = {
 
 type LeaseDatabase = NodePgDatabase<Record<string, never>>;
 
-export function createPostgresRoomLeaseStore(database: LeaseDatabase): RoomLeaseStore {
+export function createPostgresRoomLeaseStore({ db }: { db: LeaseDatabase }): RoomLeaseStore {
   return {
     async acquire({ roomId, holder, ttlSeconds }) {
-      const claimed = await database.execute<{ holder: string }>(sql`
-        insert into "doc_room_lease" ("room_id", "holder", "expires_at")
-        values (${roomId}, ${holder}, now() + (${ttlSeconds}::int * interval '1 second'))
-        on conflict ("room_id") do update
-          set "holder" = excluded."holder",
+      const claimed = await db.execute<{ holder: string }>(sql`
+        INSERT INTO "doc_room_lease" ("room_id", "holder", "expires_at")
+        VALUES (${roomId}, ${holder}, now() + (${ttlSeconds}::int * interval '1 second'))
+        ON CONFLICT ("room_id") DO UPDATE
+          SET "holder" = excluded."holder",
               "expires_at" = excluded."expires_at"
-          where "doc_room_lease"."holder" = excluded."holder"
-             or "doc_room_lease"."expires_at" <= now()
-        returning "holder"
+          WHERE "doc_room_lease"."holder" = excluded."holder"
+             OR "doc_room_lease"."expires_at" <= now()
+        RETURNING "holder"
       `);
 
       if (claimed.rows.length > 0) return { ok: true };
 
-      const current = await database.execute<{ holder: string }>(sql`
-        select "holder" from "doc_room_lease" where "room_id" = ${roomId} limit 1
+      const current = await db.execute<{ holder: string }>(sql`
+        SELECT "holder" FROM "doc_room_lease" WHERE "room_id" = ${roomId} LIMIT 1
       `);
 
       return { ok: false, holder: current.rows.at(0)?.holder ?? null };
     },
 
     async renew({ roomId, holder, ttlSeconds }) {
-      const renewed = await database.execute<{ room_id: string }>(sql`
-        update "doc_room_lease"
-        set "expires_at" = now() + (${ttlSeconds}::int * interval '1 second')
-        where "room_id" = ${roomId}
-          and "holder" = ${holder}
-          and "expires_at" > now()
-        returning "room_id"
+      const renewed = await db.execute<{ room_id: string }>(sql`
+        UPDATE "doc_room_lease"
+        SET "expires_at" = now() + (${ttlSeconds}::int * interval '1 second')
+        WHERE "room_id" = ${roomId}
+          AND "holder" = ${holder}
+          AND "expires_at" > now()
+        RETURNING "room_id"
       `);
 
       return renewed.rows.length > 0;
     },
 
     async release({ roomId, holder }) {
-      await database.execute(sql`
-        delete from "doc_room_lease"
-        where "room_id" = ${roomId} and "holder" = ${holder}
+      await db.execute(sql`
+        DELETE FROM "doc_room_lease"
+        WHERE "room_id" = ${roomId} AND "holder" = ${holder}
       `);
     },
   };
