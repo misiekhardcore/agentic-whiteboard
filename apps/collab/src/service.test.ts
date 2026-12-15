@@ -634,6 +634,31 @@ describe("the document room owner", () => {
     expect(await revisionAt(base)).toBe(0);
   });
 
+  it("stops serving a document room after another instance takes over its lease", async () => {
+    const stores = memoryStores();
+    await stores.snapshots.ensure("doc-1");
+    const first = serviceWith(stores, "instance-a");
+    const second = serviceWith(stores, "instance-b");
+    const firstPort = await first.listen(0);
+    const secondPort = await second.listen(0);
+
+    let closed = false;
+    const client = connect(firstPort, "doc-1", { onClose: () => (closed = true) });
+    await until(() => client.provider.synced);
+
+    stores.holders.delete("doc-1");
+    const takeover = connect(secondPort, "doc-1");
+    await until(() => takeover.provider.synced);
+
+    await first.leases.renewAll();
+    await until(() => closed);
+
+    const snapshot = await fetch(`http://127.0.0.1:${firstPort}/snapshot/doc-1`, {
+      headers: { authorization: `Bearer ${secret}` },
+    });
+    expect(snapshot.status).toBe(409);
+  });
+
   it("refuses a second instance and names the holder", async () => {
     const stores = memoryStores();
     const first = serviceWith(stores, "instance-a");
