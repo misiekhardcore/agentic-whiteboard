@@ -30,7 +30,7 @@ export function useChatThreads({
   showThread,
   clearThread,
 }: {
-  showThread: (thread: AgentThread) => void;
+  showThread: (thread: AgentThread, force?: boolean) => void;
   clearThread: () => void;
 }) {
   const [state, dispatch] = useReducer(chatThreadsReducer, initialChatThreadsState);
@@ -48,7 +48,7 @@ export function useChatThreads({
 
       dispatch({ type: "opened" });
       rememberSelection(threadId);
-      showThread(thread);
+      showThread(thread, true);
     },
     [showThread],
   );

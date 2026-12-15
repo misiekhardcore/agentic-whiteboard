@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  chatRunReducer,
-  idleTurnWatch,
-  initialChatRunState,
-  turnAwaiting,
-  watchTurn,
-} from "./chat-run-state";
+import { chatRunReducer, initialChatRunState, threadReplacesMessages } from "./chat-run-state";
 
 const running = { runId: "run-1", status: "running" as const, abortReason: null };
 
@@ -47,26 +41,10 @@ describe("the chat run state", () => {
     expect(cleared.draft).toBe("keep me");
   });
 
-  it("waits for a sent turn to stream before it reconciles the thread", () => {
-    const idling = watchTurn(turnAwaiting(), "ready");
-
-    expect(idling.settled).toBe(false);
-    expect(idling.watch.awaiting).toBe(true);
-
-    const submitted = watchTurn(idling.watch, "submitted");
-    expect(submitted.settled).toBe(false);
-
-    const streaming = watchTurn(submitted.watch, "streaming");
-    expect(streaming.settled).toBe(false);
-
-    const finished = watchTurn(streaming.watch, "ready");
-    expect(finished.settled).toBe(true);
-    expect(finished.watch.awaiting).toBe(false);
-  });
-
-  it("settles a turn that fails before it streams and ignores idle renders", () => {
-    expect(watchTurn(turnAwaiting(), "error").settled).toBe(true);
-    expect(watchTurn(idleTurnWatch, "ready").settled).toBe(false);
+  it("does not replace local messages while a stream is active unless a thread is opened", () => {
+    expect(threadReplacesMessages(true, false)).toBe(false);
+    expect(threadReplacesMessages(true, true)).toBe(true);
+    expect(threadReplacesMessages(false, false)).toBe(true);
   });
 
   it("names the approval it is deciding, and the error that ends the wait", () => {

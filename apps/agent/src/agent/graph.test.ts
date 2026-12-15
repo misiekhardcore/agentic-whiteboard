@@ -298,6 +298,40 @@ describe("the agent graph", () => {
     expect(deltas[0]?.id.length).toBeGreaterThan(0);
   });
 
+  it("closes an open text part when the model stream fails mid-answer", async () => {
+    class FailingModel extends ScriptedChatModel {
+      constructor() {
+        super([]);
+      }
+
+      override async *_streamResponseChunks(
+        messages: BaseMessage[],
+        options?: { signal?: AbortSignal },
+      ): AsyncGenerator<ChatGenerationChunk> {
+        this.calls.push({ messages, signal: options?.signal });
+
+        yield new ChatGenerationChunk({
+          message: new AIMessageChunk({ content: "Half an" }),
+          text: "Half an",
+        });
+
+        await Promise.resolve();
+        throw new Error("the provider dropped the stream");
+      }
+    }
+
+    const deps = dependencies(new FailingModel());
+
+    await expect(runAgentTurn(deps, "What does the document say?")).rejects.toThrow(
+      "the provider dropped the stream",
+    );
+    expect(deps.emitted.map((chunk) => chunk.type)).toEqual([
+      "text-start",
+      "text-delta",
+      "text-end",
+    ]);
+  });
+
   it("sends no reasoning parts for a model that sends none", async () => {
     const deps = dependencies(new ScriptedChatModel([new AIMessage("Hello.")]));
 

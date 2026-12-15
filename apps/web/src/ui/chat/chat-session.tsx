@@ -21,13 +21,7 @@ import { canvasHandoversOf } from "./canvas-handover";
 import type { CanvasHandover } from "./canvas-handover";
 import { turnBodyFor } from "./chat-context";
 import type { ChatSurfaceContext } from "./chat-context";
-import {
-  chatRunReducer,
-  idleTurnWatch,
-  initialChatRunState,
-  turnAwaiting,
-  watchTurn,
-} from "./chat-run-state";
+import { chatRunReducer, initialChatRunState, threadReplacesMessages } from "./chat-run-state";
 import { useChatThreads } from "./useChatThreads";
 
 import { setReadAloudAction } from "@/app/(app)/preferences-actions";
@@ -75,7 +69,12 @@ function useChatSessionValue({
     [],
   );
 
-  const { messages, sendMessage, setMessages, status, stop, error } = useChat({ transport });
+  const reconcileRef = useRef<() => void>(() => {});
+  const { messages, sendMessage, setMessages, status, stop, error } = useChat({
+    transport,
+    onFinish: () => reconcileRef.current(),
+    onError: () => reconcileRef.current(),
+  });
 
   const [state, dispatch] = useReducer(chatRunReducer, initialChatRunState);
   const { run, approvals, deciding, decisionError, composerNotice, draft, editingMessageId } =
@@ -124,7 +123,7 @@ function useChatSessionValue({
     [setComposerNotice, setDraft],
   );
   const pendingSend = useRef<PendingSend | null>(null);
-  const turn = useRef(idleTurnWatch);
+  const streamActive = useRef(false);
   const announceChanges = useChangesDispatch();
   const seenHandovers = useRef(new Set<string>());
   const knownWorkspaces = useRef(new Set<string>());
@@ -132,7 +131,7 @@ function useChatSessionValue({
   const streaming = status === "submitted" || status === "streaming";
 
   const showThread = useCallback(
-    (thread: AgentThread) => {
+    (thread: AgentThread, force = false) => {
       for (const handover of canvasHandoversOf(thread.messages)) {
         seenHandovers.current.add(handover.id);
       }
@@ -140,7 +139,9 @@ function useChatSessionValue({
         knownWorkspaces.current.add(created.id);
       }
 
-      setMessages(thread.messages);
+      if (threadReplacesMessages(streamActive.current, force)) {
+        setMessages(thread.messages);
+      }
       dispatch({
         type: "thread-shown",
         run: { runId: thread.runId, status: thread.status, abortReason: thread.abortReason },
@@ -178,7 +179,7 @@ function useChatSessionValue({
 
   const sendText = useCallback(
     async (text: string, threadId: string, context: ChatSurfaceContext | null) => {
-      turn.current = turnAwaiting();
+      streamActive.current = true;
 
       await sendMessage({ text }, { body: turnBodyFor(threadId, context) });
     },
@@ -209,7 +210,7 @@ function useChatSessionValue({
 
       sendComposerText("");
       clearAlerts();
-      turn.current = turnAwaiting();
+      streamActive.current = true;
       await sendMessage(
         { text: submission.text },
         {
@@ -247,7 +248,7 @@ function useChatSessionValue({
       }
 
       clearAlerts();
-      turn.current = turnAwaiting();
+      streamActive.current = true;
       await sendMessage(
         { text: textOf(prompt) },
         {
@@ -300,18 +301,20 @@ function useChatSessionValue({
     void sendText(pending.text, selectedId, pending.context);
   }, [selectedId, sendText]);
 
-  useEffect(() => {
-    const watched = watchTurn(turn.current, status);
-    turn.current = watched.watch;
-    if (!watched.settled) return;
-
+  const reconcile = useCallback(() => {
+    if (!streamActive.current) return;
+    streamActive.current = false;
     announceChanges([CHANGE_KEYS.credits]);
 
     void (async () => {
       await load();
       await reloadThreads();
     })();
-  }, [announceChanges, load, reloadThreads, status]);
+  }, [announceChanges, load, reloadThreads]);
+
+  useEffect(() => {
+    reconcileRef.current = reconcile;
+  }, [reconcile]);
 
   useDataChanges(
     [CHANGE_KEYS.threads],

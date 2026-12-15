@@ -7,6 +7,7 @@ import {
   ToolMessage,
 } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
+import { concat } from "@langchain/core/utils/stream";
 import type { BaseCheckpointSaver, LangGraphRunnableConfig } from "@langchain/langgraph";
 import {
   Annotation,
@@ -391,35 +392,6 @@ type StreamingBound = {
   ): Promise<AsyncIterable<BaseMessage>>;
 };
 
-function textDeltaOf(message: BaseMessage): string {
-  const content = (message as { content?: unknown }).content;
-  if (typeof content === "string") return content;
-  if (!Array.isArray(content)) return "";
-
-  return content
-    .map((block) => {
-      if (typeof block !== "object" || block === null) return "";
-      const { type, text, delta } = block as {
-        type?: unknown;
-        text?: unknown;
-        delta?: unknown;
-      };
-      if (type !== "text" && type !== "text_delta") return "";
-      if (typeof text === "string") return text;
-      return typeof delta === "string" ? delta : "";
-    })
-    .join("");
-}
-
-function mergedChunk(left: BaseMessage | null, right: BaseMessage): BaseMessage {
-  if (left === null) return right;
-  if (AIMessageChunk.isInstance(left) && AIMessageChunk.isInstance(right)) {
-    return left.concat(right);
-  }
-
-  return right;
-}
-
 function answerOf(message: BaseMessage): BaseMessage {
   if (!AIMessageChunk.isInstance(message)) return message;
 
@@ -461,34 +433,36 @@ async function streamAnswer(
     textId = null;
   };
 
-  for await (const chunk of stream) {
-    combined = mergedChunk(combined, chunk);
+  try {
+    for await (const chunk of stream) {
+      combined = combined === null ? chunk : concat(combined, chunk);
 
-    const reasoning = reasoningTextOf(chunk);
-    if (reasoning.length > 0) {
-      endText();
-      if (reasoningId === null) {
-        reasoningId = options.newId();
-        options.emit({ type: "reasoning-start", id: reasoningId });
+      const reasoning = reasoningTextOf(chunk);
+      if (reasoning.length > 0) {
+        endText();
+        if (reasoningId === null) {
+          reasoningId = options.newId();
+          options.emit({ type: "reasoning-start", id: reasoningId });
+        }
+        options.emit({ type: "reasoning-delta", id: reasoningId, delta: reasoning });
+        options.onVisible();
       }
-      options.emit({ type: "reasoning-delta", id: reasoningId, delta: reasoning });
-      options.onVisible();
-    }
 
-    const text = textDeltaOf(chunk);
-    if (text.length > 0) {
-      endReasoning();
-      if (textId === null) {
-        textId = options.newId();
-        options.emit({ type: "text-start", id: textId });
+      const text = chunk.text;
+      if (text.length > 0) {
+        endReasoning();
+        if (textId === null) {
+          textId = options.newId();
+          options.emit({ type: "text-start", id: textId });
+        }
+        options.emit({ type: "text-delta", id: textId, delta: text });
+        options.onVisible();
       }
-      options.emit({ type: "text-delta", id: textId, delta: text });
-      options.onVisible();
     }
+  } finally {
+    endReasoning();
+    endText();
   }
-
-  endReasoning();
-  endText();
 
   if (combined === null) throw new Error("the model returned no answer");
 

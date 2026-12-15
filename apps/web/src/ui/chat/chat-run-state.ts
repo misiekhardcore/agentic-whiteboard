@@ -4,31 +4,8 @@ export type ChatRun = Pick<AgentThread, "runId" | "status" | "abortReason">;
 
 export const IDLE_RUN: ChatRun = { runId: null, status: "idle", abortReason: null };
 
-export type ChatTurnWatch = { awaiting: boolean; observed: boolean };
-
-export const idleTurnWatch: ChatTurnWatch = { awaiting: false, observed: false };
-
-export function turnAwaiting(): ChatTurnWatch {
-  return { awaiting: true, observed: false };
-}
-
-export type ChatTurnStatus = "ready" | "submitted" | "streaming" | "error";
-
-export function watchTurn(
-  watch: ChatTurnWatch,
-  status: ChatTurnStatus,
-): { watch: ChatTurnWatch; settled: boolean } {
-  if (!watch.awaiting) return { watch, settled: false };
-
-  if (status === "submitted" || status === "streaming") {
-    return { watch: { awaiting: true, observed: true }, settled: false };
-  }
-
-  if (status === "error" || watch.observed) {
-    return { watch: idleTurnWatch, settled: true };
-  }
-
-  return { watch, settled: false };
+export function threadReplacesMessages(streaming: boolean, force: boolean): boolean {
+  return force || !streaming;
 }
 
 export type ChatRunState = {
