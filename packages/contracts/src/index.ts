@@ -163,6 +163,8 @@ export type {
   MediaStoragePort,
   StoredMediaObject,
 } from "./media";
+export { MODEL_PROVIDERS } from "./model-config";
+export type { ModelConfigView, ModelProvider } from "./model-config";
 export { isRole, ROLES } from "./roles";
 export type { Role } from "./roles";
 export { mintRoomToken, ROOM_TOKEN_TTL_SECONDS, verifyRoomToken } from "./room-token";

@@ -1,4 +1,4 @@
-import type { AuditSummary, JsonValue } from "@v2/contracts";
+import type { AuditSummary, JsonValue, ModelProvider } from "@v2/contracts";
 import { sql } from "drizzle-orm";
 import {
   bigserial,
@@ -377,6 +377,21 @@ export type CreditUsageRow = typeof creditUsage.$inferSelect;
 export type BillingSubscriptionRow = typeof billingSubscription.$inferSelect;
 export type BillingInvoiceRow = typeof billingInvoice.$inferSelect;
 
+export const modelConfig = pgTable("model_config", {
+  accountId: text("account_id").primaryKey(),
+  provider: text("provider").$type<ModelProvider>().notNull(),
+  baseUrl: text("base_url"),
+  modelName: text("model_name").notNull(),
+  keyCiphertext: text("key_ciphertext").notNull(),
+  keyMask: text("key_mask").notNull(),
+  updatedByUserId: text("updated_by_user_id").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  lastFailureReason: text("last_failure_reason"),
+  lastFailedAt: timestamp("last_failed_at", { withTimezone: true }),
+});
+
+export type ModelConfigRow = typeof modelConfig.$inferSelect;
+
 export const agentRun = pgTable(
   "agent_run",
   {
@@ -392,6 +407,9 @@ export const agentRun = pgTable(
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
+    modelSource: text("model_source"),
+    modelProvider: text("model_provider"),
+    modelName: text("model_name"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
