@@ -206,6 +206,7 @@ is a defect.
 | prepared call | The authorizer's answer: the parsed input together with the row it loaded. `invoke` runs the handler with both and does not authorize again. A refusal is the other possible answer. | `packages/capabilities` |
 | room token | A short-lived claim minted by the app naming the actor, room, account and permission. The room owner verifies it and re-checks membership at apply time, because a run outlives a membership.                                                                                                             | `apps/web`             |
 | room lease | The exclusive claim an instance of a room owner holds on one room, with an expiry. A second instance refuses the room and names the holder; an expired lease is the only way to take it over.                                                                                                             | `apps/collab`          |
+| canvas room state store | The four operations a canvas room owner keeps on one room's bookkeeping: read, apply, ack and revoke. The owner holds this port, never a database client; the SQLite adapter is in `packages/db` and a test store is in `apps/collab` test support.                                                       | `packages/db`          |
 
 ## Live changes
 

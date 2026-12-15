@@ -1,12 +1,24 @@
 import type { DatabaseSync } from "node:sqlite";
 
-export type CanvasRoomStateRecord = {
+export type CanvasRoomState = {
   revision: number;
   applied: Record<string, number>;
   revoked: boolean;
 };
 
-const DEFAULT_STATE: CanvasRoomStateRecord = { revision: 1, applied: {}, revoked: false };
+export type CanvasRoomApply = {
+  actionId: string;
+  mode: "server" | "client";
+};
+
+export type CanvasRoomStateStore = {
+  read(): CanvasRoomState;
+  apply(input: CanvasRoomApply): CanvasRoomState;
+  ack(input: { actionId: string; revision: number }): CanvasRoomState | null;
+  revoke(revoked: boolean): CanvasRoomState;
+};
+
+const DEFAULT_STATE: CanvasRoomState = { revision: 1, applied: {}, revoked: false };
 
 export function ensureCanvasRoomStateTable(db: DatabaseSync): void {
   db.exec(`
@@ -45,11 +57,23 @@ function readRevoked(value: unknown): boolean {
   }
 }
 
-export function writeCanvasRoomState(
-  db: DatabaseSync,
-  roomId: string,
-  state: CanvasRoomStateRecord,
-): void {
+function readState(db: DatabaseSync, roomId: string): CanvasRoomState {
+  ensureCanvasRoomStateTable(db);
+  const row = db
+    .prepare("SELECT revision, applied_json, revoked_json FROM canvas_room_state WHERE room_id = ?")
+    .get(roomId) as
+    { revision?: unknown; applied_json?: unknown; revoked_json?: unknown } | undefined;
+
+  if (row === undefined) return { ...DEFAULT_STATE, applied: {} };
+
+  return {
+    revision: typeof row.revision === "number" ? row.revision : DEFAULT_STATE.revision,
+    applied: readApplied(row.applied_json),
+    revoked: readRevoked(row.revoked_json),
+  };
+}
+
+function writeState(db: DatabaseSync, roomId: string, state: CanvasRoomState): void {
   ensureCanvasRoomStateTable(db);
   db.prepare(
     `INSERT INTO canvas_room_state (room_id, revision, applied_json, revoked_json)
@@ -66,28 +90,47 @@ export function writeCanvasRoomState(
   );
 }
 
-export function updateCanvasRoomState(
+export function createSqliteCanvasRoomStateStore(
   db: DatabaseSync,
   roomId: string,
-  change: (state: CanvasRoomStateRecord) => CanvasRoomStateRecord,
-): CanvasRoomStateRecord {
-  const next = change(readCanvasRoomState(db, roomId));
-  writeCanvasRoomState(db, roomId, next);
-  return next;
-}
-
-export function readCanvasRoomState(db: DatabaseSync, roomId: string): CanvasRoomStateRecord {
-  ensureCanvasRoomStateTable(db);
-  const row = db
-    .prepare("SELECT revision, applied_json, revoked_json FROM canvas_room_state WHERE room_id = ?")
-    .get(roomId) as
-    { revision?: unknown; applied_json?: unknown; revoked_json?: unknown } | undefined;
-
-  if (row === undefined) return { ...DEFAULT_STATE, applied: {} };
+): CanvasRoomStateStore {
+  function record(state: CanvasRoomState): CanvasRoomState {
+    writeState(db, roomId, state);
+    return state;
+  }
 
   return {
-    revision: typeof row.revision === "number" ? row.revision : DEFAULT_STATE.revision,
-    applied: readApplied(row.applied_json),
-    revoked: readRevoked(row.revoked_json),
+    read() {
+      return readState(db, roomId);
+    },
+
+    apply({ actionId, mode }) {
+      const state = readState(db, roomId);
+      if (mode === "client") {
+        return record({ ...state, applied: { ...state.applied, [actionId]: 0 } });
+      }
+
+      const revision = state.revision + 1;
+      return record({
+        ...state,
+        revision,
+        applied: { ...state.applied, [actionId]: revision },
+      });
+    },
+
+    ack({ actionId, revision }) {
+      const state = readState(db, roomId);
+      if (state.applied[actionId] !== 0 || revision !== state.revision + 1) return null;
+
+      return record({
+        ...state,
+        revision,
+        applied: { ...state.applied, [actionId]: revision },
+      });
+    },
+
+    revoke(revoked) {
+      return record({ ...readState(db, roomId), revoked });
+    },
   };
 }

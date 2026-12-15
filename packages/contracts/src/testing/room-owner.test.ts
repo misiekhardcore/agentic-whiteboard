@@ -24,6 +24,14 @@ const applyOps: ContentOp[] = [
   },
 ];
 
+const replace = (text: string): ContentOp => ({
+  kind: "replace-block",
+  payload: {
+    blockId: seedBlock.id,
+    block: { id: seedBlock.id, kind: "paragraph", level: null, text },
+  },
+});
+
 const invalidOps: ContentOp[] = [
   {
     kind: "append-block",
@@ -60,5 +68,6 @@ describeRoomOwnerContract("the in-memory room owner", () => ({
       },
     ],
   },
+  duplicateOps: [replace("First write"), replace("Second write")],
   invalidOps,
 }));

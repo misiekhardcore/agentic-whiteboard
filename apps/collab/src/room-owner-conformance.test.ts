@@ -157,6 +157,13 @@ describeRoomOwnerContract("the document room owner", () => {
       },
     },
   ];
+  const replaceBlock = (text: string): ContentOp => ({
+    kind: "replace-block",
+    payload: {
+      blockId: seedBlock.id,
+      block: { id: seedBlock.id, kind: "paragraph", level: null, text },
+    },
+  });
   const invalidOps: ContentOp[] = [
     {
       kind: "append-block",
@@ -191,6 +198,7 @@ describeRoomOwnerContract("the document room owner", () => {
         },
       ],
     },
+    duplicateOps: [replaceBlock("First write"), replaceBlock("Second write")],
     invalidOps,
   };
 
