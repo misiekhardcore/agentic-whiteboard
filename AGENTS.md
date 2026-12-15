@@ -55,11 +55,15 @@ a list inside an issue. The project is the plan.
 - A new issue joins the project in `Backlog`.
 - `Ready` means no open blocker. Claim a ticket by assigning it.
 - Then move it to `In progress`; a PR moves it to `In review`; a merge, `Done`.
-- A PR names the issue it works on in the issue's `Development` section: a
-  closing keyword such as `Closes #151` in the PR body, or a manual link when
-  the PR must not close the issue. Check the section before you ask for review.
-- Every push updates the PR description too, so it still says what the branch
-  now does and how it was checked.
+- A PR names the issue it works on in the issue's `Development` section. A
+  closing keyword such as `Closes #151` links only when the PR targets the
+  default branch, which is `main`. Every PR here targets `v2`, so link the PR
+  with the `addCloseIssueReferences` GraphQL mutation on the issue, and check
+  that the PR's `closingIssuesReferences` names the issue before you ask for
+  review.
+- Keep the issue and the PR current on every push. The description says what
+  the branch now does and how it was checked. Tick an issue checkbox when the
+  push completes its work, never before the push.
 - Blocking is the native blocked-by edge. Never write the order into prose.
 - A wave is a milestone: `Wave 1`, `Wave 2`, `Wave 3`. `Wave 1` is the frontier.
 - A ticket takes the milestone after the wave of the ticket that blocks it.
