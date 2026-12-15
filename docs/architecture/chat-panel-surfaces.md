@@ -93,7 +93,7 @@ survives a thread load and a clear.
 | Area | Decision | Why |
 | --- | --- | --- |
 | Reconcile | `useChat`'s `onFinish` and `onError` reload the thread, the credit meter and the thread list after a sent turn | The stream callbacks fire once when the response ends. Watching `status` transitions raced with `load()` and could reconcile before the turn started or miss the end. |
-| Snapshot | A background `load()` does not replace local messages while a stream is active; opening a thread does | A snapshot taken during a stream has no reply yet, so replacing the messages erased the prompt the person just sent. |
+| Snapshot | A background `load()` never replaces local messages while a stream is active. Opening a thread stops the active stream first, then replaces the messages. | A snapshot taken during a stream has no reply yet, so replacing the messages erased the prompt the person just sent. |
 
 ## Revision 2026-12-10: destructive chat actions ask first
 

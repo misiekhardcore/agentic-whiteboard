@@ -21,7 +21,7 @@ import { canvasHandoversOf } from "./canvas-handover";
 import type { CanvasHandover } from "./canvas-handover";
 import { turnBodyFor } from "./chat-context";
 import type { ChatSurfaceContext } from "./chat-context";
-import { chatRunReducer, initialChatRunState, threadReplacesMessages } from "./chat-run-state";
+import { chatRunReducer, initialChatRunState } from "./chat-run-state";
 import { useChatThreads } from "./useChatThreads";
 
 import { setReadAloudAction } from "@/app/(app)/preferences-actions";
@@ -130,8 +130,16 @@ function useChatSessionValue({
 
   const streaming = status === "submitted" || status === "streaming";
 
+  const endStream = useCallback(async () => {
+    if (!streamActive.current) return;
+    streamActive.current = false;
+    await stop();
+  }, [stop]);
+
   const showThread = useCallback(
-    (thread: AgentThread, force = false) => {
+    (thread: AgentThread) => {
+      if (streamActive.current) return;
+
       for (const handover of canvasHandoversOf(thread.messages)) {
         seenHandovers.current.add(handover.id);
       }
@@ -139,9 +147,7 @@ function useChatSessionValue({
         knownWorkspaces.current.add(created.id);
       }
 
-      if (threadReplacesMessages(streamActive.current, force)) {
-        setMessages(thread.messages);
-      }
+      setMessages(thread.messages);
       dispatch({
         type: "thread-shown",
         run: { runId: thread.runId, status: thread.status, abortReason: thread.abortReason },
@@ -157,7 +163,7 @@ function useChatSessionValue({
   }, [setMessages]);
 
   const { selectedId, createThread, clearAlerts, load, openThread, reloadThreads, ...threads } =
-    useChatThreads({ showThread, clearThread });
+    useChatThreads({ showThread, clearThread, endStream });
 
   const freshHandovers = useCallback((loaded: readonly UIMessage[]): CanvasHandover[] => {
     const fresh = canvasHandoversOf(loaded).filter(

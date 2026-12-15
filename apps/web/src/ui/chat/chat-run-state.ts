@@ -4,10 +4,6 @@ export type ChatRun = Pick<AgentThread, "runId" | "status" | "abortReason">;
 
 export const IDLE_RUN: ChatRun = { runId: null, status: "idle", abortReason: null };
 
-export function threadReplacesMessages(streaming: boolean, force: boolean): boolean {
-  return force || !streaming;
-}
-
 export type ChatRunState = {
   run: ChatRun;
   approvals: AgentApprovalView[];

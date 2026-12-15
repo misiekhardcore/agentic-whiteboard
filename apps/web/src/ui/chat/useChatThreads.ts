@@ -29,9 +29,11 @@ function rememberSelection(threadId: string | null): void {
 export function useChatThreads({
   showThread,
   clearThread,
+  endStream,
 }: {
-  showThread: (thread: AgentThread, force?: boolean) => void;
+  showThread: (thread: AgentThread) => void;
   clearThread: () => void;
+  endStream: () => Promise<void>;
 }) {
   const [state, dispatch] = useReducer(chatThreadsReducer, initialChatThreadsState);
   const choseChat = useRef(false);
@@ -39,6 +41,7 @@ export function useChatThreads({
   const openThread = useCallback(
     async (threadId: string) => {
       dispatch({ type: "opening", threadId });
+      await endStream();
 
       const thread = await fetchThread(threadId);
       if ("error" in thread) {
@@ -48,9 +51,9 @@ export function useChatThreads({
 
       dispatch({ type: "opened" });
       rememberSelection(threadId);
-      showThread(thread, true);
+      showThread(thread);
     },
-    [showThread],
+    [endStream, showThread],
   );
 
   const reloadThreads = useCallback(async (): Promise<ChatThreadSummary[]> => {

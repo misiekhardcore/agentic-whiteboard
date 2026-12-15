@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chatRunReducer, initialChatRunState, threadReplacesMessages } from "./chat-run-state";
+import { chatRunReducer, initialChatRunState } from "./chat-run-state";
 
 const running = { runId: "run-1", status: "running" as const, abortReason: null };
 
@@ -39,12 +39,6 @@ describe("the chat run state", () => {
     expect(cleared.run).toEqual({ runId: null, status: "idle", abortReason: null });
     expect(cleared.approvals).toEqual([]);
     expect(cleared.draft).toBe("keep me");
-  });
-
-  it("does not replace local messages while a stream is active unless a thread is opened", () => {
-    expect(threadReplacesMessages(true, false)).toBe(false);
-    expect(threadReplacesMessages(true, true)).toBe(true);
-    expect(threadReplacesMessages(false, false)).toBe(true);
   });
 
   it("names the approval it is deciding, and the error that ends the wait", () => {
