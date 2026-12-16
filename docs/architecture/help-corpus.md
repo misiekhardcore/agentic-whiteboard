@@ -36,12 +36,15 @@ The splitter runs in `apps/agent/src/help/corpus.ts`.
 1. The page body is split on `##` headings into sections. `@langchain/textsplitters@1.0.2`
    has no `MarkdownHeaderTextSplitter` (upstream is still pending), so this short
    header splitter is local; the rest of the chain uses the package.
-2. Each section is split with `RecursiveCharacterTextSplitter` from
+2. Each section is split with `MarkdownTextSplitter` from
    `@langchain/textsplitters`: `chunkSize: 400`, `chunkOverlap: 60`,
-   `separators: ["\n\n", "\n", ". ", "! ", "? "]`, `keepSeparator: true`, and a token length
-   function of `ceil(words * 4 / 3)` — about 300 words or 400 tokens per window,
-   with 60 tokens (15%) of overlap on wrapped sections. No window may exceed
-   `512` tokens and no chunk ends mid-sentence.
+   `keepSeparator: true`, and a token length function of `ceil(words * 4 / 3)` —
+   about 300 words or 400 tokens per window, with 60 tokens (15%) of overlap on
+   wrapped sections. `MarkdownTextSplitter` is `RecursiveCharacterTextSplitter`
+   with the package's Markdown separators (`##`-level headings, code fences,
+   horizontal rules, paragraphs, lines and spaces), so it splits on Markdown
+   structure instead of a local separator list. No window may exceed `512`
+   tokens and no chunk ends mid-sentence.
 3. Every chunk cites a page url of the form `/help/<slug>#<anchor>`. The first
    chunk of a section uses the heading's anchor; every wrapped chunk after it
    adds a suffix (`<anchor>-2`, `<anchor>-3`, ...). A repeated heading inside a

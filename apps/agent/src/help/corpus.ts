@@ -1,4 +1,4 @@
-import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
+import { MarkdownTextSplitter } from "@langchain/textsplitters";
 import { headingAnchor } from "@v2/capabilities";
 import type { HelpPage } from "@v2/capabilities";
 
@@ -61,11 +61,10 @@ function uniqueAnchor(base: string, used: Set<string>): string {
 }
 
 export async function chunkHelpPages(pages: readonly HelpPage[]): Promise<HelpChunk[]> {
-  const splitter = new RecursiveCharacterTextSplitter({
+  const splitter = new MarkdownTextSplitter({
     chunkSize: CHUNK_SIZE_TOKENS,
     chunkOverlap: CHUNK_OVERLAP_TOKENS,
     keepSeparator: true,
-    separators: ["\n\n", "\n", ". ", "! ", "? "],
     lengthFunction: tokenEstimate,
   });
 
