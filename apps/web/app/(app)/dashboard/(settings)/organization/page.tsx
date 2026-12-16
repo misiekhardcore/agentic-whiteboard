@@ -72,7 +72,7 @@ function OrganizationList({
         {accounts.length === 0 ? (
           <p className="text-muted-foreground text-sm">Nothing here yet.</p>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="stack">
             {accounts.map((account) => (
               <li key={account.id} className="flex items-center justify-between gap-4">
                 <div>
@@ -108,7 +108,7 @@ function PersonalAccountSection({ view }: { view: OrganizationView }) {
             An organization shares its workspaces, documents and agent history with its members.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className="stack">
           {!view.facts.emailVerified && (
             <>
               <Alert>
@@ -163,7 +163,7 @@ function SharedAccountSection({
 
   return (
     <>
-      <header className="flex flex-col gap-1">
+      <header className="stack-tight">
         <h1 className="text-2xl font-semibold">{view.account.name}</h1>
         <p className="text-muted-foreground text-sm">
           Signed in as {personEmail} · your role is {view.role}
@@ -239,7 +239,7 @@ function SharedAccountSection({
           {view.invitations.length === 0 ? (
             <p className="text-muted-foreground text-sm">No pending invitations.</p>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="stack">
               {view.invitations.map((invitation) => (
                 <li key={invitation.id} className="flex items-center justify-between gap-4">
                   <div>

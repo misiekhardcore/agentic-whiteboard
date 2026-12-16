@@ -16,7 +16,7 @@ export function AcceptInvitationForm({ invitationId }: { invitationId: string })
   );
 
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    <form action={formAction} className="stack">
       <input type="hidden" name="invitationId" value={invitationId} />
       {state.error !== null && (
         <Alert variant="destructive">

@@ -40,7 +40,7 @@ export function ResendVerificationForm() {
   );
 
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    <form action={formAction} className="stack">
       <Button type="submit" variant="outline" size="sm" disabled={pending} className="self-start">
         {pending ? "Sending…" : "Resend verification email"}
       </Button>

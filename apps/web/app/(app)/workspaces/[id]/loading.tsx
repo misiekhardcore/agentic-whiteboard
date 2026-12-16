@@ -9,7 +9,7 @@ export default function WorkspaceLoading() {
     >
       <span className="sr-only">Loading workspace</span>
 
-      <div className="flex flex-col gap-3 border-b border-border pb-6">
+      <div className="stack border-b border-border pb-6">
         <Skeleton className="h-3 w-28" />
         <Skeleton className="h-9 w-64 max-w-full" />
       </div>

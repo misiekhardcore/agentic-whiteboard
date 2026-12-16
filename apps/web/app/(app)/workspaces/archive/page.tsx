@@ -28,7 +28,7 @@ export default async function ArchivedWorkspacesPage() {
       <section className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
         <RefreshOnChanges keys={[CHANGE_KEYS.workspaces]} />
 
-        <header className="flex flex-col gap-1">
+        <header className="stack-tight">
           <Link
             href={routes.workspaces}
             className="text-xs text-muted-foreground underline-offset-4 hover:underline"

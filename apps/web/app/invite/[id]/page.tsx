@@ -86,7 +86,7 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[id]
               </CardDescription>
             </CardHeader>
 
-            <CardContent className="flex flex-col gap-4">{content}</CardContent>
+            <CardContent className="stack">{content}</CardContent>
           </Card>
         </div>
       </main>

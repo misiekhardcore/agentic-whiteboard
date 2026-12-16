@@ -53,7 +53,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
 
   return (
     <>
-      <header className="flex flex-col gap-1">
+      <header className="stack-tight">
         <h1 className="font-display text-h2 font-semibold">Billing</h1>
         <p className="text-sm text-muted-foreground">
           What {view.account.name} pays for, and what every plan includes.
@@ -86,8 +86,8 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
           </div>
         </CardHeader>
 
-        <CardContent className="flex flex-col gap-4">
-          <section className="flex flex-col gap-2">
+        <CardContent className="stack">
+          <section className="stack-tight">
             <h2 className="font-display text-h3 font-semibold">The bill</h2>
             <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div>
@@ -111,7 +111,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
             </dl>
           </section>
 
-          <section className="flex flex-col gap-2">
+          <section className="stack-tight">
             <h2 className="font-display text-h3 font-semibold">Your credits</h2>
             <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div>
@@ -156,7 +156,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
         )}
       </Card>
 
-      <section aria-label="Available plans" className="flex flex-col gap-3">
+      <section aria-label="Available plans" className="stack">
         <h2 className="font-display text-h3 font-semibold">Plans</h2>
         {chosenCard === undefined || chosenCard.current ? null : (
           <Alert>

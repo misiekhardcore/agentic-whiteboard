@@ -6,7 +6,7 @@ import { UpgradeForm } from "@/app/(app)/dashboard/(settings)/billing/_component
 
 export function UpgradeOffer({ planName, upgrade }: { planName: string; upgrade: UpgradePath }) {
   return (
-    <div className="flex flex-col gap-2">
+    <div className="stack-tight">
       <div
         className="flex items-center justify-between gap-3 rounded-md border border-primary/40 p-3 ring-1 ring-primary/15"
         aria-current="true"

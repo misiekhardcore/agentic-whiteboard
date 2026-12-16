@@ -15,7 +15,7 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
   const [state, formAction, pending] = useActionState(signInAction, EMPTY_AUTH_FORM_STATE);
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form action={formAction} className="stack">
       <input type="hidden" name="redirectTo" value={redirectTo ?? ""} />
       <FieldGroup>
         <Field>

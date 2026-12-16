@@ -19,7 +19,7 @@ export function SiteFooter() {
             <h2 className="font-mono text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
               {column.title}
             </h2>
-            <ul className="mt-4 flex flex-col gap-2.5">
+            <ul className="mt-4 stack-tight.5">
               {column.links.map((link) => (
                 <li key={link.label}>
                   <Link
@@ -36,7 +36,7 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t">
-        <div className="container-page flex flex-col gap-2 py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+        <div className="container-page stack-tight py-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>{legal}</p>
           <p className="flex items-center gap-2 font-mono tracking-[0.14em] uppercase">
             <span aria-hidden="true" className="size-1 rotate-45 bg-primary/60" />

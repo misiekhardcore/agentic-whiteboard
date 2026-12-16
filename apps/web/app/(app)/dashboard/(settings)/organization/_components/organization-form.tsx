@@ -34,7 +34,7 @@ export function OrganizationForm({
   const nameFieldId = canRename ? "organization-name" : undefined;
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} className="stack">
       <div className="flex items-center gap-4">
         <Avatar className="size-14 rounded-md">
           {logo !== null && <AvatarImage src={logo} alt="" />}

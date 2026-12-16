@@ -5,7 +5,7 @@ export function AudienceStrip() {
 
   return (
     <section aria-labelledby="audience-heading" className="border-b bg-secondary/50">
-      <div className="container-page flex flex-col gap-5 py-7 md:flex-row md:items-center md:justify-between md:gap-10">
+      <div className="container-page stack py-7 md:flex-row md:items-center md:justify-between md:gap-10">
         <div className="max-w-sm">
           <h2
             id="audience-heading"

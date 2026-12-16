@@ -19,7 +19,7 @@ export function ProfileForm({ profile }: { profile: PersonProfile }) {
   const [state, formAction, pending] = useActionState(updateProfileAction, EMPTY_AUTH_FORM_STATE);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} className="stack">
       <div className="flex items-center gap-4">
         <Avatar className="size-14">
           {profile.image !== null && <AvatarImage src={profile.image} alt="" />}

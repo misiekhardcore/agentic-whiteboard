@@ -77,7 +77,7 @@ export function UpgradeForm({
 
   return (
     <>
-      <form action={submit} className="flex flex-col gap-2">
+      <form action={submit} className="stack-tight">
         <input type="hidden" name="planId" value={planId} />
         <Button type="submit" disabled={pending} className="self-start">
           {!!pending && <Spinner />}
@@ -129,7 +129,7 @@ export function ManageForm({ label = "Manage" }: { label?: string }) {
   const buttonLabel = pending ? "Opening…" : label;
 
   return (
-    <form action={formAction} className="flex flex-col gap-2">
+    <form action={formAction} className="stack-tight">
       <Button type="submit" variant="outline" disabled={pending} className="self-start">
         {!!pending && <Spinner />}
         {buttonLabel}

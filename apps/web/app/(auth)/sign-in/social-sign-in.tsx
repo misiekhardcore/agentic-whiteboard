@@ -12,7 +12,7 @@ export function SocialSignIn({ redirectTo }: { redirectTo?: string }) {
 
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <div className="stack">
         {providers.map((provider) => (
           <form key={provider} action={startOAuthAction}>
             <input type="hidden" name="provider" value={provider} />

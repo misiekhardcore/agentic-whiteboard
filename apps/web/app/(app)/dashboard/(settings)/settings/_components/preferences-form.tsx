@@ -49,7 +49,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     preferences.readAloudVoice === "" ? BROWSER_DEFAULT_VOICE : preferences.readAloudVoice;
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form action={formAction} className="stack">
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="preferences-theme">Theme</FieldLabel>
@@ -88,9 +88,9 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
         </Field>
       </FieldGroup>
 
-      <div className="flex flex-col gap-5 border-t border-border pt-5">
+      <div className="stack border-t border-border pt-5">
         <div className="flex items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
+          <div className="stack-tight">
             <Label htmlFor="read-aloud">Read agent replies aloud</Label>
             <p id="read-aloud-description" className="text-muted-foreground text-xs">
               Speaks each sentence as the agent writes it, using your browser&apos;s speech
@@ -107,7 +107,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
           />
         </div>
 
-        <div className="flex flex-col gap-2">
+        <div className="stack-tight">
           <Label htmlFor="read-aloud-voice">Voice</Label>
           <Select name="readAloudVoice" defaultValue={voiceValue} disabled={pending}>
             <SelectTrigger

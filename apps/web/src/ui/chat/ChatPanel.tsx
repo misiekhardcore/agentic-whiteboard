@@ -383,7 +383,7 @@ export function ChatPanel({
             </div>
           </MessageScrollerProvider>
 
-          <div className="flex flex-col gap-2">
+          <div className="stack-tight">
             <ChatContextLine context={context} />
             {!!creditsExhausted && credits !== null && (
               <div

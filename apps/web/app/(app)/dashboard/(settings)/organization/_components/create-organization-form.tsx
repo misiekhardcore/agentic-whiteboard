@@ -18,7 +18,7 @@ export function CreateOrganizationForm() {
   );
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} className="stack">
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="organization-name">Organization name</FieldLabel>

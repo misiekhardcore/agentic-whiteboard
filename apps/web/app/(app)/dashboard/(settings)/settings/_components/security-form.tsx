@@ -17,9 +17,9 @@ export function SecurityForm({ hasPassword }: { hasPassword: boolean }) {
   const [state, formAction, pending] = useActionState(changePasswordAction, EMPTY_AUTH_FORM_STATE);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="stack">
       {hasPassword ? (
-        <form action={formAction} className="flex flex-col gap-4">
+        <form action={formAction} className="stack">
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="current-password">Current password</FieldLabel>

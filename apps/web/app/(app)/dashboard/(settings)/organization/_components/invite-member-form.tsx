@@ -15,7 +15,7 @@ export function InviteMemberForm({ canInviteOwner }: { canInviteOwner: boolean }
   const [state, formAction, pending] = useActionState(inviteMemberAction, EMPTY_AUTH_FORM_STATE);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} className="stack">
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="invite-email">Email</FieldLabel>

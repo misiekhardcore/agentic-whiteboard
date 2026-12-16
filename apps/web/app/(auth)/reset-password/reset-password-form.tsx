@@ -15,7 +15,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   const [state, formAction, pending] = useActionState(resetPasswordAction, EMPTY_AUTH_FORM_STATE);
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form action={formAction} className="stack">
       <input type="hidden" name="token" value={token} />
       <FieldGroup>
         <Field>

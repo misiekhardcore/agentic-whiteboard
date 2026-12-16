@@ -29,7 +29,7 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <header className="flex flex-col gap-1">
+      <header className="stack-tight">
         <h1 className="font-display text-h2 font-semibold">Profile</h1>
         <p className="text-muted-foreground text-sm">
           Your name, picture and preferences follow you to every account and every device.
