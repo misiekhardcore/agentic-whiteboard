@@ -3,15 +3,16 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import type { AcceptInvitationFormState } from "./formState";
+
 import { routes, signInPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
-import { type AuthFormState } from "@/src/server/identity/formState";
 import { acceptInvitation } from "@/src/server/identity/invitations";
 
 export async function acceptInvitationAction(
-  _previous: AuthFormState,
+  _previous: AcceptInvitationFormState,
   formData: FormData,
-): Promise<AuthFormState> {
+): Promise<AcceptInvitationFormState> {
   const invitationId = formData.get("invitationId");
   if (typeof invitationId !== "string" || invitationId.length === 0) {
     return { error: "That invitation link is incomplete." };

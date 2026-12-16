@@ -9,12 +9,12 @@ import { useActionState } from "react";
 
 import { createOrganizationAction } from "../actions";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
+import { initialFormState } from "@/src/ui/forms/formState";
 
 export function CreateOrganizationForm() {
   const [state, formAction, pending] = useActionState(
     createOrganizationAction,
-    EMPTY_AUTH_FORM_STATE,
+    initialFormState({ name: "" }),
   );
 
   return (
@@ -28,7 +28,7 @@ export function CreateOrganizationForm() {
             autoComplete="organization"
             placeholder="Product design"
             maxLength={60}
-            defaultValue={state.values?.name ?? ""}
+            defaultValue={state.values.name}
             required
           />
         </Field>

@@ -11,12 +11,15 @@ import { MEDIA_TYPE_LIST_LABEL } from "@v2/contracts";
 import { useActionState } from "react";
 
 import { updateProfileAction } from "../actions";
+import { EMPTY_UPDATE_PROFILE_FORM_STATE } from "../formState";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 import { initialsOf } from "@/src/ui/initials";
 
 export function ProfileForm({ profile }: { profile: PersonProfile }) {
-  const [state, formAction, pending] = useActionState(updateProfileAction, EMPTY_AUTH_FORM_STATE);
+  const [state, formAction, pending] = useActionState(
+    updateProfileAction,
+    EMPTY_UPDATE_PROFILE_FORM_STATE,
+  );
 
   return (
     <form action={formAction} className="stack">

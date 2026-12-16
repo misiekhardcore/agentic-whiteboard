@@ -9,10 +9,13 @@ import { useActionState } from "react";
 
 import { resetPasswordAction } from "../actions";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
+import { initialFormState } from "@/src/ui/forms/formState";
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const [state, formAction, pending] = useActionState(resetPasswordAction, EMPTY_AUTH_FORM_STATE);
+  const [state, formAction, pending] = useActionState(
+    resetPasswordAction,
+    initialFormState({ password: "" }),
+  );
 
   return (
     <form action={formAction} className="stack">

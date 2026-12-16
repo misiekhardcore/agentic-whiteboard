@@ -9,12 +9,12 @@ import { useActionState } from "react";
 
 import { requestPasswordResetAction } from "../actions";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
+import { initialFormState } from "@/src/ui/forms/formState";
 
 export function ForgotPasswordForm() {
   const [state, formAction, pending] = useActionState(
     requestPasswordResetAction,
-    EMPTY_AUTH_FORM_STATE,
+    initialFormState({ email: "" }),
   );
 
   return (
@@ -28,7 +28,7 @@ export function ForgotPasswordForm() {
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
-            defaultValue={state.values?.email ?? ""}
+            defaultValue={state.values.email}
             required
           />
         </Field>

@@ -6,13 +6,12 @@ import { Spinner } from "@konopskidev/ui/components/spinner";
 import { useActionState } from "react";
 
 import { acceptInvitationAction } from "./actions";
-
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
+import { EMPTY_ACCEPT_INVITATION_FORM_STATE } from "./formState";
 
 export function AcceptInvitationForm({ invitationId }: { invitationId: string }) {
   const [state, formAction, pending] = useActionState(
     acceptInvitationAction,
-    EMPTY_AUTH_FORM_STATE,
+    EMPTY_ACCEPT_INVITATION_FORM_STATE,
   );
 
   return (

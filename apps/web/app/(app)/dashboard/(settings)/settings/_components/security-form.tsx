@@ -9,12 +9,15 @@ import Link from "next/link";
 import { useActionState } from "react";
 
 import { changePasswordAction, signOutEverywhereAction } from "../actions";
+import { EMPTY_CHANGE_PASSWORD_FORM_STATE } from "../formState";
 
 import { routes } from "@/src/routes";
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 
 export function SecurityForm({ hasPassword }: { hasPassword: boolean }) {
-  const [state, formAction, pending] = useActionState(changePasswordAction, EMPTY_AUTH_FORM_STATE);
+  const [state, formAction, pending] = useActionState(
+    changePasswordAction,
+    EMPTY_CHANGE_PASSWORD_FORM_STATE,
+  );
 
   return (
     <div className="stack">

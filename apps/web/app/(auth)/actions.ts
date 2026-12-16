@@ -3,6 +3,13 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import type {
+  RequestPasswordResetFormState,
+  ResetPasswordFormState,
+  SignInFormState,
+  SignUpFormState,
+} from "./formState";
+
 import { routes, signInPath } from "@/src/routes";
 import {
   requestPasswordReset,
@@ -10,7 +17,6 @@ import {
   signIn,
   signUp,
 } from "@/src/server/identity/authentication";
-import { type AuthFormState } from "@/src/server/identity/formState";
 import { isOAuthProvider, startProviderSignIn } from "@/src/server/identity/providerSignIn";
 import { safeRedirectTo } from "@/src/server/identity/safeRedirectTo";
 
@@ -20,9 +26,9 @@ function field(formData: FormData, name: string): string {
 }
 
 export async function signInAction(
-  _previous: AuthFormState,
+  _previous: SignInFormState,
   formData: FormData,
-): Promise<AuthFormState> {
+): Promise<SignInFormState> {
   const email = field(formData, "email").trim();
   const password = field(formData, "password");
   const redirectTo = safeRedirectTo(formData.get("redirectTo"));
@@ -39,9 +45,9 @@ export async function signInAction(
 }
 
 export async function signUpAction(
-  _previous: AuthFormState,
+  _previous: SignUpFormState,
   formData: FormData,
-): Promise<AuthFormState> {
+): Promise<SignUpFormState> {
   const name = field(formData, "name").trim();
   const email = field(formData, "email").trim();
   const password = field(formData, "password");
@@ -58,9 +64,9 @@ export async function signUpAction(
 }
 
 export async function requestPasswordResetAction(
-  _previous: AuthFormState,
+  _previous: RequestPasswordResetFormState,
   formData: FormData,
-): Promise<AuthFormState> {
+): Promise<RequestPasswordResetFormState> {
   const email = field(formData, "email").trim();
 
   if (!email) return { error: "Enter your email address.", values: { email } };
@@ -76,9 +82,9 @@ export async function requestPasswordResetAction(
 }
 
 export async function resetPasswordAction(
-  _previous: AuthFormState,
+  _previous: ResetPasswordFormState,
   formData: FormData,
-): Promise<AuthFormState> {
+): Promise<ResetPasswordFormState> {
   const token = field(formData, "token");
   const password = field(formData, "password");
 

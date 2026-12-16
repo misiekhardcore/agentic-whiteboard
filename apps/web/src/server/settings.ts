@@ -14,10 +14,14 @@ import { capabilityContext } from "./capability-context";
 import { peopleGateway } from "./identity/people-gateway";
 import type { SessionActor } from "./identity/types";
 
-export type SettingsResult =
-  { ok: true; notice: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
+type SettingsFailure = { ok: false; error: string; fieldErrors?: Record<string, string> };
 
-function refused(refusal: Refusal): SettingsResult {
+export type SettingsResult = { ok: true; notice: string } | SettingsFailure;
+
+export type UpdatePreferencesResult =
+  { ok: true; notice: string; preferences: Preferences } | SettingsFailure;
+
+function refused(refusal: Refusal): SettingsFailure {
   if (refusal.fieldErrors === undefined) return { ok: false, error: refusal.error };
 
   return { ok: false, error: refusal.error, fieldErrors: refusal.fieldErrors };
@@ -67,10 +71,16 @@ export async function updatePreferences({
   preferences: Partial<Preferences>;
   session: SessionActor;
   headers: Headers;
-}): Promise<SettingsResult> {
+}): Promise<UpdatePreferencesResult> {
   const result = await invoke(preferencesUpdate, capabilityContext(session, headers), preferences);
 
-  return result.ok ? { ok: true, notice: "Preferences saved." } : refused(result);
+  return result.ok
+    ? {
+        ok: true,
+        notice: "Preferences saved.",
+        preferences: result,
+      }
+    : refused(result);
 }
 
 export async function changePassword({

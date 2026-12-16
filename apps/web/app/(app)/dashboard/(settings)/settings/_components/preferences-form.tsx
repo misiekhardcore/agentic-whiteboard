@@ -19,7 +19,6 @@ import { useActionState, useEffect, useMemo, useRef } from "react";
 
 import { updatePreferencesAction } from "../actions";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
 import {
   BROWSER_DEFAULT_VOICE,
   READ_ALOUD_LANGUAGE,
@@ -35,10 +34,10 @@ const THEME_OPTIONS: readonly { value: Theme; label: string }[] = [
 
 export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   const { setTheme } = useTheme();
-  const [state, formAction, pending] = useActionState(
-    updatePreferencesAction,
-    EMPTY_AUTH_FORM_STATE,
-  );
+  const [state, formAction, pending] = useActionState(updatePreferencesAction, {
+    error: null,
+    values: preferences,
+  });
   const voices = useSpeechVoices();
   const appliedTheme = useRef(preferences.theme);
 
@@ -49,24 +48,21 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   }, [preferences.theme, setTheme]);
 
   const choices = useMemo(() => speechVoiceChoices(voices, READ_ALOUD_LANGUAGE), [voices]);
+  const values = state.values;
   const storedMissing =
-    preferences.readAloudVoice.length > 0 &&
-    !choices.some((choice) => choice.name === preferences.readAloudVoice);
-  const voiceValue =
-    preferences.readAloudVoice === "" ? BROWSER_DEFAULT_VOICE : preferences.readAloudVoice;
-  const savedPreferences = [
-    preferences.theme,
-    preferences.timeZone,
-    preferences.readAloud,
-    preferences.readAloudVoice,
-  ].join("|");
+    values.readAloudVoice.length > 0 &&
+    !choices.some((choice) => choice.name === values.readAloudVoice);
+  const voiceValue = values.readAloudVoice === "" ? BROWSER_DEFAULT_VOICE : values.readAloudVoice;
+  const savedValues = [values.theme, values.timeZone, values.readAloud, values.readAloudVoice].join(
+    "|",
+  );
 
   return (
-    <form key={savedPreferences} action={formAction} className="stack">
+    <form key={savedValues} action={formAction} className="stack">
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="preferences-theme">Theme</FieldLabel>
-          <Select name="theme" defaultValue={preferences.theme} disabled={pending}>
+          <Select name="theme" defaultValue={values.theme} disabled={pending}>
             <SelectTrigger id="preferences-theme" className="w-40">
               <SelectValue />
             </SelectTrigger>
@@ -88,7 +84,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
           <Input
             id="preferences-time-zone"
             name="timeZone"
-            defaultValue={preferences.timeZone}
+            defaultValue={values.timeZone}
             placeholder="Europe/Warsaw"
             disabled={pending}
           />
@@ -109,7 +105,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
             id="read-aloud"
             name="readAloud"
             value="true"
-            defaultChecked={preferences.readAloud}
+            defaultChecked={values.readAloud}
             disabled={pending}
             aria-describedby="read-aloud-description"
           />
@@ -128,8 +124,8 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
             <SelectContent>
               <SelectItem value={BROWSER_DEFAULT_VOICE}>Browser default</SelectItem>
               {!!storedMissing && (
-                <SelectItem value={preferences.readAloudVoice}>
-                  {preferences.readAloudVoice} (not on this device)
+                <SelectItem value={values.readAloudVoice}>
+                  {values.readAloudVoice} (not on this device)
                 </SelectItem>
               )}
               {choices.map((choice) => (

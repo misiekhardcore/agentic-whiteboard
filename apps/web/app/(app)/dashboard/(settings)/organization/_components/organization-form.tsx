@@ -11,7 +11,7 @@ import { useActionState } from "react";
 
 import { updateOrganizationAction } from "../actions";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
+import { initialFormState } from "@/src/ui/forms/formState";
 import { initialsOf } from "@/src/ui/initials";
 
 export function OrganizationForm({
@@ -29,7 +29,7 @@ export function OrganizationForm({
 }) {
   const [state, formAction, pending] = useActionState(
     updateOrganizationAction,
-    EMPTY_AUTH_FORM_STATE,
+    initialFormState({ name: "" }),
   );
   const nameFieldId = canRename ? "organization-name" : undefined;
 
