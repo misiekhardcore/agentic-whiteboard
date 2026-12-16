@@ -7,7 +7,7 @@ import { capabilityNameOf } from "./wire";
 
 type UiPart = UIMessagePart<UIDataTypes, UITools>;
 
-function parseToolOutput(content: unknown): unknown {
+export function parseToolOutput(content: unknown): unknown {
   if (typeof content !== "string") return content;
 
   try {
@@ -64,7 +64,12 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
         toolName: callName,
         state: outputState,
         input: call.args,
-        ...(result === undefined ? {} : { output: parseToolOutput(result.content) }),
+        ...(result === undefined
+          ? {}
+          : {
+              output:
+                result.artifact !== undefined ? result.artifact : parseToolOutput(result.content),
+            }),
       } as UiPart);
     }
 

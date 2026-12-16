@@ -1,13 +1,13 @@
+import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
+import type {
+  HandleLLMNewTokenCallbackFields,
+  NewTokenIndices,
+} from "@langchain/core/callbacks/base";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
-import {
-  AIMessage,
-  AIMessageChunk,
-  HumanMessage,
-  SystemMessage,
-  ToolMessage,
-} from "@langchain/core/messages";
+import { AIMessage, HumanMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
-import { concat } from "@langchain/core/utils/stream";
+import { ensureConfig, mergeConfigs } from "@langchain/core/runnables";
+import type { RunnableConfig } from "@langchain/core/runnables";
 import type { BaseCheckpointSaver, LangGraphRunnableConfig } from "@langchain/langgraph";
 import {
   Annotation,
@@ -20,7 +20,6 @@ import {
   isGraphInterrupt,
 } from "@langchain/langgraph";
 import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
-import type { UIMessageChunk } from "ai";
 
 import { declineMessage } from "./approvals";
 import { cancelledToolResults } from "./messages";
@@ -54,11 +53,9 @@ export type AgentGraphDependencies = {
   authority: AuthorityCheck;
   checkpointer: BaseCheckpointSaver;
   run: AgentRunContext;
-  emit?: (chunk: UIMessageChunk) => void;
   onUsage?: (usage: Usage) => void;
   now?: () => Date;
   signal?: AbortSignal;
-  newId?: () => string;
   approverUserId?: string | null;
   pause?: (ms: number, signal?: AbortSignal) => Promise<void>;
   rateLimitWaits?: number;
@@ -149,6 +146,7 @@ type AgentGraph = {
     input: unknown,
     config: unknown,
   ): Promise<{ messages?: BaseMessage[]; outcome?: AgentOutcome | null; __interrupt__?: unknown }>;
+  stream(input: unknown, config: unknown): Promise<AsyncIterable<unknown>>;
   getState(config: unknown): Promise<Snapshot>;
   updateState(config: unknown, values: unknown): Promise<unknown>;
 };
@@ -319,6 +317,7 @@ function toolResult(call: { id: string; name: string }, result: ToolResult): Too
     tool_call_id: call.id,
     name: call.name,
     content: JSON.stringify(modelFacing(result.output)),
+    artifact: result.output,
     status: result.ok ? "success" : "error",
   });
 }
@@ -385,97 +384,43 @@ function toolCallsOf(message: BaseMessage | undefined) {
   return message !== undefined && AIMessage.isInstance(message) ? (message.tool_calls ?? []) : [];
 }
 
-type StreamingBound = {
-  stream(
+type ModelInvoker = {
+  invoke(
     input: BaseMessage[],
-    options?: { signal?: AbortSignal },
-  ): Promise<AsyncIterable<BaseMessage>>;
+    options?: { signal?: AbortSignal; callbacks?: RunnableConfig["callbacks"] },
+  ): Promise<BaseMessage>;
 };
 
-function answerOf(message: BaseMessage): BaseMessage {
-  if (!AIMessageChunk.isInstance(message)) return message;
+class VisibleOutput extends BaseCallbackHandler {
+  name = "VisibleOutput";
+  spoke = false;
 
-  return new AIMessage({
-    content: message.content,
-    tool_calls: message.tool_calls,
-    invalid_tool_calls: message.invalid_tool_calls,
-    additional_kwargs: message.additional_kwargs,
-    response_metadata: message.response_metadata,
-    usage_metadata: message.usage_metadata,
-    id: message.id,
-    name: message.name,
-  });
-}
+  override handleLLMNewToken(
+    token: string,
+    _idx: NewTokenIndices,
+    _runId: string,
+    _parentRunId?: string,
+    _tags?: string[],
+    fields?: HandleLLMNewTokenCallbackFields,
+  ): void {
+    const chunk = fields?.chunk;
+    const message = chunk !== undefined && "message" in chunk ? chunk.message : undefined;
 
-async function streamAnswer(
-  bound: StreamingBound,
-  messages: BaseMessage[],
-  options: {
-    emit: (chunk: UIMessageChunk) => void;
-    newId: () => string;
-    signal?: AbortSignal;
-    onVisible: () => void;
-  },
-): Promise<BaseMessage> {
-  const stream = await bound.stream(messages, { signal: options.signal });
-  let combined: BaseMessage | null = null;
-  let reasoningId: string | null = null;
-  let textId: string | null = null;
-
-  const endReasoning = () => {
-    if (reasoningId === null) return;
-    options.emit({ type: "reasoning-end", id: reasoningId });
-    reasoningId = null;
-  };
-  const endText = () => {
-    if (textId === null) return;
-    options.emit({ type: "text-end", id: textId });
-    textId = null;
-  };
-
-  try {
-    for await (const chunk of stream) {
-      combined = combined === null ? chunk : concat(combined, chunk);
-
-      const reasoning = reasoningTextOf(chunk);
-      if (reasoning.length > 0) {
-        endText();
-        if (reasoningId === null) {
-          reasoningId = options.newId();
-          options.emit({ type: "reasoning-start", id: reasoningId });
-        }
-        options.emit({ type: "reasoning-delta", id: reasoningId, delta: reasoning });
-        options.onVisible();
-      }
-
-      const text = chunk.text;
-      if (text.length > 0) {
-        endReasoning();
-        if (textId === null) {
-          textId = options.newId();
-          options.emit({ type: "text-start", id: textId });
-        }
-        options.emit({ type: "text-delta", id: textId, delta: text });
-        options.onVisible();
-      }
+    if (message !== undefined) {
+      if (message.text.length > 0 || reasoningTextOf(message).length > 0) this.spoke = true;
+      return;
     }
-  } finally {
-    endReasoning();
-    endText();
+
+    if (token.length > 0) this.spoke = true;
   }
-
-  if (combined === null) throw new Error("the model returned no answer");
-
-  return answerOf(combined);
 }
 
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
-  const newId = dependencies.newId ?? (() => crypto.randomUUID());
 
   async function ask(
-    bound: StreamingBound,
+    bound: ModelInvoker,
     system: string,
     history: readonly BaseMessage[],
   ): Promise<BaseMessage> {
@@ -486,18 +431,14 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     let waited = 0;
 
     for (;;) {
-      let spoke = false;
+      const visible = new VisibleOutput();
+      const callbacks = mergeConfigs(ensureConfig({}) as RunnableConfig, {
+        callbacks: [visible],
+      }).callbacks;
       try {
-        return await streamAnswer(bound, messages, {
-          emit: (chunk) => dependencies.emit?.(chunk),
-          newId,
-          signal,
-          onVisible: () => {
-            spoke = true;
-          },
-        });
+        return await bound.invoke(messages, { signal, callbacks });
       } catch (error) {
-        if (spoke) throw error;
+        if (visible.spoke) throw error;
 
         const limit = limitKindOf(error);
         if (limit === null) throw error;
@@ -527,7 +468,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       return { outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome };
     }
 
-    const bound = definitions.length > 0 ? model.bindTools!(definitions) : model;
+    const bound: ModelInvoker = definitions.length > 0 ? model.bindTools!(definitions) : model;
     const system = run.workspaceId === null ? DASHBOARD_PROMPT : workspacePrompt(run.workspaceId);
 
     const response = await ask(bound, system, state.messages);
@@ -551,14 +492,9 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     }
   };
 
-  const finish = (call: { id: string; name: string }, result: ToolResult) => {
-    dependencies.emit?.({
-      type: "tool-output-available",
-      toolCallId: call.id,
-      output: result.output,
-    });
-    return { messages: [toolResult(call, result)] };
-  };
+  const finish = (call: { id: string; name: string }, result: ToolResult) => ({
+    messages: [toolResult(call, result)],
+  });
 
   async function tools(payload: {
     call: { id?: string; name: string; args: Record<string, unknown> };
@@ -574,13 +510,6 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
         outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome,
       };
     }
-
-    dependencies.emit?.({
-      type: "tool-input-available",
-      toolCallId,
-      toolName: capabilityName,
-      input: call.args,
-    });
 
     const target = { id: toolCallId, name: call.name };
 
@@ -633,17 +562,13 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       decision: decision?.type === "revise" ? "revise" : "reject",
       note: decision?.note ?? null,
     });
-    dependencies.emit?.({
-      type: "tool-output-available",
-      toolCallId,
-      output: { ok: false, code: "forbidden", error: message },
-    });
     return {
       messages: [
         new ToolMessage({
           tool_call_id: toolCallId,
           name: call.name,
           content: message,
+          artifact: { ok: false, code: "forbidden", error: message },
           status: "error",
         }),
       ],
@@ -667,11 +592,47 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     .compile({ checkpointer: dependencies.checkpointer }) as unknown as AgentGraph;
 }
 
-export async function runAgentTurn(
+export type AgentTurnSettled = { ok: true; outcome: AgentOutcome } | { ok: false; error: unknown };
+
+export type AgentTurn = {
+  events: AsyncIterable<unknown>;
+  result: Promise<AgentTurnSettled>;
+  toolOutputs: Map<string, unknown>;
+};
+
+function eventParts(event: unknown): { mode: unknown; data: unknown } {
+  if (!Array.isArray(event)) return { mode: null, data: null };
+  if (event.length === 3) return { mode: event[1], data: event[2] };
+  return { mode: event[0], data: event[1] };
+}
+
+function recordToolOutputs(event: unknown, toolOutputs: Map<string, unknown>): void {
+  const { mode, data } = eventParts(event);
+
+  if (mode === "messages" && Array.isArray(data)) {
+    const message: unknown = data[0];
+    if (ToolMessage.isInstance(message) && message.artifact !== undefined) {
+      toolOutputs.set(message.tool_call_id, message.artifact);
+    }
+  }
+
+  if (mode === "values" && typeof data === "object" && data !== null && "messages" in data) {
+    const messages = (data as { messages?: unknown }).messages;
+    if (!Array.isArray(messages)) return;
+
+    for (const message of messages) {
+      if (ToolMessage.isInstance(message) && message.artifact !== undefined) {
+        toolOutputs.set(message.tool_call_id, message.artifact);
+      }
+    }
+  }
+}
+
+export async function streamAgentTurn(
   dependencies: AgentGraphDependencies,
   text: string,
   options: { retry?: boolean } = {},
-): Promise<AgentOutcome> {
+): Promise<AgentTurn> {
   const graph = createAgentGraph(dependencies);
   const config = configOf(dependencies);
 
@@ -688,35 +649,76 @@ export async function runAgentTurn(
     last !== undefined &&
     HumanMessage.isInstance(last) &&
     last.id === dependencies.run.messageId;
+  const input = reusesStoredPrompt
+    ? { outcome: null }
+    : {
+        messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
+        outcome: null,
+      };
 
-  let finalState: {
-    messages?: BaseMessage[];
-    outcome?: AgentOutcome | null;
-    __interrupt__?: unknown;
-  };
-  try {
-    finalState = await graph.invoke(
-      reusesStoredPrompt
-        ? { outcome: null }
-        : {
-            messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
-            outcome: null,
-          },
-      { ...config, signal: dependencies.signal },
-    );
-  } catch (error) {
-    if (isGraphInterrupt(error)) {
-      return { status: "awaiting_approval" };
+  const toolOutputs = new Map<string, unknown>();
+  let settle!: (settled: AgentTurnSettled) => void;
+  const result = new Promise<AgentTurnSettled>((resolve) => {
+    settle = resolve;
+  });
+
+  const events = (async function* (): AsyncGenerator<unknown> {
+    let finalOutcome: AgentOutcome | null = null;
+    let interrupted = false;
+    let failure: unknown = null;
+
+    try {
+      const stream = await graph.stream(input, {
+        ...config,
+        streamMode: ["values", "messages"],
+        signal: dependencies.signal,
+      });
+
+      for await (const event of stream) {
+        const { mode, data } = eventParts(event);
+
+        if (mode === "values" && typeof data === "object" && data !== null) {
+          const state = data as { outcome?: AgentOutcome | null; __interrupt__?: unknown };
+          if ("outcome" in state) finalOutcome = state.outcome ?? null;
+          interrupted = state.__interrupt__ !== undefined;
+        }
+
+        recordToolOutputs(event, toolOutputs);
+        yield event;
+      }
+    } catch (error) {
+      if (isGraphInterrupt(error)) {
+        interrupted = true;
+      } else {
+        try {
+          finalOutcome = endingOrThrow(dependencies, error);
+        } catch (unhandled) {
+          failure = unhandled;
+        }
+      }
+    } finally {
+      if (failure !== null) settle({ ok: false, error: failure });
+      else if (interrupted) settle({ ok: true, outcome: { status: "awaiting_approval" } });
+      else settle({ ok: true, outcome: finalOutcome ?? { status: "idle" } });
     }
-    return endingOrThrow(dependencies, error);
+  })();
+
+  return { events, result, toolOutputs };
+}
+
+export async function runAgentTurn(
+  dependencies: AgentGraphDependencies,
+  text: string,
+  options: { retry?: boolean } = {},
+): Promise<AgentOutcome> {
+  const turn = await streamAgentTurn(dependencies, text, options);
+  for await (const event of turn.events) {
+    void event;
   }
 
-  if (finalState.__interrupt__ !== undefined) {
-    return { status: "awaiting_approval" };
-  }
-
-  const outcome = finalState.outcome ?? null;
-  return outcome ?? { status: "idle" };
+  const settled = await turn.result;
+  if (!settled.ok) throw settled.error;
+  return settled.outcome;
 }
 
 export async function resumeAgentTurn(

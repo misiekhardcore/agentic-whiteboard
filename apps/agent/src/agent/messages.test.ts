@@ -91,6 +91,33 @@ describe("the checkpoint-to-UI converter", () => {
     ]);
   });
 
+  it("shows the panel artifact whole while the model reads the trimmed content", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [{ id: "call-1", name: "canvas.create", args: { shapes: [] } }],
+      }),
+      new ToolMessage({
+        tool_call_id: "call-1",
+        name: "canvas.create",
+        content: JSON.stringify({ ok: true, shapeIds: ["shape:card-1"] }),
+        artifact: {
+          ok: true,
+          shapeIds: ["shape:card-1"],
+          records: { shapes: [{ id: "shape:card-1" }], bindings: [], remove: [] },
+        },
+      }),
+    ];
+
+    expect(toUiMessages(messages).at(0)?.parts.at(0)).toMatchObject({
+      output: {
+        shapeIds: ["shape:card-1"],
+        records: { shapes: [{ id: "shape:card-1" }], bindings: [], remove: [] },
+      },
+    });
+  });
+
   it("shows a call without a result as still waiting for one", () => {
     const messages = [
       new AIMessage({

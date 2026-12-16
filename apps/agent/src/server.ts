@@ -38,7 +38,6 @@ import {
 } from "@v2/http";
 import { createRoomClient, serviceFromEnvironment } from "@v2/room-client";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
-import type { UIMessageChunk } from "ai";
 
 import { agentBilling } from "./agent/billing";
 import { createPostgresCheckpointer } from "./agent/checkpoint";
@@ -47,7 +46,7 @@ import {
   pendingApprovals,
   readCheckpoint,
   resumeAgentTurn,
-  runAgentTurn,
+  streamAgentTurn,
 } from "./agent/graph";
 import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
 import { branchPrefix, lastHumanText, messageTarget, toUiMessages } from "./agent/messages";
@@ -55,6 +54,7 @@ import { modelFromEnvironment } from "./agent/model";
 import { isFirstTurn, nameThread, titleModelFromEnvironment } from "./agent/title";
 import { agentWorkspaces, createToolCatalog } from "./agent/tools";
 import type { AgentRunContext, ToolCatalog } from "./agent/tools";
+import { toAgentUiStream } from "./agent/ui-stream";
 import { helpEmbeddingsFromEnvironment } from "./help/embeddings";
 import { createHelpSearcher } from "./help/vector-store";
 
@@ -479,12 +479,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     sendJson(response, 200, { ok: true });
   }
 
-  async function advance(
+  async function advance<T>(
     deps: Resolved,
     run: AgentRun,
-    emit: (chunk: UIMessageChunk) => void,
-    step: (graph: AgentGraphDependencies) => Promise<AgentOutcome>,
-  ): Promise<AgentOutcome> {
+    step: (graph: AgentGraphDependencies) => Promise<T>,
+  ): Promise<T> {
     const holder = `agent-${process.pid}-${deps.newId()}`;
     const claimed = await deps.store.claimLease({
       runId: run.id,
@@ -516,13 +515,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         authority: authorityFor(deps, run.id),
         checkpointer: deps.checkpointer as BaseCheckpointSaver,
         run: contextOf(run),
-        emit,
         now: deps.now,
         onUsage: (usage: Usage) => {
           void deps.store.addUsage(run.id, usage, deps.now()).catch(() => undefined);
         },
         signal: controller.signal,
-        newId: deps.newId,
       });
     } finally {
       clearInterval(heartbeat);
@@ -583,12 +580,29 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const stream = createUIMessageStream({
       execute: async ({ writer }) => {
         try {
-          const outcome = await advance(
-            deps,
-            run,
-            (chunk) => writer.write(chunk),
-            (graph) => runAgentTurn(graph, text, { retry }),
-          );
+          const outcome = await advance(deps, run, async (graph) => {
+            const turn = await streamAgentTurn(graph, text, { retry });
+            const reader = toAgentUiStream(turn.events, turn.toolOutputs).getReader();
+
+            try {
+              for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                writer.write(
+                  value.type === "error"
+                    ? { type: "error", errorText: failureCopy("service-error") }
+                    : value,
+                );
+              }
+            } finally {
+              reader.releaseLock();
+            }
+
+            const settled = await turn.result;
+            if (!settled.ok) throw settled.error;
+            return settled.outcome;
+          });
           await closeRun(deps, run, outcome);
 
           if (outcome.status === "failed") {
@@ -703,12 +717,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     };
     let outcome: AgentOutcome;
     try {
-      outcome = await advance(
-        deps,
-        reopened,
-        () => undefined,
-        (graph) => resumeAgentTurn(graph, answer),
-      );
+      outcome = await advance(deps, reopened, (graph) => resumeAgentTurn(graph, answer));
     } catch (error) {
       console.error("[agent] approval resume failed", error);
       await closeRun(deps, reopened, { status: "failed", reason: "service-error" });

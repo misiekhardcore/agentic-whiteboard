@@ -1,28 +1,24 @@
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { ChatGroq } from "@langchain/groq";
-import { ChatOpenAI } from "@langchain/openai";
+import { ChatOpenRouter } from "@langchain/openrouter";
 import { describe, expect, it } from "vitest";
 
-import type { ModelEnvironment } from "./model";
 import { modelFromEnvironment } from "./model";
-
-function openAiModelOf(env: ModelEnvironment) {
-  const model = modelFromEnvironment(env);
-  if (!(model instanceof ChatOpenAI)) throw new Error("the agent did not build a ChatOpenAI");
-
-  return model;
-}
 
 describe("choosing the chat model from the environment", () => {
   it("uses the selected provider, its base url and the use case model", () => {
-    const model = openAiModelOf({
+    const model = modelFromEnvironment({
       CHAT_AI_PROVIDER: "openrouter",
       CHAT_AI_MODEL: "google/gemini-3-flash-preview",
       OPENROUTER_API_KEY: "sk-or-test",
       OPENROUTER_BASE_URL: "https://openrouter.ai/api/v1",
     });
 
-    expect(model.clientConfig.baseURL).toBe("https://openrouter.ai/api/v1");
+    if (!(model instanceof ChatOpenRouter)) {
+      throw new Error("the agent did not build a ChatOpenRouter");
+    }
+
+    expect(model.baseURL).toBe("https://openrouter.ai/api/v1");
     expect(model.model).toBe("google/gemini-3-flash-preview");
   });
 

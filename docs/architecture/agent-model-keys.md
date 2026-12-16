@@ -75,7 +75,7 @@ owner/admin            web (Next)                        agent
     │                     │◄───────────────────────────────┤
     │                     │                                ├─ read model_config
     │                     │                                ├─ open(ciphertext, kek, orgId)
-    │                     │                                ├─ ChatOpenAI / ChatGroq
+    │                     │                                ├─ ChatOpenAI / ChatGroq / ChatOpenRouter
     │                     │                                ├─ record source, provider, name
     │                     │                                │  on agent_run
 ```

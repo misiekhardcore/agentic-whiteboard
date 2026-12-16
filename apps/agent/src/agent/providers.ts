@@ -6,6 +6,7 @@ import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { ChatGroq } from "@langchain/groq";
 import type { ChatGroqInput } from "@langchain/groq";
 import { ChatOpenAI } from "@langchain/openai";
+import { ChatOpenRouter } from "@langchain/openrouter";
 import { type Environment, envValue, required, requiredAll } from "@v2/config/env/read";
 
 export const PROVIDER_PREFIXES = {
@@ -78,6 +79,19 @@ export function chatModelFromEnvironment(
   const selectedBy = `${selection.useCase}_AI_PROVIDER`;
   const credentials = providerCredentials(env, selection.provider, selectedBy);
   const { model } = selection;
+
+  if (credentials.provider === "openrouter") {
+    return new ChatOpenRouter({
+      apiKey: credentials.apiKey,
+      model,
+      baseURL: credentials.baseUrl,
+      temperature: 0,
+      ...(options.maxRetries === undefined ? {} : { maxRetries: options.maxRetries }),
+      ...(options.reasoningEffort === undefined
+        ? {}
+        : { modelKwargs: { reasoning_effort: options.reasoningEffort } }),
+    });
+  }
 
   if (credentials.provider === "gemini") {
     return new ChatGoogleGenerativeAI({

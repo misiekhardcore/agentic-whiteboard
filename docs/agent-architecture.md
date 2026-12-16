@@ -4,7 +4,7 @@
 
 > **Layer 6 detail.** This document is the agent service of the v2 platform in
 > [platform-layers](architecture/platform-layers.md). Two rows below are superseded
-> for that service: the model call is LangChain's `ChatOpenAI` inside `apps/agent`
+> for that service: the model call is a LangChain chat model inside `apps/agent`
 > with the `@ai-sdk/langchain` adapter at the edge, and `approve` gates every write
 > rather than a declared subset. Everything else — the capability kernel, checkpoint
 > ownership, leases, commit mechanics and credit reservation — stands.
