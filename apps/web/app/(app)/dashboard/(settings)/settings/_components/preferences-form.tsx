@@ -15,7 +15,7 @@ import {
 import { Switch } from "@konopskidev/ui/components/switch";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import type { Preferences, Theme } from "@v2/capabilities";
-import { useActionState, useMemo } from "react";
+import { useActionState, useEffect, useMemo, useRef } from "react";
 
 import { updatePreferencesAction } from "../actions";
 
@@ -40,6 +40,13 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     EMPTY_AUTH_FORM_STATE,
   );
   const voices = useSpeechVoices();
+  const shownTheme = useRef(preferences.theme);
+
+  useEffect(() => {
+    if (preferences.theme === shownTheme.current) return;
+    shownTheme.current = preferences.theme;
+    setTheme(preferences.theme);
+  }, [preferences.theme, setTheme]);
 
   const choices = useMemo(() => speechVoiceChoices(voices, READ_ALOUD_LANGUAGE), [voices]);
   const storedMissing =
@@ -47,9 +54,15 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     !choices.some((choice) => choice.name === preferences.readAloudVoice);
   const voiceValue =
     preferences.readAloudVoice === "" ? BROWSER_DEFAULT_VOICE : preferences.readAloudVoice;
+  const savedPreferences = [
+    preferences.theme,
+    preferences.timeZone,
+    preferences.readAloud,
+    preferences.readAloudVoice,
+  ].join("|");
 
   return (
-    <form action={formAction} className="stack">
+    <form key={savedPreferences} action={formAction} className="stack">
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="preferences-theme">Theme</FieldLabel>
