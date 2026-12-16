@@ -1,6 +1,10 @@
-import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
+import type {
+  BaseChatModel,
+  BaseChatModelParams,
+} from "@langchain/core/language_models/chat_models";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { ChatGroq } from "@langchain/groq";
+import type { ChatGroqInput } from "@langchain/groq";
 import { ChatOpenAI } from "@langchain/openai";
 import { type Environment, envValue, required, requiredAll } from "@v2/config/env/read";
 
@@ -62,18 +66,9 @@ export function chatSelectionFromEnvironment(
 }
 
 export type ChatModelOptions = {
-  maxRetries?: number;
+  maxRetries?: BaseChatModelParams["maxRetries"];
   reasoningEffort?: string;
 };
-
-function groqReasoningEffort(
-  value: string,
-): "none" | "default" | "low" | "medium" | "high" | undefined {
-  const choices = ["none", "default", "low", "medium", "high"];
-  return choices.includes(value)
-    ? (value as "none" | "default" | "low" | "medium" | "high")
-    : undefined;
-}
 
 export function chatModelFromEnvironment(
   env: Environment,
@@ -94,16 +89,14 @@ export function chatModelFromEnvironment(
   }
 
   if (credentials.provider === "groq") {
-    const reasoningEffort =
-      options.reasoningEffort === undefined
-        ? undefined
-        : groqReasoningEffort(options.reasoningEffort);
     return new ChatGroq({
       apiKey: credentials.apiKey,
       model,
       temperature: 0,
       baseUrl: credentials.baseUrl,
-      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+      ...(options.reasoningEffort === undefined
+        ? {}
+        : { reasoningEffort: options.reasoningEffort as ChatGroqInput["reasoningEffort"] }),
     });
   }
 

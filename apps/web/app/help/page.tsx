@@ -1,3 +1,11 @@
+import { Badge } from "@konopskidev/ui/components/badge";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@konopskidev/ui/components/card";
 import { readHelpPages } from "@v2/help-docs";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -12,13 +20,11 @@ export default async function HelpPage() {
   const pages = await readHelpPages();
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-12 sm:px-6">
-      <header className="flex flex-col gap-2">
-        <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
-          WorkspAIce help
-        </p>
-        <h1 className="font-display text-h1">Help</h1>
-        <p className="text-sm text-muted-foreground">
+    <main className="container-prose stack-loose py-12">
+      <header className="stack-tight">
+        <p className="eyebrow">WorkspAIce help</p>
+        <h1 className="page-title">Help</h1>
+        <p className="text-muted-foreground">
           Short pages on how the product works, from your first workspace to billing and security.
         </p>
       </header>
@@ -26,23 +32,28 @@ export default async function HelpPage() {
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {pages.map((page) => (
           <li key={page.slug}>
-            <Link
-              href={`/help/${page.slug}`}
-              className="card flex h-full flex-col gap-2 p-5 transition-colors hover:border-foreground/30"
-            >
-              <h2 className="font-display text-lg font-semibold">{page.title}</h2>
-              <p className="text-sm text-muted-foreground">{page.summary}</p>
-              <div className="mt-auto flex flex-wrap gap-1.5 pt-2">
-                {page.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            </Link>
+            <Card interactive className="h-full">
+              <Link
+                href={`/help/${page.slug}`}
+                className="flex h-full flex-col text-inherit no-underline"
+              >
+                <CardHeader>
+                  <CardTitle asChild>
+                    <h2>{page.title}</h2>
+                  </CardTitle>
+                  <CardDescription>{page.summary}</CardDescription>
+                </CardHeader>
+                <CardContent className="mt-auto">
+                  <div className="flex flex-wrap gap-1.5">
+                    {page.tags.map((tag) => (
+                      <Badge key={tag} variant="tag">
+                        {tag}
+                      </Badge>
+                    ))}
+                  </div>
+                </CardContent>
+              </Link>
+            </Card>
           </li>
         ))}
       </ul>

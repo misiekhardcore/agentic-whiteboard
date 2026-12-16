@@ -12,8 +12,7 @@ export type HelpRecordStore = Pick<
 
 export function createHelpRecordManager(store: HelpRecordStore): RecordManagerInterface {
   return {
-    createSchema: () =>
-      Promise.reject(new Error("The help index schema is owned by the database migration.")),
+    createSchema: () => Promise.resolve(),
 
     getTime: () => store.now(),
 

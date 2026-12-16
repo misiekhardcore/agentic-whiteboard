@@ -1,3 +1,12 @@
+import { Badge } from "@konopskidev/ui/components/badge";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@konopskidev/ui/components/breadcrumb";
 import { HELP_PAGE_SLUGS } from "@v2/capabilities";
 import { readHelpPage } from "@v2/help-docs";
 import type { Metadata } from "next";
@@ -26,26 +35,38 @@ export default async function HelpPageView({ params }: PageProps<"/help/[slug]">
   if (page === null) notFound();
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-12 sm:px-6">
-      <header className="flex flex-col gap-2 border-b border-border pb-6">
-        <Link
-          href="/help"
-          className="text-xs text-muted-foreground underline-offset-4 hover:underline"
-        >
-          ← All help pages
-        </Link>
-        <h1 className="font-display text-h1">{page.title}</h1>
-        <p className="text-sm text-muted-foreground">{page.summary}</p>
+    <main className="container-prose stack-loose py-12">
+      <header className="stack-tight border-b border-border pb-6">
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink asChild>
+                <Link href="/help">Help</Link>
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem>
+              <BreadcrumbPage>{page.title}</BreadcrumbPage>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        <h1 className="page-title">{page.title}</h1>
+        <p className="text-muted-foreground">{page.summary}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {page.tags.map((tag) => (
+            <Badge key={tag} variant="tag">
+              {tag}
+            </Badge>
+          ))}
+        </div>
       </header>
 
-      <article className="flex flex-col gap-3 text-sm leading-6 [&_a]:underline [&_a]:underline-offset-4 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_h2]:mt-6 [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:font-semibold [&_li]:ml-5 [&_li]:list-disc [&_ol_li]:list-decimal [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-3 [&_table]:w-full [&_td]:border-t [&_td]:border-border [&_td]:py-1.5 [&_td]:pr-3 [&_th]:border-b [&_th]:border-border [&_th]:py-1.5 [&_th]:pr-3 [&_th]:text-left [&_ul]:flex [&_ul]:flex-col [&_ul]:gap-1">
+      <article className="prose-article">
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{page.body}</ReactMarkdown>
       </article>
 
       <footer className="border-t border-border pt-4 text-sm">
-        <Link href="/help" className="text-muted-foreground underline-offset-4 hover:underline">
-          Back to all help pages
-        </Link>
+        <Link href="/help">Back to all help pages</Link>
       </footer>
     </main>
   );

@@ -84,7 +84,7 @@ model's dimension count on insert.
 
 `pnpm help:index` reconciles the rows with the corpus. It calls `index()` from
 `@langchain/core/indexing` with a record manager over `help_index_record`
-(`createSchema` throws: the migration owns the schema) and a `VectorStore`
+(its `createSchema` leaves the schema to the migration) and a `VectorStore`
 subclass (`HelpVectorStore`) over `help_chunk`. The call uses
 `options: { cleanup: "full", batchSize: 100 }`.
 

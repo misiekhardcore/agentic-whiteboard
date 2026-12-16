@@ -6,11 +6,6 @@ import { memoryHelpStore } from "../test-support/memory-help-store";
 import { createHelpRecordManager } from "./record-manager";
 
 describe("the help record manager", () => {
-  it("throws on createSchema because the migration owns the schema", async () => {
-    const manager = createHelpRecordManager(memoryHelpStore());
-    await expect(manager.createSchema()).rejects.toThrow(/migration/i);
-  });
-
   it("reads the database clock for its run time", async () => {
     const store = memoryHelpStore();
     store.now = () => Promise.resolve(1234.5);
