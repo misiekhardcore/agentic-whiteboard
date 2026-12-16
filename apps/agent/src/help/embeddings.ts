@@ -1,5 +1,6 @@
 import type { EmbeddingsInterface } from "@langchain/core/embeddings";
 import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
+import type { GoogleGenerativeAIEmbeddingsParams } from "@langchain/google-genai";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { type Environment, envValue, requiredAll } from "@v2/config/env/read";
 
@@ -13,11 +14,7 @@ export type HelpEmbeddings = {
   query: EmbeddingsInterface;
 };
 
-type EmbeddingParameters = NonNullable<
-  ConstructorParameters<typeof GoogleGenerativeAIEmbeddings>[0]
->;
-
-type EmbeddingTaskType = NonNullable<EmbeddingParameters["taskType"]>;
+type EmbeddingTaskType = NonNullable<GoogleGenerativeAIEmbeddingsParams["taskType"]>;
 
 function taskType(value: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY"): EmbeddingTaskType {
   return value as unknown as EmbeddingTaskType;

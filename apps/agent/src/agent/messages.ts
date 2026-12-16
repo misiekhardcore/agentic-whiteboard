@@ -7,12 +7,6 @@ import { capabilityNameOf } from "./wire";
 
 type UiPart = UIMessagePart<UIDataTypes, UITools>;
 
-function textOf(message: BaseMessage): string {
-  if (typeof message.content === "string") return message.content;
-
-  return message.content.map((part) => (part.type === "text" ? part.text : "")).join("");
-}
-
 function parseToolOutput(content: unknown): unknown {
   if (typeof content !== "string") return content;
 
@@ -21,11 +15,6 @@ function parseToolOutput(content: unknown): unknown {
   } catch {
     return content;
   }
-}
-
-function idOf(message: BaseMessage, fallback: string): string {
-  const id = (message as { id?: unknown }).id;
-  return typeof id === "string" && id.length > 0 ? id : fallback;
 }
 
 export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
@@ -41,9 +30,9 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   for (const message of messages) {
     if (HumanMessage.isInstance(message)) {
       rendered.push({
-        id: idOf(message, nextId()),
+        id: message.id ?? nextId(),
         role: "user",
-        parts: [{ type: "text", text: textOf(message) }],
+        parts: [{ type: "text", text: message.text }],
       });
       continue;
     }
@@ -79,7 +68,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
       } as UiPart);
     }
 
-    const text = textOf(message);
+    const text = message.text;
     if (text.length > 0) parts.push({ type: "text", text });
     if (parts.length === 0) continue;
 
@@ -89,7 +78,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
       continue;
     }
 
-    rendered.push({ id: idOf(message, nextId()), role: "assistant", parts });
+    rendered.push({ id: message.id ?? nextId(), role: "assistant", parts });
   }
 
   return rendered;
@@ -114,7 +103,7 @@ function rendersParts(message: BaseMessage): boolean {
   return (
     reasoningTextOf(message).length > 0 ||
     (message.tool_calls ?? []).length > 0 ||
-    textOf(message).length > 0
+    message.text.length > 0
   );
 }
 
@@ -125,7 +114,7 @@ export function messageSpans(messages: readonly BaseMessage[]): MessageSpan[] {
 
   messages.forEach((message, index) => {
     if (HumanMessage.isInstance(message)) {
-      spans.push({ id: idOf(message, nextId()), role: "user", start: index, end: index });
+      spans.push({ id: message.id ?? nextId(), role: "user", start: index, end: index });
       return;
     }
 
@@ -143,7 +132,7 @@ export function messageSpans(messages: readonly BaseMessage[]): MessageSpan[] {
       return;
     }
 
-    spans.push({ id: idOf(message, nextId()), role: "assistant", start: index, end: index });
+    spans.push({ id: message.id ?? nextId(), role: "assistant", start: index, end: index });
   });
 
   return spans;
@@ -203,7 +192,7 @@ export function branchPrefix(
 
 export function lastHumanText(messages: readonly BaseMessage[]): string {
   const human = [...messages].reverse().find((message) => HumanMessage.isInstance(message));
-  return human === undefined ? "" : textOf(human);
+  return human === undefined ? "" : human.text;
 }
 
 export function cancelledToolResults(

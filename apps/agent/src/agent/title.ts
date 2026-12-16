@@ -32,18 +32,12 @@ export function titleModelFromEnvironment(
   });
 }
 
-function textOf(message: BaseMessage): string {
-  if (typeof message.content === "string") return message.content;
-
-  return message.content.map((part) => (part.type === "text" ? part.text : "")).join("");
-}
-
 export function isFirstTurn(messages: readonly BaseMessage[]): boolean {
   const prompts = messages.filter((message) => HumanMessage.isInstance(message));
   if (prompts.length !== 1) return false;
 
   return messages.some(
-    (message) => AIMessage.isInstance(message) && textOf(message).trim().length > 0,
+    (message) => AIMessage.isInstance(message) && message.text.trim().length > 0,
   );
 }
 
@@ -53,11 +47,11 @@ export function titleSource(messages: readonly BaseMessage[]): string {
 
   const reply = messages
     .slice(promptAt + 1)
-    .find((message) => AIMessage.isInstance(message) && textOf(message).trim().length > 0);
+    .find((message) => AIMessage.isInstance(message) && message.text.trim().length > 0);
 
   const source = [messages[promptAt], reply]
     .filter((message): message is BaseMessage => message !== undefined)
-    .map((message) => textOf(message).trim())
+    .map((message) => message.text.trim())
     .join("\n\n");
 
   return source.slice(0, TITLE_SOURCE_MAX_LENGTH);
@@ -100,7 +94,7 @@ export async function nameThread(input: {
       signal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
     });
 
-    const title = cleanTitle(textOf(reply));
+    const title = cleanTitle(reply.text);
     if (title.length === 0) throw new Error("The title endpoint answered nothing usable.");
 
     await threads.rename(threadId, title);

@@ -25,13 +25,11 @@ function textMetadata(document: Document, key: string): string {
 export class HelpVectorStore extends VectorStore {
   readonly store: HelpChunkStore;
   readonly embeddingModel: string;
-  readonly documentEmbeddings: EmbeddingsInterface;
 
   constructor(fields: HelpVectorStoreFields) {
     super(fields.documentEmbeddings, {});
     this.store = fields.store;
     this.embeddingModel = fields.embeddingModel;
-    this.documentEmbeddings = fields.documentEmbeddings;
   }
 
   _vectorstoreType(): string {
@@ -42,7 +40,7 @@ export class HelpVectorStore extends VectorStore {
     documents: Document[],
     options?: Record<string, unknown>,
   ): Promise<string[] | void> {
-    const vectors = await this.documentEmbeddings.embedDocuments(
+    const vectors = await this.embeddings.embedDocuments(
       documents.map((document) => document.pageContent),
     );
     return this.addVectors(vectors, documents, options);

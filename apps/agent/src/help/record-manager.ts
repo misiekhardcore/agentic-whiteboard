@@ -24,12 +24,7 @@ export function createHelpRecordManager(store: HelpRecordStore): RecordManagerIn
         }
       }
 
-      await store.upsertRecords(keys, {
-        ...(updateOptions.groupIds === undefined ? {} : { groupIds: updateOptions.groupIds }),
-        ...(updateOptions.timeAtLeast === undefined
-          ? {}
-          : { timeAtLeast: updateOptions.timeAtLeast }),
-      });
+      await store.upsertRecords(keys, updateOptions);
     },
 
     exists: (keys: string[]) => store.existingRecords(keys),

@@ -375,11 +375,7 @@ function configOf(dependencies: AgentGraphDependencies): LangGraphRunnableConfig
 }
 
 function toolCallsOf(message: BaseMessage | undefined) {
-  if (message === undefined) return [];
-  return (
-    (message as { tool_calls?: { id?: string; name: string; args: Record<string, unknown> }[] })
-      .tool_calls ?? []
-  );
+  return message !== undefined && AIMessage.isInstance(message) ? (message.tool_calls ?? []) : [];
 }
 
 export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
@@ -446,10 +442,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       dependencies.emit?.({ type: "reasoning-end", id: rid });
     }
 
-    const content =
-      typeof (response as { content?: unknown }).content === "string"
-        ? (response as { content: string }).content
-        : "";
+    const content = response.text;
     if (content.length > 0) {
       const tid = newId();
       dependencies.emit?.({ type: "text-start", id: tid });
