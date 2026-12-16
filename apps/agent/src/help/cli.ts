@@ -19,8 +19,7 @@ export type SearchPassage = {
 export function parseHelpCommand(args: readonly string[]): HelpCommand {
   const [action, ...rest] = args;
 
-  if (action === "index") return { action: "index" };
-  if (action === "reset") return { action: "reset" };
+  if (action === "index" || action === "reset") return { action };
 
   if (action === "search") {
     const query = rest.join(" ").trim();
@@ -49,9 +48,8 @@ export async function runHelpCommand(input: {
   pages?: readonly HelpPage[];
   store: HelpStores;
   embeddings: HelpEmbeddings;
-  stdout: (line: string) => void;
-}): Promise<void> {
-  const { command, store, embeddings, stdout } = input;
+}): Promise<string> {
+  const { command, store, embeddings } = input;
 
   if (command.action === "search") {
     const searcher = createHelpSearcher({
@@ -63,8 +61,7 @@ export async function runHelpCommand(input: {
       limit: HELP_RESULT_LIMIT,
       floor: 0,
     });
-    stdout(formatSearchResults(passages));
-    return;
+    return formatSearchResults(passages);
   }
 
   if (command.action === "reset") await store.truncate();
@@ -77,7 +74,5 @@ export async function runHelpCommand(input: {
     embeddingModel: embeddings.model,
   });
 
-  stdout(
-    `${command.action === "reset" ? "Reset and indexed" : "Indexed"} help pages: added ${result.numAdded}, updated ${result.numUpdated}, skipped ${result.numSkipped}, deleted ${result.numDeleted}.`,
-  );
+  return `${command.action === "reset" ? "Reset and indexed" : "Indexed"} help pages: added ${result.numAdded}, updated ${result.numUpdated}, skipped ${result.numSkipped}, deleted ${result.numDeleted}.`;
 }

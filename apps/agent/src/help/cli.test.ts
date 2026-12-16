@@ -32,19 +32,17 @@ describe("the help command line", () => {
   it("indexes the pages into the store", async () => {
     const store = memoryHelpStore();
     const embeddings = fakeHelpEmbeddings();
-    const lines: string[] = [];
 
-    await runHelpCommand({
+    const output = await runHelpCommand({
       command: { action: "index" },
       pages: [helpPage("one", { First: "A first sentence about workspaces." })],
       store,
       embeddings,
-      stdout: (line) => lines.push(line),
     });
 
     expect(store.chunks.size).toBe(1);
     expect(store.records.size).toBe(1);
-    expect(lines.join("\n")).toMatch(/added 1/i);
+    expect(output).toMatch(/added 1/i);
   });
 
   it("resets both tables and indexes again", async () => {
@@ -67,7 +65,6 @@ describe("the help command line", () => {
       pages: [helpPage("one", { First: "A first sentence about workspaces." })],
       store,
       embeddings,
-      stdout: () => undefined,
     });
 
     expect(store.chunks.has("stale-chunk")).toBe(false);
@@ -84,20 +81,17 @@ describe("the help command line", () => {
       pages: [helpPage("credits", { "What is a credit": "A credit is a thousand tokens." })],
       store,
       embeddings,
-      stdout: () => undefined,
     });
-    const lines: string[] = [];
 
-    await runHelpCommand({
+    const output = await runHelpCommand({
       command: { action: "search", query: "What is a credit?" },
       pages: [],
       store,
       embeddings,
-      stdout: (line) => lines.push(line),
     });
 
     expect(embeddings.calls).toContain("What is a credit?");
-    expect(lines.join("\n")).toContain("Page credits");
-    expect(lines.join("\n")).toContain("1.000");
+    expect(output).toContain("Page credits");
+    expect(output).toContain("1.000");
   });
 });

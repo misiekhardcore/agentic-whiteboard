@@ -17,12 +17,8 @@ const store = createHelpStore(
 );
 
 try {
-  await runHelpCommand({
-    command,
-    store,
-    embeddings,
-    stdout: (line) => console.log(line),
-  });
+  const output = await runHelpCommand({ command, store, embeddings });
+  console.log(output);
 } finally {
   await store.close();
 }
