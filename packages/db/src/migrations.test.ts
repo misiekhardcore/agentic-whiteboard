@@ -1,28 +1,12 @@
-import { fileURLToPath } from "node:url";
-
-import { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
 import { DEMO_WORKSPACE } from "./demo";
 import { workspace } from "./schema";
-
-const clients: PGlite[] = [];
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
-});
+import { testDatabase } from "./test-support/database";
 
 it("applies the baseline migration to a fresh database", async () => {
-  const client = new PGlite();
-  clients.push(client);
-  const database = drizzle(client);
-
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
+  const database = await testDatabase();
 
   await database.insert(workspace).values(DEMO_WORKSPACE);
 

@@ -61,11 +61,12 @@ reload, a restarted agent process and a fresh browser all read the same thread
 from the checkpoint. The agent is refused on every thread capability and names
 the chat actions. The run row records who
 asked, the lease, the token usage and the terminal state (`idle`, `stopped`,
-`aborted`, `failed` or the reaper's `interrupted`). Configure the model with
-`OPENROUTER_API_KEY` and `OPENROUTER_MODEL_NAME`, with `GROQ_API_KEY` and
-`GROQ_MODEL_NAME`, or with `AGENT_MODEL_NAME` and `AGENT_MODEL_API_KEY` plus an
-optional `AGENT_MODEL_BASE_URL`; the provider keys win in that order. Without a
-model the panel says so instead of spinning. The record is
+`aborted`, `failed` or the reaper's `interrupted`). Configure a provider's
+key and URL (`OPENROUTER_API_KEY` and `OPENROUTER_BASE_URL`, for example), then
+select the provider and model for each use case: `CHAT_AI_PROVIDER` and
+`CHAT_AI_MODEL` for chat, `TITLE_AI_PROVIDER` and `TITLE_AI_MODEL` for titles,
+and `RAG_AI_PROVIDER` and `RAG_AI_MODEL` for help retrieval. No provider, URL or
+model has a default. Without a chat model the panel says so instead of spinning. The record is
 [agent-service](docs/architecture/agent-service.md).
 
 ## Layout

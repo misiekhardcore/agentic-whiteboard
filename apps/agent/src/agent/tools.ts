@@ -6,6 +6,7 @@ import type {
   CapabilityCall,
   CapabilityContext,
   ChatThreadReader,
+  HelpSearchPort,
   ModelSchema,
   PreparedCall as AuthorizedCall,
   RunSuppliedField,
@@ -140,6 +141,7 @@ export function createToolCatalog(ports: {
   audit?: AuditRecorderPort;
   threads?: ChatThreadReader;
   billing?: BillingGateway;
+  help?: HelpSearchPort;
 }): ToolCatalog {
   const contextFor = (
     run: AgentRunContext,
@@ -152,6 +154,7 @@ export function createToolCatalog(ports: {
       audit: ports.audit,
       billing: ports.billing ?? noBillingAccount,
       threads: ports.threads,
+      help: ports.help,
       approvedByUserId,
     });
 

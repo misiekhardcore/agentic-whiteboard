@@ -1,17 +1,10 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { PGlite } from "@electric-sql/pglite";
-import { afterEach, expect, it } from "vitest";
+import { expect, it } from "vitest";
 
-const migrationsFolder = fileURLToPath(new URL("../drizzle", import.meta.url));
-
-const clients: PGlite[] = [];
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
-});
+import { migrationsFolder, testClient } from "./test-support/database";
 
 async function statements(file: string): Promise<string[]> {
   const sql = await readFile(join(migrationsFolder, file), "utf8");
@@ -53,8 +46,7 @@ it("gives every existing and every new account the free plan, once", async () =>
   const billing = await billingMigration();
   const files = (await readdir(migrationsFolder)).filter((name) => name.endsWith(".sql")).sort();
   const before = files.filter((name) => name < billing);
-  const client = new PGlite();
-  clients.push(client);
+  const client = testClient();
 
   await apply(client, before);
   await client.exec(

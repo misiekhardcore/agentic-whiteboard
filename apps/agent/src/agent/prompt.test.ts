@@ -21,6 +21,13 @@ describe("the agent's prompts", () => {
     expect(SYSTEM_PROMPT).toContain("When the canvas is unavailable");
   });
 
+  it("tells the model to search the help pages for product questions and cite them", () => {
+    expect(SYSTEM_PROMPT).toMatch(/search the help pages/i);
+    expect(SYSTEM_PROMPT).toContain("From:");
+    expect(SYSTEM_PROMPT).toMatch(/fixed answer/i);
+    expect(SYSTEM_PROMPT).toMatch(/cannot approve|never authoriz|no authority/i);
+  });
+
   it("keep the dashboard's scope: no open workspace, and no document to describe", () => {
     expect(DASHBOARD_PROMPT).toContain("no workspace is open");
     expect(DASHBOARD_PROMPT).toContain("Never describe a document's contents");

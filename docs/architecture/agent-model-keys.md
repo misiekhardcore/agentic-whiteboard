@@ -5,9 +5,9 @@ Date: 2026-12-14
 
 ## Context
 
-The agent's model is configuration today: `AGENT_MODEL_API_KEY`,
-`AGENT_MODEL_NAME`, `AGENT_MODEL_BASE_URL`, or `GROQ_API_KEY` and
-`GROQ_MODEL_NAME`, read once per process by
+The agent's model is configuration today: provider credentials (`OPENAI_*`,
+`OPENROUTER_*`, `GROQ_*`, `GEMINI_*`, each a key and URL) and the selected
+`CHAT_AI_PROVIDER` and `CHAT_AI_MODEL`, read once per process by
 `modelFromEnvironment` (`apps/agent/src/agent/model.ts`). One deployment,
 one key. Every person in every organization shares it, and a customer with
 their own provider contract cannot use it.
@@ -43,7 +43,7 @@ id and a personal account's id is the person's, so one table keyed by
 | Provider | `openai` (any OpenAI-compatible endpoint, named by `base_url`) or `groq`. | These are the two clients the agent already builds. A third provider is a new branch in one factory, not a new column. |
 | Missing master key | The app boots. A settings save answers "not configured" and the page says so. A run that needs an account key fails with `model-key-unreadable`. | A deployment without the master key still serves every workspace. It loses only the feature that needs the master key. |
 | No test call | A save does not call the provider. A wrong key shows up as a failure in the chat on the first run. | A provider call on save costs a request per keystroke of the form, and a bad key is not a reason to refuse to store it. |
-| Precedence | An account row wins. The deployment's `AGENT_MODEL_*` values are the fallback for accounts with no row. | A customer who brings a key expects it to be used. A deployment keeps working for everyone else. |
+| Precedence | An account row wins. The deployment's `CHAT_AI_PROVIDER` and `CHAT_AI_MODEL` are the fallback for accounts with no row. | A customer who brings a key expects it to be used. A deployment keeps working for everyone else. |
 | Run metrics | `agent_run` gains nullable `model_config_org_id`, a foreign key to `model_config.org_id`, written when the run starts. A null reference means the deployment's model. Token counts stay as they are. | The reference answers "which account's key" per run, and joining the row gives the provider and model name, which is what a cost view needs later. A run that never built a model leaves it null. |
 | Credits | Nothing counts credits from these columns. | Usage is a metric in this slice. A ledger is a separate decision. |
 

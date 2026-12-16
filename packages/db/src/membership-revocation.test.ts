@@ -1,10 +1,5 @@
-import { fileURLToPath } from "node:url";
-
-import { PGlite } from "@electric-sql/pglite";
 import { and, eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { agentStores } from "./agent-store";
 import { createBillingStore } from "./billing-store";
@@ -12,13 +7,14 @@ import { creditStores } from "./credits-store";
 import type { DatabaseSource } from "./database";
 import { createOrganizationStore } from "./organization-store";
 import { creditUsage, entitlement, member, organization, user } from "./schema";
+import { testDatabase } from "./test-support/database";
+import type { TestDatabase } from "./test-support/database";
 
 const NOW = new Date("2026-12-11T12:00:00Z");
 const PERIOD = { start: new Date("2026-12-01T00:00:00Z"), end: new Date("2027-01-01T00:00:00Z") };
 const PAYER = { ownerType: "organization", ownerId: "org-1" };
 
-let database: ReturnType<typeof drizzle>;
-const clients: PGlite[] = [];
+let database: TestDatabase;
 
 function source(): DatabaseSource {
   return { database: database as never, pool: { end: () => Promise.resolve() } as never };
@@ -33,13 +29,7 @@ async function membership(id: string, organizationId: string, userId: string, ro
 }
 
 beforeEach(async () => {
-  const client = new PGlite();
-  clients.push(client);
-  database = drizzle(client);
-
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
+  database = await testDatabase();
 
   await person("user-ada", "Ada");
   await person("user-bob", "Bob");
@@ -63,10 +53,6 @@ beforeEach(async () => {
       target: [entitlement.ownerType, entitlement.ownerId],
       set: { planId: "team", seats: 2 },
     });
-});
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
 });
 
 describe("a revoked membership", () => {

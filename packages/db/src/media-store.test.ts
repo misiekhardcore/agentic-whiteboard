@@ -1,15 +1,10 @@
-import { fileURLToPath } from "node:url";
-
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { mediaStores } from "./media-store";
 import type { MediaDatabase, MediaStores } from "./media-store";
 import { user } from "./schema";
+import { testDatabase } from "./test-support/database";
 
-const clients: PGlite[] = [];
 let store: MediaStores;
 
 const row = {
@@ -22,21 +17,11 @@ const row = {
 };
 
 beforeEach(async () => {
-  const client = new PGlite();
-  clients.push(client);
-  const database = drizzle(client);
-
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
+  const database = await testDatabase();
 
   await database.insert(user).values({ id: "user-ada", name: "Ada", email: "ada@example.com" });
 
   store = mediaStores(database as unknown as MediaDatabase);
-});
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
 });
 
 describe("the media row store", () => {

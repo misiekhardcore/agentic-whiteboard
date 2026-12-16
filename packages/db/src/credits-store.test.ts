@@ -1,10 +1,5 @@
-import { fileURLToPath } from "node:url";
-
-import { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import type { AgentDatabase } from "./agent-store";
 import { creditStores } from "./credits-store";
@@ -18,9 +13,10 @@ import {
   organization,
   user,
 } from "./schema";
+import { testDatabase } from "./test-support/database";
+import type { TestDatabase } from "./test-support/database";
 
-const clients: PGlite[] = [];
-let database: ReturnType<typeof drizzle>;
+let database: TestDatabase;
 let store: CreditStores;
 
 const NOW = new Date("2026-12-11T12:00:00Z");
@@ -68,13 +64,7 @@ async function spent(memberId: string, used: number): Promise<void> {
 }
 
 beforeEach(async () => {
-  const client = new PGlite();
-  clients.push(client);
-  database = drizzle(client);
-
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
+  database = await testDatabase();
 
   await database.insert(user).values([
     { id: "user-ada", name: "Ada", email: "ada@example.com" },
@@ -91,10 +81,6 @@ beforeEach(async () => {
   await grantEntitlement("organization", "org-1");
 
   store = creditStores(database as unknown as AgentDatabase);
-});
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
 });
 
 describe("the credit usage counter", () => {

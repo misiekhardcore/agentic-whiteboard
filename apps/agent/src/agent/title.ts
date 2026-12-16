@@ -1,9 +1,10 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
-import { ChatOpenAI } from "@langchain/openai";
 import { type Environment, envValue } from "@v2/config/env/read";
 import { CHAT_TITLE_MAX } from "@v2/contracts";
+
+import { chatModelFromEnvironment, chatSelectionFromEnvironment } from "./providers";
 
 export const TITLE_SOURCE_MAX_LENGTH = 2_000;
 
@@ -20,29 +21,15 @@ export type TitleModelEnvironment = Environment;
 export function titleModelFromEnvironment(
   env: TitleModelEnvironment = process.env,
 ): BaseChatModel | null {
-  const baseUrl = envValue(env, "TITLE_AI_BASE_URL");
-  const apiKey = envValue(env, "TITLE_AI_API_KEY");
-  const model = envValue(env, "TITLE_AI_MODEL");
-  if (baseUrl === undefined || apiKey === undefined || model === undefined) return null;
+  const selection = chatSelectionFromEnvironment(env, "TITLE");
+  if (selection === null) return null;
 
   const reasoningEffort = envValue(env, "TITLE_AI_REASONING_EFFORT");
 
-  return new ChatOpenAI({
-    apiKey,
-    model,
-    temperature: 0,
+  return chatModelFromEnvironment(env, selection, {
     maxRetries: 0,
-    configuration: { baseURL: baseUrl },
-    ...(reasoningEffort === undefined
-      ? {}
-      : { modelKwargs: { reasoning_effort: reasoningEffort } }),
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
   });
-}
-
-function textOf(message: BaseMessage): string {
-  if (typeof message.content === "string") return message.content;
-
-  return message.content.map((part) => (part.type === "text" ? part.text : "")).join("");
 }
 
 export function isFirstTurn(messages: readonly BaseMessage[]): boolean {
@@ -50,7 +37,7 @@ export function isFirstTurn(messages: readonly BaseMessage[]): boolean {
   if (prompts.length !== 1) return false;
 
   return messages.some(
-    (message) => AIMessage.isInstance(message) && textOf(message).trim().length > 0,
+    (message) => AIMessage.isInstance(message) && message.text.trim().length > 0,
   );
 }
 
@@ -60,11 +47,11 @@ export function titleSource(messages: readonly BaseMessage[]): string {
 
   const reply = messages
     .slice(promptAt + 1)
-    .find((message) => AIMessage.isInstance(message) && textOf(message).trim().length > 0);
+    .find((message) => AIMessage.isInstance(message) && message.text.trim().length > 0);
 
   const source = [messages[promptAt], reply]
     .filter((message): message is BaseMessage => message !== undefined)
-    .map((message) => textOf(message).trim())
+    .map((message) => message.text.trim())
     .join("\n\n");
 
   return source.slice(0, TITLE_SOURCE_MAX_LENGTH);
@@ -107,7 +94,7 @@ export async function nameThread(input: {
       signal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
     });
 
-    const title = cleanTitle(textOf(reply));
+    const title = cleanTitle(reply.text);
     if (title.length === 0) throw new Error("The title endpoint answered nothing usable.");
 
     await threads.rename(threadId, title);

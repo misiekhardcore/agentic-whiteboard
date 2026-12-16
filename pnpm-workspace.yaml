@@ -8,3 +8,4 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - "@konopskidev/ui"
+  - "@langchain/google-genai@2.3.10"

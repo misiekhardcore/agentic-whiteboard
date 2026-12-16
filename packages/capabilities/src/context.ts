@@ -298,6 +298,18 @@ export type MediaRowStore = {
   remove(id: string): Promise<void>;
 };
 
+export type HelpPassageRecord = {
+  id: string;
+  title: string;
+  content: string;
+  url: string;
+  score: number;
+};
+
+export type HelpSearchPort = {
+  search(input: { query: string; limit: number; floor: number }): Promise<HelpPassageRecord[]>;
+};
+
 export type CapabilityContext = {
   actor: Actor;
   workspaces?: WorkspaceReader;
@@ -308,6 +320,7 @@ export type CapabilityContext = {
   threads?: ChatThreadReader;
   media?: MediaStoragePort;
   mediaRows?: MediaRowStore;
+  help?: HelpSearchPort;
   audit?: AuditRecorderPort;
   approvedByUserId?: string | null;
   proposalId?: string | null;

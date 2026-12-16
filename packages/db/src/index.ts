@@ -29,6 +29,16 @@ export type {
   CreditUsage,
 } from "./credits-store";
 export { createDatabase } from "./database";
+export { createHelpStore, helpStores } from "./help-store";
+export type {
+  HelpChunkInput,
+  HelpChunkMatch,
+  HelpDatabase,
+  HelpRecordListOptions,
+  HelpRecordUpdate,
+  HelpStore,
+  HelpStores,
+} from "./help-store";
 export { createIdentityStore } from "./identity-store";
 export type { IdentityStore, InvitationDetails } from "./identity-store";
 export { createMediaStore, mediaStores } from "./media-store";
@@ -61,7 +71,7 @@ export type {
 } from "./rate-limit-store";
 export * as schema from "./schema";
 export { media, workspace, workspaceActivity } from "./schema";
-export type { ChatThreadRow, MediaRow } from "./schema";
+export type { ChatThreadRow, HelpChunkRow, HelpIndexRecordRow, MediaRow } from "./schema";
 export type {
   InvitationRow,
   MemberRow,

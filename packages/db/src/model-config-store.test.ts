@@ -1,17 +1,13 @@
-import { fileURLToPath } from "node:url";
-
-import { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/pglite";
-import { migrate } from "drizzle-orm/pglite/migrator";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import type { ModelConfigDatabase, ModelConfigStores } from "./model-config-store";
 import { modelConfigStores } from "./model-config-store";
 import { organization } from "./schema";
+import { testDatabase } from "./test-support/database";
+import type { TestDatabase } from "./test-support/database";
 
-const clients: PGlite[] = [];
-let database: ReturnType<typeof drizzle>;
+let database: TestDatabase;
 let store: ModelConfigStores;
 
 const SAVED_AT = new Date("2026-12-15T09:00:00Z");
@@ -31,20 +27,11 @@ const record = {
 };
 
 beforeEach(async () => {
-  const client = new PGlite();
-  clients.push(client);
-  database = drizzle(client);
+  database = await testDatabase();
 
-  await migrate(database, {
-    migrationsFolder: fileURLToPath(new URL("../drizzle", import.meta.url)),
-  });
   await database.insert(organization).values({ id: "org-1", name: "Orbit", slug: "orbit" });
 
   store = modelConfigStores(database as unknown as ModelConfigDatabase);
-});
-
-afterEach(async () => {
-  await Promise.all(clients.splice(0).map((client) => client.close()));
 });
 
 describe("the model config store", () => {
