@@ -51,15 +51,15 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    formAction(new FormData(event.currentTarget));
+    const rawTimeZone = new FormData(event.currentTarget).get("timeZone");
+    const timeZone = typeof rawTimeZone === "string" ? rawTimeZone.trim() : "";
+    const changes: Partial<Preferences> = { theme, readAloud, readAloudVoice: voice };
+    if (timeZone.length > 0) changes.timeZone = timeZone;
+    formAction(changes);
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5">
-      <input type="hidden" name="theme" value={theme} />
-      <input type="hidden" name="readAloud" value={readAloud ? "true" : "false"} />
-      <input type="hidden" name="readAloudVoice" value={voice} />
-
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="preferences-theme">Theme</FieldLabel>
