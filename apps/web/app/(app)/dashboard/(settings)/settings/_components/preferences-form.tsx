@@ -40,11 +40,11 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     EMPTY_AUTH_FORM_STATE,
   );
   const voices = useSpeechVoices();
-  const shownTheme = useRef(preferences.theme);
+  const appliedTheme = useRef(preferences.theme);
 
   useEffect(() => {
-    if (preferences.theme === shownTheme.current) return;
-    shownTheme.current = preferences.theme;
+    if (preferences.theme === appliedTheme.current) return;
+    appliedTheme.current = preferences.theme;
     setTheme(preferences.theme);
   }, [preferences.theme, setTheme]);
 
@@ -66,12 +66,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="preferences-theme">Theme</FieldLabel>
-          <Select
-            name="theme"
-            defaultValue={preferences.theme}
-            onValueChange={(value) => setTheme(value)}
-            disabled={pending}
-          >
+          <Select name="theme" defaultValue={preferences.theme} disabled={pending}>
             <SelectTrigger id="preferences-theme" className="w-40">
               <SelectValue />
             </SelectTrigger>

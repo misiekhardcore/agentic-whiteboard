@@ -45,8 +45,9 @@ paints in the person's choice. `next-themes` runs its own inline script, so
 read-aloud switch and voice in one form with one Save preferences button; they
 are one `Preferences` value on the profile and save together through one
 `preferences.update` capability and one `updatePreferences` writer. The theme
-select calls `setTheme` when the selection changes and the save writes the same
-value to the settings row. The other areas mount the same provider without a
+select is a plain form field; the save writes the value to the settings row and
+the form calls `setTheme` when the saved value changes, so the page switches
+without a reload. The other areas mount the same provider without a
 stored theme, and the app keeps no `theme` cookie.
 
 ## The account menu holds the accounts, settings and sign out
