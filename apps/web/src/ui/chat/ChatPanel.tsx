@@ -424,7 +424,10 @@ export function ChatPanel({
                   stop: "Stop the run",
                   read: "Turn on read aloud",
                   stopReading: "Turn off read aloud",
+                  stopVoice: "Stop dictation",
+                  voice: "Start dictation",
                 }}
+                allowAttachments={false}
               />
             )}
             {speech.error !== null && <ChatError error={speech.error} />}
