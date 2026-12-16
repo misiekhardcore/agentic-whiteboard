@@ -1,5 +1,6 @@
 "use server";
 
+import { THEMES } from "@v2/capabilities";
 import type { Preferences } from "@v2/capabilities";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
@@ -15,6 +16,7 @@ import {
   updateProfile,
 } from "@/src/server/settings";
 import type { SettingsResult } from "@/src/server/settings";
+import { BROWSER_DEFAULT_VOICE } from "@/src/ui/speech/read-aloud";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -52,10 +54,20 @@ export async function updateProfileAction(
 
 export async function updatePreferencesAction(
   _previous: AuthFormState,
-  preferences: Partial<Preferences>,
+  formData: FormData,
 ): Promise<AuthFormState> {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardSettings));
+
+  const theme = THEMES.find((option) => option === field(formData, "theme"));
+  const timeZone = field(formData, "timeZone");
+  const voice = field(formData, "readAloudVoice");
+  const preferences: Partial<Preferences> = {
+    readAloud: formData.get("readAloud") === "true",
+    readAloudVoice: voice === BROWSER_DEFAULT_VOICE ? "" : voice,
+  };
+  if (theme !== undefined) preferences.theme = theme;
+  if (timeZone.length > 0) preferences.timeZone = timeZone;
 
   const result = await updatePreferences({ preferences, session, headers: await headers() });
 

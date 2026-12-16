@@ -15,13 +15,16 @@ import {
 import { Switch } from "@konopskidev/ui/components/switch";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import type { Preferences, Theme } from "@v2/capabilities";
-import { useActionState, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import { useActionState, useMemo } from "react";
 
 import { updatePreferencesAction } from "../actions";
 
 import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
-import { READ_ALOUD_LANGUAGE, speechVoiceChoices } from "@/src/ui/speech/read-aloud";
+import {
+  BROWSER_DEFAULT_VOICE,
+  READ_ALOUD_LANGUAGE,
+  speechVoiceChoices,
+} from "@/src/ui/speech/read-aloud";
 import { useSpeechVoices } from "@/src/ui/speech/useSpeechVoices";
 
 const THEME_OPTIONS: readonly { value: Theme; label: string }[] = [
@@ -30,8 +33,6 @@ const THEME_OPTIONS: readonly { value: Theme; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-const BROWSER_DEFAULT_VOICE = "__browser_default__";
-
 export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   const { setTheme } = useTheme();
   const [state, formAction, pending] = useActionState(
@@ -39,37 +40,23 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     EMPTY_AUTH_FORM_STATE,
   );
   const voices = useSpeechVoices();
-  const [theme, setThemeChoice] = useState<Theme>(preferences.theme);
-  const [readAloud, setReadAloud] = useState(preferences.readAloud);
-  const [voice, setVoice] = useState(preferences.readAloudVoice);
 
   const choices = useMemo(() => speechVoiceChoices(voices, READ_ALOUD_LANGUAGE), [voices]);
   const storedMissing =
     preferences.readAloudVoice.length > 0 &&
     !choices.some((choice) => choice.name === preferences.readAloudVoice);
-  const voiceValue = voice === "" ? BROWSER_DEFAULT_VOICE : voice;
-
-  function submit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    const rawTimeZone = new FormData(event.currentTarget).get("timeZone");
-    const timeZone = typeof rawTimeZone === "string" ? rawTimeZone.trim() : "";
-    const changes: Partial<Preferences> = { theme, readAloud, readAloudVoice: voice };
-    if (timeZone.length > 0) changes.timeZone = timeZone;
-    formAction(changes);
-  }
+  const voiceValue =
+    preferences.readAloudVoice === "" ? BROWSER_DEFAULT_VOICE : preferences.readAloudVoice;
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
+    <form action={formAction} className="flex flex-col gap-5">
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="preferences-theme">Theme</FieldLabel>
           <Select
-            value={theme}
-            onValueChange={(value) => {
-              const next = value as Theme;
-              setThemeChoice(next);
-              setTheme(next);
-            }}
+            name="theme"
+            defaultValue={preferences.theme}
+            onValueChange={(value) => setTheme(value)}
             disabled={pending}
           >
             <SelectTrigger id="preferences-theme" className="w-40">
@@ -112,8 +99,9 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
           </div>
           <Switch
             id="read-aloud"
-            checked={readAloud}
-            onCheckedChange={setReadAloud}
+            name="readAloud"
+            value="true"
+            defaultChecked={preferences.readAloud}
             disabled={pending}
             aria-describedby="read-aloud-description"
           />
@@ -121,13 +109,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
 
         <div className="flex flex-col gap-2">
           <Label htmlFor="read-aloud-voice">Voice</Label>
-          <Select
-            value={voiceValue}
-            onValueChange={(value) => {
-              setVoice(value === BROWSER_DEFAULT_VOICE ? "" : value);
-            }}
-            disabled={pending}
-          >
+          <Select name="readAloudVoice" defaultValue={voiceValue} disabled={pending}>
             <SelectTrigger
               id="read-aloud-voice"
               aria-describedby="read-aloud-voice-description"

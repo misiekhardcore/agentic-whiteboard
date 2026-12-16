@@ -1,5 +1,7 @@
 export const READ_ALOUD_LANGUAGE = "en-US";
 
+export const BROWSER_DEFAULT_VOICE = "__browser_default__";
+
 export type SpeechVoice = {
   name: string;
   lang: string;
