@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { headingAnchor, parseHelpPage } from "./page";
+import { headingAnchor, parseHelpPage } from "./page-parser";
 
 describe("a help page", () => {
   it("reads the frontmatter title, summary and tags", () => {

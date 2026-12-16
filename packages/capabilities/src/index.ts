@@ -35,8 +35,8 @@ export type { Plan, PlanAudience, PlanDifference, PlanId } from "./billing/plans
 export { resolveSeats } from "./billing/seats";
 export type { SeatDecision } from "./billing/seats";
 export { customerOf, subscriptionIsLive } from "./billing/subscription";
-export { headingAnchor, HELP_PAGE_SLUGS, parseHelpPage } from "./help/page";
-export type { HelpPage, HelpPageSlug } from "./help/page";
+export { headingAnchor, HELP_PAGE_SLUGS, parseHelpPage } from "./help/page-parser";
+export type { HelpPage, HelpPageSlug } from "./help/page-parser";
 export type {
   BillingAccount,
   BillingGateway,
