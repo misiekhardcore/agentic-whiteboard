@@ -34,7 +34,7 @@ is a defect.
 | invitation       | A pending offer to one email address to join an organization with a role. Accepting is the invited person's own act and happens once, and only with a verified address; a spent or expired invitation is refused. | `apps/web` |
 | verified address | An address the person proved they can read by following the link sent to it. Only a verified address can accept an invitation, because registering an address is not owning it. | `apps/web` |
 | profile | The person's own display name and picture, read and changed only by that person. A change renames the author line, the audit rows and the agent's attribution, because those read the person row rather than a copy of the string. | `apps/web` |
-| preferences | The person's own theme and time zone. They follow the person to every device, and `system` follows the operating system. | `apps/web` |
+| preferences | The person's own theme, time zone, read-aloud switch and voice. They follow the person to every device, and `system` follows the operating system. | `apps/web` |
 | picture | An image on a person or on a shared account. The image types are the media allow-list's, and the fallback is initials. A person's picture is not a workspace file. | `packages/capabilities` |
 | account switcher | The shell's one list of every account the person belongs to, with their role, inside the header's account menu. Switching re-scopes the session; the last account used is kept. | `apps/web` |
 | attempt budget | The attempts one action allows one key — an address or an IP — inside a sliding window. It lives in Redis under the action and the key, so every web instance reads one budget; a refusal names the wait. | `apps/web` |

@@ -1,7 +1,7 @@
 ---
 title: The agent
-summary: Start a turn, understand tools and approvals, stop or retry a turn and manage chat threads.
-tags: agent, chat, tools, approval, threads, stop
+summary: Start a turn, understand tools and approvals, stop or retry a turn, read replies aloud and manage chat threads.
+tags: agent, chat, tools, approval, threads, stop, read aloud, voice
 ---
 
 ## Start a turn
@@ -15,6 +15,14 @@ Each turn is stored in the chat's transcript. Reloading the page or opening the 
 The agent can call any capability in the product, including read capabilities and ordinary writes. A destructive capability such as archiving or deleting a workspace parks as an approval card. Approve it to run the change as yourself, reject it, or send a note to revise the request. Reads never need approval.
 
 Some capabilities answer the agent instead of acting. Billing, organization ownership and membership changes return a fixed explanation and a link to the page where you can do them. A fixed explanation is the answer for that question and stays as written.
+
+## Read replies aloud
+
+The speaker in the chat composer turns reading on or off for every chat. When it is on, the browser reads each answer as it arrives. Press the speaker on a reply to read that reply again or to stop it.
+
+Open **Settings → Preferences** to choose the **Read agent replies aloud** switch and the **Voice**. Voices come from your browser and operating system, so the list differs between devices. When a saved voice is not available on a device, that device uses its default voice.
+
+Reading aloud uses your browser's speech. A browser without speech leaves the text on the page.
 
 ## Stop and retry
 
