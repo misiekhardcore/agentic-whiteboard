@@ -24,6 +24,11 @@ async function saveProfile(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Save profile" }).click();
 }
 
+async function pickOption(page: Page, label: string, option: string): Promise<void> {
+  await page.getByRole("combobox", { name: label }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+
 test("a person renames themselves and the name reaches the header, the members list and the row", async ({
   page,
 }) => {
@@ -123,7 +128,7 @@ test("the theme lands on the document, survives a reload and is saved on the acc
   const person = await signUp(page, "Theo Theme");
   await openSettings(page);
 
-  await page.locator("#preferences-theme").selectOption("dark");
+  await pickOption(page, "Theme", "Dark");
   await page.getByLabel("Time zone").fill("Europe/Warsaw");
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Preferences saved.")).toBeVisible();
@@ -132,7 +137,10 @@ test("the theme lands on the document, survives a reload and is saved on the acc
   expect(await page.evaluate(() => window.localStorage.getItem("theme"))).toBe("dark");
 
   const rows = await queryDb<{ theme: string; time_zone: string }>(
-    `select theme, time_zone from "user" where email = $1`,
+    `select us.theme, us.time_zone
+       from user_settings us
+       join "user" u on u.id = us.user_id
+      where u.email = $1`,
     [person.email],
   );
   expect(rows).toEqual([{ theme: "dark", time_zone: "Europe/Warsaw" }]);
@@ -145,7 +153,7 @@ test("a saved theme paints on a browser that never chose one", async ({ page, br
   const person = await signUp(page, "Tess Theme");
   await openSettings(page);
 
-  await page.locator("#preferences-theme").selectOption("dark");
+  await pickOption(page, "Theme", "Dark");
   await page.getByRole("button", { name: "Save preferences" }).click();
   await expect(page.getByText("Preferences saved.")).toBeVisible();
 
@@ -160,7 +168,7 @@ test("a saved theme paints on a browser that never chose one", async ({ page, br
 
     await expect(otherPage.locator("html")).toHaveClass(/\bdark\b/);
     await otherPage.goto("/dashboard/settings");
-    await expect(otherPage.locator("#preferences-theme")).toHaveValue("dark");
+    await expect(otherPage.getByRole("combobox", { name: "Theme" })).toContainText("Dark");
   } finally {
     await otherContext.close();
   }

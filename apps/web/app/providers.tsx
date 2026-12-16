@@ -1,9 +1,29 @@
 "use client";
 
 import { ThemeProvider } from "@konopskidev/ui/components/theme-provider";
-import type { Theme } from "@v2/capabilities";
+import type { Preferences } from "@v2/capabilities";
 import type { ReactNode } from "react";
 
-export function Providers({ theme = "system", children }: { theme?: Theme; children: ReactNode }) {
-  return <ThemeProvider defaultTheme={theme}>{children}</ThemeProvider>;
+import { ChangesProvider } from "@/src/ui/changes/ChangesProvider";
+import { ChatSessionProvider } from "@/src/ui/chat/chat-session";
+
+export function Providers({
+  preferences = {},
+  children,
+}: {
+  preferences?: Partial<Preferences>;
+  children: ReactNode;
+}) {
+  return (
+    <ThemeProvider defaultTheme={preferences.theme}>
+      <ChangesProvider>
+        <ChatSessionProvider
+          initialReadAloud={preferences.readAloud}
+          initialReadAloudVoice={preferences.readAloudVoice}
+        >
+          {children}
+        </ChatSessionProvider>
+      </ChangesProvider>
+    </ThemeProvider>
+  );
 }

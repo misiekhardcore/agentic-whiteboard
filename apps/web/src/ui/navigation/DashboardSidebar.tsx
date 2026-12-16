@@ -95,7 +95,7 @@ export function DashboardSidebar({
 
         {usage !== null && (
           <SidebarGroup>
-            <SidebarGroupContent className="flex flex-col gap-2 px-2">
+            <SidebarGroupContent className="stack-tight px-2">
               <p className="text-sm">
                 <span className="font-medium">{usage.planName}</span>{" "}
                 <span className="text-muted-foreground">plan</span>

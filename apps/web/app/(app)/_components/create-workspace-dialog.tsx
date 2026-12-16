@@ -44,8 +44,8 @@ function CreateWorkspaceForm() {
   const [state, formAction, pending] = useActionState(createWorkspaceAction, EMPTY_STATE);
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
+    <form action={formAction} className="stack">
+      <div className="stack-tight">
         <Label htmlFor="new-workspace-name">Workspace name</Label>
         <Input
           id="new-workspace-name"
@@ -57,7 +57,7 @@ function CreateWorkspaceForm() {
         />
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="stack-tight">
         <Label htmlFor="new-workspace-description">
           Description <span className="font-normal text-muted-foreground">(optional)</span>
         </Label>

@@ -97,6 +97,7 @@ What you can do:
 
 1. Open **Settings → Preferences** and choose **Light**, **Dark** or **System** under **Theme**.
 2. Choose your **Time zone** and press **Save preferences**.
+3. Use **Read agent replies aloud** and **Voice** in the same section to choose whether replies are read and which browser voice reads them.
 
 Open [Settings](/dashboard/settings).`,
 

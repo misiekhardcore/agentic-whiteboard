@@ -33,7 +33,7 @@ export function FeatureShowcase() {
         <p className="mt-4 font-serif text-lead text-pretty text-muted-foreground">{lead}</p>
       </header>
 
-      <div className="mt-16 flex flex-col gap-16 lg:mt-20 lg:gap-24">
+      <div className="mt-16 stack-tight6 lg:mt-20 lg:gap-24">
         {items.map((item, index) => {
           const Icon = SURFACE_ICONS[item.id];
           const reversed = index % 2 === 1;
@@ -52,7 +52,7 @@ export function FeatureShowcase() {
                   {item.description}
                 </p>
 
-                <ul className="mt-6 flex flex-col gap-3">
+                <ul className="mt-6 stack">
                   {item.bullets.map((bullet) => (
                     <li key={bullet} className="flex items-start gap-2.5 text-sm leading-relaxed">
                       <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border border-primary/30 bg-primary/5 text-primary">

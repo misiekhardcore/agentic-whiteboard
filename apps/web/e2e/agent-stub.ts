@@ -1,6 +1,7 @@
 import { appendFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import type { AgentThread } from "@v2/contracts";
 import { createDatabase } from "@v2/db";
@@ -18,10 +19,19 @@ const canvasSecret = process.env.CANVAS_SERVICE_SECRET ?? "development-only-canv
 const channelSecret = process.env.AGENT_SERVICE_SECRET ?? "development-only-agent-secret";
 
 type RunRow = {
+  conversation_id: string;
   workspace_id: string | null;
   account_id: string;
   requested_by_user_id: string;
 };
+
+type StoredMessage = {
+  id: string;
+  role: "user" | "assistant";
+  parts: { type: "text"; text: string }[];
+};
+
+const transcripts = new Map<string, StoredMessage[]>();
 
 type ApplyAnswer = {
   revision: number;
@@ -63,12 +73,13 @@ async function runOf(runId: string): Promise<RunRow> {
 
   try {
     const result = await pool.query<RunRow>(
-      `select workspace_id, account_id, requested_by_user_id from "agent_run" where id = $1`,
+      `select conversation_id, workspace_id, account_id, requested_by_user_id
+         from "agent_run" where id = $1`,
       [runId],
     );
     const row = result.rows[0];
-    if (row === undefined || row.workspace_id === null) {
-      throw new Error(`The run ${runId} has no workspace.`);
+    if (row === undefined) {
+      throw new Error(`The run ${runId} does not exist.`);
     }
     return row;
   } finally {
@@ -93,9 +104,10 @@ async function finishRun(runId: string): Promise<void> {
   }
 }
 
-async function createOnCanvas(runId: string, text: string): Promise<ApplyAnswer> {
+async function createOnCanvas(runId: string, text: string): Promise<ApplyAnswer | null> {
   const run = await runOf(runId);
-  const workspaceId = run.workspace_id as string;
+  const workspaceId = run.workspace_id;
+  if (workspaceId === null) return null;
 
   const response = await fetch(`${canvasUrl}/apply/${encodeURIComponent(workspaceId)}`, {
     method: "POST",
@@ -140,7 +152,11 @@ async function createOnCanvas(runId: string, text: string): Promise<ApplyAnswer>
   return (await response.json()) as ApplyAnswer;
 }
 
-function writeTurn(response: ServerResponse, answer: ApplyAnswer): void {
+async function writeTurn(
+  response: ServerResponse,
+  answer: ApplyAnswer | null,
+  reply: string,
+): Promise<void> {
   response.writeHead(200, {
     "content-type": "text/event-stream; charset=utf-8",
     "cache-control": "no-store, no-transform",
@@ -151,37 +167,43 @@ function writeTurn(response: ServerResponse, answer: ApplyAnswer): void {
     response.write(`data: ${JSON.stringify(chunk)}\n\n`);
   };
 
-  const toolCallId = "call-e2e";
-  const action = answer.action;
-
   send({ type: "start" });
   send({ type: "start-step" });
   send({ type: "text-start", id: "text-1" });
-  send({ type: "text-delta", id: "text-1", delta: "Adding a card to the canvas." });
+  for (const chunk of reply.match(/\S+\s*/g) ?? []) {
+    send({ type: "text-delta", id: "text-1", delta: chunk });
+    await sleep(150);
+  }
   send({ type: "text-end", id: "text-1" });
-  send({
-    type: "tool-input-available",
-    toolCallId,
-    toolName: "canvas.create",
-    input: { shapes: [{ type: "geo", text: "e2e" }] },
-  });
 
-  send({
-    type: "tool-output-available",
-    toolCallId,
-    output:
-      answer.mode === "client" && action !== undefined
-        ? {
-            revision: `rev-${answer.expectedRevision ?? 0}`,
-            applied: 0,
-            mode: "client",
-            appliedOnBoard: false,
-            actionId: action.actionId,
-            ackRevision: (answer.expectedRevision ?? 0) + 1,
-            records: { shapes: action.shapes, bindings: action.bindings, remove: action.remove },
-          }
-        : { revision: `rev-${answer.revision}`, applied: answer.applied, mode: "server" },
-  });
+  if (answer !== null) {
+    const toolCallId = "call-e2e";
+    const action = answer.action;
+
+    send({
+      type: "tool-input-available",
+      toolCallId,
+      toolName: "canvas.create",
+      input: { shapes: [{ type: "geo", text: "e2e" }] },
+    });
+
+    send({
+      type: "tool-output-available",
+      toolCallId,
+      output:
+        answer.mode === "client" && action !== undefined
+          ? {
+              revision: `rev-${answer.expectedRevision ?? 0}`,
+              applied: 0,
+              mode: "client",
+              appliedOnBoard: false,
+              actionId: action.actionId,
+              ackRevision: (answer.expectedRevision ?? 0) + 1,
+              records: { shapes: action.shapes, bindings: action.bindings, remove: action.remove },
+            }
+          : { revision: `rev-${answer.revision}`, applied: answer.applied, mode: "server" },
+    });
+  }
 
   send({ type: "finish-step" });
   send({ type: "finish" });
@@ -219,9 +241,10 @@ const server = createServer((request, response) => {
   }
 
   if (request.method === "GET" && url.pathname.startsWith("/threads/")) {
+    const conversationId = decodeURIComponent(url.pathname.slice("/threads/".length));
     const thread: AgentThread = {
       runId: null,
-      messages: [],
+      messages: transcripts.get(conversationId) ?? [],
       status: "idle",
       abortReason: null,
       approvals: [],
@@ -245,10 +268,23 @@ const server = createServer((request, response) => {
 
         const { runId, text } = body as { runId: string; text: string };
         try {
+          const run = await runOf(runId);
+          const reply = `Stub agent: ${text}`;
+          const messages = transcripts.get(run.conversation_id) ?? [];
+          messages.push(
+            { id: `user-${runId}`, role: "user", parts: [{ type: "text", text }] },
+            {
+              id: `assistant-${runId}`,
+              role: "assistant",
+              parts: [{ type: "text", text: reply }],
+            },
+          );
+          transcripts.set(run.conversation_id, messages);
+
           const answer = await createOnCanvas(runId, text);
           await finishRun(runId);
-          log(`turn ${runId}: mode ${answer.mode}`);
-          writeTurn(response, answer);
+          log(`turn ${runId}: mode ${answer?.mode ?? "chat"}`);
+          await writeTurn(response, answer, reply);
         } catch (error) {
           log(`turn ${runId} failed: ${error instanceof Error ? error.message : String(error)}`);
           throw error;

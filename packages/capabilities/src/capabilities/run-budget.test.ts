@@ -64,7 +64,7 @@ describe("run.budget", () => {
       used: 0,
       reserved: 0,
       remaining: 60,
-      grant: 5,
+      grant: 2,
       upgrade: { planId: "pro", name: "Pro" },
     });
   });
@@ -83,19 +83,19 @@ describe("run.budget", () => {
   it("blocks a run when the reserved grant no longer fits", async () => {
     const result = await invoke(
       runBudgetRead,
-      context(person, gateway({ records: () => Promise.resolve(records(58)) })),
+      context(person, gateway({ records: () => Promise.resolve(records(59)) })),
       {},
     );
 
     if (!result.ok) throw new Error("expected the budget read to succeed");
     expect(result.budget.allowed).toBe(false);
-    expect(result.budget.remaining).toBe(2);
+    expect(result.budget.remaining).toBe(1);
   });
 });
 
 describe("the credits changes", () => {
   it("publishes the person's credits after a reserve and after a settle", () => {
-    expect(runReserve.changes?.({ creditGrant: 5 })).toEqual([
+    expect(runReserve.changes?.({ creditGrant: 2 })).toEqual([
       { key: CHANGE_KEYS.credits, scope: "person" },
     ]);
     expect(runSettle.changes?.({ charged: 4 })).toEqual([
@@ -117,7 +117,7 @@ describe("run.reserve", () => {
       { runId: "run-1" },
     );
 
-    expect(result).toEqual({ ok: true, creditGrant: 5 });
+    expect(result).toEqual({ ok: true, creditGrant: 2 });
     expect(reserveCredits).toHaveBeenCalledWith({
       memberId: "member-1",
       payer: { ownerType: "person", ownerId: "user-1" },
@@ -126,7 +126,7 @@ describe("run.reserve", () => {
         end: fixture.entitlement?.periodEnd,
       },
       runId: "run-1",
-      credits: 5,
+      credits: 2,
       limit: 60,
     });
   });
@@ -138,13 +138,13 @@ describe("run.reserve", () => {
 
     const result = await invoke(
       runReserve,
-      context(person, gateway({ records: () => Promise.resolve(records(58)), reserveCredits })),
+      context(person, gateway({ records: () => Promise.resolve(records(59)), reserveCredits })),
       { runId: "run-1" },
     );
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the reserve to be refused");
-    expect(result.error).toContain("2 of 60 credits left");
+    expect(result.error).toContain("1 of 60 credits left");
     expect(reserveCredits).not.toHaveBeenCalled();
   });
 

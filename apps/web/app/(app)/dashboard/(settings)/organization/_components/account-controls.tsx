@@ -6,7 +6,7 @@ import { useActionState } from "react";
 
 import { resendVerificationAction, switchAccountAction } from "../actions";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
+import { initialFormState } from "@/src/ui/forms/formState";
 
 export function SwitchAccountForm({
   organizationId,
@@ -15,7 +15,10 @@ export function SwitchAccountForm({
   organizationId: string;
   label?: string;
 }) {
-  const [state, formAction, pending] = useActionState(switchAccountAction, EMPTY_AUTH_FORM_STATE);
+  const [state, formAction, pending] = useActionState(
+    switchAccountAction,
+    initialFormState({ organizationId }),
+  );
   const buttonLabel = pending ? "Opening…" : label;
 
   return (
@@ -34,13 +37,10 @@ export function SwitchAccountForm({
 }
 
 export function ResendVerificationForm() {
-  const [state, formAction, pending] = useActionState(
-    resendVerificationAction,
-    EMPTY_AUTH_FORM_STATE,
-  );
+  const [state, formAction, pending] = useActionState(resendVerificationAction, initialFormState());
 
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    <form action={formAction} className="stack">
       <Button type="submit" variant="outline" size="sm" disabled={pending} className="self-start">
         {pending ? "Sending…" : "Resend verification email"}
       </Button>

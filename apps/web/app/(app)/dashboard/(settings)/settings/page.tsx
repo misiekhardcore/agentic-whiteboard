@@ -29,7 +29,7 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <header className="flex flex-col gap-1">
+      <header className="stack-tight">
         <h1 className="font-display text-h2 font-semibold">Profile</h1>
         <p className="text-muted-foreground text-sm">
           Your name, picture and preferences follow you to every account and every device.
@@ -49,10 +49,10 @@ export default async function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Preferences</CardTitle>
-          <CardDescription>The theme and the time zone you read the product in.</CardDescription>
+          <CardDescription>The settings you use across the product.</CardDescription>
         </CardHeader>
         <CardContent>
-          <PreferencesForm profile={profile} />
+          <PreferencesForm preferences={profile.preferences} />
         </CardContent>
       </Card>
 

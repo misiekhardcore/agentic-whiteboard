@@ -36,8 +36,10 @@ describe("one chat panel on every surface", () => {
   });
 
   it("mounts the conversation state above the routes, so navigation keeps it", () => {
+    const providers = readFileSync(join(webRoot, "app/providers.tsx"), "utf8");
     const layout = readFileSync(join(webRoot, "app/(app)/layout.tsx"), "utf8");
 
-    expect(layout).toContain("ChatSessionProvider");
+    expect(providers).toContain("ChatSessionProvider");
+    expect(layout).toContain("<Providers");
   });
 });

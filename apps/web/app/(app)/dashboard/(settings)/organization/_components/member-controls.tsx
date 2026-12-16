@@ -6,12 +6,12 @@ import { useActionState } from "react";
 
 import { changeMemberRoleAction, removeMemberAction } from "../actions";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
+import { initialFormState } from "@/src/ui/forms/formState";
 
 export function ChangeRoleForm({ memberId, role }: { memberId: string; role: "admin" | "member" }) {
   const [state, formAction, pending] = useActionState(
     changeMemberRoleAction,
-    EMPTY_AUTH_FORM_STATE,
+    initialFormState({ memberId, role }),
   );
 
   return (
@@ -44,7 +44,10 @@ export function ChangeRoleForm({ memberId, role }: { memberId: string; role: "ad
 }
 
 export function RemoveMemberForm({ memberId }: { memberId: string }) {
-  const [state, formAction, pending] = useActionState(removeMemberAction, EMPTY_AUTH_FORM_STATE);
+  const [state, formAction, pending] = useActionState(
+    removeMemberAction,
+    initialFormState({ memberId }),
+  );
 
   return (
     <form action={formAction} className="flex items-center gap-2">

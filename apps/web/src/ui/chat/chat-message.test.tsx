@@ -5,7 +5,9 @@ import { ChatMessage } from "./ChatMessage";
 
 type RowProps = {
   copyValue?: string;
+  isReading?: boolean;
   onCopy?: (value: string) => void | Promise<void>;
+  onReadAloud?: () => void | Promise<void>;
 };
 
 const rows = vi.hoisted((): { props: RowProps }[] => []);
@@ -85,6 +87,57 @@ describe("a chat message", () => {
       "bubble-content",
     ]);
     expect(markup).toMatch(/data-slot="bubble"[^>]*data-align="end"/);
+  });
+
+  it("hands the message actions a read handler for replies and prompts when reading is supported", () => {
+    renderToStaticMarkup(
+      <ChatMessage
+        message={assistant as never}
+        onRetry={() => undefined}
+        onRead={() => undefined}
+      />,
+    );
+    expect(rows.at(-1)?.props.onReadAloud).toBeTypeOf("function");
+
+    renderToStaticMarkup(
+      <ChatMessage message={user as never} onBranch={() => undefined} onRead={() => undefined} />,
+    );
+    expect(rows.at(-1)?.props.onReadAloud).toBeTypeOf("function");
+
+    renderToStaticMarkup(<ChatMessage message={assistant as never} onRetry={() => undefined} />);
+    expect(rows.at(-1)?.props.onReadAloud).toBeUndefined();
+  });
+
+  it("reads the message, and stops it instead while that message speaks", () => {
+    const read = vi.fn();
+    const stop = vi.fn();
+
+    renderToStaticMarkup(
+      <ChatMessage
+        message={assistant as never}
+        onRetry={() => undefined}
+        onRead={read}
+        onStop={stop}
+      />,
+    );
+    expect(rows.at(-1)?.props.isReading).toBe(false);
+    void rows.at(-1)?.props.onReadAloud?.();
+    expect(read).toHaveBeenCalledWith(assistant);
+    expect(stop).not.toHaveBeenCalled();
+
+    renderToStaticMarkup(
+      <ChatMessage
+        message={assistant as never}
+        onRetry={() => undefined}
+        onRead={read}
+        onStop={stop}
+        speaking
+      />,
+    );
+    expect(rows.at(-1)?.props.isReading).toBe(true);
+    void rows.at(-1)?.props.onReadAloud?.();
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(read).toHaveBeenCalledTimes(1);
   });
 
   it("copies the message text when the row asks for a copy", async () => {

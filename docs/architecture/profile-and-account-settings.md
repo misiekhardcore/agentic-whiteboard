@@ -34,16 +34,21 @@ switcher moves the session to an organization. Replacing or removing a picture
 deletes the row and the object it named. A social sign-in leaves an outside URL
 in the same column, and `removeImage` leaves that URL alone.
 
-## The theme crosses devices through the account row
+## The theme crosses devices through the person's settings row
 
-The account row records the theme, and the signed-in area mounts `Providers` in
-`app/(app)/layout.tsx` with `defaultTheme` set to the stored value, so a browser
-that never chose a theme paints in the person's choice. `next-themes` runs its
-own inline script, so `<html>` carries `.dark` before any component hydrates, and
-a value already in `localStorage` wins over the default. The preferences form
-calls `setTheme` when the selection changes and the save writes the same value to
-the account row. The other areas mount the same provider without a stored theme,
-and the app keeps no `theme` cookie.
+The `user_settings` row records the theme beside the person's other preferences,
+and the signed-in area mounts `Providers` in `app/(app)/layout.tsx` with
+`defaultTheme` set to the stored value, so a browser that never chose a theme
+paints in the person's choice. `next-themes` runs its own inline script, so
+`<html>` carries `.dark` before any component hydrates, and a value already in
+`localStorage` wins over the default. The preferences form holds the theme, time zone,
+read-aloud switch and voice in one form with one Save preferences button; they
+are one `Preferences` value on the profile and save together through one
+`preferences.update` capability and one `updatePreferences` writer. The theme
+select is a plain form field; the save writes the value to the settings row and
+the form calls `setTheme` when the saved value changes, so the page switches
+without a reload. The other areas mount the same provider without a
+stored theme, and the app keeps no `theme` cookie.
 
 ## The account menu holds the accounts, settings and sign out
 

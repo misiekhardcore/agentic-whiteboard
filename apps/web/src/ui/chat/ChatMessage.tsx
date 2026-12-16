@@ -33,11 +33,6 @@ async function copyMessage(value: string): Promise<void> {
   await navigator.clipboard.writeText(value);
 }
 
-function readAloud(value: string): void {
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(new SpeechSynthesisUtterance(value));
-}
-
 export function ChatMessage({
   message,
   branching = false,
@@ -46,7 +41,10 @@ export function ChatMessage({
   forkPoint = false,
   onBranch,
   onEdit,
+  onRead,
   onRetry,
+  onStop,
+  speaking = false,
 }: {
   message: UIMessage;
   copied?: boolean;
@@ -55,13 +53,19 @@ export function ChatMessage({
   branching?: boolean;
   onBranch?: (message: UIMessage) => void;
   onEdit?: (message: UIMessage) => void;
+  onRead?: (message: UIMessage) => void;
   onRetry?: () => void;
+  onStop?: () => void;
+  speaking?: boolean;
 }) {
   const mine = message.role === "user";
   const actionText = actionTextOf(message);
   const canEdit = mine && !copied && !branching;
   const onCopy = actionText.length > 0 ? copyMessage : undefined;
-  const onReadAloud = actionText.length > 0 ? () => readAloud(actionText) : undefined;
+  const onReadAloud =
+    actionText.length > 0 && onRead !== undefined
+      ? () => (speaking ? onStop?.() : onRead(message))
+      : undefined;
   const onRegenerate = !(onRetry === undefined || copied) ? onRetry : undefined;
   const editMessage = onEdit === undefined || !canEdit ? undefined : () => onEdit(message);
 
@@ -97,39 +101,41 @@ export function ChatMessage({
             return null;
           })}
 
-          {actionText.length > 0 && (onRetry !== undefined || onBranch !== undefined) && (
-            <MessageFooter>
-              <MessageActions
-                copyValue={actionText}
-                onCopy={onCopy}
-                onReadAloud={onReadAloud}
-                onRegenerate={onRegenerate}
-                onEdit={editMessage}
-                aria-pressed={editing}
-              />
+          {actionText.length > 0 &&
+            (onRetry !== undefined || onBranch !== undefined || onReadAloud !== undefined) && (
+              <MessageFooter>
+                <MessageActions
+                  copyValue={actionText}
+                  isReading={speaking}
+                  onCopy={onCopy}
+                  onReadAloud={onReadAloud}
+                  onRegenerate={onRegenerate}
+                  onEdit={editMessage}
+                  aria-pressed={editing}
+                />
 
-              {onBranch !== undefined && (
-                <TooltipProvider>
-                  <Tooltip>
-                    <TooltipContent>Branch this conversation into a new chat</TooltipContent>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="text-muted-foreground"
-                        aria-label="Branch this conversation into a new chat"
-                        disabled={branching}
-                        onClick={() => onBranch(message)}
-                      >
-                        <GitBranch aria-hidden />
-                      </Button>
-                    </TooltipTrigger>
-                  </Tooltip>
-                </TooltipProvider>
-              )}
-            </MessageFooter>
-          )}
+                {onBranch !== undefined && (
+                  <TooltipProvider>
+                    <Tooltip>
+                      <TooltipContent>Branch this conversation into a new chat</TooltipContent>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-muted-foreground"
+                          aria-label="Branch this conversation into a new chat"
+                          disabled={branching}
+                          onClick={() => onBranch(message)}
+                        >
+                          <GitBranch aria-hidden />
+                        </Button>
+                      </TooltipTrigger>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
+              </MessageFooter>
+            )}
         </MessageContent>
       </Message>
     </MessageGroup>

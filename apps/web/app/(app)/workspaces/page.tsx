@@ -38,7 +38,7 @@ export default async function WorkspacesPage() {
       <section className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6">
         <RefreshOnChanges keys={[CHANGE_KEYS.workspaces]} />
         <header className="flex flex-wrap items-end justify-between gap-4">
-          <div className="flex flex-col gap-1">
+          <div className="stack-tight">
             <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
               {session.account.name}
             </p>

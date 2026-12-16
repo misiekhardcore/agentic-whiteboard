@@ -26,7 +26,7 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
       onDragEnd={board.handleDragEnd}
       onDragCancel={board.handleDragCancel}
     >
-      <div className="flex flex-col gap-4">
+      <div className="stack">
         <div className="flex flex-wrap items-center gap-3" role="search">
           <label htmlFor="workspace-search" className="sr-only">
             Search workspaces by name or description

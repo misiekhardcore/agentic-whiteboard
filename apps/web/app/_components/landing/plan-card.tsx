@@ -49,7 +49,7 @@ export function PlanCard({
         </span>
       </p>
 
-      <dl className="mt-4 flex flex-col gap-1 text-sm">
+      <dl className="mt-4 stack-tight text-sm">
         <div className="flex items-baseline justify-between gap-3">
           <dt className="text-muted-foreground">Credits</dt>
           <dd className="text-right font-medium">{formatCreditsPerMonth(plan.creditsPerMonth)}</dd>

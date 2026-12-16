@@ -46,6 +46,7 @@ import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
+import { useChatReadAloud } from "@/src/ui/speech/useChatReadAloud";
 
 function BranchJump({
   target,
@@ -120,7 +121,9 @@ export function ChatPanel({
     status,
     freshHandovers,
     freshWorkspaces,
+    readAloudError,
   } = session;
+  const speech = useChatReadAloud(session);
   const workspaceId = runWorkspaceIdOf(context);
   const [credits, setCredits] = useState<RunBudgetPayload | null>(null);
 
@@ -178,6 +181,8 @@ export function ChatPanel({
   const subtitle = session.historyOpen
     ? "Open a chat to continue it, or start a new one."
     : statusLine(session.run, streaming);
+
+  const creditsExhausted = credits !== null && !credits.budget.allowed;
 
   return (
     <div data-testid="chat-panel" className="flex h-full min-h-0 stack card p-6">
@@ -341,7 +346,10 @@ export function ChatPanel({
                             branching={session.branching === message.id}
                             onEdit={editMessage}
                             onBranch={branchFrom}
+                            onRead={speech.reader}
                             onRetry={retryReply}
+                            onStop={speech.cancel}
+                            speaking={speech.speakingId === message.id}
                           />
                         </MessageScrollerItem>
                       );
@@ -375,9 +383,9 @@ export function ChatPanel({
             </div>
           </MessageScrollerProvider>
 
-          <div className="flex flex-col gap-2">
+          <div className="stack-tight">
             <ChatContextLine context={context} />
-            {credits !== null && !credits.budget.allowed ? (
+            {!!creditsExhausted && credits !== null && (
               <div
                 className="stack rounded-md border border-dashed p-4"
                 data-testid="credits-exhausted"
@@ -400,20 +408,30 @@ export function ChatPanel({
                   />
                 )}
               </div>
-            ) : (
+            )}
+            {!creditsExhausted && (
               <PromptInput
                 value={draft}
                 onValueChange={setDraft}
                 onSubmit={(submission) => void session.send(submission, context)}
-                onStop={() => void session.stopRun()}
+                onStop={speech.stopPrompt}
                 status={status}
+                readAloud={speech.enabled}
+                onReadAloudChange={speech.toggle}
                 labels={{
                   message: "Message the agent",
                   send: "Send",
                   stop: "Stop the run",
+                  read: "Turn on read aloud",
+                  stopReading: "Turn off read aloud",
+                  stopVoice: "Stop dictation",
+                  voice: "Start dictation",
                 }}
+                allowAttachments={false}
               />
             )}
+            {speech.error !== null && <ChatError error={speech.error} />}
+            {readAloudError !== null && <ChatError error={readAloudError} />}
             {examples !== undefined && (
               <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
             )}

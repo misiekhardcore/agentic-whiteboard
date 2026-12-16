@@ -27,7 +27,7 @@ export default async function BillingInvoicesPage() {
 
   return (
     <>
-      <header className="flex flex-col gap-1">
+      <header className="stack-tight">
         <h1 className="font-display text-h2 font-semibold">Invoices</h1>
         <p className="text-sm text-muted-foreground">
           Every billed period for {view.account.name}. Each opens the provider&apos;s copy.

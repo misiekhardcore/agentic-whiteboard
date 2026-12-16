@@ -75,7 +75,7 @@ describe("billing.read", () => {
       canManage: true,
       plan: { id: "free", creditsPerMonth: 60 },
       seats: 1,
-      credits: { limit: 60, used: 0, reserved: 0, remaining: 60, grant: 5 },
+      credits: { limit: 60, used: 0, reserved: 0, remaining: 60, grant: 2 },
     });
     expect(result.view.upgrade).toEqual({ planId: "pro", name: "Pro" });
     expect(result.view.plans.map((card) => card.plan.id)).toEqual(["free", "pro"]);
@@ -126,7 +126,7 @@ describe("billing.read", () => {
       plan: { id: "team" },
       seats: 4,
       periodEnd,
-      credits: { limit: 1500, used: 210, reserved: 0, remaining: 1290, grant: 5 },
+      credits: { limit: 1500, used: 210, reserved: 0, remaining: 1290, grant: 2 },
       subscription: { status: "active", cancelAtPeriodEnd: false, currentPeriodEnd: periodEnd },
     });
     expect(result.view.plans.map((card) => card.plan.id)).toEqual(["free", "team", "enterprise"]);
@@ -195,7 +195,7 @@ describe("billing.read", () => {
       used: 0,
       reserved: 0,
       remaining: 60,
-      grant: 5,
+      grant: 2,
     });
   });
 

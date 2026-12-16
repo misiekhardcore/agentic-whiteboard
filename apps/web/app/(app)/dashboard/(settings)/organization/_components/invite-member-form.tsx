@@ -9,13 +9,16 @@ import { useActionState } from "react";
 
 import { inviteMemberAction } from "../actions";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
+import { initialFormState } from "@/src/ui/forms/formState";
 
 export function InviteMemberForm({ canInviteOwner }: { canInviteOwner: boolean }) {
-  const [state, formAction, pending] = useActionState(inviteMemberAction, EMPTY_AUTH_FORM_STATE);
+  const [state, formAction, pending] = useActionState(
+    inviteMemberAction,
+    initialFormState({ email: "", role: "member" }),
+  );
 
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} className="stack">
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="invite-email">Email</FieldLabel>
@@ -25,7 +28,7 @@ export function InviteMemberForm({ canInviteOwner }: { canInviteOwner: boolean }
             type="email"
             autoComplete="email"
             placeholder="teammate@example.com"
-            defaultValue={state.values?.email ?? ""}
+            defaultValue={state.values.email}
             required
           />
         </Field>

@@ -52,8 +52,69 @@ describe("the profile store", () => {
       email: "ada@example.com",
       emailVerified: true,
       image: null,
-      theme: "system",
-      timeZone: "UTC",
+      preferences: {
+        theme: "system",
+        timeZone: "UTC",
+        readAloud: false,
+        readAloudVoice: "",
+      },
+    });
+  });
+
+  it("creates the settings row on the first read aloud save and keeps the stored choice", async () => {
+    await store.updatePreferences({ userId: "user-ada", preferences: { readAloud: true } });
+
+    expect(await store.profile("user-ada")).toMatchObject({
+      preferences: { readAloud: true, readAloudVoice: "" },
+    });
+  });
+
+  it("saves the voice beside the toggle without changing the toggle", async () => {
+    await store.updatePreferences({ userId: "user-ada", preferences: { readAloud: true } });
+    await store.updatePreferences({
+      userId: "user-ada",
+      preferences: { readAloudVoice: "Daniel" },
+    });
+
+    expect(await store.profile("user-ada")).toMatchObject({
+      preferences: { readAloud: true, readAloudVoice: "Daniel" },
+    });
+
+    await store.updatePreferences({ userId: "user-ada", preferences: { readAloud: false } });
+
+    expect(await store.profile("user-ada")).toMatchObject({
+      preferences: { readAloud: false, readAloudVoice: "Daniel" },
+    });
+  });
+
+  it("clears the voice back to the browser default", async () => {
+    await store.updatePreferences({
+      userId: "user-ada",
+      preferences: { readAloudVoice: "Daniel" },
+    });
+    await store.updatePreferences({ userId: "user-ada", preferences: { readAloudVoice: "" } });
+
+    expect((await store.profile("user-ada"))?.preferences.readAloudVoice).toBe("");
+  });
+
+  it("stores every preference together with one update", async () => {
+    await store.updatePreferences({
+      userId: "user-ada",
+      preferences: {
+        theme: "dark",
+        timeZone: "Europe/Warsaw",
+        readAloud: true,
+        readAloudVoice: "Daniel",
+      },
+    });
+
+    expect(await store.profile("user-ada")).toMatchObject({
+      preferences: {
+        theme: "dark",
+        timeZone: "Europe/Warsaw",
+        readAloud: true,
+        readAloudVoice: "Daniel",
+      },
     });
   });
 
@@ -112,11 +173,13 @@ describe("the profile store", () => {
   });
 
   it("stores the theme and the time zone", async () => {
-    await store.updatePreferences({ userId: "user-ada", theme: "dark", timeZone: "Europe/Warsaw" });
+    await store.updatePreferences({
+      userId: "user-ada",
+      preferences: { theme: "dark", timeZone: "Europe/Warsaw" },
+    });
 
     expect(await store.profile("user-ada")).toMatchObject({
-      theme: "dark",
-      timeZone: "Europe/Warsaw",
+      preferences: { theme: "dark", timeZone: "Europe/Warsaw" },
     });
   });
 

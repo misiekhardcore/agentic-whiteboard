@@ -61,8 +61,8 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
         <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12">
           {view.state === "ready" && (
             <>
-              <header className="flex flex-col gap-4 border-b border-border pb-6">
-                <div className="flex flex-col gap-1.5">
+              <header className="stack border-b border-border pb-6">
+                <div className="stack-tight.5">
                   <Link
                     href={routes.workspaces}
                     className="text-xs text-muted-foreground underline-offset-4 hover:underline"
@@ -110,7 +110,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 </div>
               </header>
 
-              <div className="flex flex-col gap-5 pt-6">
+              <div className="stack pt-6">
                 {!!view.readOnly && (
                   <Alert variant="destructive" className="banner">
                     <AlertTitle>This workspace is archived</AlertTitle>
@@ -151,7 +151,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
           )}
           {view.state !== "ready" && (
             <>
-              <header className="flex flex-col gap-1.5 border-b border-border pb-6">
+              <header className="stack-tight.5 border-b border-border pb-6">
                 <Link
                   href={routes.workspaces}
                   className="text-xs text-muted-foreground underline-offset-4 hover:underline"
@@ -164,7 +164,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
             </>
           )}
 
-          <footer className="mt-10 flex flex-col gap-2 border-t border-border pt-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <footer className="mt-10 stack-tight border-t border-border pt-4 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
             <span>Agent service</span>
             <span className="inline-flex items-center gap-2">
               <span

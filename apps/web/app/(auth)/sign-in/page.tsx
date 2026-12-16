@@ -49,7 +49,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/sign-in">
         <CardTitle>Sign in</CardTitle>
         <CardDescription>Welcome back. Enter your details to continue.</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-5">
+      <CardContent className="stack">
         {!!passwordChanged && (
           <Alert>
             <AlertDescription>

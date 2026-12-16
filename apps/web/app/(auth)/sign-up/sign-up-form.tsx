@@ -9,13 +9,16 @@ import { useActionState } from "react";
 
 import { signUpAction } from "../actions";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
+import { initialFormState } from "@/src/ui/forms/formState";
 
 export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
-  const [state, formAction, pending] = useActionState(signUpAction, EMPTY_AUTH_FORM_STATE);
+  const [state, formAction, pending] = useActionState(
+    signUpAction,
+    initialFormState({ name: "", email: "" }),
+  );
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form action={formAction} className="stack">
       <input type="hidden" name="redirectTo" value={redirectTo ?? ""} />
       <FieldGroup>
         <Field>
@@ -25,7 +28,7 @@ export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
             name="name"
             autoComplete="name"
             placeholder="Ada Lovelace"
-            defaultValue={state.values?.name ?? ""}
+            defaultValue={state.values.name}
             required
           />
         </Field>
@@ -37,7 +40,7 @@ export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
-            defaultValue={state.values?.email ?? ""}
+            defaultValue={state.values.email}
             required
           />
         </Field>

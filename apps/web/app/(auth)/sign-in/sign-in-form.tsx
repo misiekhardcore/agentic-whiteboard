@@ -9,13 +9,16 @@ import { useActionState } from "react";
 
 import { signInAction } from "../actions";
 
-import { EMPTY_AUTH_FORM_STATE } from "@/src/server/identity/formState";
+import { initialFormState } from "@/src/ui/forms/formState";
 
 export function SignInForm({ redirectTo }: { redirectTo?: string }) {
-  const [state, formAction, pending] = useActionState(signInAction, EMPTY_AUTH_FORM_STATE);
+  const [state, formAction, pending] = useActionState(
+    signInAction,
+    initialFormState({ email: "", password: "" }),
+  );
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form action={formAction} className="stack">
       <input type="hidden" name="redirectTo" value={redirectTo ?? ""} />
       <FieldGroup>
         <Field>
@@ -26,7 +29,7 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
             type="email"
             autoComplete="email"
             placeholder="you@example.com"
-            defaultValue={state.values?.email ?? ""}
+            defaultValue={state.values.email}
             required
           />
         </Field>

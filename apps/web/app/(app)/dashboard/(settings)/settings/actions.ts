@@ -1,38 +1,36 @@
 "use server";
 
-import type { Theme } from "@v2/capabilities";
+import { THEMES } from "@v2/capabilities";
+import type { Preferences } from "@v2/capabilities";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import type {
+  ChangePasswordFormState,
+  UpdatePreferencesFormState,
+  UpdateProfileFormState,
+} from "./formState";
+
 import { routes, signInPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
-import type { AuthFormState } from "@/src/server/identity/formState";
 import {
   changePassword,
   revokeEverySession,
   updatePreferences,
   updateProfile,
 } from "@/src/server/settings";
-import type { SettingsResult } from "@/src/server/settings";
+import { BROWSER_DEFAULT_VOICE } from "@/src/ui/speech/read-aloud";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
   return typeof value === "string" ? value.trim() : "";
 }
 
-function stateOf(result: SettingsResult): AuthFormState {
-  return result.ok ? { error: null, notice: result.notice } : { error: result.error };
-}
-
-function themeOf(value: string): Theme | undefined {
-  return value === "light" || value === "dark" || value === "system" ? value : undefined;
-}
-
 export async function updateProfileAction(
-  _previous: AuthFormState,
+  _previous: UpdateProfileFormState,
   formData: FormData,
-): Promise<AuthFormState> {
+): Promise<UpdateProfileFormState> {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardSettings));
 
@@ -48,38 +46,47 @@ export async function updateProfileAction(
 
   const result = await updateProfile({ ...profile, session, headers: await headers() });
 
-  if (!result.ok) return stateOf(result);
+  if (!result.ok) return { error: result.error };
 
   refresh();
-  return stateOf(result);
+  return { error: null, notice: result.notice };
 }
 
 export async function updatePreferencesAction(
-  _previous: AuthFormState,
+  _previous: UpdatePreferencesFormState,
   formData: FormData,
-): Promise<AuthFormState> {
+): Promise<UpdatePreferencesFormState> {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardSettings));
 
-  const theme = themeOf(field(formData, "theme"));
+  const theme = THEMES.find((option) => option === field(formData, "theme"));
   const timeZone = field(formData, "timeZone");
-
-  const preferences: { theme?: Theme; timeZone?: string } = {};
+  const voice = field(formData, "readAloudVoice");
+  const values: Preferences = {
+    theme: theme ?? _previous.values.theme,
+    timeZone: timeZone.length > 0 ? timeZone : _previous.values.timeZone,
+    readAloud: formData.get("readAloud") === "true",
+    readAloudVoice: voice === BROWSER_DEFAULT_VOICE ? "" : voice,
+  };
+  const preferences: Partial<Preferences> = {
+    readAloud: values.readAloud,
+    readAloudVoice: values.readAloudVoice,
+  };
   if (theme !== undefined) preferences.theme = theme;
   if (timeZone.length > 0) preferences.timeZone = timeZone;
 
-  const result = await updatePreferences({ ...preferences, session, headers: await headers() });
+  const result = await updatePreferences({ preferences, session, headers: await headers() });
 
-  if (!result.ok) return stateOf(result);
+  if (!result.ok) return { error: result.error, values };
 
   refresh();
-  return stateOf(result);
+  return { error: null, notice: result.notice, values: result.preferences };
 }
 
 export async function changePasswordAction(
-  _previous: AuthFormState,
+  _previous: ChangePasswordFormState,
   formData: FormData,
-): Promise<AuthFormState> {
+): Promise<ChangePasswordFormState> {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardSettings));
 
@@ -101,7 +108,7 @@ export async function changePasswordAction(
     headers: await headers(),
   });
 
-  return stateOf(result);
+  return result.ok ? { error: null, notice: result.notice } : { error: result.error };
 }
 
 export async function signOutEverywhereAction(): Promise<void> {
