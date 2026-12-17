@@ -7,6 +7,7 @@ const quiet = {
   isListening: false,
   speechError: null,
   dictationSupported: true,
+  readAloudSupported: true,
 };
 
 describe("composerHint", () => {
@@ -39,6 +40,12 @@ describe("composerHint", () => {
   it("explains a browser without speech recognition", () => {
     expect(composerHint({ ...quiet, dictationSupported: false })).toBe(
       "Voice input needs a browser with speech recognition, such as Chrome or Safari",
+    );
+  });
+
+  it("explains a browser without speech synthesis", () => {
+    expect(composerHint({ ...quiet, readAloudSupported: false })).toBe(
+      "Read aloud needs a browser with speech synthesis.",
     );
   });
 });

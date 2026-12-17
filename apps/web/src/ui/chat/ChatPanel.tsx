@@ -128,8 +128,7 @@ export function ChatPanel({
   const speech = useChatReadAloud(session);
   const composerRef = useRef<HTMLDivElement>(null);
   const dictation = useDictation({
-    draft,
-    setDraft,
+    onDraftChange: setDraft,
     findField: () => composerRef.current?.querySelector("textarea") ?? null,
   });
   const workspaceId = runWorkspaceIdOf(context);
@@ -174,6 +173,7 @@ export function ChatPanel({
     isListening: dictation.isListening,
     speechError: speech.error,
     dictationSupported: dictation.supported,
+    readAloudSupported: speech.supported,
   });
   const currentPlan = credits === null ? null : planById(credits.budget.planId);
   const branchedFrom = selected?.branchedFrom ?? null;
@@ -428,7 +428,7 @@ export function ChatPanel({
             )}
             {!creditsExhausted && (
               <PromptInput
-                value={dictation.value}
+                value={draft}
                 onValueChange={setDraft}
                 onSubmit={(submission) => {
                   if (dictation.isListening) dictation.commit();
