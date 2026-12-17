@@ -62,8 +62,14 @@ function people(overrides: Partial<PersonGateway> = {}): PersonGateway {
     revokeSessions: () => Promise.resolve(),
     organizations: () =>
       Promise.resolve([
-        { id: "user-1", name: "Ada", role: null, personal: true },
-        { id: "org-1", name: "Orbit", role: "admin", personal: false },
+        {
+          organization: { id: "user-1", name: "Ada", personal: true },
+          member: { role: null },
+        },
+        {
+          organization: { id: "org-1", name: "Orbit", personal: false },
+          member: { role: "admin" },
+        },
       ]),
     ...overrides,
   };
@@ -455,8 +461,16 @@ describe("organization.list", () => {
     expect(result).toEqual({
       ok: true,
       organizations: [
-        { id: "user-1", name: "Ada", role: null, personal: true, active: true },
-        { id: "org-1", name: "Orbit", role: "admin", personal: false, active: false },
+        {
+          organization: { id: "user-1", name: "Ada", personal: true },
+          member: { role: null },
+          active: true,
+        },
+        {
+          organization: { id: "org-1", name: "Orbit", personal: false },
+          member: { role: "admin" },
+          active: false,
+        },
       ],
     });
   });

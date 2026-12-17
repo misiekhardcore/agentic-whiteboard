@@ -76,12 +76,12 @@ function OrganizationList({
           <p className="text-muted-foreground text-sm">Nothing here yet.</p>
         ) : (
           <ul className="stack">
-            {organizations.map((organization) => (
+            {organizations.map(({ organization, member }) => (
               <li key={organization.id} className="flex items-center justify-between gap-4">
                 <div>
                   <p className="font-medium">{organization.name}</p>
                   <p className="text-muted-foreground text-sm">
-                    {organization.role} · {organization.memberCount} member
+                    {member.role} · {organization.memberCount} member
                     {organization.memberCount === 1 ? "" : "s"}
                   </p>
                 </div>

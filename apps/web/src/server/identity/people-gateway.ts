@@ -34,8 +34,8 @@ function organizationsOf(
   rows: { id: string; name: string; role: string | null; personal: boolean }[],
 ): OrganizationChoice[] {
   return rows.map((row) => ({
-    ...row,
-    role: row.role === null || !isRole(row.role) ? null : row.role,
+    organization: { id: row.id, name: row.name, personal: row.personal },
+    member: { role: row.role === null || !isRole(row.role) ? null : row.role },
   }));
 }
 

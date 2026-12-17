@@ -91,7 +91,7 @@ no authority; when the session now says B, the workspace it names belongs to A,
 asked to do anything. The organization is carried by the session at submit time, and
 the resource is the thing that decides whether the request is in scope.
 
-### 3a. A personal organization is a one-person organization
+### 3a. A personal organization holds one person
 
 A person's organization has a real `organization` row and an owner `member` row. Its
 id is the person's id, so every `organization_id` already written keeps its meaning,

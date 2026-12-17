@@ -89,7 +89,7 @@ owner/admin            web (Next)                        agent
 | Provider answers 401 | The run fails with `model-unauthorized`, and `last_failure_reason` and `last_failed_at` are written to the row. |
 | Provider answers 429 | The run fails with `model-rate-limited`, recorded the same way. |
 | Ciphertext will not open | The run fails with `model-key-unreadable`. Nothing falls back to the deployment key in silence. |
-| A run's organization row is deleted mid-run | The run already built its model, so it finishes with the key it has; the next run uses the deployment key. |
+| A run's model config row is deleted mid-run | The run already built its model, so it finishes with the key it has; the next run uses the deployment key. |
 
 ## Consequences
 

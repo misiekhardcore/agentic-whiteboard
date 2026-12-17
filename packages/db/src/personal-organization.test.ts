@@ -56,7 +56,7 @@ async function plansOf(database: TestDatabase, ownerId: string): Promise<string[
   return rows.map((row) => `${row.ownerType}:${row.planId}`).sort();
 }
 
-describe("a personal organization is a one-person organization", () => {
+describe("a personal organization", () => {
   it("creates the organization and its owner membership with the person", async () => {
     const { database } = await open();
 

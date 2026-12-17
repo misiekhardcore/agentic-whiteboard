@@ -19,8 +19,8 @@ import { routes } from "@/src/routes";
 import { signOutAction } from "@/src/server/identity/signOutAction";
 import type { SessionActor } from "@/src/server/identity/types";
 
-function roleLabel(organization: OrganizationOption): string {
-  return organization.personal ? "Personal" : (organization.role ?? "member");
+function roleLabel(option: OrganizationOption): string {
+  return option.organization.personal ? "Personal" : (option.member.role ?? "member");
 }
 
 function OrganizationIcon({ personal }: { personal: boolean }) {
@@ -65,8 +65,9 @@ export function OrganizationMenu({
             <DropdownMenuSeparator />
             <DropdownMenuLabel>Your organizations</DropdownMenuLabel>
 
-            {organizations.map((organization) => {
-              const current = organization.active ? "true" : undefined;
+            {organizations.map((option) => {
+              const { organization } = option;
+              const current = option.active ? "true" : undefined;
 
               return (
                 <DropdownMenuItem key={organization.id} asChild>
@@ -80,11 +81,9 @@ export function OrganizationMenu({
                       <OrganizationIcon personal={organization.personal} />
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate">{organization.name}</span>
-                        <span className="text-muted-foreground text-xs">
-                          {roleLabel(organization)}
-                        </span>
+                        <span className="text-muted-foreground text-xs">{roleLabel(option)}</span>
                       </span>
-                      {Boolean(organization.active) && <Check aria-hidden className="ms-auto" />}
+                      {Boolean(option.active) && <Check aria-hidden className="ms-auto" />}
                     </button>
                   </form>
                 </DropdownMenuItem>

@@ -12,7 +12,7 @@ const session: SessionActor = {
   actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
   person: { name: "Ada Lovelace", email: "ada@example.com", emailVerified: true, image: null },
   organization: { id: "org-1", name: "Personal organization", personal: true },
-  role: "member",
+  role: null,
 };
 
 const navigation = navigationFor({
@@ -42,7 +42,7 @@ function textOf(next: ShellUsage | null): string {
 }
 
 describe("Header", () => {
-  it("shows the wordmark, the plan badge, the credits meter and the organization initials", () => {
+  it("shows the wordmark, the plan badge, the credits meter and the person's initials", () => {
     const text = textOf(usage);
 
     expect(text).toContain("WorkspAIce");

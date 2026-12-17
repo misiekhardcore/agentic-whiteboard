@@ -88,7 +88,7 @@ the `userSettings` table and the settings route).
 ### Why the pre-auth exception is written down
 
 Every rule has an exception, and an undocumented one becomes a precedent.
-Sign-in has no actor, no organization and no resource, so it cannot be authorized;
+Sign-in has no actor, no account and no resource, so it cannot be authorized;
 its policy (error-code sentences, redirect safety, same answer for unknown
 emails) lives in `identity/authentication.ts` and the action stays a thin
 adapter. That is narrower than "actions may contain logic" and it is testable.

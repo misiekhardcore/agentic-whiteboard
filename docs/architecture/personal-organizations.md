@@ -1,4 +1,4 @@
-# Personal organizations: a one-person organization
+# Personal organizations: a one-person tenant
 
 Status: accepted
 Date: 2026-12-12

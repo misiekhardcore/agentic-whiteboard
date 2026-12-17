@@ -25,7 +25,7 @@ describe("realtimeTopics", () => {
     ]);
   });
 
-  it("gives an organization session the person's topic and the organization's", () => {
+  it("gives a shared organization session the person's topic and the organization's topic", () => {
     expect(realtimeTopics({ userId: "user-1", organizationId: "org-9" })).toEqual([
       "app:user:user-1",
       "app:org:org-9",

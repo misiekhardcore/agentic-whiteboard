@@ -1,10 +1,10 @@
 ---
 title: Getting started
-summary: Sign up for your personal organization, open the dashboard and start your first workspace with the agent.
+summary: Sign up, open the dashboard and start your first workspace with the agent.
 tags: getting started, onboarding, organization, workspace
 ---
 
-## Create your personal organization
+## Sign up for your personal organization
 
 Sign up with an email address and a password, or continue with a supported social provider. Every person gets a personal organization at sign-up, so you can start work before you create a shared organization.
 

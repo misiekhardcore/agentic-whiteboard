@@ -38,6 +38,38 @@ export function toolErrorText(content: unknown, artifact?: unknown): string {
   return errorValueOf(artifact) ?? errorValueOf(content) ?? "The tool failed.";
 }
 
+function toolPart(
+  callId: string,
+  callName: string,
+  input: unknown,
+  result: ToolMessage | undefined,
+): UiPart {
+  const base = {
+    type: `tool-${callName}` as const,
+    toolCallId: callId,
+    toolName: callName,
+    input,
+  };
+
+  if (result === undefined) {
+    return { ...base, state: "input-available" };
+  }
+
+  if (result.status === "error") {
+    return {
+      ...base,
+      state: "output-error",
+      errorText: toolErrorText(result.content, result.artifact),
+    };
+  }
+
+  return {
+    ...base,
+    state: "output-available",
+    output: result.artifact !== undefined ? result.artifact : parseToolOutput(result.content),
+  };
+}
+
 export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   const results = new Map<string, ToolMessage>();
   for (const message of messages) {
@@ -70,32 +102,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
     for (const call of message.tool_calls ?? []) {
       const callId = call.id ?? "";
       const callName = capabilityNameOf(call.name);
-      const result = results.get(callId);
-
-      const outputState =
-        result === undefined
-          ? "input-available"
-          : result.status === "error"
-            ? "output-error"
-            : "output-available";
-
-      parts.push({
-        type: `tool-${callName}`,
-        toolCallId: callId,
-        toolName: callName,
-        state: outputState,
-        input: call.args,
-        ...(result === undefined
-          ? {}
-          : result.status === "error"
-            ? { errorText: toolErrorText(result.content, result.artifact) }
-            : {
-                output:
-                  result.artifact !== undefined
-                    ? (result.artifact as unknown)
-                    : parseToolOutput(result.content),
-              }),
-      } as unknown as UiPart);
+      parts.push(toolPart(callId, callName, call.args, results.get(callId)));
     }
 
     const text = message.text;

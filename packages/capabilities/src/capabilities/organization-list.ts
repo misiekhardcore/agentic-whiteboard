@@ -35,7 +35,7 @@ export const organizationList = defineCapability<
     return success({
       organizations: organizations.map((organization) => ({
         ...organization,
-        active: organization.id === context.actor.organizationId,
+        active: organization.organization.id === context.actor.organizationId,
       })),
     });
   },

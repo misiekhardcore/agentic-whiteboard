@@ -628,7 +628,7 @@ describe("the agent's tool catalog", () => {
     const result = await catalog.commit({
       prepared: {
         ...prepared,
-        args: { ...prepared.args, workspaceId: "another-organizations-workspace" },
+        args: { ...prepared.args, workspaceId: "another-org-workspace" },
       },
       approverUserId: "user-1",
       run,

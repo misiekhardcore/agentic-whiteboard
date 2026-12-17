@@ -90,7 +90,7 @@ describe("the model config store", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("refuses a configuration for an organization that is not an organization", async () => {
+  it("refuses a configuration for an organization that does not exist", async () => {
     await expect(store.save({ ...record, organizationId: "org-missing" })).rejects.toThrow();
   });
 

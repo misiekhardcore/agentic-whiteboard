@@ -34,13 +34,13 @@ grant anything.
 | Checkout return | A completed embedded checkout writes no row. The sheet closes, the page refreshes for the provider's event, and the local stack forwards events with the Stripe CLI.                        | The redirect is gone but the rule is not: only a verified event grants a period, so a page that never sees the event shows the old plan instead of a plan nobody paid for.        |
 | Invoices        | `billing_invoice` mirrors each paid period; each row carries the provider's hosted URL.                                                                                                  | The list is ours to filter and render, while the document a person opens stays the provider's copy.                                                                                |
 | Failed payment  | The subscription mirror carries the failed amount, currency and date; the shell reads billing once per request and states the notice above the page. A paid invoice clears it.            | A dunning notice follows the organization rather than one route, names what failed, and does not block work already paid for.                                                            |
-| Migration       | `0007_billing` adds all four tables, the trigger and the backfill in one migration.                                                                                                       | The old organizations, the new trigger and the code that reads them land together; no deployment window has an organization without a plan.                                                  |
+| Migration       | `0007_billing` adds all four tables, the trigger and the backfill in one migration.                                                                                                       | The existing organizations, the new trigger and the code that reads them land together; no deployment window has an organization without a plan.                                                  |
 
 ## Consequences
 
-- A new organization or organization has a plan before its first request; nothing in
+- A new personal or shared organization has a plan before its first request; nothing in
   the sign-up path knows that billing exists.
-- A personal organization is a one-person organization, but its plan is still the
+- A personal organization holds one person, but its plan is still the
   person's own: `owner_type` stays `person`, and a shared organization's plan is
   a different row.
 - Choosing a plan opens an embedded checkout in a sheet with the catalog's price
@@ -90,7 +90,7 @@ only a verified provider event writes one.
 | The count | `WorkspaceReader.countActive` counts an organization's rows with `archived_at is null`. Archived workspaces are out of the count in both directions: archiving frees a slot and restoring takes one back. | v1 described archive as the safe answer to a full organization, and a downgrade must take no existing work away. |
 | Under a lock | `createWithinLimit` and `restoreWithinLimit` take `pg_advisory_xact_lock(hashtext(organization_id))`, count and write in one transaction, and return `{ state: "created" }`, `{ state: "restored" }` or `{ state: "limit-reached", count }`. With `limit: null` the count is skipped and the row is written directly. | Two creates at the same moment cannot take the last slot, and the store answers a value instead of throwing. |
 | The check's home | `workspace.create` and `workspace.restore` read the limit from `planInEffect(records.entitlement)` and refuse with `limit-reached`, naming the count, the limit and archiving, deleting or an upgrade. A page, a click and the agent hit the same code. | A refusal is a value the caller can show, and the capability, not the page, decides. |
-| Which plan | The organization that holds the workspace decides: a personal organization uses the person's plan, an organization uses the organization's. | Contrast credits, which belong to the person while the organization pays. |
+| Which plan | The organization that holds the workspace decides: a personal organization uses the person's plan, a shared organization uses its own. | Contrast credits, which belong to the person while the organization pays. |
 | Delete | `workspace.delete` declares `approval: "always"`, removes the row with its document room and ends both rooms in one store call, and keeps activity rows and chat threads. It needs no archive first, and it frees a slot the moment the row is gone. | A full organization needs a way to a free slot that keeps nothing, and the approval list is `workspace.archive` and `workspace.delete`. |
 | One figure | `billing.read` answers `workspaces: { used, limit }` from the capability, and the Billing page prints it. | A page that recounts the rows would disagree with the refusal it shows. |
 | The agent | The catalog carries the organization's billing read, so `workspace.create` sees the organization's own plan, and the refusal reaches the model as a tool result. | An agent on a Pro organization must not be told it is on Free. |

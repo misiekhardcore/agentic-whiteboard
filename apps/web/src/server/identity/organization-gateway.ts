@@ -17,16 +17,20 @@ function roleOf(value: string | null): Role {
   return isRole(value) ? value : "member";
 }
 
+function summaryOf(row: { id: string; name: string; role: string | null; memberCount: number }) {
+  return {
+    organization: { id: row.id, name: row.name, memberCount: row.memberCount },
+    member: { role: roleOf(row.role) },
+  };
+}
+
 function viewOf(row: OrganizationViewRow): OrganizationView {
   return {
     organization: row.organization,
     role: roleOf(row.role),
     facts: row.facts,
-    owned: row.owned.map((organization) => ({ ...organization, role: roleOf(organization.role) })),
-    memberOf: row.memberOf.map((organization) => ({
-      ...organization,
-      role: roleOf(organization.role),
-    })),
+    owned: row.owned.map(summaryOf),
+    memberOf: row.memberOf.map(summaryOf),
     members: row.members.map((person) => ({ ...person, role: roleOf(person.role) })),
     invitations: row.invitations.map((invitation) => ({
       ...invitation,

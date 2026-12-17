@@ -141,7 +141,7 @@ describe("can: thread ownership", () => {
 describe("can: media", () => {
   const picture = { organizationId: "org-1", uploadedByUserId: "user-1" };
 
-  it("lets the organization read the picture", () => {
+  it("lets an actor in the organization read the picture", () => {
     expect(can(person("org-1"), "media.read", picture)).toBe(true);
     expect(can(agent("org-1"), "media.read", picture)).toBe(true);
   });

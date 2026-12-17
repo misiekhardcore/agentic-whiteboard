@@ -144,10 +144,8 @@ export type MemberRecord = {
 };
 
 export type OrganizationSummary = {
-  id: string;
-  name: string;
-  role: Role;
-  memberCount: number;
+  organization: { id: string; name: string; memberCount: number };
+  member: { role: Role };
 };
 
 export type PendingInvitation = {
@@ -192,10 +190,8 @@ export type PersonProfile = {
 };
 
 export type OrganizationChoice = {
-  id: string;
-  name: string;
-  role: Role | null;
-  personal: boolean;
+  organization: { id: string; name: string; personal: boolean };
+  member: { role: Role | null };
 };
 
 export type PersonGateway = {

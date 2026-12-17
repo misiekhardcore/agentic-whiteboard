@@ -22,7 +22,7 @@ it rather than repeating its argument.
 | The actor is resolved only from the session cookie; no body, query or header names the tenant, and `null` is refusal at the caller. | One authorization seam. A value a request can choose is a value an attacker can choose. |
 | `requireActor()` is the only way a request learns the actor, and its signature takes nothing. | "The actor comes from the session" is enforced by the type, not by review. The cached read makes the layout and the page share one session lookup. |
 | An unknown role in the schema is read as the least-privileged role. | Role text in a stale row must never fail open. |
-| Wrong password and unknown address share one message. | A sign-in form must not become an organization-existence oracle. |
+| Wrong password and unknown address share one message. | A sign-in form must not become an account-existence oracle. |
 | Only the last `x-forwarded-for` entry is trusted, and an unparseable address shares one budget. | The nearest proxy writes the entry the app can trust; inventing a key per malformed value would make the limiter free to bypass. |
 | A redirect target must be a same-origin absolute path, and control characters are rejected. | Browsers strip control characters into protocol-relative URLs. |
 | An invitation belongs to the verified address it names, not to whoever holds the link; acceptance re-checks verification at the page and the API. | A forwarded link must not claim someone else's seat. |
@@ -117,7 +117,7 @@ it rather than repeating its argument.
 | A partial unique index makes "one live turn per conversation" a schema fact. | Opening a turn cannot race a read-then-write. |
 | Entitlements are keyed by `(owner_type, owner_id)` and a trigger grants the free plan on creation. | Every owner has a plan without a background job. |
 | Identity tables keep Better Auth's model and field names. | Its Drizzle adapter resolves by name; renaming breaks the adapter. |
-| A personal organization is a one-person organization whose id is the person's. | Every organization-scoped row already stores that id, so nothing moves, and membership-based code has a row for both kinds of organization. |
+| A personal organization holds one person and its id is the person's. | Every organization-scoped row already stores that id, so nothing moves, and membership-based code has a row for both kinds of organization. |
 | A personal organization is never shared: no invitations, no removals, no role changes. | A per-seat price with an invitable one-person organization is a different product. |
 
 ## Configuration, tooling and environments

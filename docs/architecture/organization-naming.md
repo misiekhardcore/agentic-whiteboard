@@ -32,7 +32,8 @@ session already resolves a live membership.
   organization naming. The migration test asserts the old tenant columns and
   `agent_run.account_id` are gone.
 - Capability results expose `organizations` lists and `organization` view
-  objects; `OrganizationView.organization` replaces the old wrapper.
+  objects; `OrganizationView.organization` replaces the old wrapper. Each
+  organization summary and choice nests the person's role under `member.role`.
 - The agent service streams a turn through `writer.merge(turn.stream)` and
   parses provider usage metadata as unknown input before accepting token counts.
 - A personal organization keeps `ownerType: "person"`; its plan owner is still
