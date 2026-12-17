@@ -74,8 +74,11 @@ async function runOf(runId: string): Promise<RunRow> {
 
   try {
     const result = await pool.query<RunRow>(
-      `select conversation_id, workspace_id, organization_id, member_id, requested_by_user_id
-         from "agent_run" where id = $1`,
+      `select ar.conversation_id, ar.workspace_id, m.organization_id, ar.member_id,
+              ar.requested_by_user_id
+         from "agent_run" ar
+         join "member" m on m.id = ar.member_id
+        where ar.id = $1`,
       [runId],
     );
     const row = result.rows[0];
