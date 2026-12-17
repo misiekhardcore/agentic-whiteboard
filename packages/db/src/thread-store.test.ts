@@ -29,11 +29,16 @@ beforeEach(async () => {
 });
 
 async function openThread(
-  input: Partial<{ workspaceId: string | null; title: string; userId: string }> = {},
+  input: Partial<{
+    workspaceId: string | null;
+    title: string;
+    userId: string;
+    accountId: string;
+  }> = {},
 ) {
   return store.create({
     userId: input.userId ?? "user-ada",
-    accountId: "org-1",
+    accountId: input.accountId ?? "org-1",
     workspaceId: input.workspaceId === undefined ? "ws-1" : input.workspaceId,
     title: input.title,
   });
@@ -74,6 +79,7 @@ describe("the chat thread store", () => {
 
     const active = await store.listForUser({
       userId: "user-ada",
+      accountId: "org-1",
       includeArchived: false,
       limit: 20,
     });
@@ -82,11 +88,36 @@ describe("the chat thread store", () => {
     expect(active.threads[0]).toMatchObject({ context: null });
     expect(active.total).toBe(1);
 
-    const all = await store.listForUser({ userId: "user-ada", includeArchived: true, limit: 20 });
+    const all = await store.listForUser({
+      userId: "user-ada",
+      accountId: "org-1",
+      includeArchived: true,
+      limit: 20,
+    });
     expect(all.threads.map((thread) => thread.id)).toEqual([second.id, first.id]);
     expect(all.threads[1]).toMatchObject({
       context: { workspaceId: "ws-1", workspaceName: "Launch plan" },
     });
+  });
+
+  it("lists only the threads in the account it is asked for", async () => {
+    const elsewhere = await openThread({
+      title: "Other account",
+      accountId: "org-2",
+      workspaceId: null,
+    });
+    const here = await openThread({ title: "This account", workspaceId: null });
+
+    const list = await store.listForUser({
+      userId: "user-ada",
+      accountId: "org-2",
+      includeArchived: true,
+      limit: 20,
+    });
+
+    expect(list.threads.map((thread) => thread.id)).toEqual([elsewhere.id]);
+    expect(list.total).toBe(1);
+    expect(list.threads.map((thread) => thread.id)).not.toContain(here.id);
   });
 
   it("continues a list from the thread the cursor names", async () => {
@@ -97,13 +128,19 @@ describe("the chat thread store", () => {
     await store.touch(second.id, new Date("2026-12-09T10:00:00.000Z"));
     await store.touch(third.id, new Date("2026-12-09T11:00:00.000Z"));
 
-    const page = await store.listForUser({ userId: "user-ada", includeArchived: true, limit: 2 });
+    const page = await store.listForUser({
+      userId: "user-ada",
+      accountId: "org-1",
+      includeArchived: true,
+      limit: 2,
+    });
     expect(page.threads.map((thread) => thread.id)).toEqual([third.id, second.id]);
     expect(page.total).toBe(3);
     expect(page.nextCursor).not.toBeNull();
 
     const rest = await store.listForUser({
       userId: "user-ada",
+      accountId: "org-1",
       includeArchived: true,
       limit: 2,
       cursor: page.nextCursor ?? "",

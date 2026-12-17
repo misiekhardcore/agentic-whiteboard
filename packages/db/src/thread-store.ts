@@ -24,6 +24,7 @@ export type ThreadStore = {
   findById(id: string): Promise<ThreadRecord | null>;
   listForUser(input: {
     userId: string;
+    accountId: string;
     includeArchived: boolean;
     limit: number;
     cursor?: string;
@@ -120,7 +121,7 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
   return {
     findById: read,
 
-    async listForUser({ userId, includeArchived, limit, cursor }) {
+    async listForUser({ userId, accountId, includeArchived, limit, cursor }) {
       const rows = await database
         .select(threadColumns)
         .from(chatThread)
@@ -134,6 +135,7 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
         .where(
           and(
             eq(chatThread.userId, userId),
+            eq(chatThread.accountId, accountId),
             includeArchived ? undefined : isNull(chatThread.archivedAt),
           ),
         )

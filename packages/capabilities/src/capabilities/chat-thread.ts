@@ -141,7 +141,7 @@ export const branchChatThread = defineCapability<
 export const listChatThreads = defineCapability<
   { includeArchived?: boolean; limit?: number; cursor?: string },
   { threads: ChatThreadSummaryRecord[]; nextCursor: string | null; total: number },
-  { userId: string } | typeof AGENT_CALL
+  { userId: string; accountId: string } | typeof AGENT_CALL
 >({
   name: "chat.thread.list",
   description: "List the person's chats, newest first: one page with nextCursor and total.",
@@ -154,13 +154,14 @@ export const listChatThreads = defineCapability<
     if (context.actor.type === "agent") return AGENT_CALL;
 
     const owner = ownerOf(context.actor);
-    return can(context.actor, "thread.read", owner) ? { userId: owner.userId } : null;
+    return can(context.actor, "thread.read", owner) ? owner : null;
   },
   run: async (context, input, scope) => {
     if (scope === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.list"]);
 
     const page = await context.threads.list({
       userId: scope.userId,
+      accountId: scope.accountId,
       includeArchived: input.includeArchived ?? false,
       limit: input.limit ?? DEFAULT_THREAD_PAGE,
       cursor: input.cursor,

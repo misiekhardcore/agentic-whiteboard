@@ -15,6 +15,7 @@ import { loadAccounts, loadProfile } from "@/src/server/settings";
 import { AppShell } from "@/src/ui/AppShell";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { ChangesSurface } from "@/src/ui/changes/ChangesSurface";
+import { ChatSessionProvider } from "@/src/ui/chat/chat-session";
 import { shellUsage } from "@/src/ui/usage";
 
 export const metadata: Metadata = {
@@ -35,17 +36,24 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <Providers preferences={profile?.preferences}>
-      <ChangesSurface>
-        <AppShell
-          session={session}
-          banner={failure === null ? undefined : <PaymentBanner failure={failure} />}
-          usage={usage}
-          accounts={accounts}
-        >
-          <RefreshOnChanges keys={[CHANGE_KEYS.credits]} />
-          {children}
-        </AppShell>
-      </ChangesSurface>
+      <ChatSessionProvider
+        key={session.actor.accountId}
+        accountId={session.actor.accountId}
+        initialReadAloud={profile?.preferences?.readAloud}
+        initialReadAloudVoice={profile?.preferences?.readAloudVoice}
+      >
+        <ChangesSurface>
+          <AppShell
+            session={session}
+            banner={failure === null ? undefined : <PaymentBanner failure={failure} />}
+            usage={usage}
+            accounts={accounts}
+          >
+            <RefreshOnChanges keys={[CHANGE_KEYS.credits]} />
+            {children}
+          </AppShell>
+        </ChangesSurface>
+      </ChatSessionProvider>
     </Providers>
   );
 }

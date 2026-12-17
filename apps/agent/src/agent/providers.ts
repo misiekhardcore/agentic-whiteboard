@@ -79,6 +79,7 @@ export function chatModelFromEnvironment(
   const selectedBy = `${selection.useCase}_AI_PROVIDER`;
   const credentials = providerCredentials(env, selection.provider, selectedBy);
   const { model } = selection;
+  const maxRetries = options.maxRetries === undefined ? {} : { maxRetries: options.maxRetries };
 
   if (credentials.provider === "openrouter") {
     return new ChatOpenRouter({
@@ -86,7 +87,7 @@ export function chatModelFromEnvironment(
       model,
       baseURL: credentials.baseUrl,
       temperature: 0,
-      ...(options.maxRetries === undefined ? {} : { maxRetries: options.maxRetries }),
+      ...maxRetries,
       ...(options.reasoningEffort === undefined
         ? {}
         : { modelKwargs: { reasoning_effort: options.reasoningEffort } }),
@@ -99,6 +100,7 @@ export function chatModelFromEnvironment(
       model,
       temperature: 0,
       baseUrl: credentials.baseUrl,
+      ...maxRetries,
     });
   }
 
@@ -108,6 +110,7 @@ export function chatModelFromEnvironment(
       model,
       temperature: 0,
       baseUrl: credentials.baseUrl,
+      ...maxRetries,
       ...(options.reasoningEffort === undefined
         ? {}
         : { reasoningEffort: options.reasoningEffort as ChatGroqInput["reasoningEffort"] }),
@@ -119,7 +122,7 @@ export function chatModelFromEnvironment(
     model,
     temperature: 0,
     configuration: { baseURL: credentials.baseUrl },
-    ...(options.maxRetries === undefined ? {} : { maxRetries: options.maxRetries }),
+    ...maxRetries,
     ...(options.reasoningEffort === undefined
       ? {}
       : { modelKwargs: { reasoning_effort: options.reasoningEffort } }),

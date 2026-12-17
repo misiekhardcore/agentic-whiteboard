@@ -17,7 +17,6 @@ import type {
   AuthorityVerdict,
 } from "./graph";
 import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools";
-import { toAgentUiStream } from "./ui-stream";
 
 const run: AgentRunContext = {
   runId: "run-1",
@@ -128,7 +127,7 @@ async function streamedTurn(
   onChunk?: (chunk: UIMessageChunk) => void,
 ): Promise<UiTurn> {
   const turn = await streamAgentTurn(deps, text);
-  const reader = toAgentUiStream(turn.events, turn.toolOutputs).getReader();
+  const reader = turn.stream.getReader();
   const chunks: UIMessageChunk[] = [];
 
   for (;;) {
@@ -226,6 +225,38 @@ describe("the agent graph", () => {
 
     const transcript = await readCheckpoint(deps);
     expect(transcript.map((message) => message.getType())).toEqual(["human", "ai", "tool", "ai"]);
+  });
+
+  it("streams a failed tool with its human error text", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          {
+            id: "call-1",
+            name: "doc.read",
+            args: { workspaceId: "ws-1", view: { kind: "outline" } },
+          },
+        ],
+      }),
+      new AIMessage("The document could not be read."),
+    ]);
+    const { port } = catalog({
+      ok: false,
+      output: {
+        ok: false,
+        code: "unavailable",
+        error: "The document service is not answering.",
+      },
+    });
+
+    const { chunks } = await uiTurn(dependencies(model, { catalog: port }), "Read it.");
+
+    expect(chunks).toContainEqual({
+      type: "tool-output-error",
+      toolCallId: "call-1",
+      errorText: "The document service is not answering.",
+    });
   });
 
   it("keeps the board's records out of the model's transcript", async () => {
@@ -332,7 +363,7 @@ describe("the agent graph", () => {
     });
     const deps = dependencies(new StreamingModel());
     const turn = await streamAgentTurn(deps, "What does the document say?");
-    const reader = toAgentUiStream(turn.events, turn.toolOutputs).getReader();
+    const reader = turn.stream.getReader();
     const chunks: UIMessageChunk[] = [];
     const collect = (async () => {
       for (;;) {
@@ -406,7 +437,7 @@ describe("the agent graph", () => {
     });
     const deps = dependencies(new FailingModel());
     const turn = await streamAgentTurn(deps, "What does the document say?");
-    const reader = toAgentUiStream(turn.events, turn.toolOutputs).getReader();
+    const reader = turn.stream.getReader();
     const chunks: UIMessageChunk[] = [];
     const collect = (async () => {
       for (;;) {
@@ -430,6 +461,7 @@ describe("the agent graph", () => {
       "text-delta",
       "text-end",
     ]);
+    expect(chunks.some((chunk) => chunk.type === "error")).toBe(false);
   });
 
   it("sends no reasoning parts for a model that sends none", async () => {

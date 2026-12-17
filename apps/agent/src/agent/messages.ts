@@ -17,6 +17,27 @@ export function parseToolOutput(content: unknown): unknown {
   }
 }
 
+function errorValueOf(value: unknown): string | null {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) return null;
+
+    const parsed = parseToolOutput(value);
+    return parsed !== value ? (errorValueOf(parsed) ?? trimmed) : trimmed;
+  }
+
+  if (typeof value === "object" && value !== null) {
+    const error = (value as { error?: unknown }).error;
+    return typeof error === "string" && error.trim().length > 0 ? error.trim() : null;
+  }
+
+  return null;
+}
+
+export function toolErrorText(content: unknown, artifact?: unknown): string {
+  return errorValueOf(artifact) ?? errorValueOf(content) ?? "The tool failed.";
+}
+
 export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   const results = new Map<string, ToolMessage>();
   for (const message of messages) {
@@ -66,11 +87,15 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
         input: call.args,
         ...(result === undefined
           ? {}
-          : {
-              output:
-                result.artifact !== undefined ? result.artifact : parseToolOutput(result.content),
-            }),
-      } as UiPart);
+          : result.status === "error"
+            ? { errorText: toolErrorText(result.content, result.artifact) }
+            : {
+                output:
+                  result.artifact !== undefined
+                    ? (result.artifact as unknown)
+                    : parseToolOutput(result.content),
+              }),
+      } as unknown as UiPart);
     }
 
     const text = message.text;

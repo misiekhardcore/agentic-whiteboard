@@ -256,6 +256,7 @@ export type ChatThreadReader = {
   findById(id: string): Promise<ChatThreadRecord | null>;
   list(input: {
     userId: string;
+    accountId: string;
     includeArchived: boolean;
     limit: number;
     cursor?: string;

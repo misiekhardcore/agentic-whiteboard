@@ -1,15 +1,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { decideApproval } from "./agent-runs";
+import { decideApproval, forwardTurn } from "./agent-runs";
 import type { SessionActor } from "./identity/types";
 
 type Seen = { method: string; path: string; authorization: string | null; body: unknown };
 
 const seen: Seen[] = [];
-let respond: (response: ServerResponse) => void;
+let respond: (response: ServerResponse, request: IncomingMessage) => void;
 let server: Server;
 let agentUrl: string;
 
@@ -41,7 +41,7 @@ beforeAll(async () => {
         authorization: request.headers.authorization ?? null,
         body: await readBody(request),
       });
-      respond(response);
+      respond(response, request);
     })();
   });
 
@@ -162,5 +162,52 @@ describe("answering a parked card from the app", () => {
 
     expect(answer).toMatchObject({ state: "refused", httpStatus: 502 });
     expect(seen).toEqual([]);
+  });
+});
+
+describe("forwarding a turn stream", () => {
+  it("names its run and stops the server run when the browser cancels", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    let streamed: ServerResponse | undefined;
+
+    respond = (response, request) => {
+      if (request.url === "/turns") {
+        response.writeHead(200, { "content-type": "text/event-stream; charset=utf-8" });
+        response.write("data: {}\n\n");
+        streamed = response;
+        return;
+      }
+
+      if (request.url === "/runs/run-1/stop") {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify({ status: "stopped" }));
+        return;
+      }
+
+      response.writeHead(404);
+      response.end();
+    };
+
+    try {
+      const turn = await forwardTurn("run-1", "Hello.", false, session);
+      expect(turn.status).toBe(200);
+      expect(turn.headers.get("x-agent-run-id")).toBe("run-1");
+
+      const reader = turn.body?.getReader();
+      if (reader === undefined) throw new Error("expected a stream");
+      await reader.cancel();
+
+      await vi.waitFor(() => {
+        expect(seen).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ method: "POST", path: "/runs/run-1/stop" }),
+          ]),
+        );
+      });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    } finally {
+      streamed?.end();
+      errors.mockRestore();
+    }
   });
 });

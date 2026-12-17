@@ -16,6 +16,7 @@ import {
 import type { CapabilityContext, ChatThreadReader, ChatThreadRecord } from "../index";
 
 const ada: Actor = { type: "user", userId: "user-ada", accountId: "account-1" };
+const adaElsewhere: Actor = { type: "user", userId: "user-ada", accountId: "account-2" };
 const grace: Actor = { type: "user", userId: "user-grace", accountId: "account-1" };
 
 const thread: ChatThreadRecord = {
@@ -61,7 +62,10 @@ function port(initial: ChatThreadRecord[] = [thread]): {
     findById: (id) => Promise.resolve(records.find((one) => one.id === id) ?? null),
     list: (input) => {
       const visible = records.filter(
-        (one) => one.userId === input.userId && (input.includeArchived || one.archivedAt === null),
+        (one) =>
+          one.userId === input.userId &&
+          one.accountId === input.accountId &&
+          (input.includeArchived || one.archivedAt === null),
       );
       return Promise.resolve({
         threads: visible.slice(0, input.limit).map(summaryOf),
@@ -278,6 +282,15 @@ describe("chat.thread.list", () => {
     if (!result.ok) throw new Error("expected a page");
     expect(result.threads).toEqual([]);
   });
+
+  it("never lists a thread from another account of the same person", async () => {
+    const { threads } = port();
+
+    const result = await invoke(listChatThreads, context(adaElsewhere, threads), {});
+
+    if (!result.ok) throw new Error("expected a page");
+    expect(result.threads).toEqual([]);
+  });
 });
 
 describe("chat.thread.read", () => {
@@ -295,7 +308,9 @@ describe("chat.thread.read", () => {
   it("refuses a thread in another account without confirming it exists", async () => {
     const { threads } = port();
 
-    const result = await invoke(readChatThread, context(grace, threads), { threadId: "thread-1" });
+    const result = await invoke(readChatThread, context(adaElsewhere, threads), {
+      threadId: "thread-1",
+    });
 
     expect(result).toMatchObject({ ok: false, code: "not-found" });
   });

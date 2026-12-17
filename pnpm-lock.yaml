@@ -245,8 +245,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/room-client
       ai:
-        specifier: ^7.0.184
-        version: 7.0.184(zod@4.6.7)
+        specifier: 7.1.7
+        version: 7.1.7(zod@4.6.7)
       langchain:
         specifier: 1.6.10
         version: 1.6.10(@langchain/core@1.5.5(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(ws@8.23.1))(openai@7.65.0(ws@8.23.1)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(ws@8.23.1)
@@ -543,8 +543,8 @@ importers:
         specifier: workspace:*
         version: link:../config
       ai:
-        specifier: ^7.0.184
-        version: 7.0.184(zod@4.6.7)
+        specifier: 7.1.7
+        version: 7.1.7(zod@4.6.7)
       eslint:
         specifier: ^10.15.0
         version: 10.15.0(jiti@2.7.0)

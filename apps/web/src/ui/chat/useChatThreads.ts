@@ -14,23 +14,25 @@ import {
   renameThread,
 } from "@/src/ui/agent/chat-client";
 
-function browserSelection(): string | null {
+function browserSelection(accountId: string): string | null {
   if (typeof window === "undefined") return null;
 
-  return readSelectedThread(window.sessionStorage);
+  return readSelectedThread(window.sessionStorage, accountId);
 }
 
-function rememberSelection(threadId: string | null): void {
+function rememberSelection(accountId: string, threadId: string | null): void {
   if (typeof window === "undefined") return;
 
-  rememberSelectedThread(window.sessionStorage, threadId);
+  rememberSelectedThread(window.sessionStorage, threadId, accountId);
 }
 
 export function useChatThreads({
+  accountId,
   showThread,
   clearThread,
   endStream,
 }: {
+  accountId: string;
   showThread: (thread: AgentThread) => void;
   clearThread: () => void;
   endStream: () => Promise<void>;
@@ -50,10 +52,10 @@ export function useChatThreads({
       }
 
       dispatch({ type: "opened" });
-      rememberSelection(threadId);
+      rememberSelection(accountId, threadId);
       showThread(thread);
     },
-    [endStream, showThread],
+    [accountId, endStream, showThread],
   );
 
   const reloadThreads = useCallback(async (): Promise<ChatThreadSummary[]> => {
@@ -70,7 +72,7 @@ export function useChatThreads({
 
   useEffect(() => {
     let active = true;
-    const remembered = browserSelection();
+    const remembered = browserSelection(accountId);
 
     void fetchThreads().then((answer) => {
       if (!active || choseChat.current) return;
@@ -97,7 +99,7 @@ export function useChatThreads({
     return () => {
       active = false;
     };
-  }, [openThread]);
+  }, [accountId, openThread]);
 
   const load = useCallback(async () => {
     const threadId = state.selectedId;
@@ -116,6 +118,7 @@ export function useChatThreads({
   const createThread = useCallback(
     async (workspaceId?: string): Promise<boolean> => {
       choseChat.current = true;
+      await endStream();
 
       const answer = await newThread(workspaceId);
       if ("error" in answer) {
@@ -124,11 +127,11 @@ export function useChatThreads({
       }
 
       dispatch({ type: "created", thread: answer.thread });
-      rememberSelection(answer.thread.id);
+      rememberSelection(accountId, answer.thread.id);
       clearThread();
       return true;
     },
-    [clearThread],
+    [accountId, clearThread, endStream],
   );
 
   const startNewChat = useCallback(
@@ -154,6 +157,8 @@ export function useChatThreads({
 
   const setArchived = useCallback(
     async (threadId: string, archived: boolean) => {
+      if (archived && threadId === state.selectedId) await endStream();
+
       const answer = await changeThread(threadId, archived ? "archive" : "restore");
       if ("error" in answer) {
         dispatch({ type: "notice", message: answer.error });
@@ -168,19 +173,21 @@ export function useChatThreads({
       const remaining = nextThreadId(threads, threadId);
       if (remaining === null) {
         dispatch({ type: "cleared" });
-        rememberSelection(null);
+        rememberSelection(accountId, null);
         clearThread();
         return;
       }
 
       await openThread(remaining);
     },
-    [clearThread, openThread, reloadThreads, state.selectedId],
+    [accountId, clearThread, endStream, openThread, reloadThreads, state.selectedId],
   );
 
   const removeSelected = useCallback(async () => {
     const threadId = state.selectedId;
     if (threadId === null) return;
+
+    await endStream();
 
     const answer = await removeThread(threadId);
     if ("error" in answer) {
@@ -195,13 +202,13 @@ export function useChatThreads({
     const remaining = nextThreadId(threads, threadId);
     if (remaining === null) {
       dispatch({ type: "cleared" });
-      rememberSelection(null);
+      rememberSelection(accountId, null);
       clearThread();
       return;
     }
 
     await openThread(remaining);
-  }, [clearThread, openThread, reloadThreads, state.selectedId]);
+  }, [accountId, clearThread, endStream, openThread, reloadThreads, state.selectedId]);
 
   const removeArchived = useCallback(
     async (threadId: string) => {

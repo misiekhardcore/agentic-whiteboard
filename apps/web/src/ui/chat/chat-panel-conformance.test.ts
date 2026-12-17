@@ -39,7 +39,22 @@ describe("one chat panel on every surface", () => {
     const providers = readFileSync(join(webRoot, "app/providers.tsx"), "utf8");
     const layout = readFileSync(join(webRoot, "app/(app)/layout.tsx"), "utf8");
 
-    expect(providers).toContain("ChatSessionProvider");
-    expect(layout).toContain("<Providers");
+    expect(providers).not.toContain("ChatSessionProvider");
+    expect(layout).toContain("<ChatSessionProvider");
+    expect(layout).toContain("<AppShell");
+  });
+
+  it("scopes the conversation state to the active account", () => {
+    const layout = readFileSync(join(webRoot, "app/(app)/layout.tsx"), "utf8");
+
+    expect(layout).toContain("key={session.actor.accountId}");
+    expect(layout).toContain("accountId={session.actor.accountId}");
+  });
+
+  it("stops the server run and its credits when the active stream ends", () => {
+    const session = readFileSync(join(webRoot, "src/ui/chat/chat-session.tsx"), "utf8");
+
+    expect(session).toContain('headers.get("x-agent-run-id")');
+    expect(session).toContain("stopAgentRun");
   });
 });

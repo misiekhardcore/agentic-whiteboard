@@ -54,7 +54,6 @@ import { modelFromEnvironment } from "./agent/model";
 import { isFirstTurn, nameThread, titleModelFromEnvironment } from "./agent/title";
 import { agentWorkspaces, createToolCatalog } from "./agent/tools";
 import type { AgentRunContext, ToolCatalog } from "./agent/tools";
-import { toAgentUiStream } from "./agent/ui-stream";
 import { helpEmbeddingsFromEnvironment } from "./help/embeddings";
 import { createHelpSearcher } from "./help/vector-store";
 
@@ -582,18 +581,14 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         try {
           const outcome = await advance(deps, run, async (graph) => {
             const turn = await streamAgentTurn(graph, text, { retry });
-            const reader = toAgentUiStream(turn.events, turn.toolOutputs).getReader();
+            const reader = turn.stream.getReader();
 
             try {
               for (;;) {
                 const { done, value } = await reader.read();
                 if (done) break;
 
-                writer.write(
-                  value.type === "error"
-                    ? { type: "error", errorText: failureCopy("service-error") }
-                    : value,
-                );
+                writer.write(value);
               }
             } finally {
               reader.releaseLock();

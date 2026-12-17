@@ -1,12 +1,13 @@
+import type { CallbackManagerForLLMRun } from "@langchain/core/callbacks/manager";
 import type { BaseMessage } from "@langchain/core/messages";
-import { AIMessage } from "@langchain/core/messages";
-import type { ChatResult } from "@langchain/core/outputs";
+import { AIMessage, AIMessageChunk } from "@langchain/core/messages";
+import { ChatGenerationChunk, type ChatResult } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
 import { describe, expect, it } from "vitest";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
-import { rateLimitDelayMs, runAgentTurn } from "./graph";
+import { rateLimitDelayMs, runAgentTurn, streamAgentTurn } from "./graph";
 import type { AgentGraphDependencies } from "./graph";
 import type { AgentRunContext, ToolCatalog } from "./tools";
 
@@ -92,6 +93,30 @@ class PacedModel extends ScriptedChatModel {
   }
 }
 
+class SpokeThenLimitedModel extends ScriptedChatModel {
+  constructor() {
+    super([]);
+  }
+
+  override async *_streamResponseChunks(
+    messages: BaseMessage[],
+    options?: { signal?: AbortSignal },
+    runManager?: CallbackManagerForLLMRun,
+  ): AsyncGenerator<ChatGenerationChunk> {
+    this.calls.push({ messages, signal: options?.signal });
+
+    const chunk = new ChatGenerationChunk({
+      message: new AIMessageChunk({ content: "Half an" }),
+      text: "Half an",
+    });
+    yield chunk;
+    await runManager?.handleLLMNewToken("Half an", undefined, undefined, undefined, undefined, {
+      chunk,
+    });
+    throw rateLimited(5);
+  }
+}
+
 class TooLargeModel extends ScriptedChatModel {
   override _generate(
     messages: BaseMessage[],
@@ -160,6 +185,23 @@ describe("a model at its rate limit", () => {
     await runAgentTurn(dependencies(model, { rateLimitWaits: 1, pause: recorder.pause }), "Draw.");
 
     expect(new Set(model.calls.map((call) => JSON.stringify(call.messages))).size).toBe(1);
+  });
+
+  it("does not wait or retry after the model has shown text", async () => {
+    const model = new SpokeThenLimitedModel();
+    const recorder = waitRecorder();
+
+    const turn = await streamAgentTurn(dependencies(model, { pause: recorder.pause }), "Draw.");
+    const reader = turn.stream.getReader();
+    for (;;) {
+      const { done } = await reader.read();
+      if (done) break;
+    }
+    const settled = await turn.result;
+
+    expect(model.calls).toHaveLength(1);
+    expect(recorder.waits).toEqual([]);
+    expect(settled.ok).toBe(false);
   });
 });
 

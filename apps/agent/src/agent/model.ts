@@ -9,5 +9,5 @@ export function modelFromEnvironment(env: ModelEnvironment = process.env): BaseC
   const selection = chatSelectionFromEnvironment(env, "CHAT");
   if (selection === null) return null;
 
-  return chatModelFromEnvironment(env, selection);
+  return chatModelFromEnvironment(env, selection, { maxRetries: 0 });
 }

@@ -132,6 +132,64 @@ describe("the checkpoint-to-UI converter", () => {
       type: "tool-doc.read",
     });
   });
+
+  it("shows a failed tool result as its error text, not as output", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [{ id: "call-1", name: "doc.read", args: { workspaceId: "ws-1" } }],
+      }),
+      new ToolMessage({
+        tool_call_id: "call-1",
+        name: "doc.read",
+        content: JSON.stringify({
+          ok: false,
+          code: "unavailable",
+          error: "The document service is not answering.",
+        }),
+        artifact: {
+          ok: false,
+          code: "unavailable",
+          error: "The document service is not answering.",
+        },
+        status: "error",
+      }),
+    ];
+
+    const part = toUiMessages(messages).at(0)?.parts.at(0);
+    expect(part).toMatchObject({
+      state: "output-error",
+      type: "tool-doc.read",
+      errorText: "The document service is not answering.",
+    });
+    expect(part).not.toHaveProperty("output");
+  });
+
+  it("reads failure text from the content when a failed tool has no artifact", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [{ id: "call-1", name: "doc.read", args: {} }],
+      }),
+      new ToolMessage({
+        tool_call_id: "call-1",
+        name: "doc.read",
+        content: JSON.stringify({
+          ok: false,
+          code: "cancelled",
+          error: "The call was cancelled before it produced a result.",
+        }),
+        status: "error",
+      }),
+    ];
+
+    expect(toUiMessages(messages).at(0)?.parts.at(0)).toMatchObject({
+      state: "output-error",
+      errorText: "The call was cancelled before it produced a result.",
+    });
+  });
 });
 
 describe("the dangling-call repair", () => {

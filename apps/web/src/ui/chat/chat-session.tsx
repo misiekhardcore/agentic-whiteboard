@@ -45,17 +45,31 @@ function textOf(message: UIMessage): string {
 type PendingSend = { text: string; context: ChatSurfaceContext | null };
 
 function useChatSessionValue({
+  accountId,
   initialReadAloud,
   initialReadAloudVoice,
 }: {
+  accountId: string;
   initialReadAloud: boolean;
   initialReadAloudVoice: string;
 }) {
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const activeRunIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeRunIdRef.current = activeRunId;
+  }, [activeRunId]);
   const transport = useMemo(
     () =>
       new DefaultChatTransport({
         api: AGENT_TURNS_URL,
+        fetch: async (input, init) => {
+          const response = await globalThis.fetch(input, init);
+          const runId = response.headers.get("x-agent-run-id");
+          if (runId !== null) setActiveRunId(runId);
+          return response;
+        },
         prepareSendMessagesRequest: ({ messages, messageId, body }) => {
+          setActiveRunId(null);
           const last = messages.at(-1);
           return {
             body: {
@@ -133,7 +147,10 @@ function useChatSessionValue({
   const endStream = useCallback(async () => {
     if (!streamActive.current) return;
     streamActive.current = false;
-    await stop();
+    const runId = activeRunIdRef.current;
+    activeRunIdRef.current = null;
+    setActiveRunId(null);
+    await Promise.all([stop(), runId === null ? Promise.resolve() : stopAgentRun(runId)]);
   }, [stop]);
 
   const showThread = useCallback(
@@ -163,7 +180,7 @@ function useChatSessionValue({
   }, [setMessages]);
 
   const { selectedId, createThread, clearAlerts, load, openThread, reloadThreads, ...threads } =
-    useChatThreads({ showThread, clearThread, endStream });
+    useChatThreads({ accountId, showThread, clearThread, endStream });
 
   const freshHandovers = useCallback((loaded: readonly UIMessage[]): CanvasHandover[] => {
     const fresh = canvasHandoversOf(loaded).filter(
@@ -310,6 +327,8 @@ function useChatSessionValue({
   const reconcile = useCallback(() => {
     if (!streamActive.current) return;
     streamActive.current = false;
+    activeRunIdRef.current = null;
+    setActiveRunId(null);
     announceChanges([CHANGE_KEYS.credits]);
 
     void (async () => {
@@ -321,6 +340,16 @@ function useChatSessionValue({
   useEffect(() => {
     reconcileRef.current = reconcile;
   }, [reconcile]);
+
+  useEffect(
+    () => () => {
+      const runId = activeRunIdRef.current;
+      if (runId === null) return;
+      activeRunIdRef.current = null;
+      void stopAgentRun(runId);
+    },
+    [],
+  );
 
   useDataChanges(
     [CHANGE_KEYS.threads],
@@ -349,8 +378,11 @@ function useChatSessionValue({
   }
 
   async function stopRun(): Promise<void> {
-    if (run.runId !== null) await stopAgentRun(run.runId);
+    const runId = activeRunIdRef.current ?? run.runId;
+    if (runId !== null) await stopAgentRun(runId);
 
+    activeRunIdRef.current = null;
+    setActiveRunId(null);
     await stop();
     await load();
   }
@@ -394,15 +426,17 @@ export type ChatSession = ReturnType<typeof useChatSessionValue>;
 const ChatSessionContext = createContext<ChatSession | null>(null);
 
 export function ChatSessionProvider({
+  accountId,
   initialReadAloud = false,
   initialReadAloudVoice = "",
   children,
 }: {
+  accountId: string;
   initialReadAloud?: boolean;
   initialReadAloudVoice?: string;
   children: ReactNode;
 }) {
-  const session = useChatSessionValue({ initialReadAloud, initialReadAloudVoice });
+  const session = useChatSessionValue({ accountId, initialReadAloud, initialReadAloudVoice });
 
   return <ChatSessionContext.Provider value={session}>{children}</ChatSessionContext.Provider>;
 }

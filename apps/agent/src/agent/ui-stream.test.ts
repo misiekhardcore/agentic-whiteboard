@@ -81,4 +81,45 @@ describe("the UI stream normalizer", () => {
       output: artifact,
     });
   });
+
+  it("uses the human failure from the artifact for a failed tool", () => {
+    const artifact = {
+      ok: false,
+      code: "unavailable",
+      error: "The document service is not answering.",
+    };
+
+    expect(
+      normalizeUiChunk(
+        {
+          type: "tool-output-error",
+          toolCallId: "call-1",
+          errorText: JSON.stringify(artifact),
+        },
+        new Map([["call-1", artifact]]),
+      ),
+    ).toEqual({
+      type: "tool-output-error",
+      toolCallId: "call-1",
+      errorText: "The document service is not answering.",
+    });
+  });
+
+  it("reads the failure text out of JSON content when there is no artifact", () => {
+    expect(
+      normalizeUiChunk({
+        type: "tool-output-error",
+        toolCallId: "call-1",
+        errorText: JSON.stringify({
+          ok: false,
+          code: "unavailable",
+          error: "The workspace is not available.",
+        }),
+      }),
+    ).toEqual({
+      type: "tool-output-error",
+      toolCallId: "call-1",
+      errorText: "The workspace is not available.",
+    });
+  });
 });

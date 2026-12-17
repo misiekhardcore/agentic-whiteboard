@@ -19,7 +19,6 @@ import {
 } from "./graph";
 import { createToolCatalog } from "./tools";
 import type { AgentRunContext } from "./tools";
-import { toAgentUiStream } from "./ui-stream";
 
 const run: AgentRunContext = {
   runId: "run-1",
@@ -170,7 +169,7 @@ describe("a parked call", () => {
     const dependencies = scrub.dependencies(new ScriptedChatModel([archiveCall()]));
 
     const turn = await streamAgentTurn(dependencies, "Archive this workspace");
-    const reader = toAgentUiStream(turn.events, turn.toolOutputs).getReader();
+    const reader = turn.stream.getReader();
     const chunks: unknown[] = [];
 
     for (;;) {

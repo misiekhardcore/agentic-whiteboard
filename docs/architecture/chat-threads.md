@@ -74,3 +74,12 @@ checkpoint, which the agent service alone writes.
   run still checks every workspace tool against the actor.
 - The agent's tool list gains seven capabilities that always answer, and the
   registry stays the one inventory.
+
+## Revision 2026-12-17: a thread list belongs to one account
+
+`chat.thread.list` scoped only by `userId`, so a person who switched from
+personal to an organization (or back) still received threads from the other
+account. The capability now returns `{ userId, accountId }` from `authorize`,
+and `ChatThreadReader.list` and `ThreadStore.listForUser` filter both columns.
+A thread id from another account was already refused by `chat.thread.read`;
+the list now matches that boundary.
