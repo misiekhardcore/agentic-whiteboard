@@ -4,11 +4,13 @@ import {
   memberInvite,
   memberRemove,
   organizationCreate,
+  organizationModelConfigRead,
+  organizationModelConfigWrite,
   organizationRead,
   organizationUpdate,
 } from "@v2/capabilities";
 import type { OrganizationView } from "@v2/capabilities";
-import type { Refusal, Role } from "@v2/contracts";
+import type { ModelConfigView, ModelProvider, Refusal, Role } from "@v2/contracts";
 import type { RateLimitStore } from "@v2/db";
 
 import { capabilityContext } from "../capability-context";
@@ -57,6 +59,14 @@ export async function loadOrganizationView(
   headers: Headers,
 ): Promise<OrganizationView | null> {
   const result = await invoke(organizationRead, capabilityContext(session, headers), {});
+  return result.ok ? result.view : null;
+}
+
+export async function loadModelConfig(
+  session: SessionActor,
+  headers: Headers,
+): Promise<ModelConfigView | null> {
+  const result = await invoke(organizationModelConfigRead, capabilityContext(session, headers), {});
   return result.ok ? result.view : null;
 }
 
@@ -184,4 +194,29 @@ export async function updateOrganization({
   const result = await invoke(organizationUpdate, capabilityContext(session, headers), changes);
 
   return result.ok ? { ok: true, notice: "Organization saved." } : refusalResult(result);
+}
+
+export async function updateModelConfig({
+  provider,
+  baseUrl,
+  modelName,
+  key,
+  session,
+  headers,
+}: {
+  provider: ModelProvider;
+  baseUrl: string | null;
+  modelName: string;
+  key: string;
+  session: SessionActor;
+  headers: Headers;
+}): Promise<OrganizationResult> {
+  const result = await invoke(organizationModelConfigWrite, capabilityContext(session, headers), {
+    provider,
+    baseUrl,
+    modelName,
+    key,
+  });
+
+  return result.ok ? { ok: true, notice: "Model settings saved." } : refusalResult(result);
 }

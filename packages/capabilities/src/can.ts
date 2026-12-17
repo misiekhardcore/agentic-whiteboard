@@ -18,6 +18,8 @@ export const ORGANIZATION_ACTIONS = [
   "member.changeRole",
   "organization.rename",
   "organization.update",
+  "organization.modelConfig.read",
+  "organization.modelConfig.write",
 ] as const;
 
 export type OrganizationAction = (typeof ORGANIZATION_ACTIONS)[number];
@@ -126,6 +128,14 @@ const ORGANIZATION_POLICY: Record<OrganizationAction, Record<Caller, Organizatio
     agent: () => false,
   },
   "organization.update": {
+    user: (actor, resource) => actor.type === "user" && manager(resource.role),
+    agent: () => false,
+  },
+  "organization.modelConfig.read": {
+    user: (actor, resource) => actor.type === "user" && manager(resource.role),
+    agent: () => false,
+  },
+  "organization.modelConfig.write": {
     user: (actor, resource) => actor.type === "user" && manager(resource.role),
     agent: () => false,
   },

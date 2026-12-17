@@ -137,6 +137,24 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
+  "organization.modelConfig.read": `I cannot do this for you. The organization's model settings name the provider and the masked API key that bills the organization, and I act inside a turn rather than as its owner or admin.
+
+What you can do:
+
+1. Open **Settings → Organization** to see the model provider, model name and masked key.
+2. Ask an owner or admin to press **Save model settings** if the settings need to change.
+
+Open [Organization](/dashboard/organization).`,
+
+  "organization.modelConfig.write": `I cannot do this for you. The organization's model settings carry its provider API key, and only an owner or admin may save them.
+
+What you can do:
+
+1. Open **Settings → Organization** and choose the **Provider**, **Base URL** and **Model name**.
+2. Enter the API key, or leave the key field empty to keep the stored key, then press **Save model settings**.
+
+Open [Organization](/dashboard/organization).`,
+
   "chat.thread.branch": `I cannot do this for you. I answer inside a conversation, so I cannot copy the chat I am running in into another one. A branch is the person's own thread, and only they choose where it starts.
 
 What you can do:

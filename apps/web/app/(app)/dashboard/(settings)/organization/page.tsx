@@ -10,6 +10,7 @@ import {
 import { can } from "@v2/capabilities";
 import type { OrganizationSummary, OrganizationView } from "@v2/capabilities";
 import { CHANGE_KEYS } from "@v2/contracts";
+import type { ModelConfigView } from "@v2/contracts";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -17,6 +18,7 @@ import { notFound } from "next/navigation";
 import { CreateOrganizationForm } from "./_components/create-organization-form";
 import { InviteMemberForm } from "./_components/invite-member-form";
 import { ChangeRoleForm, RemoveMemberForm } from "./_components/member-controls";
+import { ModelConfigForm } from "./_components/model-config-form";
 import {
   ResendVerificationForm,
   SwitchOrganizationForm,
@@ -24,7 +26,7 @@ import {
 import { OrganizationForm } from "./_components/organization-form";
 
 import { requireActor } from "@/src/server/identity/actor";
-import { loadOrganizationView } from "@/src/server/identity/organizations";
+import { loadModelConfig, loadOrganizationView } from "@/src/server/identity/organizations";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 
 export const metadata: Metadata = { title: "Organization" };
@@ -34,17 +36,21 @@ export default async function OrganizationSettingsPage() {
   const session = await requireActor();
   if (session === null) return null;
 
-  const view = await loadOrganizationView(session, await headers());
+  const requestHeaders = await headers();
+  const view = await loadOrganizationView(session, requestHeaders);
   if (view === null) notFound();
+
+  const modelConfig = await loadModelConfig(session, requestHeaders);
 
   return (
     <>
       <RefreshOnChanges keys={[CHANGE_KEYS.organization]} />
       {view.organization.personal ? (
-        <PersonalOrganizationSection view={view} />
+        <PersonalOrganizationSection view={view} modelConfig={modelConfig} session={session} />
       ) : (
         <SharedOrganizationSection
           view={view}
+          modelConfig={modelConfig}
           session={session}
           personUserId={session.actor.userId}
           personEmail={session.person.email}
@@ -99,11 +105,44 @@ function OrganizationList({
   );
 }
 
-function PersonalOrganizationSection({ view }: { view: OrganizationView }) {
+function ModelConfigCard({ view, canEdit }: { view: ModelConfigView | null; canEdit: boolean }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Agent model</CardTitle>
+        <CardDescription>
+          The provider, endpoint and key this organization&apos;s agent runs use. Without a row here
+          the deployment&apos;s model is used.
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <ModelConfigForm view={view} canEdit={canEdit} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function PersonalOrganizationSection({
+  view,
+  modelConfig,
+  session,
+}: {
+  view: OrganizationView;
+  modelConfig: ModelConfigView | null;
+  session: Awaited<ReturnType<typeof requireActor>>;
+}) {
   const atCap = view.facts.ownedOrganizations >= 1;
+  const canEdit =
+    session !== null &&
+    can(session.actor, "organization.modelConfig.write", {
+      organizationId: view.organization.id,
+      role: view.role,
+    });
 
   return (
     <>
+      <ModelConfigCard view={modelConfig} canEdit={canEdit} />
+
       <Card>
         <CardHeader>
           <CardTitle>New organization</CardTitle>
@@ -151,11 +190,13 @@ function PersonalOrganizationSection({ view }: { view: OrganizationView }) {
 
 function SharedOrganizationSection({
   view,
+  modelConfig,
   session,
   personUserId,
   personEmail,
 }: {
   view: OrganizationView;
+  modelConfig: ModelConfigView | null;
   session: Awaited<ReturnType<typeof requireActor>>;
   personUserId: string;
   personEmail: string;
@@ -163,6 +204,8 @@ function SharedOrganizationSection({
   const isManager = view.role === "owner" || view.role === "admin";
   const isOwner = view.role === "owner";
   const resource = { organizationId: view.organization.id, role: view.role };
+  const canEditModelConfig =
+    session !== null && can(session.actor, "organization.modelConfig.write", resource);
 
   return (
     <>
@@ -187,6 +230,8 @@ function SharedOrganizationSection({
           />
         </CardContent>
       </Card>
+
+      <ModelConfigCard view={modelConfig} canEdit={canEditModelConfig} />
 
       <Card>
         <CardHeader>

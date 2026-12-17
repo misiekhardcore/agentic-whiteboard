@@ -37,6 +37,10 @@ import { mediaRead } from "./capabilities/media-read";
 import { memberChangeRole } from "./capabilities/member-change-role";
 import { memberInvite } from "./capabilities/member-invite";
 import { memberRemove } from "./capabilities/member-remove";
+import {
+  organizationModelConfigRead,
+  organizationModelConfigWrite,
+} from "./capabilities/model-config";
 import { moveWorkspace } from "./capabilities/move-workspace";
 import { organizationCreate } from "./capabilities/organization-create";
 import { organizationList } from "./capabilities/organization-list";
@@ -93,6 +97,8 @@ export const capabilities = [
   organizationRead,
   organizationCreate,
   organizationUpdate,
+  organizationModelConfigRead,
+  organizationModelConfigWrite,
   profileRead,
   profileUpdate,
   preferencesUpdate,

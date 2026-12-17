@@ -235,4 +235,16 @@ describe("can: organization management", () => {
       false,
     );
   });
+
+  it("lets only owners and admins read or write the model settings", () => {
+    for (const action of [
+      "organization.modelConfig.read",
+      "organization.modelConfig.write",
+    ] as const) {
+      expect(can(owner, action, { ...memberRole, role: "owner" })).toBe(true);
+      expect(can(admin, action, { ...memberRole, role: "admin" })).toBe(true);
+      expect(can(person("org-1"), action, memberRole)).toBe(false);
+      expect(can(agent("org-1"), action, { ...memberRole, role: "owner" })).toBe(false);
+    }
+  });
 });

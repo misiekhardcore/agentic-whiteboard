@@ -12,12 +12,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@v2/config": "workspace:*",
     "@v2/contracts": "workspace:*",
+    "@v2/secrets": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",
-    "@v2/config": "workspace:*",
     "eslint": "^10.15.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"

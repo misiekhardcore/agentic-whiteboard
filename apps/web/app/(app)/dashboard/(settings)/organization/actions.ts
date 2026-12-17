@@ -1,6 +1,6 @@
 "use server";
 
-import { isRole } from "@v2/contracts";
+import { isRole, MODEL_PROVIDERS } from "@v2/contracts";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -12,6 +12,7 @@ import type {
   RemoveMemberFormState,
   ResendVerificationFormState,
   SwitchOrganizationFormState,
+  UpdateModelConfigFormState,
   UpdateOrganizationFormState,
 } from "./formState";
 
@@ -23,6 +24,7 @@ import {
   inviteMember,
   removeMember,
   switchOrganization,
+  updateModelConfig,
   updateOrganization,
 } from "@/src/server/identity/organizations";
 import { resendVerification } from "@/src/server/identity/verification";
@@ -172,6 +174,32 @@ export async function updateOrganizationAction(
   const result = await updateOrganization({
     name: field(formData, "name"),
     logo: file === null ? undefined : { contentType: file.type, bytes: await file.arrayBuffer() },
+    session,
+    headers: await headers(),
+  });
+
+  if (!result.ok) return { error: result.error };
+
+  refresh();
+  return { error: null, notice: result.notice };
+}
+
+export async function updateModelConfigAction(
+  _previous: UpdateModelConfigFormState,
+  formData: FormData,
+): Promise<UpdateModelConfigFormState> {
+  const session = await requireActor();
+  if (session === null) redirect(signInPath(routes.dashboardOrganization));
+
+  const providerValue = field(formData, "provider");
+  const provider = MODEL_PROVIDERS.find((option) => option === providerValue);
+  if (provider === undefined) return { error: "Choose a provider." };
+
+  const result = await updateModelConfig({
+    provider,
+    baseUrl: field(formData, "baseUrl") || null,
+    modelName: field(formData, "modelName"),
+    key: field(formData, "key"),
     session,
     headers: await headers(),
   });

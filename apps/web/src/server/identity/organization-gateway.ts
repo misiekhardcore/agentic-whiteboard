@@ -10,6 +10,7 @@ import type { Role } from "@v2/contracts";
 import type { OrganizationViewRow } from "@v2/db";
 
 import { auth } from "./auth";
+import { modelConfigStore } from "./model-config-store";
 import { organizationStore } from "./organization-store";
 import { alreadyAMemberCode } from "./providerCodes";
 
@@ -163,6 +164,10 @@ export function organizationGateway(headers?: Headers): OrganizationGateway {
     rename: ({ organizationId, name }) => organizationStore().rename({ organizationId, name }),
 
     setLogo: ({ organizationId, logo }) => organizationStore().setLogo({ organizationId, logo }),
+
+    modelConfig: (organizationId) => modelConfigStore().find(organizationId),
+
+    saveModelConfig: (record) => modelConfigStore().save(record),
 
     async changeRole({ organizationId, memberId, role }) {
       try {
