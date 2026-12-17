@@ -12,7 +12,12 @@ function sourceFiles(directory: string): string[] {
 
     const path = join(directory, entry);
     if (statSync(path).isDirectory()) return sourceFiles(path);
-    if (!/\.(ts|tsx)$/.test(entry) || entry.endsWith(".test.ts") || entry.endsWith(".test.tsx")) {
+    if (
+      !/\.(ts|tsx)$/.test(entry) ||
+      entry.endsWith(".d.ts") ||
+      entry.endsWith(".test.ts") ||
+      entry.endsWith(".test.tsx")
+    ) {
       return [];
     }
 
@@ -37,5 +42,18 @@ describe("the browser speech boundary", () => {
     const hook = readFileSync(join(webRoot, "src/ui/speech/useReadAloud.ts"), "utf8");
 
     expect(hook).toContain("useSyncExternalStore");
+  });
+
+  it("touches SpeechRecognition in useDictation only", () => {
+    expect(filesMatching(/\b(?:webkit)?SpeechRecognition\b/)).toEqual([
+      "src/ui/speech/useDictation.ts",
+    ]);
+  });
+
+  it("reads dictation support through useSyncExternalStore and starts the recognizer in an effect", () => {
+    const hook = readFileSync(join(webRoot, "src/ui/speech/useDictation.ts"), "utf8");
+
+    expect(hook).toContain("useSyncExternalStore");
+    expect(hook).toMatch(/useEffect\([\s\S]*new Recognition\(\)/);
   });
 });

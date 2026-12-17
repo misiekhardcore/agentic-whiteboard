@@ -28,7 +28,7 @@ import type { UIMessage } from "ai";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { answerShowsContent } from "./agent-transcript";
 import { ApprovalCard } from "./ApprovalCard";
@@ -46,7 +46,9 @@ import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
+import { composerHint } from "@/src/ui/speech/dictation";
 import { useChatReadAloud } from "@/src/ui/speech/useChatReadAloud";
+import { useDictation } from "@/src/ui/speech/useDictation";
 
 function BranchJump({
   target,
@@ -124,6 +126,12 @@ export function ChatPanel({
     readAloudError,
   } = session;
   const speech = useChatReadAloud(session);
+  const composerRef = useRef<HTMLDivElement>(null);
+  const dictation = useDictation({
+    draft,
+    setDraft,
+    findField: () => composerRef.current?.querySelector("textarea") ?? null,
+  });
   const workspaceId = runWorkspaceIdOf(context);
   const [credits, setCredits] = useState<RunBudgetPayload | null>(null);
 
@@ -161,6 +169,13 @@ export function ChatPanel({
   );
   const selected = session.selected;
   const streaming = session.streaming;
+  const hint = composerHint({
+    dictationError: dictation.error,
+    isListening: dictation.isListening,
+    speechError: speech.error,
+    dictationSupported: dictation.supported,
+    isBusy: streaming,
+  });
   const currentPlan = credits === null ? null : planById(credits.budget.planId);
   const branchedFrom = selected?.branchedFrom ?? null;
   const forkMessageId = branchedFrom?.messageId ?? null;
@@ -199,7 +214,10 @@ export function ChatPanel({
             variant="outline"
             size="sm"
             className="rounded-full"
-            onClick={() => void session.startNewChat(workspaceId ?? undefined)}
+            onClick={() => {
+              if (dictation.isListening) dictation.discard();
+              void session.startNewChat(workspaceId ?? undefined);
+            }}
           >
             <Plus aria-hidden />
             New conversation
@@ -383,7 +401,7 @@ export function ChatPanel({
             </div>
           </MessageScrollerProvider>
 
-          <div className="stack-tight">
+          <div className="stack-tight" ref={composerRef}>
             <ChatContextLine context={context} />
             {!!creditsExhausted && credits !== null && (
               <div
@@ -411,11 +429,24 @@ export function ChatPanel({
             )}
             {!creditsExhausted && (
               <PromptInput
-                value={draft}
+                value={dictation.value}
                 onValueChange={setDraft}
-                onSubmit={(submission) => void session.send(submission, context)}
+                onSubmit={(submission) => {
+                  if (dictation.isListening) dictation.commit();
+                  void session.send(submission, context);
+                }}
                 onStop={speech.stopPrompt}
                 status={status}
+                hint={hint}
+                {...(dictation.supported
+                  ? {
+                      voiceInput: true,
+                      listening: dictation.isListening,
+                      onListeningChange: (listening: boolean) => {
+                        if (listening !== dictation.isListening) dictation.toggle();
+                      },
+                    }
+                  : {})}
                 readAloud={speech.enabled}
                 onReadAloudChange={speech.toggle}
                 labels={{
@@ -430,10 +461,15 @@ export function ChatPanel({
                 allowAttachments={false}
               />
             )}
-            {speech.error !== null && <ChatError error={speech.error} />}
             {readAloudError !== null && <ChatError error={readAloudError} />}
             {examples !== undefined && (
-              <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
+              <ExampleChips
+                prompts={examples}
+                onPick={(prompt) => {
+                  if (dictation.isListening) dictation.discard();
+                  setDraft(prompt);
+                }}
+              />
             )}
           </div>
         </>
