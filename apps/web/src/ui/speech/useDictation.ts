@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { subscribeToNothing } from "./browser-speech";
 import {
@@ -15,7 +22,7 @@ type DictationSession = { draft: string; selection: ComposerSelection };
 
 export type DictationField = {
   onDraftChange: (next: string) => void;
-  findField: () => HTMLTextAreaElement | null;
+  textareaRef: RefObject<HTMLTextAreaElement | null>;
 };
 
 export type Dictation = {
@@ -31,7 +38,7 @@ function browserSupportsSpeech(): boolean {
   return Boolean(window.SpeechRecognition ?? window.webkitSpeechRecognition);
 }
 
-export function useDictation({ onDraftChange, findField }: DictationField): Dictation {
+export function useDictation({ onDraftChange, textareaRef }: DictationField): Dictation {
   const recognitionRef = useRef<SpeechRecognition | null>(null);
   const finalsRef = useRef<string[]>([]);
   const interimRef = useRef("");
@@ -42,13 +49,11 @@ export function useDictation({ onDraftChange, findField }: DictationField): Dict
   const [caretVersion, setCaretVersion] = useState(0);
   const sessionRef = useRef<DictationSession | null>(null);
   const caretRef = useRef<number | null>(null);
-  const findFieldRef = useRef(findField);
   const onDraftChangeRef = useRef(onDraftChange);
 
   useEffect(() => {
-    findFieldRef.current = findField;
     onDraftChangeRef.current = onDraftChange;
-  }, [findField, onDraftChange]);
+  }, [onDraftChange]);
 
   const applyTranscript = useCallback(
     (captured: DictationSession, words: string, restoreCaret: boolean) => {
@@ -56,7 +61,7 @@ export function useDictation({ onDraftChange, findField }: DictationField): Dict
       onDraftChangeRef.current(inserted?.text ?? captured.draft);
 
       if (!inserted) {
-        if (restoreCaret) findFieldRef.current()?.focus();
+        if (restoreCaret) textareaRef.current?.focus();
         return;
       }
 
@@ -65,7 +70,7 @@ export function useDictation({ onDraftChange, findField }: DictationField): Dict
         setCaretVersion((version) => version + 1);
       }
     },
-    [],
+    [textareaRef],
   );
 
   const finish = useCallback(() => {
@@ -140,11 +145,11 @@ export function useDictation({ onDraftChange, findField }: DictationField): Dict
     if (caret === null) return;
     caretRef.current = null;
 
-    const field = findFieldRef.current();
+    const field = textareaRef.current;
     if (!field) return;
     field.focus();
     field.setSelectionRange(caret, caret);
-  }, [caretVersion]);
+  }, [caretVersion, textareaRef]);
 
   function startRecognition() {
     const recognition = recognitionRef.current;
@@ -178,7 +183,7 @@ export function useDictation({ onDraftChange, findField }: DictationField): Dict
       return;
     }
 
-    const field = findFieldRef.current();
+    const field = textareaRef.current;
     if (!field) return;
 
     sessionRef.current = {
@@ -204,7 +209,7 @@ export function useDictation({ onDraftChange, findField }: DictationField): Dict
     setIsListening(false);
     stopRecognition();
     if (captured) onDraftChangeRef.current(captured.draft);
-    findFieldRef.current()?.focus();
+    textareaRef.current?.focus();
   }
 
   return { supported, isListening, error, toggle, commit, discard };

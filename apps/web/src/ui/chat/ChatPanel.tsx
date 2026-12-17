@@ -126,11 +126,8 @@ export function ChatPanel({
     readAloudError,
   } = session;
   const speech = useChatReadAloud(session);
-  const composerRef = useRef<HTMLDivElement>(null);
-  const dictation = useDictation({
-    onDraftChange: setDraft,
-    findField: () => composerRef.current?.querySelector("textarea") ?? null,
-  });
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation({ onDraftChange: setDraft, textareaRef });
   const workspaceId = runWorkspaceIdOf(context);
   const [credits, setCredits] = useState<RunBudgetPayload | null>(null);
 
@@ -400,7 +397,7 @@ export function ChatPanel({
             </div>
           </MessageScrollerProvider>
 
-          <div className="stack-tight" ref={composerRef}>
+          <div className="stack-tight">
             <ChatContextLine context={context} />
             {!!creditsExhausted && credits !== null && (
               <div
@@ -428,6 +425,7 @@ export function ChatPanel({
             )}
             {!creditsExhausted && (
               <PromptInput
+                textareaRef={textareaRef}
                 value={draft}
                 onValueChange={setDraft}
                 onSubmit={(submission) => {
