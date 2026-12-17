@@ -2,16 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { queryDb, setActiveAccount, signUp, signUpWithEmail } from "./support";
+import { queryDb, setActiveOrganization, signUp, signUpWithEmail } from "./support";
 
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 const png = (): Buffer => Buffer.from(PNG_BASE64, "base64");
 
-test("a new person's account is a one-person organization with nobody to invite", async ({
-  page,
-}) => {
+test("a new person's personal organization has nobody to invite", async ({ page }) => {
   const person = await signUp(page, "Ada Personal");
 
   await page.goto("/dashboard/organization");
@@ -155,14 +153,14 @@ test("the owner renames the organization and sets its logo, and a member is refu
   expect(stored[0]?.name).toBe(renamed);
   expect(stored[0]?.logo).toMatch(/^\/api\/media\/[0-9a-f-]{36}$/);
 
-  const mediaRows = await queryDb<{ account_id: string; content_type: string }>(
-    "select account_id, content_type from media where account_id = $1",
+  const mediaRows = await queryDb<{ organization_id: string; content_type: string }>(
+    "select organization_id, content_type from media where organization_id = $1",
     [organizationId],
   );
-  expect(mediaRows).toEqual([{ account_id: organizationId, content_type: "image/png" }]);
+  expect(mediaRows).toEqual([{ organization_id: organizationId, content_type: "image/png" }]);
 
   await page.reload();
-  await page.getByRole("button", { name: "Account menu" }).click();
+  await page.getByRole("button", { name: "Organization menu" }).click();
   await expect(page.getByRole("menuitem").filter({ hasText: renamed })).toBeVisible();
   await page.keyboard.press("Escape");
 
@@ -177,7 +175,7 @@ test("the owner renames the organization and sets its logo, and a member is refu
        on conflict (organization_id, user_id) do nothing`,
       [randomUUID(), organizationId, member.email],
     );
-    await setActiveAccount(memberPage, organizationId);
+    await setActiveOrganization(memberPage, organizationId);
 
     await memberPage.goto("/dashboard/organization");
     await expect(
@@ -185,7 +183,7 @@ test("the owner renames the organization and sets its logo, and a member is refu
     ).toBeVisible();
     await expect(memberPage.getByRole("button", { name: "Save organization" })).toHaveCount(0);
     await expect(memberPage.getByLabel("Organization name")).toHaveCount(0);
-    await memberPage.getByRole("button", { name: "Account menu" }).click();
+    await memberPage.getByRole("button", { name: "Organization menu" }).click();
     await expect(memberPage.getByRole("menuitem").filter({ hasText: renamed })).toBeVisible();
   } finally {
     await memberContext.close();

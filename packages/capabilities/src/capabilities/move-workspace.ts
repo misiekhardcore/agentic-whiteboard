@@ -34,7 +34,7 @@ export const moveWorkspace = defineCapability<
 
     const moved = await context.workspaces.move({
       id: workspace.id,
-      accountId: workspace.accountId,
+      organizationId: workspace.organizationId,
       status: input.status,
       previousId: input.previousId ?? null,
       nextId: input.nextId ?? null,
@@ -46,7 +46,7 @@ export const moveWorkspace = defineCapability<
     return success({ workspaceId: moved.id, status: moved.status, position: moved.position });
   },
   changes: (output) => [
-    { key: CHANGE_KEYS.workspaces, scope: "account" },
-    { key: CHANGE_KEYS.workspace(output.workspaceId), scope: "account" },
+    { key: CHANGE_KEYS.workspaces, scope: "organization" },
+    { key: CHANGE_KEYS.workspace(output.workspaceId), scope: "organization" },
   ],
 });

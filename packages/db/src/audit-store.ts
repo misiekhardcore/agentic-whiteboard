@@ -50,7 +50,7 @@ export async function recordChange(executor: AuditExecutor, change: AuditChange)
   await executor.insert(workspaceActivity).values({
     id: randomUUID(),
     workspaceId: change.workspaceId,
-    accountId: change.accountId,
+    organizationId: change.organizationId,
     surface: change.surface,
     kind: change.kind,
     actorType: change.actorType,

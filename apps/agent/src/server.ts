@@ -149,7 +149,7 @@ function contextOf(run: AgentRun): AgentRunContext {
     conversationId: run.conversationId,
     messageId: run.messageId,
     workspaceId: run.workspaceId,
-    accountId: run.accountId,
+    organizationId: run.organizationId,
     memberId: run.memberId,
     requestedByUserId: run.requestedByUserId,
   };
@@ -309,10 +309,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           return { ok: false, status: "stopped", reason: "stopped-by-person" };
         }
 
-        const valid = await deps.store.actorStillValid({
-          userId: current.requestedByUserId,
-          accountId: current.accountId,
-        });
+        const valid = await deps.store.actorStillValid(current.memberId);
 
         return valid
           ? { ok: true }
@@ -346,7 +343,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         conversationId,
         messageId: "",
         workspaceId,
-        accountId: "",
+        organizationId: "",
         memberId: "",
         requestedByUserId: "",
       },
@@ -582,18 +579,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         try {
           const outcome = await advance(deps, run, async (graph) => {
             const turn = await streamAgentTurn(graph, text, { retry });
-            const reader = turn.stream.getReader();
-
-            try {
-              for (;;) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                writer.write(value);
-              }
-            } finally {
-              reader.releaseLock();
-            }
+            writer.merge(turn.stream);
 
             const settled = await turn.result;
             if (!settled.ok) throw settled.error;
@@ -672,10 +658,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
-    const member = await deps.store.actorStillValid({
-      userId: decidedByUserId,
-      accountId: run.accountId,
-    });
+    const member = await deps.store.actorStillValid(run.memberId);
     if (!member) {
       sendJson(response, 403, {
         error: "You no longer have access to this run, so the change was not applied.",
@@ -769,10 +752,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return view(call.args, reason, reason);
     }
 
-    const member = await deps.store.actorStillValid({
-      userId: run.requestedByUserId,
-      accountId: run.accountId,
-    });
+    const member = await deps.store.actorStillValid(run.memberId);
     if (!member) {
       return view(prepared.prepared.args, prepared.prepared.description, MEMBERSHIP_LOST);
     }

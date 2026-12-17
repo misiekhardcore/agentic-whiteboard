@@ -3,9 +3,9 @@ import type { Page } from "@playwright/test";
 
 import {
   enterDemoWorkspace,
-  joinDemoAccount,
+  joinDemoOrganization,
   queryDb,
-  setActiveDemoAccount,
+  setActiveDemoOrganization,
   signUp,
 } from "./support";
 
@@ -74,11 +74,11 @@ test("pasting an image stores it, shows it to a second session and keeps it afte
   const address = await image.getAttribute("src");
   expect(address).toBe(`/api/media/${mediaId}`);
 
-  const rows = await queryDb<{ account_id: string; content_type: string }>(
-    "select account_id, content_type from media where id = $1",
+  const rows = await queryDb<{ organization_id: string; content_type: string }>(
+    "select organization_id, content_type from media where id = $1",
     [mediaId],
   );
-  expect(rows[0]).toMatchObject({ account_id: "acct_demo", content_type: "image/png" });
+  expect(rows[0]).toMatchObject({ organization_id: "org_demo", content_type: "image/png" });
 
   await page.reload();
   await expect(page.locator(`img[data-media-id="${mediaId}"]`)).toBeVisible({ timeout: 30_000 });
@@ -88,8 +88,8 @@ test("pasting an image stores it, shows it to a second session and keeps it afte
   try {
     const otherPage = await otherContext.newPage();
     const person = await signUp(otherPage, "Media viewer");
-    await joinDemoAccount(person.email);
-    await setActiveDemoAccount(otherPage);
+    await joinDemoOrganization(person.email);
+    await setActiveDemoOrganization(otherPage);
 
     await openBoard(otherPage);
     await expect(otherPage.locator(`img[data-media-id="${mediaId}"]`)).toBeVisible({
@@ -148,7 +148,7 @@ test("an image stays across a reload, leaves the document when removed, and beco
   ).toBeVisible({ timeout: 30_000 });
 });
 
-test("a stored image is served to its account only and its uploader removes it", async ({
+test("a stored image is served to its organization only and its uploader removes it", async ({
   page,
   browser,
 }) => {
@@ -176,7 +176,7 @@ test("a stored image is served to its account only and its uploader removes it",
 
   try {
     const otherPage = await otherContext.newPage();
-    await signUp(otherPage, "Outside the account");
+    await signUp(otherPage, "Outside the organization");
 
     expect((await otherPage.request.get(address)).status()).toBe(404);
     expect((await otherPage.request.delete(address)).status()).toBe(404);

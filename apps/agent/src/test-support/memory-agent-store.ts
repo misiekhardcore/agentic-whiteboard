@@ -14,9 +14,9 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
         .at(0);
       return Promise.resolve(match ?? null);
     },
-    latestRunForConversation: (conversationId, accountId) => {
+    latestRunForConversation: (conversationId, memberId) => {
       const match = [...runs.values()]
-        .filter((run) => run.conversationId === conversationId && run.accountId === accountId)
+        .filter((run) => run.conversationId === conversationId && run.memberId === memberId)
         .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
         .at(0);
       return Promise.resolve(match ?? null);
@@ -61,11 +61,12 @@ export function memoryAgentStore(options: { member?: boolean } = {}) {
       });
       return Promise.resolve(true);
     },
-    reopenFailedRun: ({ conversationId, messageId, now }) => {
+    reopenFailedRun: ({ conversationId, messageId, memberId, now }) => {
       const run = [...runs.values()].find(
         (one) =>
           one.conversationId === conversationId &&
           one.messageId === messageId &&
+          one.memberId === memberId &&
           one.status === "failed",
       );
       if (run === undefined) return Promise.resolve(null);
@@ -123,7 +124,7 @@ export function aRun(overrides: Partial<AgentRun> = {}): AgentRun {
     conversationId: "conversation-1",
     messageId: "message-1",
     workspaceId: "ws-1",
-    accountId: "account-1",
+    organizationId: "org-1",
     memberId: "member-1",
     requestedByUserId: "user-ada",
     status: "running",
@@ -132,7 +133,7 @@ export function aRun(overrides: Partial<AgentRun> = {}): AgentRun {
     leaseExpiresAt: null,
     inputTokens: 0,
     outputTokens: 0,
-    modelConfigOrgId: null,
+    modelConfigOrganizationId: null,
     createdAt: new Date("2026-11-30T12:00:00.000Z"),
     updatedAt: new Date("2026-11-30T12:00:00.000Z"),
     ...overrides,

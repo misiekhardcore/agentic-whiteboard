@@ -12,13 +12,13 @@ const person: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
@@ -28,7 +28,7 @@ const answering = capabilities.filter(
   (capability): capability is AnsweringCapability => capability.name in AGENT_ANSWERS,
 );
 
-const accountOwned = capabilities.filter((capability) =>
+const organizationOwned = capabilities.filter((capability) =>
   /^(billing|organization|member)\./.test(capability.name),
 );
 
@@ -52,7 +52,7 @@ const argsFor: Record<string, unknown> = {
   "preferences.update": { theme: "dark" },
   "password.change": { currentPassword: "old-password", newPassword: "new-password" },
   "session.revokeAll": {},
-  "account.list": {},
+  "organization.list": {},
   "doc.connection": { workspaceId: "ws-1" },
   "doc.save": { workspaceId: "ws-1" },
   "chat.thread.create": { workspaceId: "ws-1" },
@@ -88,10 +88,10 @@ describe("how the agent is answered instead of acting", () => {
     }
   });
 
-  it("answers every account-owned capability instead of acting", () => {
-    expect(accountOwned.length).toBeGreaterThan(0);
+  it("answers every organization-owned capability instead of acting", () => {
+    expect(organizationOwned.length).toBeGreaterThan(0);
 
-    for (const capability of accountOwned) {
+    for (const capability of organizationOwned) {
       expect(Object.keys(AGENT_ANSWERS), capability.name).toContain(capability.name);
     }
   });
@@ -140,7 +140,7 @@ describe("how the agent is answered instead of acting", () => {
       expect(answer.trim().length).toBeGreaterThan(0);
     }
 
-    for (const capability of accountOwned) {
+    for (const capability of organizationOwned) {
       expect(AGENT_ANSWERS[capability.name as keyof typeof AGENT_ANSWERS]).toMatch(
         /\[[^\]]+\]\(\/dashboard\/(billing|organization)\)/,
       );
@@ -153,6 +153,6 @@ describe("the unavailable ports the other suites spread in", () => {
     expect(() => absentPorts.organizations.facts("user-1")).toThrow(
       "A port this caller did not provide was touched.",
     );
-    expect(() => absentPorts.billing.account({ userId: "user-1", accountId: "a" })).toThrow();
+    expect(() => absentPorts.billing.context({ memberId: "member-1" })).toThrow();
   });
 });

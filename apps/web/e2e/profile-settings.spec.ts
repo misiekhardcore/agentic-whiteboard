@@ -3,9 +3,9 @@ import type { Page } from "@playwright/test";
 
 import {
   PASSWORD,
-  joinDemoAccount,
+  joinDemoOrganization,
   queryDb,
-  setActiveDemoAccount,
+  setActiveDemoOrganization,
   signIn,
   signUp,
 } from "./support";
@@ -33,8 +33,8 @@ test("a person renames themselves and the name reaches the header, the members l
   page,
 }) => {
   const person = await signUp(page, "Ada Old");
-  await joinDemoAccount(person.email);
-  await setActiveDemoAccount(page);
+  await joinDemoOrganization(person.email);
+  await setActiveDemoOrganization(page);
 
   await openSettings(page);
   await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
@@ -42,7 +42,7 @@ test("a person renames themselves and the name reaches the header, the members l
   await saveProfile(page);
   await expect(page.getByText("Profile saved.")).toBeVisible();
 
-  await expect(page.getByRole("button", { name: "Account menu" })).toContainText("Ada New");
+  await expect(page.getByRole("button", { name: "Organization menu" })).toContainText("Ada New");
 
   const rows = await queryDb<{ name: string; image: string | null }>(
     `select name, image from "user" where email = $1`,
@@ -70,8 +70,8 @@ test("a picture uploads, shows in the header, survives a reload and leaves the i
   await saveProfile(page);
   await expect(page.getByText("Profile saved.")).toBeVisible();
 
-  const accountMenu = page.getByRole("button", { name: "Account menu" });
-  await expect(accountMenu.locator("img")).toHaveAttribute("src", /^\/api\/media\//);
+  const organizationMenu = page.getByRole("button", { name: "Organization menu" });
+  await expect(organizationMenu.locator("img")).toHaveAttribute("src", /^\/api\/media\//);
   await expect(
     page.getByText("Your picture shows in the header and beside your comments."),
   ).toBeVisible();
@@ -83,12 +83,12 @@ test("a picture uploads, shows in the header, survives a reload and leaves the i
   expect(stored[0]?.image?.startsWith("/api/media/")).toBe(true);
 
   await page.reload();
-  await expect(accountMenu.locator("img")).toHaveAttribute("src", /^\/api\/media\//);
+  await expect(organizationMenu.locator("img")).toHaveAttribute("src", /^\/api\/media\//);
 
   await page.getByLabel("Remove the current picture").check();
   await saveProfile(page);
   await expect(page.getByText("Profile saved.")).toBeVisible();
-  await expect(accountMenu.locator("img")).toHaveCount(0);
+  await expect(organizationMenu.locator("img")).toHaveCount(0);
   await expect(page.getByText("No picture yet; your initials stand in.")).toBeVisible();
 
   const after = await queryDb<{ image: string | null }>(
@@ -122,7 +122,7 @@ test("a file that is not an image is refused with the types the app can show, an
   expect(rows).toEqual([{ image: null }]);
 });
 
-test("the theme lands on the document, survives a reload and is saved on the account", async ({
+test("the theme lands on the document, survives a reload and is saved on the person", async ({
   page,
 }) => {
   const person = await signUp(page, "Theo Theme");
@@ -276,36 +276,36 @@ test("sign out everywhere returns this session to sign in and the old cookie no 
   expect(person.email).toContain("@example.com");
 });
 
-test("the header lists every account with its role, switches between them and keeps the last one", async ({
+test("the header lists every organization with its role, switches between them and keeps the last one", async ({
   page,
 }) => {
   const person = await signUp(page, "Ann Member");
-  await joinDemoAccount(person.email);
+  await joinDemoOrganization(person.email);
 
   await page.goto("/dashboard");
-  const menu = page.getByRole("button", { name: "Account menu" });
+  const menu = page.getByRole("button", { name: "Organization menu" });
   await expect(menu).toContainText("Ann Member");
 
   await menu.click();
-  await expect(page.getByText("Your accounts")).toBeVisible();
+  await expect(page.getByText("Your organizations")).toBeVisible();
   await expect(page.getByRole("menuitem").filter({ hasText: "Ann Member" })).toContainText(
     "Personal",
   );
-  await expect(page.getByRole("menuitem").filter({ hasText: "Demo account" })).toContainText(
+  await expect(page.getByRole("menuitem").filter({ hasText: "Demo organization" })).toContainText(
     "owner",
   );
   await expect(
     page.getByRole("menuitem").filter({ hasText: "Ann Member" }).getByRole("button"),
   ).toHaveAttribute("aria-current", "true");
 
-  await page.getByRole("menuitem").filter({ hasText: "Demo account" }).click();
+  await page.getByRole("menuitem").filter({ hasText: "Demo organization" }).click();
   await page.waitForURL((url) => url.pathname === "/dashboard");
   await expect(menu).toContainText("Ann Member");
 
   await page.reload();
   await menu.click();
   await expect(
-    page.getByRole("menuitem").filter({ hasText: "Demo account" }).getByRole("button"),
+    page.getByRole("menuitem").filter({ hasText: "Demo organization" }).getByRole("button"),
   ).toHaveAttribute("aria-current", "true");
 
   const rows = await queryDb<{ active_organization_id: string | null }>(
@@ -315,5 +315,5 @@ test("the header lists every account with its role, switches between them and ke
       where u.email = $1`,
     [person.email],
   );
-  expect(rows.some((row) => row.active_organization_id === "acct_demo")).toBe(true);
+  expect(rows.some((row) => row.active_organization_id === "org_demo")).toBe(true);
 });

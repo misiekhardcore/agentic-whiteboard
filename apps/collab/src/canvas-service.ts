@@ -37,7 +37,7 @@ const DEFAULT_LEASE_SECONDS = 30;
 
 type RoomEntry = CanvasRoom & {
   roomId: string;
-  accountId: string;
+  organizationId: string;
   leases: RoomLeases;
 };
 
@@ -77,7 +77,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     }
   }
 
-  async function getRoom(roomId: string, accountId: string): Promise<RoomEntry> {
+  async function getRoom(roomId: string, organizationId: string): Promise<RoomEntry> {
     const existing = rooms.get(roomId);
     if (existing !== undefined) return existing;
 
@@ -105,27 +105,27 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
 
     let created: CanvasRoom;
     try {
-      created = createCanvasRoom({ db, state, roomId, accountId });
+      created = createCanvasRoom({ db, state, roomId, organizationId });
     } catch (error) {
       await leases.release(roomId);
       db.close();
       throw error;
     }
 
-    const entry = { ...created, roomId, accountId, leases };
+    const entry = { ...created, roomId, organizationId, leases };
     rooms.set(roomId, entry);
     return entry;
   }
 
   async function withRoom(
     roomId: string,
-    accountId: string,
+    organizationId: string,
     response: ServerResponse,
     run: (entry: RoomEntry) => Promise<void> | void,
   ): Promise<void> {
     let entry: RoomEntry;
     try {
-      entry = await getRoom(roomId, accountId);
+      entry = await getRoom(roomId, organizationId);
     } catch (error) {
       sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
       return;
@@ -224,7 +224,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
 
       const mode = effectiveMode(input.mode, input.actor.type, boardsIn(roomId));
 
-      await withRoom(roomId, input.actor.accountId, response, async (entry) => {
+      await withRoom(roomId, input.actor.organizationId, response, async (entry) => {
         const result = await entry.owner.apply({
           room: entry.owner.reference,
           actor: input.actor,
@@ -324,7 +324,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
 
       let entry: RoomEntry;
       try {
-        entry = await getRoom(roomId, claims.accountId);
+        entry = await getRoom(roomId, claims.organizationId);
       } catch (error) {
         ws.close(1013, error instanceof Error ? error.message : "room-held");
         return;

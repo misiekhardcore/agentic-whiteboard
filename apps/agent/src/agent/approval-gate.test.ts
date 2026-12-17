@@ -25,7 +25,7 @@ const run: AgentRunContext = {
   conversationId: "conversation-1",
   messageId: "message-1",
   workspaceId: "ws-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   memberId: "member-1",
   requestedByUserId: "user-ada",
 };
@@ -42,7 +42,7 @@ function workspaces() {
   let record = {
     id: "ws-1",
     name: "Product brief",
-    accountId: "account-1",
+    organizationId: "org-1",
     docRoomId: "doc-1",
     archived: false,
   };
@@ -83,7 +83,7 @@ function archiveCall(id = "call-1") {
 function gate(checkpointer = new MemorySaver()) {
   const workspacesPort = workspaces();
   const rooms = createInMemoryRoomOwner({
-    rooms: [{ room: { kind: "doc", id: "doc-1", accountId: "account-1" }, content: brief }],
+    rooms: [{ room: { kind: "doc", id: "doc-1", organizationId: "org-1" }, content: brief }],
   });
   const catalog = createToolCatalog({ workspaces: workspacesPort.port, rooms });
 

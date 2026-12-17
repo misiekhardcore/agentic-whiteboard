@@ -130,16 +130,16 @@ export async function signUpUnverified(
   return createAccount(page, { name, email });
 }
 
-export async function joinDemoAccount(email: string, role = "owner"): Promise<void> {
+export async function joinDemoOrganization(email: string, role = "owner"): Promise<void> {
   await queryDb(
     `insert into member (id, organization_id, user_id, role)
-       select $1, 'acct_demo', id, $3 from "user" where email = $2
+       select $1, 'org_demo', id, $3 from "user" where email = $2
      on conflict (organization_id, user_id) do nothing`,
     [randomUUID(), email, role],
   );
 }
 
-export async function setActiveAccount(page: Page, organizationId: string): Promise<void> {
+export async function setActiveOrganization(page: Page, organizationId: string): Promise<void> {
   const response = await page.request.post("/api/auth/organization/set-active", {
     data: { organizationId },
     headers: { origin: new URL(page.url()).origin },
@@ -150,8 +150,8 @@ export async function setActiveAccount(page: Page, organizationId: string): Prom
   }
 }
 
-export async function setActiveDemoAccount(page: Page): Promise<void> {
-  await setActiveAccount(page, "acct_demo");
+export async function setActiveDemoOrganization(page: Page): Promise<void> {
+  await setActiveOrganization(page, "org_demo");
 }
 
 export async function signIn(
@@ -169,7 +169,7 @@ export async function signIn(
 
 export async function enterDemoWorkspace(page: Page): Promise<E2EPerson> {
   const person = await signUp(page);
-  await joinDemoAccount(person.email);
-  await setActiveDemoAccount(page);
+  await joinDemoOrganization(person.email);
+  await setActiveDemoOrganization(page);
   return person;
 }

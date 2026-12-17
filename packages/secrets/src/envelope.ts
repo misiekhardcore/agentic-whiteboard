@@ -4,7 +4,7 @@ export const TAG_BYTES = 16;
 
 export type SealOptions = {
   kek: Buffer;
-  accountId: string;
+  organizationId: string;
 };
 
 export function decodeEnvelope(sealed: string): Buffer | null {

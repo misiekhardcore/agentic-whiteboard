@@ -8,7 +8,7 @@ export function resolveSeats(input: { activeMembers: number; requested?: number 
     return {
       ok: false,
       error:
-        `This account has ${minimum} active member${minimum === 1 ? "" : "s"}, ` +
+        `This organization has ${minimum} active member${minimum === 1 ? "" : "s"}, ` +
         `so the plan needs at least ${minimum} seat${minimum === 1 ? "" : "s"}.`,
     };
   }

@@ -48,10 +48,9 @@ export type Invoice = {
   hostedUrl: string;
 };
 
-export type BillingAccount = {
+export type BillingContext = {
+  organization: { id: string; name: string; personal: boolean };
   owner: BillingOwner;
-  name: string;
-  personal: boolean;
   role: Role | null;
   activeMembers: number;
   memberId: string;
@@ -92,7 +91,7 @@ export type SettleRunRequest = {
 };
 
 export type BillingGateway = {
-  account(input: { userId: string; accountId: string }): Promise<BillingAccount | null>;
+  context(input: { memberId: string }): Promise<BillingContext | null>;
   records(input: { owner: BillingOwner; memberId: string }): Promise<BillingRecords>;
   checkout(input: CheckoutRequest): Promise<{ clientSecret: string }>;
   portal(input: PortalRequest): Promise<{ url: string }>;
@@ -114,7 +113,13 @@ export type WorkspaceAllowance = {
 };
 
 export type BillingView = {
-  account: { ownerType: OwnerType; ownerId: string; name: string; personal: boolean };
+  organization: {
+    id: string;
+    name: string;
+    personal: boolean;
+    ownerType: OwnerType;
+    ownerId: string;
+  };
   role: Role | null;
   canManage: boolean;
   plan: Plan;

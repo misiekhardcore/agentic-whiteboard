@@ -9,19 +9,19 @@ const person: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 const outsider: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-2",
-  accountId: "account-2",
+  organizationId: "org-2",
 };
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Product brief",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -53,7 +53,7 @@ describe("doc.connection", () => {
     expect(result).toEqual({ ok: true, documentName: "doc-1", readOnly: true });
   });
 
-  it("reports another account's workspace as not found", async () => {
+  it("reports another organization's workspace as not found", async () => {
     const result = await invoke(docConnection, context(outsider), { workspaceId: "ws-1" });
 
     expect(result).toMatchObject({ ok: false, code: "not-found" });
@@ -64,7 +64,7 @@ describe("doc.connection", () => {
       memberId: "member-1",
       type: "agent",
       runId: "run-1",
-      accountId: "account-1",
+      organizationId: "org-1",
       requestedByUserId: person.userId,
     };
 

@@ -227,7 +227,7 @@ describe("the agent service's turn surface", () => {
         Promise.resolve({
           id: "ws-1",
           name: "Product brief",
-          accountId: "account-1",
+          organizationId: "org-1",
           docRoomId: "doc-1",
           archived: archived.length > 0,
         }),
@@ -332,7 +332,7 @@ describe("the agent service's turn surface", () => {
         Promise.resolve({
           id: "ws-1",
           name: "Product brief",
-          accountId: "account-1",
+          organizationId: "org-1",
           docRoomId: "doc-1",
           archived: false,
         }),
@@ -547,7 +547,7 @@ describe("the agent service's turn surface", () => {
         Promise.resolve({
           id: "ws-1",
           name: "Product brief",
-          accountId: "account-1",
+          organizationId: "org-1",
           docRoomId: "doc-1",
           archived: false,
         }),
@@ -611,7 +611,7 @@ describe("the agent service's turn surface", () => {
         Promise.resolve({
           id: "ws-1",
           name: "Product brief",
-          accountId: "account-1",
+          organizationId: "org-1",
           docRoomId: "doc-1",
           archived: false,
         }),

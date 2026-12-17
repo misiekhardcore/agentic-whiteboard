@@ -13,12 +13,17 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-const person: Actor = { memberId: "member-1", type: "user", userId: "user-1", accountId: "user-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "user-1",
+};
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "org-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
@@ -60,14 +65,14 @@ function context(
   return { actor, organizations };
 }
 
-describe("the account writes declare their dataset", () => {
-  it("publishes member changes to the account topic", () => {
+describe("the organization writes declare their dataset", () => {
+  it("publishes member changes to the organization topic", () => {
     for (const changes of [
       memberInvite.changes?.({ invited: true }),
       memberRemove.changes?.({ removed: true }),
       memberChangeRole.changes?.({ role: "member" }),
     ]) {
-      expect(changes).toEqual([{ key: "organization", scope: "account" }]);
+      expect(changes).toEqual([{ key: "organization", scope: "organization" }]);
     }
   });
 
@@ -165,9 +170,9 @@ describe("organization.create", () => {
 });
 
 describe("organization.read", () => {
-  it("answers the personal account's facts without a membership", async () => {
+  it("answers the personal organization's facts without a membership", async () => {
     const view = {
-      account: { id: "user-1", name: "Ada", slug: "user-1", logo: null, personal: true },
+      organization: { id: "user-1", name: "Ada", slug: "user-1", logo: null, personal: true },
       role: "owner" as const,
       facts: { emailVerified: true, ownedOrganizations: 0 },
       owned: [],
@@ -187,7 +192,13 @@ describe("organization.read", () => {
 
   function sharedView(role: "owner" | "admin" | "member") {
     return {
-      account: { id: "org-1", name: "Demo account", slug: "demo", logo: null, personal: false },
+      organization: {
+        id: "org-1",
+        name: "Demo organization",
+        slug: "demo",
+        logo: null,
+        personal: false,
+      },
       role,
       facts: { emailVerified: true, ownedOrganizations: 0 },
       owned: [],
@@ -197,7 +208,7 @@ describe("organization.read", () => {
     };
   }
 
-  it("lets an owner and an admin open a shared account's members section", async () => {
+  it("lets an owner and an admin open a shared organization's members section", async () => {
     for (const role of ["owner", "admin"] as const) {
       const view = sharedView(role);
       const result = await invoke(
@@ -210,7 +221,7 @@ describe("organization.read", () => {
     }
   });
 
-  it("refuses a member of a shared account, so the section is policy and not hidden markup", async () => {
+  it("refuses a member of a shared organization, so the section is policy and not hidden markup", async () => {
     const result = await invoke(
       organizationRead,
       context(person, gateway({ view: () => Promise.resolve(sharedView("member")) })),
@@ -453,7 +464,7 @@ describe("member.changeRole", () => {
   });
 });
 
-describe("a personal account", () => {
+describe("a personal organization", () => {
   const personalMembership = {
     memberId: "member-personal",
     organizationId: "user-1",

@@ -69,7 +69,7 @@ and the component maps browser events onto them.
 
 ## Deferred
 
-- Choosing the dictation language per person or per account.
+- Choosing the dictation language per person or per organization.
 - Hold-to-talk and a keyboard shortcut for the microphone.
 - Dictation in the workspace dialogs and other text fields.
 - Voice commands such as "send it".

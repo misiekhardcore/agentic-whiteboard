@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { readApplyRequest } from "./apply-request";
 
-const actor = { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" };
+const actor = { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" };
 const agent = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
@@ -81,7 +81,7 @@ describe("reading an apply request", () => {
   it("refuses an actor that names no membership", () => {
     expect(
       readApplyRequest({
-        actor: { type: "user", userId: "user-1", accountId: "account-1" },
+        actor: { type: "user", userId: "user-1", organizationId: "org-1" },
         idempotencyKey: "op-1",
         ops: [],
       }),
@@ -91,7 +91,7 @@ describe("reading an apply request", () => {
         actor: {
           type: "agent",
           runId: "run-1",
-          accountId: "account-1",
+          organizationId: "org-1",
           requestedByUserId: "user-1",
         },
         idempotencyKey: "op-1",

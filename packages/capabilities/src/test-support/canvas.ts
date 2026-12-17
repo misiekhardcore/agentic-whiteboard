@@ -10,13 +10,13 @@ export function contextFor(
   const workspace = {
     id: "ws-run",
     name: "Demo workspace",
-    accountId: "account-1",
+    organizationId: "org-1",
     docRoomId: "doc-1",
     archived: options.archived ?? false,
   };
 
   return {
-    actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
+    actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
     workspaces: {
       ...absentPorts.workspaces,
       findById: (id) => Promise.resolve(id === workspace.id ? workspace : null),
@@ -34,7 +34,7 @@ export function createCanvasPort(
   options: { apply?: (input: ApplyInput) => Promise<ApplyResult> | ApplyResult } = {},
 ): CanvasPort {
   const calls: ApplyInput[] = [];
-  const room: RoomRef = { kind: "canvas", id: "ws-run", accountId: "account-1" };
+  const room: RoomRef = { kind: "canvas", id: "ws-run", organizationId: "org-1" };
 
   const port: RoomOwnerPort = {
     snapshot: () =>

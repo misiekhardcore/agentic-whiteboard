@@ -4,7 +4,7 @@ import { z } from "zod";
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { planInEffect } from "../billing/access";
 import { exhaustionMessage, runBudget } from "../billing/credits";
-import type { BillingAccount } from "../billing/types";
+import type { BillingContext } from "../billing/types";
 import { can } from "../can";
 import { defineCapability } from "../define";
 import { personOf } from "../internals";
@@ -13,7 +13,7 @@ import { refusal, success } from "../result";
 export const runReserve = defineCapability<
   { runId: string },
   { creditGrant: number },
-  BillingAccount | typeof AGENT_CALL
+  BillingContext | typeof AGENT_CALL
 >({
   name: "run.reserve",
   description: "Reserve the credits a run needs before it starts.",
@@ -23,43 +23,40 @@ export const runReserve = defineCapability<
 
     const person = personOf(context.actor);
 
-    return context.billing.account({
-      userId: person.userId,
-      accountId: person.accountId,
-    });
+    return context.billing.context({ memberId: person.memberId });
   },
   changes: () => [{ key: CHANGE_KEYS.credits, scope: "person" }],
-  run: async (context, input, account) => {
-    if (account === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["run.reserve"]);
+  run: async (context, input, billing) => {
+    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["run.reserve"]);
 
     const resource = {
-      ownerType: account.owner.ownerType,
-      ownerId: account.owner.ownerId,
-      role: account.role,
+      ownerType: billing.owner.ownerType,
+      ownerId: billing.owner.ownerId,
+      role: billing.role,
     };
 
     if (!can(context.actor, "billing.read", resource)) {
-      return refusal("forbidden", "You do not have access to this account's credits.");
+      return refusal("forbidden", "You do not have access to this organization's credits.");
     }
 
     const records = await context.billing.records({
-      owner: account.owner,
-      memberId: account.memberId,
+      owner: billing.owner,
+      memberId: billing.memberId,
     });
     const entitlement = records.entitlement;
 
     if (entitlement === null) {
-      return refusal("not-found", "This account has no plan to charge a run to.");
+      return refusal("not-found", "This organization has no plan to charge a run to.");
     }
 
     const plan = planInEffect(entitlement);
-    const budget = runBudget(plan, records.credits, account.owner.ownerType, entitlement.periodEnd);
+    const budget = runBudget(plan, records.credits, billing.owner.ownerType, entitlement.periodEnd);
 
     if (!budget.allowed) return refusal("forbidden", exhaustionMessage(budget));
 
     const reserved = await context.billing.reserveCredits({
-      memberId: account.memberId,
-      payer: account.owner,
+      memberId: billing.memberId,
+      payer: billing.owner,
       period: { start: entitlement.periodStart, end: entitlement.periodEnd },
       runId: input.runId,
       credits: budget.grant,

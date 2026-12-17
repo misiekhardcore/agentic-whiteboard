@@ -8,7 +8,7 @@
 --
 -- Two topics exist, both described by docs/architecture/live-updates.md:
 --   app:user:<userId>  - the person's own conversations and prompts
---   app:org:<orgId>    - everything visible to one organization's members
+--   app:org:<organizationId> - everything visible to one organization's members
 --
 -- Only SELECT is granted: a browser may listen, never publish. The server
 -- broadcasts with the secret key, which bypasses RLS.

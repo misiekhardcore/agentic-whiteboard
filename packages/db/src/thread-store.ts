@@ -106,7 +106,7 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
         workspace,
         and(
           eq(workspace.id, chatThread.workspaceId),
-          eq(workspace.accountId, member.organizationId),
+          eq(workspace.organizationId, member.organizationId),
         ),
       );
 

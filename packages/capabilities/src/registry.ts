@@ -1,4 +1,3 @@
-import { accountList } from "./capabilities/account-list";
 import { billingCheckout } from "./capabilities/billing-checkout";
 import { billingPortal } from "./capabilities/billing-portal";
 import { billingRead } from "./capabilities/billing-read";
@@ -40,6 +39,7 @@ import { memberInvite } from "./capabilities/member-invite";
 import { memberRemove } from "./capabilities/member-remove";
 import { moveWorkspace } from "./capabilities/move-workspace";
 import { organizationCreate } from "./capabilities/organization-create";
+import { organizationList } from "./capabilities/organization-list";
 import { organizationRead } from "./capabilities/organization-read";
 import { organizationUpdate } from "./capabilities/organization-update";
 import { passwordChange } from "./capabilities/password-change";
@@ -98,7 +98,7 @@ export const capabilities = [
   preferencesUpdate,
   passwordChange,
   sessionRevokeAll,
-  accountList,
+  organizationList,
   memberInvite,
   memberRemove,
   memberChangeRole,

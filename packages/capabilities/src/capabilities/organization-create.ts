@@ -1,11 +1,11 @@
 import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
-import { accountRefusal, AccountActionError } from "../account-error";
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import type { OrganizationFacts } from "../context";
 import { defineCapability } from "../define";
 import { personOf } from "../internals";
+import { organizationRefusal, OrganizationActionError } from "../organization-error";
 import { refusal, success } from "../result";
 
 export const ORGANIZATION_NAME_MAX = 60;
@@ -45,7 +45,7 @@ export const organizationCreate = defineCapability<
     if (facts.ownedOrganizations >= 1) {
       return refusal(
         "forbidden",
-        "You already own a shared organization. Switch to it from the account menu to manage it.",
+        "You already own a shared organization. Switch to it from the organization menu to manage it.",
       );
     }
 
@@ -63,11 +63,11 @@ export const organizationCreate = defineCapability<
         return success({ slug });
       } catch (error) {
         lastError = error;
-        if (!(error instanceof AccountActionError) || error.code !== "conflict") break;
+        if (!(error instanceof OrganizationActionError) || error.code !== "conflict") break;
       }
     }
 
-    return accountRefusal(lastError);
+    return organizationRefusal(lastError);
   },
   changes: () => [{ key: CHANGE_KEYS.organization, scope: "person" }],
 });

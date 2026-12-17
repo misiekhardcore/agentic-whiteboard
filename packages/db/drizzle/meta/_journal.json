@@ -155,6 +155,13 @@
       "when": 1797511709549,
       "tag": "0022_thread_membership",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797511709550,
+      "tag": "0023_organization_naming",
+      "breakpoints": true
     }
   ]
 }

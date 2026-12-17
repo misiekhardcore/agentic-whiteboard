@@ -12,7 +12,7 @@ import type {
   Preferences,
 } from "../context";
 import {
-  accountList,
+  organizationList,
   invoke,
   isPreparedCall,
   passwordChange,
@@ -22,12 +22,17 @@ import {
   sessionRevokeAll,
 } from "../index";
 
-const person: Actor = { memberId: "member-1", type: "user", userId: "user-1", accountId: "user-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "user-1",
+};
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "org-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
@@ -55,7 +60,7 @@ function people(overrides: Partial<PersonGateway> = {}): PersonGateway {
     updatePreferences: () => Promise.resolve(),
     changePassword: () => Promise.resolve("changed"),
     revokeSessions: () => Promise.resolve(),
-    accounts: () =>
+    organizations: () =>
       Promise.resolve([
         { id: "user-1", name: "Ada", role: null, personal: true },
         { id: "org-1", name: "Orbit", role: "admin", personal: false },
@@ -144,7 +149,7 @@ describe("profile.update", () => {
     expect(input).toMatchObject({ userId: "user-1", name: "Dana" });
     expect(input?.image).toMatch(/^\/api\/media\/[0-9a-f-]{36}$/);
     expect(stored.mediaRows.all()).toMatchObject([
-      { accountId: "user-1", uploadedByUserId: "user-1", contentType: "image/png" },
+      { organizationId: "user-1", uploadedByUserId: "user-1", contentType: "image/png" },
     ]);
   });
 
@@ -393,7 +398,7 @@ describe("password.change", () => {
     expect(result.fieldErrors?.currentPassword).toBeTypeOf("string");
   });
 
-  it("says an account that signs in with a provider has no password", async () => {
+  it("says a person who signs in with a provider has no password", async () => {
     const changePassword = vi.fn(() => Promise.resolve("no-password" as const));
 
     const result = await invoke(passwordChange, context(person, people({ changePassword })), {
@@ -403,7 +408,7 @@ describe("password.change", () => {
 
     expect(result).toMatchObject({ ok: false, code: "conflict" });
     if (result.ok) throw new Error("expected the change to be refused");
-    expect(result.error).toContain("signs in with a provider");
+    expect(result.error).toContain("You sign in with a provider");
   });
 
   it("answers the agent with the settings answer and writes nothing", async () => {
@@ -443,24 +448,24 @@ describe("session.revokeAll", () => {
   });
 });
 
-describe("account.list", () => {
-  it("lists every account the person belongs to with their role and marks the active one", async () => {
-    const result = await invoke(accountList, context(person, people()), {});
+describe("organization.list", () => {
+  it("lists every organization the person belongs to with their role and marks the active one", async () => {
+    const result = await invoke(organizationList, context(person, people()), {});
 
     expect(result).toEqual({
       ok: true,
-      accounts: [
+      organizations: [
         { id: "user-1", name: "Ada", role: null, personal: true, active: true },
         { id: "org-1", name: "Orbit", role: "admin", personal: false, active: false },
       ],
     });
   });
 
-  it("answers the agent with the settings answer instead of listing accounts", async () => {
-    const result = await invoke(accountList, context(agent, people()), {});
+  it("answers the agent with the settings answer instead of listing organizations", async () => {
+    const result = await invoke(organizationList, context(agent, people()), {});
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
-    expect(result.error).toBe(AGENT_ANSWERS["account.list"]);
+    expect(result.error).toBe(AGENT_ANSWERS["organization.list"]);
   });
 });

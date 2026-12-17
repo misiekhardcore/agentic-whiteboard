@@ -62,7 +62,7 @@ export const docRead = defineDocCapability<
       snapshot = await context.rooms.snapshot({
         kind: "doc",
         id: workspace.docRoomId,
-        accountId: workspace.accountId,
+        organizationId: workspace.organizationId,
       });
     } catch {
       return refusal("unavailable", "The document is unavailable right now.");

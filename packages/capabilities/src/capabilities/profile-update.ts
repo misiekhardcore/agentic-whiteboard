@@ -62,7 +62,7 @@ export const profileUpdate = defineCapability<
       if (!uploaded.ok) return uploaded;
 
       const stored = await storeImage(context, {
-        accountId: context.actor.accountId,
+        organizationId: context.actor.organizationId,
         uploadedByUserId: profile.userId,
         contentType: uploaded.contentType,
         bytes: uploaded.bytes,

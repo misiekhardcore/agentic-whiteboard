@@ -50,8 +50,8 @@ the agent status and the rest of the page render, and only the document area
 reports itself as unavailable.
 
 The workspace also reports the agent service's health, and a chat panel beside
-the document talks to it. A chat is a thread row: its title, person, account,
-optional workspace context and archive state live in Postgres, and its id is the
+the document talks to it. A chat is a thread row: its title, person, membership,
+organization, optional workspace context and archive state live in Postgres, and its id is the
 LangGraph checkpoint's `thread_id`. The header carries New chat and a menu with
 Rename, Archive and Delete; History lists the person's chats, and Archived keeps
 a removed one readable for thirty days. A turn is one posted message keyed by its
@@ -79,7 +79,7 @@ model has a default. Without a chat model the panel says so instead of spinning.
 | `packages/room-client`  | The app's and the agent's `RoomOwnerPort`: the room's kind chooses the document or the canvas service, one set of doors and error codes for both. |
 | `packages/db`           | Drizzle schema, the Postgres client, the migrations, the document snapshot and room lease stores.                                                 |
 | `packages/config`       | The shared TypeScript base, ESLint preset and Vitest preset, and the `MODEL_KEY_KEK` parser.                                                      |
-| `packages/secrets`      | `seal` and `open`: AES-256-GCM over a provider API key with the account id as associated data.                                                    |
+| `packages/secrets`      | `seal` and `open`: AES-256-GCM over a provider API key with the organization id as associated data.                                               |
 | `apps/web`              | Next.js routes, the adapters that implement the kernel's ports, the token route and the document editor.                                          |
 | `apps/collab`           | The room owners: Hocuspocus for documents, tldraw sync for canvases, token verification, the room lease and debounced snapshots.                  |
 | `apps/agent`            | The agent service: the LangGraph graph, the tool catalog, the run wrapper and the AI SDK stream.                                                  |
@@ -203,7 +203,7 @@ reload. CI starts the stack in its own job and runs the same command against it.
 ## What is temporary in this slice
 
 - The demo actor and the seeded demo workspaces stand in for sessions and
-  accounts, which arrive in a later slice.
+  organizations, which arrive in a later slice.
 - The agent writes the document through `doc.append` and `doc.replace`, and
   `workspace.archive` parks for a person's approval; the card is the only way
   a gated change lands.

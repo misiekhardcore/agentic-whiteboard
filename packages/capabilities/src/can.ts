@@ -7,11 +7,11 @@ export const WORKSPACE_ACTIONS = ["workspace.read", "workspace.write"] as const;
 export type WorkspaceAction = (typeof WORKSPACE_ACTIONS)[number];
 
 export type WorkspaceResource = {
-  accountId: string;
+  organizationId: string;
   archived: boolean;
 };
 
-export const ACCOUNT_ACTIONS = [
+export const ORGANIZATION_ACTIONS = [
   "member.read",
   "member.invite",
   "member.remove",
@@ -20,7 +20,7 @@ export const ACCOUNT_ACTIONS = [
   "organization.update",
 ] as const;
 
-export type AccountAction = (typeof ACCOUNT_ACTIONS)[number];
+export type OrganizationAction = (typeof ORGANIZATION_ACTIONS)[number];
 
 export const PERSON_ACTIONS = [
   "profile.update",
@@ -52,7 +52,7 @@ export const MEDIA_ACTIONS = ["media.read", "media.delete"] as const;
 export type MediaAction = (typeof MEDIA_ACTIONS)[number];
 
 export type MediaResource = {
-  accountId: string;
+  organizationId: string;
   uploadedByUserId: string;
 };
 
@@ -62,8 +62,8 @@ export type BillingResource = {
   role: Role | null;
 };
 
-export type AccountResource = {
-  accountId: string;
+export type OrganizationResource = {
+  organizationId: string;
   role: Role;
   targetUserId?: string;
   targetRole?: Role;
@@ -71,7 +71,7 @@ export type AccountResource = {
 };
 
 type Policy = (actor: Actor, resource: WorkspaceResource) => boolean;
-type AccountPolicy = (actor: Actor, resource: AccountResource) => boolean;
+type OrganizationPolicy = (actor: Actor, resource: OrganizationResource) => boolean;
 type PersonPolicy = (actor: Actor, resource: PersonResource) => boolean;
 type BillingPolicy = (actor: Actor, resource: BillingResource) => boolean;
 type ThreadPolicy = (actor: Actor, resource: ThreadResource) => boolean;
@@ -79,12 +79,12 @@ type MediaPolicy = (actor: Actor, resource: MediaResource) => boolean;
 
 const POLICY: Record<WorkspaceAction, Record<Caller, Policy>> = {
   "workspace.read": {
-    user: (actor, resource) => actor.accountId === resource.accountId,
-    agent: (actor, resource) => actor.accountId === resource.accountId,
+    user: (actor, resource) => actor.organizationId === resource.organizationId,
+    agent: (actor, resource) => actor.organizationId === resource.organizationId,
   },
   "workspace.write": {
-    user: (actor, resource) => actor.accountId === resource.accountId,
-    agent: (actor, resource) => actor.accountId === resource.accountId,
+    user: (actor, resource) => actor.organizationId === resource.organizationId,
+    agent: (actor, resource) => actor.organizationId === resource.organizationId,
   },
 };
 
@@ -92,7 +92,7 @@ function manager(role: Role): boolean {
   return role === "owner" || role === "admin";
 }
 
-const ACCOUNT_POLICY: Record<AccountAction, Record<Caller, AccountPolicy>> = {
+const ORGANIZATION_POLICY: Record<OrganizationAction, Record<Caller, OrganizationPolicy>> = {
   "member.read": {
     user: (actor, resource) => actor.type === "user" && manager(resource.role),
     agent: () => false,
@@ -181,9 +181,9 @@ const THREAD_POLICY: Record<ThreadAction, Record<Caller, ThreadPolicy>> = {
 const MEDIA_POLICY: Record<MediaAction, Record<Caller, MediaPolicy>> = {
   "media.read": {
     user: (actor, resource) =>
-      actor.accountId === resource.accountId ||
+      actor.organizationId === resource.organizationId ||
       (actor.type === "user" && actor.userId === resource.uploadedByUserId),
-    agent: (actor, resource) => actor.accountId === resource.accountId,
+    agent: (actor, resource) => actor.organizationId === resource.organizationId,
   },
   "media.delete": {
     user: (actor, resource) => actor.type === "user" && actor.userId === resource.uploadedByUserId,
@@ -193,17 +193,26 @@ const MEDIA_POLICY: Record<MediaAction, Record<Caller, MediaPolicy>> = {
 
 export function can(actor: Actor, action: WorkspaceAction, resource: WorkspaceResource): boolean;
 export function can(actor: Actor, action: MediaAction, resource: MediaResource): boolean;
-export function can(actor: Actor, action: AccountAction, resource: AccountResource): boolean;
+export function can(
+  actor: Actor,
+  action: OrganizationAction,
+  resource: OrganizationResource,
+): boolean;
 export function can(actor: Actor, action: BillingAction, resource: BillingResource): boolean;
 export function can(actor: Actor, action: ThreadAction, resource: ThreadResource): boolean;
 export function can(actor: Actor, action: PersonAction, resource: PersonResource): boolean;
 export function can(
   actor: Actor,
   action:
-    WorkspaceAction | AccountAction | BillingAction | ThreadAction | MediaAction | PersonAction,
+    | WorkspaceAction
+    | OrganizationAction
+    | BillingAction
+    | ThreadAction
+    | MediaAction
+    | PersonAction,
   resource:
     | WorkspaceResource
-    | AccountResource
+    | OrganizationResource
     | BillingResource
     | ThreadResource
     | MediaResource
@@ -227,8 +236,11 @@ export function can(
     return BILLING_POLICY[action as BillingAction][caller](actor, resource as BillingResource);
   }
 
-  if ((ACCOUNT_ACTIONS as readonly string[]).includes(action)) {
-    return ACCOUNT_POLICY[action as AccountAction][caller](actor, resource as AccountResource);
+  if ((ORGANIZATION_ACTIONS as readonly string[]).includes(action)) {
+    return ORGANIZATION_POLICY[action as OrganizationAction][caller](
+      actor,
+      resource as OrganizationResource,
+    );
   }
 
   return POLICY[action as WorkspaceAction][caller](actor, resource as WorkspaceResource);

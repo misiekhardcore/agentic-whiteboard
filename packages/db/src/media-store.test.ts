@@ -10,7 +10,7 @@ let store: MediaStores;
 const row = {
   id: "media-1",
   uploadedByUserId: "user-ada",
-  accountId: "account-1",
+  organizationId: "org-1",
   contentType: "image/png",
   byteSize: 12,
   storageKey: "media-1",

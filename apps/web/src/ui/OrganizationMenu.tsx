@@ -8,31 +8,31 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@konopskidev/ui/components/dropdown-menu";
-import type { AccountOption } from "@v2/capabilities";
+import type { OrganizationOption } from "@v2/capabilities";
 import { Building2, Check, UserRound } from "lucide-react";
 import Link from "next/link";
 
 import { initialsOf } from "./initials";
 
-import { switchAccountFormAction } from "@/app/(app)/account-actions";
+import { switchOrganizationFormAction } from "@/app/(app)/organization-actions";
 import { routes } from "@/src/routes";
 import { signOutAction } from "@/src/server/identity/signOutAction";
 import type { SessionActor } from "@/src/server/identity/types";
 
-function roleLabel(account: AccountOption): string {
-  return account.personal ? "Personal" : (account.role ?? "member");
+function roleLabel(organization: OrganizationOption): string {
+  return organization.personal ? "Personal" : (organization.role ?? "member");
 }
 
-function AccountIcon({ personal }: { personal: boolean }) {
+function OrganizationIcon({ personal }: { personal: boolean }) {
   return personal ? <UserRound aria-hidden /> : <Building2 aria-hidden />;
 }
 
-export function AccountMenu({
+export function OrganizationMenu({
   session,
-  accounts = [],
+  organizations = [],
 }: {
   session: SessionActor;
-  accounts?: AccountOption[];
+  organizations?: OrganizationOption[];
 }) {
   return (
     <DropdownMenu>
@@ -41,7 +41,7 @@ export function AccountMenu({
           type="button"
           variant="ghost"
           size="sm"
-          aria-label="Account menu"
+          aria-label="Organization menu"
           className="gap-2 px-2"
         >
           <Avatar className="size-7">
@@ -60,29 +60,31 @@ export function AccountMenu({
           </span>
         </DropdownMenuLabel>
 
-        {accounts.length > 0 && (
+        {organizations.length > 0 && (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>Your accounts</DropdownMenuLabel>
+            <DropdownMenuLabel>Your organizations</DropdownMenuLabel>
 
-            {accounts.map((account) => {
-              const current = account.active ? "true" : undefined;
+            {organizations.map((organization) => {
+              const current = organization.active ? "true" : undefined;
 
               return (
-                <DropdownMenuItem key={account.id} asChild>
-                  <form action={switchAccountFormAction}>
-                    <input type="hidden" name="accountId" value={account.id} />
+                <DropdownMenuItem key={organization.id} asChild>
+                  <form action={switchOrganizationFormAction}>
+                    <input type="hidden" name="organizationId" value={organization.id} />
                     <button
                       type="submit"
                       className="flex w-full items-center gap-2 text-left"
                       aria-current={current}
                     >
-                      <AccountIcon personal={account.personal} />
+                      <OrganizationIcon personal={organization.personal} />
                       <span className="flex min-w-0 flex-col">
-                        <span className="truncate">{account.name}</span>
-                        <span className="text-muted-foreground text-xs">{roleLabel(account)}</span>
+                        <span className="truncate">{organization.name}</span>
+                        <span className="text-muted-foreground text-xs">
+                          {roleLabel(organization)}
+                        </span>
                       </span>
-                      {Boolean(account.active) && <Check aria-hidden className="ms-auto" />}
+                      {Boolean(organization.active) && <Check aria-hidden className="ms-auto" />}
                     </button>
                   </form>
                 </DropdownMenuItem>

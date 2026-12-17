@@ -21,7 +21,7 @@ export type MemberRowDetails = {
   email: string;
 };
 
-export type AccountSummaryRow = {
+export type OrganizationSummaryRow = {
   id: string;
   name: string;
   role: string;
@@ -34,18 +34,18 @@ export type OrganizationFactsRow = {
 };
 
 export type OrganizationViewRow = {
-  account: { id: string; name: string; slug: string; logo: string | null; personal: boolean };
+  organization: { id: string; name: string; slug: string; logo: string | null; personal: boolean };
   role: string;
   facts: OrganizationFactsRow;
-  owned: AccountSummaryRow[];
-  memberOf: AccountSummaryRow[];
+  owned: OrganizationSummaryRow[];
+  memberOf: OrganizationSummaryRow[];
   members: MemberRowDetails[];
   invitations: { id: string; email: string; role: string; expiresAt: string }[];
 };
 
 export type OrganizationStore = {
   facts(userId: string): Promise<OrganizationFactsRow | null>;
-  view(input: { userId: string; accountId: string }): Promise<OrganizationViewRow | null>;
+  view(input: { userId: string; organizationId: string }): Promise<OrganizationViewRow | null>;
   membership(input: { organizationId: string; userId: string }): Promise<MembershipRow | null>;
   member(input: { organizationId: string; memberId: string }): Promise<MemberRowDetails | null>;
   revoke(input: { organizationId: string; memberId: string; now: Date }): Promise<boolean>;
@@ -72,7 +72,7 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
     return rows.at(0) ?? null;
   }
 
-  async function membershipsOf(userId: string): Promise<AccountSummaryRow[]> {
+  async function membershipsOf(userId: string): Promise<OrganizationSummaryRow[]> {
     const rows = await database
       .select({
         id: organization.id,
@@ -127,7 +127,7 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
       };
     },
 
-    async view({ userId, accountId }) {
+    async view({ userId, organizationId }) {
       const person = await findPerson(userId);
       if (person === null) return null;
 
@@ -139,9 +139,9 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
         ownedOrganizations: owned.length,
       };
 
-      if (accountId === userId) {
+      if (organizationId === userId) {
         return {
-          account: { id: userId, name: person.name, slug: userId, logo: null, personal: true },
+          organization: { id: userId, name: person.name, slug: userId, logo: null, personal: true },
           role: "owner",
           facts,
           owned,
@@ -159,12 +159,12 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
           logo: organization.logo,
         })
         .from(organization)
-        .where(eq(organization.id, accountId))
+        .where(eq(organization.id, organizationId))
         .limit(1);
       const org = organizations.at(0);
       if (org === undefined) return null;
 
-      const membership = await membershipOf(accountId, userId);
+      const membership = await membershipOf(organizationId, userId);
       if (membership === null) return null;
 
       const members = await database
@@ -178,7 +178,7 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
         })
         .from(member)
         .innerJoin(user, eq(user.id, member.userId))
-        .where(and(eq(member.organizationId, accountId), isNull(member.revokedAt)))
+        .where(and(eq(member.organizationId, organizationId), isNull(member.revokedAt)))
         .orderBy(member.createdAt);
 
       const invitations = await database
@@ -189,11 +189,11 @@ export function createOrganizationStore(source: DatabaseSource): OrganizationSto
           expiresAt: invitation.expiresAt,
         })
         .from(invitation)
-        .where(and(eq(invitation.organizationId, accountId), eq(invitation.status, "pending")))
+        .where(and(eq(invitation.organizationId, organizationId), eq(invitation.status, "pending")))
         .orderBy(invitation.createdAt);
 
       return {
-        account: {
+        organization: {
           id: org.id,
           name: org.name,
           slug: org.slug,

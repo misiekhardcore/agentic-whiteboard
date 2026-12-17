@@ -29,7 +29,7 @@ export const deleteWorkspace = defineCapability<
 
     await context.workspaces.remove({
       id: workspace.id,
-      accountId: workspace.accountId,
+      organizationId: workspace.organizationId,
       actorUserId,
       audit: auditSubjectOf(context, input),
     });
@@ -38,15 +38,19 @@ export const deleteWorkspace = defineCapability<
       context.rooms.revoke({
         kind: "doc",
         id: workspace.docRoomId,
-        accountId: workspace.accountId,
+        organizationId: workspace.organizationId,
       }),
-      context.rooms.revoke({ kind: "canvas", id: workspace.id, accountId: workspace.accountId }),
+      context.rooms.revoke({
+        kind: "canvas",
+        id: workspace.id,
+        organizationId: workspace.organizationId,
+      }),
     ]);
 
     return success({ workspaceId: workspace.id, deleted: true as const });
   },
   changes: (output) => [
-    { key: CHANGE_KEYS.workspaces, scope: "account" },
-    { key: CHANGE_KEYS.workspace(output.workspaceId), scope: "account" },
+    { key: CHANGE_KEYS.workspaces, scope: "organization" },
+    { key: CHANGE_KEYS.workspace(output.workspaceId), scope: "organization" },
   ],
 });

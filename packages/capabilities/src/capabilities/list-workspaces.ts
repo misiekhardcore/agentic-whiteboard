@@ -14,7 +14,7 @@ const DESCRIPTION_CHARS = 280;
 export const listWorkspaces = defineCapability<
   { includeArchived?: boolean; limit?: number; cursor?: string },
   { workspaces: WorkspaceSummaryRecord[]; nextCursor: string | null; total: number },
-  { accountId: string }
+  { organizationId: string }
 >({
   name: "workspace.list",
   description: "List workspaces, newest first: one page with nextCursor and total.",
@@ -24,14 +24,14 @@ export const listWorkspaces = defineCapability<
     cursor: z.string().min(1).optional(),
   }),
   authorize: (context) => {
-    const resource = { accountId: context.actor.accountId, archived: false };
+    const resource = { organizationId: context.actor.organizationId, archived: false };
     return can(context.actor, "workspace.read", resource)
-      ? { accountId: resource.accountId }
+      ? { organizationId: resource.organizationId }
       : null;
   },
   run: async (context, input, scope) => {
     const workspaces = newestActivityFirst(
-      await context.workspaces.list(scope.accountId, {
+      await context.workspaces.list(scope.organizationId, {
         includeArchived: input.includeArchived ?? false,
       }),
     );

@@ -42,7 +42,7 @@ function token(roomId: string, options: { readOnly?: boolean } = {}): string {
     audience: "doc",
     userId: "user-1",
     roomId,
-    accountId: "account-1",
+    organizationId: "org-1",
     permission: options.readOnly === true ? "read" : "write",
     readOnly: options.readOnly === true,
     secret,
@@ -152,7 +152,7 @@ async function until(check: () => boolean, timeoutMs = 3_000): Promise<void> {
 
 function applyBody(idempotencyKey: string, ops: unknown[]): string {
   return JSON.stringify({
-    actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
+    actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
     idempotencyKey,
     ops,
   });
@@ -432,7 +432,7 @@ describe("the document room owner", () => {
       surface: "DOC",
       actorType: "PERSON",
       actorUserId: "user-1",
-      accountId: "account-1",
+      organizationId: "org-1",
       workspaceId: "ws-1",
       targetSurfaceId: "doc-1",
       outcome: "SUCCEEDED",
@@ -489,7 +489,7 @@ describe("the document room owner", () => {
         memberId: "member-1",
         type: "agent",
         runId: "run-1",
-        accountId: "account-1",
+        organizationId: "org-1",
         requestedByUserId: "user-1",
       },
       idempotencyKey: "op-agent",
@@ -528,7 +528,7 @@ describe("the document room owner", () => {
         memberId: "member-1",
         type: "agent",
         runId: "run-1",
-        accountId: "account-1",
+        organizationId: "org-1",
         requestedByUserId: "user-1",
       },
       idempotencyKey: "op-approved",

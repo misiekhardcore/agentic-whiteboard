@@ -1,5 +1,5 @@
 import type { AgentRunStatus } from "@v2/contracts";
-import { and, desc, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { DatabaseSource } from "./database";
@@ -14,7 +14,7 @@ export type AgentRun = {
   conversationId: string;
   messageId: string;
   workspaceId: string | null;
-  accountId: string;
+  organizationId: string;
   memberId: string;
   requestedByUserId: string;
   status: AgentRunStatus;
@@ -23,7 +23,7 @@ export type AgentRun = {
   leaseExpiresAt: Date | null;
   inputTokens: number;
   outputTokens: number;
-  modelConfigOrgId: string | null;
+  modelConfigOrganizationId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -33,7 +33,6 @@ export type NewRun = {
   conversationId: string;
   messageId: string;
   workspaceId: string | null;
-  accountId: string;
   memberId: string;
   requestedByUserId: string;
 };
@@ -47,7 +46,7 @@ export type AgentStore = {
   openRun(input: NewRun, now: Date): Promise<OpenRunResult>;
   getRun(id: string): Promise<AgentRun | null>;
   latestRun(conversationId: string): Promise<AgentRun | null>;
-  latestRunForConversation(conversationId: string, accountId: string): Promise<AgentRun | null>;
+  latestRunForConversation(conversationId: string, memberId: string): Promise<AgentRun | null>;
   runsIn(conversationId: string): Promise<AgentRun[]>;
   claimLease(input: {
     runId: string;
@@ -72,24 +71,70 @@ export type AgentStore = {
   reopenFailedRun(input: {
     conversationId: string;
     messageId: string;
+    memberId: string;
     now: Date;
   }): Promise<AgentRun | null>;
   addUsage(runId: string, usage: Usage, now: Date): Promise<void>;
   reapExpired(now: Date, graceSeconds?: number): Promise<AgentRun[]>;
   isRunning(runId: string): Promise<boolean>;
-  actorStillValid(input: { userId: string; accountId: string }): Promise<boolean>;
+  actorStillValid(memberId: string): Promise<boolean>;
 };
 
 export type AgentStores = AgentStore & {
   close(): Promise<void>;
 };
 
-function asRun(row: AgentRunRow): AgentRun {
-  return { ...row, status: row.status as AgentRunStatus };
+function asRun(row: AgentRunRow, organizationId: string): AgentRun {
+  return {
+    id: row.id,
+    conversationId: row.conversationId,
+    messageId: row.messageId,
+    workspaceId: row.workspaceId,
+    organizationId,
+    memberId: row.memberId,
+    requestedByUserId: row.requestedByUserId,
+    status: row.status as AgentRunStatus,
+    abortReason: row.abortReason,
+    leaseHolder: row.leaseHolder,
+    leaseExpiresAt: row.leaseExpiresAt,
+    inputTokens: row.inputTokens,
+    outputTokens: row.outputTokens,
+    modelConfigOrganizationId: row.modelConfigOrganizationId,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
 }
 
 export function agentStores(database: AgentDatabase): AgentStores {
   const expiryOf = (now: Date, ttlSeconds: number) => new Date(now.getTime() + ttlSeconds * 1_000);
+
+  async function withOrganizations(rows: AgentRunRow[]): Promise<AgentRun[]> {
+    const memberIds = [...new Set(rows.map((row) => row.memberId))];
+    if (memberIds.length === 0) return [];
+
+    const memberships = await database
+      .select({ id: member.id, organizationId: member.organizationId })
+      .from(member)
+      .where(inArray(member.id, memberIds));
+    const organizationByMember = new Map(
+      memberships.map((membership) => [membership.id, membership.organizationId]),
+    );
+
+    return rows.map((row) => {
+      const organizationId = organizationByMember.get(row.memberId);
+      if (organizationId === undefined) {
+        throw new Error(`The run ${row.id} has no membership.`);
+      }
+      return asRun(row, organizationId);
+    });
+  }
+
+  function selectRuns() {
+    return database
+      .select({ run: agentRun, organizationId: member.organizationId })
+      .from(agentRun)
+      .innerJoin(member, eq(member.id, agentRun.memberId));
+  }
 
   return {
     async openRun(input, now) {
@@ -122,11 +167,13 @@ export function agentStores(database: AgentDatabase): AgentStores {
         .returning();
 
       const opened = inserted.at(0);
-      if (opened !== undefined) return { state: "opened", run: asRun(opened) };
+      if (opened !== undefined) {
+        const [run] = await withOrganizations([opened]);
+        if (run === undefined) throw new Error(`The run ${opened.id} has no membership.`);
+        return { state: "opened", run };
+      }
 
-      const existing = await database
-        .select()
-        .from(agentRun)
+      const existing = await selectRuns()
         .where(
           and(
             eq(agentRun.conversationId, input.conversationId),
@@ -135,45 +182,41 @@ export function agentStores(database: AgentDatabase): AgentStores {
         )
         .limit(1);
 
-      const run = existing.at(0);
-      return run === undefined ? { state: "busy" } : { state: "existing", run: asRun(run) };
+      const row = existing.at(0);
+      return row === undefined
+        ? { state: "busy" }
+        : { state: "existing", run: asRun(row.run, row.organizationId) };
     },
 
     async getRun(id) {
-      const rows = await database.select().from(agentRun).where(eq(agentRun.id, id)).limit(1);
+      const rows = await selectRuns().where(eq(agentRun.id, id)).limit(1);
       const row = rows.at(0);
-      return row === undefined ? null : asRun(row);
+      return row === undefined ? null : asRun(row.run, row.organizationId);
     },
 
     async latestRun(conversationId) {
-      const rows = await database
-        .select()
-        .from(agentRun)
+      const rows = await selectRuns()
         .where(eq(agentRun.conversationId, conversationId))
         .orderBy(desc(agentRun.createdAt))
         .limit(1);
       const row = rows.at(0);
-      return row === undefined ? null : asRun(row);
+      return row === undefined ? null : asRun(row.run, row.organizationId);
     },
 
-    async latestRunForConversation(conversationId, accountId) {
-      const rows = await database
-        .select()
-        .from(agentRun)
-        .where(and(eq(agentRun.conversationId, conversationId), eq(agentRun.accountId, accountId)))
+    async latestRunForConversation(conversationId, memberId) {
+      const rows = await selectRuns()
+        .where(and(eq(agentRun.conversationId, conversationId), eq(agentRun.memberId, memberId)))
         .orderBy(desc(agentRun.createdAt))
         .limit(1);
       const row = rows.at(0);
-      return row === undefined ? null : asRun(row);
+      return row === undefined ? null : asRun(row.run, row.organizationId);
     },
 
     async runsIn(conversationId) {
-      const rows = await database
-        .select()
-        .from(agentRun)
+      const rows = await selectRuns()
         .where(eq(agentRun.conversationId, conversationId))
         .orderBy(agentRun.createdAt);
-      return rows.map(asRun);
+      return rows.map((row) => asRun(row.run, row.organizationId));
     },
 
     async claimLease({ runId, holder, now, ttlSeconds }) {
@@ -232,11 +275,10 @@ export function agentStores(database: AgentDatabase): AgentStores {
         .where(and(eq(agentRun.id, runId), eq(agentRun.status, "awaiting_approval")))
         .returning();
 
-      const row = updated.at(0);
-      return row === undefined ? null : asRun(row);
+      return (await withOrganizations(updated)).at(0) ?? null;
     },
 
-    async reopenFailedRun({ conversationId, messageId, now }) {
+    async reopenFailedRun({ conversationId, messageId, memberId, now }) {
       const updated = await database
         .update(agentRun)
         .set({ status: "running", abortReason: null, updatedAt: now })
@@ -244,13 +286,13 @@ export function agentStores(database: AgentDatabase): AgentStores {
           and(
             eq(agentRun.conversationId, conversationId),
             eq(agentRun.messageId, messageId),
+            eq(agentRun.memberId, memberId),
             eq(agentRun.status, "failed"),
           ),
         )
         .returning();
 
-      const row = updated.at(0);
-      return row === undefined ? null : asRun(row);
+      return (await withOrganizations(updated)).at(0) ?? null;
     },
 
     async addUsage(runId, usage, now) {
@@ -288,7 +330,7 @@ export function agentStores(database: AgentDatabase): AgentStores {
         )
         .returning();
 
-      return reaped.map(asRun);
+      return withOrganizations(reaped);
     },
 
     async isRunning(runId) {
@@ -300,28 +342,12 @@ export function agentStores(database: AgentDatabase): AgentStores {
       return rows.at(0)?.status === "running";
     },
 
-    async actorStillValid({ userId, accountId }) {
-      if (accountId === userId) {
-        const people = await database
-          .select({ id: user.id })
-          .from(user)
-          .where(eq(user.id, userId))
-          .limit(1);
-
-        return people.length > 0;
-      }
-
+    async actorStillValid(memberId) {
       const rows = await database
         .select({ id: member.id })
         .from(member)
         .innerJoin(user, eq(user.id, member.userId))
-        .where(
-          and(
-            eq(member.userId, userId),
-            eq(member.organizationId, accountId),
-            isNull(member.revokedAt),
-          ),
-        )
+        .where(and(eq(member.id, memberId), isNull(member.revokedAt)))
         .limit(1);
 
       return rows.length > 0;

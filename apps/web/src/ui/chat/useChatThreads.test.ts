@@ -95,7 +95,7 @@ function agentThread(id: string): AgentThread {
 
 function RenderThreads(
   overrides: {
-    accountId?: string;
+    organizationId?: string;
     showThread?: (thread: AgentThread) => void;
     clearThread?: () => void;
     endStream?: () => Promise<void>;
@@ -103,7 +103,7 @@ function RenderThreads(
 ) {
   hooks.begin();
   return useChatThreads({
-    accountId: overrides.accountId ?? "account-1",
+    organizationId: overrides.organizationId ?? "org-1",
     showThread: overrides.showThread ?? vi.fn(),
     clearThread: overrides.clearThread ?? vi.fn(),
     endStream: overrides.endStream ?? vi.fn(() => Promise.resolve()),

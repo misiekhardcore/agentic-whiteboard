@@ -11,7 +11,7 @@ import type {
   InviteMemberFormState,
   RemoveMemberFormState,
   ResendVerificationFormState,
-  SwitchAccountFormState,
+  SwitchOrganizationFormState,
   UpdateOrganizationFormState,
 } from "./formState";
 
@@ -22,7 +22,7 @@ import {
   createOrganization,
   inviteMember,
   removeMember,
-  switchAccount,
+  switchOrganization,
   updateOrganization,
 } from "@/src/server/identity/organizations";
 import { resendVerification } from "@/src/server/identity/verification";
@@ -119,17 +119,17 @@ export async function changeMemberRoleAction(
   return { error: null, notice: result.notice };
 }
 
-export async function switchAccountAction(
-  _previous: SwitchAccountFormState,
+export async function switchOrganizationAction(
+  _previous: SwitchOrganizationFormState,
   formData: FormData,
-): Promise<SwitchAccountFormState> {
+): Promise<SwitchOrganizationFormState> {
   const organizationId = field(formData, "organizationId");
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
-  if (organizationId.length === 0) return { error: "That account could not be found." };
+  if (organizationId.length === 0) return { error: "That organization could not be found." };
 
-  const result = await switchAccount({ organizationId, headers: await headers() });
+  const result = await switchOrganization({ organizationId, headers: await headers() });
   if (!result.ok) return { error: result.error };
 
   refresh();

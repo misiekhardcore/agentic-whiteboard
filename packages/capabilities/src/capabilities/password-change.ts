@@ -49,7 +49,7 @@ export const passwordChange = defineCapability<
     if (outcome === "no-password") {
       return refusal(
         "conflict",
-        "This account signs in with a provider, so it has no password to change. Set one with Forgot password on the sign-in page.",
+        "You sign in with a provider, so there is no password to change. Set one with Forgot password on the sign-in page.",
       );
     }
 

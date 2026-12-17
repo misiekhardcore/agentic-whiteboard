@@ -1,14 +1,14 @@
 import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
-import { accountRefusal } from "../account-error";
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { MembershipRecord } from "../context";
 import { defineCapability } from "../define";
 import { personOf } from "../internals";
 import { removeImage, storeImage } from "../media/images";
-import { PERSONAL_ACCOUNT_MEMBERS } from "../personal-account";
+import { organizationRefusal } from "../organization-error";
+import { PERSONAL_ORGANIZATION_MEMBERS } from "../personal-organization";
 import { avatarImage } from "../profile/avatar";
 import { refusal, success } from "../result";
 
@@ -22,7 +22,7 @@ export const organizationUpdate = defineCapability<
   MembershipRecord | typeof AGENT_CALL
 >({
   name: "organization.update",
-  description: "Change the account's name and picture.",
+  description: "Change the organization's name and picture.",
   input: z.object({
     name: z.string().optional(),
     logo: z.any().optional(),
@@ -33,7 +33,7 @@ export const organizationUpdate = defineCapability<
 
     const person = personOf(context.actor);
     return context.organizations.membership({
-      organizationId: person.accountId,
+      organizationId: person.organizationId,
       userId: person.userId,
     });
   },
@@ -45,13 +45,13 @@ export const organizationUpdate = defineCapability<
     const person = personOf(context.actor);
 
     if (membership.personal) {
-      return refusal("forbidden", PERSONAL_ACCOUNT_MEMBERS);
+      return refusal("forbidden", PERSONAL_ORGANIZATION_MEMBERS);
     }
 
     if (input.slug !== undefined) {
       return refusal(
         "forbidden",
-        "The account's address is fixed when the account is created and cannot change.",
+        "The organization's address is fixed when the organization is created and cannot change.",
       );
     }
 
@@ -59,27 +59,27 @@ export const organizationUpdate = defineCapability<
     const branding = input.logo !== undefined;
 
     if (!renaming && !branding) {
-      return refusal("invalid-input", "Change the account's name or picture.");
+      return refusal("invalid-input", "Change the organization's name or picture.");
     }
 
-    const resource = { accountId: membership.organizationId, role: membership.role };
+    const resource = { organizationId: membership.organizationId, role: membership.role };
 
     let name: string | undefined;
     if (renaming) {
       name = input.name?.trim();
       if (name !== undefined && name.length === 0) {
-        return refusal("invalid-input", "Give the account a name.", {
-          fieldErrors: { name: "Give the account a name." },
+        return refusal("invalid-input", "Give the organization a name.", {
+          fieldErrors: { name: "Give the organization a name." },
         });
       }
 
       if (!can(context.actor, "organization.rename", resource)) {
-        return refusal("forbidden", "Only the account's owner can rename it.");
+        return refusal("forbidden", "Only the organization's owner can rename it.");
       }
     }
 
     if (branding && !can(context.actor, "organization.update", resource)) {
-      return refusal("forbidden", "Only an owner or admin can change the account's picture.");
+      return refusal("forbidden", "Only an owner or admin can change the organization's picture.");
     }
 
     let logo: string | null | undefined;
@@ -90,7 +90,7 @@ export const organizationUpdate = defineCapability<
       if (!uploaded.ok) return uploaded;
 
       const stored = await storeImage(context, {
-        accountId: membership.organizationId,
+        organizationId: membership.organizationId,
         uploadedByUserId: person.userId,
         contentType: uploaded.contentType,
         bytes: uploaded.bytes,
@@ -105,9 +105,9 @@ export const organizationUpdate = defineCapability<
         ? null
         : await context.organizations.view({
             userId: person.userId,
-            accountId: membership.organizationId,
+            organizationId: membership.organizationId,
           });
-    const previousLogo = view === null ? null : view.account.logo;
+    const previousLogo = view === null ? null : view.organization.logo;
 
     try {
       if (name !== undefined) {
@@ -123,7 +123,7 @@ export const organizationUpdate = defineCapability<
         });
       }
     } catch (error) {
-      return accountRefusal(error);
+      return organizationRefusal(error);
     }
 
     if (logo !== undefined) await removeImage(context, previousLogo);
@@ -134,5 +134,5 @@ export const organizationUpdate = defineCapability<
 
     return success(saved);
   },
-  changes: () => [{ key: CHANGE_KEYS.organization, scope: "account" }],
+  changes: () => [{ key: CHANGE_KEYS.organization, scope: "organization" }],
 });

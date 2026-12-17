@@ -44,11 +44,11 @@ describe("one chat panel on every surface", () => {
     expect(layout).toContain("<AppShell");
   });
 
-  it("scopes the conversation state to the active account", () => {
+  it("scopes the conversation state to the active organization", () => {
     const layout = readFileSync(join(webRoot, "app/(app)/layout.tsx"), "utf8");
 
-    expect(layout).toContain("key={session.actor.accountId}");
-    expect(layout).toContain("accountId={session.actor.accountId}");
+    expect(layout).toContain("key={session.actor.organizationId}");
+    expect(layout).toContain("organizationId={session.actor.organizationId}");
   });
 
   it("stops the server run and its credits when the active stream ends", () => {

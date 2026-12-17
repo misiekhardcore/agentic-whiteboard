@@ -1,4 +1,4 @@
-export { AccountActionError, accountRefusal } from "./account-error";
+export { OrganizationActionError, organizationRefusal } from "./organization-error";
 export { absentPorts, callContext } from "./absent-ports";
 export { creditsInEffect, planInEffect, seatsInEffect } from "./billing/access";
 export {
@@ -38,7 +38,7 @@ export { customerOf, subscriptionIsLive } from "./billing/subscription";
 export { headingAnchor, HELP_PAGE_SLUGS, parseHelpPage } from "./help/page-parser";
 export type { HelpPage, HelpPageSlug } from "./help/page-parser";
 export type {
-  BillingAccount,
+  BillingContext,
   BillingGateway,
   BillingOwner,
   BillingPlanCard,
@@ -54,7 +54,7 @@ export type {
   SubscriptionStatus,
 } from "./billing/types";
 export {
-  ACCOUNT_ACTIONS,
+  ORGANIZATION_ACTIONS,
   BILLING_ACTIONS,
   can,
   MEDIA_ACTIONS,
@@ -64,8 +64,8 @@ export {
   workspaceReadOnly,
 } from "./can";
 export type {
-  AccountAction,
-  AccountResource,
+  OrganizationAction,
+  OrganizationResource,
   BillingAction,
   BillingResource,
   MediaAction,
@@ -107,8 +107,8 @@ export {
   canvasStack,
   canvasUpdate,
 } from "./capabilities/canvas-write";
-export { accountList } from "./capabilities/account-list";
-export type { AccountOption } from "./capabilities/account-list";
+export { organizationList } from "./capabilities/organization-list";
+export type { OrganizationOption } from "./capabilities/organization-list";
 export { createWorkspace, DEFAULT_WORKSPACE_NAME } from "./capabilities/create-workspace";
 export { docAppend } from "./capabilities/doc-append";
 export { docConnection } from "./capabilities/doc-connection";
@@ -149,7 +149,7 @@ export { limitReachedRefusal, workspaceLimitFor } from "./capabilities/workspace
 export type { WorkspaceLimit } from "./capabilities/workspace-limit";
 export { restoreWorkspace } from "./capabilities/workspace-restore";
 export type {
-  AccountSummary,
+  OrganizationSummary,
   AuditRecorderPort,
   AuditSubject,
   CapabilityContext,
@@ -164,7 +164,7 @@ export type {
   MediaRowStore,
   MemberRecord,
   MembershipRecord,
-  AccountChoice,
+  OrganizationChoice,
   OrganizationFacts,
   OrganizationGateway,
   PersonGateway,

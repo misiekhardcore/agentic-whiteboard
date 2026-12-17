@@ -3,17 +3,22 @@ import { describe, expect, it } from "vitest";
 
 import { navigationFor } from "./navigationItems";
 
-const person: Actor = { memberId: "member-1", type: "user", userId: "user-1", accountId: "org-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "org-1",
+};
 
 function settingsFor(role: Role | null) {
-  return navigationFor({ actor: person, role, accountId: "org-1" }).settings.map(
+  return navigationFor({ actor: person, role, organizationId: "org-1" }).settings.map(
     (item) => item.label,
   );
 }
 
 describe("navigationFor", () => {
   it("names the top-level destinations, the dashboard first", () => {
-    const navigation = navigationFor({ actor: person, role: "member", accountId: "org-1" });
+    const navigation = navigationFor({ actor: person, role: "member", organizationId: "org-1" });
 
     expect(navigation.primary.map((item) => item.label)).toEqual([
       "Dashboard",
@@ -37,7 +42,7 @@ describe("navigationFor", () => {
   });
 
   it("groups the sidebar after v1, without the entries that have no page", () => {
-    const navigation = navigationFor({ actor: person, role: "member", accountId: "org-1" });
+    const navigation = navigationFor({ actor: person, role: "member", organizationId: "org-1" });
 
     expect(navigation.sidebar).toEqual([
       {
@@ -66,7 +71,7 @@ describe("navigationFor", () => {
     ]);
   });
 
-  it("names the Organization section on a personal account, which has no member list", () => {
+  it("names the Organization section on a personal organization, which has no member list", () => {
     expect(settingsFor(null)).toEqual(["Profile", "Billing", "Organization"]);
   });
 });

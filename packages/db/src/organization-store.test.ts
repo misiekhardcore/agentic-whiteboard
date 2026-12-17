@@ -43,10 +43,10 @@ describe("the organization store", () => {
   });
 
   it("keeps the personal organization out of the owned and member-of lists", async () => {
-    const personal = await store.view({ userId: "user-bob", accountId: "user-bob" });
+    const personal = await store.view({ userId: "user-bob", organizationId: "user-bob" });
 
     expect(personal).toMatchObject({
-      account: { id: "user-bob", personal: true },
+      organization: { id: "user-bob", personal: true },
       role: "owner",
       owned: [],
       members: [],
@@ -56,10 +56,10 @@ describe("the organization store", () => {
   });
 
   it("lists a shared organization the person owns, without their personal one", async () => {
-    const shared = await store.view({ userId: "user-ada", accountId: "org-1" });
+    const shared = await store.view({ userId: "user-ada", organizationId: "org-1" });
 
-    if (shared === null) throw new Error("expected the shared account to be found");
-    expect(shared.account).toMatchObject({ id: "org-1", personal: false });
+    if (shared === null) throw new Error("expected the shared organization to be found");
+    expect(shared.organization).toMatchObject({ id: "org-1", personal: false });
     expect(shared.owned.map((row) => row.id)).toEqual(["org-1"]);
     expect(shared.memberOf).toEqual([]);
     expect(shared.members.map((row) => row.userId).sort()).toEqual(["user-ada", "user-bob"]);

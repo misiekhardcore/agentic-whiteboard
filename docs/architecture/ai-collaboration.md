@@ -101,7 +101,7 @@ Rules:
 ### Prompts and messages
 
 `agentPrompt` is one accepted prompt: the execution record and the row the plan
-allowance counts. It records `organizationId` (the paying account's organization,
+allowance counts. It records `organizationId` (the paying organization's organization,
 or null when the person pays), `userId` (the member whose allowance it consumes), the
 provider/model, status, usage, error and timestamps. One row per prompt means a
 queued prompt is a status, a rejected prompt writes nothing, and the quota count

@@ -10,26 +10,26 @@ const person: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 const outsider: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-2",
-  accountId: "account-2",
+  organizationId: "org-2",
 };
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Launch plan",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -96,14 +96,14 @@ describe("workspace.delete", () => {
     expect(removals).toEqual([
       {
         id: "ws-1",
-        accountId: "account-1",
+        organizationId: "org-1",
         actorUserId: "user-1",
         audit: auditMatching({ actorType: "PERSON", actorUserId: "user-1" }),
       },
     ]);
     expect(revoked).toEqual([
-      { kind: "doc", id: "doc-1", accountId: "account-1" },
-      { kind: "canvas", id: "ws-1", accountId: "account-1" },
+      { kind: "doc", id: "doc-1", organizationId: "org-1" },
+      { kind: "canvas", id: "ws-1", organizationId: "org-1" },
     ]);
   });
 
@@ -127,7 +127,7 @@ describe("workspace.delete", () => {
     expect(removals).toEqual([
       {
         id: "ws-1",
-        accountId: "account-1",
+        organizationId: "org-1",
         actorUserId: "user-1",
         audit: auditMatching({
           actorType: "AGENT",
@@ -139,7 +139,7 @@ describe("workspace.delete", () => {
     ]);
   });
 
-  it("refuses a workspace in another account and removes nothing", async () => {
+  it("refuses a workspace in another organization and removes nothing", async () => {
     const { context: capabilityContext, removals, revoked, actor } = context();
     actor.current = outsider;
 
@@ -169,8 +169,8 @@ describe("workspace.delete", () => {
 
   it("declares the datasets a caller must re-read after the delete", () => {
     expect(deleteWorkspace.changes?.({ workspaceId: "ws-1", deleted: true })).toEqual([
-      { key: "workspaces", scope: "account" },
-      { key: "workspace:ws-1", scope: "account" },
+      { key: "workspaces", scope: "organization" },
+      { key: "workspace:ws-1", scope: "organization" },
     ]);
   });
 });

@@ -17,7 +17,7 @@ export const docSave = defineDocCapability<
   name: "doc.save",
   description: "Persist a workspace document now and return the revision it holds.",
   ownerRecordsChange: true,
-  changes: (output) => [{ key: CHANGE_KEYS.workspace(output.workspaceId), scope: "account" }],
+  changes: (output) => [{ key: CHANGE_KEYS.workspace(output.workspaceId), scope: "organization" }],
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: (context, input) =>
     context.actor.type === "agent"
@@ -34,7 +34,7 @@ export const docSave = defineDocCapability<
       const saved = await context.rooms.save({
         kind: "doc",
         id: workspace.docRoomId,
-        accountId: workspace.accountId,
+        organizationId: workspace.organizationId,
       });
 
       return success({ revision: saved.revision, workspaceId: workspace.id });

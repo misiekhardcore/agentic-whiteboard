@@ -29,7 +29,7 @@ export type AuditRecorderPort = AuditRecorder;
 export type WorkspaceRecord = {
   id: string;
   name: string;
-  accountId: string;
+  organizationId: string;
   docRoomId: string;
   canvasRoomId?: string;
   archived: boolean;
@@ -65,7 +65,7 @@ export type WorkspaceUpdateRecord = {
 
 export type MoveWorkspaceRecord = {
   id: string;
-  accountId: string;
+  organizationId: string;
   status: WorkspaceStatus;
   previousId: string | null;
   nextId: string | null;
@@ -90,10 +90,13 @@ export type WorkspaceLimitReached = { state: "limit-reached"; count: number };
 
 export type WorkspaceReader = {
   findById(id: string): Promise<WorkspaceRecord | null>;
-  list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRecord[]>;
-  countActive(accountId: string): Promise<number>;
+  list(
+    organizationId: string,
+    options: { includeArchived: boolean },
+  ): Promise<WorkspaceSummaryRecord[]>;
+  countActive(organizationId: string): Promise<number>;
   createWithinLimit(input: {
-    accountId: string;
+    organizationId: string;
     name: string;
     description?: string | null;
     createdBy: string | null;
@@ -102,14 +105,14 @@ export type WorkspaceReader = {
   }): Promise<{ state: "created"; workspace: NewWorkspaceRecord } | WorkspaceLimitReached>;
   restoreWithinLimit(input: {
     id: string;
-    accountId: string;
+    organizationId: string;
     actorUserId: string | null;
     limit: number | null;
     audit?: AuditSubject;
   }): Promise<{ state: "restored" } | WorkspaceLimitReached>;
   remove(input: {
     id: string;
-    accountId: string;
+    organizationId: string;
     actorUserId: string | null;
     audit?: AuditSubject;
   }): Promise<void>;
@@ -140,7 +143,7 @@ export type MemberRecord = {
   email: string;
 };
 
-export type AccountSummary = {
+export type OrganizationSummary = {
   id: string;
   name: string;
   role: Role;
@@ -160,11 +163,11 @@ export type OrganizationFacts = {
 };
 
 export type OrganizationView = {
-  account: { id: string; name: string; slug: string; logo: string | null; personal: boolean };
+  organization: { id: string; name: string; slug: string; logo: string | null; personal: boolean };
   role: Role;
   facts: OrganizationFacts;
-  owned: AccountSummary[];
-  memberOf: AccountSummary[];
+  owned: OrganizationSummary[];
+  memberOf: OrganizationSummary[];
   members: MemberRecord[];
   invitations: PendingInvitation[];
 };
@@ -188,7 +191,7 @@ export type PersonProfile = {
   hasPassword: boolean;
 };
 
-export type AccountChoice = {
+export type OrganizationChoice = {
   id: string;
   name: string;
   role: Role | null;
@@ -205,12 +208,12 @@ export type PersonGateway = {
     newPassword: string;
   }): Promise<"changed" | "wrong-password" | "no-password">;
   revokeSessions(userId: string): Promise<void>;
-  accounts(userId: string): Promise<AccountChoice[]>;
+  organizations(userId: string): Promise<OrganizationChoice[]>;
 };
 
 export type OrganizationGateway = {
   facts(userId: string): Promise<OrganizationFacts | null>;
-  view(input: { userId: string; accountId: string }): Promise<OrganizationView | null>;
+  view(input: { userId: string; organizationId: string }): Promise<OrganizationView | null>;
   membership(input: { organizationId: string; userId: string }): Promise<MembershipRecord | null>;
   member(input: { organizationId: string; memberId: string }): Promise<MemberRecord | null>;
   create(input: { userId: string; name: string; slug: string }): Promise<void>;
@@ -284,7 +287,7 @@ export type ChatThreadReader = {
 export type MediaRow = {
   id: string;
   uploadedByUserId: string;
-  accountId: string;
+  organizationId: string;
   contentType: string;
   byteSize: number;
   storageKey: string;

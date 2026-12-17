@@ -28,7 +28,7 @@ all.
 | Copied prompts | Every copied human message carries `additional_kwargs.branched = true`. | A copied turn is history: it has no run row, is not counted, and rewind refuses it with `CHAT_EDIT_COPIED`. The mark lives with the message rather than in a separate table. |
 | Branch point | The copy ends at the chosen message: through the whole reply for an assistant message, and at the prompt for a user message. | "Carry on from here" means the reply the person picked is the last thing the new thread knows. Branching their own prompt gives them the words without an answer they already have. |
 | Unfinished reply | Branching an assistant reply whose run is running or awaiting approval is refused with `CHAT_BRANCH_UNFINISHED`. | A half-written reply is not history, and copying a parked approval would create a checkpoint that cannot answer it. |
-| Ownership | The branch is created with the source thread's person and account. The capability authorizes the source with `thread.write`, and `authorize` loads the row first. | A branch is the person's own chat in the same account; a foreign thread is refused as not found. The agent is refused and names the chat message actions. |
+| Ownership | The branch is created with the source thread's person and organization. The capability authorizes the source with `thread.write`, and `authorize` loads the row first. | A branch is the person's own chat in the same organization; a foreign thread is refused as not found. The agent is refused and names the chat message actions. |
 | Title | The branch starts with the first line of the last prompt it copied. | It has history at birth, so waiting for a new first message would leave it called "New chat" forever. |
 | UI | v1's per-message actions: Edit on a prompt, Retry on the newest failed reply, Branch on any message. Edit fills the composer and sends the edited text; Branch on the person's own message fills the new thread's composer unsent. The transcript shows a "Branched from this message" link that opens the parent at the fork message, and marks the fork point. | The ticket asks for v1's shape and words, not a new one. The marker is what tells the person where the copied history ends; the link is how they get back to it. |
 
@@ -63,5 +63,5 @@ all.
 ## Deferred
 
 - Restoring the superseded turns a rewind discarded.
-- Branching into a different account or person.
+- Branching into a different organization or person.
 - Re-running an older reply; editing its prompt is the way to do that.

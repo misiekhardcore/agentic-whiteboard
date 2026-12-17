@@ -37,7 +37,7 @@ async function recordCall<Input, Output extends object, Resource>(
         name: capability.name,
         surface,
         actor: context.actor,
-        accountId: context.actor.accountId,
+        organizationId: context.actor.organizationId,
         workspaceId: audit.workspaceId,
         targetSurfaceId: audit.targetSurfaceId,
         outcome: audit.outcome,

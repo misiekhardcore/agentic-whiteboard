@@ -9,7 +9,7 @@
 > rather than a declared subset. Everything else — the capability kernel, checkpoint
 > ownership, leases, commit mechanics and credit reservation — stands.
 
-The agent performs every operation a member can perform — on a board, its doc, its canvas, and the dashboard account itself — through the same code path the UI uses, with the same permissions, and never with a side effect the model can trigger by itself.
+The agent performs every operation a member can perform — on a board, its doc, its canvas, and the dashboard organization itself — through the same code path the UI uses, with the same permissions, and never with a side effect the model can trigger by itself.
 
 This is the design of record for that layer. It is written as a **target architecture, not a port**: the app is not deployed, so nothing in this document is shaped by the need to keep the current agent runtime, thread store or tables alive. Where the existing code already is the right thing — the capability kernel, the actor, the provider configuration, the composer — it is kept and named as kept. Everything else is replaced, and the replacement is the smallest design that is correct on its own terms.
 
@@ -31,7 +31,7 @@ This is the design of record for that layer. It is written as a **target archite
 | Transport             | The reply is an **AI SDK UI message stream** over SSE, fed by a durable run event log. A disconnect reattaches; a restart resumes from the last checkpoint                                                                                        |
 | Metering              | Monthly **credits** (1 credit = 1,000 tokens), **reserved at run start** and settled at exit, with a hard stop                                                                                                                                    |
 | Tracing               | Product ledger and run event log only. No LangSmith, no Langfuse in v1                                                                                                                                                                            |
-| Share links           | Agent threads are account-member-only. A share token never exposes thread history, proposals or run logs                                                                                                                                          |
+| Share links           | Agent threads are organization-member-only. A share token never exposes thread history, proposals or run logs                                                                                                                                          |
 | Out-of-scope requests | Answer in chat with a step-by-step plan and a "save this to the doc" suggestion; saving it is a normal doc write proposal                                                                                                                         |
 
 **What "everything" excludes, and why.** Three things in `lib/ai` call a model but are not agents: conversation titles (`lib/ai/titles`, one `generateObject` with no tools and no thread), read-aloud speech, and voice input. They are one-shot adapters over a provider; wrapping them in a graph adds checkpoints nobody resumes and state nobody reads. They stay on the AI SDK. If that line ever moves — a title that reads the thread and decides — it moves into the graph like everything else.
@@ -50,7 +50,7 @@ This is the design of record for that layer. It is written as a **target archite
 
 **Non-goals (v1)**
 
-- Team management through the agent (invite, role change, remove member), billing changes, cross-account workspace creation. The registry shape fits them; they are not built.
+- Team management through the agent (invite, role change, remove member), billing changes, cross-organization workspace creation. The registry shape fits them; they are not built.
 - A tracing service. The checkpoint plus the run ledger is the debugger.
 - Shared team threads.
 - Stripe metered billing. The subscription decides the plan; our tables decide the allowance.
@@ -96,7 +96,7 @@ Each row is a thing the previous draft would have kept for compatibility. None o
 | Kept                                   | Change                                                                                           |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `lib/capabilities`                     | `CapabilityOptions` gains `expectedVersion`; the registry gains a read/write projection (§6.3)   |
-| `lib/identity` `AccountActor`          | None. It is rebuilt per invocation instead of closed over (§5)                                   |
+| `lib/identity` `Actor`                 | None. It is rebuilt per invocation instead of closed over (§5)                                   |
 | `lib/ai/providers`                     | None                                                                                             |
 | `lib/ai/titles`                        | None                                                                                             |
 | `lib/ai/thread/composer`, `read-aloud` | Re-point at the new turn endpoint and message parts; the queue and dictation logic are unchanged |
@@ -125,9 +125,9 @@ One rule makes the whole thing safe, and every layer exists to enforce it: **mod
 
 ## 5. The actor
 
-The repo already has one: `AccountActor` in `lib/identity/actor`, resolved from the Better Auth session and the active account, and `CapabilityContext` carries it as `actor` with `actorType: "agent" | "human"`.
+The repo already has one: `Actor` in `lib/identity/actor`, resolved from the Better Auth session and the active organization, and `CapabilityContext` carries it as `actor` with `actorType: "agent" | "human"`.
 
-- Built server-side only. `invoke()` never reads a user, account or role from a tool argument; capability inputs are zod schemas that cannot contain one.
+- Built server-side only. `invoke()` never reads a user, organization or role from a tool argument; capability inputs are zod schemas that cannot contain one.
 - **Passed as graph runtime context, not state.** `graph.invoke(input, { context: { actor }, configurable: { thread_id } })`. A node reads `config.context.actor`; the state carries only an `ActorSnapshot` (ids, role, plan) for display.
 - **Rebuilt for every invocation, including a resume.** That is what makes "any member who could have made the change" correct rather than a cache of the proposer's rights. There is no path that commits with an actor captured when a tool set was built.
 - Client-only capabilities (`openWorkspace`) stay the browser's job: no handler exists, so no server path can pretend the interface did something.
@@ -264,7 +264,7 @@ The cycle is the ReAct loop stated as edges. That is the single most important d
 
 | Node           | Model | Side effects               | Responsibility                                                                                                                                                              |
 | -------------- | ----- | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ingest`       | no    | none                       | Append the user message to state, resolve the thread and account, snapshot the actor for display, read the credit period, acquire the run lease. Idempotent by `turnId`.    |
+| `ingest`       | no    | none                       | Append the user message to state, resolve the thread and organization, snapshot the actor for display, read the credit period, acquire the run lease. Idempotent by `turnId`.    |
 | `classify`     | yes   | none                       | `do` / `question` / `out_of_scope`, plus a target hint (board, doc, canvas, dashboard). Cheap model.                                                                        |
 | `plan_writer`  | yes   | none                       | Manual step-by-step plan for out-of-scope requests, plus `suggestedTarget` for "save this".                                                                                 |
 | `dispatch`     | no    | none                       | Route to a specialist subgraph by target. Deterministic.                                                                                                                    |
@@ -548,10 +548,10 @@ There is no `agentMessage`. There is no `agentPrompt`. A read that needs message
 
 ### 9.4 Thread identity and visibility
 
-- Visibility is the owning `memberId` — one predicate, used by every read and by `ingest` before the graph starts. A teammate never sees another member's thread, even in the same organisation, and a personal account's one membership owns its threads the same way.
+- Visibility is the owning `memberId` — one predicate, used by every read and by `ingest` before the graph starts. A teammate never sees another member's thread, even in the same organisation, and a personal organization's one membership owns its threads the same way.
 - Share-token viewers are not actors and have no session, so every agent route rejects them; no thread read path accepts a token.
 - `agentProposal.proposedBy` + `decidedBy`, `agentApproval` rows, and `agentRun.startedBy` + `approverId` give attribution from records, not prose.
-- `thread_id` is opaque and always paired with the ownership predicate. A checkpoint cannot be addressed across accounts because the route never passes an id the predicate did not return.
+- `thread_id` is opaque and always paired with the ownership predicate. A checkpoint cannot be addressed across organizations because the route never passes an id the predicate did not return.
 
 ### 9.5 One run at a time, and what "running" means
 
@@ -820,7 +820,7 @@ app/api/agent/      threads, turns, stream, proposals/[id]/decisions, runs/[id]/
 | LangGraph upgrade churn                                 | the graph, the saver and the event translation sit behind `lib/ai/agent`; no other module imports `@langchain/*`                               |
 | The `context` typing bug upstream (`langchainjs#10270`) | pin the LangGraph version that typechecks; the reader is one function (`readRunContext`), so a version bump cannot spread the workaround       |
 
-Open knobs, deliberately not decided here: the model and the cheap-router pair; whether minting a share link needs approval (one registry line if so); thread cap per account (archive rather than delete); proposal expiry (7 days); and the credit numbers in §11.2, which should be re-derived after the first hundred real runs rather than argued about now.
+Open knobs, deliberately not decided here: the model and the cheap-router pair; whether minting a share link needs approval (one registry line if so); thread cap per organization (archive rather than delete); proposal expiry (7 days); and the credit numbers in §11.2, which should be re-derived after the first hundred real runs rather than argued about now.
 
 ## 17. First three things to do
 

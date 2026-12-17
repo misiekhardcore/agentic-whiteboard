@@ -63,7 +63,7 @@ test("an unverified session is told to verify before accepting an invitation", a
 
   await queryDb(
     `insert into invitation (id, organization_id, email, role, status, expires_at, inviter_id)
-       select $1, 'acct_demo', $2, 'admin', 'pending', now() + interval '1 day', id
+       select $1, 'org_demo', $2, 'admin', 'pending', now() + interval '1 day', id
          from "user" where email = $3`,
     [invitationId, email, inviter.email],
   );

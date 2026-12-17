@@ -28,7 +28,7 @@ const grace = {
 function row(overrides: Partial<typeof workspace.$inferInsert> = {}) {
   return {
     id: "ws-1",
-    accountId: "account-1",
+    organizationId: "org-1",
     name: "Activation",
     description: "The onboarding flow.",
     status: "PLANNING",
@@ -39,7 +39,7 @@ function row(overrides: Partial<typeof workspace.$inferInsert> = {}) {
 }
 
 describe("the workspace store's index read", () => {
-  it("reads only the account's workspaces, archived ones on request", async () => {
+  it("reads only the organization's workspaces, archived ones on request", async () => {
     const { store, database } = await stores();
     await database.insert(workspace).values([
       row(),
@@ -48,11 +48,11 @@ describe("the workspace store's index read", () => {
         name: "Old notes",
         archivedAt: new Date("2026-11-01T09:00:00.000Z"),
       }),
-      row({ id: "ws-other", accountId: "account-2", name: "Somebody else" }),
+      row({ id: "ws-other", organizationId: "org-2", name: "Somebody else" }),
     ]);
 
-    const active = await store.list("account-1", { includeArchived: false });
-    const all = await store.list("account-1", { includeArchived: true });
+    const active = await store.list("org-1", { includeArchived: false });
+    const all = await store.list("org-1", { includeArchived: true });
 
     expect(active.map((item) => item.id)).toEqual(["ws-1"]);
     expect(active[0]?.archivedAt).toBeNull();
@@ -75,7 +75,7 @@ describe("the workspace store's index read", () => {
     await expect(store.findById("ws-1")).resolves.toEqual({
       id: "ws-1",
       name: "Activation",
-      accountId: "account-1",
+      organizationId: "org-1",
       docRoomId: "doc-1",
       canvasRoomId: "canvas-1",
       archived: false,
@@ -83,7 +83,7 @@ describe("the workspace store's index read", () => {
     await expect(store.findById("ws-archived")).resolves.toEqual({
       id: "ws-archived",
       name: "Activation",
-      accountId: "account-1",
+      organizationId: "org-1",
       docRoomId: "doc-1",
       canvasRoomId: undefined,
       archived: true,
@@ -99,7 +99,7 @@ describe("the workspace store's index read", () => {
       {
         id: "wa-1",
         workspaceId: "ws-1",
-        accountId: "account-1",
+        organizationId: "org-1",
         actorUserId: ada.id,
         kind: "CREATED",
         createdAt: new Date("2026-11-10T09:00:00.000Z"),
@@ -107,14 +107,14 @@ describe("the workspace store's index read", () => {
       {
         id: "wa-2",
         workspaceId: "ws-1",
-        accountId: "account-1",
+        organizationId: "org-1",
         actorUserId: grace.id,
         kind: "RENAMED",
         createdAt: new Date("2026-11-24T09:00:00.000Z"),
       },
     ]);
 
-    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
+    const [workspaceRow] = await store.list("org-1", { includeArchived: false });
 
     expect(workspaceRow).toMatchObject({
       lastActivityAt: "2026-11-24T09:00:00.000Z",
@@ -130,7 +130,7 @@ describe("the workspace store's index read", () => {
     const { store, database } = await stores();
     await database.insert(workspace).values(row());
 
-    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
+    const [workspaceRow] = await store.list("org-1", { includeArchived: false });
 
     expect(workspaceRow?.surfaces).toEqual(["doc", "canvas"]);
   });
@@ -141,7 +141,7 @@ describe("the workspace store's index read", () => {
       .insert(workspace)
       .values(row({ updatedAt: new Date("2026-11-22T09:00:00.000Z") }));
 
-    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
+    const [workspaceRow] = await store.list("org-1", { includeArchived: false });
 
     expect(workspaceRow).toMatchObject({
       lastActivityAt: "2026-11-22T09:00:00.000Z",
@@ -182,7 +182,7 @@ describe("the workspace store's create", () => {
     await database.insert(user).values(ada);
 
     const outcome = await store.createWithinLimit({
-      accountId: "account-1",
+      organizationId: "org-1",
       name: "Untitled workspace",
       createdBy: ada.id,
       limit: 3,
@@ -192,7 +192,7 @@ describe("the workspace store's create", () => {
 
     expect(created).toMatchObject({ name: "Untitled workspace", status: "PLANNING" });
 
-    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
+    const [workspaceRow] = await store.list("org-1", { includeArchived: false });
     expect(workspaceRow).toMatchObject({
       id: created.id,
       name: "Untitled workspace",
@@ -216,7 +216,7 @@ describe("the workspace store's create", () => {
     const { store } = await stores();
 
     const outcome = await store.createWithinLimit({
-      accountId: "account-1",
+      organizationId: "org-1",
       name: "Activation",
       description: "The onboarding flow.",
       createdBy: null,
@@ -225,7 +225,7 @@ describe("the workspace store's create", () => {
     if (outcome.state !== "created") throw new Error("expected the workspace to be created");
     const created = outcome.workspace;
 
-    const [workspaceRow] = await store.list("account-1", { includeArchived: false });
+    const [workspaceRow] = await store.list("org-1", { includeArchived: false });
     expect(workspaceRow).toMatchObject({
       id: created.id,
       name: "Activation",
@@ -255,7 +255,7 @@ describe("the workspace store's move", () => {
 
     const moved = await store.move({
       id: "ws-moved",
-      accountId: "account-1",
+      organizationId: "org-1",
       status: "IN_PROGRESS",
       previousId: "ws-first",
       nextId: "ws-last",
@@ -293,7 +293,7 @@ describe("the workspace store's move", () => {
 
     const moved = await store.move({
       id: "ws-moved",
-      accountId: "account-1",
+      organizationId: "org-1",
       status: "PLANNING",
       previousId: "ws-first",
       nextId: "ws-second",
@@ -321,7 +321,7 @@ describe("the workspace store's move", () => {
 
     const moved = await store.move({
       id: "ws-moved",
-      accountId: "account-1",
+      organizationId: "org-1",
       status: "IN_REVIEW",
       previousId: "ws-archived",
       nextId: null,
@@ -344,7 +344,7 @@ describe("the workspace store's move", () => {
 
     const moved = await store.move({
       id: "ws-moved",
-      accountId: "account-1",
+      organizationId: "org-1",
       status: "DONE",
       previousId: null,
       nextId: null,
@@ -366,7 +366,7 @@ describe("the workspace store's move", () => {
       ]);
 
     const positionBetweenLeftAndRight = {
-      accountId: "account-1",
+      organizationId: "org-1",
       status: "PLANNING" as const,
       previousId: "ws-left",
       nextId: "ws-right",
@@ -403,7 +403,7 @@ describe("the workspace store's move", () => {
 
     const moved = await store.move({
       id: "ws-moved",
-      accountId: "account-1",
+      organizationId: "org-1",
       status: "PLANNING",
       previousId: "ws-left",
       nextId: "ws-right",
@@ -509,7 +509,7 @@ describe("the workspace store's update", () => {
     expect(await kindsOf(database)).toEqual([]);
   });
 
-  it("records the prior value, the account and the asking person on the row", async () => {
+  it("records the prior value, the organization and the asking person on the row", async () => {
     const { store, database } = await stores();
     await database.insert(user).values([ada, grace]);
     await database.insert(workspace).values(row());
@@ -535,7 +535,7 @@ describe("the workspace store's update", () => {
     expect(rows[0]).toMatchObject({
       surface: "WORKSPACE",
       kind: "RENAMED",
-      accountId: "account-1",
+      organizationId: "org-1",
       actorType: "AGENT",
       actorUserId: null,
       requestedByUserId: ada.id,

@@ -6,7 +6,7 @@ Date: 2026-11-28
 ## Context
 
 v2's signed-in root rendered a single demo document. There was no container, no
-navigation and no page that listed an account's workspaces; every surface hung
+navigation and no page that listed an organization's workspaces; every surface hung
 off `/w/:id`, a URL a person had to already know. The parity ticket (#94) asks
 for the shell every other surface renders inside, and for the index that answers
 "what do I have".
@@ -14,7 +14,7 @@ for the shell every other surface renders inside, and for the index that answers
 v2's workspace row carried only its name, document room and archive time, so the
 index had no stage, no preview text and no activity to show. The board (#87) is
 the same data in stage columns; the bell (#84), tasks (#84), billing (#96),
-profile and the account switcher (#95) and live delivery (#104) are separate
+profile and the organization switcher (#95) and live delivery (#104) are separate
 slices. This slice must leave the seams each one mounts into without pretending
 to ship them.
 
@@ -22,12 +22,12 @@ to ship them.
 
 | Area              | Decision                                                                                                                                            | Why                                                                                                                                              |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| One layout        | `app/(app)/layout.tsx` resolves the actor and mounts `AppShell`; no page renders a header, navigation or account                                     | A container each page opts into drifts; the shell is one edit and every new route inherits it.                                                   |
-| Account facts     | `resolveSessionActor` resolves the account's name and the person's role with one membership read; `SessionActor` carries both                        | The header states the account and the navigation needs the role; a second lookup per page would be a second answer.                              |
+| One layout        | `app/(app)/layout.tsx` resolves the actor and mounts `AppShell`; no page renders a header, navigation or organization                                     | A container each page opts into drifts; the shell is one edit and every new route inherits it.                                                   |
+| Organization facts     | `resolveSessionActor` resolves the organization's name and the person's role with one membership read; `SessionActor` carries both                        | The header states the organization and the navigation needs the role; a second lookup per page would be a second answer.                              |
 | Navigation        | `navigationFor` builds the items and filters Members with `can(actor, "member.read", …)`                                                            | Hiding an item is presentation. The same rule is enforced by `organization.read`, so a direct request is refused by the capability.              |
-| Settings entries  | `navigationFor` always lists General and the Organization section; the section is labelled "Organization" on a personal account and "Members" on a shared one, where `can(actor, "member.read", …)` decides | A personal account's section is where it starts or joins an organization, so hiding it would leave the create form unreachable; a shared account's section is a member list, so only the roles that may manage it see it. |
+| Settings entries  | `navigationFor` always lists General and the Organization section; the section is labelled "Organization" on a personal organization and "Members" on a shared one, where `can(actor, "member.read", …)` decides | A personal organization's section is where it starts or joins an organization, so hiding it would leave the create form unreachable; a shared organization's section is a member list, so only the roles that may manage it see it. |
 | Routes            | v1's table in `src/routes.ts`; `/workspaces`, `/workspaces/:id`, `/dashboard/settings`, `/dashboard/organization`; `/w/:id` deleted                  | One place builds a URL, so moving a route is one edit rather than a search for string fragments.                                                  |
-| Index read        | `workspace.list`: account from `authorize`, no `changes` declared, so it is a read                  | The index is one capability, its account cannot be supplied by a caller, and #104 has the dataset to publish.                                    |
+| Index read        | `workspace.list`: organization from `authorize`, no `changes` declared, so it is a read                  | The index is one capability, its organization cannot be supplied by a caller, and #104 has the dataset to publish.                                    |
 | Ordering          | The capability sorts by `lastActivityAt`; the store does not decide                                                                                 | "Newest activity first" is the same rule the board will read; it is testable without SQL.                                                        |
 | Stage             | `workspace.status` stores `PLANNING`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`; the card labels it                                                          | The board's columns are the same value; archiving stays a separate lifecycle fact so an archived workspace keeps its stage.                       |
 | Preview           | `workspace.description` is the card's sentence and the second field search reads                                                                     | A workspace has one description; previewing document content would be a second copy owned by a room.                                             |

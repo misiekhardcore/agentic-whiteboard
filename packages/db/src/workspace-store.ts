@@ -48,7 +48,7 @@ export type RestoreWorkspaceResult = { state: "restored" } | WorkspaceLimitReach
 
 export type MoveWorkspaceInput = {
   id: string;
-  accountId: string;
+  organizationId: string;
   status: WorkspaceStatus;
   previousId: string | null;
   nextId: string | null;
@@ -64,10 +64,13 @@ export type MovedWorkspaceRow = {
 
 export type WorkspaceStores = {
   findById(id: string): Promise<WorkspaceRecord | null>;
-  list(accountId: string, options: { includeArchived: boolean }): Promise<WorkspaceSummaryRecord[]>;
-  countActive(accountId: string): Promise<number>;
+  list(
+    organizationId: string,
+    options: { includeArchived: boolean },
+  ): Promise<WorkspaceSummaryRecord[]>;
+  countActive(organizationId: string): Promise<number>;
   createWithinLimit(input: {
-    accountId: string;
+    organizationId: string;
     name: string;
     description?: string | null;
     createdBy: string | null;
@@ -76,14 +79,14 @@ export type WorkspaceStores = {
   }): Promise<CreateWorkspaceResult>;
   restoreWithinLimit(input: {
     id: string;
-    accountId: string;
+    organizationId: string;
     actorUserId: string | null;
     limit: number | null;
     audit?: WorkspaceAudit;
   }): Promise<RestoreWorkspaceResult>;
   remove(input: {
     id: string;
-    accountId: string;
+    organizationId: string;
     actorUserId: string | null;
     audit?: WorkspaceAudit;
   }): Promise<void>;
@@ -126,7 +129,7 @@ function subjectOf(audit: WorkspaceAudit | undefined, actorUserId: string | null
 
 function auditRow(input: {
   audit: WorkspaceAudit;
-  accountId: string;
+  organizationId: string;
   workspaceId: string;
   kind: string;
   details: Record<string, JsonValue>;
@@ -134,7 +137,7 @@ function auditRow(input: {
   return {
     surface: "WORKSPACE" as const,
     kind: input.kind,
-    accountId: input.accountId,
+    organizationId: input.organizationId,
     workspaceId: input.workspaceId,
     targetSurfaceId: null,
     actorType: input.audit.actorType,
@@ -157,7 +160,7 @@ function recordOf(row: WorkspaceRow): WorkspaceRecord {
   return {
     id: row.id,
     name: row.name,
-    accountId: row.accountId,
+    organizationId: row.organizationId,
     docRoomId: row.docRoomId,
     canvasRoomId: row.canvasRoomId ?? undefined,
     archived: row.archivedAt !== null,
@@ -167,13 +170,16 @@ function recordOf(row: WorkspaceRow): WorkspaceRecord {
 const POSITION_STEP = 1;
 const MIN_POSITION_GAP = 1e-6;
 
-type AccountLockExecutor = Pick<WorkspaceDatabase, "execute">;
+type OrganizationLockExecutor = Pick<WorkspaceDatabase, "execute">;
 
-async function lockAccount(executor: AccountLockExecutor, accountId: string): Promise<void> {
-  await executor.execute(sql`select pg_advisory_xact_lock(hashtext(${accountId}))`);
+async function lockOrganization(
+  executor: OrganizationLockExecutor,
+  organizationId: string,
+): Promise<void> {
+  await executor.execute(sql`select pg_advisory_xact_lock(hashtext(${organizationId}))`);
 }
 
-async function lockWorkspace(executor: AccountLockExecutor, id: string): Promise<void> {
+async function lockWorkspace(executor: OrganizationLockExecutor, id: string): Promise<void> {
   await executor.execute(sql`select pg_advisory_xact_lock(hashtext(${id}))`);
 }
 
@@ -183,7 +189,7 @@ type Neighbour = { id: string; position: number };
 
 async function neighbourOf(
   executor: MoveExecutor,
-  input: { id: string | null; accountId: string; status: WorkspaceStatus; movingId: string },
+  input: { id: string | null; organizationId: string; status: WorkspaceStatus; movingId: string },
 ): Promise<Neighbour | null> {
   if (input.id === null || input.id === input.movingId) return null;
 
@@ -192,7 +198,7 @@ async function neighbourOf(
       id: workspace.id,
       position: workspace.position,
       status: workspace.status,
-      accountId: workspace.accountId,
+      organizationId: workspace.organizationId,
       archivedAt: workspace.archivedAt,
     })
     .from(workspace)
@@ -201,7 +207,7 @@ async function neighbourOf(
   const row = rows.at(0);
 
   if (row === undefined) return null;
-  if (row.accountId !== input.accountId) return null;
+  if (row.organizationId !== input.organizationId) return null;
   if (row.archivedAt !== null) return null;
   if (row.status !== input.status) return null;
 
@@ -211,7 +217,7 @@ async function neighbourOf(
 async function lockNeighbours(
   executor: MoveExecutor,
   input: {
-    accountId: string;
+    organizationId: string;
     previousId: string | null;
     nextId: string | null;
     movingId: string;
@@ -223,7 +229,7 @@ async function lockNeighbours(
 
   for (const id of new Set(ids)) {
     await executor.execute(
-      sql`select ${workspace.id} from ${workspace} where ${workspace.id} = ${id} and ${workspace.accountId} = ${input.accountId} for update`,
+      sql`select ${workspace.id} from ${workspace} where ${workspace.id} = ${id} and ${workspace.organizationId} = ${input.organizationId} for update`,
     );
   }
 }
@@ -231,7 +237,7 @@ async function lockNeighbours(
 async function nextRowInColumn(
   executor: MoveExecutor,
   input: {
-    accountId: string;
+    organizationId: string;
     status: WorkspaceStatus;
     movingId: string;
     after: number | null;
@@ -242,7 +248,7 @@ async function nextRowInColumn(
     .from(workspace)
     .where(
       and(
-        eq(workspace.accountId, input.accountId),
+        eq(workspace.organizationId, input.organizationId),
         eq(workspace.status, input.status),
         isNull(workspace.archivedAt),
         ne(workspace.id, input.movingId),
@@ -259,14 +265,14 @@ async function nextRowInColumn(
 
 async function renumberColumn(
   executor: MoveExecutor,
-  input: { accountId: string; status: WorkspaceStatus },
+  input: { organizationId: string; status: WorkspaceStatus },
 ): Promise<void> {
   const rows = await executor
     .select({ id: workspace.id })
     .from(workspace)
     .where(
       and(
-        eq(workspace.accountId, input.accountId),
+        eq(workspace.organizationId, input.organizationId),
         eq(workspace.status, input.status),
         isNull(workspace.archivedAt),
       ),
@@ -284,7 +290,7 @@ async function renumberColumn(
 async function positionBetweenNeighbours(
   executor: MoveExecutor,
   input: {
-    accountId: string;
+    organizationId: string;
     status: WorkspaceStatus;
     movingId: string;
     previousId: string | null;
@@ -295,27 +301,27 @@ async function positionBetweenNeighbours(
 
   let previous = await neighbourOf(executor, {
     id: input.previousId,
-    accountId: input.accountId,
+    organizationId: input.organizationId,
     status: input.status,
     movingId: input.movingId,
   });
   let next = await neighbourOf(executor, {
     id: input.nextId,
-    accountId: input.accountId,
+    organizationId: input.organizationId,
     status: input.status,
     movingId: input.movingId,
   });
 
   if (previous !== null) {
     next = await nextRowInColumn(executor, {
-      accountId: input.accountId,
+      organizationId: input.organizationId,
       status: input.status,
       movingId: input.movingId,
       after: previous.position,
     });
   } else if (next !== null) {
     next = await nextRowInColumn(executor, {
-      accountId: input.accountId,
+      organizationId: input.organizationId,
       status: input.status,
       movingId: input.movingId,
       after: null,
@@ -323,16 +329,16 @@ async function positionBetweenNeighbours(
   }
 
   if (previous !== null && next !== null && next.position - previous.position < MIN_POSITION_GAP) {
-    await renumberColumn(executor, { accountId: input.accountId, status: input.status });
+    await renumberColumn(executor, { organizationId: input.organizationId, status: input.status });
     previous = await neighbourOf(executor, {
       id: previous.id,
-      accountId: input.accountId,
+      organizationId: input.organizationId,
       status: input.status,
       movingId: input.movingId,
     });
     next = await neighbourOf(executor, {
       id: next.id,
-      accountId: input.accountId,
+      organizationId: input.organizationId,
       status: input.status,
       movingId: input.movingId,
     });
@@ -353,7 +359,7 @@ async function positionBetweenNeighbours(
     .from(workspace)
     .where(
       and(
-        eq(workspace.accountId, input.accountId),
+        eq(workspace.organizationId, input.organizationId),
         eq(workspace.status, input.status),
         isNull(workspace.archivedAt),
         ne(workspace.id, input.movingId),
@@ -368,11 +374,11 @@ async function positionBetweenNeighbours(
   };
 }
 
-async function countActiveIn(executor: WorkspaceDatabase, accountId: string): Promise<number> {
+async function countActiveIn(executor: WorkspaceDatabase, organizationId: string): Promise<number> {
   const rows = await executor
     .select({ value: count() })
     .from(workspace)
-    .where(and(eq(workspace.accountId, accountId), isNull(workspace.archivedAt)));
+    .where(and(eq(workspace.organizationId, organizationId), isNull(workspace.archivedAt)));
 
   return Number(rows.at(0)?.value ?? 0);
 }
@@ -389,7 +395,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       return row === undefined ? null : recordOf(row);
     },
 
-    async list(accountId, { includeArchived }) {
+    async list(organizationId, { includeArchived }) {
       const rows = await database
         .select({
           id: workspace.id,
@@ -403,7 +409,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
         .from(workspace)
         .where(
           and(
-            eq(workspace.accountId, accountId),
+            eq(workspace.organizationId, organizationId),
             includeArchived ? undefined : isNull(workspace.archivedAt),
           ),
         )
@@ -499,7 +505,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           tx,
           auditRow({
             audit: subjectOf(audit, actorUserId),
-            accountId: current.accountId,
+            organizationId: current.organizationId,
             workspaceId: id,
             kind: archived ? "ARCHIVED" : "RESTORED",
             details: { archived },
@@ -555,7 +561,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
               tx,
               auditRow({
                 audit: subject,
-                accountId: current.accountId,
+                organizationId: current.organizationId,
                 workspaceId: id,
                 kind: change.kind,
                 details: change.details,
@@ -573,29 +579,29 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       });
     },
 
-    async countActive(accountId) {
+    async countActive(organizationId) {
       const rows = await database
         .select({ value: count() })
         .from(workspace)
-        .where(and(eq(workspace.accountId, accountId), isNull(workspace.archivedAt)));
+        .where(and(eq(workspace.organizationId, organizationId), isNull(workspace.archivedAt)));
 
       return Number(rows.at(0)?.value ?? 0);
     },
 
-    async createWithinLimit({ accountId, name, description = null, createdBy, limit, audit }) {
+    async createWithinLimit({ organizationId, name, description = null, createdBy, limit, audit }) {
       const id = randomUUID();
       const docRoomId = randomUUID();
       const canvasRoomId = id;
 
       return database.transaction(async (tx): Promise<CreateWorkspaceResult> => {
         if (limit !== null) {
-          await lockAccount(tx, accountId);
-          const held = await countActiveIn(tx, accountId);
+          await lockOrganization(tx, organizationId);
+          const held = await countActiveIn(tx, organizationId);
           if (held >= limit) return { state: "limit-reached", count: held };
         }
 
         const position = await positionBetweenNeighbours(tx, {
-          accountId,
+          organizationId,
           status: "PLANNING",
           movingId: id,
           previousId: null,
@@ -604,7 +610,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
 
         await tx.insert(workspace).values({
           id,
-          accountId,
+          organizationId,
           name,
           description,
           status: "PLANNING",
@@ -619,7 +625,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           tx,
           auditRow({
             audit: subjectOf(audit, createdBy),
-            accountId,
+            organizationId,
             workspaceId: id,
             kind: "CREATED",
             details: { name },
@@ -630,7 +636,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       });
     },
 
-    async move({ id, accountId, status, previousId, nextId, actorUserId, audit }) {
+    async move({ id, organizationId, status, previousId, nextId, actorUserId, audit }) {
       const now = new Date();
 
       return database.transaction(async (tx): Promise<MovedWorkspaceRow> => {
@@ -639,12 +645,14 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
         const [current] = await tx.select().from(workspace).where(eq(workspace.id, id)).limit(1);
 
         if (current === undefined) throw new Error(`No workspace has the id ${id}.`);
-        if (current.accountId !== accountId) {
-          throw new Error(`The workspace ${id} does not belong to the account ${accountId}.`);
+        if (current.organizationId !== organizationId) {
+          throw new Error(
+            `The workspace ${id} does not belong to the organization ${organizationId}.`,
+          );
         }
 
         const target = await positionBetweenNeighbours(tx, {
-          accountId,
+          organizationId,
           status,
           movingId: id,
           previousId,
@@ -666,7 +674,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
             tx,
             auditRow({
               audit: subjectOf(audit, actorUserId),
-              accountId,
+              organizationId,
               workspaceId: id,
               kind: "STAGE_MOVED",
               details: {
@@ -683,21 +691,23 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       });
     },
 
-    async restoreWithinLimit({ id, accountId, actorUserId, limit, audit }) {
+    async restoreWithinLimit({ id, organizationId, actorUserId, limit, audit }) {
       const now = new Date();
 
       return database.transaction(async (tx): Promise<RestoreWorkspaceResult> => {
         const [current] = await tx.select().from(workspace).where(eq(workspace.id, id)).limit(1);
 
         if (current === undefined) throw new Error(`No workspace has the id ${id}.`);
-        if (current.accountId !== accountId) {
-          throw new Error(`The workspace ${id} does not belong to the account ${accountId}.`);
+        if (current.organizationId !== organizationId) {
+          throw new Error(
+            `The workspace ${id} does not belong to the organization ${organizationId}.`,
+          );
         }
         if (current.archivedAt === null) return { state: "restored" };
 
         if (limit !== null) {
-          await lockAccount(tx, accountId);
-          const held = await countActiveIn(tx, accountId);
+          await lockOrganization(tx, organizationId);
+          const held = await countActiveIn(tx, organizationId);
           if (held >= limit) return { state: "limit-reached", count: held };
         }
 
@@ -710,7 +720,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           tx,
           auditRow({
             audit: subjectOf(audit, actorUserId),
-            accountId,
+            organizationId,
             workspaceId: id,
             kind: "RESTORED",
             details: { archived: false },
@@ -721,12 +731,12 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
       });
     },
 
-    async remove({ id, accountId, actorUserId, audit }) {
+    async remove({ id, organizationId, actorUserId, audit }) {
       await database.transaction(async (tx) => {
         const [current] = await tx
           .select()
           .from(workspace)
-          .where(and(eq(workspace.id, id), eq(workspace.accountId, accountId)))
+          .where(and(eq(workspace.id, id), eq(workspace.organizationId, organizationId)))
           .limit(1);
 
         if (current === undefined) throw new Error(`No workspace has the id ${id}.`);
@@ -739,7 +749,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           tx,
           auditRow({
             audit: subjectOf(audit, actorUserId),
-            accountId: current.accountId,
+            organizationId: current.organizationId,
             workspaceId: id,
             kind: "DELETED",
             details: { name: current.name },

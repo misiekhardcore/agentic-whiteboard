@@ -10,32 +10,32 @@ const person: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 const teammate: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-2",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 const outsider: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-3",
-  accountId: "account-2",
+  organizationId: "org-2",
 };
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Product brief",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -106,7 +106,7 @@ function context(actor: Actor, driven: Harness = harness()): CapabilityContext &
 const upload = { workspaceId: workspace.id, contentType: "image/png", bytes: pngBytes() };
 
 describe("media.create", () => {
-  it("stores the object and the row for the account, and answers the id", async () => {
+  it("stores the object and the row for the organization, and answers the id", async () => {
     const driven = harness();
     const result = await invoke(mediaCreate, context(person, driven), upload);
 
@@ -117,7 +117,7 @@ describe("media.create", () => {
     expect(row).toMatchObject({
       id: result.id,
       uploadedByUserId: person.type === "user" ? person.userId : "",
-      accountId: person.accountId,
+      organizationId: person.organizationId,
       contentType: "image/png",
       byteSize: pngBytes().byteLength,
       storageKey: result.id,
@@ -141,7 +141,7 @@ describe("media.create", () => {
     expect(driven.rows.all()).toHaveLength(0);
   });
 
-  it("refuses a workspace in another account as not found", async () => {
+  it("refuses a workspace in another organization as not found", async () => {
     const driven = harness();
     const result = await invoke(mediaCreate, context(outsider, driven), {
       ...upload,
@@ -222,7 +222,7 @@ describe("media.read", () => {
     return { id: result.id, driven };
   }
 
-  it("returns the bytes and the row's type to its account", async () => {
+  it("returns the bytes and the row's type to its organization", async () => {
     const { id, driven } = await uploaded();
 
     const result = await invoke(mediaRead, context(teammate, driven), { id });
@@ -234,7 +234,7 @@ describe("media.read", () => {
     );
   });
 
-  it("answers another account's id as not found", async () => {
+  it("answers another organization's id as not found", async () => {
     const { id, driven } = await uploaded();
 
     await expect(invoke(mediaRead, context(outsider, driven), { id })).resolves.toMatchObject({
@@ -268,7 +268,7 @@ describe("media.read", () => {
     ).resolves.toMatchObject({ ok: false, code: "unavailable" });
   });
 
-  it("lets the agent read an image its account holds", async () => {
+  it("lets the agent read an image its organization holds", async () => {
     const { id, driven } = await uploaded();
 
     await expect(invoke(mediaRead, context(agent, driven), { id })).resolves.toMatchObject({

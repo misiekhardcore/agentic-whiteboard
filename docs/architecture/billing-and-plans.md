@@ -12,7 +12,7 @@ subscription that stays honest about who granted it.
 
 The rules that make it honest are small and easy to get wrong in a page: one
 definition of what a plan costs and grants, an entitlement per payer rather than
-per person, a default plan for every account, and exactly one writer for a paid
+per person, a default plan for every organization, and exactly one writer for a paid
 period. A checkout return is a redirect, not proof of payment, so it must not
 grant anything.
 
@@ -26,25 +26,25 @@ grant anything.
 | One writer      | Only `applyBillingEvent`, fed by a verified provider event, writes an entitlement, a period or a paid invoice.                                                                           | A checkout return, a portal visit and a page load prove nothing. The provider's signed event is the only fact that can be trusted about payment.                                    |
 | Idempotency     | The provider's event id is claimed with `ON CONFLICT DO NOTHING` before any write. A replay stops at the claim.                                                                          | A duplicated or replayed delivery must not extend a period or grant credits twice. The claim happens after the owner resolves, so an unattributable event can still be delivered again. |
 | Effective plan  | A paid entitlement applies while its `period_end` is in the future; afterwards the read answers the free plan without anyone writing a row.                                               | A cancellation keeps the access already paid for until the date the provider stated, then ends it. The view and the rules cannot disagree because both read the same effective plan. |
-| Seats           | A checkout uses the account's active member count by default; a smaller requested quantity is refused and the refusal names the number.                                                  | A plan can never be bought for fewer people than the account has, and "too few" is not actionable without the number.                                                              |
-| Roles           | One table adds `billing.read` and `billing.manage`: every member reads, an owner or admin changes the plan, and a personal account is managed by its person. The agent does neither.        | A member sees the plan and the invoices without the controls; a direct request is refused by the capability, not by hidden markup.                                                  |
+| Seats           | A checkout uses the organization's active member count by default; a smaller requested quantity is refused and the refusal names the number.                                                  | A plan can never be bought for fewer people than the organization has, and "too few" is not actionable without the number.                                                              |
+| Roles           | One table adds `billing.read` and `billing.manage`: every member reads, an owner or admin changes the plan, and a personal organization is managed by its person. The agent does neither.        | A member sees the plan and the invoices without the controls; a direct request is refused by the capability, not by hidden markup.                                                  |
 | Webhook check   | `parseWebhook` verifies with the same client checkout uses, so a deployment without `STRIPE_SECRET_KEY` refuses every delivery as `unconfigured` before it reads the signature. No placeholder key stands in for a real one. | Verification is a local HMAC check, but a deployment that cannot open checkout must not apply the plan changes it receives either: it fails at its first request and names the missing variable. |
 | Provider port   | Stripe sits behind `BillingGateway` for the kernel and a normalized-event adapter in the app. The adapter verifies the signature and maps a price id to a plan.                            | The entitlement, seat and period rules are testable without Stripe or a network, and no provider type reaches the kernel.                                                          |
 | Checkout surface | Checkout is embedded in a sheet beside the plans page: the port answers a session client secret, never a redirect address, and the page opens a paid plan without leaving the app.        | A person who opened checkout to change one setting keeps the page they were reading, and the app never sends them to a second tab of somebody else's design.                    |
 | Checkout return | A completed embedded checkout writes no row. The sheet closes, the page refreshes for the provider's event, and the local stack forwards events with the Stripe CLI.                        | The redirect is gone but the rule is not: only a verified event grants a period, so a page that never sees the event shows the old plan instead of a plan nobody paid for.        |
 | Invoices        | `billing_invoice` mirrors each paid period; each row carries the provider's hosted URL.                                                                                                  | The list is ours to filter and render, while the document a person opens stays the provider's copy.                                                                                |
-| Failed payment  | The subscription mirror carries the failed amount, currency and date; the shell reads billing once per request and states the notice above the page. A paid invoice clears it.            | A dunning notice follows the account rather than one route, names what failed, and does not block work already paid for.                                                            |
-| Migration       | `0007_billing` adds all four tables, the trigger and the backfill in one migration.                                                                                                       | The old accounts, the new trigger and the code that reads them land together; no deployment window has an account without a plan.                                                  |
+| Failed payment  | The subscription mirror carries the failed amount, currency and date; the shell reads billing once per request and states the notice above the page. A paid invoice clears it.            | A dunning notice follows the organization rather than one route, names what failed, and does not block work already paid for.                                                            |
+| Migration       | `0007_billing` adds all four tables, the trigger and the backfill in one migration.                                                                                                       | The old organizations, the new trigger and the code that reads them land together; no deployment window has an organization without a plan.                                                  |
 
 ## Consequences
 
-- A new account or organization has a plan before its first request; nothing in
+- A new organization or organization has a plan before its first request; nothing in
   the sign-up path knows that billing exists.
-- A personal account is a one-person organization, but its plan is still the
+- A personal organization is a one-person organization, but its plan is still the
   person's own: `owner_type` stays `person`, and a shared organization's plan is
   a different row.
 - Choosing a plan opens an embedded checkout in a sheet with the catalog's price
-  and the account's seat count. Nothing changes until the provider's webhook
+  and the organization's seat count. Nothing changes until the provider's webhook
   arrives, so closing the sheet changes no row.
 - The local stack needs `stripe listen --forward-to
   127.0.0.1:3000/api/billing/webhook` and the `whsec_` it prints in
@@ -63,7 +63,7 @@ grant anything.
 - A deployment without Stripe still boots. The page reads the free plan; upgrade
   and manage answer that billing is not configured instead of pretending.
 - The page states one person's used, reserved and included credits with the
-  reset date, beside the account's plan, seats and period end; a reservation
+  reset date, beside the organization's plan, seats and period end; a reservation
   moves while a run is live, a teammate's spend never moves it, and an upgrade
   raises the included figure without resetting the usage already counted.
 
@@ -87,13 +87,13 @@ only a verified provider event writes one.
 | Area | Decision | Why |
 | --- | --- | --- |
 | Catalog | `Plan.maxWorkspaces` is `3` on Free and `null` on Pro, Team and Enterprise; `null` means no limit, not zero. Free's features name the figure, so a page quotes the catalog. | One module states every plan limit a page shows or a request enforces. |
-| The count | `WorkspaceReader.countActive` counts an account's rows with `archived_at is null`. Archived workspaces are out of the count in both directions: archiving frees a slot and restoring takes one back. | v1 described archive as the safe answer to a full account, and a downgrade must take no existing work away. |
-| Under a lock | `createWithinLimit` and `restoreWithinLimit` take `pg_advisory_xact_lock(hashtext(account_id))`, count and write in one transaction, and return `{ state: "created" }`, `{ state: "restored" }` or `{ state: "limit-reached", count }`. With `limit: null` the count is skipped and the row is written directly. | Two creates at the same moment cannot take the last slot, and the store answers a value instead of throwing. |
+| The count | `WorkspaceReader.countActive` counts an organization's rows with `archived_at is null`. Archived workspaces are out of the count in both directions: archiving frees a slot and restoring takes one back. | v1 described archive as the safe answer to a full organization, and a downgrade must take no existing work away. |
+| Under a lock | `createWithinLimit` and `restoreWithinLimit` take `pg_advisory_xact_lock(hashtext(organization_id))`, count and write in one transaction, and return `{ state: "created" }`, `{ state: "restored" }` or `{ state: "limit-reached", count }`. With `limit: null` the count is skipped and the row is written directly. | Two creates at the same moment cannot take the last slot, and the store answers a value instead of throwing. |
 | The check's home | `workspace.create` and `workspace.restore` read the limit from `planInEffect(records.entitlement)` and refuse with `limit-reached`, naming the count, the limit and archiving, deleting or an upgrade. A page, a click and the agent hit the same code. | A refusal is a value the caller can show, and the capability, not the page, decides. |
-| Which plan | The account that holds the workspace decides: a personal account uses the person's plan, an organization uses the organization's. | Contrast credits, which belong to the person while the account pays. |
-| Delete | `workspace.delete` declares `approval: "always"`, removes the row with its document room and ends both rooms in one store call, and keeps activity rows and chat threads. It needs no archive first, and it frees a slot the moment the row is gone. | A full account needs a way to a free slot that keeps nothing, and the approval list is `workspace.archive` and `workspace.delete`. |
+| Which plan | The organization that holds the workspace decides: a personal organization uses the person's plan, an organization uses the organization's. | Contrast credits, which belong to the person while the organization pays. |
+| Delete | `workspace.delete` declares `approval: "always"`, removes the row with its document room and ends both rooms in one store call, and keeps activity rows and chat threads. It needs no archive first, and it frees a slot the moment the row is gone. | A full organization needs a way to a free slot that keeps nothing, and the approval list is `workspace.archive` and `workspace.delete`. |
 | One figure | `billing.read` answers `workspaces: { used, limit }` from the capability, and the Billing page prints it. | A page that recounts the rows would disagree with the refusal it shows. |
-| The agent | The catalog carries the account's billing read, so `workspace.create` sees the account's own plan, and the refusal reaches the model as a tool result. | An agent on a Pro account must not be told it is on Free. |
+| The agent | The catalog carries the organization's billing read, so `workspace.create` sees the organization's own plan, and the refusal reaches the model as a tool result. | An agent on a Pro organization must not be told it is on Free. |
 
 ## Revision 2026-12-13: the limits a plan still gates
 
@@ -106,5 +106,5 @@ catalog rather than deciding what a plan allows.
 | Area | Decision | Why |
 | --- | --- | --- |
 | The full list | A plan's limits are credits, seats, workspace count, share links, PDF export and voice input. A new limit joins the catalog before a page or a capability reads it. | One module states every limit, so no surface invents a gate or misses one. |
-| Downgrade | A downgrade keeps every workspace usable and only blocks creating one (or restoring an archived one back into the account). | The limit decides what may be added, never what already exists; a plan change must not take work away. |
+| Downgrade | A downgrade keeps every workspace usable and only blocks creating one (or restoring an archived one back into the organization). | The limit decides what may be added, never what already exists; a plan change must not take work away. |
 | The refusal | A gated surface refuses with the plan by name and the route that changes it, as a value from the capability. | The page and the agent show the same answer, and neither re-implements the rule. |

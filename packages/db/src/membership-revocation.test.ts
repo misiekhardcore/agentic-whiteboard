@@ -105,15 +105,16 @@ describe("a revoked membership", () => {
     expect(
       await organizations.membership({ organizationId: "org-1", userId: "user-bob" }),
     ).toBeNull();
-    expect(await agents.actorStillValid({ userId: "user-bob", accountId: "org-1" })).toBe(false);
+    expect(await agents.actorStillValid("member-bob-shared")).toBe(false);
     expect(
-      (await organizations.view({ userId: "user-ada", accountId: "org-1" }))?.members.map(
+      (await organizations.view({ userId: "user-ada", organizationId: "org-1" }))?.members.map(
         (row) => row.memberId,
       ),
     ).toEqual(["member-ada-shared"]);
 
-    const account = await billing.account({ userId: "user-ada", accountId: "org-1" });
-    expect(account).toMatchObject({ activeMembers: 1, memberId: "member-ada-shared" });
+    expect(await billing.context({ memberId: "member-bob-shared" })).toBeNull();
+    const context = await billing.context({ memberId: "member-ada-shared" });
+    expect(context).toMatchObject({ activeMembers: 1, memberId: "member-ada-shared" });
   });
 
   it("returns to the same row when the person is invited back", async () => {
@@ -144,7 +145,7 @@ describe("a revoked membership", () => {
     ).toHaveLength(0);
   });
 
-  it("never revokes the owner of a personal account", async () => {
+  it("never revokes the owner of a personal organization", async () => {
     const organizations = createOrganizationStore(source());
     const rows = await database
       .select({ id: member.id })

@@ -4,7 +4,7 @@ export const REALTIME_TOKEN_TTL_SECONDS = 30 * 60;
 
 export type RealtimeSession = {
   userId: string;
-  accountId: string;
+  organizationId: string;
 };
 
 export type RealtimeTokenConfig = {
@@ -25,9 +25,9 @@ export type RealtimeTokenResult = {
   body: RealtimeToken | null;
 };
 
-export function realtimeTopics({ userId, accountId }: RealtimeSession): string[] {
+export function realtimeTopics({ userId, organizationId }: RealtimeSession): string[] {
   const topics = [`app:user:${userId}`];
-  if (accountId !== userId) topics.push(`app:org:${accountId}`);
+  if (organizationId !== userId) topics.push(`app:org:${organizationId}`);
   return topics;
 }
 

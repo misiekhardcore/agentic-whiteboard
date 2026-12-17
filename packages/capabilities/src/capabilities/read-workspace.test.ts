@@ -11,19 +11,19 @@ const person: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 const outsider: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-2",
-  accountId: "account-2",
+  organizationId: "org-2",
 };
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Product brief",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -39,7 +39,7 @@ const context = (actor: Actor, rooms?: RoomOwnerPort): CapabilityContext => ({
     createInMemoryRoomOwner({
       rooms: [
         {
-          room: { kind: "doc", id: workspace.docRoomId, accountId: workspace.accountId },
+          room: { kind: "doc", id: workspace.docRoomId, organizationId: workspace.organizationId },
           content: {},
           revision: "rev-1",
         },
@@ -59,12 +59,12 @@ describe("workspace.read", () => {
     });
   });
 
-  it("lets an agent acting in the account read the same workspace", async () => {
+  it("lets an agent acting in the organization read the same workspace", async () => {
     const agent: Actor = {
       memberId: "member-1",
       type: "agent",
       runId: "run-1",
-      accountId: "account-1",
+      organizationId: "org-1",
       requestedByUserId: person.userId,
     };
 
@@ -119,7 +119,7 @@ describe("workspace.read", () => {
     ).rejects.toThrow(defect);
   });
 
-  it("reports a workspace in another account as not found", async () => {
+  it("reports a workspace in another organization as not found", async () => {
     const result = await invoke(readWorkspace, context(outsider), { workspaceId: "ws-1" });
 
     expect(result).toMatchObject({ ok: false, code: "not-found" });

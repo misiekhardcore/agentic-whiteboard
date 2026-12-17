@@ -5,13 +5,13 @@ import type { SessionActor } from "@/src/server/identity/types";
 
 type RouteState = {
   session: SessionActor | null;
-  accountId: string;
+  organizationId: string;
   published: ChangeBatch[][];
 };
 
 const state = vi.hoisted((): RouteState => ({
   session: null,
-  accountId: "acct-a",
+  organizationId: "org-a",
   published: [],
 }));
 
@@ -28,7 +28,7 @@ vi.mock("@/src/server/dependencies", () => ({
             ? {
                 id: "ws-a",
                 name: "Brief",
-                accountId: state.accountId,
+                organizationId: state.organizationId,
                 docRoomId: "doc-a",
                 archived: false,
               }
@@ -58,11 +58,15 @@ vi.mock("@/src/server/realtime/publisher", () => ({
 
 const { POST } = await import("./route");
 
-function actorIn(accountId: string): SessionActor {
+function actorIn(organizationId: string): SessionActor {
   return {
-    actor: { type: "user", userId: "user-1", accountId, memberId: `member-${accountId}` },
+    actor: { type: "user", userId: "user-1", organizationId, memberId: `member-${organizationId}` },
     person: { name: "Ada", email: "ada@example.com", emailVerified: true },
-    account: { id: accountId, organizationId: accountId, name: "Demo account" },
+    organization: {
+      id: organizationId,
+      name: "Demo organization",
+      personal: organizationId === "user-1",
+    },
     role: "owner",
   };
 }
@@ -74,8 +78,8 @@ function save(workspaceId = "ws-a"): Promise<Response> {
 }
 
 beforeEach(() => {
-  state.session = actorIn("acct-a");
-  state.accountId = "acct-a";
+  state.session = actorIn("org-a");
+  state.organizationId = "org-a";
   state.published = [];
 });
 
@@ -84,11 +88,11 @@ describe("the document save route", () => {
     const response = await save();
 
     expect(response.status).toBe(200);
-    expect(state.published).toEqual([[{ topic: "app:org:acct-a", keys: ["workspace:ws-a"] }]]);
+    expect(state.published).toEqual([[{ topic: "app:org:org-a", keys: ["workspace:ws-a"] }]]);
   });
 
   it("publishes nothing when the save is refused", async () => {
-    state.accountId = "acct-b";
+    state.organizationId = "org-b";
 
     expect((await save()).status).toBe(404);
     expect(state.published).toEqual([]);

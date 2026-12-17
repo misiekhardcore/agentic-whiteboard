@@ -11,7 +11,7 @@ export type MediaDatabase = NodePgDatabase<Record<string, never>>;
 export type NewMediaRow = {
   id: string;
   uploadedByUserId: string;
-  accountId: string;
+  organizationId: string;
   contentType: string;
   byteSize: number;
   storageKey: string;

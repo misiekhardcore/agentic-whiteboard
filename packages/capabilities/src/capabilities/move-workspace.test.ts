@@ -10,26 +10,26 @@ const person: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 const outsider: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-2",
-  accountId: "account-2",
+  organizationId: "org-2",
 };
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Launch plan",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   canvasRoomId: "canvas-1",
   archived: false,
@@ -87,7 +87,7 @@ describe("workspace.move", () => {
     expect(moves).toEqual([
       {
         id: "ws-1",
-        accountId: "account-1",
+        organizationId: "org-1",
         status: "IN_REVIEW",
         previousId: "ws-first",
         nextId: "ws-last",
@@ -126,7 +126,7 @@ describe("workspace.move", () => {
     });
   });
 
-  it("refuses a card in another account without confirming it exists", async () => {
+  it("refuses a card in another organization without confirming it exists", async () => {
     const { context: capabilityContext, moves } = context(outsider);
 
     const result = await invoke(moveWorkspace, capabilityContext, {
@@ -155,8 +155,8 @@ describe("workspace.move", () => {
 
   it("declares the board and the workspace as the datasets to re-read", () => {
     expect(moveWorkspace.changes?.({ workspaceId: "ws-1", status: "DONE", position: 5 })).toEqual([
-      { key: "workspaces", scope: "account" },
-      { key: "workspace:ws-1", scope: "account" },
+      { key: "workspaces", scope: "organization" },
+      { key: "workspace:ws-1", scope: "organization" },
     ]);
   });
 });

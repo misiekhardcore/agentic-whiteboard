@@ -6,12 +6,17 @@ import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import type { CapabilityContext, MediaRow, MediaRowStore, OrganizationGateway } from "../context";
 import { invoke, isPreparedCall, organizationUpdate } from "../index";
 
-const person: Actor = { memberId: "member-1", type: "user", userId: "user-1", accountId: "org-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "org-1",
+};
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "org-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
@@ -74,7 +79,7 @@ function context(actor: Actor, organizations: OrganizationGateway): CapabilityCo
 const png = (): ArrayBuffer => new Uint8Array(8).buffer;
 
 describe("organization.update", () => {
-  it("lets the owner rename the account", async () => {
+  it("lets the owner rename the organization", async () => {
     const rename = vi.fn(() => Promise.resolve());
 
     const result = await invoke(organizationUpdate, context(person, gateway("owner", { rename })), {
@@ -85,7 +90,7 @@ describe("organization.update", () => {
     expect(rename).toHaveBeenCalledWith({ organizationId: "org-1", name: "Orbit Studio" });
   });
 
-  it("lets an admin store the account's picture and save its address", async () => {
+  it("lets an admin store the organization's picture and save its address", async () => {
     const setLogo = vi.fn<
       (input: { organizationId: string; logo: string | null }) => Promise<void>
     >(() => Promise.resolve());
@@ -103,11 +108,11 @@ describe("organization.update", () => {
     expect(input?.organizationId).toBe("org-1");
     expect(input?.logo).toMatch(/^\/api\/media\/[0-9a-f-]{36}$/);
     expect(stored.mediaRows.all()).toMatchObject([
-      { accountId: "org-1", uploadedByUserId: "user-1", contentType: "image/png" },
+      { organizationId: "org-1", uploadedByUserId: "user-1", contentType: "image/png" },
     ]);
   });
 
-  it("refuses an admin renaming the account and writes nothing", async () => {
+  it("refuses an admin renaming the organization and writes nothing", async () => {
     const rename = vi.fn(() => Promise.resolve());
 
     const result = await invoke(organizationUpdate, context(person, gateway("admin", { rename })), {
@@ -116,7 +121,7 @@ describe("organization.update", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the rename to be refused");
-    expect(result.error).toContain("Only the account's owner");
+    expect(result.error).toContain("Only the organization's owner");
     expect(rename).not.toHaveBeenCalled();
   });
 
@@ -136,7 +141,7 @@ describe("organization.update", () => {
     expect(setLogo).not.toHaveBeenCalled();
   });
 
-  it("refuses a request to change the account's address", async () => {
+  it("refuses a request to change the organization's address", async () => {
     const rename = vi.fn(() => Promise.resolve());
 
     const result = await invoke(organizationUpdate, context(person, gateway("owner", { rename })), {
@@ -183,9 +188,9 @@ describe("organization.update", () => {
     expect(rename).not.toHaveBeenCalled();
   });
 
-  it("publishes the change to the account", () => {
+  it("publishes the change to the organization", () => {
     expect(organizationUpdate.changes?.({ name: "Orbit Studio" })).toEqual([
-      { key: "organization", scope: "account" },
+      { key: "organization", scope: "organization" },
     ]);
   });
 });

@@ -47,7 +47,7 @@ describe("joinFrame", () => {
 
 describe("broadcastChangeKeys", () => {
   const frame = {
-    topic: "realtime:app:org:account-9",
+    topic: "realtime:app:org:org-9",
     event: "broadcast",
     payload: { event: "changes", payload: { keys: ["workspaces"], at: "2026-11-30T12:00:00Z" } },
   };
@@ -75,10 +75,10 @@ describe("failedJoinTopic", () => {
     expect(
       failedJoinTopic({
         event: "phx_reply",
-        ref: "join:app:org:acct-9:4",
+        ref: "join:app:org:org-9:4",
         payload: { status: "error", response: { reason: "PrivateOnly" } },
       }),
-    ).toBe("app:org:acct-9");
+    ).toBe("app:org:org-9");
   });
 
   it("ignores an accepted join and an unrelated reply", () => {
@@ -98,10 +98,10 @@ describe("joinedTopic", () => {
     expect(
       joinedTopic({
         event: "phx_reply",
-        ref: "join:app:org:acct-9:4",
+        ref: "join:app:org:org-9:4",
         payload: { status: "ok", response: {} },
       }),
-    ).toBe("app:org:acct-9");
+    ).toBe("app:org:org-9");
   });
 
   it("ignores a refused join and an unrelated reply", () => {

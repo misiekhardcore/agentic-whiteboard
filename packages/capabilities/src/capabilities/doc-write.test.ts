@@ -11,26 +11,26 @@ const person: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 const outsider: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-2",
-  accountId: "account-2",
+  organizationId: "org-2",
 };
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Product brief",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -47,7 +47,7 @@ function roomOwner(): RoomOwnerPort {
   return createInMemoryRoomOwner({
     rooms: [
       {
-        room: { kind: "doc", id: workspace.docRoomId, accountId: workspace.accountId },
+        room: { kind: "doc", id: workspace.docRoomId, organizationId: workspace.organizationId },
         content: { blocks: [seedBlock] } satisfies DocProjection,
         revision: "rev-1",
       },
@@ -74,7 +74,7 @@ async function blocksOf(rooms: RoomOwnerPort): Promise<DocProjection["blocks"]> 
   const snapshot = await rooms.snapshot({
     kind: "doc",
     id: workspace.docRoomId,
-    accountId: workspace.accountId,
+    organizationId: workspace.organizationId,
   });
   if (!isDocProjection(snapshot.content)) throw new Error("expected a document projection");
   return snapshot.content.blocks;

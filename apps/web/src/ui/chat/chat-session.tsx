@@ -45,11 +45,11 @@ function textOf(message: UIMessage): string {
 type PendingSend = { text: string; context: ChatSurfaceContext | null };
 
 function useChatSessionValue({
-  accountId,
+  organizationId,
   initialReadAloud,
   initialReadAloudVoice,
 }: {
-  accountId: string;
+  organizationId: string;
   initialReadAloud: boolean;
   initialReadAloudVoice: string;
 }) {
@@ -180,7 +180,7 @@ function useChatSessionValue({
   }, [setMessages]);
 
   const { selectedId, createThread, clearAlerts, load, openThread, reloadThreads, ...threads } =
-    useChatThreads({ accountId, showThread, clearThread, endStream });
+    useChatThreads({ organizationId, showThread, clearThread, endStream });
 
   const freshHandovers = useCallback((loaded: readonly UIMessage[]): CanvasHandover[] => {
     const fresh = canvasHandoversOf(loaded).filter(
@@ -426,17 +426,17 @@ export type ChatSession = ReturnType<typeof useChatSessionValue>;
 const ChatSessionContext = createContext<ChatSession | null>(null);
 
 export function ChatSessionProvider({
-  accountId,
+  organizationId,
   initialReadAloud = false,
   initialReadAloudVoice = "",
   children,
 }: {
-  accountId: string;
+  organizationId: string;
   initialReadAloud?: boolean;
   initialReadAloudVoice?: string;
   children: ReactNode;
 }) {
-  const session = useChatSessionValue({ accountId, initialReadAloud, initialReadAloudVoice });
+  const session = useChatSessionValue({ organizationId, initialReadAloud, initialReadAloudVoice });
 
   return <ChatSessionContext.Provider value={session}>{children}</ChatSessionContext.Provider>;
 }

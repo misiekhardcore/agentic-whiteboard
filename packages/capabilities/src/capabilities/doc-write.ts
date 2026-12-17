@@ -51,7 +51,7 @@ export async function writeDoc(
 
   try {
     const result = await context.rooms.apply({
-      room: { kind: "doc", id: workspace.docRoomId, accountId: workspace.accountId },
+      room: { kind: "doc", id: workspace.docRoomId, organizationId: workspace.organizationId },
       actor: context.actor,
       idempotencyKey: input.idempotencyKey,
       ops: [input.op],

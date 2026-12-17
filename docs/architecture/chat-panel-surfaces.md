@@ -105,20 +105,20 @@ survives a thread load and a clear.
 | Component | `src/ui/ConfirmAction.tsx` holds the dialog, as v1's `ConfirmAction` did: the question, the Cancel and destructive buttons, and the pending label while the work runs | One place owns the second step, so the panel and the next destructive action cannot drift apart |
 | State | `chat-threads-state` holds `confirmAction` and forgets it when a chat opens, a rename starts or the list opens | One dialog follows the selected chat and cannot outlive it |
 
-## Revision 2026-12-17: an account switch resets the panel
+## Revision 2026-12-17: an organization switch resets the panel
 
 The provider sits in the signed-in `(app)` layout, so its state survived a
-change of active account and kept showing the previous account's messages and
+change of active organization and kept showing the previous organization's messages and
 selection. The layout now mounts `ChatSessionProvider` itself, keyed by
-`session.actor.accountId`; `Providers` stays a generic theme and changes
+`session.actor.organizationId`; `Providers` stays a generic theme and changes
 wrapper with no chat lifecycle, and public pages mount no chat provider. A
-switch remounts the session, the initial load fetches only the new account's
+switch remounts the session, the initial load fetches only the new organization's
 threads, and the remembered thread id in `sessionStorage` is stored under a key
-scoped by account.
+scoped by organization.
 
 | Area | Decision | Why |
 | --- | --- | --- |
-| Account scope | `ChatSessionProvider` is mounted and keyed by `session.actor.accountId` in `(app)/layout.tsx` and `useChatThreads` receives it; `chat-selection` keys `sessionStorage` by account id | The provider must outlive navigation but not a change of account. Server-side list scoping and client-side reset are both required: one stops foreign rows, the other stops local state. |
-| Stream stops | `createThread`, archiving the selected thread and deleting the selected thread call `endStream()` before they change the selection or send the request; `openThread` already did. `endStream` stops the client stream and the server run from the run id the turn response carries, and provider unmount stops any remaining run | A live stream belongs to the chat that started it. Starting, archiving or deleting a chat must stop it before messages are swapped, and switching accounts must not leave the old run working or its credits reserved. |
+| Organization scope | `ChatSessionProvider` is mounted and keyed by `session.actor.organizationId` in `(app)/layout.tsx` and `useChatThreads` receives it; `chat-selection` keys `sessionStorage` by organization id | The provider must outlive navigation but not a change of organization. Server-side list scoping and client-side reset are both required: one stops foreign rows, the other stops local state. |
+| Stream stops | `createThread`, archiving the selected thread and deleting the selected thread call `endStream()` before they change the selection or send the request; `openThread` already did. `endStream` stops the client stream and the server run from the run id the turn response carries, and provider unmount stops any remaining run | A live stream belongs to the chat that started it. Starting, archiving or deleting a chat must stop it before messages are swapped, and switching organizations must not leave the old run working or its credits reserved. |
 
 

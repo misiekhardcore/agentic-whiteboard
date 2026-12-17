@@ -229,7 +229,10 @@ export async function openTurn(input: {
     }
   }
 
-  const latest = await agentStore().latestRun(input.threadId);
+  const latest = await agentStore().latestRunForConversation(
+    input.threadId,
+    input.session.actor.memberId,
+  );
 
   async function reopenFailedPrompt(): Promise<AgentRun | "busy" | null> {
     if (input.editMessageId === undefined || input.editMessageId === null) return null;
@@ -238,6 +241,7 @@ export async function openTurn(input: {
       return await agentStore().reopenFailedRun({
         conversationId: input.threadId,
         messageId: input.editMessageId,
+        memberId: input.session.actor.memberId,
         now: new Date(),
       });
     } catch {
@@ -246,7 +250,7 @@ export async function openTurn(input: {
   }
 
   if (input.editMessageId !== undefined && input.editMessageId !== null) {
-    const transcript = await readThread(input.threadId, input.session.actor.accountId);
+    const transcript = await readThread(input.threadId, input.session.actor.memberId);
     if (transcript.state === "unavailable") {
       return { state: "refused", code: "unavailable", message: transcript.message };
     }
@@ -376,7 +380,6 @@ async function openRun(input: {
       conversationId: input.conversationId,
       messageId: input.messageId,
       workspaceId: input.workspaceId,
-      accountId: input.session.actor.accountId,
       memberId: input.session.actor.memberId,
       requestedByUserId: input.session.actor.userId,
     },
@@ -402,7 +405,7 @@ export async function loadThread(session: SessionActor, threadId: string): Promi
     return { state: "refused", code: thread.code, message: thread.error };
   }
 
-  return readThread(threadId, session.actor.accountId);
+  return readThread(threadId, session.actor.memberId);
 }
 
 export async function forwardTurn(
@@ -460,8 +463,8 @@ export async function forwardTurn(
   return Response.json(failure, { status: upstream.status });
 }
 
-async function readThread(conversationId: string, accountId: string): Promise<ThreadOutcome> {
-  const latest = await agentStore().latestRunForConversation(conversationId, accountId);
+async function readThread(conversationId: string, memberId: string): Promise<ThreadOutcome> {
+  const latest = await agentStore().latestRunForConversation(conversationId, memberId);
 
   try {
     const response = await fetch(

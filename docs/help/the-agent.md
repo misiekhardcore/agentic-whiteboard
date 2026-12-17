@@ -6,7 +6,7 @@ tags: agent, chat, tools, approval, threads, stop, read aloud, voice
 
 ## Start a turn
 
-Open a chat panel on the dashboard, the board or inside a workspace. Type your request and press Enter. The agent acts on your behalf in the active account and can only use the workspace context that the chat carries.
+Open a chat panel on the dashboard, the board or inside a workspace. Type your request and press Enter. The agent acts on your behalf in the active organization and can only use the workspace context that the chat carries.
 
 Each turn is stored in the chat's transcript. Reloading the page or opening the chat in another browser shows the same messages from the checkpoint.
 

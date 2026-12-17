@@ -33,7 +33,7 @@ which this app has. The question was which parts are worth adopting.
 | Contexts             | One folder per bounded context under `lib/<context>/`: `identity`, `organizations`, `workspace`, `collab`, `ai`, `billing`, `notifications`            | `lib/<context>` is already the documented layout; a second `modules/` tree would give one concept two homes                                                                  |
 | Layering             | Layers are folders inside a context: `status`/`forms`/`contracts`/`presentation` → `rules` → `queries`/`access`/`service` → `capabilities` → `actions` | The order is what matters and it stays enforced; [module-layout](module-layout.md) records the move to one behaviour per file and the barrels that keep the lint zones valid |
 | No `src/` move       | The repo root stays the Next app                                                                                                                       | A move rewrites every import and gains nothing; Next's file conventions are already satisfied                                                                                |
-| Mutations            | Every user-facing mutation is a capability, including the account-owned ones the agent answers instead of acting                        | One validation/authorization/revalidation pipeline; the agent and the person reach the same record, and only the answer differs                                              |
+| Mutations            | Every user-facing mutation is a capability, including the organization-owned ones the agent answers instead of acting                        | One validation/authorization/revalidation pipeline; the agent and the person reach the same record, and only the answer differs                                              |
 | Pre-auth flows       | Sign-in, sign-up, password reset and OAuth stay thin server actions over `identity/authentication.ts`                                                  | A capability is invoked with an authenticated actor; there is no actor before sign-in, so forcing them through `humanContext()` would fake one                               |
 | Result contract      | Domain services return the kernel's failure shape; capabilities add the success payload                                                                | One refusal shape removes a translation layer per context and keeps `{ ok: false, error, hint?, fieldErrors?, limitReached? }` as the only refusal a caller handles          |
 | One rule, one module | Quota copy, roles, slugs and lifecycle invariants each live in one module and are imported                                                             | Three copies of the slug rule and two role checks is how a permissive path appears                                                                                           |
@@ -88,7 +88,7 @@ the `userSettings` table and the settings route).
 ### Why the pre-auth exception is written down
 
 Every rule has an exception, and an undocumented one becomes a precedent.
-Sign-in has no actor, no account and no resource, so it cannot be authorized;
+Sign-in has no actor, no organization and no resource, so it cannot be authorized;
 its policy (error-code sentences, redirect safety, same answer for unknown
 emails) lives in `identity/authentication.ts` and the action stays a thin
 adapter. That is narrower than "actions may contain logic" and it is testable.
@@ -98,7 +98,7 @@ adapter. That is narrower than "actions may contain logic" and it is testable.
 ```text
 lib/
   capabilities/     kernel: define, invoke, action, registry, presentations
-  identity/         actor, session → account, roles, better-auth adapter, auth actions
+  identity/         actor, session → organization, roles, better-auth adapter, auth actions
   organizations/    membership, slugs, invitations, organization settings
   workspace/        the reference context: rules, access, queries, surfaces, capabilities
   billing/          plans, entitlements, usage rules, subscriptions, checkout

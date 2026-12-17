@@ -29,7 +29,7 @@ export default async function DashboardPage() {
       <section className="topo-bg">
         <div className="container-page max-w-6xl stack py-10">
           <div className="stack items-center">
-            <p className="text-muted-foreground">Welcome, {session.account.name}!</p>
+            <p className="text-muted-foreground">Welcome, {session.organization.name}!</p>
             <h1>What are we planning today?</h1>
             <p className="text-muted-foreground">
               Describe what you want to work on. The agent can set up the workspace, or tell you
@@ -43,11 +43,11 @@ export default async function DashboardPage() {
       </section>
 
       <section
-        aria-label={`Latest in ${session.account.name}`}
+        aria-label={`Latest in ${session.organization.name}`}
         className="container-page max-w-6xl stack py-10"
       >
         <header className="flex flex-wrap items-end justify-between gap-3">
-          <h2>Latest in {session.account.name}</h2>
+          <h2>Latest in {session.organization.name}</h2>
           <div className="flex flex-wrap items-center gap-2">
             <CreateWorkspaceDialog size="sm">New workspace</CreateWorkspaceDialog>
             <Button asChild variant="ghost" size="sm">

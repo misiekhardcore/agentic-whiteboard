@@ -14,7 +14,7 @@ describe("the plan catalog", () => {
     }
   });
 
-  it("starts every account on the free plan, for zero and with credits", () => {
+  it("starts every organization on the free plan, for zero and with credits", () => {
     expect(DEFAULT_PLAN_ID).toBe("free");
     expect(planById(DEFAULT_PLAN_ID)).toMatchObject({
       id: "free",

@@ -9,7 +9,7 @@ export const ROOM_TOKEN_TTL_SECONDS = 60;
 export type RoomTokenClaims = {
   userId: string;
   roomId: string;
-  accountId: string;
+  organizationId: string;
   permission: RoomPermission;
   readOnly: boolean;
   expiresAt: number;
@@ -66,7 +66,7 @@ export function mintRoomToken({
   audience,
   userId,
   roomId,
-  accountId,
+  organizationId,
   permission,
   readOnly,
   secret,
@@ -76,7 +76,7 @@ export function mintRoomToken({
   audience: RoomAudience;
   userId: string;
   roomId: string;
-  accountId: string;
+  organizationId: string;
   permission: RoomPermission;
   readOnly: boolean;
   secret: string;
@@ -90,7 +90,7 @@ export function mintRoomToken({
       aud: audience,
       sub: userId,
       roomId,
-      accountId,
+      organizationId,
       permission,
       readOnly,
       iat: issuedAt,
@@ -126,17 +126,17 @@ export function verifyRoomToken({
   const nowSeconds = Math.floor(now / 1000);
   if (typeof payload.exp !== "number" || payload.exp <= nowSeconds) return null;
 
-  const { sub, roomId, accountId, permission, readOnly } = payload;
+  const { sub, roomId, organizationId, permission, readOnly } = payload;
   if (typeof sub !== "string" || sub.length === 0) return null;
   if (typeof roomId !== "string" || roomId.length === 0) return null;
-  if (typeof accountId !== "string" || accountId.length === 0) return null;
+  if (typeof organizationId !== "string" || organizationId.length === 0) return null;
   if (!isRoomPermission(permission)) return null;
   if (typeof readOnly !== "boolean") return null;
 
   return {
     userId: sub,
     roomId,
-    accountId,
+    organizationId,
     permission,
     readOnly,
     expiresAt: payload.exp,

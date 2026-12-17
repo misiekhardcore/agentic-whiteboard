@@ -23,7 +23,7 @@ const run: AgentRunContext = {
   conversationId: "conversation-1",
   messageId: "message-1",
   workspaceId: "ws-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   memberId: "member-1",
   requestedByUserId: "user-ada",
 };
@@ -498,18 +498,45 @@ describe("the agent graph", () => {
     expect(usages).toEqual([{ inputTokens: 12, outputTokens: 5 }]);
   });
 
-  it("records the usage a streamed response reports in its provider metadata", async () => {
+  it.each([
+    [
+      "snake case input and output",
+      { usage: { input_tokens: 21, output_tokens: 7, total_tokens: 28 } },
+      { inputTokens: 21, outputTokens: 7 },
+    ],
+    [
+      "prompt and completion tokens",
+      { tokenUsage: { prompt_tokens: 18, completion_tokens: 6 } },
+      { inputTokens: 18, outputTokens: 6 },
+    ],
+    [
+      "camel case token usage",
+      { tokenUsage: { inputTokens: 14, outputTokens: 4 } },
+      { inputTokens: 14, outputTokens: 4 },
+    ],
+  ])("records the usage a streamed response reports as %s", async (_name, metadata, expected) => {
+    const model = new ScriptedChatModel([
+      new AIMessage({ content: "Hello.", response_metadata: metadata }),
+    ]);
+    const usages: { inputTokens: number; outputTokens: number }[] = [];
+
+    await runAgentTurn(dependencies(model, { onUsage: (usage) => usages.push(usage) }), "Hi.");
+
+    expect(usages).toEqual([expected]);
+  });
+
+  it("ignores malformed provider usage metadata", async () => {
     const model = new ScriptedChatModel([
       new AIMessage({
         content: "Hello.",
-        response_metadata: { usage: { input_tokens: 21, output_tokens: 7, total_tokens: 28 } },
+        response_metadata: { usage: { input_tokens: "many", output_tokens: 7 } },
       }),
     ]);
     const usages: { inputTokens: number; outputTokens: number }[] = [];
 
     await runAgentTurn(dependencies(model, { onUsage: (usage) => usages.push(usage) }), "Hi.");
 
-    expect(usages).toEqual([{ inputTokens: 21, outputTokens: 7 }]);
+    expect(usages).toEqual([]);
   });
 
   it("carries the thread's history from the checkpoint into the next turn", async () => {

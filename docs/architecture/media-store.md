@@ -14,7 +14,7 @@ board, on every debounced write.
 
 The document keeps the address, so the read route has to decide access from the
 media row alone: it sees `/api/media/:id` from a browser that may belong to
-another member of the account. Documents and conversations will need the same
+another member of the organization. Documents and conversations will need the same
 thing, so the decision is made once, here.
 
 ## Decisions
@@ -22,11 +22,11 @@ thing, so the decision is made once, here.
 | Area       | Decision                                                                                                                                                                                                         | Why                                                                                                                                                                                        |
 | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Where      | Bytes live in the stack's private Storage bucket, under the row's `storage_key`, which the create capability sets to the id it mints                                                                             | Object storage is the right size for blobs; a jsonb column is not, and every canvas snapshot would carry every image it ever showed.                                                       |
-| Identity   | `media` is its own table: id, uploader, account, type, size, storage key                                                                                                                                         | A file needs an identity of its own, and a conversation attachment or a document image will reuse the same row rather than a second table.                                                 |
-| Scope      | The row keeps the uploading board's account (`account_id`), never the board                                                                                                                                      | The canvas holds the reference, so a file follows the account: every member opens it from any board, and a copied board keeps working.                                                     |
-| Reading    | The app serves the object: `GET /api/media/:id` runs the media rule, then reads the row's key through `MediaStoragePort`. The port is always on the context: a deployment without storage answers 503, never 404 | Access revocation has to take effect on the next request. A signed URL or a public bucket keeps working after the person loses the account.                                                |
+| Identity   | `media` is its own table: id, uploader, organization, type, size, storage key                                                                                                                                         | A file needs an identity of its own, and a conversation attachment or a document image will reuse the same row rather than a second table.                                                 |
+| Scope      | The row keeps the uploading board's organization (`organization_id`), never the board                                                                                                                                      | The canvas holds the reference, so a file follows the organization: every member opens it from any board, and a copied board keeps working.                                                     |
+| Reading    | The app serves the object: `GET /api/media/:id` runs the media rule, then reads the row's key through `MediaStoragePort`. The port is always on the context: a deployment without storage answers 503, never 404 | Access revocation has to take effect on the next request. A signed URL or a public bucket keeps working after the person loses the organization.                                                |
 | Writing    | `POST /api/media` names the workspace, so the write is authorized against it, validates the file, then stores it                                                                                                 | One door: the browser never holds storage credentials, the service-role key stays server-side, and every upload passes the same workspace write rule.                                      |
-| Deleting   | `DELETE /api/media/:id` is its uploader's, and removes the object before the row                                                                                                                                 | A file is shared with a whole account, so a teammate deleting it would break boards they never opened; the object goes first so a failure leaves a row that names it.                      |
+| Deleting   | `DELETE /api/media/:id` is its uploader's, and removes the object before the row                                                                                                                                 | A file is shared with a whole organization, so a teammate deleting it would break boards they never opened; the object goes first so a failure leaves a row that names it.                      |
 | Refusal    | A read the caller may not make answers 404, and a write into a read-only workspace answers 403                                                                                                                   | The read echoes the workspace pages, which never confirm that an id exists; the write names the reason, because the person can act on it.                                                  |
 | Validation | A whitelist of image types and a 10 MB ceiling in `packages/contracts/src/media.ts`, refused in `packages/capabilities/src/media/rules.ts`                                                                       | The type is what a browser is later told, so it must be one the editor can show; the ceiling keeps a board's images within a request the app can serve. |
 | Ordering   | The object is written first, then the row; a failed row removes the object                                                                                                                                       | A row is what a reader trusts, so an object without a row is unreachable garbage, while a row without an object would be a file that exists and cannot be read.                            |
@@ -61,7 +61,7 @@ a description of the drawing.
 - Reading an image costs an access check and one stream through the app. That is
   the price of revocation taking effect; a signed URL is the escape hatch if
   serving ever becomes the bottleneck.
-- A file's scope is its account, so a member can open a file whose board they
+- A file's scope is its organization, so a member can open a file whose board they
   cannot see. Every member may edit every workspace today, so this grants
   nothing the workspace rules do not already.
 - The storage bucket is infrastructure the app's migrations do not own: it is
@@ -70,7 +70,7 @@ a description of the drawing.
 - The stack keeps the bytes in MinIO, and Storage talks to it with the `s3`
   backend. The app does not see that switch: it calls the Storage API, so an S3
   bucket or a hosted Storage project is a stack setting, not an app change.
-- Deleting a workspace leaves its files: the board's rows go, the account's
+- Deleting a workspace leaves its files: the board's rows go, the organization's
   media does not. Nothing references them, and their uploader can still remove
   them by hand.
 

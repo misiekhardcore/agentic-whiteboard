@@ -28,7 +28,7 @@ export type AgentRunContext = {
   conversationId: string;
   messageId: string;
   workspaceId: string | null;
-  accountId: string;
+  organizationId: string;
   memberId: string;
   requestedByUserId: string;
 };
@@ -99,14 +99,14 @@ function actorFor(run: AgentRunContext): AgentActor {
   return {
     type: "agent",
     runId: run.runId,
-    accountId: run.accountId,
+    organizationId: run.organizationId,
     requestedByUserId: run.requestedByUserId,
     memberId: run.memberId,
   };
 }
 
 function personFor(run: AgentRunContext, userId: string): UserActor {
-  return { type: "user", userId, accountId: run.accountId, memberId: run.memberId };
+  return { type: "user", userId, organizationId: run.organizationId, memberId: run.memberId };
 }
 
 function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
@@ -121,8 +121,8 @@ function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
   } satisfies Result<object>;
 }
 
-const noBillingAccount: BillingGateway = {
-  account: () => Promise.resolve(null),
+const noBillingContext: BillingGateway = {
+  context: () => Promise.resolve(null),
   records: () =>
     Promise.resolve({
       entitlement: null,
@@ -154,7 +154,7 @@ export function createToolCatalog(ports: {
       workspaces: ports.workspaces,
       rooms: ports.rooms,
       audit: ports.audit,
-      billing: ports.billing ?? noBillingAccount,
+      billing: ports.billing ?? noBillingContext,
       threads: ports.threads,
       help: ports.help,
       approvedByUserId,

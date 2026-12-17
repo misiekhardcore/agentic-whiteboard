@@ -31,7 +31,7 @@ export function auditChangeOf(input: {
   name: string;
   surface: AuditChange["surface"];
   actor: Actor;
-  accountId: string;
+  organizationId: string;
   workspaceId: string | null;
   targetSurfaceId: string | null;
   outcome: AuditOutcome;
@@ -43,7 +43,7 @@ export function auditChangeOf(input: {
   return {
     surface: input.surface,
     kind: input.name,
-    accountId: input.accountId,
+    organizationId: input.organizationId,
     workspaceId: input.workspaceId,
     targetSurfaceId: input.targetSurfaceId,
     actorType: input.actor.type === "user" ? "PERSON" : "AGENT",

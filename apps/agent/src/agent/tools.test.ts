@@ -14,7 +14,7 @@ const run: AgentRunContext = {
   conversationId: "workspace:ws-run:user:user-1",
   messageId: "message-1",
   workspaceId: "ws-run",
-  accountId: "account-1",
+  organizationId: "org-1",
   memberId: "member-1",
   requestedByUserId: "user-1",
 };
@@ -35,7 +35,7 @@ function workspaces(activeCount = 0) {
   let record = {
     id: "ws-run",
     name: "Demo workspace",
-    accountId: run.accountId,
+    organizationId: run.organizationId,
     docRoomId: "doc-1",
     archived: false,
   };
@@ -87,7 +87,9 @@ function workspaces(activeCount = 0) {
 function catalogFor(options: { billing?: BillingGateway; active?: number } = {}) {
   const workspacePort = workspaces(options.active ?? 0);
   const rooms: RoomOwnerPort = createInMemoryRoomOwner({
-    rooms: [{ room: { kind: "doc", id: "doc-1", accountId: run.accountId }, content: brief }],
+    rooms: [
+      { room: { kind: "doc", id: "doc-1", organizationId: run.organizationId }, content: brief },
+    ],
   });
 
   return {
@@ -106,11 +108,10 @@ const inDays = (days: number): string =>
 function billingFor(planId: "free" | "pro"): BillingGateway {
   return {
     ...absentPorts.billing,
-    account: () =>
+    context: () =>
       Promise.resolve({
-        owner: { ownerType: "person", ownerId: run.accountId },
-        name: "Ada",
-        personal: true,
+        organization: { id: run.organizationId, name: "Ada", personal: true },
+        owner: { ownerType: "person", ownerId: run.organizationId },
         role: null,
         activeMembers: 1,
         memberId: "member-1",
@@ -170,7 +171,7 @@ describe("the agent's tool catalog", () => {
     );
   });
 
-  it("answers an account-owned capability in run, without reading a port", async () => {
+  it("answers an organization-owned capability in run, without reading a port", async () => {
     const { catalog } = catalogFor();
     const prepared = preparedOf(
       await catalog.prepare(
@@ -199,7 +200,7 @@ describe("the agent's tool catalog", () => {
     expect(result).toMatchObject({ ok: true, output: { ok: true } });
     expect(creations).toEqual([
       {
-        accountId: "account-1",
+        organizationId: "org-1",
         name: "Billing revamp",
         description: null,
         createdBy: "user-1",
@@ -213,7 +214,7 @@ describe("the agent's tool catalog", () => {
     ]);
   });
 
-  it("reads the account's own plan: a Pro entitlement with three active workspaces creates", async () => {
+  it("reads the organization's own plan: a Pro entitlement with three active workspaces creates", async () => {
     const { catalog, creations } = catalogFor({ billing: billingFor("pro"), active: 3 });
     const prepared = preparedOf(
       await catalog.prepare(
@@ -228,7 +229,7 @@ describe("the agent's tool catalog", () => {
     expect(creations[0]?.limit).toBeNull();
   });
 
-  it("answers a Free account at the limit with the sentence as a tool result", async () => {
+  it("answers a Free organization at the limit with the sentence as a tool result", async () => {
     const { catalog, creations } = catalogFor({ billing: billingFor("free"), active: 3 });
     const prepared = preparedOf(
       await catalog.prepare(
@@ -257,7 +258,7 @@ describe("the agent's tool catalog", () => {
     expect(await catalog.execute(prepared, run)).toMatchObject({ ok: true, output: { ok: true } });
     expect(creations).toEqual([
       {
-        accountId: "account-1",
+        organizationId: "org-1",
         name: "Wire naming",
         description: null,
         createdBy: "user-1",
@@ -398,7 +399,7 @@ describe("the agent's tool catalog", () => {
           return Promise.resolve({
             id,
             name: `Demo workspace ${reads.length}`,
-            accountId: run.accountId,
+            organizationId: run.organizationId,
             docRoomId: "doc-1",
             archived: false,
           });
@@ -437,7 +438,7 @@ describe("the agent's tool catalog", () => {
     let record = {
       id: "ws-run",
       name: "Demo workspace",
-      accountId: run.accountId,
+      organizationId: run.organizationId,
       docRoomId: "doc-1",
       archived: false,
     };
@@ -456,7 +457,7 @@ describe("the agent's tool catalog", () => {
       ),
     );
 
-    record = { ...record, accountId: "another-account" };
+    record = { ...record, organizationId: "another-org" };
     const result = await catalog.commit({ prepared, approverUserId: "user-2", run });
 
     expect(result).toMatchObject({ ok: false, output: { code: "forbidden" } });
@@ -482,11 +483,11 @@ describe("the agent's tool catalog", () => {
           Promise.resolve({
             id,
             name: "Demo workspace",
-            accountId: run.accountId,
+            organizationId: run.organizationId,
             docRoomId: "doc-1",
             archived: false,
           }),
-        list: () => Promise.reject(new Error("The agent does not list accounts.")),
+        list: () => Promise.reject(new Error("The agent does not list organizations.")),
         countActive: () => Promise.resolve(0),
         createWithinLimit: () =>
           Promise.reject(new Error("The agent does not create workspaces here.")),
@@ -521,7 +522,7 @@ describe("the agent's tool catalog", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
       idempotencyKey: "run-1-call-1",
-      room: { kind: "canvas", id: "ws-run", accountId: "account-1" },
+      room: { kind: "canvas", id: "ws-run", organizationId: "org-1" },
     });
   });
 
@@ -627,7 +628,7 @@ describe("the agent's tool catalog", () => {
     const result = await catalog.commit({
       prepared: {
         ...prepared,
-        args: { ...prepared.args, workspaceId: "another-accounts-workspace" },
+        args: { ...prepared.args, workspaceId: "another-organizations-workspace" },
       },
       approverUserId: "user-1",
       run,

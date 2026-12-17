@@ -21,51 +21,51 @@ function withChangedByte(sealed: string, index: number): string {
 
 describe("open", () => {
   it("returns the plaintext an encryption wrote", () => {
-    const sealed = seal(PLAINTEXT, { kek: KEK, accountId: ACCOUNT });
+    const sealed = seal(PLAINTEXT, { kek: KEK, organizationId: ACCOUNT });
 
-    expect(open(sealed, { kek: KEK, accountId: ACCOUNT })).toBe(PLAINTEXT);
+    expect(open(sealed, { kek: KEK, organizationId: ACCOUNT })).toBe(PLAINTEXT);
   });
 
   it("opens an empty plaintext", () => {
-    const sealed = seal("", { kek: KEK, accountId: ACCOUNT });
+    const sealed = seal("", { kek: KEK, organizationId: ACCOUNT });
 
-    expect(open(sealed, { kek: KEK, accountId: ACCOUNT })).toBe("");
+    expect(open(sealed, { kek: KEK, organizationId: ACCOUNT })).toBe("");
   });
 
-  it("refuses a value encrypted for another account", () => {
-    const sealed = seal(PLAINTEXT, { kek: KEK, accountId: ACCOUNT });
+  it("refuses a value encrypted for another organization", () => {
+    const sealed = seal(PLAINTEXT, { kek: KEK, organizationId: ACCOUNT });
 
-    expect(() => open(sealed, { kek: KEK, accountId: OTHER_ACCOUNT })).toThrowError(FAILURE);
+    expect(() => open(sealed, { kek: KEK, organizationId: OTHER_ACCOUNT })).toThrowError(FAILURE);
   });
 
   it("refuses a value changed in any part", () => {
-    const sealed = seal(PLAINTEXT, { kek: KEK, accountId: ACCOUNT });
+    const sealed = seal(PLAINTEXT, { kek: KEK, organizationId: ACCOUNT });
 
     for (const index of [0, 12, 12 + 16]) {
-      expect(() => open(withChangedByte(sealed, index), { kek: KEK, accountId: ACCOUNT })).toThrow(
-        FAILURE,
-      );
+      expect(() =>
+        open(withChangedByte(sealed, index), { kek: KEK, organizationId: ACCOUNT }),
+      ).toThrow(FAILURE);
     }
   });
 
   it("refuses a value under another key", () => {
-    const sealed = seal(PLAINTEXT, { kek: KEK, accountId: ACCOUNT });
+    const sealed = seal(PLAINTEXT, { kek: KEK, organizationId: ACCOUNT });
 
-    expect(() => open(sealed, { kek: Buffer.alloc(32, 9), accountId: ACCOUNT })).toThrowError(
+    expect(() => open(sealed, { kek: Buffer.alloc(32, 9), organizationId: ACCOUNT })).toThrowError(
       FAILURE,
     );
   });
 
   it("refuses a value that is not an encrypted key", () => {
     for (const value of ["sk-live-4f8a9c", "v2:AAAA", "v1:", "v1:AAAA"]) {
-      expect(() => open(value, { kek: KEK, accountId: ACCOUNT })).toThrowError(FAILURE);
+      expect(() => open(value, { kek: KEK, organizationId: ACCOUNT })).toThrowError(FAILURE);
     }
   });
 
   it("names no plaintext or key material in its error", () => {
     const failure = (() => {
       try {
-        open("v2:not-an-encrypted-key", { kek: KEK, accountId: ACCOUNT });
+        open("v2:not-an-encrypted-key", { kek: KEK, organizationId: ACCOUNT });
       } catch (error) {
         return error as Error;
       }

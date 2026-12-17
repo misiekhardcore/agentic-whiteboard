@@ -7,19 +7,19 @@ const personInOrganization: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-9",
+  organizationId: "org-9",
 };
-const personInPersonalAccount: Actor = {
+const personInPersonalOrganization: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "user-1",
+  organizationId: "user-1",
 };
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-9",
+  organizationId: "org-9",
   requestedByUserId: "user-1",
 };
 
@@ -35,18 +35,24 @@ describe("changesByTopic", () => {
     ]);
   });
 
-  it("sends an account change to the organization when one is active", () => {
+  it("sends an organization change to the organization when one is active", () => {
     expect(
-      changesByTopic([{ key: CHANGE_KEYS.workspaces, scope: "account" }], personInOrganization),
-    ).toEqual([{ topic: "app:org:account-9", keys: [CHANGE_KEYS.workspaces] }]);
-    expect(changesByTopic([{ key: CHANGE_KEYS.workspaces, scope: "account" }], agent)).toEqual([
-      { topic: "app:org:account-9", keys: [CHANGE_KEYS.workspaces] },
-    ]);
+      changesByTopic(
+        [{ key: CHANGE_KEYS.workspaces, scope: "organization" }],
+        personInOrganization,
+      ),
+    ).toEqual([{ topic: "app:org:org-9", keys: [CHANGE_KEYS.workspaces] }]);
+    expect(changesByTopic([{ key: CHANGE_KEYS.workspaces, scope: "organization" }], agent)).toEqual(
+      [{ topic: "app:org:org-9", keys: [CHANGE_KEYS.workspaces] }],
+    );
   });
 
-  it("sends an account change to the person when the account is personal", () => {
+  it("sends an organization change to the person when the organization is personal", () => {
     expect(
-      changesByTopic([{ key: CHANGE_KEYS.workspaces, scope: "account" }], personInPersonalAccount),
+      changesByTopic(
+        [{ key: CHANGE_KEYS.workspaces, scope: "organization" }],
+        personInPersonalOrganization,
+      ),
     ).toEqual([{ topic: "app:user:user-1", keys: [CHANGE_KEYS.workspaces] }]);
   });
 
@@ -54,15 +60,15 @@ describe("changesByTopic", () => {
     expect(
       changesByTopic(
         [
-          { key: CHANGE_KEYS.workspaces, scope: "account" },
+          { key: CHANGE_KEYS.workspaces, scope: "organization" },
           { key: CHANGE_KEYS.organization, scope: "person" },
-          { key: CHANGE_KEYS.workspaces, scope: "account" },
-          { key: CHANGE_KEYS.workspace("ws-1"), scope: "account" },
+          { key: CHANGE_KEYS.workspaces, scope: "organization" },
+          { key: CHANGE_KEYS.workspace("ws-1"), scope: "organization" },
         ],
         personInOrganization,
       ),
     ).toEqual([
-      { topic: "app:org:account-9", keys: [CHANGE_KEYS.workspaces, "workspace:ws-1"] },
+      { topic: "app:org:org-9", keys: [CHANGE_KEYS.workspaces, "workspace:ws-1"] },
       { topic: "app:user:user-1", keys: [CHANGE_KEYS.organization] },
     ]);
   });

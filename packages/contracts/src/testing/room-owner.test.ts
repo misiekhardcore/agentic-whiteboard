@@ -3,7 +3,7 @@ import type { ContentOp, DocProjection, RoomRef } from "../index";
 
 import { createInMemoryRoomOwner } from "./room-owner";
 
-const room: RoomRef = { kind: "doc", id: "doc-1", accountId: "account-1" };
+const room: RoomRef = { kind: "doc", id: "doc-1", organizationId: "org-1" };
 
 const seedBlock = {
   id: "block-1",
@@ -53,7 +53,7 @@ describeRoomOwnerContract("the in-memory room owner", () => ({
     rooms: [{ room, content: seed, revision: "rev-1" }],
   }),
   room,
-  actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
+  actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
   seedContent: seed,
   applyOps,
   appliedContent: {

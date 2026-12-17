@@ -11,7 +11,7 @@ function token(overrides: Partial<Parameters<typeof mintRoomToken>[0]> = {}): st
     audience: "doc",
     userId: "user-1",
     roomId: "doc-1",
-    accountId: "account-1",
+    organizationId: "org-1",
     permission: "write",
     readOnly: false,
     secret,

@@ -18,19 +18,19 @@ import type { CapabilityContext, ChatThreadReader, ChatThreadRecord } from "../i
 const ada: Actor = {
   type: "user",
   userId: "user-ada",
-  accountId: "account-1",
+  organizationId: "org-1",
   memberId: "member-ada-org1",
 };
 const adaElsewhere: Actor = {
   type: "user",
   userId: "user-ada",
-  accountId: "account-2",
+  organizationId: "org-2",
   memberId: "member-ada-org2",
 };
 const grace: Actor = {
   type: "user",
   userId: "user-grace",
-  accountId: "account-1",
+  organizationId: "org-1",
   memberId: "member-grace-org1",
 };
 
@@ -227,7 +227,7 @@ describe("chat.thread.branch", () => {
     const agent: Actor = {
       type: "agent",
       runId: "run-1",
-      accountId: "account-1",
+      organizationId: "org-1",
       requestedByUserId: "user-ada",
       memberId: "member-ada-org1",
     };
@@ -294,7 +294,7 @@ describe("chat.thread.list", () => {
     expect(result.threads).toEqual([]);
   });
 
-  it("never lists a thread from another account of the same person", async () => {
+  it("never lists a thread from another organization of the same person", async () => {
     const { threads } = port();
 
     const result = await invoke(listChatThreads, context(adaElsewhere, threads), {});
@@ -316,7 +316,7 @@ describe("chat.thread.read", () => {
     });
   });
 
-  it("refuses a thread in another account without confirming it exists", async () => {
+  it("refuses a thread in another organization without confirming it exists", async () => {
     const { threads } = port();
 
     const result = await invoke(readChatThread, context(adaElsewhere, threads), {
@@ -349,7 +349,7 @@ describe("chat.thread.rename", () => {
     const agent: Actor = {
       type: "agent",
       runId: "run-1",
-      accountId: "account-1",
+      organizationId: "org-1",
       requestedByUserId: "user-ada",
       memberId: "member-ada-org1",
     };
@@ -368,7 +368,7 @@ describe("chat.thread.rename", () => {
     const agent: Actor = {
       type: "agent",
       runId: "run-1",
-      accountId: "account-1",
+      organizationId: "org-1",
       requestedByUserId: "user-grace",
       memberId: "member-grace-org1",
     };

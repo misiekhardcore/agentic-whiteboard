@@ -15,7 +15,7 @@ export type PersonProfileRow = {
   hasPassword: boolean;
 };
 
-export type AccountChoiceRow = {
+export type OrganizationChoiceRow = {
   id: string;
   name: string;
   role: string | null;
@@ -27,7 +27,7 @@ export type ProfileStore = {
   hasPassword(userId: string): Promise<boolean>;
   updateProfile(input: { userId: string; name?: string; image?: string | null }): Promise<void>;
   updatePreferences(input: { userId: string; preferences: Partial<Preferences> }): Promise<void>;
-  accounts(userId: string): Promise<AccountChoiceRow[]>;
+  organizations(userId: string): Promise<OrganizationChoiceRow[]>;
   close(): Promise<void>;
 };
 
@@ -116,7 +116,7 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
       });
     },
 
-    async accounts(userId) {
+    async organizations(userId) {
       const people = await database
         .select({ name: user.name })
         .from(user)

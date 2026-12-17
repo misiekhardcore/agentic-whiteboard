@@ -13,7 +13,7 @@ export const footer = {
       ],
     },
     {
-      title: "Account",
+      title: "Get started",
       links: [
         { label: "Start for free", href: signUpPath() },
         { label: "Sign in", href: signInPath() },

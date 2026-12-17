@@ -10,13 +10,13 @@ const person: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Product brief",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -48,7 +48,7 @@ function context(content: CanvasContent): CapabilityContext {
     rooms: createInMemoryRoomOwner({
       rooms: [
         {
-          room: { kind: "canvas", id: workspace.id, accountId: workspace.accountId },
+          room: { kind: "canvas", id: workspace.id, organizationId: workspace.organizationId },
           content,
         },
       ],

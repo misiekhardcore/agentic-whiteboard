@@ -102,7 +102,7 @@ const SYSTEM_PROMPT = [
 const DASHBOARD_PROMPT = [
   SYSTEM_PROMPT,
   "This conversation is on the dashboard and no workspace is open.",
-  "The board is the account's workspaces grouped by stage; it never holds a",
+  "The board is the organization's workspaces grouped by stage; it never holds a",
   "document's headings.",
   "Name only workspaces a tool returned.",
   "Never describe a document's contents.",
@@ -141,16 +141,29 @@ export type PendingApproval = {
   description: string;
 };
 
-type ReportedUsage = {
-  input_tokens?: number;
-  output_tokens?: number;
-  prompt_tokens?: number;
-  completion_tokens?: number;
-  inputTokens?: number;
-  outputTokens?: number;
-  promptTokens?: number;
-  completionTokens?: number;
-};
+function tokenCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function providerUsageOf(value: unknown): Usage | null {
+  if (typeof value !== "object" || value === null) return null;
+
+  const reported = value as Record<string, unknown>;
+  const inputTokens =
+    tokenCount(reported.input_tokens) ??
+    tokenCount(reported.prompt_tokens) ??
+    tokenCount(reported.inputTokens) ??
+    tokenCount(reported.promptTokens);
+  const outputTokens =
+    tokenCount(reported.output_tokens) ??
+    tokenCount(reported.completion_tokens) ??
+    tokenCount(reported.outputTokens) ??
+    tokenCount(reported.completionTokens);
+
+  if (inputTokens === null || outputTokens === null) return null;
+
+  return { inputTokens, outputTokens };
+}
 
 function usageOf(message: BaseMessage): Usage | null {
   const usageMetadata = AIMessage.isInstance(message) ? message.usage_metadata : undefined;
@@ -162,27 +175,11 @@ function usageOf(message: BaseMessage): Usage | null {
     };
   }
 
-  const metadata = message.response_metadata as {
-    usage?: ReportedUsage;
-    tokenUsage?: ReportedUsage;
-  };
-  const reported = metadata?.tokenUsage ?? metadata?.usage;
-  if (reported === undefined) return null;
+  const metadata = message.response_metadata;
+  if (typeof metadata !== "object" || metadata === null) return null;
 
-  const inputTokens =
-    reported.input_tokens ??
-    reported.prompt_tokens ??
-    reported.inputTokens ??
-    reported.promptTokens;
-  const outputTokens =
-    reported.output_tokens ??
-    reported.completion_tokens ??
-    reported.outputTokens ??
-    reported.completionTokens;
-
-  if (typeof inputTokens !== "number" || typeof outputTokens !== "number") return null;
-
-  return { inputTokens, outputTokens };
+  const reported = metadata as Record<string, unknown>;
+  return providerUsageOf(reported.tokenUsage) ?? providerUsageOf(reported.usage);
 }
 
 function refused(error: string, code: Refusal["code"] = "forbidden"): Result<object> {

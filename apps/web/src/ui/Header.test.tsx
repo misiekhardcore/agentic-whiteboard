@@ -9,16 +9,16 @@ import type { ShellUsage } from "./usage";
 import type { SessionActor } from "@/src/server/identity/types";
 
 const session: SessionActor = {
-  actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "org-1" },
+  actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
   person: { name: "Ada Lovelace", email: "ada@example.com", emailVerified: true, image: null },
-  account: { id: "org-1", organizationId: "org-1", name: "Personal account" },
+  organization: { id: "org-1", name: "Personal organization", personal: true },
   role: "member",
 };
 
 const navigation = navigationFor({
   actor: session.actor,
   role: session.role,
-  accountId: "org-1",
+  organizationId: "org-1",
 });
 
 const usage: ShellUsage = {
@@ -42,7 +42,7 @@ function textOf(next: ShellUsage | null): string {
 }
 
 describe("Header", () => {
-  it("shows the wordmark, the plan badge, the credits meter and the account initials", () => {
+  it("shows the wordmark, the plan badge, the credits meter and the organization initials", () => {
     const text = textOf(usage);
 
     expect(text).toContain("WorkspAIce");

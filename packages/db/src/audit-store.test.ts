@@ -14,7 +14,7 @@ function change(overrides: Partial<AuditChange> = {}): AuditChange {
   return {
     surface: "WORKSPACE",
     kind: "workspace.create",
-    accountId: "account-1",
+    organizationId: "org-1",
     workspaceId: "ws-1",
     targetSurfaceId: null,
     actorType: "PERSON",

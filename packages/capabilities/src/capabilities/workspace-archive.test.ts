@@ -2,7 +2,7 @@ import type { Actor, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
-import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
+import type { BillingContext, BillingGateway, BillingRecords } from "../billing/types";
 import { archiveWorkspace, invoke, restoreWorkspace } from "../index";
 import type { CapabilityContext, WorkspaceReader, WorkspaceRecord } from "../index";
 import { auditMatching } from "../testing";
@@ -11,26 +11,26 @@ const person: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 const outsider: Actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-2",
-  accountId: "account-2",
+  organizationId: "org-2",
 };
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Launch plan",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -40,10 +40,9 @@ const rooms: RoomOwnerPort = createInMemoryRoomOwner({ rooms: [] });
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
 
-const account: BillingAccount = {
-  owner: { ownerType: "person", ownerId: "account-1" },
-  name: "Ada",
-  personal: true,
+const billingContext: BillingContext = {
+  organization: { id: "org-1", name: "Ada", personal: true },
+  owner: { ownerType: "person", ownerId: "org-1" },
   role: null,
   activeMembers: 1,
   memberId: "member-1",
@@ -61,7 +60,7 @@ function recordsFor(planId: "free" | "pro"): BillingRecords {
 
 function billingFor(records: BillingRecords): BillingGateway {
   return {
-    account: () => Promise.resolve(account),
+    context: () => Promise.resolve(billingContext),
     records: () => Promise.resolve(records),
     checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
     portal: () => Promise.reject(new Error("billing.portal was not expected")),
@@ -152,7 +151,7 @@ describe("workspace.archive", () => {
     expect(archivals[0]?.actorUserId).toBe("user-1");
   });
 
-  it("refuses a workspace in another account without confirming it exists", async () => {
+  it("refuses a workspace in another organization without confirming it exists", async () => {
     const { context: capabilityContext, archivals } = context();
 
     const result = await invoke(
@@ -186,7 +185,7 @@ describe("workspace.restore", () => {
     expect(restorations).toEqual([
       {
         id: "ws-1",
-        accountId: "account-1",
+        organizationId: "org-1",
         actorUserId: "user-1",
         limit: 3,
         audit: auditMatching({
@@ -217,11 +216,11 @@ describe("workspace.restore", () => {
     const owner = createInMemoryRoomOwner({
       rooms: [
         {
-          room: { kind: "doc", id: "doc-1", accountId: "account-1" },
+          room: { kind: "doc", id: "doc-1", organizationId: "org-1" },
           content: { blocks: [] },
         },
         {
-          room: { kind: "canvas", id: "ws-1", accountId: "account-1" },
+          room: { kind: "canvas", id: "ws-1", organizationId: "org-1" },
           content: { shapes: [], bindings: [] },
         },
       ],
@@ -232,7 +231,7 @@ describe("workspace.restore", () => {
 
     await expect(
       owner.apply({
-        room: { kind: "doc", id: "doc-1", accountId: "account-1" },
+        room: { kind: "doc", id: "doc-1", organizationId: "org-1" },
         actor: person,
         idempotencyKey: "write-1",
         ops: [],
@@ -243,7 +242,7 @@ describe("workspace.restore", () => {
 
     await expect(
       owner.apply({
-        room: { kind: "doc", id: "doc-1", accountId: "account-1" },
+        room: { kind: "doc", id: "doc-1", organizationId: "org-1" },
         actor: person,
         idempotencyKey: "write-2",
         ops: [],

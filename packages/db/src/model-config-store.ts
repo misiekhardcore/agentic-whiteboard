@@ -9,7 +9,7 @@ import { modelConfig } from "./schema";
 export type ModelConfigDatabase = NodePgDatabase<Record<string, never>>;
 
 export type ModelConfigRecord = {
-  orgId: string;
+  organizationId: string;
   provider: ModelProvider;
   baseUrl: string | null;
   modelName: string;
@@ -22,13 +22,13 @@ export type ModelConfigRecord = {
 };
 
 export type ModelConfigFailure = {
-  orgId: string;
+  organizationId: string;
   reason: string;
   at: Date;
 };
 
 export type ModelConfigStores = {
-  find(orgId: string): Promise<ModelConfigRecord | null>;
+  find(organizationId: string): Promise<ModelConfigRecord | null>;
   save(record: ModelConfigRecord): Promise<void>;
   recordFailure(input: ModelConfigFailure): Promise<void>;
 };
@@ -39,11 +39,11 @@ export type ModelConfigStore = ModelConfigStores & {
 
 export function modelConfigStores(database: ModelConfigDatabase): ModelConfigStores {
   return {
-    async find(orgId) {
+    async find(organizationId) {
       const rows = await database
         .select()
         .from(modelConfig)
-        .where(eq(modelConfig.orgId, orgId))
+        .where(eq(modelConfig.organizationId, organizationId))
         .limit(1);
       return rows.at(0) ?? null;
     },
@@ -53,7 +53,7 @@ export function modelConfigStores(database: ModelConfigDatabase): ModelConfigSto
         .insert(modelConfig)
         .values(record)
         .onConflictDoUpdate({
-          target: modelConfig.orgId,
+          target: modelConfig.organizationId,
           set: {
             provider: record.provider,
             baseUrl: record.baseUrl,
@@ -68,11 +68,11 @@ export function modelConfigStores(database: ModelConfigDatabase): ModelConfigSto
         });
     },
 
-    async recordFailure({ orgId, reason, at }) {
+    async recordFailure({ organizationId, reason, at }) {
       await database
         .update(modelConfig)
         .set({ lastFailureReason: reason, lastFailedAt: at })
-        .where(eq(modelConfig.orgId, orgId));
+        .where(eq(modelConfig.organizationId, organizationId));
     },
   };
 }

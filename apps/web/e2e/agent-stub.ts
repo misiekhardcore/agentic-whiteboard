@@ -21,7 +21,7 @@ const channelSecret = process.env.AGENT_SERVICE_SECRET ?? "development-only-agen
 type RunRow = {
   conversation_id: string;
   workspace_id: string | null;
-  account_id: string;
+  organization_id: string;
   member_id: string;
   requested_by_user_id: string;
 };
@@ -74,7 +74,7 @@ async function runOf(runId: string): Promise<RunRow> {
 
   try {
     const result = await pool.query<RunRow>(
-      `select conversation_id, workspace_id, account_id, member_id, requested_by_user_id
+      `select conversation_id, workspace_id, organization_id, member_id, requested_by_user_id
          from "agent_run" where id = $1`,
       [runId],
     );
@@ -120,7 +120,7 @@ async function createOnCanvas(runId: string, text: string): Promise<ApplyAnswer 
       actor: {
         type: "agent",
         runId,
-        accountId: run.account_id,
+        organizationId: run.organization_id,
         requestedByUserId: run.requested_by_user_id,
         memberId: run.member_id,
       },

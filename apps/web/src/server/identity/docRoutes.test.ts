@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type RouteState = {
   session: SessionActor | null;
-  workspaceAccountId: string;
+  workspaceOrganizationId: string;
   saved: unknown[];
 };
 
 const state = vi.hoisted((): RouteState => ({
   session: null,
-  workspaceAccountId: "acct-a",
+  workspaceOrganizationId: "org-a",
   saved: [],
 }));
 
@@ -27,7 +27,7 @@ vi.mock("@/src/server/dependencies", () => ({
             ? {
                 id: "ws-a",
                 name: "Brief",
-                accountId: state.workspaceAccountId,
+                organizationId: state.workspaceOrganizationId,
                 docRoomId: "doc-a",
                 archived: false,
               }
@@ -62,21 +62,21 @@ import { POST as saveRoute } from "../../../app/api/doc/[workspaceId]/save/route
 
 import type { SessionActor } from "./types";
 
-function actorIn(accountId: string): SessionActor {
+function actorIn(organizationId: string): SessionActor {
   return {
     actor: {
       type: "user",
       userId: "user-1",
-      accountId,
-      memberId: accountId === "user-1" ? "member_personal_user-1" : `member-${accountId}`,
+      organizationId,
+      memberId: organizationId === "user-1" ? "member_personal_user-1" : `member-${organizationId}`,
     },
     person: { name: "Ada", email: "ada@example.com", emailVerified: true },
-    account: {
-      id: accountId,
-      organizationId: accountId === "user-1" ? null : accountId,
-      name: accountId === "user-1" ? "Ada" : "Demo account",
+    organization: {
+      id: organizationId,
+      name: organizationId === "user-1" ? "Ada" : "Demo organization",
+      personal: organizationId === "user-1",
     },
-    role: accountId === "user-1" ? null : "owner",
+    role: organizationId === "user-1" ? null : "owner",
   };
 }
 
@@ -91,7 +91,7 @@ function callSave(workspaceId = "ws-a") {
 
 beforeEach(() => {
   state.session = null;
-  state.workspaceAccountId = "acct-a";
+  state.workspaceOrganizationId = "org-a";
   state.saved = [];
 });
 
@@ -103,8 +103,8 @@ describe("document mutation routes", () => {
     expect(state.saved).toEqual([]);
   });
 
-  it("refuses a save rendered under account A when the session now says B", async () => {
-    state.session = actorIn("acct-b");
+  it("refuses a save rendered under organization A when the session now says B", async () => {
+    state.session = actorIn("org-b");
 
     const response = await callSave();
 
@@ -113,7 +113,7 @@ describe("document mutation routes", () => {
   });
 
   it("saves for the session that owns the workspace", async () => {
-    state.session = actorIn("acct-a");
+    state.session = actorIn("org-a");
 
     const response = await callSave();
 

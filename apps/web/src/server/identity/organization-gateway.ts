@@ -1,4 +1,4 @@
-import { AccountActionError } from "@v2/capabilities";
+import { OrganizationActionError } from "@v2/capabilities";
 import type {
   MemberRecord,
   MembershipRecord,
@@ -19,11 +19,14 @@ function roleOf(value: string | null): Role {
 
 function viewOf(row: OrganizationViewRow): OrganizationView {
   return {
-    account: row.account,
+    organization: row.organization,
     role: roleOf(row.role),
     facts: row.facts,
-    owned: row.owned.map((account) => ({ ...account, role: roleOf(account.role) })),
-    memberOf: row.memberOf.map((account) => ({ ...account, role: roleOf(account.role) })),
+    owned: row.owned.map((organization) => ({ ...organization, role: roleOf(organization.role) })),
+    memberOf: row.memberOf.map((organization) => ({
+      ...organization,
+      role: roleOf(organization.role),
+    })),
     members: row.members.map((person) => ({ ...person, role: roleOf(person.role) })),
     invitations: row.invitations.map((invitation) => ({
       ...invitation,
@@ -80,24 +83,24 @@ function providerCode(error: unknown): string | undefined {
   return typeof body.code === "string" ? body.code : undefined;
 }
 
-function providerError(error: unknown): AccountActionError {
+function providerError(error: unknown): OrganizationActionError {
   const code = providerCode(error);
   if (code !== undefined) {
     const known = PROVIDER_MESSAGES[code];
-    if (known !== undefined) return new AccountActionError(known.code, known.message);
+    if (known !== undefined) return new OrganizationActionError(known.code, known.message);
   }
 
   console.error(
     "[identity] organization call failed:",
     error instanceof Error ? error.message : error,
   );
-  return new AccountActionError("unavailable", "That change could not be saved right now.");
+  return new OrganizationActionError("unavailable", "That change could not be saved right now.");
 }
 
 export function organizationGateway(headers?: Headers): OrganizationGateway {
   function requireHeaders(): Headers {
     if (headers === undefined) {
-      throw new AccountActionError("unavailable", "That change is not available here.");
+      throw new OrganizationActionError("unavailable", "That change is not available here.");
     }
     return headers;
   }
@@ -149,7 +152,7 @@ export function organizationGateway(headers?: Headers): OrganizationGateway {
         now: new Date(),
       });
       if (!revoked) {
-        throw new AccountActionError("invalid-input", "That member could not be found.");
+        throw new OrganizationActionError("invalid-input", "That member could not be found.");
       }
     },
 

@@ -143,7 +143,7 @@ describeRoomOwnerContract("the document room owner", () => {
   const room: RoomRef = {
     kind: "doc",
     id: `doc-conformance-${fixtureNumber++}`,
-    accountId: "account-1",
+    organizationId: "org-1",
   };
 
   stores.rooms.add(room.id);
@@ -183,7 +183,7 @@ describeRoomOwnerContract("the document room owner", () => {
   const fixture: RoomOwnerFixture = {
     owner: serviceOwner(),
     room,
-    actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
+    actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
     seedContent,
     applyOps,
     appliedContent: {

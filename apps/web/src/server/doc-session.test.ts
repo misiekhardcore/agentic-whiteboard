@@ -11,20 +11,24 @@ const actor: UserActor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 };
 const outsider: UserActor = {
   memberId: "member-1",
   type: "user",
   userId: "user-2",
-  accountId: "account-2",
+  organizationId: "org-2",
 };
 
 function sessionOf(who: UserActor): SessionActor {
   return {
     actor: who,
     person: { name: "Ada", email: "ada@example.com", emailVerified: true },
-    account: { id: who.accountId, organizationId: who.accountId, name: "Demo account" },
+    organization: {
+      id: who.organizationId,
+      name: who.organizationId === who.userId ? "Ada" : "Demo organization",
+      personal: who.organizationId === who.userId,
+    },
     role: "owner",
   };
 }
@@ -38,7 +42,7 @@ const service: DocService = {
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Product brief",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -61,7 +65,7 @@ vi.mock("@/src/server/dependencies", async () => {
       rooms: contracts.createInMemoryRoomOwner({
         rooms: [
           {
-            room: { kind: "doc", id: "doc-1", accountId: "account-1" },
+            room: { kind: "doc", id: "doc-1", organizationId: "org-1" },
             content: {},
             revision: "rev-1",
           },
@@ -117,7 +121,7 @@ describe("loadDocSession", () => {
     ).toMatchObject({
       userId: "user-1",
       roomId: "doc-1",
-      accountId: "account-1",
+      organizationId: "org-1",
       permission: "write",
       readOnly: false,
     });
@@ -145,7 +149,7 @@ describe("loadDocSession", () => {
     ).toMatchObject({ permission: "read", readOnly: true });
   });
 
-  it("refuses a workspace in another account", async () => {
+  it("refuses a workspace in another organization", async () => {
     const session = await loadDocSession({
       workspaceId: "ws-1",
       session: sessionOf(outsider),

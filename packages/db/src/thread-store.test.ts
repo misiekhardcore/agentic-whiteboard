@@ -26,8 +26,8 @@ beforeEach(async () => {
     { id: "member-ada-org2", organizationId: "org-2", userId: "user-ada", role: "owner" },
   ]);
   await database.insert(workspace).values([
-    { id: "ws-1", accountId: "org-1", name: "Launch plan", docRoomId: "room-1" },
-    { id: "ws-secret", accountId: "org-2", name: "Secret", docRoomId: "room-2" },
+    { id: "ws-1", organizationId: "org-1", name: "Launch plan", docRoomId: "room-1" },
+    { id: "ws-secret", organizationId: "org-2", name: "Secret", docRoomId: "room-2" },
   ]);
 
   store = threadStores(database as unknown as ThreadDatabase);
@@ -62,7 +62,7 @@ describe("the chat thread store", () => {
     await expect(store.findById(thread.id)).resolves.toMatchObject({ id: thread.id });
   });
 
-  it("never joins a workspace name from another account", async () => {
+  it("never joins a workspace name from another organization", async () => {
     const thread = await openThread({ workspaceId: "ws-secret" });
 
     expect(thread.workspaceName).toBeNull();
@@ -102,7 +102,7 @@ describe("the chat thread store", () => {
 
   it("lists only the threads in the membership it is asked for", async () => {
     const elsewhere = await openThread({
-      title: "Other account",
+      title: "Other organization",
       memberId: "member-ada-org2",
       workspaceId: null,
     });
@@ -111,7 +111,7 @@ describe("the chat thread store", () => {
       memberId: "member-grace-org1",
       workspaceId: null,
     });
-    const here = await openThread({ title: "This account", workspaceId: null });
+    const here = await openThread({ title: "This organization", workspaceId: null });
 
     const list = await store.listForMember({
       memberId: "member-ada-org2",

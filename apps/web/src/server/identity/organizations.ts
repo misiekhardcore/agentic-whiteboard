@@ -33,7 +33,7 @@ const CREATE_ORGANIZATION_IP: WindowRule = {
   windowMs: HOUR,
 };
 
-export type AccountResult =
+export type OrganizationResult =
   { ok: true; notice: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 function waitSentence(retryAfterSeconds: number): string {
@@ -44,7 +44,7 @@ function waitSentence(retryAfterSeconds: number): string {
   return `Too many attempts. Try again in ${wait}.`;
 }
 
-function refusalResult(refusal: Refusal): AccountResult {
+function refusalResult(refusal: Refusal): OrganizationResult {
   return {
     ok: false,
     error: refusal.error,
@@ -72,7 +72,7 @@ export async function createOrganization({
   headers: Headers;
   now?: number;
   store?: RateLimitStore;
-}): Promise<AccountResult> {
+}): Promise<OrganizationResult> {
   const attempts = [
     {
       rule: CREATE_ORGANIZATION_ADDRESS,
@@ -94,24 +94,24 @@ export async function createOrganization({
   return { ok: true, notice: "Organization created." };
 }
 
-export async function switchAccount({
+export async function switchOrganization({
   organizationId,
   headers,
 }: {
   organizationId: string;
   headers: Headers;
-}): Promise<AccountResult> {
+}): Promise<OrganizationResult> {
   try {
     await auth.api.setActiveOrganization({ body: { organizationId }, headers });
   } catch (error) {
     console.error(
-      "[identity] switching account failed:",
+      "[identity] switching organization failed:",
       error instanceof Error ? error.message : error,
     );
-    return { ok: false, error: "That account could not be opened. Try again." };
+    return { ok: false, error: "That organization could not be opened. Try again." };
   }
 
-  return { ok: true, notice: "Account switched." };
+  return { ok: true, notice: "Organization switched." };
 }
 
 export async function inviteMember({
@@ -124,7 +124,7 @@ export async function inviteMember({
   role: Role;
   session: SessionActor;
   headers: Headers;
-}): Promise<AccountResult> {
+}): Promise<OrganizationResult> {
   const result = await invoke(memberInvite, capabilityContext(session, headers), { email, role });
   if (!result.ok) return refusalResult(result);
 
@@ -139,7 +139,7 @@ export async function removeMember({
   memberId: string;
   session: SessionActor;
   headers: Headers;
-}): Promise<AccountResult> {
+}): Promise<OrganizationResult> {
   const result = await invoke(memberRemove, capabilityContext(session, headers), { memberId });
   if (!result.ok) return refusalResult(result);
 
@@ -156,7 +156,7 @@ export async function changeMemberRole({
   role: Role;
   session: SessionActor;
   headers: Headers;
-}): Promise<AccountResult> {
+}): Promise<OrganizationResult> {
   const result = await invoke(memberChangeRole, capabilityContext(session, headers), {
     memberId,
     role,
@@ -176,7 +176,7 @@ export async function updateOrganization({
   logo?: { contentType: string; bytes: ArrayBuffer } | null;
   session: SessionActor;
   headers: Headers;
-}): Promise<AccountResult> {
+}): Promise<OrganizationResult> {
   const changes: { name?: string; logo?: { contentType: string; bytes: ArrayBuffer } | null } = {};
   if (name !== undefined) changes.name = name;
   if (logo !== undefined) changes.logo = logo;

@@ -5,18 +5,18 @@ import type { Page } from "@playwright/test";
 
 import {
   enterDemoWorkspace,
-  joinDemoAccount,
+  joinDemoOrganization,
   queryDb,
-  setActiveDemoAccount,
+  setActiveDemoOrganization,
   signUp,
 } from "./support";
 
-async function openAccountMenu(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Account menu" }).click();
+async function openOrganizationMenu(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Organization menu" }).click();
 }
 
 async function signOut(page: Page): Promise<void> {
-  await openAccountMenu(page);
+  await openOrganizationMenu(page);
   await page.getByRole("menuitem", { name: "Sign out" }).click();
 }
 
@@ -24,14 +24,14 @@ test("signing up lands on the dashboard and survives a reload", async ({ page })
   const person = await signUp(page);
 
   await expect(page.getByRole("heading", { name: "What are we planning today?" })).toBeVisible();
-  await openAccountMenu(page);
+  await openOrganizationMenu(page);
   await expect(page.getByText(person.email)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByText("Nothing yet.")).toBeVisible();
 
   await page.reload();
 
-  await openAccountMenu(page);
+  await openOrganizationMenu(page);
   await expect(page.getByText(person.email)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("heading", { name: "What are we planning today?" })).toBeVisible();
@@ -60,8 +60,8 @@ test("a wrong password and an unknown address answer the same sentence", async (
 
 test("a signed-out workspace visit returns to that exact route after sign-in", async ({ page }) => {
   const person = await signUp(page);
-  await joinDemoAccount(person.email);
-  await setActiveDemoAccount(page);
+  await joinDemoOrganization(person.email);
+  await setActiveDemoOrganization(page);
   await signOut(page);
   await page.waitForURL((url) => url.pathname === "/sign-in");
 
@@ -149,7 +149,7 @@ test("a reset link sets a new password and ends the sessions opened before it", 
   }
 });
 
-test("a workspace in another account is not found and does not switch the account", async ({
+test("a workspace in another organization is not found and does not switch the organization", async ({
   page,
   browser,
 }) => {

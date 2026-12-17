@@ -47,7 +47,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
     : null;
 
   const allowance =
-    view.account.ownerType === "organization"
+    view.organization.ownerType === "organization"
       ? `Every seat gets ${formatCreditsPerMonth(view.plan.creditsPerMonth)}. These are your own credits, not a shared pool.`
       : formatCreditsPerMonth(view.plan.creditsPerMonth);
 
@@ -56,15 +56,15 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
       <header className="stack-tight">
         <h1 className="font-display text-h2 font-semibold">Billing</h1>
         <p className="text-sm text-muted-foreground">
-          What {view.account.name} pays for, and what every plan includes.
+          What {view.organization.name} pays for, and what every plan includes.
         </p>
       </header>
 
       {view.canManage ? null : (
         <Alert>
           <AlertDescription>
-            Only owners and admins can change the plan. You can still see what this account pays
-            for.
+            Only owners and admins can change the plan. You can still see what this organization
+            pays for.
           </AlertDescription>
         </Alert>
       )}
@@ -92,7 +92,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
             <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div>
                 <dt className="text-muted-foreground">Owner</dt>
-                <dd className="font-medium">{view.account.name}</dd>
+                <dd className="font-medium">{view.organization.name}</dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Seats</dt>
@@ -162,7 +162,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
           <Alert>
             <AlertDescription>
               You chose the {chosenCard.plan.name} plan. Open its checkout below to finish; this
-              account stays on {view.plan.name} until the payment is confirmed.
+              organization stays on {view.plan.name} until the payment is confirmed.
             </AlertDescription>
           </Alert>
         )}

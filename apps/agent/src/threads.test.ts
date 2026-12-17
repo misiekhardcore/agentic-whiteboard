@@ -206,7 +206,7 @@ function graphDeps(checkpointer: MemorySaver, conversationId: string): AgentGrap
       conversationId,
       messageId: "",
       workspaceId: null,
-      accountId: "account-1",
+      organizationId: "org-1",
       memberId: "member-1",
       requestedByUserId: "user-ada",
     },

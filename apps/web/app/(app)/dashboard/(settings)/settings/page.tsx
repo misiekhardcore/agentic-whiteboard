@@ -32,7 +32,7 @@ export default async function SettingsPage() {
       <header className="stack-tight">
         <h1 className="font-display text-h2 font-semibold">Profile</h1>
         <p className="text-muted-foreground text-sm">
-          Your name, picture and preferences follow you to every account and every device.
+          Your name, picture and preferences follow you to every organization and every device.
         </p>
       </header>
 

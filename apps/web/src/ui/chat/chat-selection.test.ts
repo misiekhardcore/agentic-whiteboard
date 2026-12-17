@@ -42,7 +42,7 @@ describe("the selected chat across reloads", () => {
     expect(readSelectedThread(storage, "personal")).toBeNull();
   });
 
-  it("keeps a separate selection for each account", () => {
+  it("keeps a separate selection for each organization", () => {
     const storage = memoryStorage();
 
     rememberSelectedThread(storage, "thread-personal", "personal");

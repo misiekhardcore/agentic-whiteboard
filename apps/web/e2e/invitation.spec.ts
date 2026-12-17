@@ -14,7 +14,7 @@ test("the invited person joins once and a second acceptance is refused", async (
 
   await queryDb(
     `insert into invitation (id, organization_id, email, role, status, expires_at, inviter_id)
-       select $1, 'acct_demo', $2, 'admin', 'pending', now() + interval '1 day', id
+       select $1, 'org_demo', $2, 'admin', 'pending', now() + interval '1 day', id
          from "user" where email = $3`,
     [invitationId, inviteeEmail, inviter.email],
   );
@@ -26,7 +26,7 @@ test("the invited person joins once and a second acceptance is refused", async (
     await signUpWithEmail(inviteePage, { name: "Invitee", email: inviteeEmail });
     await inviteePage.goto(`/invite/${invitationId}`);
 
-    await expect(inviteePage.getByText("Join Demo account")).toBeVisible();
+    await expect(inviteePage.getByText("Join Demo organization")).toBeVisible();
     await expect(inviteePage.getByText(/to join as admin/)).toBeVisible();
     await expect(inviteePage.getByText(/E2E person invited/)).toBeVisible();
 
@@ -36,7 +36,7 @@ test("the invited person joins once and a second acceptance is refused", async (
     const members = await queryDb<{ role: string }>(
       `select m.role from member m
          join "user" u on u.id = m.user_id
-        where u.email = $1 and m.organization_id = 'acct_demo'`,
+        where u.email = $1 and m.organization_id = 'org_demo'`,
       [inviteeEmail],
     );
     expect(members.map((member) => member.role)).toEqual(["admin"]);

@@ -13,7 +13,7 @@ export default async function SettingsLayout({ children }: { children: ReactNode
   const navigation = navigationFor({
     actor: session.actor,
     role: session.role,
-    accountId: session.actor.accountId,
+    organizationId: session.actor.organizationId,
   });
 
   return (

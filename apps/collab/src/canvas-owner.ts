@@ -42,7 +42,7 @@ export type TldrawCanvasRoomOptions = {
   room: TLSocketRoom;
   state: CanvasRoomStateStore;
   roomId: string;
-  accountId: string;
+  organizationId: string;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -116,7 +116,7 @@ export class TldrawCanvasRoom implements RoomOwnerPort {
   constructor(options: TldrawCanvasRoomOptions) {
     this.room = options.room;
     this.state = options.state;
-    this.reference = { kind: "canvas", id: options.roomId, accountId: options.accountId };
+    this.reference = { kind: "canvas", id: options.roomId, organizationId: options.organizationId };
   }
 
   private held(room: RoomRef): CanvasRoomState {
@@ -263,16 +263,16 @@ export function createCanvasRoom({
   db,
   state,
   roomId,
-  accountId,
+  organizationId,
 }: {
   db: DatabaseSync;
   state: CanvasRoomStateStore;
   roomId: string;
-  accountId: string;
+  organizationId: string;
 }): CanvasRoom {
   const storage = new SQLiteSyncStorage({ sql: new NodeSqliteWrapper(db) });
   const room = new TLSocketRoom({ storage, schema: createTLSchema() });
-  const owner = new TldrawCanvasRoom({ room, state, roomId, accountId });
+  const owner = new TldrawCanvasRoom({ room, state, roomId, organizationId });
 
   return {
     room,

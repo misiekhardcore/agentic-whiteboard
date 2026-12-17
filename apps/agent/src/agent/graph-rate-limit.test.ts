@@ -16,7 +16,7 @@ const run: AgentRunContext = {
   conversationId: "conversation-1",
   messageId: "message-1",
   workspaceId: "ws-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   memberId: "member-1",
   requestedByUserId: "user-ada",
 };

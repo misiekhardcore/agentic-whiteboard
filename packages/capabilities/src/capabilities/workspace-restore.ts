@@ -28,14 +28,11 @@ export const restoreWorkspace = defineCapability<
     const actorUserId =
       context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId;
 
-    const limit = await workspaceLimitFor(context, {
-      accountId: workspace.accountId,
-      userId: actorUserId,
-    });
+    const limit = await workspaceLimitFor(context, { memberId: context.actor.memberId });
 
     const outcome = await context.workspaces.restoreWithinLimit({
       id: workspace.id,
-      accountId: workspace.accountId,
+      organizationId: workspace.organizationId,
       actorUserId,
       limit: limit.limit,
       audit: auditSubjectOf(context, _input),
@@ -47,19 +44,19 @@ export const restoreWorkspace = defineCapability<
       context.rooms.restore?.({
         kind: "doc",
         id: workspace.docRoomId,
-        accountId: workspace.accountId,
+        organizationId: workspace.organizationId,
       }),
       context.rooms.restore?.({
         kind: "canvas",
         id: workspace.canvasRoomId ?? workspace.id,
-        accountId: workspace.accountId,
+        organizationId: workspace.organizationId,
       }),
     ]);
 
     return success({ workspaceId: workspace.id, archived: false as const });
   },
   changes: (output) => [
-    { key: CHANGE_KEYS.workspaces, scope: "account" },
-    { key: CHANGE_KEYS.workspace(output.workspaceId), scope: "account" },
+    { key: CHANGE_KEYS.workspaces, scope: "organization" },
+    { key: CHANGE_KEYS.workspace(output.workspaceId), scope: "organization" },
   ],
 });

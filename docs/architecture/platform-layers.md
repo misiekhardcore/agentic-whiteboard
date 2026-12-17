@@ -17,7 +17,7 @@ Next process:
   successful write touched
   ([capabilities](capabilities.md), [live-updates](live-updates.md)).
 - **The actor as a participant.** `UserActor | AgentActor` with `onBehalfOf`, so
-  the agent is a member of the room rather than a service account with a bypass.
+  the agent is a member of the room rather than a service organization with a bypass.
 - **The room-owner split.** PR #53 puts the browser socket, the token
   and the authoritative `TLSocketRoom` in a separate `canvas-service`; the app
   owns access decisions, the service owns the connection and the room.
@@ -35,10 +35,10 @@ while a kept abstraction outlives the code that justified it. So the rule for
 every decision below is **the design that is correct on its own terms**, not the
 one that maps onto today's files.
 
-Two words, to keep the rest readable. **Account** is the active organization
-(`organizationId` in the schema); **org id** below means that column. **Room
-owner** is the one process allowed to hold a piece of content's CRDT and apply
-writes to it.
+Two words, to keep the rest readable. **Organization** is the active organization
+(`organizationId` in the schema); **organization id** below means that column.
+**Room owner** is the one process allowed to hold a piece of content's CRDT and
+apply writes to it.
 
 ## 0. Axioms
 
@@ -98,7 +98,7 @@ Three trust boundaries, and each has exactly one enforcement point:
 | Layer | Package / process                              | Owns                                                            |
 | ----- | ---------------------------------------------- | --------------------------------------------------------------- |
 | L0    | pnpm workspaces, `packages/*`, `apps/*`        | module boundaries that the compiler enforces, not a lint rule   |
-| L1    | `apps/web` + better-auth                       | identity, accounts, members, roles, invites, token minting      |
+| L1    | `apps/web` + better-auth                       | identity, organizations, members, roles, invites, token minting      |
 | L2    | `packages/capabilities`                        | `can()`, the policy matrix, the actor type                      |
 | L3    | `packages/capabilities` + `packages/contracts` | capability definitions, `invoke`, the `RoomOwnerPort` port      |
 | L4    | `apps/collab`, `canvas-service`                | the only writers of content; sockets, snapshots, presence       |
@@ -158,21 +158,21 @@ change touched. The trigger is a build-time threshold, not a package count, so
 adding the doc service or the database package cannot fire it, and the skeleton's
 warm build is a few seconds.
 
-### L1 — Identity and accounts
+### L1 — Identity and organizations
 
 better-auth with `organization`, `jwt` (JWKS) and `access-control`, in its own
-Postgres schema. Every person gets a personal account at sign-up, so every
-resource has an org id from its first row.
+Postgres schema. Every person gets a personal organization at sign-up, so every
+resource has an organization id from its first row.
 
 Two additions beyond v1:
 
 - **The app mints room tokens, not better-auth.** PR #53's shape: a route runs
   the access check, decides `readOnly` from the resource's lifecycle, and signs a
-  minute-long token carrying actor, room, org id and permission. The room owner
+  minute-long token carrying actor, room, organization id and permission. The room owner
   verifies it and re-checks membership at apply. Reuse it for docs and for the
   agent's run credential rather than inventing a second scheme.
 - **The agent never gets a person's session.** A run gets its own token: `runId`,
-  org id, `requestedByUserId`, the granted action set, and a TTL. `can()`
+  organization id, `requestedByUserId`, the granted action set, and a TTL. `can()`
   intersects the requesting person's role with that set, so a run can do _less_
   than its requester, never more.
 
@@ -274,7 +274,7 @@ moment someone edits above it.
 Postgres owns comments, tasks, notifications, run status, proposals, audit and
 the credit ledger, with `organizationId` on every table and no RLS as the primary
 guard: the server checks `can()` on the way in and every read is scoped by the
-actor's account.
+actor's organization.
 
 **Decision: keep Supabase Realtime for change delivery.** The stack already hosts
 Postgres, the token route and the topic policy exist and are covered by two CI
@@ -288,7 +288,7 @@ The composition itself is part of the tree: `supabase/` is the
 workspace's only database, and `pnpm db:up` is the only command that starts one
 ([self-hosted-stack](self-hosted-stack.md)).
 
-The `org_id`-and-RLS shape in the brief is the one thing to avoid: two
+The `organization_id`-and-RLS shape in the brief is the one thing to avoid: two
 authorization mechanisms over one dataset will disagree, and the disagreement
 will be found by a user rather than a test.
 
@@ -348,7 +348,7 @@ backups are restore-tested.
 Epic, out of scope for this cut. Invariants: every capability call and every
 agent superstep writes a ledger row, so tracing is a query rather than a vendor;
 an injection suite runs document content through the graph and asserts that no
-write commits without an approval; usage is metered per run and per account, and
+write commits without an approval; usage is metered per run and per organization, and
 the hard stop is tested.
 
 ## 3. The write path
@@ -412,12 +412,12 @@ writes and idempotency are not, and they decide the shape of the agent's tools.
 | 3   | `canvas-service` from #53 plus a service-authenticated `apply`                          | an agent can edit a canvas without a socket (the spike)    |
 | 4   | `apps/agent`: graph, `reason`/`act`, one read + one write with approval, restart resume | durability, the gate, and the transcript as the only copy  |
 | 5   | `apps/web`: chat panel, both editors, proposal UI, attribution                          | the loop a person actually uses                            |
-| 6   | Accounts, invites, roles, run tokens                                                    | tenancy over a working product, not before it              |
+| 6   | Organizations, invites, roles, run tokens                                                    | tenancy over a working product, not before it              |
 | 7   | Comments (anchors), tasks, notifications, audit                                         | metadata without a second copy of content                  |
 | 8   | Dashboard conversion agent, board, billing and credits                                  | parity with v1                                             |
 
 Metering at slice 4 is a stub: the graph enforces a step budget, and the ledger is
-added at slice 8, because a hard stop needs the account model from slice 6.
+added at slice 8, because a hard stop needs the organization model from slice 6.
 
 **v2 gets its own database.** Its own migrations, its own checkpointer schema,
 v1 left runnable on `main` for lookup. Sharing a schema between a version being

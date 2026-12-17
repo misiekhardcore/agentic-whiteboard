@@ -9,8 +9,7 @@ import { database } from "../database";
 
 import { identityStore } from "./identityStore";
 import { sendIdentityMail } from "./mail";
-import { identityMembershipOf } from "./membershipOf";
-import { resolveAccountMembership } from "./resolveAccountMembership";
+import { resolveMembership } from "./resolveMembership";
 
 export function appOrigin(): string {
   return optional(process.env, "WEB_URL", "http://localhost:3000").replace(/\/$/, "");
@@ -89,19 +88,15 @@ export const auth = betterAuth({
           const activeOrganizationId: unknown = session.activeOrganizationId;
           const activeId = typeof activeOrganizationId === "string" ? activeOrganizationId : null;
           const store = identityStore();
-          const { account, membership } = await resolveAccountMembership({
+          const membership = await resolveMembership({
             userId: user.id,
-            personName: user.name,
             activeOrganizationId: activeId,
-            membership: async (organizationId, userId) => {
-              const row = await store.membership(organizationId, userId);
-              return row === null ? null : identityMembershipOf(row);
-            },
+            membership: (input) => store.sessionMembership(input),
           });
 
           return {
-            accountId: account.id,
-            memberId: membership?.memberId ?? null,
+            organizationId: membership.organizationId,
+            memberId: membership.memberId,
           };
         },
       },

@@ -20,7 +20,7 @@ export function storedImageId(value: string | null): string | null {
 export async function storeImage(
   context: CapabilityContext,
   input: {
-    accountId: string;
+    organizationId: string;
     uploadedByUserId: string;
     contentType: string;
     bytes: ArrayBuffer;
@@ -43,7 +43,7 @@ export async function storeImage(
     await context.mediaRows.insert({
       id,
       uploadedByUserId: input.uploadedByUserId,
-      accountId: input.accountId,
+      organizationId: input.organizationId,
       contentType,
       byteSize: input.bytes.byteLength,
       storageKey: id,

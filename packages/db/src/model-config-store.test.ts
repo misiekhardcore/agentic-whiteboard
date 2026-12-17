@@ -14,7 +14,7 @@ const SAVED_AT = new Date("2026-12-15T09:00:00Z");
 const FAILED_AT = new Date("2026-12-15T09:05:00Z");
 
 const record = {
-  orgId: "org-1",
+  organizationId: "org-1",
   provider: "openai" as const,
   baseUrl: "https://api.openai.com/v1",
   modelName: "gpt-4.1-mini",
@@ -35,7 +35,7 @@ beforeEach(async () => {
 });
 
 describe("the model config store", () => {
-  it("finds nothing for an account that never saved a model", async () => {
+  it("finds nothing for an organization that never saved a model", async () => {
     await expect(store.find("org-1")).resolves.toBeNull();
   });
 
@@ -46,7 +46,7 @@ describe("the model config store", () => {
     await expect(store.find("user-ada")).resolves.toBeNull();
   });
 
-  it("keeps one row per account and overwrites it on the next save", async () => {
+  it("keeps one row per organization and overwrites it on the next save", async () => {
     await store.save(record);
 
     const next = {
@@ -68,7 +68,7 @@ describe("the model config store", () => {
     await store.save(record);
 
     await store.recordFailure({
-      orgId: "org-1",
+      organizationId: "org-1",
       reason: "model-unauthorized: invalid api key",
       at: FAILED_AT,
     });
@@ -80,18 +80,18 @@ describe("the model config store", () => {
     });
   });
 
-  it("ignores a failure for an account with no row", async () => {
+  it("ignores a failure for an organization with no row", async () => {
     await expect(
       store.recordFailure({
-        orgId: "org-missing",
+        organizationId: "org-missing",
         reason: "model-rate-limited",
         at: FAILED_AT,
       }),
     ).resolves.toBeUndefined();
   });
 
-  it("refuses a configuration for an account that is not an organization", async () => {
-    await expect(store.save({ ...record, orgId: "org-missing" })).rejects.toThrow();
+  it("refuses a configuration for an organization that is not an organization", async () => {
+    await expect(store.save({ ...record, organizationId: "org-missing" })).rejects.toThrow();
   });
 
   it("removes the configuration when its organization is deleted", async () => {

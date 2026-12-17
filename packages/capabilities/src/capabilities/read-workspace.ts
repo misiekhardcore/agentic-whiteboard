@@ -31,7 +31,7 @@ export const readWorkspace = defineCapability<
       const snapshot = await context.rooms.snapshot({
         kind: "doc",
         id: workspace.docRoomId,
-        accountId: workspace.accountId,
+        organizationId: workspace.organizationId,
       });
       revision = snapshot.revision;
     } catch (error) {

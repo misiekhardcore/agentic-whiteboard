@@ -10,20 +10,20 @@ const actor = {
   memberId: "member-1",
   type: "user",
   userId: "user-1",
-  accountId: "account-1",
+  organizationId: "org-1",
 } as const;
 
 const session: SessionActor = {
   actor,
   person: { name: "Ada", email: "ada@example.com", emailVerified: true },
-  account: { id: "account-1", organizationId: "account-1", name: "Demo account" },
+  organization: { id: "org-1", name: "Demo organization", personal: false },
   role: "owner",
 };
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Product brief",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -69,7 +69,7 @@ beforeEach(() => {
   state.rooms = createInMemoryRoomOwner({
     rooms: [
       {
-        room: { kind: "doc", id: "doc-1", accountId: "account-1" },
+        room: { kind: "doc", id: "doc-1", organizationId: "org-1" },
         content: {},
         revision: "rev-1",
       },

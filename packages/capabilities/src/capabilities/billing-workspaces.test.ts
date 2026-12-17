@@ -2,24 +2,23 @@ import type { Actor } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
 import { absentPorts } from "../absent-ports";
-import type { BillingAccount, BillingRecords } from "../billing/types";
+import type { BillingContext, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { billingRead, invoke } from "../index";
 
 const person: Actor = {
   memberId: "member-1",
   type: "user",
-  userId: "account-1",
-  accountId: "account-1",
+  userId: "org-1",
+  organizationId: "org-1",
 };
 
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
 
-const account: BillingAccount = {
-  owner: { ownerType: "person", ownerId: "account-1" },
-  name: "Ada",
-  personal: true,
+const billingContext: BillingContext = {
+  organization: { id: "org-1", name: "Ada", personal: true },
+  owner: { ownerType: "person", ownerId: "org-1" },
   role: null,
   activeMembers: 1,
   memberId: "member-1",
@@ -41,20 +40,20 @@ function context(records: BillingRecords, active: number): CapabilityContext {
     workspaces: { ...absentPorts.workspaces, countActive: () => Promise.resolve(active) },
     billing: {
       ...absentPorts.billing,
-      account: () => Promise.resolve(account),
+      context: () => Promise.resolve(billingContext),
       records: () => Promise.resolve(records),
     },
   };
 }
 
 describe("billing.read and the workspace count", () => {
-  it("states the account's active workspaces against the plan's limit", async () => {
+  it("states the organization's active workspaces against the plan's limit", async () => {
     const result = await invoke(billingRead, context(recordsFor("free"), 2), {});
 
     expect(result).toMatchObject({ ok: true, view: { workspaces: { used: 2, limit: 3 } } });
   });
 
-  it("counts against the account that holds the workspaces, not one person's", async () => {
+  it("counts against the organization that holds the workspaces, not one person's", async () => {
     let counted: string | null = null;
     const result = await invoke(
       billingRead,
@@ -62,8 +61,8 @@ describe("billing.read and the workspace count", () => {
         ...context(recordsFor("free"), 1),
         workspaces: {
           ...absentPorts.workspaces,
-          countActive: (accountId) => {
-            counted = accountId;
+          countActive: (organizationId) => {
+            counted = organizationId;
             return Promise.resolve(1);
           },
         },
@@ -71,7 +70,7 @@ describe("billing.read and the workspace count", () => {
       {},
     );
 
-    expect(counted).toBe("account-1");
+    expect(counted).toBe("org-1");
     expect(result).toMatchObject({ ok: true });
   });
 

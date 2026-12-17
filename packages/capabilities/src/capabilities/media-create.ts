@@ -63,7 +63,7 @@ export const mediaCreate = defineCapability<
       await context.mediaRows.insert({
         id,
         uploadedByUserId: context.actor.userId,
-        accountId: workspace.accountId,
+        organizationId: workspace.organizationId,
         contentType,
         byteSize: input.bytes.byteLength,
         storageKey: id,

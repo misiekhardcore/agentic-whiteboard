@@ -2,18 +2,18 @@ import type { Refusal } from "@v2/contracts";
 
 import { refusal } from "./result";
 
-export class AccountActionError extends Error {
+export class OrganizationActionError extends Error {
   readonly code: "invalid-input" | "conflict" | "unavailable";
 
   constructor(code: "invalid-input" | "conflict" | "unavailable", message: string) {
     super(message);
-    this.name = "AccountActionError";
+    this.name = "OrganizationActionError";
     this.code = code;
   }
 }
 
-export function accountRefusal(error: unknown): Refusal {
-  if (error instanceof AccountActionError) {
+export function organizationRefusal(error: unknown): Refusal {
+  if (error instanceof OrganizationActionError) {
     return refusal(error.code, error.message);
   }
 

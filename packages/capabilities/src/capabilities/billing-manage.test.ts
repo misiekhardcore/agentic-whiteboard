@@ -2,35 +2,38 @@ import type { Actor } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import { absentPorts } from "../absent-ports";
-import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
+import type { BillingContext, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { billingCheckout, billingPortal, invoke } from "../index";
 
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
 
-const person: Actor = { memberId: "member-1", type: "user", userId: "user-1", accountId: "user-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "user-1",
+};
 const agent: Actor = {
   memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "org-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
-const personal: BillingAccount = {
+const personal: BillingContext = {
+  organization: { id: "user-1", name: "Ada", personal: true },
   owner: { ownerType: "person", ownerId: "user-1" },
-  name: "Ada",
-  personal: true,
   role: null,
   activeMembers: 1,
   memberId: "member-1",
 };
 
-const organization = (role: "owner" | "admin" | "member"): BillingAccount => ({
+const organization = (role: "owner" | "admin" | "member"): BillingContext => ({
+  organization: { id: "org-1", name: "Demo organization", personal: false },
   owner: { ownerType: "organization", ownerId: "org-1" },
-  name: "Demo account",
-  personal: false,
   role,
   activeMembers: 3,
   memberId: "member-1",
@@ -51,16 +54,16 @@ function context(actor: Actor, billing: BillingGateway): CapabilityContext {
   return { actor, billing };
 }
 
-const ownerActor: Actor = { ...person, accountId: "org-1" };
+const ownerActor: Actor = { ...person, organizationId: "org-1" };
 
 describe("billing.checkout", () => {
-  it("opens checkout with the selected price and the account's seat count", async () => {
+  it("opens checkout with the selected price and the organization's seat count", async () => {
     const checkout = vi.fn<BillingGateway["checkout"]>(() =>
       Promise.resolve({ clientSecret: "cs_1_secret_1" }),
     );
     const billing = {
       ...absentPorts.billing,
-      account: () => Promise.resolve(organization("owner")),
+      context: () => Promise.resolve(organization("owner")),
       records: () => Promise.resolve(records()),
       checkout,
     };
@@ -79,11 +82,11 @@ describe("billing.checkout", () => {
     expect(checkout.mock.calls[0]?.[0].plan).toMatchObject({ id: "team", priceMonthlyCents: 5000 });
   });
 
-  it("lets a personal account buy its own plan with one seat", async () => {
+  it("lets a personal organization buy its own plan with one seat", async () => {
     const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
       ...absentPorts.billing,
-      account: () => Promise.resolve(personal),
+      context: () => Promise.resolve(personal),
       records: () => Promise.resolve(records()),
       checkout,
     };
@@ -98,7 +101,7 @@ describe("billing.checkout", () => {
     const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
       ...absentPorts.billing,
-      account: () => Promise.resolve(organization("owner")),
+      context: () => Promise.resolve(organization("owner")),
       records: () => Promise.resolve(records()),
       checkout,
     };
@@ -118,7 +121,7 @@ describe("billing.checkout", () => {
     const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
       ...absentPorts.billing,
-      account: () => Promise.resolve(organization("member")),
+      context: () => Promise.resolve(organization("member")),
       records: () => Promise.resolve(records()),
       checkout,
     };
@@ -132,7 +135,7 @@ describe("billing.checkout", () => {
   it("refuses a plan that belongs to another audience", async () => {
     const billing = {
       ...absentPorts.billing,
-      account: () => Promise.resolve(personal),
+      context: () => Promise.resolve(personal),
       records: () => Promise.resolve(records()),
     };
 
@@ -146,7 +149,7 @@ describe("billing.checkout", () => {
   it("refuses the free plan, which cannot be bought", async () => {
     const result = await invoke(
       billingCheckout,
-      context(person, { ...absentPorts.billing, account: () => Promise.resolve(personal) }),
+      context(person, { ...absentPorts.billing, context: () => Promise.resolve(personal) }),
       { planId: "free" },
     );
 
@@ -157,7 +160,7 @@ describe("billing.checkout", () => {
     const checkout = vi.fn(() => Promise.resolve({ clientSecret: "cs_1_secret_1" }));
     const billing = {
       ...absentPorts.billing,
-      account: () => Promise.resolve(organization("owner")),
+      context: () => Promise.resolve(organization("owner")),
       records: () =>
         Promise.resolve(
           records({
@@ -215,7 +218,7 @@ describe("billing.portal", () => {
     const portal = vi.fn(() => Promise.resolve({ url: "https://portal.example/session" }));
     const billing = {
       ...absentPorts.billing,
-      account: () => Promise.resolve(organization("admin")),
+      context: () => Promise.resolve(organization("admin")),
       records: () => Promise.resolve(subscribed),
       portal,
     };
@@ -233,7 +236,7 @@ describe("billing.portal", () => {
     const portal = vi.fn(() => Promise.resolve({ url: "https://portal.example/session" }));
     const billing = {
       ...absentPorts.billing,
-      account: () => Promise.resolve(organization("member")),
+      context: () => Promise.resolve(organization("member")),
       records: () => Promise.resolve(subscribed),
       portal,
     };
@@ -244,10 +247,10 @@ describe("billing.portal", () => {
     expect(portal).not.toHaveBeenCalled();
   });
 
-  it("refuses an account that has no provider customer yet", async () => {
+  it("refuses an organization that has no provider customer yet", async () => {
     const billing = {
       ...absentPorts.billing,
-      account: () => Promise.resolve(personal),
+      context: () => Promise.resolve(personal),
       records: () => Promise.resolve(records()),
     };
 

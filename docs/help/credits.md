@@ -24,7 +24,7 @@ When no credits remain, the composer names the reset date and links to **Billing
 
 ## What the agent can do
 
-The agent reports the tokens it used. It never reserves or settles credits and never charges an account. It answers a question about its budget with an explanation and a link to Billing.
+The agent reports the tokens it used. It never reserves or settles credits and never charges an organization. It answers a question about its budget with an explanation and a link to Billing.
 
 ## A longer explanation of how reservation behaves under concurrency and failure
 

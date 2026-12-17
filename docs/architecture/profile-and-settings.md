@@ -1,13 +1,13 @@
-# Profile and account settings
+# Profile and organization settings
 
 Status: accepted
 Date: 2026-12-13
 
-The person and the account are editable, and each edit is a capability whose
+The person and the organization are editable, and each edit is a capability whose
 `can()` rule holds the answer. `profile.update` and `preferences.update` change
-the person behind the call; `organization.update` changes the shared account,
+the person behind the call; `organization.update` changes the shared organization,
 where the owner renames it and an owner or admin changes its picture. The
-account address stays a UUID minted at creation, and a request that names it is
+organization address stays a UUID minted at creation, and a request that names it is
 refused rather than ignored.
 
 ## Human-only capabilities
@@ -28,8 +28,8 @@ a picture is not a workspace file. `profile.update` and `organization.update`
 put the bytes in the same media storage through `storeImage` and keep the address
 it answers, `/api/media/<id>`, on `user.image` or `organization.logo`. The types
 are the media allow-list and the cap is 512 KB. `/api/media/[id]` reads the row
-back: `can()` lets the account read it and lets the uploader read their own
-picture in every account, so a personal picture still shows after the account
+back: `can()` lets the organization read it and lets the uploader read their own
+picture in every organization, so a personal picture still shows after the organization
 switcher moves the session to an organization. Replacing or removing a picture
 deletes the row and the object it named. A social sign-in leaves an outside URL
 in the same column, and `removeImage` leaves that URL alone.
@@ -50,20 +50,20 @@ the form calls `setTheme` when the saved value changes, so the page switches
 without a reload. The other areas mount the same provider without a
 stored theme, and the app keeps no `theme` cookie.
 
-## The account menu holds the accounts, settings and sign out
+## The organization menu holds the organizations, settings and sign out
 
-`account.list` returns every account the person belongs to with their role and
+`organization.list` returns every organization the person belongs to with their role and
 marks the active one. The header has one menu, opened from the avatar and the
 person's name: it shows the person, then that list, then Settings and Sign out.
 Switching writes the session's active organization so the next navigation
-re-scopes the product, and the session keeps the last account used, so reopening
+re-scopes the product, and the session keeps the last organization used, so reopening
 the product returns to it. A single menu avoids two controls that both answer
-"which account am I in?".
+"which organization am I in?".
 
 ## A person who signed in with a provider has no password
 
-`Platform` stores one account row per way a person signs in, and a password lives
-on a `credential` row. A person who joined with Google or GitHub has no such row,
+Better Auth's `account` table stores one row per way a person signs in, and a
+password lives on a `credential` row. A person who joined with Google or GitHub has no such row,
 so `person.changePassword` has nothing to compare the current password with.
 `ProfileStore.hasPassword` answers that question, the gateway turns a missing
 credential row into `"no-password"`, and the capability refuses with `conflict`
