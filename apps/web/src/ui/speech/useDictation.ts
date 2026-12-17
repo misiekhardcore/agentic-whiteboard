@@ -44,13 +44,35 @@ export function useDictation({ draft, setDraft, findField }: DictationField): Di
   const [error, setError] = useState<string | null>(null);
   const [session, setSession] = useState<DictationSession | null>(null);
   const sessionRef = useRef<DictationSession | null>(null);
-  const wasListeningRef = useRef(false);
   const caretRef = useRef<number | null>(null);
   const findFieldRef = useRef(findField);
 
   useEffect(() => {
     findFieldRef.current = findField;
   }, [findField]);
+
+  const commitCaptured = useCallback(
+    (captured: DictationSession, words: string) => {
+      const inserted = withTranscript(captured.draft, captured.selection, words);
+      if (!inserted) {
+        findFieldRef.current()?.focus();
+        return;
+      }
+
+      caretRef.current = inserted.caret;
+      setDraft(inserted.text);
+    },
+    [setDraft],
+  );
+
+  const finish = useCallback(() => {
+    const captured = sessionRef.current;
+    if (!captured) return;
+
+    sessionRef.current = null;
+    setSession(null);
+    commitCaptured(captured, transcriptRef.current);
+  }, [commitCaptured]);
 
   useEffect(() => {
     const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
@@ -86,9 +108,13 @@ export function useDictation({ draft, setDraft, findField }: DictationField): Di
     recognition.onerror = (event) => {
       setError(dictationErrorMessage(event.error));
       setIsListening(false);
+      finish();
     };
 
-    recognition.onend = () => setIsListening(false);
+    recognition.onend = () => {
+      setIsListening(false);
+      finish();
+    };
 
     recognitionRef.current = recognition;
 
@@ -100,37 +126,7 @@ export function useDictation({ draft, setDraft, findField }: DictationField): Di
       recognition.onend = null;
       recognition.abort();
     };
-  }, []);
-
-  const commitCaptured = useCallback(
-    (captured: DictationSession, words: string) => {
-      const inserted = withTranscript(captured.draft, captured.selection, words);
-      if (!inserted) {
-        findFieldRef.current()?.focus();
-        return;
-      }
-
-      caretRef.current = inserted.caret;
-      setDraft(inserted.text);
-    },
-    [setDraft],
-  );
-
-  useEffect(() => {
-    if (isListening) {
-      wasListeningRef.current = true;
-      return;
-    }
-    if (!wasListeningRef.current) return;
-    wasListeningRef.current = false;
-
-    const captured = sessionRef.current;
-    sessionRef.current = null;
-    setSession(null);
-    if (!captured) return;
-
-    commitCaptured(captured, transcriptRef.current);
-  }, [commitCaptured, isListening, transcript]);
+  }, [finish]);
 
   useEffect(() => {
     const caret = caretRef.current;
@@ -191,19 +187,13 @@ export function useDictation({ draft, setDraft, findField }: DictationField): Di
   }
 
   function commit() {
-    const captured = sessionRef.current;
-    if (!captured) return;
-
-    wasListeningRef.current = false;
-    sessionRef.current = null;
-    setSession(null);
+    if (!sessionRef.current) return;
     setIsListening(false);
     stopRecognition();
-    commitCaptured(captured, transcriptRef.current);
+    finish();
   }
 
   function discard() {
-    wasListeningRef.current = false;
     sessionRef.current = null;
     setSession(null);
     setIsListening(false);
