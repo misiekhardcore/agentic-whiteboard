@@ -111,4 +111,12 @@ describe("the chat panel parts", () => {
     }
     expect((markup.match(/<button/g) ?? []).length).toBe(EXAMPLE_PROMPTS.length);
   });
+
+  it("disables example prompts while dictation is listening", () => {
+    const markup = renderToStaticMarkup(
+      <ExampleChips prompts={EXAMPLE_PROMPTS} disabled onPick={() => undefined} />,
+    );
+
+    expect((markup.match(/disabled=""/g) ?? []).length).toBe(EXAMPLE_PROMPTS.length);
+  });
 });

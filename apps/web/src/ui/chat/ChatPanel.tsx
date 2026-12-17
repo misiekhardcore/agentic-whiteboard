@@ -28,7 +28,7 @@ import type { UIMessage } from "ai";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { answerShowsContent } from "./agent-transcript";
 import { ApprovalCard } from "./ApprovalCard";
@@ -39,6 +39,7 @@ import { useChatSession } from "./chat-session";
 import { ChatHistoryList } from "./ChatHistoryList";
 import { ChatMessage } from "./ChatMessage";
 import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+import { composerHint } from "./composer-hint";
 import { threadActions } from "./thread-actions";
 
 import { routes } from "@/src/routes";
@@ -47,6 +48,7 @@ import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
 import { useChatReadAloud } from "@/src/ui/speech/useChatReadAloud";
+import { useDictation } from "@/src/ui/speech/useDictation";
 
 function BranchJump({
   target,
@@ -124,6 +126,8 @@ export function ChatPanel({
     readAloudError,
   } = session;
   const speech = useChatReadAloud(session);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const dictation = useDictation({ onDraftChange: setDraft, textareaRef });
   const workspaceId = runWorkspaceIdOf(context);
   const [credits, setCredits] = useState<RunBudgetPayload | null>(null);
 
@@ -161,6 +165,13 @@ export function ChatPanel({
   );
   const selected = session.selected;
   const streaming = session.streaming;
+  const hint = composerHint({
+    dictationError: dictation.error,
+    isListening: dictation.isListening,
+    speechError: speech.error,
+    dictationSupported: dictation.supported,
+    readAloudSupported: speech.supported,
+  });
   const currentPlan = credits === null ? null : planById(credits.budget.planId);
   const branchedFrom = selected?.branchedFrom ?? null;
   const forkMessageId = branchedFrom?.messageId ?? null;
@@ -199,7 +210,10 @@ export function ChatPanel({
             variant="outline"
             size="sm"
             className="rounded-full"
-            onClick={() => void session.startNewChat(workspaceId ?? undefined)}
+            onClick={() => {
+              if (dictation.isListening) dictation.discard();
+              void session.startNewChat(workspaceId ?? undefined);
+            }}
           >
             <Plus aria-hidden />
             New conversation
@@ -411,11 +425,23 @@ export function ChatPanel({
             )}
             {!creditsExhausted && (
               <PromptInput
+                textareaRef={textareaRef}
                 value={draft}
                 onValueChange={setDraft}
-                onSubmit={(submission) => void session.send(submission, context)}
+                onSubmit={(submission) => {
+                  if (dictation.isListening) dictation.commit();
+                  void session.send(submission, context);
+                }}
                 onStop={speech.stopPrompt}
                 status={status}
+                hint={hint}
+                {...(dictation.supported
+                  ? {
+                      voiceInput: true,
+                      listening: dictation.isListening,
+                      onListeningChange: dictation.toggle,
+                    }
+                  : {})}
                 readAloud={speech.enabled}
                 onReadAloudChange={speech.toggle}
                 labels={{
@@ -430,10 +456,13 @@ export function ChatPanel({
                 allowAttachments={false}
               />
             )}
-            {speech.error !== null && <ChatError error={speech.error} />}
             {readAloudError !== null && <ChatError error={readAloudError} />}
             {examples !== undefined && (
-              <ExampleChips prompts={examples} onPick={(prompt) => setDraft(prompt)} />
+              <ExampleChips
+                disabled={dictation.isListening}
+                prompts={examples}
+                onPick={(prompt) => setDraft(prompt)}
+              />
             )}
           </div>
         </>

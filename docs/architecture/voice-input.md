@@ -13,8 +13,8 @@ answer to how dictated words join a draft that may already contain text, how a
 session that fails is explained, and where the recognition runs.
 
 The composer's existing split applies: the rules live in
-[lib/ai/thread/composer](../../lib/ai/thread/composer/index.ts) as pure functions,
-and the component maps browser events onto them.
+[apps/web/src/ui/speech/dictation.ts](../../apps/web/src/ui/speech/dictation.ts)
+as pure functions, and the hook maps browser events onto them.
 
 ## Decisions
 
@@ -60,12 +60,26 @@ and the component maps browser events onto them.
   Google, Safari to Apple; this application never receives it. Some deployments
   (enterprise policy, offline, no microphone) therefore cannot dictate, which the
   hint explains.
-- Firefox has no implementation. The disabled button is the expected state there,
-  not a defect.
+- Firefox has no implementation. The microphone is hidden there and the hint
+  line gives the reason, as revised below.
 - Playwright cannot exercise a real recognizer, so
-  [e2e/voice-input.spec.ts](../../e2e/voice-input.spec.ts) installs a fake
-  `SpeechRecognition` and feeds results the way Chrome does. Manual verification
-  with a microphone is still the only check of the browser's own recognition.
+  [apps/web/e2e/voice-input.spec.ts](../../apps/web/e2e/voice-input.spec.ts)
+  installs a fake `SpeechRecognition` and feeds results the way Chrome does.
+  Manual verification with a microphone is still the only check of the browser's
+  own recognition.
+
+## Revision 2026-12-17: the v2 composer
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Paths | The pure rules live in `apps/web/src/ui/speech/dictation.ts`, the hook in `apps/web/src/ui/speech/useDictation.ts`, the composer hint in `apps/web/src/ui/chat/composer-hint.ts`, and the API types in `apps/web/types/web-speech.d.ts`. | The v2 composer lives under `apps/web/src/ui`, and `useDictation` is the only module that touches `SpeechRecognition`. |
+| Unsupported | The microphone is hidden when the browser has no `SpeechRecognition`, and the hint line gives the reason. | This replaces the earlier disabled-button decision; `PromptInput` renders no microphone when `voiceInput` is omitted, and the hint line explains the missing control. |
+| Composition | `ChatPanel` wires `PromptInput`'s `voiceInput`, `listening`, `onListeningChange`, `textareaRef` and `hint` to `useDictation` and `composerHint`; the example chips are disabled while listening. | `@konopskidev/ui` owns the textarea and microphone, so the composer keeps only its draft and layout, and the hook still splices and commits the words. |
+| Field ref | `ChatPanel` passes a `textareaRef` to `PromptInput` and gives the same ref to `useDictation`. | `@konopskidev/ui` 0.15.1 exposes `textareaRef`; this removes the composer container's `querySelector("textarea")` lookup. |
+| Ownership | `useDictation` takes `onDraftChange` and reads the current draft from the textarea when a session starts. It pushes preview and committed text through the callback instead of returning a field value. | The composer keeps ownership of the draft, so `PromptInput` stays controlled by `draft` and dictation only writes through the callback. |
+| Spacing | `withTranscript` splices the trimmed phrase at the caret and does not add or normalize spaces around it. | Review on #237 chose simplicity over perfect spacing; missing or doubled spaces are accepted because the person can edit the draft after dictation. |
+| Hint | `composerHint` lives in the chat UI, not the speech module, reports when dictation or read aloud is unsupported, and does not promise prompt queueing while the agent is busy. | The hint covers general composer state; the prompt queue is deferred to #241. |
+| Ending by send | Enter or Send during a session stops dictation and commits the preview synchronously before the send. | The submission already carries the preview text, and the asynchronous `onend` must not restore the words into a draft the send cleared. |
 
 ## Deferred
 
@@ -74,3 +88,4 @@ and the component maps browser events onto them.
 - Dictation in the workspace dialogs and other text fields.
 - Voice commands such as "send it".
 - On-device recognition (`processLocally`) for browsers that support it.
+- A prompt queue while the agent is busy (#241).

@@ -39,9 +39,11 @@ export function BranchOriginLink({ onOpen }: { onOpen: () => void }) {
 
 export function ExampleChips({
   prompts,
+  disabled = false,
   onPick,
 }: {
   prompts: readonly string[];
+  disabled?: boolean;
   onPick: (prompt: string) => void;
 }) {
   return (
@@ -52,6 +54,7 @@ export function ExampleChips({
           type="button"
           variant="outline"
           size="xs"
+          disabled={disabled}
           onClick={() => onPick(prompt)}
         >
           {prompt}
