@@ -97,18 +97,18 @@ test("dictation is spliced in at the caret and stays editable", async ({ page })
   await expect(page.getByText(/Listening… speak your prompt/)).toBeVisible();
 
   await dictate(page, 0, [{ transcript: "a REST", isFinal: false }]);
-  await expect(composer).toHaveValue("Design a REST the API");
+  await expect(composer).toHaveValue("Design a RESTthe API");
 
   await dictate(page, 0, [{ transcript: "a REST", isFinal: true }]);
   await dictate(page, 1, [
     { transcript: "a REST", isFinal: true },
     { transcript: "for the schema", isFinal: false },
   ]);
-  await expect(composer).toHaveValue("Design a REST for the schema the API");
+  await expect(composer).toHaveValue("Design a REST for the schemathe API");
 
   await stopMic.click();
   await expect(startMic).toHaveAttribute("aria-pressed", "false");
-  await expect(composer).toHaveValue("Design a REST for the schema the API");
+  await expect(composer).toHaveValue("Design a REST for the schemathe API");
   await expect(page.getByText(/Stub agent:/)).toHaveCount(0);
 
   const caret = await composer.evaluate((field: HTMLTextAreaElement) => field.selectionStart);
@@ -116,7 +116,7 @@ test("dictation is spliced in at the caret and stays editable", async ({ page })
 
   await composer.press("Enter");
   await expect(page.getByTestId("chat-panel")).toContainText(
-    "Stub agent: Design a REST for the schema the API",
+    "Stub agent: Design a REST for the schemathe API",
   );
   await expect(composer).toHaveValue("");
 });
@@ -131,10 +131,10 @@ test("Enter during a session stops dictation and sends what was heard", async ({
   await composer.fill("Design");
   await startMic.click();
   await dictate(page, 0, [{ transcript: "the API", isFinal: false }]);
-  await expect(composer).toHaveValue("Design the API");
+  await expect(composer).toHaveValue("Designthe API");
 
   await composer.press("Enter");
-  await expect(page.getByTestId("chat-panel")).toContainText("Stub agent: Design the API");
+  await expect(page.getByTestId("chat-panel")).toContainText("Stub agent: Designthe API");
   await expect(startMic).toHaveAttribute("aria-pressed", "false");
   await expect(composer).toHaveValue("");
 });

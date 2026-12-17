@@ -39,6 +39,7 @@ import { useChatSession } from "./chat-session";
 import { ChatHistoryList } from "./ChatHistoryList";
 import { ChatMessage } from "./ChatMessage";
 import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+import { composerHint } from "./composer-hint";
 import { threadActions } from "./thread-actions";
 
 import { routes } from "@/src/routes";
@@ -46,7 +47,6 @@ import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
-import { composerHint } from "@/src/ui/speech/dictation";
 import { useChatReadAloud } from "@/src/ui/speech/useChatReadAloud";
 import { useDictation } from "@/src/ui/speech/useDictation";
 
@@ -174,7 +174,6 @@ export function ChatPanel({
     isListening: dictation.isListening,
     speechError: speech.error,
     dictationSupported: dictation.supported,
-    isBusy: streaming,
   });
   const currentPlan = credits === null ? null : planById(credits.budget.planId);
   const branchedFrom = selected?.branchedFrom ?? null;
@@ -442,9 +441,7 @@ export function ChatPanel({
                   ? {
                       voiceInput: true,
                       listening: dictation.isListening,
-                      onListeningChange: (listening: boolean) => {
-                        if (listening !== dictation.isListening) dictation.toggle();
-                      },
+                      onListeningChange: dictation.toggle,
                     }
                   : {})}
                 readAloud={speech.enabled}
@@ -464,11 +461,9 @@ export function ChatPanel({
             {readAloudError !== null && <ChatError error={readAloudError} />}
             {examples !== undefined && (
               <ExampleChips
+                disabled={dictation.isListening}
                 prompts={examples}
-                onPick={(prompt) => {
-                  if (dictation.isListening) dictation.discard();
-                  setDraft(prompt);
-                }}
+                onPick={(prompt) => setDraft(prompt)}
               />
             )}
           </div>

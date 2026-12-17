@@ -72,9 +72,11 @@ as pure functions, and the hook maps browser events onto them.
 
 | Area | Decision | Why |
 | --- | --- | --- |
-| Paths | The pure rules live in `apps/web/src/ui/speech/dictation.ts`, the hook in `apps/web/src/ui/speech/useDictation.ts`, and the API types in `apps/web/types/web-speech.d.ts`. | The v2 composer lives under `apps/web/src/ui`, and `useDictation` is the only module that touches `SpeechRecognition`. |
+| Paths | The pure rules live in `apps/web/src/ui/speech/dictation.ts`, the hook in `apps/web/src/ui/speech/useDictation.ts`, the composer hint in `apps/web/src/ui/chat/composer-hint.ts`, and the API types in `apps/web/types/web-speech.d.ts`. | The v2 composer lives under `apps/web/src/ui`, and `useDictation` is the only module that touches `SpeechRecognition`. |
 | Unsupported | The microphone is hidden when the browser has no `SpeechRecognition`, and the hint line gives the reason. | This replaces the earlier disabled-button decision; `PromptInput` renders no microphone when `voiceInput` is omitted, and the hint line explains the missing control. |
-| Composition | `ChatPanel` wires `PromptInput`'s `voiceInput`, `listening`, `onListeningChange` and `hint` to `useDictation` and `composerHint`; the hook finds the textarea inside the composer container to capture and restore the caret. | `@konopskidev/ui` owns the textarea and microphone, so the composer keeps only its draft and layout, and the hook still splices and commits the words. |
+| Composition | `ChatPanel` wires `PromptInput`'s `voiceInput`, `listening`, `onListeningChange` and `hint` to `useDictation` and `composerHint`; the hook finds the textarea inside the composer container to capture and restore the caret, and the example chips are disabled while listening. | `@konopskidev/ui` owns the textarea and microphone, so the composer keeps only its draft and layout, and the hook still splices and commits the words. |
+| Spacing | `withTranscript` splices the trimmed phrase at the caret and does not add or normalize spaces around it. | Review on #237 chose simplicity over perfect spacing; missing or doubled spaces are accepted because the person can edit the draft after dictation. |
+| Hint | `composerHint` lives in the chat UI, not the speech module, and does not promise prompt queueing while the agent is busy. | The hint covers general composer state; the prompt queue is deferred to #241. |
 | Ending by send | Enter or Send during a session stops dictation and commits the preview synchronously before the send. | The submission already carries the preview text, and the asynchronous `onend` must not restore the words into a draft the send cleared. |
 
 ## Deferred
@@ -84,3 +86,4 @@ as pure functions, and the hook maps browser events onto them.
 - Dictation in the workspace dialogs and other text fields.
 - Voice commands such as "send it".
 - On-device recognition (`processLocally`) for browsers that support it.
+- A prompt queue while the agent is busy (#241).

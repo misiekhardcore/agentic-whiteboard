@@ -24,7 +24,7 @@ export type Dictation = {
   isListening: boolean;
   value: string;
   error: string | null;
-  toggle: () => void;
+  toggle: (listening: boolean) => void;
   commit: () => void;
   discard: () => void;
 };
@@ -166,8 +166,8 @@ export function useDictation({ draft, setDraft, findField }: DictationField): Di
     }
   }
 
-  function toggle() {
-    if (isListening) {
+  function toggle(listening: boolean) {
+    if (!listening) {
       stopRecognition();
       return;
     }

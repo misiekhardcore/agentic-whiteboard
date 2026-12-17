@@ -15,12 +15,9 @@ export function withTranscript(
   const before = draft.slice(0, start);
   const after = draft.slice(end);
 
-  const lead = before.length > 0 && !/\s$/.test(before) ? " " : "";
-  const trail = after.length > 0 && !/^\s/.test(after) ? " " : "";
-
   return {
-    text: `${before}${lead}${spoken}${trail}${after}`,
-    caret: before.length + lead.length + spoken.length,
+    text: `${before}${spoken}${after}`,
+    caret: before.length + spoken.length,
   };
 }
 
@@ -47,30 +44,4 @@ export function dictationErrorMessage(code: string): string | null {
     default:
       return "Voice input stopped. Try again.";
   }
-}
-
-export type ComposerHintInput = {
-  dictationError: string | null;
-  isListening: boolean;
-  speechError: string | null;
-  dictationSupported: boolean;
-  isBusy: boolean;
-};
-
-export function composerHint({
-  dictationError,
-  isListening,
-  speechError,
-  dictationSupported,
-  isBusy,
-}: ComposerHintInput): string {
-  if (dictationError) return dictationError;
-  if (isListening) return "Listening… speak your prompt, then press the microphone again";
-  if (speechError) return speechError;
-  if (!dictationSupported) {
-    return "Voice input needs a browser with speech recognition, such as Chrome or Safari";
-  }
-  return isBusy
-    ? "Shift + Enter for a new line · Enter queues this prompt for the next turn"
-    : "Shift + Enter for a new line";
 }

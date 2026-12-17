@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  composerHint,
   DICTATION_LANGUAGE,
   dictationErrorMessage,
   dictationTranscript,
@@ -16,14 +15,14 @@ describe("withTranscript", () => {
     });
   });
 
-  it("appends after existing text with a single separating space", () => {
+  it("appends after existing text without adding a space", () => {
     expect(withTranscript("Design", { start: 6, end: 6 }, "the database")).toEqual({
-      text: "Design the database",
-      caret: 19,
+      text: "Designthe database",
+      caret: 18,
     });
   });
 
-  it("does not add a second space when the draft already ends with one", () => {
+  it("keeps a space the draft already ends with", () => {
     expect(withTranscript("Design ", { start: 7, end: 7 }, "the database")).toEqual({
       text: "Design the database",
       caret: 19,
@@ -32,7 +31,7 @@ describe("withTranscript", () => {
 
   it("inserts at the caret and keeps the text that follows", () => {
     expect(withTranscript("Design the API", { start: 7, end: 7 }, "a REST")).toEqual({
-      text: "Design a REST the API",
+      text: "Design a RESTthe API",
       caret: 13,
     });
   });
@@ -41,6 +40,13 @@ describe("withTranscript", () => {
     expect(withTranscript("Plan the schema", { start: 9, end: 15 }, "database")).toEqual({
       text: "Plan the database",
       caret: 17,
+    });
+  });
+
+  it("leaves a missing space when the text around the caret has none", () => {
+    expect(withTranscript("Designthe API", { start: 6, end: 6 }, "a REST")).toEqual({
+      text: "Designa RESTthe API",
+      caret: 12,
     });
   });
 
@@ -57,8 +63,8 @@ describe("withTranscript", () => {
 
   it("clamps a caret that sits past the end of the draft", () => {
     expect(withTranscript("Plan", { start: 99, end: 99 }, "the schema")).toEqual({
-      text: "Plan the schema",
-      caret: 15,
+      text: "Planthe schema",
+      caret: 14,
     });
   });
 });
@@ -99,53 +105,5 @@ describe("dictationErrorMessage", () => {
 
   it("dictates in US English", () => {
     expect(DICTATION_LANGUAGE).toBe("en-US");
-  });
-});
-
-const quiet = {
-  dictationError: null,
-  isListening: false,
-  speechError: null,
-  dictationSupported: true,
-  isBusy: false,
-};
-
-describe("composerHint", () => {
-  it("keeps the keyboard hint as the default", () => {
-    expect(composerHint(quiet)).toBe("Shift + Enter for a new line");
-  });
-
-  it("says it is listening while a dictation session runs", () => {
-    expect(composerHint({ ...quiet, isListening: true })).toBe(
-      "Listening… speak your prompt, then press the microphone again",
-    );
-  });
-
-  it("shows a dictation error before anything else", () => {
-    expect(
-      composerHint({
-        ...quiet,
-        dictationError: "This browser blocked the microphone.",
-        isListening: true,
-      }),
-    ).toBe("This browser blocked the microphone.");
-  });
-
-  it("shows a read-aloud error when the voice cannot speak", () => {
-    expect(composerHint({ ...quiet, speechError: "No voice is installed." })).toBe(
-      "No voice is installed.",
-    );
-  });
-
-  it("explains a browser without speech recognition", () => {
-    expect(composerHint({ ...quiet, dictationSupported: false })).toBe(
-      "Voice input needs a browser with speech recognition, such as Chrome or Safari",
-    );
-  });
-
-  it("offers the queue hint while the agent is busy", () => {
-    expect(composerHint({ ...quiet, isBusy: true })).toBe(
-      "Shift + Enter for a new line · Enter queues this prompt for the next turn",
-    );
   });
 });
