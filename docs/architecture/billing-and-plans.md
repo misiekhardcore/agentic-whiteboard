@@ -46,10 +46,12 @@ grant anything.
 - Choosing a plan opens an embedded checkout in a sheet with the catalog's price
   and the organization's seat count. Nothing changes until the provider's webhook
   arrives, so closing the sheet changes no row.
-- The local stack needs `stripe listen --forward-to
-  127.0.0.1:3000/api/billing/webhook` and the `whsec_` it prints in
-  `STRIPE_WEBHOOK_SECRET`. Without it a payment succeeds and the plan stays as it
-  was.
+- The local stack needs `pnpm stripe:listen`, which runs `stripe listen
+  --forward-to 127.0.0.1:3000/api/billing/webhook`, writes the `whsec_` it prints
+  into `STRIPE_WEBHOOK_SECRET` and tells you to restart `pnpm dev`. Without a
+  listener a payment succeeds and the plan stays as it was; the web app warns at
+  startup when `STRIPE_SECRET_KEY` is set without `STRIPE_WEBHOOK_SECRET`, and a
+  delivery with the wrong secret is refused and logged.
 - A replayed event is one row of history and no second period. An event with an
   invalid signature is refused with a 400 and logged; it is never applied.
 - The webhook route has a test that stubs an unconfigured provider and asserts
