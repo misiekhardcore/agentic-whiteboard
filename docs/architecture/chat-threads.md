@@ -18,15 +18,15 @@ checkpoint, which the agent service alone writes.
 
 | Area | Decision | Why |
 | --- | --- | --- |
-| Identity | One `chat_thread` row per person per account. Its `id` is the checkpoint's `thread_id`. | The row is the identity the checkpoint is keyed by. A run's `conversation_id`, the checkpoint's `thread_id` and the thread's `id` are the same string. |
-| Content | The row carries identity and metadata only: person, account, workspace context, title, last activity, archive state. No message column. | One owner per fact: the checkpoint owns the transcript, Postgres owns the metadata. |
+| Identity | One `chat_thread` row per membership: `member_id` references `member.id`, including the one membership of a personal organization. Its `id` is the checkpoint's `thread_id`. | The membership names the person and account in one row, and its id stays the same when a removed member is re-invited. A run's `conversation_id`, the checkpoint's `thread_id` and the thread's `id` are the same string. |
+| Content | The row carries identity and metadata only: owning membership, workspace context, title, last activity, archive state. No message column. | One owner per fact: the checkpoint owns the transcript, Postgres owns the metadata. |
 | Context | `workspace_id` is a nullable hint with no foreign key and no cascade. | A thread is not owned by a workspace. Archiving or deleting a workspace leaves the chat and its checkpoint untouched, and the run still decides what the workspace allows. |
 | Title | Created as "New chat"; the first accepted message replaces it once; after the turn settles a model names it once; a person or the agent can rename it. Renaming changes nothing else, including last activity. | A thread exists before it has a message, so its title cannot wait for one. `nameFromFirstMessage` only writes while the title is still the default. The model names only the thread's first answered turn, so no later turn names it and a rename made after it stays. The model's name replaces an earlier rename. |
 | Last activity | `updated_at`, advanced when a turn is opened, never by a rename, archive or restore. | The history shows when the conversation was last used, not when its label changed. |
 | Archive | `archived_at` plus `deleted_at = now + 30 days`. Restoring clears both. | Archiving is reversible for thirty days, and the deletion date is a stored fact rather than a query's arithmetic. |
 | Deletion | The agent service deletes the checkpoint thread first, then the row, and answers 500 without touching the row when the checkpoint delete fails. The thirty-day purge does the same for every due row. | The transcript and the row must not drift apart. Deleting the checkpoint first means a failure leaves both; a row without a checkpoint is never the outcome of a failed attempt. |
 | Lifecycle is human-only, but a rename | `chat.thread.create|list|read|archive|restore|delete` answer an agent actor with `AGENT_CALL` from `authorize` and a markdown answer from `run`. `chat.thread.rename` is the exception: an agent may name the thread it answers in. | The agent answers inside a conversation, so it cannot create, list or remove the container it runs in. Its own thread's name is part of the turn it already runs, and a rename is a plain title change. That is an authority limit, not a risk gate, so no approval is involved. |
-| Authorization | `can(actor, "thread.read"|"thread.write", { userId, accountId })`: a person acts only on their own thread in the account it belongs to; an agent acts on the thread its run answers for, which is the requester's thread in the run's account. `authorize` loads the row first and returns it. | One authorization function for people and agents, and a foreign thread is refused as not found rather than confirmed to exist. |
+| Authorization | `can(actor, "thread.read"|"thread.write", { memberId })`: a person acts only as their active membership; an agent acts only as the membership of the run's requester. `authorize` loads the row first and returns it. | One authorization function for people and agents, and a foreign thread is refused as not found rather than confirmed to exist. The membership id makes the thread owner independent of how the account is named. |
 | Title source | The web app derives the first title from the message text, in `threadTitleFromMessage`, and writes it through the store when the thread's first run opens. When the turn settles, the agent service names the thread from the turn's first exchange — the first prompt and the first reply, capped at `TITLE_SOURCE_MAX_LENGTH` — and writes it through the store's title write. | The derived title exists the moment the prompt is accepted, so the history never waits for a model. The model call belongs where the model and the checkpoint are, and it runs after the turn so the derived title is already in the row. |
 | Changes | Every write publishes the `threads` key on the person's topic. | A second tab re-reads the history without a second delivery channel. |
 | Generated thread title | The model writes a thread's title through the same plain title write a person's rename uses. No column records who wrote the title. | Naming runs only on the first answered turn, so it cannot overwrite a later rename and no equality check or flag is needed. A second source of truth for the title would add a column the history never reads. |
@@ -35,7 +35,7 @@ checkpoint, which the agent service alone writes.
 ## Flow
 
 1. `POST /api/agent/threads` invokes `chat.thread.create`; the row is written with
-   the active account and, on a workspace page, that workspace as its context.
+   the active membership and, on a workspace page, that workspace as its context.
 2. The panel selects the thread and posts `{ threadId, workspaceId, messageId,
    text }` to `/api/agent/turns`.
 3. The app invokes `chat.thread.read` to authorize the thread, then opens the run
@@ -62,7 +62,7 @@ checkpoint, which the agent service alone writes.
   [chat-message-actions](chat-message-actions.md). A branch copies a checkpoint;
   it does not change how a thread is managed.
 - **Sharing a thread with a teammate** is refused by construction: a thread's
-  authorization names one person, not an account role.
+  authorization names one membership, not an account role.
 
 ## Consequences
 
@@ -83,3 +83,34 @@ account. The capability now returns `{ userId, accountId }` from `authorize`,
 and `ChatThreadReader.list` and `ThreadStore.listForUser` filter both columns.
 A thread id from another account was already refused by `chat.thread.read`;
 the list now matches that boundary.
+
+## Revision 2026-12-17: thread ownership is one membership
+
+Every account now has a `member` row, personal accounts included, so a thread's
+owner is the membership itself rather than the pair of `user_id` and
+`account_id`. `chat_thread` stores `member_id` with a foreign key to `member.id`
+and an index on `(member_id, updated_at)`; the old columns and index are gone.
+The migration maps every old row through the member row for its person and
+account. When the organization still exists but the person's membership was
+removed before member rows were retained, it inserts a revoked member row with
+the historical `member_revoked_<account>_<user>` id, so the thread stays in its
+old account and stays inaccessible rather than moving to the personal account.
+Agent runs whose person or account no longer exists are removed; a thread that
+cannot resolve a membership fails the `NOT NULL` constraint instead of being
+rehomed.
+
+`UserActor` and `AgentActor` carry `memberId`. Session resolution reads the live
+membership for the active shared organization, or the person's personal
+membership when the account is personal or the shared membership was lost.
+`agent_run` stores the requester's `member_id` as well, so the agent actor and
+the approval actor name the same membership as the thread they act on.
+
+`ThreadStore` reads and lists by `member_id`; it joins `member` only to scope the
+thread's workspace name to the membership's organization. `ChatThreadReader`,
+the web and agent gateways, and the capability inputs carry only `memberId`.
+The policy checks `actor.memberId === resource.memberId`: people can read and
+write their own membership's threads, and an agent can write (not read) the
+thread owned by the run's requester membership. Tests cover the policy, session
+fallback, store scoping, cascade on person deletion, revoked membership
+retention, re-invite continuity, and the migration preserving departed members'
+ownership on a revoked row.

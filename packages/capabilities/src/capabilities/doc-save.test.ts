@@ -7,8 +7,18 @@ import { absentPorts } from "../absent-ports";
 import { docSave, invoke } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
-const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  accountId: "account-1",
+};
+const outsider: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-2",
+  accountId: "account-2",
+};
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",

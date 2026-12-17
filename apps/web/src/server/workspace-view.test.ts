@@ -6,7 +6,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionActor } from "./identity/types";
 
-const actor = { type: "user", userId: "user-1", accountId: "account-1" } as const;
+const actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  accountId: "account-1",
+} as const;
 
 const session: SessionActor = {
   actor,

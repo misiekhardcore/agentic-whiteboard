@@ -4,17 +4,19 @@ import { describe, expect, it } from "vitest";
 import { can } from "./can";
 import type { WorkspaceAction } from "./can";
 
-const person = (accountId: string): Actor => ({
+const person = (accountId: string, memberId = `member-${accountId}`): Actor => ({
   type: "user",
   userId: "user-1",
   accountId,
+  memberId,
 });
 
-const agent = (accountId: string): Actor => ({
+const agent = (accountId: string, memberId = `member-${accountId}`): Actor => ({
   type: "agent",
   runId: "run-1",
   accountId,
   requestedByUserId: "user-1",
+  memberId,
 });
 
 const matrix: {
@@ -113,6 +115,29 @@ describe("can", () => {
   });
 });
 
+describe("can: thread ownership", () => {
+  const thread = { memberId: "member-org-1" };
+
+  it("lets a person read and write the thread their membership owns", () => {
+    expect(can(person("org-1"), "thread.read", thread)).toBe(true);
+    expect(can(person("org-1"), "thread.write", thread)).toBe(true);
+  });
+
+  it("refuses another membership in the same account", () => {
+    expect(can(person("org-1", "member-org-2"), "thread.read", thread)).toBe(false);
+    expect(can(person("org-1", "member-org-2"), "thread.write", thread)).toBe(false);
+  });
+
+  it("lets an agent write the requester's thread and never read it", () => {
+    expect(can(agent("org-1"), "thread.write", thread)).toBe(true);
+    expect(can(agent("org-1"), "thread.read", thread)).toBe(false);
+  });
+
+  it("refuses an agent whose membership is not the thread's owner", () => {
+    expect(can(agent("org-1", "member-org-2"), "thread.write", thread)).toBe(false);
+  });
+});
+
 describe("can: media", () => {
   const picture = { accountId: "org-1", uploadedByUserId: "user-1" };
 
@@ -127,7 +152,12 @@ describe("can: media", () => {
   });
 
   it("keeps another person outside the account away", () => {
-    const outsider = { type: "user" as const, userId: "user-2", accountId: "user-2" };
+    const outsider = {
+      type: "user" as const,
+      userId: "user-2",
+      accountId: "user-2",
+      memberId: "member-user-2",
+    };
 
     expect(can(outsider, "media.read", picture)).toBe(false);
     expect(can(agent("org-2"), "media.read", { ...picture, uploadedByUserId: "user-2" })).toBe(

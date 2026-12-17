@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { organization, user, workspace } from "./schema";
+import { member, organization, user, workspace } from "./schema";
 import { migrateTestDatabase, testClient } from "./test-support/database";
 import { threadStores } from "./thread-store";
 import type { ThreadDatabase, ThreadStore } from "./thread-store";
@@ -20,6 +20,11 @@ beforeEach(async () => {
     { id: "org-1", name: "Analytical", slug: "analytical" },
     { id: "org-2", name: "Other", slug: "other" },
   ]);
+  await database.insert(member).values([
+    { id: "member-ada-org1", organizationId: "org-1", userId: "user-ada", role: "owner" },
+    { id: "member-grace-org1", organizationId: "org-1", userId: "user-grace", role: "member" },
+    { id: "member-ada-org2", organizationId: "org-2", userId: "user-ada", role: "owner" },
+  ]);
   await database.insert(workspace).values([
     { id: "ws-1", accountId: "org-1", name: "Launch plan", docRoomId: "room-1" },
     { id: "ws-secret", accountId: "org-2", name: "Secret", docRoomId: "room-2" },
@@ -32,13 +37,11 @@ async function openThread(
   input: Partial<{
     workspaceId: string | null;
     title: string;
-    userId: string;
-    accountId: string;
+    memberId: string;
   }> = {},
 ) {
   return store.create({
-    userId: input.userId ?? "user-ada",
-    accountId: input.accountId ?? "org-1",
+    memberId: input.memberId ?? "member-ada-org1",
     workspaceId: input.workspaceId === undefined ? "ws-1" : input.workspaceId,
     title: input.title,
   });
@@ -50,8 +53,7 @@ describe("the chat thread store", () => {
 
     expect(thread).toMatchObject({
       title: "New chat",
-      userId: "user-ada",
-      accountId: "org-1",
+      memberId: "member-ada-org1",
       workspaceId: "ws-1",
       workspaceName: "Launch plan",
       archivedAt: null,
@@ -66,7 +68,7 @@ describe("the chat thread store", () => {
     expect(thread.workspaceName).toBeNull();
   });
 
-  it("lists the person's threads newest first and hides archived ones by default", async () => {
+  it("lists the member's threads newest first and hides archived ones by default", async () => {
     const first = await openThread({ title: "First" });
     const second = await openThread({ title: "Second", workspaceId: null });
     await store.touch(first.id, new Date("2026-12-09T09:00:00.000Z"));
@@ -77,9 +79,8 @@ describe("the chat thread store", () => {
       deletedAt: new Date("2027-01-08T10:00:00.000Z"),
     });
 
-    const active = await store.listForUser({
-      userId: "user-ada",
-      accountId: "org-1",
+    const active = await store.listForMember({
+      memberId: "member-ada-org1",
       includeArchived: false,
       limit: 20,
     });
@@ -88,9 +89,8 @@ describe("the chat thread store", () => {
     expect(active.threads[0]).toMatchObject({ context: null });
     expect(active.total).toBe(1);
 
-    const all = await store.listForUser({
-      userId: "user-ada",
-      accountId: "org-1",
+    const all = await store.listForMember({
+      memberId: "member-ada-org1",
       includeArchived: true,
       limit: 20,
     });
@@ -100,17 +100,21 @@ describe("the chat thread store", () => {
     });
   });
 
-  it("lists only the threads in the account it is asked for", async () => {
+  it("lists only the threads in the membership it is asked for", async () => {
     const elsewhere = await openThread({
       title: "Other account",
-      accountId: "org-2",
+      memberId: "member-ada-org2",
+      workspaceId: null,
+    });
+    const teammate = await openThread({
+      title: "Teammate",
+      memberId: "member-grace-org1",
       workspaceId: null,
     });
     const here = await openThread({ title: "This account", workspaceId: null });
 
-    const list = await store.listForUser({
-      userId: "user-ada",
-      accountId: "org-2",
+    const list = await store.listForMember({
+      memberId: "member-ada-org2",
       includeArchived: true,
       limit: 20,
     });
@@ -118,6 +122,7 @@ describe("the chat thread store", () => {
     expect(list.threads.map((thread) => thread.id)).toEqual([elsewhere.id]);
     expect(list.total).toBe(1);
     expect(list.threads.map((thread) => thread.id)).not.toContain(here.id);
+    expect(list.threads.map((thread) => thread.id)).not.toContain(teammate.id);
   });
 
   it("continues a list from the thread the cursor names", async () => {
@@ -128,9 +133,8 @@ describe("the chat thread store", () => {
     await store.touch(second.id, new Date("2026-12-09T10:00:00.000Z"));
     await store.touch(third.id, new Date("2026-12-09T11:00:00.000Z"));
 
-    const page = await store.listForUser({
-      userId: "user-ada",
-      accountId: "org-1",
+    const page = await store.listForMember({
+      memberId: "member-ada-org1",
       includeArchived: true,
       limit: 2,
     });
@@ -138,9 +142,8 @@ describe("the chat thread store", () => {
     expect(page.total).toBe(3);
     expect(page.nextCursor).not.toBeNull();
 
-    const rest = await store.listForUser({
-      userId: "user-ada",
-      accountId: "org-1",
+    const rest = await store.listForMember({
+      memberId: "member-ada-org1",
       includeArchived: true,
       limit: 2,
       cursor: page.nextCursor ?? "",
@@ -215,6 +218,24 @@ describe("the chat thread store", () => {
     await store.remove(thread.id);
 
     await expect(store.findById(thread.id)).resolves.toBeNull();
+  });
+
+  it("keeps a revoked member's threads and shows them again on re-invite", async () => {
+    const thread = await openThread();
+
+    await client.exec("UPDATE member SET revoked_at = now() WHERE id = 'member-ada-org1'");
+    await expect(store.findById(thread.id)).resolves.toMatchObject({
+      id: thread.id,
+      memberId: "member-ada-org1",
+    });
+
+    await client.exec("UPDATE member SET revoked_at = NULL WHERE id = 'member-ada-org1'");
+    const list = await store.listForMember({
+      memberId: "member-ada-org1",
+      includeArchived: true,
+      limit: 20,
+    });
+    expect(list.threads.map((one) => one.id)).toEqual([thread.id]);
   });
 
   it("keeps a deleted person's threads from surviving the person", async () => {

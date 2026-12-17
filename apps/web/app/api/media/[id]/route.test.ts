@@ -85,7 +85,7 @@ const row: MediaRow = {
 
 function actorIn(accountId: string, userId = "user-1"): SessionActor {
   return {
-    actor: { type: "user", userId, accountId },
+    actor: { type: "user", userId, accountId, memberId: "member-1" },
     person: { name: "Ada", email: "ada@example.com", emailVerified: true },
     account: { id: accountId, organizationId: accountId, name: "Demo account" },
     role: "owner",
@@ -168,7 +168,7 @@ describe("the file route", () => {
   it("answers a teammate's delete as not found", async () => {
     state.session = {
       ...actorIn("acct-a"),
-      actor: { type: "user", userId: "user-2", accountId: "acct-a" },
+      actor: { memberId: "member-1", type: "user", userId: "user-2", accountId: "acct-a" },
     };
 
     expect((await remove()).status).toBe(404);

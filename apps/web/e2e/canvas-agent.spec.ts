@@ -70,6 +70,7 @@ async function apply(
         runId: `run-${key}`,
         accountId: "acct_demo",
         requestedByUserId: "user-e2e",
+        memberId: "member-e2e",
       },
       idempotencyKey: key,
       ops,

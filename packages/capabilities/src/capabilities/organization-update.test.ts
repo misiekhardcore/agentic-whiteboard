@@ -6,8 +6,9 @@ import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import type { CapabilityContext, MediaRow, MediaRowStore, OrganizationGateway } from "../context";
 import { invoke, isPreparedCall, organizationUpdate } from "../index";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "org-1" };
+const person: Actor = { memberId: "member-1", type: "user", userId: "user-1", accountId: "org-1" };
 const agent: Actor = {
+  memberId: "member-1",
   type: "agent",
   runId: "run-1",
   accountId: "org-1",

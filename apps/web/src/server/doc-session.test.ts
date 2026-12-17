@@ -7,8 +7,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocService } from "./doc-service";
 import type { SessionActor } from "./identity/types";
 
-const actor: UserActor = { type: "user", userId: "user-1", accountId: "account-1" };
-const outsider: UserActor = { type: "user", userId: "user-2", accountId: "account-2" };
+const actor: UserActor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  accountId: "account-1",
+};
+const outsider: UserActor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-2",
+  accountId: "account-2",
+};
 
 function sessionOf(who: UserActor): SessionActor {
   return {

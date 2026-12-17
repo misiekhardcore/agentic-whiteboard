@@ -7,7 +7,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { DatabaseSource } from "./database";
 import { resolveDatabase } from "./database";
-import { chatThread, workspace } from "./schema";
+import { chatThread, member, workspace } from "./schema";
 import type { ChatThreadRow } from "./schema";
 
 export type ThreadDatabase = NodePgDatabase<Record<string, never>>;
@@ -22,17 +22,15 @@ export type ThreadPage = {
 
 export type ThreadStore = {
   findById(id: string): Promise<ThreadRecord | null>;
-  listForUser(input: {
-    userId: string;
-    accountId: string;
+  listForMember(input: {
+    memberId: string;
     includeArchived: boolean;
     limit: number;
     cursor?: string;
   }): Promise<ThreadPage>;
   create(input: {
     id?: string;
-    userId: string;
-    accountId: string;
+    memberId: string;
     workspaceId: string | null;
     title?: string;
     branchedFromId?: string | null;
@@ -56,8 +54,7 @@ export type ThreadStores = ThreadStore & {
 
 const threadColumns = {
   id: chatThread.id,
-  userId: chatThread.userId,
-  accountId: chatThread.accountId,
+  memberId: chatThread.memberId,
   workspaceId: chatThread.workspaceId,
   workspaceName: workspace.name,
   title: chatThread.title,
@@ -100,19 +97,21 @@ function contextOf(
 }
 
 export function threadStores(database: ThreadDatabase): ThreadStore {
-  async function read(id: string): Promise<ThreadRecord | null> {
-    const rows = await database
+  const threadFrom = () =>
+    database
       .select(threadColumns)
       .from(chatThread)
+      .innerJoin(member, eq(member.id, chatThread.memberId))
       .leftJoin(
         workspace,
         and(
           eq(workspace.id, chatThread.workspaceId),
-          eq(workspace.accountId, chatThread.accountId),
+          eq(workspace.accountId, member.organizationId),
         ),
-      )
-      .where(eq(chatThread.id, id))
-      .limit(1);
+      );
+
+  async function read(id: string): Promise<ThreadRecord | null> {
+    const rows = await threadFrom().where(eq(chatThread.id, id)).limit(1);
 
     const row = rows.at(0);
     return row === undefined ? null : asRecord(row);
@@ -121,21 +120,11 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
   return {
     findById: read,
 
-    async listForUser({ userId, accountId, includeArchived, limit, cursor }) {
-      const rows = await database
-        .select(threadColumns)
-        .from(chatThread)
-        .leftJoin(
-          workspace,
-          and(
-            eq(workspace.id, chatThread.workspaceId),
-            eq(workspace.accountId, chatThread.accountId),
-          ),
-        )
+    async listForMember({ memberId, includeArchived, limit, cursor }) {
+      const rows = await threadFrom()
         .where(
           and(
-            eq(chatThread.userId, userId),
-            eq(chatThread.accountId, accountId),
+            eq(chatThread.memberId, memberId),
             includeArchived ? undefined : isNull(chatThread.archivedAt),
           ),
         )
@@ -168,8 +157,7 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
 
     async create({
       id = randomUUID(),
-      userId,
-      accountId,
+      memberId,
       workspaceId,
       title = DEFAULT_CHAT_TITLE,
       branchedFromId = null,
@@ -180,8 +168,7 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
         .insert(chatThread)
         .values({
           id,
-          userId,
-          accountId,
+          memberId,
           workspaceId,
           title,
           branchedFromId,
@@ -237,16 +224,7 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
     },
 
     async expired(now) {
-      const rows = await database
-        .select(threadColumns)
-        .from(chatThread)
-        .leftJoin(
-          workspace,
-          and(
-            eq(workspace.id, chatThread.workspaceId),
-            eq(workspace.accountId, chatThread.accountId),
-          ),
-        )
+      const rows = await threadFrom()
         .where(and(isNotNull(chatThread.deletedAt), lt(chatThread.deletedAt, now)))
         .orderBy(chatThread.deletedAt);
 

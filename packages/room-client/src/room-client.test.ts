@@ -117,7 +117,7 @@ describe("createRoomClient", () => {
 
     const result = await client().apply({
       room: docRoom,
-      actor: { type: "user", userId: "user-1", accountId: "account-1" },
+      actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
       idempotencyKey: "op-1",
       ops: [appendOp],
     });
@@ -175,7 +175,7 @@ describe("createRoomClient", () => {
     await expect(
       client().apply({
         room: docRoom,
-        actor: { type: "user", userId: "user-1", accountId: "account-1" },
+        actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
         idempotencyKey: "op-1",
         ops: [appendOp],
       }),

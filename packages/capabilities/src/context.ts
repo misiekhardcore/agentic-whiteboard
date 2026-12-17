@@ -225,8 +225,7 @@ export type ChangesPublisher = (batches: readonly ChangeBatch[]) => void;
 
 export type ChatThreadRecord = {
   id: string;
-  userId: string;
-  accountId: string;
+  memberId: string;
   workspaceId: string | null;
   workspaceName: string | null;
   title: string;
@@ -255,16 +254,14 @@ export type ChatThreadPageRecord = {
 export type ChatThreadReader = {
   findById(id: string): Promise<ChatThreadRecord | null>;
   list(input: {
-    userId: string;
-    accountId: string;
+    memberId: string;
     includeArchived: boolean;
     limit: number;
     cursor?: string;
   }): Promise<ChatThreadPageRecord>;
   create(input: {
     id?: string;
-    userId: string;
-    accountId: string;
+    memberId: string;
     workspaceId: string | null;
     title?: string;
     branchedFromId?: string | null;

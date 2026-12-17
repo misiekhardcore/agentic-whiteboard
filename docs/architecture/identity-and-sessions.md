@@ -56,7 +56,10 @@ organization against the `member` table, and returns:
 or `null` when signed out. A page redirects; a route handler answers 401. It
 takes no arguments, so there is nothing to pass an id, account or role in, and
 `resolveSessionActor` is a pure function of the session and the membership,
-tested with a fake port.
+tested with a fake port. The actor also carries `memberId`, the live membership
+row for the resolved account: the active shared membership when there is one,
+otherwise the person's personal membership. A signed-in person without a live
+membership for the resolved account resolves to `null`, so no actor is made up.
 
 A session that names an organization the person has left resolves to their
 personal account rather than to a tenant they can no longer reach, so a stale
@@ -87,9 +90,11 @@ the resource is the thing that decides whether the request is in scope.
 
 A person's account has a real `organization` row and an owner `member` row. Its
 id is the person's id, so every `account_id` already written keeps its meaning,
-and `owner_type` for its plan stays `person`. The row is `personal`, and that
-flag keeps it out of the organization lists, out of the one-organization cap and
-out of every invitation. See [personal-accounts](personal-accounts.md).
+and `owner_type` for its plan stays `person`. That membership is the actor's
+`memberId` when the personal account is active, the same as any shared
+organization. The row is `personal`, and that flag keeps it out of the
+organization lists, out of the one-organization cap and out of every invitation.
+See [personal-accounts](personal-accounts.md).
 
 ### 4. Pre-auth flows are not capabilities
 
@@ -198,7 +203,7 @@ typecheck.
 A role belongs to a membership, not to a person. Every account capability
 authorizes against the membership row it loads for this call, never against a
 copy the session carried, so a role change is effective on the next request.
-The actor names only the account; `authorize` loads the rest.
+The actor names its account and membership id; `authorize` loads the role.
 
 The kernel stays pure because the writes leave through `OrganizationGateway`:
 `apps/web/src/server/identity/organization-gateway.ts` implements it over
@@ -248,10 +253,12 @@ JWKS at `/api/auth/jwks`, and keeps the private half encrypted in the `jwks`
 table with the auth secret.
 
 The payload is the person (`sub`), the account (`accountId`, the active
-organization or the person's own id) and one expiry — 15 minutes by default.
-There is deliberately **no role**: a role belongs to a membership row and can
-change while a token is still valid, so a token that carried one would keep
-granting it. A verifier that finds a `role` claim ignores it.
+organization or the person's own id), the active membership (`memberId`, read
+the same way the session actor resolves it, including the personal membership)
+and one expiry — 15 minutes by default. There is deliberately **no role**: a
+role belongs to a membership row and can change while a token is still valid,
+so a token that carried one would keep granting it. A verifier that finds a
+`role` claim ignores it.
 
 `packages/identity` is the verifier, and it is pure: it imports only the
 contracts and `jose`, holds no session store, database handle or framework, and
@@ -259,6 +266,23 @@ answers `null` for an expired, foreign or malformed token rather than throwing.
 Its purity test walks the package source and its dependency list, so the
 boundary is a failing test rather than a convention. `issuer` and `audience`
 are checked when configured, with the deployment's own origin.
+
+## Revision 2026-12-17: the actor names its membership
+
+The actor gained a `memberId` because every account, including a personal
+account, is an organization with a member row. `resolveSessionActor` reads the
+active shared membership when the session names one; when the session names no
+organization, names a personal organization, or names a shared membership that
+is no longer live, it reads the person's personal membership. The result is
+`null` if even that membership is missing, rather than an actor with an invented
+id.
+
+The identity token carries the same `memberId` claim and `actorFromClaims`
+requires it, matching the actor shape a session produces. Thread capabilities
+authorize on `memberId`, and the agent run row stores the requester's membership
+so the agent actor and approval actor carry it too. The glossary now says the
+actor names a membership, and [chat-threads](chat-threads.md) records the thread
+ownership change.
 
 ## Not in this slice
 

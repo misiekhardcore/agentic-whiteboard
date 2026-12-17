@@ -29,6 +29,7 @@ export type AgentRunContext = {
   messageId: string;
   workspaceId: string | null;
   accountId: string;
+  memberId: string;
   requestedByUserId: string;
 };
 
@@ -100,11 +101,12 @@ function actorFor(run: AgentRunContext): AgentActor {
     runId: run.runId,
     accountId: run.accountId,
     requestedByUserId: run.requestedByUserId,
+    memberId: run.memberId,
   };
 }
 
-function personFor(userId: string, accountId: string): UserActor {
-  return { type: "user", userId, accountId };
+function personFor(run: AgentRunContext, userId: string): UserActor {
+  return { type: "user", userId, accountId: run.accountId, memberId: run.memberId };
 }
 
 function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
@@ -164,7 +166,7 @@ export function createToolCatalog(ports: {
     approvedByUserId: string | null = null,
   ): CapabilityContext => ({
     ...contextFor(run, approvedByUserId),
-    actor: personFor(approverUserId, run.accountId),
+    actor: personFor(run, approverUserId),
   });
 
   function capabilityNamed(name: string): ToolCapability | undefined {

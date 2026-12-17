@@ -377,6 +377,7 @@ async function openRun(input: {
       messageId: input.messageId,
       workspaceId: input.workspaceId,
       accountId: input.session.actor.accountId,
+      memberId: input.session.actor.memberId,
       requestedByUserId: input.session.actor.userId,
     },
     new Date(),
@@ -484,9 +485,7 @@ async function readThread(conversationId: string, accountId: string): Promise<Th
 }
 
 function ownedBy(run: AgentRun, session: SessionActor): boolean {
-  return (
-    run.accountId === session.actor.accountId && run.requestedByUserId === session.actor.userId
-  );
+  return run.memberId === session.actor.memberId;
 }
 
 export type ApprovalAnswer =

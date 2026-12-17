@@ -7,8 +7,14 @@ import type { CapabilityContext, WorkspaceReader } from "../context";
 import { createWorkspace, invoke, WORKSPACE_DESCRIPTION_MAX } from "../index";
 import { auditMatching } from "../testing";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  accountId: "account-1",
+};
 const agent: Actor = {
+  memberId: "member-1",
   type: "agent",
   runId: "run-1",
   accountId: "account-1",

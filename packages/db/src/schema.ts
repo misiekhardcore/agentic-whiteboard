@@ -234,10 +234,9 @@ export const chatThread = pgTable(
   "chat_thread",
   {
     id: text("id").primaryKey(),
-    userId: text("user_id")
+    memberId: text("member_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    accountId: text("account_id").notNull(),
+      .references(() => member.id, { onDelete: "cascade" }),
     workspaceId: text("workspace_id"),
     title: text("title").notNull(),
     branchedFromId: text("branched_from_id"),
@@ -248,7 +247,7 @@ export const chatThread = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    index("chat_thread_user_updated_idx").on(table.userId, table.updatedAt),
+    index("chat_thread_member_updated_idx").on(table.memberId, table.updatedAt),
     index("chat_thread_deleted_at_idx").on(table.deletedAt),
   ],
 );
@@ -414,6 +413,9 @@ export const agentRun = pgTable(
     messageId: text("message_id").notNull(),
     workspaceId: text("workspace_id").references(() => workspace.id, { onDelete: "cascade" }),
     accountId: text("account_id").notNull(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
     requestedByUserId: text("requested_by_user_id").notNull(),
     status: text("status").notNull().default("running"),
     abortReason: text("abort_reason"),

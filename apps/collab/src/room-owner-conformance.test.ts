@@ -183,7 +183,7 @@ describeRoomOwnerContract("the document room owner", () => {
   const fixture: RoomOwnerFixture = {
     owner: serviceOwner(),
     room,
-    actor: { type: "user", userId: "user-1", accountId: "account-1" },
+    actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
     seedContent,
     applyOps,
     appliedContent: {

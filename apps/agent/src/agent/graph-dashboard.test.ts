@@ -15,6 +15,7 @@ const dashboardRun: AgentRunContext = {
   messageId: "message-1",
   workspaceId: null,
   accountId: "account-1",
+  memberId: "member-1",
   requestedByUserId: "user-ada",
 };
 

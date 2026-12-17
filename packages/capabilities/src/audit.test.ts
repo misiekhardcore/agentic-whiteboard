@@ -13,7 +13,12 @@ import {
 } from "./index";
 import type { AuditRecorderPort, CapabilityContext } from "./index";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  accountId: "account-1",
+};
 
 function recorder(): AuditRecorderPort & { rows: AuditChange[] } {
   const rows: AuditChange[] = [];
@@ -107,6 +112,7 @@ describe("invoke records one audit row per call", () => {
 
   it("names the run, the asking person and the approving person for an agent", async () => {
     const agent: Actor = {
+      memberId: "member-1",
       type: "agent",
       runId: "run-1",
       accountId: "account-1",

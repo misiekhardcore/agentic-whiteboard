@@ -6,7 +6,12 @@ import type { BillingAccount, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { billingRead, invoke } from "../index";
 
-const person: Actor = { type: "user", userId: "account-1", accountId: "account-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "account-1",
+  accountId: "account-1",
+};
 
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();

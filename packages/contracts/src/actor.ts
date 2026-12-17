@@ -2,6 +2,7 @@ export type UserActor = {
   type: "user";
   userId: string;
   accountId: string;
+  memberId: string;
 };
 
 export type AgentActor = {
@@ -9,6 +10,7 @@ export type AgentActor = {
   runId: string;
   accountId: string;
   requestedByUserId: string;
+  memberId: string;
 };
 
 export type Actor = UserActor | AgentActor;
@@ -31,6 +33,7 @@ export function isActor(value: unknown): value is Actor {
     return (
       isNonEmptyString(value.userId) &&
       isNonEmptyString(value.accountId) &&
+      isNonEmptyString(value.memberId) &&
       value.runId === undefined
     );
   }
@@ -38,7 +41,8 @@ export function isActor(value: unknown): value is Actor {
     return (
       isNonEmptyString(value.runId) &&
       isNonEmptyString(value.accountId) &&
-      isNonEmptyString(value.requestedByUserId)
+      isNonEmptyString(value.requestedByUserId) &&
+      isNonEmptyString(value.memberId)
     );
   }
   return false;

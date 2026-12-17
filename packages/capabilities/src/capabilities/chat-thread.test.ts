@@ -15,14 +15,28 @@ import {
 } from "../index";
 import type { CapabilityContext, ChatThreadReader, ChatThreadRecord } from "../index";
 
-const ada: Actor = { type: "user", userId: "user-ada", accountId: "account-1" };
-const adaElsewhere: Actor = { type: "user", userId: "user-ada", accountId: "account-2" };
-const grace: Actor = { type: "user", userId: "user-grace", accountId: "account-1" };
+const ada: Actor = {
+  type: "user",
+  userId: "user-ada",
+  accountId: "account-1",
+  memberId: "member-ada-org1",
+};
+const adaElsewhere: Actor = {
+  type: "user",
+  userId: "user-ada",
+  accountId: "account-2",
+  memberId: "member-ada-org2",
+};
+const grace: Actor = {
+  type: "user",
+  userId: "user-grace",
+  accountId: "account-1",
+  memberId: "member-grace-org1",
+};
 
 const thread: ChatThreadRecord = {
   id: "thread-1",
-  userId: "user-ada",
-  accountId: "account-1",
+  memberId: "member-ada-org1",
   workspaceId: "ws-1",
   workspaceName: "Launch plan",
   title: "New chat",
@@ -63,9 +77,7 @@ function port(initial: ChatThreadRecord[] = [thread]): {
     list: (input) => {
       const visible = records.filter(
         (one) =>
-          one.userId === input.userId &&
-          one.accountId === input.accountId &&
-          (input.includeArchived || one.archivedAt === null),
+          one.memberId === input.memberId && (input.includeArchived || one.archivedAt === null),
       );
       return Promise.resolve({
         threads: visible.slice(0, input.limit).map(summaryOf),
@@ -79,8 +91,7 @@ function port(initial: ChatThreadRecord[] = [thread]): {
     create: (input) => {
       const created: ChatThreadRecord = {
         id: input.id ?? `thread-${records.length + 1}`,
-        userId: input.userId,
-        accountId: input.accountId,
+        memberId: input.memberId,
         workspaceId: input.workspaceId,
         workspaceName: input.workspaceId === null ? null : "Launch plan",
         title: input.title ?? "New chat",
@@ -147,7 +158,7 @@ describe("chat.thread.create", () => {
       },
     });
     expect(records).toHaveLength(1);
-    expect(records[0]).toMatchObject({ userId: "user-ada", accountId: "account-1" });
+    expect(records[0]).toMatchObject({ memberId: "member-ada-org1" });
   });
 
   it("creates a thread with no context when no workspace is named", async () => {
@@ -179,8 +190,7 @@ describe("chat.thread.branch", () => {
     expect(forked[0]?.threadId).toBe("thread-1");
     expect(forked[0]?.newThreadId).toBe(records[1]?.id);
     expect(records[1]).toMatchObject({
-      userId: "user-ada",
-      accountId: "account-1",
+      memberId: "member-ada-org1",
       branchedFromId: "thread-1",
       branchedFromMessageId: "message-2",
     });
@@ -219,6 +229,7 @@ describe("chat.thread.branch", () => {
       runId: "run-1",
       accountId: "account-1",
       requestedByUserId: "user-ada",
+      memberId: "member-ada-org1",
     };
 
     const result = await invoke(branchChatThread, context(agent, threads), {
@@ -340,6 +351,7 @@ describe("chat.thread.rename", () => {
       runId: "run-1",
       accountId: "account-1",
       requestedByUserId: "user-ada",
+      memberId: "member-ada-org1",
     };
 
     const result = await invoke(renameChatThread, context(agent, threads), {
@@ -358,6 +370,7 @@ describe("chat.thread.rename", () => {
       runId: "run-1",
       accountId: "account-1",
       requestedByUserId: "user-grace",
+      memberId: "member-grace-org1",
     };
 
     const result = await invoke(renameChatThread, context(agent, threads), {

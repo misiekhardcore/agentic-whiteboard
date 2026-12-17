@@ -3,9 +3,20 @@ import { describe, expect, it } from "vitest";
 import type { Actor } from "./actor";
 import { CHANGE_KEYS, changesByTopic } from "./changes";
 
-const personInOrganization: Actor = { type: "user", userId: "user-1", accountId: "account-9" };
-const personInPersonalAccount: Actor = { type: "user", userId: "user-1", accountId: "user-1" };
+const personInOrganization: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  accountId: "account-9",
+};
+const personInPersonalAccount: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  accountId: "user-1",
+};
 const agent: Actor = {
+  memberId: "member-1",
   type: "agent",
   runId: "run-1",
   accountId: "account-9",

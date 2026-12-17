@@ -7,7 +7,12 @@ import { absentPorts } from "./absent-ports";
 import { defineCapability, invoke, isPreparedCall, success } from "./index";
 import type { CapabilityContext } from "./index";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  accountId: "account-1",
+};
 
 const context = (actor: Actor = person): CapabilityContext => ({
   actor,
@@ -31,6 +36,7 @@ describe("invoke", () => {
 
   it("runs a capability for either actor", async () => {
     const agent: Actor = {
+      memberId: "member-1",
       type: "agent",
       runId: "run-1",
       accountId: "account-1",

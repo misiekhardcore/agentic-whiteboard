@@ -32,7 +32,12 @@ function applyBody(
   options: { mode?: string; actor?: unknown } = {},
 ) {
   return JSON.stringify({
-    actor: options.actor ?? { type: "user", userId: "user-1", accountId: "account-1" },
+    actor: options.actor ?? {
+      memberId: "member-1",
+      type: "user",
+      userId: "user-1",
+      accountId: "account-1",
+    },
     idempotencyKey,
     ops,
     ...(options.mode === undefined ? {} : { mode: options.mode }),
@@ -216,6 +221,7 @@ describe("the canvas sync service", () => {
       body: applyBody("op-client", [createCard("card-1")], {
         mode: "client",
         actor: {
+          memberId: "member-1",
           type: "agent",
           runId: "run-1",
           accountId: "account-1",
@@ -276,6 +282,7 @@ describe("the canvas sync service", () => {
       headers: authorization,
       body: applyBody("op-headless", [createCard("card-1")], {
         actor: {
+          memberId: "member-1",
           type: "agent",
           runId: "run-1",
           accountId: "account-1",

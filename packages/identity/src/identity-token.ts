@@ -14,11 +14,13 @@ const SIGNING_ALGORITHMS = ["EdDSA"] as const;
 export function actorFromClaims(claims: Record<string, unknown>): UserActor | null {
   const userId = claims.sub;
   const accountId = claims.accountId;
+  const memberId = claims.memberId;
 
   if (typeof userId !== "string" || userId.length === 0) return null;
   if (typeof accountId !== "string" || accountId.length === 0) return null;
+  if (typeof memberId !== "string" || memberId.length === 0) return null;
 
-  return { type: "user", userId, accountId };
+  return { type: "user", userId, accountId, memberId };
 }
 
 export type IdentityVerifier = {

@@ -5,8 +5,18 @@ import { absentPorts } from "../absent-ports";
 import { docConnection, invoke } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
-const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  accountId: "account-1",
+};
+const outsider: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-2",
+  accountId: "account-2",
+};
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
@@ -51,6 +61,7 @@ describe("doc.connection", () => {
 
   it("answers the agent with the recorded reason instead of opening a socket", async () => {
     const agent: Actor = {
+      memberId: "member-1",
       type: "agent",
       runId: "run-1",
       accountId: "account-1",

@@ -8,7 +8,7 @@ import { DashboardSidebar } from "./DashboardSidebar";
 import { navigationFor } from "./navigationItems";
 
 const navigation = navigationFor({
-  actor: { type: "user", userId: "user-1", accountId: "org-1" },
+  actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "org-1" },
   role: "member",
   accountId: "org-1",
 });

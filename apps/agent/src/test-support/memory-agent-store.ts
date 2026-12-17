@@ -124,6 +124,7 @@ export function aRun(overrides: Partial<AgentRun> = {}): AgentRun {
     messageId: "message-1",
     workspaceId: "ws-1",
     accountId: "account-1",
+    memberId: "member-1",
     requestedByUserId: "user-ada",
     status: "running",
     abortReason: null,

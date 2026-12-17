@@ -26,7 +26,7 @@ This is the design of record for that layer. It is written as a **target archite
 | Writes                | **Every model-initiated write is a proposal.** Reads execute inline during reasoning; writes are collected, validated, optionally approved, then committed through `invoke()`. No capability write runs inside a model step                       |
 | Approvals             | A capability declared `approval: "always"` suspends the graph at one `approve` node with `interrupt(payload, { responseSchema })`; the decision resumes it with `Command({ resume })`. The signed-secret replay path is deleted, not wrapped      |
 | Who may approve       | Any member who could have made the same change themselves — the actor is rebuilt from the **resuming** session and every op is re-authorized against it                                                                                           |
-| Thread scope          | **Per person, per account** — `(userId, organizationId)`. A teammate never reads another member's thread; sharing a thread is deferred, not designed in                                                                                           |
+| Thread scope          | **Per membership** — `memberId` (`chat_thread.member_id` references `member.id`). A teammate never reads another member's thread; sharing a thread is deferred, not designed in                                                                            |
 | Liveness              | A run holds a **database lease** with a heartbeat. No in-process registry of "what is streaming", no timestamp heuristic                                                                                                                          |
 | Transport             | The reply is an **AI SDK UI message stream** over SSE, fed by a durable run event log. A disconnect reattaches; a restart resumes from the last checkpoint                                                                                        |
 | Metering              | Monthly **credits** (1 credit = 1,000 tokens), **reserved at run start** and settled at exit, with a hard stop                                                                                                                                    |
@@ -482,12 +482,12 @@ Two schemas, two owners, no overlap.
 Drizzle, `lib/db/schema/agent*`, following the existing conventions (`@paralleldrive/cuid2` defaults, `timestamp(..., { precision: 3, mode: "date" })`).
 
 ```ts
-agentThread    id, userId (fk), organizationId (nullable), workspaceId (nullable, target),
+agentThread    id, memberId (fk member), workspaceId (nullable, target),
                title, titleGeneratedAt, lastActivityAt, turnCount,
                activeRunId (nullable), parentThreadId (nullable), branchedFromCheckpointId (nullable),
                archivedAt, createdAt, updatedAt
-               index (userId, organizationId, lastActivityAt)    -- the switcher
-               index (userId, organizationId, id)                -- the ownership predicate
+               index (memberId, lastActivityAt)                  -- the switcher
+               index (memberId, id)                              -- the ownership predicate
 
 agentRun       id, threadId (fk), turnId, kind 'user'|'approval'|'retry'|'resume'|'branch',
                status 'running'|'parked'|'completed'|'failed'|'cancelled'|'interrupted',
@@ -535,7 +535,7 @@ There is no `agentMessage`. There is no `agentPrompt`. A read that needs message
 
 `GET /api/agent/threads/[id]` composes four reads, in this order:
 
-1. **Authorize the thread** — `(id, userId, organizationId)` must return an `agentThread` row, or the route answers 404.
+1. **Authorize the thread** — `(id, memberId)` must return an `agentThread` row, or the route answers 404.
 2. **Read the transcript** — `graph.getState({ configurable: { thread_id } })` gives the messages and any pending interrupt.
 3. **Read the card** — the `agentProposal` with `status = 'pending'` for this thread, if there is one.
 4. **Read the run** — the newest `agentRun`, which says busy, interrupted, parked, or finished, and what it cost.
@@ -548,7 +548,7 @@ There is no `agentMessage`. There is no `agentPrompt`. A read that needs message
 
 ### 9.4 Thread identity and visibility
 
-- Visibility is `(userId, organizationId)` — one predicate, used by every read and by `ingest` before the graph starts. A teammate never sees another member's thread, even in the same organisation.
+- Visibility is the owning `memberId` — one predicate, used by every read and by `ingest` before the graph starts. A teammate never sees another member's thread, even in the same organisation, and a personal account's one membership owns its threads the same way.
 - Share-token viewers are not actors and have no session, so every agent route rejects them; no thread read path accepts a token.
 - `agentProposal.proposedBy` + `decidedBy`, `agentApproval` rows, and `agentRun.startedBy` + `approverId` give attribution from records, not prose.
 - `thread_id` is opaque and always paired with the ownership predicate. A checkpoint cannot be addressed across accounts because the route never passes an id the predicate did not return.
@@ -815,7 +815,7 @@ app/api/agent/      threads, turns, stream, proposals/[id]/decisions, runs/[id]/
 | Replan loops burn credits                               | 2 revisions, 4 handoffs, 12 reasoning steps, 25 ops, per-run ceiling, `recursionLimit`                                                         |
 | SSE behind a buffering proxy                            | `force-dynamic`, `no-store`, 15 s pings, `X-Accel-Buffering: no`; verified against the deployment proxy before shipping                        |
 | Next 16 caching a GET                                   | every agent route is `dynamic = "force-dynamic"`; nothing under `lib/ai/agent` uses `use cache`                                                |
-| A share token leaks into thread history                 | agent routes never read `shareToken`; visibility is `(userId, organizationId)`; a test asserts a token-only request gets 401                   |
+| A share token leaks into thread history                 | agent routes never read `shareToken`; visibility is the owning `memberId`; a test asserts a token-only request gets 401                          |
 | Cancellation on another replica is not instant          | the owner aborts; every other replica checks `cancelRequestedAt` between nodes, so the worst case is one model call                            |
 | LangGraph upgrade churn                                 | the graph, the saver and the event translation sit behind `lib/ai/agent`; no other module imports `@langchain/*`                               |
 | The `context` typing bug upstream (`langchainjs#10270`) | pin the LangGraph version that typechecks; the reader is one function (`readRunContext`), so a version bump cannot spread the workaround       |

@@ -111,8 +111,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function agentThreadReader(port: ThreadStores): ChatThreadReader {
   const recordOf = (row: ThreadRecord): ChatThreadRecord => ({
     id: row.id,
-    userId: row.userId,
-    accountId: row.accountId,
+    memberId: row.memberId,
     workspaceId: row.workspaceId,
     workspaceName: row.workspaceName,
     title: row.title,
@@ -128,7 +127,7 @@ function agentThreadReader(port: ThreadStores): ChatThreadReader {
       const row = await port.findById(id);
       return row === null ? null : recordOf(row);
     },
-    list: (input) => port.listForUser(input),
+    list: (input) => port.listForMember(input),
     create: async (input) => recordOf(await port.create(input)),
     fork: () => Promise.reject(new Error("chat.thread.branch is answered by the web app")),
     rename: async (input) => recordOf(await port.rename(input.id, input.title)),
@@ -151,6 +150,7 @@ function contextOf(run: AgentRun): AgentRunContext {
     messageId: run.messageId,
     workspaceId: run.workspaceId,
     accountId: run.accountId,
+    memberId: run.memberId,
     requestedByUserId: run.requestedByUserId,
   };
 }
@@ -347,6 +347,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         messageId: "",
         workspaceId,
         accountId: "",
+        memberId: "",
         requestedByUserId: "",
       },
     };

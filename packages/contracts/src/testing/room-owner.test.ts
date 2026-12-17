@@ -53,7 +53,7 @@ describeRoomOwnerContract("the in-memory room owner", () => ({
     rooms: [{ room, content: seed, revision: "rev-1" }],
   }),
   room,
-  actor: { type: "user", userId: "user-1", accountId: "account-1" },
+  actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
   seedContent: seed,
   applyOps,
   appliedContent: {

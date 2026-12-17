@@ -54,8 +54,7 @@ async function withServer<T>(
 function aThread(overrides: Partial<ThreadRecord> = {}): ThreadRecord {
   return {
     id: "thread-1",
-    userId: "user-ada",
-    accountId: "account-1",
+    memberId: "member-1",
     workspaceId: null,
     workspaceName: null,
     title: "New chat",
@@ -74,7 +73,7 @@ function memoryThreads(initial: ThreadRecord[], events: string[] = []) {
 
   const store: ThreadStores = {
     findById: (id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
-    listForUser: () => Promise.resolve({ threads: [], nextCursor: null, total: 0 }),
+    listForMember: () => Promise.resolve({ threads: [], nextCursor: null, total: 0 }),
     create: () => Promise.reject(new Error("chat.thread.create is not the agent's")),
     rename: () => Promise.reject(new Error("chat.thread.rename is not the agent's")),
     setArchived: () => Promise.reject(new Error("chat.thread.archive is not the agent's")),
@@ -208,6 +207,7 @@ function graphDeps(checkpointer: MemorySaver, conversationId: string): AgentGrap
       messageId: "",
       workspaceId: null,
       accountId: "account-1",
+      memberId: "member-1",
       requestedByUserId: "user-ada",
     },
   };

@@ -14,7 +14,7 @@ let server: Server;
 let agentUrl: string;
 
 const session: SessionActor = {
-  actor: { type: "user", userId: "user-ada", accountId: "user-ada" },
+  actor: { memberId: "member-1", type: "user", userId: "user-ada", accountId: "user-ada" },
   person: { name: "Ada", email: "ada@example.com", emailVerified: true },
   account: { id: "user-ada", organizationId: null, name: "Ada" },
   role: null,

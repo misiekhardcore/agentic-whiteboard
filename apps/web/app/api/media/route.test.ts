@@ -80,7 +80,7 @@ const png = (): Uint8Array =>
 
 function actorIn(accountId: string): SessionActor {
   return {
-    actor: { type: "user", userId: "user-1", accountId },
+    actor: { type: "user", userId: "user-1", accountId, memberId: `member-${accountId}` },
     person: { name: "Ada", email: "ada@example.com", emailVerified: true },
     account: { id: accountId, organizationId: accountId, name: "Demo account" },
     role: "owner",

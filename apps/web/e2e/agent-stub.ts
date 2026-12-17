@@ -22,6 +22,7 @@ type RunRow = {
   conversation_id: string;
   workspace_id: string | null;
   account_id: string;
+  member_id: string;
   requested_by_user_id: string;
 };
 
@@ -73,7 +74,7 @@ async function runOf(runId: string): Promise<RunRow> {
 
   try {
     const result = await pool.query<RunRow>(
-      `select conversation_id, workspace_id, account_id, requested_by_user_id
+      `select conversation_id, workspace_id, account_id, member_id, requested_by_user_id
          from "agent_run" where id = $1`,
       [runId],
     );
@@ -121,6 +122,7 @@ async function createOnCanvas(runId: string, text: string): Promise<ApplyAnswer 
         runId,
         accountId: run.account_id,
         requestedByUserId: run.requested_by_user_id,
+        memberId: run.member_id,
       },
       idempotencyKey: `${runId}-e2e`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 80),
       ops: [

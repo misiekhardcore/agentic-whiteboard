@@ -2,8 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { accountFor } from "./accountFor";
 
-const ownership = { role: "owner" as const, organizationName: "Demo account", personal: false };
+const ownership = {
+  memberId: "member-org-1",
+  role: "owner" as const,
+  organizationName: "Demo account",
+  personal: false,
+};
 const personalMembership = {
+  memberId: "member-personal-user-1",
   role: "owner" as const,
   organizationName: "Ada",
   personal: true,

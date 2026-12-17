@@ -7,7 +7,7 @@ import type { AppDependencies } from "./dependencies";
 import type { SessionActor } from "./identity/types";
 
 const session: SessionActor = {
-  actor: { type: "user", userId: "user-1", accountId: "account-1" },
+  actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
   person: { name: "Ada", email: "ada@example.com", emailVerified: true },
   account: { id: "account-1", organizationId: "account-1", name: "Demo account" },
   role: "owner",

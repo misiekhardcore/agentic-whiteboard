@@ -64,7 +64,12 @@ import type { SessionActor } from "./types";
 
 function actorIn(accountId: string): SessionActor {
   return {
-    actor: { type: "user", userId: "user-1", accountId },
+    actor: {
+      type: "user",
+      userId: "user-1",
+      accountId,
+      memberId: accountId === "user-1" ? "member_personal_user-1" : `member-${accountId}`,
+    },
     person: { name: "Ada", email: "ada@example.com", emailVerified: true },
     account: {
       id: accountId,

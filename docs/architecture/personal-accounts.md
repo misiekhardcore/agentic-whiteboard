@@ -14,8 +14,10 @@ membership-keyed fact had no row to point at.
 
 Every account-scoped row already carries `account_id`, and for a personal
 account that value is the person's id. The change keeps that id and gives it a
-row, so the same id keeps working for every workspace, thread, run and usage
-row already written.
+row, so the same id keeps working for every workspace, run state and usage row
+already written. Chat threads and agent runs later moved their ownership to
+`member_id`; see [membership-history](membership-history.md) and
+[chat-threads](chat-threads.md).
 
 ## Decisions
 
@@ -28,7 +30,7 @@ row already written.
 | What a personal account is | Still `ownerType: 'person'`, `role: null`, `personal: true`, `accountId = userId`, one seat. | The plan audiences, the Pro plan and the billing rules do not change. The organization row is the tenancy row, not a second owner kind. |
 | Sharing | The personal organization cannot be invited to, have members removed, or have roles changed. `member.invite`, `member.remove` and `member.changeRole` refuse when the membership's organization is `personal`. | A per-seat price with an invitable one-person organization is a different product. |
 | The cap | `ownedOrganizations` counts `owner` memberships in shared organizations only, and the settings lists omit the personal organization. | One person owns one shared organization, plus their own account. |
-| The session | A membership lookup also returns `personal`, and an active personal organization resolves as the personal account with no role. | Better-auth can set it active; the app must not treat it as a shared account with `role: owner`. |
+| The session | A membership lookup also returns `personal` and `memberId`, and an active personal organization resolves as the personal account with no role and that membership's id on the actor. | Better-auth can set it active; the app must not treat it as a shared account with `role: owner`, and a personal thread still needs a real membership owner. |
 
 ## Consequences
 
@@ -39,6 +41,9 @@ row already written.
   lists only shared organizations under Owned and Member of.
 - A personal account's change still goes to the person's topic, because its
   account id is the person's.
+- A personal account's membership id is a real member row, so a chat thread,
+  agent run or credit row can point at `member_id` without special-casing the
+  personal account.
 - The credit rows stay keyed on `user`, not `member`, until the soft-deleted
   membership migration lands. [membership-history](membership-history.md)
   decides how a leaving member keeps their spend and the bill.

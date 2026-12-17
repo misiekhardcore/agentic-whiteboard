@@ -15,6 +15,7 @@ export type AgentRun = {
   messageId: string;
   workspaceId: string | null;
   accountId: string;
+  memberId: string;
   requestedByUserId: string;
   status: AgentRunStatus;
   abortReason: string | null;
@@ -33,6 +34,7 @@ export type NewRun = {
   messageId: string;
   workspaceId: string | null;
   accountId: string;
+  memberId: string;
   requestedByUserId: string;
 };
 

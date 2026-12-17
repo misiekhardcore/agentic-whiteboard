@@ -24,6 +24,7 @@ const run: AgentRunContext = {
   messageId: "message-1",
   workspaceId: "ws-1",
   accountId: "account-1",
+  memberId: "member-1",
   requestedByUserId: "user-ada",
 };
 

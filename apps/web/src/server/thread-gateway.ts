@@ -23,8 +23,7 @@ function asIso(value: Date | null): string | null {
 function recordOf(row: ThreadRecord) {
   return {
     id: row.id,
-    userId: row.userId,
-    accountId: row.accountId,
+    memberId: row.memberId,
     workspaceId: row.workspaceId,
     workspaceName: row.workspaceName,
     title: row.title,
@@ -65,7 +64,7 @@ export function threadGateway(): ChatThreadReader {
     },
 
     async list(input) {
-      return threadStore().listForUser(input);
+      return threadStore().listForMember(input);
     },
 
     async create(input) {

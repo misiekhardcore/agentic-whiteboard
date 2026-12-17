@@ -14,7 +14,12 @@ export type IdentityStore = {
   membership(
     organizationId: string,
     userId: string,
-  ): Promise<{ role: string; organizationName: string; personal: boolean } | null>;
+  ): Promise<{
+    memberId: string;
+    role: string;
+    organizationName: string;
+    personal: boolean;
+  } | null>;
   findInvitation(id: string): Promise<InvitationDetails | null>;
   close(): Promise<void>;
 };
@@ -26,6 +31,7 @@ export function createIdentityStore(source: DatabaseSource): IdentityStore {
     async membership(organizationId, userId) {
       const rows = await database
         .select({
+          memberId: member.id,
           role: member.role,
           organizationName: organization.name,
           personal: organization.personal,

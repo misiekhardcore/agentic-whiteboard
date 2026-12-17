@@ -152,7 +152,7 @@ async function until(check: () => boolean, timeoutMs = 3_000): Promise<void> {
 
 function applyBody(idempotencyKey: string, ops: unknown[]): string {
   return JSON.stringify({
-    actor: { type: "user", userId: "user-1", accountId: "account-1" },
+    actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
     idempotencyKey,
     ops,
   });
@@ -486,6 +486,7 @@ describe("the document room owner", () => {
 
     const body = JSON.stringify({
       actor: {
+        memberId: "member-1",
         type: "agent",
         runId: "run-1",
         accountId: "account-1",
@@ -524,6 +525,7 @@ describe("the document room owner", () => {
 
     const body = JSON.stringify({
       actor: {
+        memberId: "member-1",
         type: "agent",
         runId: "run-1",
         accountId: "account-1",

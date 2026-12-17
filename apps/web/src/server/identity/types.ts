@@ -20,6 +20,7 @@ export type IdentitySession = {
 };
 
 export type IdentityMembership = {
+  memberId: string;
   role: Role;
   organizationName: string;
   personal: boolean;

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { navigationFor } from "./navigationItems";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "org-1" };
+const person: Actor = { memberId: "member-1", type: "user", userId: "user-1", accountId: "org-1" };
 
 function settingsFor(role: Role | null) {
   return navigationFor({ actor: person, role, accountId: "org-1" }).settings.map(

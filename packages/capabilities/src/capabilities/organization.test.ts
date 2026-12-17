@@ -13,8 +13,9 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "user-1" };
+const person: Actor = { memberId: "member-1", type: "user", userId: "user-1", accountId: "user-1" };
 const agent: Actor = {
+  memberId: "member-1",
   type: "agent",
   runId: "run-1",
   accountId: "org-1",

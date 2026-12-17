@@ -113,7 +113,9 @@ personal membership exists.
 - A re-invited person continues the period's allowance instead of starting a
   second one. That is deliberate: one person, one allowance per period.
 - A revoked person's live run stops at its next authority check; its
-  reservation settles, so the work already done is paid for.
+  reservation settles, so the work already done is paid for. Their chat threads
+  and agent runs keep their `member_id`, and reactivating the same membership on
+  re-invite brings the threads back with the same owner.
 - better-auth still sees the revoked row: it can list it, and
   `setActiveOrganization` would accept it. The app filters the row everywhere
   it reads, and the session resolver falls back to the personal account, so the

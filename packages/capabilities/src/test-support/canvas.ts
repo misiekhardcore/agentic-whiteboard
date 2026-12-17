@@ -16,7 +16,7 @@ export function contextFor(
   };
 
   return {
-    actor: { type: "user", userId: "user-1", accountId: "account-1" },
+    actor: { memberId: "member-1", type: "user", userId: "user-1", accountId: "account-1" },
     workspaces: {
       ...absentPorts.workspaces,
       findById: (id) => Promise.resolve(id === workspace.id ? workspace : null),

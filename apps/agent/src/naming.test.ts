@@ -67,8 +67,7 @@ async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
 function aThread(overrides: Partial<ThreadRecord> = {}): ThreadRecord {
   return {
     id: "conversation-1",
-    userId: "user-ada",
-    accountId: "account-1",
+    memberId: "member-1",
     workspaceId: null,
     workspaceName: null,
     title: "Plan the invoicing",
@@ -87,7 +86,7 @@ function memoryThreads(initial: ThreadRecord[]) {
 
   const store: ThreadStores = {
     findById: (id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
-    listForUser: () => Promise.resolve({ threads: [], nextCursor: null, total: 0 }),
+    listForMember: () => Promise.resolve({ threads: [], nextCursor: null, total: 0 }),
     create: () => Promise.reject(new Error("chat.thread.create is not the agent's")),
     rename: (id, title) => {
       const row = rows.find((one) => one.id === id);
@@ -118,6 +117,7 @@ function graphDeps(checkpointer: MemorySaver, conversationId: string): AgentGrap
       messageId: "",
       workspaceId: null,
       accountId: "account-1",
+      memberId: "member-1",
       requestedByUserId: "user-ada",
     },
   };

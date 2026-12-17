@@ -44,8 +44,7 @@ export const THREAD_ACTIONS = ["thread.read", "thread.write"] as const;
 export type ThreadAction = (typeof THREAD_ACTIONS)[number];
 
 export type ThreadResource = {
-  userId: string;
-  accountId: string;
+  memberId: string;
 };
 
 export const MEDIA_ACTIONS = ["media.read", "media.delete"] as const;
@@ -170,21 +169,12 @@ const BILLING_POLICY: Record<BillingAction, Record<Caller, BillingPolicy>> = {
 
 const THREAD_POLICY: Record<ThreadAction, Record<Caller, ThreadPolicy>> = {
   "thread.read": {
-    user: (actor, resource) =>
-      actor.type === "user" &&
-      actor.userId === resource.userId &&
-      actor.accountId === resource.accountId,
+    user: (actor, resource) => actor.type === "user" && actor.memberId === resource.memberId,
     agent: () => false,
   },
   "thread.write": {
-    user: (actor, resource) =>
-      actor.type === "user" &&
-      actor.userId === resource.userId &&
-      actor.accountId === resource.accountId,
-    agent: (actor, resource) =>
-      actor.type === "agent" &&
-      actor.accountId === resource.accountId &&
-      actor.requestedByUserId === resource.userId,
+    user: (actor, resource) => actor.type === "user" && actor.memberId === resource.memberId,
+    agent: (actor, resource) => actor.type === "agent" && actor.memberId === resource.memberId,
   },
 };
 

@@ -21,7 +21,7 @@ let server: Server;
 let agentUrl: string;
 
 const ada: SessionActor = {
-  actor: { type: "user", userId: "user-ada", accountId: "user-ada" },
+  actor: { memberId: "member-1", type: "user", userId: "user-ada", accountId: "user-ada" },
   person: { name: "Ada", email: "ada@example.com", emailVerified: true },
   account: { id: "user-ada", organizationId: null, name: "Ada" },
   role: null,
@@ -125,7 +125,12 @@ describe("the approval decision route", () => {
   it("passes a non-requester's refusal through with the agent's sentence", async () => {
     state.session = {
       ...ada,
-      actor: { type: "user", userId: "user-mallory", accountId: "user-mallory" },
+      actor: {
+        memberId: "member-1",
+        type: "user",
+        userId: "user-mallory",
+        accountId: "user-mallory",
+      },
     };
     respond = (response) => {
       response.writeHead(403, { "content-type": "application/json" });

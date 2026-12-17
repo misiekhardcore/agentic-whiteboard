@@ -18,6 +18,7 @@ const run = {
   messageId: "message-1",
   workspaceId: "ws-1",
   accountId: "org-1",
+  memberId: "member-1",
   requestedByUserId: "user-ada",
 };
 
@@ -56,6 +57,7 @@ describe("the agent run store", () => {
   it("opens one run per message identity and answers a resend with the same row", async () => {
     const first = await store.openRun(run, NOW);
     expect(first.state).toBe("opened");
+    expect(first).toMatchObject({ run: { memberId: "member-1" } });
 
     const resend = await store.openRun({ ...run, id: "run-other" }, NOW);
     expect(resend).toMatchObject({ state: "existing", run: { id: "run-1" } });
@@ -171,6 +173,7 @@ describe("the agent run store", () => {
     await store.addUsage("run-1", { inputTokens: 8, outputTokens: 20 }, NOW);
 
     await expect(store.getRun("run-1")).resolves.toMatchObject({
+      memberId: "member-1",
       inputTokens: 20,
       outputTokens: 25,
     });

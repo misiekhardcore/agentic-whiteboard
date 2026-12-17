@@ -6,7 +6,12 @@ import { absentPorts } from "../absent-ports";
 import { canvasRead, invoke } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  accountId: "account-1",
+};
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",

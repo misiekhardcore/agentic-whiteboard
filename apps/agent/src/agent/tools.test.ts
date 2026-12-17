@@ -15,6 +15,7 @@ const run: AgentRunContext = {
   messageId: "message-1",
   workspaceId: "ws-run",
   accountId: "account-1",
+  memberId: "member-1",
   requestedByUserId: "user-1",
 };
 
@@ -327,8 +328,7 @@ describe("the agent's tool catalog", () => {
           id === "thread-1"
             ? {
                 id,
-                userId: run.requestedByUserId,
-                accountId: run.accountId,
+                memberId: run.memberId,
                 workspaceId: null,
                 workspaceName: null,
                 title: "New chat",
@@ -347,8 +347,7 @@ describe("the agent's tool catalog", () => {
         renamed.push(input);
         return Promise.resolve({
           id: input.id,
-          userId: run.requestedByUserId,
-          accountId: run.accountId,
+          memberId: run.memberId,
           workspaceId: null,
           workspaceName: null,
           title: input.title,
