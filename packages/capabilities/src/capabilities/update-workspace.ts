@@ -53,7 +53,7 @@ export const updateWorkspace = defineCapability<
     });
   },
   changes: (output) => [
-    { key: CHANGE_KEYS.workspaces, scope: "account" },
-    { key: CHANGE_KEYS.workspace(output.workspaceId), scope: "account" },
+    { key: CHANGE_KEYS.workspaces, scope: "organization" },
+    { key: CHANGE_KEYS.workspace(output.workspaceId), scope: "organization" },
   ],
 });

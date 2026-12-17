@@ -2,16 +2,22 @@ import type { Actor } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import { absentPorts } from "../absent-ports";
-import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
+import type { BillingContext, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext, WorkspaceReader } from "../context";
 import { createWorkspace, invoke, WORKSPACE_DESCRIPTION_MAX } from "../index";
 import { auditMatching } from "../testing";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "org-1",
+};
 const agent: Actor = {
+  memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
@@ -24,10 +30,9 @@ const created = {
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
 
-const account: BillingAccount = {
-  owner: { ownerType: "person", ownerId: "account-1" },
-  name: "Ada",
-  personal: true,
+const billingContext: BillingContext = {
+  organization: { id: "org-1", name: "Ada", personal: true },
+  owner: { ownerType: "person", ownerId: "org-1" },
   role: null,
   activeMembers: 1,
   memberId: "member-1",
@@ -45,7 +50,7 @@ function recordsFor(planId: "free" | "pro"): BillingRecords {
 
 function billingFor(records: BillingRecords): BillingGateway {
   return {
-    account: () => Promise.resolve(account),
+    context: () => Promise.resolve(billingContext),
     records: () => Promise.resolve(records),
     checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
     portal: () => Promise.reject(new Error("billing.portal was not expected")),
@@ -75,7 +80,7 @@ function limitReached(count: number) {
 }
 
 describe("workspace.create", () => {
-  it("creates a blank workspace in the actor's account under the plan's limit", async () => {
+  it("creates a blank workspace in the actor's organization under the plan's limit", async () => {
     const createWithinLimit = vi.fn(() =>
       Promise.resolve({ state: "created" as const, workspace: created }),
     );
@@ -83,7 +88,7 @@ describe("workspace.create", () => {
     const result = await invoke(createWorkspace, context(person, { createWithinLimit }), {});
 
     expect(createWithinLimit).toHaveBeenCalledWith({
-      accountId: "account-1",
+      organizationId: "org-1",
       name: "Untitled workspace",
       description: null,
       createdBy: "user-1",
@@ -111,7 +116,7 @@ describe("workspace.create", () => {
     });
 
     expect(createWithinLimit).toHaveBeenCalledWith({
-      accountId: "account-1",
+      organizationId: "org-1",
       name: "Activation",
       description: null,
       createdBy: "user-1",
@@ -156,7 +161,7 @@ describe("workspace.create", () => {
     });
 
     expect(createWithinLimit).toHaveBeenCalledWith({
-      accountId: "account-1",
+      organizationId: "org-1",
       name: "Billing revamp",
       description: null,
       createdBy: "user-1",
@@ -199,13 +204,13 @@ describe("workspace.create", () => {
     expect(createWithinLimit).toHaveBeenCalledWith(expect.objectContaining({ limit: null }));
   });
 
-  it("creates when the account has no billing view to read", async () => {
+  it("creates when the organization has no billing view to read", async () => {
     const createWithinLimit = vi.fn(() =>
       Promise.resolve({ state: "created" as const, workspace: created }),
     );
     const context_: CapabilityContext = {
       ...context(person, { createWithinLimit }),
-      billing: { ...billingFor(recordsFor("free")), account: () => Promise.resolve(null) },
+      billing: { ...billingFor(recordsFor("free")), context: () => Promise.resolve(null) },
     };
 
     const result = await invoke(createWorkspace, context_, {});
@@ -275,7 +280,7 @@ describe("workspace.create", () => {
 
   it("declares the dataset a caller must re-read after the write", () => {
     expect(createWorkspace.changes?.({ workspace: created })).toEqual([
-      { key: "workspaces", scope: "account" },
+      { key: "workspaces", scope: "organization" },
     ]);
   });
 });

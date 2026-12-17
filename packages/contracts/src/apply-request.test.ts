@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { readApplyRequest } from "./apply-request";
 
-const actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const actor = { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" };
 const agent = {
+  memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
@@ -75,6 +76,28 @@ describe("reading an apply request", () => {
       readApplyRequest({ actor: { type: "robot" }, idempotencyKey: "op-1", ops: [] }),
     ).toBeNull();
     expect(readApplyRequest({ actor, idempotencyKey: "op-1" })).toBeNull();
+  });
+
+  it("refuses an actor that names no membership", () => {
+    expect(
+      readApplyRequest({
+        actor: { type: "user", userId: "user-1", organizationId: "org-1" },
+        idempotencyKey: "op-1",
+        ops: [],
+      }),
+    ).toBeNull();
+    expect(
+      readApplyRequest({
+        actor: {
+          type: "agent",
+          runId: "run-1",
+          organizationId: "org-1",
+          requestedByUserId: "user-1",
+        },
+        idempotencyKey: "op-1",
+        ops: [],
+      }),
+    ).toBeNull();
   });
 
   it("refuses a request key outside the pattern", () => {

@@ -135,7 +135,7 @@ with no prompts, so its first prompt is the new turn that triggers the same job.
 `sendMessage({ text, messageId })` replaces that message and drops the rest —
 which is exactly an edit. So the composer only ever needs to say "this message",
 and the route resolves it through `findUserPromptTarget`, which looks the id up
-inside the conversation the session owns. A message id from another account's
+inside the conversation the session owns. A message id from another organization's
 conversation resolves to nothing, and the send becomes a plain append.
 
 ### Where it lives
@@ -175,8 +175,8 @@ writer, and `turn.ts` is the only module that composes the others.
 ## Flow
 
 1. The dashboard reads `?conversation=`. A stored id the session owns in the
-   active account is used; an id nobody owns (or that belongs to another
-   account) is replaced by the person's most recent conversation there; no id
+   active organization is used; an id nobody owns (or that belongs to another
+   organization) is replaced by the person's most recent conversation there; no id
    means that most recent conversation, or a fresh UUID on the first visit.
 2. The section loads that conversation's live thread (superseded prompts and
    messages filtered out), whether its tip failed, the five recent conversations
@@ -186,7 +186,7 @@ writer, and `turn.ts` is the only module that composes the others.
    that conversation's live turns through the reply into a new conversation, in
    one transaction, marking each copy as a replay; the browser then opens it.
 5. Sending posts the UI thread, the conversation id and the newest message. The
-   route resolves the account, validates the newest user message against the
+   route resolves the organization, validates the newest user message against the
    provider config, and resolves the submitter's stored prompt by message id.
    The posted thread is a mirror, not the model's input: the turn reads the
    conversation's live turns back from the database (up to and including the prompt
@@ -215,9 +215,9 @@ writer, and `turn.ts` is the only module that composes the others.
 - A page reload replays the live thread, so an abandoned edit branch cannot come
   back. A second tab that still holds one cannot replay it either: what the model
   is shown is read from the stored turns, not from the browser.
-- The conversation list is per person and per account; this consequence was
-  superseded by [conversation-accounts](conversation-accounts.md). The allowance
-  still follows the account that ran each prompt.
+- The conversation list is per person and per organization; this consequence was
+  superseded by [conversation-organizations](conversation-organizations.md). The allowance
+  still follows the organization that ran each prompt.
 - The thread box scrolls instead of the page, and stops following while the
   reader is scrolled up.
 - Branching costs nothing and loses nothing: the copy is not counted, and the
@@ -228,6 +228,6 @@ writer, and `turn.ts` is the only module that composes the others.
 - Renaming a conversation by hand, deleting or searching conversations: the
   history dialog lists them, it does not manage them, and a title is only ever
   what the prompt and the model said.
-- Sharing a conversation with the account's other members.
+- Sharing a conversation with the organization's other members.
 - Restoring a superseded branch.
 - Streaming the same conversation to several tabs.

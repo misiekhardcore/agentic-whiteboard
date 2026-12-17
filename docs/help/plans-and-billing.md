@@ -10,7 +10,7 @@ The free plan includes one person and a limited number of active workspaces. The
 
 ## Upgrade
 
-Open **Settings → Billing** and press **Upgrade**. The checkout names the plan and the number of active seats in the account. The plan changes only after the payment provider confirms the payment through a verified webhook.
+Open **Settings → Billing** and press **Upgrade**. The checkout names the plan and the number of active seats in the organization. The plan changes only after the payment provider confirms the payment through a verified webhook.
 
 ## Manage your subscription
 
@@ -18,7 +18,7 @@ Press **Manage card and cancellation** to open the provider portal. There you ca
 
 ## Invoices
 
-**View invoices** on the Billing page lists every invoice the provider has issued for the account, with its amount, status and hosted link.
+**View invoices** on the Billing page lists every invoice the provider has issued for the organization, with its amount, status and hosted link.
 
 ## What the agent can do
 

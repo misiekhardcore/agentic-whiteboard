@@ -78,7 +78,9 @@ test("creating a workspace publishes the workspaces key to the person's topic", 
   expect(message.payload?.at).toEqual(expect.any(String));
 });
 
-test("an account write publishes the organization key to the account topic", async ({ page }) => {
+test("an organization write publishes the organization key to the organization topic", async ({
+  page,
+}) => {
   await enterDemoWorkspace(page);
   await page.goto("/dashboard/organization");
 
@@ -91,9 +93,9 @@ test("an account write publishes the organization key to the account topic", asy
 
   const message = await waitForMessage(
     (candidate) =>
-      candidate.topic === "app:org:acct_demo" &&
+      candidate.topic === "app:org:org_demo" &&
       candidate.payload?.keys?.includes("organization") === true,
-    "the organization publication on the account topic",
+    "the organization publication on the organization topic",
   );
 
   expect(message.private).toBe(true);

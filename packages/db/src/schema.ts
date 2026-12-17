@@ -129,10 +129,10 @@ export const member = pgTable(
   },
   (table) => [
     index("member_user_id_idx").on(table.userId),
-    index("member_live_org_idx")
+    index("member_live_organization_idx")
       .on(table.organizationId)
       .where(sql`${table.revokedAt} is null`),
-    uniqueIndex("member_org_user_idx").on(table.organizationId, table.userId),
+    uniqueIndex("member_organization_user_idx").on(table.organizationId, table.userId),
   ],
 );
 
@@ -153,8 +153,8 @@ export const invitation = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    index("invitation_org_id_idx").on(table.organizationId),
-    uniqueIndex("invitation_pending_org_email_idx")
+    index("invitation_organization_id_idx").on(table.organizationId),
+    uniqueIndex("invitation_pending_organization_email_idx")
       .on(table.organizationId, sql`lower(${table.email})`)
       .where(sql`status = 'pending'`),
   ],
@@ -164,7 +164,7 @@ export const workspace = pgTable(
   "workspace",
   {
     id: text("id").primaryKey(),
-    accountId: text("account_id").notNull(),
+    organizationId: text("organization_id").notNull(),
     name: text("name").notNull(),
     description: text("description"),
     status: text("status").notNull().default("PLANNING"),
@@ -175,7 +175,7 @@ export const workspace = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("workspace_account_id_idx").on(table.accountId)],
+  (table) => [index("workspace_organization_id_idx").on(table.organizationId)],
 );
 
 export const workspaceActivity = pgTable(
@@ -184,7 +184,7 @@ export const workspaceActivity = pgTable(
     id: text("id").primaryKey(),
     sequence: bigserial("sequence", { mode: "number" }).notNull(),
     workspaceId: text("workspace_id"),
-    accountId: text("account_id").notNull(),
+    organizationId: text("organization_id").notNull(),
     surface: text("surface").notNull().default("WORKSPACE"),
     kind: text("kind").notNull(),
     actorType: text("actor_type").notNull().default("PERSON"),
@@ -209,7 +209,7 @@ export const workspaceActivity = pgTable(
   },
   (table) => [
     index("workspace_activity_workspace_created_idx").on(table.workspaceId, table.createdAt),
-    index("workspace_activity_account_created_idx").on(table.accountId, table.createdAt),
+    index("workspace_activity_organization_created_idx").on(table.organizationId, table.createdAt),
     index("workspace_activity_transaction_idx").on(table.transactionId),
   ],
 );
@@ -219,13 +219,13 @@ export const media = pgTable(
   {
     id: text("id").primaryKey(),
     uploadedByUserId: text("uploaded_by_user_id").notNull(),
-    accountId: text("account_id").notNull(),
+    organizationId: text("organization_id").notNull(),
     contentType: text("content_type").notNull(),
     byteSize: integer("byte_size").notNull(),
     storageKey: text("storage_key").notNull().unique(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("media_account_id_idx").on(table.accountId)],
+  (table) => [index("media_organization_id_idx").on(table.organizationId)],
 );
 
 export type MediaRow = typeof media.$inferSelect;
@@ -234,10 +234,9 @@ export const chatThread = pgTable(
   "chat_thread",
   {
     id: text("id").primaryKey(),
-    userId: text("user_id")
+    memberId: text("member_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    accountId: text("account_id").notNull(),
+      .references(() => member.id, { onDelete: "cascade" }),
     workspaceId: text("workspace_id"),
     title: text("title").notNull(),
     branchedFromId: text("branched_from_id"),
@@ -248,7 +247,7 @@ export const chatThread = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    index("chat_thread_user_updated_idx").on(table.userId, table.updatedAt),
+    index("chat_thread_member_updated_idx").on(table.memberId, table.updatedAt),
     index("chat_thread_deleted_at_idx").on(table.deletedAt),
   ],
 );
@@ -390,7 +389,7 @@ export type BillingSubscriptionRow = typeof billingSubscription.$inferSelect;
 export type BillingInvoiceRow = typeof billingInvoice.$inferSelect;
 
 export const modelConfig = pgTable("model_config", {
-  orgId: text("org_id")
+  organizationId: text("organization_id")
     .primaryKey()
     .references(() => organization.id, { onDelete: "cascade" }),
   provider: text("provider").$type<ModelProvider>().notNull(),
@@ -413,7 +412,9 @@ export const agentRun = pgTable(
     conversationId: text("conversation_id").notNull(),
     messageId: text("message_id").notNull(),
     workspaceId: text("workspace_id").references(() => workspace.id, { onDelete: "cascade" }),
-    accountId: text("account_id").notNull(),
+    memberId: text("member_id")
+      .notNull()
+      .references(() => member.id, { onDelete: "cascade" }),
     requestedByUserId: text("requested_by_user_id").notNull(),
     status: text("status").notNull().default("running"),
     abortReason: text("abort_reason"),
@@ -421,9 +422,12 @@ export const agentRun = pgTable(
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
-    modelConfigOrgId: text("model_config_org_id").references(() => modelConfig.orgId, {
-      onDelete: "set null",
-    }),
+    modelConfigOrganizationId: text("model_config_organization_id").references(
+      () => modelConfig.organizationId,
+      {
+        onDelete: "set null",
+      },
+    ),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

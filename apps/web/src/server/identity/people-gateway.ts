@@ -1,4 +1,9 @@
-import type { AccountChoice, PersonGateway, PersonProfile, Preferences } from "@v2/capabilities";
+import type {
+  OrganizationChoice,
+  PersonGateway,
+  PersonProfile,
+  Preferences,
+} from "@v2/capabilities";
 import { isRole } from "@v2/contracts";
 import { APIError } from "better-auth/api";
 
@@ -25,12 +30,12 @@ function profileOf(row: {
   };
 }
 
-function accountsOf(
+function organizationsOf(
   rows: { id: string; name: string; role: string | null; personal: boolean }[],
-): AccountChoice[] {
+): OrganizationChoice[] {
   return rows.map((row) => ({
-    ...row,
-    role: row.role === null || !isRole(row.role) ? null : row.role,
+    organization: { id: row.id, name: row.name, personal: row.personal },
+    member: { role: row.role === null || !isRole(row.role) ? null : row.role },
   }));
 }
 
@@ -43,7 +48,7 @@ function wrongPassword(error: unknown): boolean {
 
 export function peopleGateway(headers?: Headers): PersonGateway {
   function requireHeaders(): Headers {
-    if (headers === undefined) throw new Error("The account settings need a request.");
+    if (headers === undefined) throw new Error("The settings need a request.");
     return headers;
   }
 
@@ -79,8 +84,8 @@ export function peopleGateway(headers?: Headers): PersonGateway {
       await auth.api.revokeSessions({ headers: requireHeaders() });
     },
 
-    async accounts(userId) {
-      return accountsOf(await profileStore().accounts(userId));
+    async organizations(userId) {
+      return organizationsOf(await profileStore().organizations(userId));
     },
   };
 }

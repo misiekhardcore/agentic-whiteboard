@@ -15,20 +15,20 @@ export const DEFAULT_WORKSPACE_NAME = "Untitled workspace";
 export const createWorkspace = defineCapability<
   { name?: string; description?: string },
   { workspace: Pick<NewWorkspaceRecord, "id" | "name" | "status"> },
-  { accountId: string }
+  { organizationId: string }
 >({
   name: "workspace.create",
   description:
-    "Create a blank workspace in the account, named or default. The account's plan limits how many it holds.",
+    "Create a blank workspace in the organization, named or default. The organization's plan limits how many it holds.",
   ownerRecordsChange: true,
   input: z.object({
     name: z.string().trim().max(WORKSPACE_NAME_MAX).optional(),
     description: z.string().trim().max(WORKSPACE_DESCRIPTION_MAX).optional(),
   }),
   authorize: (context) => {
-    const resource = { accountId: context.actor.accountId, archived: false };
+    const resource = { organizationId: context.actor.organizationId, archived: false };
     return can(context.actor, "workspace.write", resource)
-      ? { accountId: resource.accountId }
+      ? { organizationId: resource.organizationId }
       : null;
   },
   run: async (context, input, scope) => {
@@ -39,13 +39,10 @@ export const createWorkspace = defineCapability<
     const createdBy =
       context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId;
 
-    const limit = await workspaceLimitFor(context, {
-      accountId: scope.accountId,
-      userId: createdBy,
-    });
+    const limit = await workspaceLimitFor(context, { memberId: context.actor.memberId });
 
     const outcome = await context.workspaces.createWithinLimit({
-      accountId: scope.accountId,
+      organizationId: scope.organizationId,
       name,
       description,
       createdBy,
@@ -57,5 +54,5 @@ export const createWorkspace = defineCapability<
 
     return success({ workspace: outcome.workspace });
   },
-  changes: () => [{ key: CHANGE_KEYS.workspaces, scope: "account" }],
+  changes: () => [{ key: CHANGE_KEYS.workspaces, scope: "organization" }],
 });

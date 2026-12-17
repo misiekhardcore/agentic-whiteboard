@@ -23,11 +23,11 @@ export type Navigation = {
 export function navigationFor({
   actor,
   role,
-  accountId,
+  organizationId,
 }: {
   actor: Actor;
   role: Role | null;
-  accountId: string;
+  organizationId: string;
 }): Navigation {
   const settings: NavigationItem[] = [
     { href: routes.dashboardSettings, label: "Profile" },
@@ -36,7 +36,7 @@ export function navigationFor({
 
   if (role === null) {
     settings.push({ href: routes.dashboardOrganization, label: "Organization" });
-  } else if (can(actor, "member.read", { accountId, role })) {
+  } else if (can(actor, "member.read", { organizationId, role })) {
     settings.push({ href: routes.dashboardOrganization, label: "Members" });
   }
 

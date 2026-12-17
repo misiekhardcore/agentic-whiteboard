@@ -54,6 +54,7 @@ export function useReadAloud({
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const spokenRef = useRef(new Map<string, number>());
+  const stoppedRef = useRef(new Set<string>());
   const queuedRef = useRef(0);
   const generationRef = useRef(0);
   const messagesRef = useRef(messages);
@@ -113,7 +114,10 @@ export function useReadAloud({
 
   const halt = useCallback(() => {
     const reply = lastAssistantMessage(messagesRef.current);
-    if (reply) spokenRef.current.set(reply.id, actionTextOf(reply).length);
+    if (reply) {
+      spokenRef.current.set(reply.id, actionTextOf(reply).length);
+      stoppedRef.current.add(reply.id);
+    }
 
     generationRef.current += 1;
     queuedRef.current = 0;
@@ -134,6 +138,7 @@ export function useReadAloud({
       if (text.trim().length === 0) return;
 
       cancel();
+      stoppedRef.current.delete(message.id);
       speakSentences(pendingSpeech(text, 0, true).utterances, message.id);
     },
     [cancel, speakSentences],
@@ -160,6 +165,11 @@ export function useReadAloud({
     const text = actionTextOf(reply);
     const spoken = spokenRef.current.get(reply.id) ?? 0;
 
+    if (stoppedRef.current.has(reply.id)) {
+      spokenRef.current.set(reply.id, text.length);
+      return;
+    }
+
     if (!enabled) {
       spokenRef.current.set(reply.id, text.length);
       return;
@@ -184,5 +194,11 @@ export function useReadAloud({
 
   useEffect(() => halt, [halt]);
 
-  return { supported, isSpeaking, speakingId, error, cancel, readMessage };
+  const activeSpeakingId = !isSpeaking
+    ? null
+    : speakingId !== null && messages.some((message) => message.id === speakingId)
+      ? speakingId
+      : (lastAssistantMessage(messages)?.id ?? speakingId);
+
+  return { supported, isSpeaking, speakingId: activeSpeakingId, error, cancel, readMessage };
 }

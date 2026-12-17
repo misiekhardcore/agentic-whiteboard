@@ -2,7 +2,7 @@ import type { WorkspaceStatus } from "@v2/contracts";
 
 export type DemoWorkspace = {
   id: string;
-  accountId: string;
+  organizationId: string;
   name: string;
   description: string;
   status: WorkspaceStatus;
@@ -13,7 +13,7 @@ export type DemoWorkspace = {
 
 export const DEMO_WORKSPACE: DemoWorkspace = {
   id: "ws_demo",
-  accountId: "acct_demo",
+  organizationId: "org_demo",
   name: "Demo workspace",
   description: "Where the v2 document editor and its room owner are exercised.",
   status: "IN_PROGRESS",
@@ -23,7 +23,7 @@ export const DEMO_WORKSPACE: DemoWorkspace = {
 
 export const DEMO_ARCHIVED_WORKSPACE: DemoWorkspace = {
   id: "ws_demo_archived",
-  accountId: "acct_demo",
+  organizationId: "org_demo",
   name: "Archived planning notes",
   description: "The planning notes from before v2 was cut, kept read-only.",
   status: "DONE",
@@ -38,14 +38,14 @@ export const DEMO_WORKSPACE_ACTIVITIES = [
   {
     id: "wa_demo",
     workspaceId: DEMO_WORKSPACE.id,
-    accountId: DEMO_WORKSPACE.accountId,
+    organizationId: DEMO_WORKSPACE.organizationId,
     kind: "CREATED",
     createdAt: DEMO_WORKSPACE.updatedAt,
   },
   {
     id: "wa_demo_archived",
     workspaceId: DEMO_ARCHIVED_WORKSPACE.id,
-    accountId: DEMO_ARCHIVED_WORKSPACE.accountId,
+    organizationId: DEMO_ARCHIVED_WORKSPACE.organizationId,
     kind: "CREATED",
     createdAt: DEMO_ARCHIVED_WORKSPACE.updatedAt,
   },

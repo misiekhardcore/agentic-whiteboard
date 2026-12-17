@@ -7,9 +7,9 @@ import type { AppDependencies } from "./dependencies";
 import type { SessionActor } from "./identity/types";
 
 const session: SessionActor = {
-  actor: { type: "user", userId: "user-1", accountId: "account-1" },
+  actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
   person: { name: "Ada", email: "ada@example.com", emailVerified: true },
-  account: { id: "account-1", organizationId: "account-1", name: "Demo account" },
+  organization: { id: "org-1", name: "Demo organization", personal: false },
   role: "owner",
 };
 
@@ -26,7 +26,7 @@ const dependencies: AppDependencies = {
 
 const shared = vi.hoisted(() => ({
   organizations: { facts: () => Promise.resolve({ emailVerified: true, ownedOrganizations: 0 }) },
-  people: { accounts: () => Promise.resolve([]) },
+  people: { organizations: () => Promise.resolve([]) },
   published: [] as ChangeBatch[][],
   sentHeaders: [] as (Headers | undefined)[],
   publish: (batches: readonly ChangeBatch[]) => {
@@ -82,8 +82,8 @@ describe("capabilityContext", () => {
   it("publishes through the port an open tab listens on", () => {
     const context = capabilityContext(session, headers);
 
-    context.publishChanges?.([{ topic: "app:org:account-1", keys: ["workspace:ws-1"] }]);
+    context.publishChanges?.([{ topic: "app:org:org-1", keys: ["workspace:ws-1"] }]);
 
-    expect(shared.published).toEqual([[{ topic: "app:org:account-1", keys: ["workspace:ws-1"] }]]);
+    expect(shared.published).toEqual([[{ topic: "app:org:org-1", keys: ["workspace:ws-1"] }]]);
   });
 });

@@ -13,7 +13,8 @@ const run: AgentRunContext = {
   conversationId: "workspace:ws-run:user:user-1",
   messageId: "message-1",
   workspaceId: "ws-run",
-  accountId: "account-1",
+  organizationId: "org-1",
+  memberId: "member-1",
   requestedByUserId: "user-1",
 };
 
@@ -173,13 +174,13 @@ function workspaceReader(): WorkspaceReader {
           ? {
               id: "ws-run",
               name: "Demo workspace",
-              accountId: "account-1",
+              organizationId: "org-1",
               docRoomId: "doc-1",
               archived: false,
             }
           : null,
       ),
-    list: () => Promise.reject(new Error("The agent does not list accounts.")),
+    list: () => Promise.reject(new Error("The agent does not list organizations.")),
     countActive: () => Promise.resolve(0),
     createWithinLimit: () =>
       Promise.reject(new Error("The agent does not create workspaces here.")),

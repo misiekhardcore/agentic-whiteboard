@@ -1,4 +1,3 @@
-import { isRole } from "@v2/contracts";
 import { headers } from "next/headers";
 import { cache } from "react";
 
@@ -13,15 +12,6 @@ export const requireActor = cache(async (): Promise<SessionActor | null> => {
 
   return resolveSessionActor(requestHeaders, {
     getSession: headerSession,
-    membership: async (organizationId, userId) => {
-      const membership = await store.membership(organizationId, userId);
-      if (membership === null) return null;
-
-      return {
-        role: isRole(membership.role) ? membership.role : "member",
-        organizationName: membership.organizationName,
-        personal: membership.personal,
-      };
-    },
+    membership: (input) => store.sessionMembership(input),
   });
 });

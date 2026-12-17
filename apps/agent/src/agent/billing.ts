@@ -17,14 +17,17 @@ function planIdOf(value: string): PlanId {
 
 export function agentBilling(store: BillingStore): BillingGateway {
   return {
-    async account({ userId, accountId }) {
-      const row = await store.account({ userId, accountId });
+    async context({ memberId }) {
+      const row = await store.context({ memberId });
       if (row === null) return null;
 
       return {
+        organization: {
+          id: row.organizationId,
+          name: row.organizationName,
+          personal: row.personal,
+        },
         owner: { ownerType: row.ownerType, ownerId: row.ownerId },
-        name: row.name,
-        personal: row.personal,
         role: roleOf(row.role),
         activeMembers: row.activeMembers,
         memberId: row.memberId,

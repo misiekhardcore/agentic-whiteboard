@@ -1,4 +1,4 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or, sql } from "drizzle-orm";
 
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
@@ -10,11 +10,19 @@ export type InvitationDetails = InvitationRow & {
   inviterName: string;
 };
 
+export type IdentityMembershipRecord = {
+  memberId: string;
+  organizationId: string;
+  role: string;
+  organizationName: string;
+  personal: boolean;
+};
+
 export type IdentityStore = {
-  membership(
-    organizationId: string,
-    userId: string,
-  ): Promise<{ role: string; organizationName: string; personal: boolean } | null>;
+  sessionMembership(input: {
+    userId: string;
+    activeOrganizationId: string | null;
+  }): Promise<IdentityMembershipRecord | null>;
   findInvitation(id: string): Promise<InvitationDetails | null>;
   close(): Promise<void>;
 };
@@ -23,9 +31,11 @@ export function createIdentityStore(source: DatabaseSource): IdentityStore {
   const { database, pool } = resolveDatabase(source);
 
   return {
-    async membership(organizationId, userId) {
+    async sessionMembership({ userId, activeOrganizationId }) {
       const rows = await database
         .select({
+          memberId: member.id,
+          organizationId: organization.id,
           role: member.role,
           organizationName: organization.name,
           personal: organization.personal,
@@ -34,10 +44,18 @@ export function createIdentityStore(source: DatabaseSource): IdentityStore {
         .innerJoin(organization, eq(organization.id, member.organizationId))
         .where(
           and(
-            eq(member.organizationId, organizationId),
             eq(member.userId, userId),
             isNull(member.revokedAt),
+            activeOrganizationId === null
+              ? eq(organization.personal, true)
+              : or(eq(organization.id, activeOrganizationId), eq(organization.personal, true)),
           ),
+        )
+        .orderBy(
+          activeOrganizationId === null
+            ? asc(organization.id)
+            : desc(sql`${organization.id} = ${activeOrganizationId}`),
+          asc(organization.id),
         )
         .limit(1);
 

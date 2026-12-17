@@ -152,6 +152,8 @@ describe("the agent service's turn surface", () => {
     expect(result.body).toContain('"type":"text-start"');
     expect(result.body).toContain('"type":"text-delta"');
     expect(result.body).toContain("Hello from the document.");
+    expect(result.body).not.toContain('"type":"start"');
+    expect(result.body).not.toContain('"type":"finish"');
 
     expect(memory.runs.get("run-1")).toMatchObject({ status: "idle", leaseHolder: null });
     expect(result.thread).toMatchObject({
@@ -225,7 +227,7 @@ describe("the agent service's turn surface", () => {
         Promise.resolve({
           id: "ws-1",
           name: "Product brief",
-          accountId: "account-1",
+          organizationId: "org-1",
           docRoomId: "doc-1",
           archived: archived.length > 0,
         }),
@@ -330,7 +332,7 @@ describe("the agent service's turn surface", () => {
         Promise.resolve({
           id: "ws-1",
           name: "Product brief",
-          accountId: "account-1",
+          organizationId: "org-1",
           docRoomId: "doc-1",
           archived: false,
         }),
@@ -545,7 +547,7 @@ describe("the agent service's turn surface", () => {
         Promise.resolve({
           id: "ws-1",
           name: "Product brief",
-          accountId: "account-1",
+          organizationId: "org-1",
           docRoomId: "doc-1",
           archived: false,
         }),
@@ -609,7 +611,7 @@ describe("the agent service's turn surface", () => {
         Promise.resolve({
           id: "ws-1",
           name: "Product brief",
-          accountId: "account-1",
+          organizationId: "org-1",
           docRoomId: "doc-1",
           archived: false,
         }),
@@ -752,6 +754,46 @@ describe("the agent service's turn surface", () => {
     expect(memory.runs.get("run-1")).toMatchObject({
       status: "failed",
       abortReason: "conversation-too-long",
+    });
+  });
+
+  it("fails the turn readably when the model throws an unknown error", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+
+    class ThrowingModel extends ScriptedChatModel {
+      override _generate(
+        messages: BaseMessage[],
+        options?: { signal?: AbortSignal },
+      ): Promise<ChatResult> {
+        this.calls.push({ messages, signal: options?.signal });
+        return Promise.reject(new Error("Invalid API key sk-secret-provider-text"));
+      }
+    }
+
+    const result = await withServer(
+      {
+        store: memory.store,
+        model: new ThrowingModel([]),
+        checkpointer: new MemorySaver(),
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        const response = await call(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Go." }),
+        });
+
+        return response.text();
+      },
+    );
+
+    expect(result).not.toContain("sk-secret-provider-text");
+    expect(result).toContain("The agent failed before it finished. Try again.");
+    expect(memory.runs.get("run-1")).toMatchObject({
+      status: "failed",
+      abortReason: "service-error",
     });
   });
 

@@ -18,4 +18,4 @@ Press **Enter** to send a message. Press **Shift+Enter** for a new line without 
 
 ## Dialogs and menus
 
-Press **Escape** to close an open dialog or menu. The account switcher, the chat actions and workspace menus can all be reached from the keyboard with Tab and Enter.
+Press **Escape** to close an open dialog or menu. The organization switcher, the chat actions and workspace menus can all be reached from the keyboard with Tab and Enter.

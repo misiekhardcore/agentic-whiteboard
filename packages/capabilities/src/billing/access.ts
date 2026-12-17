@@ -2,7 +2,7 @@ import { creditBudget } from "./credits";
 import type { CreditBudget, CreditUsage } from "./credits";
 import { defaultPlan, planById } from "./plans";
 import type { Plan } from "./plans";
-import type { BillingAccount, Entitlement } from "./types";
+import type { BillingContext, Entitlement } from "./types";
 
 export function planInEffect(entitlement: Entitlement | null, now: Date = new Date()): Plan {
   if (entitlement === null) return defaultPlan();
@@ -15,7 +15,7 @@ export function creditsInEffect(plan: Plan, usage: CreditUsage): CreditBudget {
   return creditBudget(plan, usage);
 }
 
-export function seatsInEffect(account: BillingAccount, entitlement: Entitlement | null): number {
+export function seatsInEffect(context: BillingContext, entitlement: Entitlement | null): number {
   if (
     entitlement !== null &&
     entitlement.seats > 0 &&
@@ -24,5 +24,5 @@ export function seatsInEffect(account: BillingAccount, entitlement: Entitlement 
     return entitlement.seats;
   }
 
-  return Math.max(1, account.activeMembers);
+  return Math.max(1, context.activeMembers);
 }

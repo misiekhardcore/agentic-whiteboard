@@ -8,16 +8,19 @@ import {
   CardTitle,
 } from "@konopskidev/ui/components/card";
 import { can } from "@v2/capabilities";
-import type { AccountSummary, OrganizationView } from "@v2/capabilities";
+import type { OrganizationSummary, OrganizationView } from "@v2/capabilities";
 import { CHANGE_KEYS } from "@v2/contracts";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
-import { ResendVerificationForm, SwitchAccountForm } from "./_components/account-controls";
 import { CreateOrganizationForm } from "./_components/create-organization-form";
 import { InviteMemberForm } from "./_components/invite-member-form";
 import { ChangeRoleForm, RemoveMemberForm } from "./_components/member-controls";
+import {
+  ResendVerificationForm,
+  SwitchOrganizationForm,
+} from "./_components/organization-controls";
 import { OrganizationForm } from "./_components/organization-form";
 
 import { requireActor } from "@/src/server/identity/actor";
@@ -37,10 +40,10 @@ export default async function OrganizationSettingsPage() {
   return (
     <>
       <RefreshOnChanges keys={[CHANGE_KEYS.organization]} />
-      {view.account.personal ? (
-        <PersonalAccountSection view={view} />
+      {view.organization.personal ? (
+        <PersonalOrganizationSection view={view} />
       ) : (
-        <SharedAccountSection
+        <SharedOrganizationSection
           view={view}
           session={session}
           personUserId={session.actor.userId}
@@ -54,13 +57,13 @@ export default async function OrganizationSettingsPage() {
 function OrganizationList({
   title,
   description,
-  accounts,
-  currentAccountId,
+  organizations,
+  currentOrganizationId,
 }: {
   title: string;
   description: string;
-  accounts: AccountSummary[];
-  currentAccountId: string;
+  organizations: OrganizationSummary[];
+  currentOrganizationId: string;
 }) {
   return (
     <Card>
@@ -69,23 +72,23 @@ function OrganizationList({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent>
-        {accounts.length === 0 ? (
+        {organizations.length === 0 ? (
           <p className="text-muted-foreground text-sm">Nothing here yet.</p>
         ) : (
           <ul className="stack">
-            {accounts.map((account) => (
-              <li key={account.id} className="flex items-center justify-between gap-4">
+            {organizations.map(({ organization, member }) => (
+              <li key={organization.id} className="flex items-center justify-between gap-4">
                 <div>
-                  <p className="font-medium">{account.name}</p>
+                  <p className="font-medium">{organization.name}</p>
                   <p className="text-muted-foreground text-sm">
-                    {account.role} · {account.memberCount} member
-                    {account.memberCount === 1 ? "" : "s"}
+                    {member.role} · {organization.memberCount} member
+                    {organization.memberCount === 1 ? "" : "s"}
                   </p>
                 </div>
-                {account.id === currentAccountId ? (
+                {organization.id === currentOrganizationId ? (
                   <Badge variant="secondary">Active</Badge>
                 ) : (
-                  <SwitchAccountForm organizationId={account.id} />
+                  <SwitchOrganizationForm organizationId={organization.id} />
                 )}
               </li>
             ))}
@@ -96,7 +99,7 @@ function OrganizationList({
   );
 }
 
-function PersonalAccountSection({ view }: { view: OrganizationView }) {
+function PersonalOrganizationSection({ view }: { view: OrganizationView }) {
   const atCap = view.facts.ownedOrganizations >= 1;
 
   return (
@@ -133,20 +136,20 @@ function PersonalAccountSection({ view }: { view: OrganizationView }) {
       <OrganizationList
         title="Owned"
         description="The organization you started."
-        accounts={view.owned}
-        currentAccountId={view.account.id}
+        organizations={view.owned}
+        currentOrganizationId={view.organization.id}
       />
       <OrganizationList
         title="Member of"
         description="Organizations someone else invited you to."
-        accounts={view.memberOf}
-        currentAccountId={view.account.id}
+        organizations={view.memberOf}
+        currentOrganizationId={view.organization.id}
       />
     </>
   );
 }
 
-function SharedAccountSection({
+function SharedOrganizationSection({
   view,
   session,
   personUserId,
@@ -159,12 +162,12 @@ function SharedAccountSection({
 }) {
   const isManager = view.role === "owner" || view.role === "admin";
   const isOwner = view.role === "owner";
-  const resource = { accountId: view.account.id, role: view.role };
+  const resource = { organizationId: view.organization.id, role: view.role };
 
   return (
     <>
       <header className="stack-tight">
-        <h1 className="text-2xl font-semibold">{view.account.name}</h1>
+        <h1 className="text-2xl font-semibold">{view.organization.name}</h1>
         <p className="text-muted-foreground text-sm">
           Signed in as {personEmail} · your role is {view.role}
         </p>
@@ -176,9 +179,9 @@ function SharedAccountSection({
         </CardHeader>
         <CardContent>
           <OrganizationForm
-            name={view.account.name}
-            logo={view.account.logo}
-            address={view.account.slug}
+            name={view.organization.name}
+            logo={view.organization.logo}
+            address={view.organization.slug}
             canRename={session !== null && can(session.actor, "organization.rename", resource)}
             canEditLogo={session !== null && can(session.actor, "organization.update", resource)}
           />

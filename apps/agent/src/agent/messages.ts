@@ -7,7 +7,7 @@ import { capabilityNameOf } from "./wire";
 
 type UiPart = UIMessagePart<UIDataTypes, UITools>;
 
-function parseToolOutput(content: unknown): unknown {
+export function parseToolOutput(content: unknown): unknown {
   if (typeof content !== "string") return content;
 
   try {
@@ -15,6 +15,59 @@ function parseToolOutput(content: unknown): unknown {
   } catch {
     return content;
   }
+}
+
+function errorValueOf(value: unknown): string | null {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (trimmed.length === 0) return null;
+
+    const parsed = parseToolOutput(value);
+    return parsed !== value ? (errorValueOf(parsed) ?? trimmed) : trimmed;
+  }
+
+  if (typeof value === "object" && value !== null) {
+    const error = (value as { error?: unknown }).error;
+    return typeof error === "string" && error.trim().length > 0 ? error.trim() : null;
+  }
+
+  return null;
+}
+
+export function toolErrorText(content: unknown, artifact?: unknown): string {
+  return errorValueOf(artifact) ?? errorValueOf(content) ?? "The tool failed.";
+}
+
+function toolPart(
+  callId: string,
+  callName: string,
+  input: unknown,
+  result: ToolMessage | undefined,
+): UiPart {
+  const base = {
+    type: `tool-${callName}` as const,
+    toolCallId: callId,
+    toolName: callName,
+    input,
+  };
+
+  if (result === undefined) {
+    return { ...base, state: "input-available" };
+  }
+
+  if (result.status === "error") {
+    return {
+      ...base,
+      state: "output-error",
+      errorText: toolErrorText(result.content, result.artifact),
+    };
+  }
+
+  return {
+    ...base,
+    state: "output-available",
+    output: result.artifact !== undefined ? result.artifact : parseToolOutput(result.content),
+  };
 }
 
 export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
@@ -49,23 +102,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
     for (const call of message.tool_calls ?? []) {
       const callId = call.id ?? "";
       const callName = capabilityNameOf(call.name);
-      const result = results.get(callId);
-
-      const outputState =
-        result === undefined
-          ? "input-available"
-          : result.status === "error"
-            ? "output-error"
-            : "output-available";
-
-      parts.push({
-        type: `tool-${callName}`,
-        toolCallId: callId,
-        toolName: callName,
-        state: outputState,
-        input: call.args,
-        ...(result === undefined ? {} : { output: parseToolOutput(result.content) }),
-      } as UiPart);
+      parts.push(toolPart(callId, callName, call.args, results.get(callId)));
     }
 
     const text = message.text;

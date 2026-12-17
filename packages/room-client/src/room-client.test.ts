@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createRoomClient } from "./room-client";
 import { serviceFromEnvironment } from "./service";
 
-const docRoom: RoomRef = { kind: "doc", id: "doc-1", accountId: "account-1" };
-const canvasRoom: RoomRef = { kind: "canvas", id: "workspace-1", accountId: "account-1" };
+const docRoom: RoomRef = { kind: "doc", id: "doc-1", organizationId: "org-1" };
+const canvasRoom: RoomRef = { kind: "canvas", id: "workspace-1", organizationId: "org-1" };
 
 const docService = { httpUrl: "http://doc:3003", secret: "doc-secret" };
 const canvasService = { httpUrl: "http://canvas:3004", secret: "canvas-secret" };
@@ -117,7 +117,7 @@ describe("createRoomClient", () => {
 
     const result = await client().apply({
       room: docRoom,
-      actor: { type: "user", userId: "user-1", accountId: "account-1" },
+      actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
       idempotencyKey: "op-1",
       ops: [appendOp],
     });
@@ -175,7 +175,7 @@ describe("createRoomClient", () => {
     await expect(
       client().apply({
         room: docRoom,
-        actor: { type: "user", userId: "user-1", accountId: "account-1" },
+        actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
         idempotencyKey: "op-1",
         ops: [appendOp],
       }),

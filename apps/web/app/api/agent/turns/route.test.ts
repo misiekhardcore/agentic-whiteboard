@@ -52,9 +52,9 @@ vi.mock("@/src/server/agent-runs", () => ({
 const { POST } = await import("./route");
 
 const ada: SessionActor = {
-  actor: { type: "user", userId: "user-ada", accountId: "user-ada" },
+  actor: { memberId: "member-1", type: "user", userId: "user-ada", organizationId: "user-ada" },
   person: { name: "Ada", email: "ada@example.com", emailVerified: true },
-  account: { id: "user-ada", organizationId: null, name: "Ada" },
+  organization: { id: "user-ada", name: "Ada", personal: true },
   role: null,
 };
 

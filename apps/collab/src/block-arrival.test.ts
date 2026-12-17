@@ -5,7 +5,7 @@ import { DOC_BLOCKS_FIELD } from "./doc-blocks";
 import { createDocChangeTracker } from "./doc-changes";
 
 function connection(userId: string) {
-  return { source: "connection", connection: { context: { userId, accountId: "account-1" } } };
+  return { source: "connection", connection: { context: { userId, organizationId: "org-1" } } };
 }
 
 function typedUntitledBlock(document: Y.Doc, origin: unknown): Y.XmlElement {

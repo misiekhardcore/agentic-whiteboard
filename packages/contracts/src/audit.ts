@@ -52,7 +52,7 @@ export type AuditSummary = {
 export type AuditChange = {
   surface: AuditSurface;
   kind: string;
-  accountId: string;
+  organizationId: string;
   workspaceId: string | null;
   targetSurfaceId: string | null;
   actorType: AuditActorType;

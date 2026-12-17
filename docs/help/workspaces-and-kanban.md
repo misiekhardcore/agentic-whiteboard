@@ -14,7 +14,7 @@ Drag a card to another column, or use the workspace menu to move it. The move sa
 
 ## Search and filter
 
-The workspaces page has a search box that matches a workspace name and its description. Use it when your account holds more cards than fit on one screen.
+The workspaces page has a search box that matches a workspace name and its description. Use it when your organization holds more cards than fit on one screen.
 
 ## Archive and restore
 

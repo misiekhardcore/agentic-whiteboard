@@ -36,11 +36,11 @@ export default async function ArchivedWorkspacesPage() {
             ← All workspaces
           </Link>
           <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
-            {session.account.name}
+            {session.organization.name}
           </p>
           <h1 className="font-display text-h1">Archived workspaces</h1>
           <p className="text-sm text-muted-foreground">
-            Workspaces your account has archived, newest activity first. Opening one keeps it
+            Workspaces your organization has archived, newest activity first. Opening one keeps it
             read-only until someone restores it.
           </p>
         </header>

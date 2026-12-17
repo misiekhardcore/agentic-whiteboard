@@ -76,7 +76,7 @@ export function SecurityForm({ hasPassword }: { hasPassword: boolean }) {
         </form>
       ) : (
         <p className="text-muted-foreground text-sm">
-          You sign in with a provider, so this account has no password.{" "}
+          You sign in with a provider, so your sign-in has no password.{" "}
           <Link href={routes.forgotPassword} className="underline underline-offset-4">
             Set one with Forgot password
           </Link>

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { seal } from "./seal";
 
 const KEK = Buffer.alloc(32, 7);
-const ACCOUNT = "01f0f9c2-0000-4000-8000-000000000001";
+const ORGANIZATION = "01f0f9c2-0000-4000-8000-000000000001";
 
 function payload(sealed: string): Buffer {
   return Buffer.from(sealed.replace(/^v1:/, ""), "base64");
@@ -11,7 +11,7 @@ function payload(sealed: string): Buffer {
 
 describe("seal", () => {
   it("returns the version prefix and the iv, tag and ciphertext in one base64 value", () => {
-    const sealed = seal("sk-live-4f8a9c", { kek: KEK, accountId: ACCOUNT });
+    const sealed = seal("sk-live-4f8a9c", { kek: KEK, organizationId: ORGANIZATION });
 
     expect(sealed.startsWith("v1:")).toBe(true);
     expect(payload(sealed)).toHaveLength(12 + 16 + "sk-live-4f8a9c".length);
@@ -19,7 +19,7 @@ describe("seal", () => {
 
   it("does not leave the plaintext in the value", () => {
     const plaintext = "sk-live-4f8a9c";
-    const sealed = seal(plaintext, { kek: KEK, accountId: ACCOUNT });
+    const sealed = seal(plaintext, { kek: KEK, organizationId: ORGANIZATION });
 
     expect(
       payload(sealed)
@@ -30,8 +30,8 @@ describe("seal", () => {
   });
 
   it("seals the same plaintext differently each time", () => {
-    const first = seal("same-key", { kek: KEK, accountId: ACCOUNT });
-    const second = seal("same-key", { kek: KEK, accountId: ACCOUNT });
+    const first = seal("same-key", { kek: KEK, organizationId: ORGANIZATION });
+    const second = seal("same-key", { kek: KEK, organizationId: ORGANIZATION });
 
     expect(first).not.toBe(second);
   });

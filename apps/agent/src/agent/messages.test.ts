@@ -91,6 +91,33 @@ describe("the checkpoint-to-UI converter", () => {
     ]);
   });
 
+  it("shows the panel artifact whole while the model reads the trimmed content", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [{ id: "call-1", name: "canvas.create", args: { shapes: [] } }],
+      }),
+      new ToolMessage({
+        tool_call_id: "call-1",
+        name: "canvas.create",
+        content: JSON.stringify({ ok: true, shapeIds: ["shape:card-1"] }),
+        artifact: {
+          ok: true,
+          shapeIds: ["shape:card-1"],
+          records: { shapes: [{ id: "shape:card-1" }], bindings: [], remove: [] },
+        },
+      }),
+    ];
+
+    expect(toUiMessages(messages).at(0)?.parts.at(0)).toMatchObject({
+      output: {
+        shapeIds: ["shape:card-1"],
+        records: { shapes: [{ id: "shape:card-1" }], bindings: [], remove: [] },
+      },
+    });
+  });
+
   it("shows a call without a result as still waiting for one", () => {
     const messages = [
       new AIMessage({
@@ -103,6 +130,64 @@ describe("the checkpoint-to-UI converter", () => {
     expect(toUiMessages(messages).at(0)?.parts.at(0)).toMatchObject({
       state: "input-available",
       type: "tool-doc.read",
+    });
+  });
+
+  it("shows a failed tool result as its error text, not as output", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [{ id: "call-1", name: "doc.read", args: { workspaceId: "ws-1" } }],
+      }),
+      new ToolMessage({
+        tool_call_id: "call-1",
+        name: "doc.read",
+        content: JSON.stringify({
+          ok: false,
+          code: "unavailable",
+          error: "The document service is not answering.",
+        }),
+        artifact: {
+          ok: false,
+          code: "unavailable",
+          error: "The document service is not answering.",
+        },
+        status: "error",
+      }),
+    ];
+
+    const part = toUiMessages(messages).at(0)?.parts.at(0);
+    expect(part).toMatchObject({
+      state: "output-error",
+      type: "tool-doc.read",
+      errorText: "The document service is not answering.",
+    });
+    expect(part).not.toHaveProperty("output");
+  });
+
+  it("reads failure text from the content when a failed tool has no artifact", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [{ id: "call-1", name: "doc.read", args: {} }],
+      }),
+      new ToolMessage({
+        tool_call_id: "call-1",
+        name: "doc.read",
+        content: JSON.stringify({
+          ok: false,
+          code: "cancelled",
+          error: "The call was cancelled before it produced a result.",
+        }),
+        status: "error",
+      }),
+    ];
+
+    expect(toUiMessages(messages).at(0)?.parts.at(0)).toMatchObject({
+      state: "output-error",
+      errorText: "The call was cancelled before it produced a result.",
     });
   });
 });

@@ -6,14 +6,14 @@ type RouteState = {
   session: SessionActor | null;
   storage: ReturnType<typeof createInMemoryMediaStorage>;
   rows: Map<string, unknown>;
-  workspaceAccountId: string;
+  workspaceOrganizationId: string;
 };
 
 const state = vi.hoisted((): RouteState => ({
   session: null,
   storage: undefined as unknown as RouteState["storage"],
   rows: new Map(),
-  workspaceAccountId: "acct-a",
+  workspaceOrganizationId: "org-a",
 }));
 
 vi.mock("@/src/server/identity/actor", () => ({
@@ -33,7 +33,7 @@ vi.mock("@/src/server/dependencies", () => ({
             ? {
                 id: "ws-a",
                 name: "Brief",
-                accountId: state.workspaceAccountId,
+                organizationId: state.workspaceOrganizationId,
                 docRoomId: "doc-a",
                 archived: false,
               }
@@ -78,11 +78,15 @@ import type { SessionActor } from "@/src/server/identity/types";
 const png = (): Uint8Array =>
   Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01]);
 
-function actorIn(accountId: string): SessionActor {
+function actorIn(organizationId: string): SessionActor {
   return {
-    actor: { type: "user", userId: "user-1", accountId },
+    actor: { type: "user", userId: "user-1", organizationId, memberId: `member-${organizationId}` },
     person: { name: "Ada", email: "ada@example.com", emailVerified: true },
-    account: { id: accountId, organizationId: accountId, name: "Demo account" },
+    organization: {
+      id: organizationId,
+      name: "Demo organization",
+      personal: organizationId === "user-1",
+    },
     role: "owner",
   };
 }
@@ -99,7 +103,7 @@ beforeEach(() => {
   state.session = null;
   state.storage = createInMemoryMediaStorage();
   state.rows = new Map();
-  state.workspaceAccountId = "acct-a";
+  state.workspaceOrganizationId = "org-a";
 });
 
 describe("the upload route", () => {
@@ -110,7 +114,7 @@ describe("the upload route", () => {
   });
 
   it("stores one image and answers its id", async () => {
-    state.session = actorIn("acct-a");
+    state.session = actorIn("org-a");
 
     const response = await POST(upload({ bytes: png(), type: "image/png" }));
     const body = (await response.json()) as { id: string };
@@ -122,7 +126,7 @@ describe("the upload route", () => {
   });
 
   it("refuses a declared type outside the list", async () => {
-    state.session = actorIn("acct-a");
+    state.session = actorIn("org-a");
 
     const response = await POST(upload({ bytes: png(), type: "text/plain" }));
 
@@ -130,8 +134,8 @@ describe("the upload route", () => {
     expect(state.rows.size).toBe(0);
   });
 
-  it("refuses a workspace in another account as not found", async () => {
-    state.session = actorIn("acct-b");
+  it("refuses a workspace in another organization as not found", async () => {
+    state.session = actorIn("org-b");
 
     const response = await POST(upload({ bytes: png(), type: "image/png" }));
 
@@ -139,7 +143,7 @@ describe("the upload route", () => {
   });
 
   it("refuses a declared length above the ceiling before reading the body", async () => {
-    state.session = actorIn("acct-a");
+    state.session = actorIn("org-a");
 
     const request = new Request("http://localhost/api/media", {
       method: "POST",
@@ -153,7 +157,7 @@ describe("the upload route", () => {
   });
 
   it("answers 503 when the deployment stores no media", async () => {
-    state.session = actorIn("acct-a");
+    state.session = actorIn("org-a");
     state.storage = {
       put: () => Promise.reject(new Error("no storage")),
       read: () => Promise.reject(new Error("no storage")),

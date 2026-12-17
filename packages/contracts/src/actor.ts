@@ -1,14 +1,16 @@
 export type UserActor = {
   type: "user";
   userId: string;
-  accountId: string;
+  organizationId: string;
+  memberId: string;
 };
 
 export type AgentActor = {
   type: "agent";
   runId: string;
-  accountId: string;
+  organizationId: string;
   requestedByUserId: string;
+  memberId: string;
 };
 
 export type Actor = UserActor | AgentActor;
@@ -30,15 +32,17 @@ export function isActor(value: unknown): value is Actor {
   if (value.type === "user") {
     return (
       isNonEmptyString(value.userId) &&
-      isNonEmptyString(value.accountId) &&
+      isNonEmptyString(value.organizationId) &&
+      isNonEmptyString(value.memberId) &&
       value.runId === undefined
     );
   }
   if (value.type === "agent") {
     return (
       isNonEmptyString(value.runId) &&
-      isNonEmptyString(value.accountId) &&
-      isNonEmptyString(value.requestedByUserId)
+      isNonEmptyString(value.organizationId) &&
+      isNonEmptyString(value.requestedByUserId) &&
+      isNonEmptyString(value.memberId)
     );
   }
   return false;

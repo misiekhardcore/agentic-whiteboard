@@ -21,7 +21,7 @@ draft, stream and selected chat while a person moves between them.
 | --- | --- | --- |
 | One component | `ChatPanel` is the only component that mounts the composer, and `chat-panel-conformance.test.ts` fails when a second file imports `PromptInput` or calls `useChat`. | The ticket's rule is a test, not a review habit. |
 | One history | The panel renders the person's whole active and archived list on every surface. A `context` prop only names the workspace the next run acts on; it is never a filter. | A thread has no workspace owner. Filtering would make a chat disappear from its own history. |
-| State above the routes | `ChatSessionProvider` sits in the `(app)` layout, inside `ChangesSurface`, and holds the thread list, transcript, run state, approvals, draft and selection. Each surface renders one `ChatPanel` with its own context. | The provider outlives every navigation, so opening a card keeps the draft, the stream and the selected chat. The visual layout still belongs to the page. |
+| State above the routes | `ChatSessionProvider` sits in the `(app)` layout, inside `ChangesProvider` and outside `ChangesSurface`, and holds the thread list, transcript, run state, approvals, draft and selection. Each surface renders one `ChatPanel` with its own context. | The provider outlives every navigation, so opening a card keeps the draft, the stream and the selected chat. The visual layout still belongs to the page. |
 | Context prop | The dashboard and the board pass `null`; a workspace passes `{ workspaceId, workspaceName }`. The composer states what the next run will act on, and the turn body names the workspace only when the surface has one. | The run's workspace is a fact of the surface that started it, not of the thread. |
 | Selection across reloads | The selected thread id is kept in `sessionStorage`, so a reload reopens the chat a person was reading instead of the newest one. | The checkpoint holds the transcript; the selection is a client preference. |
 | Created workspaces | A run from the dashboard or the board still enters the workspace it created (#88). A thread opened on a workspace surface does not navigate. | Creation is an outcome the person asked for; a loaded transcript is history. |
@@ -88,6 +88,13 @@ uses. The hook keeps the effects and the calls; the reducer owns the run, the
 approvals, the draft and the notices, and `chat-run-state.test.ts` fixes what
 survives a thread load and a clear.
 
+## Revision 2026-12-15: the session reconciles when the stream ends
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Reconcile | `useChat`'s `onFinish` and `onError` reload the thread, the credit meter and the thread list after a sent turn | The stream callbacks fire once when the response ends. Watching `status` transitions raced with `load()` and could reconcile before the turn started or miss the end. |
+| Snapshot | A background `load()` never replaces local messages while a stream is active. Opening a thread stops the active stream first, then replaces the messages. | A snapshot taken during a stream has no reply yet, so replacing the messages erased the prompt the person just sent. |
+
 ## Revision 2026-12-10: destructive chat actions ask first
 
 | Area | Decision | Why |
@@ -97,5 +104,21 @@ survives a thread load and a clear.
 | Confirmation | Archive and delete open one `AlertDialog` that names the chat and states the outcome; history and rename never do | Archiving hides a chat and deleting drops its transcript, so each needs a deliberate second step |
 | Component | `src/ui/ConfirmAction.tsx` holds the dialog, as v1's `ConfirmAction` did: the question, the Cancel and destructive buttons, and the pending label while the work runs | One place owns the second step, so the panel and the next destructive action cannot drift apart |
 | State | `chat-threads-state` holds `confirmAction` and forgets it when a chat opens, a rename starts or the list opens | One dialog follows the selected chat and cannot outlive it |
+
+## Revision 2026-12-17: an organization switch resets the panel
+
+The provider sits in the signed-in `(app)` layout, so its state survived a
+change of active organization and kept showing the previous organization's messages and
+selection. The layout now mounts `ChatSessionProvider` itself, keyed by
+`session.actor.organizationId`; `Providers` stays a generic theme and changes
+wrapper with no chat lifecycle, and public pages mount no chat provider. A
+switch remounts the session, the initial load fetches only the new organization's
+threads, and the remembered thread id in `sessionStorage` is stored under a key
+scoped by organization.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Organization scope | `ChatSessionProvider` is mounted and keyed by `session.actor.organizationId` in `(app)/layout.tsx` and `useChatThreads` receives it; `chat-selection` keys `sessionStorage` by organization id | The provider must outlive navigation but not a change of organization. Server-side list scoping and client-side reset are both required: one stops foreign rows, the other stops local state. |
+| Stream stops | `createThread`, archiving the selected thread and deleting the selected thread call `endStream()` before they change the selection or send the request; `openThread` already did. `endStream` stops the client stream and the server run from the run id the turn response carries, and provider unmount stops any remaining run | A live stream belongs to the chat that started it. Starting, archiving or deleting a chat must stop it before messages are swapped, and switching organizations must not leave the old run working or its credits reserved. |
 
 

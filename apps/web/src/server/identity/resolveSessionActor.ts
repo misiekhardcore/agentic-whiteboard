@@ -1,4 +1,4 @@
-import { accountFor } from "./accountFor";
+import { resolveMembership } from "./resolveMembership";
 import type { IdentityDeps, SessionActor } from "./types";
 
 export async function resolveSessionActor(
@@ -10,27 +10,30 @@ export async function resolveSessionActor(
 
   const userId = session.user.id;
   const activeOrganizationId = session.session.activeOrganizationId ?? null;
-  const membership =
-    activeOrganizationId === null ? null : await deps.membership(activeOrganizationId, userId);
-
-  const account = accountFor({
+  const membership = await resolveMembership({
     userId,
-    personName: session.user.name,
     activeOrganizationId,
-    membership,
+    membership: (input) => deps.membership(input),
   });
 
-  const sharedRole = account.organizationId === null ? null : (membership?.role ?? null);
-
   return {
-    actor: { type: "user", userId, accountId: account.id },
+    actor: {
+      type: "user",
+      userId,
+      organizationId: membership.organizationId,
+      memberId: membership.memberId,
+    },
     person: {
       name: session.user.name,
       email: session.user.email,
       emailVerified: session.user.emailVerified,
       image: session.user.image ?? null,
     },
-    account,
-    role: sharedRole,
+    organization: {
+      id: membership.organizationId,
+      name: membership.organizationName,
+      personal: membership.personal,
+    },
+    role: membership.personal ? null : membership.role,
   };
 }

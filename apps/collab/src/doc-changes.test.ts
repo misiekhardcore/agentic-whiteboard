@@ -17,8 +17,8 @@ function tracker(): DocChangeTracker {
   return created;
 }
 
-function connection(userId: string, accountId = "account-1") {
-  return { source: "connection", connection: { context: { userId, accountId } } };
+function connection(userId: string, organizationId = "org-1") {
+  return { source: "connection", connection: { context: { userId, organizationId } } };
 }
 
 function insertBlock(document: Y.Doc, id: string, text: string, origin: unknown): void {
@@ -74,7 +74,7 @@ describe("the document change tracker", () => {
     expect(flushed).toHaveLength(1);
     expect(flushed[0]).toMatchObject({
       actorUserId: "user-ada",
-      accountId: "account-1",
+      organizationId: "org-1",
       kind: "DOC_EDITED",
       summary: { added: 2, modified: 0, removed: 0, totalIds: 2 },
     });
@@ -94,14 +94,14 @@ describe("the document change tracker", () => {
     expect(flushed.map((entry) => entry.actorUserId).sort()).toEqual(["user-ada", "user-grace"]);
   });
 
-  it("writes nothing for a connection that names no account", () => {
+  it("writes nothing for a connection that names no organization", () => {
     const changes = tracker();
     const document = new Y.Doc();
     changes.watch("doc-1", document);
 
-    insertBlock(document, "block-a", "No account", {
+    insertBlock(document, "block-a", "No organization", {
       source: "connection",
-      connection: { context: { userId: "user-ada", accountId: "" } },
+      connection: { context: { userId: "user-ada", organizationId: "" } },
     });
 
     expect(changes.flush("doc-1", "DOC_EDITED")).toEqual([]);

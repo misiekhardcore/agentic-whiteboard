@@ -29,7 +29,7 @@ who the run acts for.
 | --- | --- | --- |
 | Loop | Hand-written reason and act functions | LangGraph.js `StateGraph` |
 | Checkpoints | `agent_checkpoint` table in `packages/db` | LangGraph Postgres checkpointer in its own schema |
-| Messages and model client | Internal `ChatMessage` dialect, `openai.ts` SSE parser | `@langchain/core` messages, `ChatOpenAI` or `ChatGroq` |
+| Messages and model client | Internal `ChatMessage` dialect, `openai.ts` SSE parser | `@langchain/core` messages, `ChatOpenAI`, `ChatGroq` or `ChatOpenRouter` |
 | Stream to the browser | `AgentUiEvent` protocol and a pure reducer | AI SDK UI message stream consumed by `useChat` |
 | Run row, lease, authority recheck, tool projection | As written | Kept, with the changes below |
 
@@ -37,23 +37,24 @@ who the run acts for.
 
 | Area | Decision | Why |
 | --- | --- | --- |
-| Run row | `agent_run` in `packages/db`, keyed by `(conversation_id, message_id)`. It carries requester, account, workspace, lease, token usage and terminal status; never the transcript. | A resend is the same turn. A graph framework gives us state, not a control plane, so this row stays ours. |
+| Run row | `agent_run` in `packages/db`, keyed by `(conversation_id, message_id)`. It carries requester, membership (`member_id`), organization, workspace, lease, token usage and terminal status; never the transcript. | A resend is the same turn. The membership identifies the requester's organization and matches the thread and approval actors. A graph framework gives us state, not a control plane, so this row stays ours. |
 | Concurrency | Partial unique index on `(conversation_id) WHERE status = 'running'`. | One conversation runs one turn. A second open answers `busy` from the schema, not from a read-then-write race. |
 | Graph | A `StateGraph` over message state plus an `outcome` field. `reason` checks authority, repairs dangling tool calls and makes one model call with the thread's messages and the tool catalogue bound. `tools` checks authority before each call, then executes it through `invoke`. A conditional edge returns to `reason` while tool calls remain and otherwise ends. The library's own recursion limit ends a runaway loop. | The loop shape is unchanged, but pausing, resuming, streaming modes and recursion limits are the library's. Approvals in the next slice add an `interrupt()` in `tools`, not a new engine. |
 | Transcript | LangGraph Postgres checkpointer with `thread_id = conversation_id`. The transcript is the checkpointed message state. | History is the graph's own state, so there is still no second message table. A reload, a restart and a new browser read the newest checkpoint. |
 | Context | `reason` sends the system prompt and the conversation's messages as the checkpoint holds them. There is no token budget, no cut at a human message, no digest of an older tool result and no truncation. | The transcript is the record of what the person watched happen; trimming it makes the model answer a conversation the person did not have. The model that can carry the thread is the operator's choice, not something the app arranges by shortening its own record. |
-| Provider refusals | A refusal that names a rate — a 429, or the provider's quota wording — waits for the window the provider itself names (`retry-after`, `x-ratelimit-reset-tokens`, or "try again in 12.42s" in the message), at most three waits of at most a minute each, then ends the run as `failed` with `model-rate-limited`. A refusal that names the request's size — a 413, or a context-length message — ends it as `conversation-too-long` with no retry and no smaller resend. The panel reads a fixed sentence instead of the provider's own text. | Waiting is what any client of a rate-limited API does, and a turn that survives the minute finishes. Sending less cannot answer a minute that is already spent, and a shortened resend hides which of the two limits the person actually hit; the run row keeps the honest reason either way. |
-| Reads are pages | `workspace.list`, `doc.read` and `canvas.read` return one page with `nextCursor` and `total`, and `canvas.read` says `truncated`. The board walks the cursors page by page, up to twenty pages, so the page it renders is still the whole index. | A page is the capability's own interface for a listing that grows with the account or the document, and it says what it left out. A page that hides rows without saying so is a wrong answer, not a smaller one. |
+| Provider refusals | A refusal that names a rate — a 429, or the provider's quota wording — waits for the window the provider itself names (`retry-after`, `x-ratelimit-reset-tokens`, or "try again in 12.42s" in the message), at most three waits of at most a minute each, then ends the run as `failed` with `model-rate-limited`. A retry happens only while no text or reasoning has reached the panel; an error after visible output ends the turn. A refusal that names the request's size — a 413, or a context-length message — ends it as `conversation-too-long` with no retry and no smaller resend. The panel reads a fixed sentence instead of the provider's own text. | Waiting is what any client of a rate-limited API does, and a turn that survives the minute finishes. Sending less cannot answer a minute that is already spent, and a shortened resend hides which of the two limits the person actually hit; the run row keeps the honest reason either way. Retrying after the panel showed part of an answer would repeat output the person already saw. |
+| Model streaming | The graph streams with `streamMode: ["values", "messages"]`; `toUIMessageStream` from `@ai-sdk/langchain` maps those events to AI SDK UI chunks, and the server wraps them in `createUIMessageStream` for the run lifecycle and fixed failure copy. `sendStart` and `sendFinish` are off. A turn records the graph outcome and ends its stream normally on an interrupt, a known failure or an error, so the adapter closes open reasoning and text parts before the server writes the outcome or failure. Tools report their panel output from the tools node, so the stream normalizer maps wire tool names back to capabilities and reads that output instead of the model-facing content. Failed tool outputs become `tool-output-error` chunks with the human error from the artifact or content; provider error chunks are dropped and the server writes the fixed failure copy from the turn outcome. | The library owns stream mapping instead of hand-written text and reasoning state. A failed stream still closes open parts, a failed tool keeps its reason, and no provider error text reaches the panel. |
+| Reads are pages | `workspace.list`, `doc.read` and `canvas.read` return one page with `nextCursor` and `total`, and `canvas.read` says `truncated`. The board walks the cursors page by page, up to twenty pages, so the page it renders is still the whole index. | A page is the capability's own interface for a listing that grows with the organization or the document, and it says what it left out. A page that hides rows without saying so is a wrong answer, not a smaller one. |
 | Dangling tool calls | Before every model call, any assistant tool call without a tool result gets a cancelled tool result appended. | A stop, an abort or a crash between a model call and its tools otherwise leaves a call with no result, which providers reject on the next turn. |
 | Lease | `lease_holder` and `lease_expires_at` on the row, a ten-second heartbeat, a thirty-second TTL, any process may reap an expired lease and record `interrupted`. Kept for this slice; revisit when the job queue arrives (see Direction). | Liveness is a database fact and a rolling deploy needs no in-process registry. A queue may later own retries, in which case the reaper shrinks. |
 | Stop | `POST /runs/:id/stop` writes `stopped`. The run's heartbeat re-reads the row and aborts an `AbortController` whose signal is passed to the model call and the graph stream; the guard also reads the row between steps. | The terminal state is on the row, not on the socket. In-flight model calls are cancelled within one heartbeat, whichever process received the stop. |
-| Authority | Before every model call and inside every capability call, the service re-reads the requester and their membership. On failure the graph routes to its end with `outcome` set to `aborted` and a reason; the wrapper around the graph writes the row. | A run outlives a membership. Either fact disappearing aborts the run where it is and nothing is written afterwards. A read aborts under the same check as a write. |
+| Authority | Before every model call and inside every capability call, the service re-reads the requester and their membership. On failure the graph routes to its end with `outcome` set to `aborted` and a reason; the wrapper around the graph writes the row. | A run outlives a membership. Either fact disappearing aborts the run where it is and nothing is written afterwards. A read aborts under the same check as a write. The run's `member_id` also gives the agent and approval actors the membership the capability policy expects. |
 | Tool catalog | Every capability is a tool, and `defineCapability` derives a model schema from the capability's own input. The catalog defines each tool with `tool()` from `langchain`, over that schema minus the two fields a run fills in: the workspace and the replay key (`(runId, tool-call id)`) come from the run, so the model never invents an id or reuses a key. The name on the wire is the capability's with underscores (`workspace_list`), because a provider's function-name grammar has no dots; the catalog maps it back before `prepare`. The tool carries no implementation — the catalog authorizes the call, parks it when it declares an approval, and otherwise commits it through the kernel — and nothing is trimmed from its schema: LangChain converts the tool for the provider as it stands, so the limits the model reads are the ones `invoke` enforces. | One inventory, one schema. A capability the agent may not perform returns its answer from its own `run` as an ordinary tool result, so no capability is invisible and none needs a declaration beside it. |
-| Tool execution | Every call goes through `invoke` with the run's agent actor. | The agent reaches the same kernel a person's click uses. |
-| Model boundary | LangChain provider packages are imported only under `apps/agent`. Provider credentials are configured once with a key and URL (`OPENAI_*`, `OPENROUTER_*`, `GROQ_*`, `GEMINI_*`). Each use case selects a provider and model: `CHAT_AI_PROVIDER` and `CHAT_AI_MODEL` for chat, `TITLE_AI_PROVIDER` and `TITLE_AI_MODEL` for titles, `RAG_AI_PROVIDER` and `RAG_AI_MODEL` for help retrieval. No provider, URL or model has a default. The workspace boundary test is narrowed to: no model-provider package or client outside `apps/agent`. | No provider type or client reaches the web app, and a new provider or model is configuration rather than code. |
+| Tool execution | Every call goes through `invoke` with the run's agent actor. The tool result's model-facing output is `ToolMessage.content`; the full result, including board records the panel shows but the model need not read, is stored on the standard `ToolMessage.artifact` field and preferred by the panel stream and checkpoint converter. | The agent reaches the same kernel a person's click uses, and panel-only data stays out of the model transcript without a second event protocol. |
+| Model boundary | LangChain provider packages are imported only under `apps/agent`. Provider credentials are configured once with a key and URL (`OPENAI_*`, `OPENROUTER_*`, `GROQ_*`, `GEMINI_*`). Each use case selects a provider and model: `CHAT_AI_PROVIDER` and `CHAT_AI_MODEL` for chat, `TITLE_AI_PROVIDER` and `TITLE_AI_MODEL` for titles, `RAG_AI_PROVIDER` and `RAG_AI_MODEL` for help retrieval. No provider, URL or model has a default. The OpenRouter provider uses `ChatOpenRouter`, which stamps the OpenRouter provider on chunks so standard content blocks carry its reasoning. The workspace boundary test is narrowed to: no model-provider package or client outside `apps/agent`. | No provider type or client reaches the web app, and a new provider or model is configuration rather than code. |
 | Usage | Each model response's token counts — `usage_metadata`, or the streamed provider metadata LangGraph's message mode produces — are summed onto the run row. Nothing enforces a quota in this slice. | The quota ledger and reserve-and-settle need real token counts, and they are cheapest to capture from the first run. |
 | Streaming edge | The agent service emits the AI SDK UI message stream; the web app proxies it and renders it with `useChat`. The `AgentUiEvent` protocol and its reducer are removed from `@v2/contracts`. | The panel gets tool-part rendering, steps and stream resumption from the library instead of reimplementing them. |
-| Reasoning | The provider's thinking — `additional_kwargs.reasoning_content`, a `reasoning` content block, or nothing at all — streams as the SDK's reasoning parts ahead of the answer and is carried into the UI messages by the same checkpoint converter. A model that sends none sends no part. | The thinking is part of the turn a person may want to read, and it travels on the one wire the panel already consumes instead of a second protocol. The checkpoint stays the only copy, so a reload shows the same reasoning. |
+| Reasoning | The provider's thinking — standard `reasoning`/`thinking` content blocks, `additional_kwargs.reasoning_content` or `reasoning`, or nothing at all — streams as the SDK's reasoning parts ahead of the answer and is carried into the UI messages by the same checkpoint converter. A model that sends none sends no part. | The thinking is part of the turn a person may want to read, and it travels on the one wire the panel already consumes instead of a second protocol. The checkpoint stays the only copy, so a reload shows the same reasoning. |
 | History | `GET /threads/:conversationId` maps the newest checkpoint to UI messages through one converter and takes the status from the run row. | One read serves reload, restart and a fresh browser. A tool call and its result are parts of one assistant message, so the panel never sees a tool role. |
 | Conversation | A chat thread row; its id is the `conversation_id` and the checkpoint's `thread_id`. The run's workspace is a field on the run, not part of the key. | A teammate has their own threads, the browser names only a thread the person owns, and one chat can be about a workspace without being owned by it ([chat-threads](chat-threads.md)). |
 | Web proxy | `/api/agent/turns`, `/api/agent/thread` and `/api/agent/runs/:id/stop` authenticate, verify the workspace and proxy. Only the server knows the agent's address. | The agent's URL is not a browser fact, the actor comes from the session, and stopping is checked against the run row the person owns. |
@@ -93,17 +94,18 @@ checkpoints and no other module reads the transcript.
    answers `409`.
 3. The app posts `{ runId, text }` to the agent and returns its stream.
 4. The agent loads the run row, claims the lease, starts the heartbeat and
-   streams the graph with `thread_id` set to the conversation and the abort
-   signal attached. The user message is checkpointed before the first model
-   call.
-5. `reason` checks authority, closes any dangling tool call, calls the model and
-   saves the assistant message. `tools` checks authority, executes each call
-   through `invoke` and saves the result. The edge returns to `reason` while
-   calls remain.
+   runs the graph with `thread_id` set to the conversation and the abort signal
+   attached. The user message is checkpointed before the first model call.
+5. `reason` checks authority, closes any dangling tool call, streams the model
+   answer to the panel as it arrives and saves the merged assistant message.
+   `tools` checks authority, executes each call through `invoke` and saves the
+   result. The edge returns to `reason` while calls remain.
 6. The wrapper writes the terminal status (`idle`, `stopped`, `aborted` or
    `failed`) to the run row, releases the lease and the stream ends.
-7. The panel reconciles by re-reading the thread from the checkpoint. A second
-   browser, a reload or a restarted agent process renders the same messages.
+7. When the stream ends, `useChat`'s `onFinish` or `onError` makes the panel
+   reconcile by re-reading the thread from the checkpoint. A background read
+   never replaces the local messages of an active stream. A second browser, a
+   reload or a restarted agent process renders the same messages.
 
 ## Failure modes
 
@@ -138,18 +140,18 @@ mind.
   visible thread ever has to differ from the transcript, UI messages are
   persisted separately in a new record.
 - **Long-term memory** uses the LangGraph store with namespaces scoped by
-  account and person, in a dedicated schema. Memory writes are capabilities, so
+  organization and person, in a dedicated schema. Memory writes are capabilities, so
   they go through `invoke` and the authority check. People can view and delete
   their memories.
 - **Retrieval** is an agent tool, a search capability in the registry, so it is
-  checked by the same kernel. Chunks carry account and document identity and the
+  checked by the same kernel. Chunks carry organization and document identity and the
   query filters by what the actor can read. Returned document ids are rechecked
   with `can()` before they reach the model.
 - **The chunk table** belongs to `packages/db` because it holds access metadata,
   with a vector column. LangChain's text splitters and embeddings interface are
   used; its chain abstractions are not.
 - **Indexing** runs from persisted document snapshots in the background, and
-  deletions, membership changes and moves between accounts must update the
+  deletions, membership changes and moves between organizations must update the
   index. This needs a job queue with retries. When it lands, decide whether it
   also takes over run resumption and shrinks the reaper.
 - Retrieved text and tool results are untrusted input to the model. Nothing lets
@@ -211,6 +213,66 @@ capability, tool or approval: it is a system write inside a run. The one
 capability change is that `chat.thread.rename` admits an agent actor for the
 thread its run answers for.
 
+
+## Revision 2026-12-16: the stream mapping belongs to the adapter
+
+The five gaps between the service and the AI SDK adapter are closed:
+
+- OpenRouter uses its own LangChain package, whose messages carry standard
+  reasoning blocks; the reasoning extractor reads content blocks first and keeps
+  `additional_kwargs.reasoning_content` as a fallback for other providers.
+- Tool inputs and outputs use the adapter's chunks. Tool names map back from
+  wire names to capability names, raw `ToolMessage.content` strings are parsed,
+  and the full panel output comes from `ToolMessage.artifact` rather than the
+  trimmed model transcript.
+- Provider errors never pass through as text. The graph catches known failures
+  as outcomes and unknown errors as a failed turn; the server writes the fixed
+  failure copy, and the stream normalizer drops any adapter error chunk.
+- Approvals keep their custom interrupt payload. It has no `actionRequests`, so
+  the adapter emits no approval request chunk; the service reads the interrupt
+  from graph state and reports `awaiting_approval` as before.
+- `sendStart` and `sendFinish` are off. The adapter's `start-step` and
+  `finish-step` chunks pass through as harmless step parts in the live message;
+  the checkpoint converter does not read them, and reconciliation replaces them
+  with the saved messages.
+
+## Revision 2026-12-17: the graph owns retries and tool failures keep their reason
+
+- **One retry owner.** Chat and title models are built with `maxRetries: 0` on
+  every provider, and `chatModelFromEnvironment` forwards the option to Groq
+  and Gemini as it already did to OpenRouter and OpenAI. LangChain's
+  `AsyncCaller` default of six retries used to stack under the graph's
+  rate-limit loop and could issue another request after text was visible. The
+  graph's loop is now the only retry path, and its visible-output guard is
+  effective. The title job has no loop, so a failed title call is just a failed
+  title.
+- **Failed tool results carry their human error.** `toUiMessages` and the live
+  stream normalizer read `errorText` from the `ToolMessage` artifact, or from
+  the JSON content when an artifact is absent, for `status === "error"`. A
+  failed part has `errorText` and no `output`, which is the shape the AI SDK
+  `ToolUIPart` and the UI `Tool` component render. Previously the error text
+  was lost on reload and the raw JSON content leaked into the part.
+- **History is not seeded into the normalizer.** `@ai-sdk/langchain` skips
+  historical tool calls and results that were already completed before the run,
+  and `producedThisRun` gates historical text and reasoning. The graph reports
+  each live tool result through `onToolOutput`; seeding every prior
+  `ToolMessage.artifact` into `toolOutputs` only kept unused entries and is
+  removed.
+- **Stopping a stream stops the run.** The web turn proxy answers with
+  `x-agent-run-id`; the chat client sends that id to the stop endpoint when a
+  selection change or provider unmount ends a stream, and the proxy's cancel
+  path stops the run and settles its credits. Before this, ending the client
+  stream left the run working and its reservation held.
+
+## Revision 2026-12-17: runs and thread tools act as one membership
+
+`agent_run` gained a `member_id` column with a foreign key to `member.id`. The
+web app writes the session actor's membership when it opens a run, the migration
+maps existing runs through the requester's member row (falling back to their
+personal membership), and the agent service carries that id in
+`AgentRunContext`. The agent actor and the approval actor now include
+`memberId`, so `chat.thread.rename` authorizes against the thread's owning
+membership instead of `requestedByUserId` and `organizationId`.
 
 ## Revision 2026-12-14: the thread is read in the shape the contract declares
 

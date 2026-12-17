@@ -5,11 +5,17 @@ import { absentPorts } from "../absent-ports";
 import type { CapabilityContext, WorkspaceReader, WorkspaceSummaryRecord } from "../context";
 import { invoke, listWorkspaces } from "../index";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "org-1",
+};
 const agent: Actor = {
+  memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
@@ -37,7 +43,7 @@ function context(actor: Actor, workspaces: Partial<WorkspaceReader> = {}): Capab
 }
 
 describe("workspace.list", () => {
-  it("reads the actor's account and puts the newest activity first", async () => {
+  it("reads the actor's organization and puts the newest activity first", async () => {
     const list = vi.fn(() =>
       Promise.resolve([
         summary({ id: "old", lastActivityAt: "2026-11-01T09:00:00.000Z" }),
@@ -49,7 +55,7 @@ describe("workspace.list", () => {
     const result = await invoke(listWorkspaces, context(person, { list }), {});
 
     if (!result.ok) throw new Error("expected the index to be read");
-    expect(list).toHaveBeenCalledWith("account-1", { includeArchived: false });
+    expect(list).toHaveBeenCalledWith("org-1", { includeArchived: false });
     expect(result.workspaces.map((workspace) => workspace.id)).toEqual(["new", "middle", "old"]);
   });
 
@@ -108,8 +114,8 @@ describe("workspace.list", () => {
     await invoke(listWorkspaces, context(person, { list }), {});
     await invoke(listWorkspaces, context(person, { list }), { includeArchived: true });
 
-    expect(list).toHaveBeenNthCalledWith(1, "account-1", { includeArchived: false });
-    expect(list).toHaveBeenNthCalledWith(2, "account-1", { includeArchived: true });
+    expect(list).toHaveBeenNthCalledWith(1, "org-1", { includeArchived: false });
+    expect(list).toHaveBeenNthCalledWith(2, "org-1", { includeArchived: true });
   });
 
   it("refuses an includeArchived flag that is not a boolean", async () => {
@@ -122,13 +128,13 @@ describe("workspace.list", () => {
     expect(result).toMatchObject({ ok: false, code: "invalid-input" });
   });
 
-  it("is available to the agent, scoped to the account it acts for", async () => {
+  it("is available to the agent, scoped to the organization it acts for", async () => {
     const list = vi.fn(() => Promise.resolve([summary()]));
 
     const result = await invoke(listWorkspaces, context(agent, { list }), {});
 
     expect(result.ok).toBe(true);
-    expect(list).toHaveBeenCalledWith("account-1", { includeArchived: false });
+    expect(list).toHaveBeenCalledWith("org-1", { includeArchived: false });
   });
 
   it("returns one page, the cursor for the rest and how many rows there are", async () => {

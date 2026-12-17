@@ -104,7 +104,7 @@ describe("the profile store", () => {
     });
   });
 
-  it("tells an account with a password from one that signs in with a provider", async () => {
+  it("tells a person with a password from one without", async () => {
     await database.insert(account).values({
       id: "account-ada",
       accountId: "ada@example.com",
@@ -169,8 +169,8 @@ describe("the profile store", () => {
     });
   });
 
-  it("lists the personal account first and every shared one with the person's role", async () => {
-    expect(await store.accounts("user-ada")).toEqual([
+  it("lists the personal organization first and every shared one with the person's role", async () => {
+    expect(await store.organizations("user-ada")).toEqual([
       { id: "user-ada", name: "Ada", role: null, personal: true },
       { id: "org-1", name: "Orbit", role: "admin", personal: false },
     ]);

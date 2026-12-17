@@ -41,7 +41,7 @@ export function OrganizationForm({
           <AvatarFallback className="rounded-md">{initialsOf(name)}</AvatarFallback>
         </Avatar>
         <p className="text-muted-foreground text-sm">
-          The picture shows wherever the account appears.
+          The picture shows wherever the organization appears.
         </p>
       </div>
 

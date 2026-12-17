@@ -36,17 +36,14 @@ function summaryOf(thread: ChatThreadRecord): ChatThreadSummaryRecord {
   };
 }
 
-function ownerOf(actor: { userId: string; accountId: string }): {
-  userId: string;
-  accountId: string;
-} {
-  return { userId: actor.userId, accountId: actor.accountId };
+function ownerOf(actor: { memberId: string }): { memberId: string } {
+  return { memberId: actor.memberId };
 }
 
 export const createChatThread = defineCapability<
   { workspaceId?: string | null },
   { thread: ChatThreadSummaryRecord },
-  { userId: string; accountId: string } | typeof AGENT_CALL
+  { memberId: string } | typeof AGENT_CALL
 >({
   name: "chat.thread.create",
   description: "Create a chat thread, started about a workspace or with no context.",
@@ -61,8 +58,7 @@ export const createChatThread = defineCapability<
     if (owner === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.create"]);
 
     const thread = await context.threads.create({
-      userId: owner.userId,
-      accountId: owner.accountId,
+      memberId: owner.memberId,
       workspaceId: input.workspaceId ?? null,
     });
 
@@ -121,8 +117,7 @@ export const branchChatThread = defineCapability<
     try {
       const created = await context.threads.create({
         id: newThreadId,
-        userId: thread.userId,
-        accountId: thread.accountId,
+        memberId: thread.memberId,
         workspaceId: input.workspaceId ?? thread.workspaceId,
         title: forked.title,
         branchedFromId: thread.id,
@@ -141,7 +136,7 @@ export const branchChatThread = defineCapability<
 export const listChatThreads = defineCapability<
   { includeArchived?: boolean; limit?: number; cursor?: string },
   { threads: ChatThreadSummaryRecord[]; nextCursor: string | null; total: number },
-  { userId: string } | typeof AGENT_CALL
+  { memberId: string } | typeof AGENT_CALL
 >({
   name: "chat.thread.list",
   description: "List the person's chats, newest first: one page with nextCursor and total.",
@@ -154,13 +149,13 @@ export const listChatThreads = defineCapability<
     if (context.actor.type === "agent") return AGENT_CALL;
 
     const owner = ownerOf(context.actor);
-    return can(context.actor, "thread.read", owner) ? { userId: owner.userId } : null;
+    return can(context.actor, "thread.read", owner) ? owner : null;
   },
   run: async (context, input, scope) => {
     if (scope === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.list"]);
 
     const page = await context.threads.list({
-      userId: scope.userId,
+      memberId: scope.memberId,
       includeArchived: input.includeArchived ?? false,
       limit: input.limit ?? DEFAULT_THREAD_PAGE,
       cursor: input.cursor,

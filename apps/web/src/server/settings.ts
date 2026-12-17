@@ -1,5 +1,5 @@
 import {
-  accountList,
+  organizationList,
   invoke,
   passwordChange,
   preferencesUpdate,
@@ -7,7 +7,7 @@ import {
   profileUpdate,
   sessionRevokeAll,
 } from "@v2/capabilities";
-import type { AccountOption, PersonProfile, Preferences } from "@v2/capabilities";
+import type { OrganizationOption, PersonProfile, Preferences } from "@v2/capabilities";
 import type { Refusal } from "@v2/contracts";
 
 import { capabilityContext } from "./capability-context";
@@ -39,12 +39,12 @@ export async function loadProfileById(userId: string): Promise<PersonProfile | n
   return peopleGateway().profile(userId);
 }
 
-export async function loadAccounts(
+export async function loadOrganizations(
   session: SessionActor,
   headers: Headers,
-): Promise<AccountOption[]> {
-  const result = await invoke(accountList, capabilityContext(session, headers), {});
-  return result.ok ? result.accounts : [];
+): Promise<OrganizationOption[]> {
+  const result = await invoke(organizationList, capabilityContext(session, headers), {});
+  return result.ok ? result.organizations : [];
 }
 
 export async function updateProfile({

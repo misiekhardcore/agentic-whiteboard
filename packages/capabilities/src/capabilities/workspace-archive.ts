@@ -35,19 +35,19 @@ export const archiveWorkspace = defineCapability<
       context.rooms.revoke({
         kind: "doc",
         id: workspace.docRoomId,
-        accountId: workspace.accountId,
+        organizationId: workspace.organizationId,
       }),
       context.rooms.revoke({
         kind: "canvas",
         id: workspace.canvasRoomId ?? workspace.id,
-        accountId: workspace.accountId,
+        organizationId: workspace.organizationId,
       }),
     ]);
 
     return success({ workspaceId: workspace.id, archived: true as const });
   },
   changes: (output) => [
-    { key: CHANGE_KEYS.workspaces, scope: "account" },
-    { key: CHANGE_KEYS.workspace(output.workspaceId), scope: "account" },
+    { key: CHANGE_KEYS.workspaces, scope: "organization" },
+    { key: CHANGE_KEYS.workspace(output.workspaceId), scope: "organization" },
   ],
 });

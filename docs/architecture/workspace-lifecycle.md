@@ -28,7 +28,7 @@ mishears a workspace name should not be able to erase one.
 | ------------------ | --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Removal            | Two stages: archive, then delete                                                        | Archiving is reversible and is the confirmation that the workspace should leave the list; deleting is permanent and only allowed afterwards.                                                                    |
 | Delete guard       | `archivedAt` must be set, checked in the catalog and repeated in the `DELETE`'s `WHERE` | A restore that lands between the check and the write makes the statement match nothing, so an active workspace cannot be deleted by a stale request.                                                            |
-| Delete scope       | Edit permission on the workspace's own account                                          | Same authorization as every other mutation; the account comes from the workspace row, never from a request body or the model.                                                                                   |
+| Delete scope       | Edit permission on the workspace's own organization                                          | Same authorization as every other mutation; the organization comes from the workspace row, never from a request body or the model.                                                                                   |
 | Delete effect      | The workspace row and, by cascade, its document, canvas and agent prompt history        | The schema already declares `onDelete: "cascade"`; a hard delete is meant to leave nothing behind.                                                                                                              |
 | Agent writes       | Create, list, read, update, restore                                                     | These are the operations a conversation can carry out without asking.                                                                                                                                           |
 | Agent removals     | Archive and delete are proposed, never executed unconfirmed                             | Both remove something the person can see, so the tool call parks and the person answers an Approve/Deny card before anything changes. The capability is `approval: "always"` ([capabilities](capabilities.md)). |
@@ -44,7 +44,7 @@ mishears a workspace name should not be able to erase one.
   person approves it. The server rule — not the UI — enforces the archived
   precondition, so an approval for an active workspace still fails.
 - The agent can act on a workspace it found through `listWorkspaces`, but it
-  never reaches one by guessing an id: a workspace in another account resolves to
+  never reaches one by guessing an id: a workspace in another organization resolves to
   "could not be found".
 - Workspace operations have one catalog (`lib/workspace-service.ts`) behind one
   capability registry ([capabilities](capabilities.md)), shared by the server

@@ -11,10 +11,11 @@ import { PaymentBanner } from "./_components/payment-banner";
 import { routes, signInPath } from "@/src/routes";
 import { loadBillingView } from "@/src/server/billing/view";
 import { requireActor } from "@/src/server/identity/actor";
-import { loadAccounts, loadProfile } from "@/src/server/settings";
+import { loadOrganizations, loadProfile } from "@/src/server/settings";
 import { AppShell } from "@/src/ui/AppShell";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { ChangesSurface } from "@/src/ui/changes/ChangesSurface";
+import { ChatSessionProvider } from "@/src/ui/chat/chat-session";
 import { shellUsage } from "@/src/ui/usage";
 
 export const metadata: Metadata = {
@@ -27,7 +28,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   if (session === null) redirect(signInPath(routes.home));
 
   const requestHeaders = await headers();
-  const accounts = await loadAccounts(session, requestHeaders);
+  const organizations = await loadOrganizations(session, requestHeaders);
   const profile = await loadProfile(session, requestHeaders);
   const billing = await loadBillingView(session);
   const failure = billing?.paymentFailure ?? null;
@@ -35,17 +36,24 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <Providers preferences={profile?.preferences}>
-      <ChangesSurface>
-        <AppShell
-          session={session}
-          banner={failure === null ? undefined : <PaymentBanner failure={failure} />}
-          usage={usage}
-          accounts={accounts}
-        >
-          <RefreshOnChanges keys={[CHANGE_KEYS.credits]} />
-          {children}
-        </AppShell>
-      </ChangesSurface>
+      <ChatSessionProvider
+        key={session.actor.organizationId}
+        organizationId={session.actor.organizationId}
+        initialReadAloud={profile?.preferences?.readAloud}
+        initialReadAloudVoice={profile?.preferences?.readAloudVoice}
+      >
+        <ChangesSurface>
+          <AppShell
+            session={session}
+            banner={failure === null ? undefined : <PaymentBanner failure={failure} />}
+            usage={usage}
+            organizations={organizations}
+          >
+            <RefreshOnChanges keys={[CHANGE_KEYS.credits]} />
+            {children}
+          </AppShell>
+        </ChangesSurface>
+      </ChatSessionProvider>
     </Providers>
   );
 }

@@ -9,13 +9,13 @@ export type DocChangeKind = "DOC_EDITED" | "DOC_SAVED";
 
 export type DocChange = {
   actorUserId: string;
-  accountId: string;
+  organizationId: string;
   kind: DocChangeKind;
   summary: AuditSummary;
 };
 
 type Pending = {
-  accountId: string;
+  organizationId: string;
   added: Set<string>;
   modified: Set<string>;
   removed: Set<string>;
@@ -44,18 +44,18 @@ function signatureOf(fragment: Y.XmlFragment): Map<string, string> {
   );
 }
 
-function actorOf(origin: unknown): { userId: string; accountId: string } | null {
+function actorOf(origin: unknown): { userId: string; organizationId: string } | null {
   if (!isTransactionOrigin(origin)) return null;
   if (origin.source !== "connection") return null;
 
   const context: unknown = origin.connection.context;
   if (typeof context !== "object" || context === null) return null;
 
-  const { userId, accountId } = context as Record<string, unknown>;
+  const { userId, organizationId } = context as Record<string, unknown>;
   if (typeof userId !== "string" || userId.length === 0) return null;
-  if (typeof accountId !== "string" || accountId.length === 0) return null;
+  if (typeof organizationId !== "string" || organizationId.length === 0) return null;
 
-  return { userId, accountId };
+  return { userId, organizationId };
 }
 
 function diffOf(
@@ -115,7 +115,7 @@ export function createDocChangeTracker(): DocChangeTracker {
               diff.added.length + diff.modified.length + diff.removed.length > 0
             ) {
               const pending = entry.pending.get(actor.userId) ?? {
-                accountId: actor.accountId,
+                organizationId: actor.organizationId,
                 added: new Set<string>(),
                 modified: new Set<string>(),
                 removed: new Set<string>(),
@@ -144,7 +144,7 @@ export function createDocChangeTracker(): DocChangeTracker {
       for (const [actorUserId, pending] of entry.pending) {
         const summary = summaryOf(pending);
         if (summary !== null) {
-          changes.push({ actorUserId, accountId: pending.accountId, kind, summary });
+          changes.push({ actorUserId, organizationId: pending.organizationId, kind, summary });
         }
       }
 

@@ -19,7 +19,7 @@ export type DocSnapshot = {
 
 export type DocWorkspaceTarget = {
   workspaceId: string;
-  accountId: string;
+  organizationId: string;
 };
 
 export type DocSnapshotStore = {
@@ -100,8 +100,8 @@ function createSnapshotStore(database: DocRoomDatabase): DocSnapshotStore {
     },
 
     async workspaceOf(roomId) {
-      const result = await database.execute<{ workspace_id: string; account_id: string }>(sql`
-        select "id" as "workspace_id", "account_id"
+      const result = await database.execute<{ workspace_id: string; organization_id: string }>(sql`
+        select "id" as "workspace_id", "organization_id"
         from "workspace"
         where "doc_room_id" = ${roomId}
         limit 1
@@ -110,7 +110,7 @@ function createSnapshotStore(database: DocRoomDatabase): DocSnapshotStore {
 
       return row === undefined
         ? null
-        : { workspaceId: row.workspace_id, accountId: row.account_id };
+        : { workspaceId: row.workspace_id, organizationId: row.organization_id };
     },
   };
 }

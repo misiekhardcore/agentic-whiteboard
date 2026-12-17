@@ -22,7 +22,7 @@ async function stores() {
 function row(overrides: Partial<typeof workspace.$inferInsert> = {}) {
   return {
     id: "ws-1",
-    accountId: "account-1",
+    organizationId: "org-1",
     name: "Activation",
     description: null,
     status: "PLANNING",
@@ -32,14 +32,14 @@ function row(overrides: Partial<typeof workspace.$inferInsert> = {}) {
 }
 
 const create = (overrides: { name?: string; limit?: number | null } = {}) => ({
-  accountId: "account-1",
+  organizationId: "org-1",
   name: overrides.name ?? "New workspace",
   createdBy: "user-ada",
   limit: overrides.limit === undefined ? 3 : overrides.limit,
 });
 
 describe("the workspace store's plan limit", () => {
-  it("counts the account's live rows and leaves archived and foreign ones out", async () => {
+  it("counts the organization's live rows and leaves archived and foreign ones out", async () => {
     const { store, database } = await stores();
     await database.insert(workspace).values([
       row({ id: "ws-1", docRoomId: "doc-1" }),
@@ -49,11 +49,11 @@ describe("the workspace store's plan limit", () => {
         docRoomId: "doc-3",
         archivedAt: new Date("2026-11-01T09:00:00Z"),
       }),
-      row({ id: "ws-other", docRoomId: "doc-4", accountId: "account-2" }),
+      row({ id: "ws-other", docRoomId: "doc-4", organizationId: "org-2" }),
     ]);
 
-    expect(await store.countActive("account-1")).toBe(2);
-    expect(await store.countActive("account-3")).toBe(0);
+    expect(await store.countActive("org-1")).toBe(2);
+    expect(await store.countActive("org-3")).toBe(0);
   });
 
   it("creates under the limit and refuses the row above it with the count", async () => {
@@ -66,7 +66,7 @@ describe("the workspace store's plan limit", () => {
     const refused = await store.createWithinLimit(create({ name: "Two", limit: 1 }));
 
     expect(refused).toEqual({ state: "limit-reached", count: 1 });
-    expect(await store.countActive("account-1")).toBe(1);
+    expect(await store.countActive("org-1")).toBe(1);
   });
 
   it("writes no workspace and no creation row for a refused create", async () => {
@@ -91,7 +91,7 @@ describe("the workspace store's plan limit", () => {
       expect(outcome.state).toBe("created");
     }
 
-    expect(await store.countActive("account-1")).toBe(20);
+    expect(await store.countActive("org-1")).toBe(20);
   });
 
   it("opens the document room of a workspace it creates", async () => {
@@ -121,7 +121,7 @@ describe("the workspace store's plan limit", () => {
 
     expect(outcomes.filter((outcome) => outcome.state === "created")).toHaveLength(1);
     expect(outcomes.filter((outcome) => outcome.state === "limit-reached")).toHaveLength(1);
-    expect(await store.countActive("account-1")).toBe(1);
+    expect(await store.countActive("org-1")).toBe(1);
   });
 });
 
@@ -140,7 +140,7 @@ describe("the workspace store's restore", () => {
 
     const refused = await store.restoreWithinLimit({
       id: "ws-3",
-      accountId: "account-1",
+      organizationId: "org-1",
       actorUserId: "user-ada",
       limit: 2,
     });
@@ -151,7 +151,7 @@ describe("the workspace store's restore", () => {
 
     const restored = await store.restoreWithinLimit({
       id: "ws-3",
-      accountId: "account-1",
+      organizationId: "org-1",
       actorUserId: "user-ada",
       limit: 2,
     });
@@ -170,19 +170,19 @@ describe("the workspace store's restore", () => {
 
     const freed = await store.restoreWithinLimit({
       id: "ws-2",
-      accountId: "account-1",
+      organizationId: "org-1",
       actorUserId: "user-ada",
       limit: null,
     });
 
     expect(freed).toEqual({ state: "restored" });
-    expect(await store.countActive("account-1")).toBe(2);
+    expect(await store.countActive("org-1")).toBe(2);
 
     await database.insert(workspace).values(row({ id: "ws-3", docRoomId: "doc-3" }));
 
     const paid = await store.restoreWithinLimit({
       id: "ws-3",
-      accountId: "account-1",
+      organizationId: "org-1",
       actorUserId: "user-ada",
       limit: null,
     });
@@ -197,11 +197,11 @@ describe("the workspace store's delete", () => {
     await database.insert(workspace).values(row());
     await database.insert(docRoom).values({ roomId: "doc-1" });
 
-    await store.remove({ id: "ws-1", accountId: "account-1", actorUserId: "user-ada" });
+    await store.remove({ id: "ws-1", organizationId: "org-1", actorUserId: "user-ada" });
 
     expect(await database.select().from(workspace)).toHaveLength(0);
     expect(await database.select().from(docRoom)).toHaveLength(0);
-    expect(await store.countActive("account-1")).toBe(0);
+    expect(await store.countActive("org-1")).toBe(0);
 
     const activity = await database
       .select()
@@ -215,7 +215,7 @@ describe("the workspace store's delete", () => {
     const { store, database } = await stores();
     await database.insert(workspace).values(row());
 
-    await store.remove({ id: "ws-1", accountId: "account-1", actorUserId: "user-ada" });
+    await store.remove({ id: "ws-1", organizationId: "org-1", actorUserId: "user-ada" });
 
     expect(await store.createWithinLimit(create({ name: "Again", limit: 1 }))).toMatchObject({
       state: "created",
@@ -230,7 +230,7 @@ describe("the workspace store's delete", () => {
         row({ id: "ws-2", docRoomId: "doc-2", archivedAt: new Date("2026-11-01T09:00:00Z") }),
       ]);
 
-    await store.remove({ id: "ws-2", accountId: "account-1", actorUserId: "user-ada" });
+    await store.remove({ id: "ws-2", organizationId: "org-1", actorUserId: "user-ada" });
 
     expect(await database.select().from(workspace)).toHaveLength(0);
   });

@@ -15,28 +15,25 @@ export type WorkspaceLimit = {
 
 export async function workspaceLimitFor(
   context: CapabilityContext,
-  input: { accountId: string; userId: string },
+  input: { memberId: string },
 ): Promise<WorkspaceLimit> {
   if (context.billing === undefined) {
     return { limit: null, plan: defaultPlan(), audience: "person" };
   }
 
-  const account = await context.billing.account({
-    userId: input.userId,
-    accountId: input.accountId,
-  });
+  const billing = await context.billing.context({ memberId: input.memberId });
 
-  if (account === null) {
+  if (billing === null) {
     return { limit: null, plan: defaultPlan(), audience: "person" };
   }
 
   const records = await context.billing.records({
-    owner: account.owner,
-    memberId: account.memberId,
+    owner: billing.owner,
+    memberId: billing.memberId,
   });
   const plan = planInEffect(records.entitlement);
 
-  return { limit: plan.maxWorkspaces, plan, audience: account.owner.ownerType };
+  return { limit: plan.maxWorkspaces, plan, audience: billing.owner.ownerType };
 }
 
 export function limitReachedRefusal(limit: WorkspaceLimit, count: number): Refusal {
@@ -48,6 +45,6 @@ export function limitReachedRefusal(limit: WorkspaceLimit, count: number): Refus
 
   return refusal(
     "limit-reached",
-    `This account has ${count} of ${limit.limit} workspaces on the ${limit.plan.name} plan. ${wayOut}`,
+    `This organization has ${count} of ${limit.limit} workspaces on the ${limit.plan.name} plan. ${wayOut}`,
   );
 }

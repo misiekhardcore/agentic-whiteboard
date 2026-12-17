@@ -13,16 +13,16 @@ import type { ShellUsage } from "./usage";
 import type { SessionActor } from "@/src/server/identity/types";
 
 const session: SessionActor = {
-  actor: { type: "user", userId: "user-1", accountId: "org-1" },
+  actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
   person: { name: "Ada Lovelace", email: "ada@example.com", emailVerified: true },
-  account: { id: "org-1", organizationId: "org-1", name: "Demo account" },
+  organization: { id: "org-1", name: "Demo organization", personal: false },
   role: "member",
 };
 
 const navigation = navigationFor({
   actor: session.actor,
   role: session.role,
-  accountId: "org-1",
+  organizationId: "org-1",
 });
 
 function view(
@@ -38,7 +38,13 @@ function view(
   const team = planById("team") ?? defaultPlan();
 
   return {
-    account: { ownerType: "organization", ownerId: "org-1", name: "Demo account", personal: false },
+    organization: {
+      id: "org-1",
+      name: "Demo organization",
+      ownerType: "organization",
+      ownerId: "org-1",
+      personal: false,
+    },
     role: "member",
     canManage: false,
     plan: team,

@@ -40,11 +40,11 @@ export default async function WorkspacesPage() {
         <header className="flex flex-wrap items-end justify-between gap-4">
           <div className="stack-tight">
             <p className="text-xs font-semibold tracking-[0.18em] text-muted-foreground uppercase">
-              {session.account.name}
+              {session.organization.name}
             </p>
             <h1 className="font-display text-h1">Workspaces</h1>
             <p className="text-sm text-muted-foreground">
-              Everything your account is working on, newest activity first.
+              Everything your organization is working on, newest activity first.
             </p>
           </div>
 
@@ -53,7 +53,7 @@ export default async function WorkspacesPage() {
 
         {full !== null && billing !== null && (
           <Alert>
-            <AlertTitle>This account is at its workspace limit</AlertTitle>
+            <AlertTitle>This organization is at its workspace limit</AlertTitle>
             <AlertDescription>
               {full.used} of {full.limit} workspaces are in use on the {billing.plan.name} plan.
               Archive a workspace to free a slot, or{" "}

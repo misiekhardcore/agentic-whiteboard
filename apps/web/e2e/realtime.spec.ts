@@ -61,7 +61,9 @@ test.describe("live changes over a real stack", () => {
     });
   });
 
-  test("a tab that did not act sees a member change on the account topic", async ({ page }) => {
+  test("a tab that did not act sees a member change on the organization topic", async ({
+    page,
+  }) => {
     await signUp(page);
     await page.goto("/dashboard/organization");
     await page.getByLabel("Organization name").fill("Realtime Studio");
@@ -82,7 +84,7 @@ test.describe("live changes over a real stack", () => {
     });
   });
 
-  test("the policy refuses another account's topic, and an expired token loses it", async ({
+  test("the policy refuses another organization's topic, and an expired token loses it", async ({
     page,
     browser,
   }) => {
@@ -105,10 +107,8 @@ test.describe("live changes over a real stack", () => {
 
       const privateJwk = JSON.parse(process.env.SUPABASE_JWT_PRIVATE_KEY ?? "") as Jwk;
 
-      expect(await joinStatus("app:org:acct_demo", token(privateJwk, ownerId, 60))).toBe("ok");
-      expect(await joinStatus("app:org:acct_demo", token(privateJwk, outsiderId, 60))).toBe(
-        "error",
-      );
+      expect(await joinStatus("app:org:org_demo", token(privateJwk, ownerId, 60))).toBe("ok");
+      expect(await joinStatus("app:org:org_demo", token(privateJwk, outsiderId, 60))).toBe("error");
       expect(await joinStatus(`app:user:${outsiderId}`, token(privateJwk, outsiderId, -60))).toBe(
         "error",
       );

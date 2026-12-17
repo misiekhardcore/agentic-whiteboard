@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { createChangesPublisher } from "./changes-publisher";
 
-const batches = [{ topic: "app:org:account-9", keys: ["workspaces"] }];
+const batches = [{ topic: "app:org:org-9", keys: ["workspaces"] }];
 
 describe("createChangesPublisher", () => {
   it("schedules the delivery instead of waiting for it", async () => {

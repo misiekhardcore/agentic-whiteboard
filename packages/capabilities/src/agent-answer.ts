@@ -1,52 +1,52 @@
 export const AGENT_CALL: unique symbol = Symbol("agent-call");
 
 export const AGENT_ANSWERS = {
-  "billing.read": `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the account's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
+  "billing.read": `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the organization's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
 
 What you can do:
 
 1. Open **Settings → Billing**: the plan summary shows the plan, its seats, the period end and the credits left this period.
-2. On **Settings → Billing**, **View invoices** lists every invoice the provider has issued for the account.
+2. On **Settings → Billing**, **View invoices** lists every invoice the provider has issued for the organization.
 
 Open [Billing](/dashboard/billing).`,
 
-  "billing.checkout": `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the account's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
+  "billing.checkout": `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the organization's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
 
 What you can do:
 
-1. Open **Settings → Billing** and press **Upgrade** to open the provider's checkout for the plan and the account's seats.
+1. Open **Settings → Billing** and press **Upgrade** to open the provider's checkout for the plan and the organization's seats.
 2. In **Checkout**, press **Pay** to start the subscription; the plan changes only when the provider confirms the payment.
 
 Open [Billing](/dashboard/billing).`,
 
-  "billing.portal": `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the account's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
+  "billing.portal": `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the organization's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
 
 What you can do:
 
-1. Open **Settings → Billing** and press **Manage card and cancellation** to open the provider's portal for this account's subscription.
+1. Open **Settings → Billing** and press **Manage card and cancellation** to open the provider's portal for this organization's subscription.
 2. In the **provider portal**, press **Cancel plan** to end the subscription at the close of the paid period; access continues until that date.
 
 Open [Billing](/dashboard/billing).`,
 
-  "organization.read": `I cannot do this for you. These actions change who holds authority over the account, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or account deletion is not something a diff card can show or a later revert can restore.
+  "organization.read": `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
 
 What you can do:
 
-1. Open **Settings → Organization → Members**: the members list shows everyone in the account and the role each one holds.
+1. Open **Settings → Organization → Members**: the members list shows everyone in the organization and the role each one holds.
 2. On **Settings → Organization**, **Pending invitations** shows the offers that have not been accepted yet and when each one expires.
 
 Open [Organization](/dashboard/organization).`,
 
-  "organization.create": `I cannot do this for you. These actions change who holds authority over the account, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or account deletion is not something a diff card can show or a later revert can restore.
+  "organization.create": `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
 
 What you can do:
 
 1. Open **Settings → Organization**: the **New organization** form takes the name of the organization you will own.
-2. Press **Create organization** to create it and make it the account you are acting in.
+2. Press **Create organization** to create it and make it the organization you are acting in.
 
 Open [Organization](/dashboard/organization).`,
 
-  "member.invite": `I cannot do this for you. These actions change who holds authority over the account, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or account deletion is not something a diff card can show or a later revert can restore.
+  "member.invite": `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
 
 What you can do:
 
@@ -55,16 +55,16 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "member.remove": `I cannot do this for you. These actions change who holds authority over the account, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or account deletion is not something a diff card can show or a later revert can restore.
+  "member.remove": `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
 
 What you can do:
 
 1. Open **Settings → Organization → Members**: the row for the person shows their role and the controls you may use on it.
-2. Press **Remove** to take them out of the account immediately; the work they did stays.
+2. Press **Remove** to take them out of the organization immediately; the work they did stays.
 
 Open [Organization](/dashboard/organization).`,
 
-  "member.changeRole": `I cannot do this for you. These actions change who holds authority over the account, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or account deletion is not something a diff card can show or a later revert can restore.
+  "member.changeRole": `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
 
 What you can do:
 
@@ -119,21 +119,21 @@ What you can do:
 
 Open [Settings](/dashboard/settings).`,
 
-  "account.list": `I cannot do this for you. Choosing which account to act in is the person's own decision, and I act in exactly one account per run.
+  "organization.list": `I cannot do this for you. Choosing which organization to act in is the person's own decision, and I act in exactly one organization per run.
 
 What you can do:
 
-1. Open the **account switcher** in the header above.
-2. Pick an account; the product re-scopes on the next navigation and remembers the last one.
+1. Open the **organization switcher** in the header above.
+2. Pick an organization; the product re-scopes on the next navigation and remembers the last one.
 
-Open [Settings](/dashboard/settings).`,
+Open [Organization](/dashboard/organization).`,
 
-  "organization.update": `I cannot do this for you. The account's name and picture describe who holds authority over it, not what is in a workspace, and only its owner or an admin may change them.
+  "organization.update": `I cannot do this for you. The organization's name and picture describe who holds authority over it, not what is in a workspace, and only its owner or an admin may change them.
 
 What you can do:
 
 1. Open **Settings → Organization** and change the **Organization name** or its **Logo**.
-2. Press **Save organization**; only an owner renames the account, and its address stays the same.
+2. Press **Save organization**; only an owner renames the organization, and its address stays the same.
 
 Open [Organization](/dashboard/organization).`,
 
@@ -200,7 +200,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "run.budget": `I cannot do this for you. A run's credit budget belongs to the person who starts it, and the agent never charges someone's account.
+  "run.budget": `I cannot do this for you. A run's credit budget belongs to the person who starts it, and the agent never charges an organization's credits.
 
 What you can do:
 
@@ -218,7 +218,7 @@ What you can do:
 
 Open [Billing](/dashboard/billing).`,
 
-  "run.settle": `I cannot do this for you. Settling a reservation charges the account, and the agent service reports usage without charging anyone.
+  "run.settle": `I cannot do this for you. Settling a reservation charges the organization, and the agent service reports usage without charging anyone.
 
 What you can do:
 

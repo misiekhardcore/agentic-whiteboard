@@ -24,21 +24,35 @@ describe("the selected chat across reloads", () => {
   it("remembers the chat a person opened", () => {
     const storage = memoryStorage();
 
-    rememberSelectedThread(storage, "thread-2");
+    rememberSelectedThread(storage, "thread-2", "personal");
 
-    expect(readSelectedThread(storage)).toBe("thread-2");
+    expect(readSelectedThread(storage, "personal")).toBe("thread-2");
   });
 
   it("has no selection before a chat is opened", () => {
-    expect(readSelectedThread(memoryStorage())).toBeNull();
+    expect(readSelectedThread(memoryStorage(), "personal")).toBeNull();
   });
 
   it("forgets the selection when the chat is cleared", () => {
     const storage = memoryStorage();
-    rememberSelectedThread(storage, "thread-2");
+    rememberSelectedThread(storage, "thread-2", "personal");
 
-    rememberSelectedThread(storage, null);
+    rememberSelectedThread(storage, null, "personal");
 
-    expect(readSelectedThread(storage)).toBeNull();
+    expect(readSelectedThread(storage, "personal")).toBeNull();
+  });
+
+  it("keeps a separate selection for each organization", () => {
+    const storage = memoryStorage();
+
+    rememberSelectedThread(storage, "thread-personal", "personal");
+    rememberSelectedThread(storage, "thread-org", "org-1");
+
+    expect(readSelectedThread(storage, "personal")).toBe("thread-personal");
+    expect(readSelectedThread(storage, "org-1")).toBe("thread-org");
+
+    rememberSelectedThread(storage, null, "org-1");
+
+    expect(readSelectedThread(storage, "personal")).toBe("thread-personal");
   });
 });

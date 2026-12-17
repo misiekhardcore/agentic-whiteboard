@@ -2,34 +2,38 @@ import type { Actor } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 import { absentPorts } from "../absent-ports";
-import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
+import type { BillingContext, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { billingRead, invoke } from "../index";
 
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "user-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "user-1",
+};
 const agent: Actor = {
+  memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "org-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
-const personalAccount: BillingAccount = {
+const personalBilling: BillingContext = {
+  organization: { id: "user-1", name: "Ada", personal: true },
   owner: { ownerType: "person", ownerId: "user-1" },
-  name: "Ada",
-  personal: true,
   role: null,
   activeMembers: 1,
   memberId: "member-1",
 };
 
-const memberAccount: BillingAccount = {
+const memberBilling: BillingContext = {
+  organization: { id: "org-1", name: "Demo organization", personal: false },
   owner: { ownerType: "organization", ownerId: "org-1" },
-  name: "Demo account",
-  personal: false,
   role: "member",
   activeMembers: 3,
   memberId: "member-1",
@@ -47,7 +51,7 @@ function emptyRecords(): BillingRecords {
 
 function gateway(overrides: Partial<BillingGateway> = {}): BillingGateway {
   return {
-    account: () => Promise.resolve(personalAccount),
+    context: () => Promise.resolve(personalBilling),
     records: () => Promise.resolve(emptyRecords()),
     checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
     portal: () => Promise.reject(new Error("billing.portal was not expected")),
@@ -66,12 +70,18 @@ function context(actor: Actor, billing: BillingGateway): CapabilityContext {
 }
 
 describe("billing.read", () => {
-  it("puts a brand-new personal account on the free plan with the catalog credits", async () => {
+  it("puts a brand-new personal organization on the free plan with the catalog credits", async () => {
     const result = await invoke(billingRead, context(person, gateway()), {});
 
     if (!result.ok) throw new Error("expected the read to succeed");
     expect(result.view).toMatchObject({
-      account: { ownerType: "person", ownerId: "user-1", personal: true },
+      organization: {
+        id: "user-1",
+        name: "Ada",
+        ownerType: "person",
+        ownerId: "user-1",
+        personal: true,
+      },
       canManage: true,
       plan: { id: "free", creditsPerMonth: 60 },
       seats: 1,
@@ -88,7 +98,7 @@ describe("billing.read", () => {
   it("shows a paid organization plan, its seats and its period end", async () => {
     const periodEnd = inDays(12);
     const record = gateway({
-      account: () => Promise.resolve({ ...memberAccount, role: "owner" }),
+      context: () => Promise.resolve({ ...memberBilling, role: "owner" }),
       records: () =>
         Promise.resolve({
           credits: { used: 210, reserved: 0 },
@@ -116,7 +126,7 @@ describe("billing.read", () => {
 
     const result = await invoke(
       billingRead,
-      context({ ...person, accountId: "org-1" }, record),
+      context({ ...person, organizationId: "org-1" }, record),
       {},
     );
 
@@ -135,7 +145,7 @@ describe("billing.read", () => {
   it("keeps the plan usable until the period end after a cancellation", async () => {
     const periodEnd = inDays(9);
     const record = gateway({
-      account: () => Promise.resolve({ ...memberAccount, role: "admin" }),
+      context: () => Promise.resolve({ ...memberBilling, role: "admin" }),
       records: () =>
         Promise.resolve({
           ...emptyRecords(),
@@ -162,7 +172,7 @@ describe("billing.read", () => {
 
     const result = await invoke(
       billingRead,
-      context({ ...person, accountId: "org-1" }, record),
+      context({ ...person, organizationId: "org-1" }, record),
       {},
     );
 
@@ -202,7 +212,7 @@ describe("billing.read", () => {
   it("shows a failed payment with its amount and date", async () => {
     const failedAt = inDays(-2);
     const record = gateway({
-      account: () => Promise.resolve(memberAccount),
+      context: () => Promise.resolve(memberBilling),
       records: () =>
         Promise.resolve({
           ...emptyRecords(),
@@ -212,7 +222,7 @@ describe("billing.read", () => {
 
     const result = await invoke(
       billingRead,
-      context({ ...person, accountId: "org-1" }, record),
+      context({ ...person, organizationId: "org-1" }, record),
       {},
     );
 
@@ -224,8 +234,8 @@ describe("billing.read", () => {
     const result = await invoke(
       billingRead,
       context(
-        { ...person, accountId: "org-1" },
-        gateway({ account: () => Promise.resolve(memberAccount) }),
+        { ...person, organizationId: "org-1" },
+        gateway({ context: () => Promise.resolve(memberBilling) }),
       ),
       {},
     );
@@ -236,10 +246,13 @@ describe("billing.read", () => {
     expect(result.view.upgrade).toBeNull();
   });
 
-  it("does not find an account the person does not belong to", async () => {
+  it("does not find an organization the person does not belong to", async () => {
     const result = await invoke(
       billingRead,
-      context({ ...person, accountId: "org-1" }, gateway({ account: () => Promise.resolve(null) })),
+      context(
+        { ...person, organizationId: "org-1" },
+        gateway({ context: () => Promise.resolve(null) }),
+      ),
       {},
     );
 
@@ -254,7 +267,7 @@ describe("billing.read", () => {
     expect(result.error).toContain("I cannot do this for you.");
   });
 
-  it("answers each person with their own figure, not the account's", async () => {
+  it("answers each person with their own figure, not the organization's", async () => {
     const periodEnd = inDays(12);
     const records = vi.fn((input: { owner: unknown; memberId: string }) =>
       Promise.resolve({
@@ -269,22 +282,25 @@ describe("billing.read", () => {
         },
       } satisfies BillingRecords),
     );
-    const account = (input: { userId: string }): Promise<BillingAccount> =>
+    const billingContext = (input: { memberId: string }): Promise<BillingContext> =>
       Promise.resolve({
-        ...memberAccount,
-        memberId: input.userId === "user-2" ? "member-2" : "member-1",
+        ...memberBilling,
+        memberId: input.memberId,
       });
 
     const ada = await invoke(
       billingRead,
-      context({ ...person, accountId: "org-1" }, gateway({ account, records })),
+      context(
+        { ...person, organizationId: "org-1" },
+        gateway({ context: billingContext, records }),
+      ),
       {},
     );
     const teammate = await invoke(
       billingRead,
       context(
-        { type: "user", userId: "user-2", accountId: "org-1" },
-        gateway({ account, records }),
+        { memberId: "member-2", type: "user", userId: "user-2", organizationId: "org-1" },
+        gateway({ context: billingContext, records }),
       ),
       {},
     );
@@ -299,7 +315,7 @@ describe("billing.read", () => {
     const periodEnd = inDays(12);
     const onPlan = (planId: "team" | "enterprise") =>
       gateway({
-        account: () => Promise.resolve(memberAccount),
+        context: () => Promise.resolve(memberBilling),
         records: () =>
           Promise.resolve({
             ...emptyRecords(),
@@ -315,12 +331,12 @@ describe("billing.read", () => {
 
     const team = await invoke(
       billingRead,
-      context({ ...person, accountId: "org-1" }, onPlan("team")),
+      context({ ...person, organizationId: "org-1" }, onPlan("team")),
       {},
     );
     const enterprise = await invoke(
       billingRead,
-      context({ ...person, accountId: "org-1" }, onPlan("enterprise")),
+      context({ ...person, organizationId: "org-1" }, onPlan("enterprise")),
       {},
     );
 

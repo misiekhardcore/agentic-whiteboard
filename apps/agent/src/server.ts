@@ -38,7 +38,6 @@ import {
 } from "@v2/http";
 import { createRoomClient, serviceFromEnvironment } from "@v2/room-client";
 import { createUIMessageStream, pipeUIMessageStreamToResponse } from "ai";
-import type { UIMessageChunk } from "ai";
 
 import { agentBilling } from "./agent/billing";
 import { createPostgresCheckpointer } from "./agent/checkpoint";
@@ -47,7 +46,7 @@ import {
   pendingApprovals,
   readCheckpoint,
   resumeAgentTurn,
-  runAgentTurn,
+  streamAgentTurn,
 } from "./agent/graph";
 import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
 import { branchPrefix, lastHumanText, messageTarget, toUiMessages } from "./agent/messages";
@@ -112,8 +111,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function agentThreadReader(port: ThreadStores): ChatThreadReader {
   const recordOf = (row: ThreadRecord): ChatThreadRecord => ({
     id: row.id,
-    userId: row.userId,
-    accountId: row.accountId,
+    memberId: row.memberId,
     workspaceId: row.workspaceId,
     workspaceName: row.workspaceName,
     title: row.title,
@@ -129,7 +127,7 @@ function agentThreadReader(port: ThreadStores): ChatThreadReader {
       const row = await port.findById(id);
       return row === null ? null : recordOf(row);
     },
-    list: (input) => port.listForUser(input),
+    list: (input) => port.listForMember(input),
     create: async (input) => recordOf(await port.create(input)),
     fork: () => Promise.reject(new Error("chat.thread.branch is answered by the web app")),
     rename: async (input) => recordOf(await port.rename(input.id, input.title)),
@@ -151,7 +149,8 @@ function contextOf(run: AgentRun): AgentRunContext {
     conversationId: run.conversationId,
     messageId: run.messageId,
     workspaceId: run.workspaceId,
-    accountId: run.accountId,
+    organizationId: run.organizationId,
+    memberId: run.memberId,
     requestedByUserId: run.requestedByUserId,
   };
 }
@@ -310,10 +309,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
           return { ok: false, status: "stopped", reason: "stopped-by-person" };
         }
 
-        const valid = await deps.store.actorStillValid({
-          userId: current.requestedByUserId,
-          accountId: current.accountId,
-        });
+        const valid = await deps.store.actorStillValid(current.memberId);
 
         return valid
           ? { ok: true }
@@ -347,7 +343,8 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         conversationId,
         messageId: "",
         workspaceId,
-        accountId: "",
+        organizationId: "",
+        memberId: "",
         requestedByUserId: "",
       },
     };
@@ -479,12 +476,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     sendJson(response, 200, { ok: true });
   }
 
-  async function advance(
+  async function advance<T>(
     deps: Resolved,
     run: AgentRun,
-    emit: (chunk: UIMessageChunk) => void,
-    step: (graph: AgentGraphDependencies) => Promise<AgentOutcome>,
-  ): Promise<AgentOutcome> {
+    step: (graph: AgentGraphDependencies) => Promise<T>,
+  ): Promise<T> {
     const holder = `agent-${process.pid}-${deps.newId()}`;
     const claimed = await deps.store.claimLease({
       runId: run.id,
@@ -516,13 +512,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         authority: authorityFor(deps, run.id),
         checkpointer: deps.checkpointer as BaseCheckpointSaver,
         run: contextOf(run),
-        emit,
         now: deps.now,
         onUsage: (usage: Usage) => {
           void deps.store.addUsage(run.id, usage, deps.now()).catch(() => undefined);
         },
         signal: controller.signal,
-        newId: deps.newId,
       });
     } finally {
       clearInterval(heartbeat);
@@ -583,12 +577,14 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const stream = createUIMessageStream({
       execute: async ({ writer }) => {
         try {
-          const outcome = await advance(
-            deps,
-            run,
-            (chunk) => writer.write(chunk),
-            (graph) => runAgentTurn(graph, text, { retry }),
-          );
+          const outcome = await advance(deps, run, async (graph) => {
+            const turn = await streamAgentTurn(graph, text, { retry });
+            writer.merge(turn.stream);
+
+            const settled = await turn.result;
+            if (!settled.ok) throw settled.error;
+            return settled.outcome;
+          });
           await closeRun(deps, run, outcome);
 
           if (outcome.status === "failed") {
@@ -662,10 +658,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
-    const member = await deps.store.actorStillValid({
-      userId: decidedByUserId,
-      accountId: run.accountId,
-    });
+    const member = await deps.store.actorStillValid(run.memberId);
     if (!member) {
       sendJson(response, 403, {
         error: "You no longer have access to this run, so the change was not applied.",
@@ -703,12 +696,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     };
     let outcome: AgentOutcome;
     try {
-      outcome = await advance(
-        deps,
-        reopened,
-        () => undefined,
-        (graph) => resumeAgentTurn(graph, answer),
-      );
+      outcome = await advance(deps, reopened, (graph) => resumeAgentTurn(graph, answer));
     } catch (error) {
       console.error("[agent] approval resume failed", error);
       await closeRun(deps, reopened, { status: "failed", reason: "service-error" });
@@ -764,10 +752,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return view(call.args, reason, reason);
     }
 
-    const member = await deps.store.actorStillValid({
-      userId: run.requestedByUserId,
-      accountId: run.accountId,
-    });
+    const member = await deps.store.actorStillValid(run.memberId);
     if (!member) {
       return view(prepared.prepared.args, prepared.prepared.description, MEMBERSHIP_LOST);
     }

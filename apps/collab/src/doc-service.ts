@@ -26,7 +26,7 @@ import { authorizeDocConnection, connectionIsReadOnly } from "./token-gate";
 
 export type DocContext = {
   userId: string;
-  accountId: string | null;
+  organizationId: string | null;
   readOnly: boolean;
 };
 
@@ -39,7 +39,7 @@ export type DocService = {
 
 const HEALTH_PATH = "/health";
 const DEFAULT_RENEW_MS = 10_000;
-const SERVICE_ACTOR: DocContext = { userId: "service", accountId: null, readOnly: false };
+const SERVICE_ACTOR: DocContext = { userId: "service", organizationId: null, readOnly: false };
 
 type OpenedRoom = {
   document: Y.Doc | null;
@@ -127,7 +127,7 @@ export function createDocService({
 
       return {
         userId: decision.claims.userId,
-        accountId: decision.claims.accountId,
+        organizationId: decision.claims.organizationId,
         readOnly: connectionConfig.readOnly,
       };
     },
@@ -222,7 +222,7 @@ export function createDocService({
 
 type PendingDocChange = {
   kind: "DOC_EDITED" | "DOC_SAVED";
-  accountId: string;
+  organizationId: string;
   actorType: "PERSON" | "AGENT";
   actorUserId: string | null;
   requestedByUserId: string | null;
@@ -236,7 +236,7 @@ type PendingDocChange = {
 function personChanges(changes: readonly DocChange[]): PendingDocChange[] {
   return changes.map((change) => ({
     kind: change.kind,
-    accountId: change.accountId,
+    organizationId: change.organizationId,
     actorType: "PERSON",
     actorUserId: change.actorUserId,
     requestedByUserId: null,
@@ -258,7 +258,7 @@ function actorChange(input: {
 }): PendingDocChange {
   return {
     kind: input.kind,
-    accountId: input.actor.accountId,
+    organizationId: input.actor.organizationId,
     actorType: input.actor.type === "user" ? "PERSON" : "AGENT",
     actorUserId: input.actor.type === "user" ? input.actor.userId : null,
     requestedByUserId: input.actor.type === "agent" ? input.actor.requestedByUserId : null,
@@ -285,7 +285,7 @@ async function saveDocument(input: {
   const rows: AuditChange[] = input.pending.map((entry) => ({
     surface: "DOC",
     kind: entry.kind,
-    accountId: target?.accountId ?? entry.accountId,
+    organizationId: target?.organizationId ?? entry.organizationId,
     workspaceId: target?.workspaceId ?? null,
     targetSurfaceId: input.roomId,
     actorType: entry.actorType,

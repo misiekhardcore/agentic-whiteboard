@@ -18,7 +18,7 @@ export function open(sealed: string, options: SealOptions): string {
 
   try {
     const decipher = createDecipheriv("aes-256-gcm", options.kek, bytes.subarray(0, IV_BYTES));
-    decipher.setAAD(Buffer.from(options.accountId, "utf8"));
+    decipher.setAAD(Buffer.from(options.organizationId, "utf8"));
     decipher.setAuthTag(bytes.subarray(IV_BYTES, IV_BYTES + TAG_BYTES));
 
     return Buffer.concat([

@@ -56,7 +56,7 @@ async function plansOf(database: TestDatabase, ownerId: string): Promise<string[
   return rows.map((row) => `${row.ownerType}:${row.planId}`).sort();
 }
 
-describe("a personal account is a one-person organization", () => {
+describe("a personal organization", () => {
   it("creates the organization and its owner membership with the person", async () => {
     const { database } = await open();
 
@@ -124,16 +124,17 @@ describe("a personal account is a one-person organization", () => {
   });
 });
 
-describe("the billing owner of a personal account", () => {
+describe("the billing owner of a personal organization", () => {
   it("reads the personal organization as the person's own plan", async () => {
     const { database } = await open();
     await database.insert(user).values(people[0] as (typeof people)[number]);
 
     const store = createBillingStore(source(database));
-    expect(await store.account({ userId: "user-ada", accountId: "user-ada" })).toEqual({
+    expect(await store.context({ memberId: "member_personal_user-ada" })).toEqual({
+      organizationId: "user-ada",
+      organizationName: "Ada",
       ownerType: "person",
       ownerId: "user-ada",
-      name: "Ada",
       personal: true,
       role: null,
       activeMembers: 1,
@@ -141,12 +142,12 @@ describe("the billing owner of a personal account", () => {
     });
   });
 
-  it("finds no account when the person is not a member of the shared one", async () => {
+  it("finds no billing context for a missing membership", async () => {
     const { database } = await open();
     await database.insert(user).values(people[0] as (typeof people)[number]);
     await database.insert(organization).values({ id: "org-1", name: "Demo", slug: "demo" });
 
     const store = createBillingStore(source(database));
-    expect(await store.account({ userId: "user-ada", accountId: "org-1" })).toBeNull();
+    expect(await store.context({ memberId: "member-missing" })).toBeNull();
   });
 });

@@ -32,7 +32,12 @@ function applyBody(
   options: { mode?: string; actor?: unknown } = {},
 ) {
   return JSON.stringify({
-    actor: options.actor ?? { type: "user", userId: "user-1", accountId: "account-1" },
+    actor: options.actor ?? {
+      memberId: "member-1",
+      type: "user",
+      userId: "user-1",
+      organizationId: "org-1",
+    },
     idempotencyKey,
     ops,
     ...(options.mode === undefined ? {} : { mode: options.mode }),
@@ -49,7 +54,7 @@ async function openBoard(roomId: string, userId = "user-1"): Promise<WebSocket> 
     audience: "canvas",
     userId,
     roomId,
-    accountId: "account-1",
+    organizationId: "org-1",
     permission: "write",
     readOnly: false,
   });
@@ -216,9 +221,10 @@ describe("the canvas sync service", () => {
       body: applyBody("op-client", [createCard("card-1")], {
         mode: "client",
         actor: {
+          memberId: "member-1",
           type: "agent",
           runId: "run-1",
-          accountId: "account-1",
+          organizationId: "org-1",
           requestedByUserId: "user-1",
         },
       }),
@@ -276,9 +282,10 @@ describe("the canvas sync service", () => {
       headers: authorization,
       body: applyBody("op-headless", [createCard("card-1")], {
         actor: {
+          memberId: "member-1",
           type: "agent",
           runId: "run-1",
-          accountId: "account-1",
+          organizationId: "org-1",
           requestedByUserId: "user-1",
         },
       }),
@@ -305,7 +312,7 @@ describe("the canvas sync service", () => {
       audience: "canvas",
       userId: "user-1",
       roomId: "room-held",
-      accountId: "account-1",
+      organizationId: "org-1",
       permission: "write",
       readOnly: false,
     });

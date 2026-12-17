@@ -26,8 +26,8 @@ Wiring it up needed answers to four questions the schema did not settle:
 3. The agent should be able to create the workspace the prompt is planning, and
    the workspace forms already had their own validation, quota and permission
    rules that a tool must not clone.
-4. A person's dashboard conversation belongs to them, not to the account's
-   workspace list, but its prompts still consume that account's allowance.
+4. A person's dashboard conversation belongs to them, not to the organization's
+   workspace list, but its prompts still consume that organization's allowance.
 
 ## Decisions
 
@@ -36,9 +36,9 @@ Wiring it up needed answers to four questions the schema did not settle:
 | Prompt record         | One `agentPrompt` row per accepted prompt                                                            | Input, execution status/usage and the allowance count are one fact; a queued prompt is a status, and a rejected prompt writes nothing, so there is no second ledger to keep in sync.                                                                                                   |
 | Prompt text           | The `USER` `agentMessage` of that prompt                                                             | The thread is a conversation; storing the text twice invites them to disagree.                                                                                                                                                                                                         |
 | Dashboard thread      | `agentPrompt.workspaceId` is `null`                                                                  | The conversation belongs to the person. A workspace conversation sets it, so the same table serves both.                                                                                                                                                                               |
-| Allowance             | Counted per `(organizationId, userId)` in the billing window                                         | The promise is per member inside the paying account; a personal prompt counts against the same allowance as a workspace prompt.                                                                                                                                                        |
+| Allowance             | Counted per `(organizationId, userId)` in the billing window                                         | The promise is per member inside the paying organization; a personal prompt counts against the same allowance as a workspace prompt.                                                                                                                                                        |
 | Refusals              | Out of prompts or unconfigured provider returns 402/503 and creates nothing                          | An allowance counts prompts that ran. A refused request is not a prompt, and a toast explains it.                                                                                                                                                                                      |
-| Agent authority       | Tools close over the authenticated actor                                                             | The model chooses operations, never the user, account or workspace id.                                                                                                                                                                                                                 |
+| Agent authority       | Tools close over the authenticated actor                                                             | The model chooses operations, never the user, organization or workspace id.                                                                                                                                                                                                                 |
 | Workspace operations  | One catalog in `lib/workspace-service.ts`                                                            | The dialog and the tools enforce the same validation, quota, advisory lock and permission rules; server actions only authenticate and revalidate.                                                                                                                                      |
 | Agent workspace tools | Create, list, read, update and restore run directly; archive and permanent delete pause for approval | A conversation may change what the person can see and may undo their own archive. Removing a workspace is still a deliberate decision, now made inline instead of by leaving the conversation — see [capabilities](capabilities.md) and [workspace-lifecycle](workspace-lifecycle.md). |
 | Approval              | `toolApproval: "user-approval"`, signed by `AI_TOOL_APPROVAL_SECRET`                                 | The answer is replayed through the browser, so it is signed at issuance and verified on replay; without the secret the two tools are not offered.                                                                                                                                      |
@@ -81,15 +81,15 @@ drops prompts that never ran.
 
 `workspaceId` is nullable and the dashboard thread uses `null`. That keeps one
 conversation per person on the dashboard, while the allowance row records the
-account (`organizationId`, null for the person) that paid for it. Conversations
-are since partitioned by account as well - see
-[conversation-accounts](conversation-accounts.md). Moving a conversation into a
+organization (`organizationId`, null for the person) that paid for it. Conversations
+are since partitioned by organization as well - see
+[conversation-organizations](conversation-organizations.md). Moving a conversation into a
 workspace later is an update, not a second model.
 
 ## Flow
 
 1. `useChat` posts the whole UI conversation to `/api/agent/prompts`.
-2. The route resolves the session and active account, validates the newest user
+2. The route resolves the session and active organization, validates the newest user
    message, checks the provider config and the prompt allowance. A refusal
    returns JSON and writes nothing.
    Before inserting, any `QUEUED`/`RUNNING` prompt on this thread that this
@@ -103,7 +103,7 @@ workspace later is an update, not a second model.
    `createAgentUIStreamResponse` streams the reply. Tools are built for this
    request with the actor already bound.
 5. The tools call the workspace capabilities with the run's actor:
-   `createWorkspace` validates, applies the account's quota under an advisory
+   `createWorkspace` validates, applies the organization's quota under an advisory
    lock and inserts; `listWorkspaces`, `getWorkspace`, `updateWorkspace` and
    `restoreWorkspace` read and change existing rows; `openWorkspace` is
    client-only and the browser navigates. Each mutating tool forwards the run's

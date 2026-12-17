@@ -29,7 +29,7 @@ site map, and made every new page a change to the capabilities it reads.
 
 | Area        | Decision                                                                                                                                                                                | Why                                                                                                                                                                              |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Vocabulary  | A capability declares `changes(output): Change[]`: a `key` from `CHANGE_KEYS` or a per-resource `workspace:<id>`, plus a `scope` of `person` or `account`                               | Datasets, not routes. `person` means the caller; `account` means the active account, which is the person themselves when it is personal.                                         |
+| Vocabulary  | A capability declares `changes(output): Change[]`: a `key` from `CHANGE_KEYS` or a per-resource `workspace:<id>`, plus a `scope` of `person` or `organization`                               | Datasets, not routes. `person` means the caller; `organization` means the active organization, which is the person themselves when it is personal.                                         |
 | Publication | `invoke` publishes after a successful call without waiting for it; `action` only re-reads the caller's own route                                                                        | One place, so a human action and an agent tool are delivered the same way. A refusal publishes nothing, and a slow gateway never delays a tool result.                           |
 | Transport   | Supabase Realtime private broadcast on `app:user:<id>` and `app:org:<id>`                                                                                                               | The stack is already here, the topics are per-person and per-organization, and the payload is a hint rather than data.                                                           |
 | Payload     | The keys that changed and a timestamp, never rows                                                                                                                                       | The browser re-renders the route, which reads the database again. A broadcast can therefore never disagree with the truth, only be late.                                         |
@@ -108,7 +108,7 @@ check.
 1. A capability returns `{ ok: true, … }`. `invoke` maps `changes(output)` into
    `Change` values with the caller as the actor.
 2. `changesByTopic` picks a topic per scope: a person change always goes to the
-   person; an account change goes to the organization when one is active and to
+   person; an organization change goes to the organization when one is active and to
    the person's own topic otherwise. Keys are deduplicated per topic.
 3. `broadcastChanges` posts one batch to `/realtime/v1/api/broadcast` through the
    gateway, privately, with a 2 s abort.
@@ -143,7 +143,7 @@ still shows a person their own writes at once; only other tabs wait for focus.
 - The kernel no longer imports `next/cache`, and a new page needs no change to
   the capabilities it reads — only the keys it shows.
 - The dashboard's blanket `router.refresh()` after a turn is gone; the turn
-  declares `conversations` and `account` (`lib/ai/thread/turn/turnChanges.ts`)
+  declares `conversations` and `organization` (`lib/ai/thread/turn/turnChanges.ts`)
   and publishes them before the model is asked, so a new conversation's pill and
   the usage meter are right while the answer is still streaming.
 - A missed event costs freshness only until the next focus, navigation or

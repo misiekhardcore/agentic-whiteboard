@@ -10,7 +10,13 @@ import { ScriptedChatModel } from "../test-support/scripted-model";
 
 import { declineMessage } from "./approvals";
 import type { AgentGraphDependencies } from "./graph";
-import { pendingApprovals, readCheckpoint, resumeAgentTurn, runAgentTurn } from "./graph";
+import {
+  pendingApprovals,
+  readCheckpoint,
+  resumeAgentTurn,
+  runAgentTurn,
+  streamAgentTurn,
+} from "./graph";
 import { createToolCatalog } from "./tools";
 import type { AgentRunContext } from "./tools";
 
@@ -19,7 +25,8 @@ const run: AgentRunContext = {
   conversationId: "conversation-1",
   messageId: "message-1",
   workspaceId: "ws-1",
-  accountId: "account-1",
+  organizationId: "org-1",
+  memberId: "member-1",
   requestedByUserId: "user-ada",
 };
 
@@ -35,7 +42,7 @@ function workspaces() {
   let record = {
     id: "ws-1",
     name: "Product brief",
-    accountId: "account-1",
+    organizationId: "org-1",
     docRoomId: "doc-1",
     archived: false,
   };
@@ -76,7 +83,7 @@ function archiveCall(id = "call-1") {
 function gate(checkpointer = new MemorySaver()) {
   const workspacesPort = workspaces();
   const rooms = createInMemoryRoomOwner({
-    rooms: [{ room: { kind: "doc", id: "doc-1", accountId: "account-1" }, content: brief }],
+    rooms: [{ room: { kind: "doc", id: "doc-1", organizationId: "org-1" }, content: brief }],
   });
   const catalog = createToolCatalog({ workspaces: workspacesPort.port, rooms });
 
@@ -156,6 +163,29 @@ describe("a parked call", () => {
       args: { workspaceId: "ws-1" },
     });
     expect(parkedCall?.description).toContain("Archive a workspace");
+  });
+
+  it("streams up to the interrupt without an approval request payload", async () => {
+    const scrub = gate();
+    const dependencies = scrub.dependencies(new ScriptedChatModel([archiveCall()]));
+
+    const turn = await streamAgentTurn(dependencies, "Archive this workspace");
+    const reader = turn.stream.getReader();
+    const chunks: unknown[] = [];
+
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+    }
+
+    expect(await turn.result).toEqual({ ok: true, outcome: { status: "awaiting_approval" } });
+    expect(chunks.some((chunk) => (chunk as { type?: unknown }).type === "error")).toBe(false);
+    expect(
+      chunks.some((chunk) => (chunk as { type?: unknown }).type === "tool-output-available"),
+    ).toBe(false);
+    expect(JSON.stringify(chunks)).not.toContain("tool_approval");
+    expect(JSON.stringify(chunks)).not.toContain("actionRequests");
   });
 
   it("commits once when the person approves", async () => {

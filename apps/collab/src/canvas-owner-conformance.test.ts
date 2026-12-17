@@ -86,7 +86,7 @@ function canvasOwnerFixture(store: "sqlite" | "memory"): () => RoomOwnerFixture 
         ? createSqliteCanvasRoomStateStore(db, roomId)
         : createInMemoryCanvasRoomStateStore();
 
-    const created = createCanvasRoom({ db, state, roomId, accountId: "account-1" });
+    const created = createCanvasRoom({ db, state, roomId, organizationId: "org-1" });
     cleanups.push(() => {
       created.close();
       rmSync(directory, { recursive: true, force: true });
@@ -97,7 +97,7 @@ function canvasOwnerFixture(store: "sqlite" | "memory"): () => RoomOwnerFixture 
     return {
       owner: created.owner,
       room,
-      actor: { type: "user", userId: "user-1", accountId: "account-1" },
+      actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
       seedContent,
       applyOps,
       appliedContent,

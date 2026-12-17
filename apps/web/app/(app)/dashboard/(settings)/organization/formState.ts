@@ -20,7 +20,7 @@ export type ChangeMemberRoleFormState = {
   notice?: string | null;
 };
 
-export type SwitchAccountFormState = {
+export type SwitchOrganizationFormState = {
   error: string | null;
 };
 

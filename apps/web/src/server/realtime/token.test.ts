@@ -20,13 +20,15 @@ function decode(part: string): Record<string, unknown> {
 
 describe("realtimeTopics", () => {
   it("gives a personal session one topic: the person's own", () => {
-    expect(realtimeTopics({ userId: "user-1", accountId: "user-1" })).toEqual(["app:user:user-1"]);
+    expect(realtimeTopics({ userId: "user-1", organizationId: "user-1" })).toEqual([
+      "app:user:user-1",
+    ]);
   });
 
-  it("gives an organization session the person's topic and the account's", () => {
-    expect(realtimeTopics({ userId: "user-1", accountId: "account-9" })).toEqual([
+  it("gives a shared organization session the person's topic and the organization's topic", () => {
+    expect(realtimeTopics({ userId: "user-1", organizationId: "org-9" })).toEqual([
       "app:user:user-1",
-      "app:org:account-9",
+      "app:org:org-9",
     ]);
   });
 });
@@ -41,7 +43,7 @@ describe("realtimeTokenFor", () => {
 
   it("answers the stack URL, the browser key, a token and this session's topics", () => {
     const result = realtimeTokenFor({
-      session: { userId: "user-1", accountId: "account-9" },
+      session: { userId: "user-1", organizationId: "org-9" },
       config,
       now,
     });
@@ -50,13 +52,13 @@ describe("realtimeTokenFor", () => {
     expect(result.body).toMatchObject({
       url: "http://localhost:8000",
       key: "sb_publishable_browser",
-      topics: ["app:user:user-1", "app:org:account-9"],
+      topics: ["app:user:user-1", "app:org:org-9"],
     });
   });
 
   it("signs an ES256 token the stack verifies, naming the person and the role", () => {
     const result = realtimeTokenFor({
-      session: { userId: "user-1", accountId: "user-1" },
+      session: { userId: "user-1", organizationId: "user-1" },
       config,
       now,
     });
@@ -86,7 +88,7 @@ describe("realtimeTokenFor", () => {
   it("answers 204 when the stack has no signing key", () => {
     expect(
       realtimeTokenFor({
-        session: { userId: "user-1", accountId: "user-1" },
+        session: { userId: "user-1", organizationId: "user-1" },
         config: { ...config, privateJwk: "" },
         now,
       }),

@@ -30,7 +30,7 @@ export default async function BillingInvoicesPage() {
       <header className="stack-tight">
         <h1 className="font-display text-h2 font-semibold">Invoices</h1>
         <p className="text-sm text-muted-foreground">
-          Every billed period for {view.account.name}. Each opens the provider&apos;s copy.
+          Every billed period for {view.organization.name}. Each opens the provider&apos;s copy.
         </p>
       </header>
 

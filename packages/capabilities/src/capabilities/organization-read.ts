@@ -19,14 +19,17 @@ export const organizationRead = defineCapability<
 
     const view = await context.organizations.view({
       userId: context.actor.userId,
-      accountId: context.actor.accountId,
+      organizationId: context.actor.organizationId,
     });
 
     if (view === null) return null;
 
-    if (view.account.personal) return view;
+    if (view.organization.personal) return view;
 
-    return can(context.actor, "member.read", { accountId: view.account.id, role: view.role })
+    return can(context.actor, "member.read", {
+      organizationId: view.organization.id,
+      role: view.role,
+    })
       ? view
       : null;
   },

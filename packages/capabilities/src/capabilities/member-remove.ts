@@ -1,13 +1,13 @@
 import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
-import { accountRefusal } from "../account-error";
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import { can } from "../can";
 import type { MemberRecord, MembershipRecord } from "../context";
 import { defineCapability } from "../define";
 import { personOf } from "../internals";
-import { PERSONAL_ACCOUNT_MEMBERS } from "../personal-account";
+import { organizationRefusal } from "../organization-error";
+import { PERSONAL_ORGANIZATION_MEMBERS } from "../personal-organization";
 import { refusal, success } from "../result";
 
 export type MemberActionResource = {
@@ -29,7 +29,7 @@ export const memberRemove = defineCapability<
     const person = personOf(context.actor);
 
     const membership = await context.organizations.membership({
-      organizationId: person.accountId,
+      organizationId: person.organizationId,
       userId: person.userId,
     });
     if (membership === null) return null;
@@ -47,10 +47,10 @@ export const memberRemove = defineCapability<
 
     const { membership, target } = resource;
 
-    if (membership.personal) return refusal("forbidden", PERSONAL_ACCOUNT_MEMBERS);
+    if (membership.personal) return refusal("forbidden", PERSONAL_ORGANIZATION_MEMBERS);
 
     const allowed = can(context.actor, "member.remove", {
-      accountId: membership.organizationId,
+      organizationId: membership.organizationId,
       role: membership.role,
       targetUserId: target.userId,
       targetRole: target.role,
@@ -69,10 +69,10 @@ export const memberRemove = defineCapability<
         memberId: target.memberId,
       });
     } catch (error) {
-      return accountRefusal(error);
+      return organizationRefusal(error);
     }
 
     return success({ removed: true });
   },
-  changes: () => [{ key: CHANGE_KEYS.organization, scope: "account" }],
+  changes: () => [{ key: CHANGE_KEYS.organization, scope: "organization" }],
 });

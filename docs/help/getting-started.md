@@ -1,18 +1,18 @@
 ---
 title: Getting started
-summary: Create an account, open the dashboard and start your first workspace with the agent.
-tags: getting started, onboarding, account, workspace
+summary: Sign up, open the dashboard and start your first workspace with the agent.
+tags: getting started, onboarding, organization, workspace
 ---
 
-## Create your account
+## Sign up for your personal organization
 
-Sign up with an email address and a password, or continue with a supported social provider. Every person gets a personal account at sign-up, so you can start work before you create an organization.
+Sign up with an email address and a password, or continue with a supported social provider. Every person gets a personal organization at sign-up, so you can start work before you create a shared organization.
 
 Verify your email address when the invitation or verification link arrives. A verified address is required to accept an invitation to a shared organization.
 
 ## Open the dashboard
 
-After sign-in, the dashboard shows your recent workspaces and a chat panel. The sidebar links to all workspaces, archived workspaces and settings. The header shows the active account and the account switcher.
+After sign-in, the dashboard shows your recent workspaces and a chat panel. The sidebar links to all workspaces, archived workspaces and settings. The header shows the active organization and the organization switcher.
 
 ## Create a workspace
 

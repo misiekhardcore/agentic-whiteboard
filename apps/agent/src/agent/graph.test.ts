@@ -1,4 +1,7 @@
-import { AIMessage, HumanMessage, isToolMessage } from "@langchain/core/messages";
+import type { CallbackManagerForLLMRun } from "@langchain/core/callbacks/manager";
+import { AIMessage, AIMessageChunk, HumanMessage, isToolMessage } from "@langchain/core/messages";
+import type { BaseMessage } from "@langchain/core/messages";
+import { ChatGenerationChunk } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
 import { preparedCall } from "@v2/capabilities";
 import type { UIMessageChunk } from "ai";
@@ -6,8 +9,13 @@ import { describe, expect, it } from "vitest";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
-import { readCheckpoint, runAgentTurn } from "./graph";
-import type { AgentGraphDependencies, AuthorityVerdict } from "./graph";
+import { readCheckpoint, runAgentTurn, streamAgentTurn } from "./graph";
+import type {
+  AgentGraphDependencies,
+  AgentOutcome,
+  AgentTurnSettled,
+  AuthorityVerdict,
+} from "./graph";
 import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools";
 
 const run: AgentRunContext = {
@@ -15,7 +23,8 @@ const run: AgentRunContext = {
   conversationId: "conversation-1",
   messageId: "message-1",
   workspaceId: "ws-1",
-  accountId: "account-1",
+  organizationId: "org-1",
+  memberId: "member-1",
   requestedByUserId: "user-ada",
 };
 
@@ -84,23 +93,71 @@ function scriptedAuthority() {
 function dependencies(
   model: ScriptedChatModel,
   overrides: Partial<AgentGraphDependencies> = {},
-): AgentGraphDependencies & { emitted: UIMessageChunk[] } {
-  const emitted: UIMessageChunk[] = [];
-
+): AgentGraphDependencies {
   return {
     model,
     catalog: catalog().port,
     authority: scriptedAuthority().authority,
     checkpointer: new MemorySaver(),
     run,
-    emit: (chunk) => emitted.push(chunk),
-    newId: (() => {
-      let index = 0;
-      return () => `id-${(index += 1)}`;
-    })(),
     ...overrides,
-    emitted,
   };
+}
+
+type UiTurn = {
+  chunks: UIMessageChunk[];
+  settled: AgentTurnSettled;
+};
+
+const partTypes = new Set([
+  "reasoning-start",
+  "reasoning-delta",
+  "reasoning-end",
+  "text-start",
+  "text-delta",
+  "text-end",
+]);
+
+function contentChunks(chunks: readonly UIMessageChunk[]): UIMessageChunk[] {
+  return chunks.filter((chunk) => partTypes.has(chunk.type));
+}
+
+async function streamedTurn(
+  deps: AgentGraphDependencies,
+  text: string,
+  onChunk?: (chunk: UIMessageChunk) => void,
+): Promise<UiTurn> {
+  const turn = await streamAgentTurn(deps, text);
+  const reader = turn.stream.getReader();
+  const chunks: UIMessageChunk[] = [];
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    onChunk?.(value);
+  }
+
+  return { chunks, settled: await turn.result };
+}
+
+async function uiTurn(
+  deps: AgentGraphDependencies,
+  text: string,
+): Promise<{ chunks: UIMessageChunk[]; outcome: AgentOutcome }> {
+  const { chunks, settled } = await streamedTurn(deps, text);
+  if (!settled.ok) throw settled.error;
+  return { chunks, outcome: settled.outcome };
+}
+
+function newToken(
+  runManager: CallbackManagerForLLMRun | undefined,
+  chunk: ChatGenerationChunk,
+  text: string,
+): Promise<void> | undefined {
+  return runManager?.handleLLMNewToken(text, undefined, undefined, undefined, undefined, {
+    chunk,
+  });
 }
 
 describe("the agent graph", () => {
@@ -127,7 +184,7 @@ describe("the agent graph", () => {
     });
     const deps = dependencies(model, { catalog: port });
 
-    const outcome = await runAgentTurn(deps, "What does the document say?");
+    const { chunks, outcome } = await uiTurn(deps, "What does the document say?");
 
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(2);
@@ -146,13 +203,14 @@ describe("the agent graph", () => {
       },
     ]);
 
-    expect(deps.emitted).toContainEqual({
+    expect(chunks).toContainEqual({
       type: "tool-input-available",
       toolCallId: "call-1",
       toolName: "doc.read",
       input: { workspaceId: "ws-1", view: { kind: "outline" } },
+      dynamic: true,
     });
-    expect(deps.emitted).toContainEqual({
+    expect(chunks).toContainEqual({
       type: "tool-output-available",
       toolCallId: "call-1",
       output: {
@@ -160,7 +218,7 @@ describe("the agent graph", () => {
         blocks: [{ id: "block-1", kind: "paragraph", level: null, text: "Hello" }],
       },
     });
-    expect(deps.emitted).toEqual(
+    expect(chunks).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ type: "text-delta", delta: "The document says hello." }),
       ]),
@@ -168,6 +226,38 @@ describe("the agent graph", () => {
 
     const transcript = await readCheckpoint(deps);
     expect(transcript.map((message) => message.getType())).toEqual(["human", "ai", "tool", "ai"]);
+  });
+
+  it("streams a failed tool with its human error text", async () => {
+    const model = new ScriptedChatModel([
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          {
+            id: "call-1",
+            name: "doc.read",
+            args: { workspaceId: "ws-1", view: { kind: "outline" } },
+          },
+        ],
+      }),
+      new AIMessage("The document could not be read."),
+    ]);
+    const { port } = catalog({
+      ok: false,
+      output: {
+        ok: false,
+        code: "unavailable",
+        error: "The document service is not answering.",
+      },
+    });
+
+    const { chunks } = await uiTurn(dependencies(model, { catalog: port }), "Read it.");
+
+    expect(chunks).toContainEqual({
+      type: "tool-output-error",
+      toolCallId: "call-1",
+      errorText: "The document service is not answering.",
+    });
   });
 
   it("keeps the board's records out of the model's transcript", async () => {
@@ -195,14 +285,14 @@ describe("the agent graph", () => {
     });
     const deps = dependencies(model, { catalog: port });
 
-    await runAgentTurn(deps, "Add a card.");
+    const { chunks } = await uiTurn(deps, "Add a card.");
 
     const toolMessage = model.calls[1]!.messages.find((message) => message.getType() === "tool");
     expect(toolMessage?.content).toContain("shape:card-1");
     expect(toolMessage?.content).not.toContain("records");
 
-    expect(JSON.stringify(deps.emitted)).toContain('"records"');
-    expect(JSON.stringify(deps.emitted)).toContain("shape:card-1");
+    expect(JSON.stringify(chunks)).toContain('"records"');
+    expect(JSON.stringify(chunks)).toContain("shape:card-1");
   });
 
   it("streams the model's thinking before the answer it produces", async () => {
@@ -210,28 +300,188 @@ describe("the agent graph", () => {
       new AIMessage({
         content: "The document says hello.",
         additional_kwargs: { reasoning_content: "I should read the document." },
+        response_metadata: { model_provider: "openrouter" },
       }),
     ]);
     const deps = dependencies(model);
 
-    await runAgentTurn(deps, "What does the document say?");
+    const { chunks } = await uiTurn(deps, "What does the document say?");
+    const parts = contentChunks(chunks);
 
-    expect(deps.emitted).toEqual([
-      { type: "reasoning-start", id: "id-1" },
-      { type: "reasoning-delta", id: "id-1", delta: "I should read the document." },
-      { type: "reasoning-end", id: "id-1" },
-      { type: "text-start", id: "id-2" },
-      { type: "text-delta", id: "id-2", delta: "The document says hello." },
-      { type: "text-end", id: "id-2" },
+    expect(parts.map((chunk) => chunk.type)).toEqual([
+      "reasoning-start",
+      "reasoning-delta",
+      "reasoning-end",
+      "text-start",
+      "text-delta",
+      "text-end",
     ]);
+    expect(parts[1]).toMatchObject({
+      type: "reasoning-delta",
+      delta: "I should read the document.",
+    });
+    expect(parts[4]).toMatchObject({ type: "text-delta", delta: "The document says hello." });
+  });
+
+  it("sends the answer to the panel as the model streams it", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    class StreamingModel extends ScriptedChatModel {
+      constructor() {
+        super([]);
+      }
+
+      override async *_streamResponseChunks(
+        messages: BaseMessage[],
+        options?: { signal?: AbortSignal },
+        runManager?: CallbackManagerForLLMRun,
+      ): AsyncGenerator<ChatGenerationChunk> {
+        this.calls.push({ messages, signal: options?.signal });
+
+        const first = new ChatGenerationChunk({
+          message: new AIMessageChunk({ content: "The doc" }),
+          text: "The doc",
+        });
+        yield first;
+        await newToken(runManager, first, "The doc");
+        await gate;
+
+        const second = new ChatGenerationChunk({
+          message: new AIMessageChunk({ content: " says hi." }),
+          text: " says hi.",
+        });
+        yield second;
+        await newToken(runManager, second, " says hi.");
+      }
+    }
+
+    let announce!: () => void;
+    const streamed = new Promise<void>((resolve) => {
+      announce = resolve;
+    });
+    const deps = dependencies(new StreamingModel());
+    const turn = await streamAgentTurn(deps, "What does the document say?");
+    const reader = turn.stream.getReader();
+    const chunks: UIMessageChunk[] = [];
+    const collect = (async () => {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        if (value.type === "text-delta") announce();
+      }
+      return turn.result;
+    })();
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        streamed,
+        new Promise<never>((_resolve, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("the answer waited for the whole stream")),
+            500,
+          );
+        }),
+      ]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+      release();
+    }
+
+    const settled = await collect;
+    expect(settled).toEqual({ ok: true, outcome: { status: "idle" } });
+    const deltas = chunks.filter(
+      (chunk): chunk is Extract<UIMessageChunk, { type: "text-delta" }> =>
+        chunk.type === "text-delta",
+    );
+    expect(deltas.map((chunk) => chunk.delta)).toEqual(["The doc", " says hi."]);
+    expect(new Set(deltas.map((chunk) => chunk.id)).size).toBe(1);
+    expect(deltas[0]?.id.length).toBeGreaterThan(0);
+  });
+
+  it("closes an open text part when the model stream fails mid-answer", async () => {
+    let fail!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+
+    class FailingModel extends ScriptedChatModel {
+      constructor() {
+        super([]);
+      }
+
+      override async *_streamResponseChunks(
+        messages: BaseMessage[],
+        options?: { signal?: AbortSignal },
+        runManager?: CallbackManagerForLLMRun,
+      ): AsyncGenerator<ChatGenerationChunk> {
+        this.calls.push({ messages, signal: options?.signal });
+
+        const first = new ChatGenerationChunk({
+          message: new AIMessageChunk({ content: "Half an" }),
+          text: "Half an",
+        });
+        yield first;
+        await newToken(runManager, first, "Half an");
+        await gate;
+        throw new Error("the provider dropped the stream");
+      }
+    }
+
+    let announce!: () => void;
+    const shown = new Promise<void>((resolve) => {
+      announce = resolve;
+    });
+    const deps = dependencies(new FailingModel());
+    const turn = await streamAgentTurn(deps, "What does the document say?");
+    const reader = turn.stream.getReader();
+    const chunks: UIMessageChunk[] = [];
+    const collect = (async () => {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        if (value.type === "text-delta") announce();
+      }
+      return turn.result;
+    })();
+
+    await shown;
+    fail();
+
+    const settled = await collect;
+    expect(settled.ok).toBe(false);
+    if (settled.ok) throw new Error("the turn should fail");
+    expect(settled.error).toHaveProperty("message", "the provider dropped the stream");
+    expect(contentChunks(chunks).map((chunk) => chunk.type)).toEqual([
+      "text-start",
+      "text-delta",
+      "text-end",
+    ]);
+    expect(chunks.some((chunk) => chunk.type === "error")).toBe(false);
   });
 
   it("sends no reasoning parts for a model that sends none", async () => {
     const deps = dependencies(new ScriptedChatModel([new AIMessage("Hello.")]));
 
-    await runAgentTurn(deps, "Hi.");
+    const { chunks } = await uiTurn(deps, "Hi.");
 
-    expect(deps.emitted.filter((chunk) => chunk.type.startsWith("reasoning"))).toEqual([]);
+    expect(chunks.filter((chunk) => chunk.type.startsWith("reasoning"))).toEqual([]);
+  });
+
+  it("keeps the stream's own start and finish out and leaves step parts to the adapter", async () => {
+    const deps = dependencies(new ScriptedChatModel([new AIMessage("Hello.")]));
+
+    const { chunks } = await uiTurn(deps, "Hi.");
+    const types = chunks.map((chunk) => chunk.type);
+
+    expect(types).not.toContain("start");
+    expect(types).not.toContain("finish");
+    expect(types).toEqual(expect.arrayContaining(["start-step", "finish-step"]));
   });
 
   it("records the token usage of every model call", async () => {
@@ -248,18 +498,45 @@ describe("the agent graph", () => {
     expect(usages).toEqual([{ inputTokens: 12, outputTokens: 5 }]);
   });
 
-  it("records the usage a streamed response reports in its provider metadata", async () => {
+  it.each([
+    [
+      "snake case input and output",
+      { usage: { input_tokens: 21, output_tokens: 7, total_tokens: 28 } },
+      { inputTokens: 21, outputTokens: 7 },
+    ],
+    [
+      "prompt and completion tokens",
+      { tokenUsage: { prompt_tokens: 18, completion_tokens: 6 } },
+      { inputTokens: 18, outputTokens: 6 },
+    ],
+    [
+      "camel case token usage",
+      { tokenUsage: { inputTokens: 14, outputTokens: 4 } },
+      { inputTokens: 14, outputTokens: 4 },
+    ],
+  ])("records the usage a streamed response reports as %s", async (_name, metadata, expected) => {
+    const model = new ScriptedChatModel([
+      new AIMessage({ content: "Hello.", response_metadata: metadata }),
+    ]);
+    const usages: { inputTokens: number; outputTokens: number }[] = [];
+
+    await runAgentTurn(dependencies(model, { onUsage: (usage) => usages.push(usage) }), "Hi.");
+
+    expect(usages).toEqual([expected]);
+  });
+
+  it("ignores malformed provider usage metadata", async () => {
     const model = new ScriptedChatModel([
       new AIMessage({
         content: "Hello.",
-        response_metadata: { usage: { input_tokens: 21, output_tokens: 7, total_tokens: 28 } },
+        response_metadata: { usage: { input_tokens: "many", output_tokens: 7 } },
       }),
     ]);
     const usages: { inputTokens: number; outputTokens: number }[] = [];
 
     await runAgentTurn(dependencies(model, { onUsage: (usage) => usages.push(usage) }), "Hi.");
 
-    expect(usages).toEqual([{ inputTokens: 21, outputTokens: 7 }]);
+    expect(usages).toEqual([]);
   });
 
   it("carries the thread's history from the checkpoint into the next turn", async () => {

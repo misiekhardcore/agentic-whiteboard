@@ -84,5 +84,5 @@ the log is what says what it was.
   kernel's row.
 - The index read joins the person on `coalesce(actor_user_id,
   requested_by_user_id)`, so an agent-created workspace still says who asked.
-- A migration backfills `account_id` from the workspace and drops the cascading
+- A migration backfills `organization_id` from the workspace and drops the cascading
   foreign key; existing rows keep their kind in upper case.

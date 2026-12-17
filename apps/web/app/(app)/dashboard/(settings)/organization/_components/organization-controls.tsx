@@ -4,11 +4,11 @@ import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
 import { useActionState } from "react";
 
-import { resendVerificationAction, switchAccountAction } from "../actions";
+import { resendVerificationAction, switchOrganizationAction } from "../actions";
 
 import { initialFormState } from "@/src/ui/forms/formState";
 
-export function SwitchAccountForm({
+export function SwitchOrganizationForm({
   organizationId,
   label = "Manage",
 }: {
@@ -16,7 +16,7 @@ export function SwitchAccountForm({
   label?: string;
 }) {
   const [state, formAction, pending] = useActionState(
-    switchAccountAction,
+    switchOrganizationAction,
     initialFormState({ organizationId }),
   );
   const buttonLabel = pending ? "Opening…" : label;

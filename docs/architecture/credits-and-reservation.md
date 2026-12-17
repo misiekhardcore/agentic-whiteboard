@@ -15,9 +15,9 @@ charge what it used, and a run that dies must not leak its grant. The app owns
 the counter because it already owns the entitlement; the agent service reports
 tokens and never charges.
 
-A person spends and the account pays. Each person holds the plan's whole
+A person spends and the organization pays. Each person holds the plan's whole
 per-seat allowance, so one member's spend never moves another member's figure,
-and the account's bill stays one row. An entitlement states the allowance; a
+and the organization's bill stays one row. An entitlement states the allowance; a
 counter records the use.
 
 ## Decisions
@@ -28,9 +28,9 @@ spend and the bill; [membership-history](membership-history.md) decides how.
 | Area | Decision | Why |
 | --- | --- | --- |
 | Unit | `creditsForTokens` rounds tokens up to the next thousand in `packages/capabilities/src/billing/credits.ts`. | One definition of a credit, read by the reservation, the settlement and the page. |
-| Grant | A run reserves `RUN_CREDIT_GRANT` credits before it starts, in one `INSERT … ON CONFLICT … DO UPDATE … WHERE used + reserved + grant <= limit` that also checks the period end. Zero rows updated means the limit is hit. | The database decides the race, not a read followed by a write: two runs cannot both take the last grant, and two members of one account never share a limit. |
-| Usage row | `credit_usage` holds one row per membership and `period_start`, with `used` and `reserved`. `credit_reservation` carries the `member_id` that took the grant and the payer's plan key, so a settle credits the seat the reserve charged. A new period is a new row, so nothing resets a counter and a rolled-over period cannot charge the old one. The membership row is revoked, never deleted, and its foreign key restricts deletion, so a person who leaves keeps the spend. | One row states who spent and who paid: the seat spent, the account paid, and no member can spend a teammate's allowance. |
-| Begin | `run.reserve` authorizes the account, reads the run budget and refuses with the figures, the reset date and the upgrade path before it reserves anything. The web app opens the run row, then reserves; a refusal closes the run as `out-of-credits`. | "Why can't I start a run" is answered server-side, and a refused run holds no grant. |
+| Grant | A run reserves `RUN_CREDIT_GRANT` credits before it starts, in one `INSERT … ON CONFLICT … DO UPDATE … WHERE used + reserved + grant <= limit` that also checks the period end. Zero rows updated means the limit is hit. | The database decides the race, not a read followed by a write: two runs cannot both take the last grant, and two members of one organization never share a limit. |
+| Usage row | `credit_usage` holds one row per membership and `period_start`, with `used` and `reserved`. `credit_reservation` carries the `member_id` that took the grant and the payer's plan key, so a settle credits the seat the reserve charged. A new period is a new row, so nothing resets a counter and a rolled-over period cannot charge the old one. The membership row is revoked, never deleted, and its foreign key restricts deletion, so a person who leaves keeps the spend. | One row states who spent and who paid: the seat spent, the organization paid, and no member can spend a teammate's allowance. |
+| Begin | `run.reserve` authorizes the organization, reads the run budget and refuses with the figures, the reset date and the upgrade path before it reserves anything. The web app opens the run row, then reserves; a refusal closes the run as `out-of-credits`. | "Why can't I start a run" is answered server-side, and a refused run holds no grant. |
 | Exit | `run.settle` charges `creditsForTokens(input + output)` and releases the grant. It runs when the stream ends, when the stop route answers, and when a retry reopens a run. Settlement is idempotent because it deletes the reservation row first. | Finished, failed, stopped, aborted and interrupted runs all settle through one path. |
 | Reconciliation | Before a reservation, the owner's reservations whose run row is missing or no longer `running`/`awaiting_approval` are settled from the tokens the run reported. | A killed process cannot settle itself; the next start does it, charging what was used instead of leaking the grant. |
 | Read | `used` and `reserved` are read from the person's `credit_usage` row for the current `period_start`; `included` is the plan's `creditsPerMonth` for one person, never multiplied or divided by seats. `run.budget` and `billing.read` both answer from that sum, and the shell and the billing page read the billing read rather than deriving a figure of their own. | The composer, the shell and the billing page read one shape and cannot disagree. |

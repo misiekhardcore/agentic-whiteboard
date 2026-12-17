@@ -11,7 +11,7 @@ export type {
 export { createBillingStore } from "./billing-store";
 export type {
   BillingInvoiceRecord,
-  BillingOwnerRecord,
+  BillingContextRecord,
   BillingOwnerRef,
   BillingOwnerType,
   BillingRecordsRow,
@@ -53,7 +53,7 @@ export type {
 } from "./model-config-store";
 export { createOrganizationStore } from "./organization-store";
 export type {
-  AccountSummaryRow,
+  OrganizationSummaryRow,
   MemberRowDetails,
   MembershipRow,
   OrganizationFactsRow,
@@ -61,7 +61,7 @@ export type {
   OrganizationViewRow,
 } from "./organization-store";
 export { createProfileStore } from "./profile-store";
-export type { AccountChoiceRow, PersonProfileRow, ProfileStore } from "./profile-store";
+export type { OrganizationChoiceRow, PersonProfileRow, ProfileStore } from "./profile-store";
 export { createRateLimitStore, rateLimitStores } from "./rate-limit-store";
 export type {
   RateLimitClient,

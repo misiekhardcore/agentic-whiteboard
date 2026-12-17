@@ -8,7 +8,7 @@ export type RoomKind = "doc" | "canvas";
 export type RoomRef = {
   kind: RoomKind;
   id: string;
-  accountId: string;
+  organizationId: string;
 };
 
 export type Snapshot = {

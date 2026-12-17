@@ -1,7 +1,6 @@
 import { AIMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import { preparedCall } from "@v2/capabilities";
-import type { UIMessageChunk } from "ai";
 import { describe, expect, it } from "vitest";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
@@ -15,7 +14,8 @@ const dashboardRun: AgentRunContext = {
   conversationId: "user:user-ada",
   messageId: "message-1",
   workspaceId: null,
-  accountId: "account-1",
+  organizationId: "org-1",
+  memberId: "member-1",
   requestedByUserId: "user-ada",
 };
 
@@ -71,18 +71,14 @@ function catalog() {
 function dependencies(
   model: ScriptedChatModel,
   overrides: Partial<AgentGraphDependencies> = {},
-): AgentGraphDependencies & { emitted: UIMessageChunk[] } {
-  const emitted: UIMessageChunk[] = [];
-
+): AgentGraphDependencies {
   return {
     model,
     catalog: catalog().port,
     authority: { check: () => Promise.resolve({ ok: true }) },
     checkpointer: new MemorySaver(),
     run: dashboardRun,
-    emit: (chunk) => emitted.push(chunk),
     ...overrides,
-    emitted,
   };
 }
 

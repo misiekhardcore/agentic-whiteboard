@@ -6,8 +6,15 @@ export type ChatSelectionStorage = {
 
 const SELECTED_THREAD_KEY = "agentic-whiteboard.chat.selected-thread";
 
-export function readSelectedThread(storage: ChatSelectionStorage): string | null {
-  const value = storage.getItem(SELECTED_THREAD_KEY);
+function keyFor(organizationId: string): string {
+  return `${SELECTED_THREAD_KEY}:${organizationId}`;
+}
+
+export function readSelectedThread(
+  storage: ChatSelectionStorage,
+  organizationId: string,
+): string | null {
+  const value = storage.getItem(keyFor(organizationId));
 
   return value === null || value.length === 0 ? null : value;
 }
@@ -15,11 +22,12 @@ export function readSelectedThread(storage: ChatSelectionStorage): string | null
 export function rememberSelectedThread(
   storage: ChatSelectionStorage,
   threadId: string | null,
+  organizationId: string,
 ): void {
   if (threadId === null) {
-    storage.removeItem(SELECTED_THREAD_KEY);
+    storage.removeItem(keyFor(organizationId));
     return;
   }
 
-  storage.setItem(SELECTED_THREAD_KEY, threadId);
+  storage.setItem(keyFor(organizationId), threadId);
 }

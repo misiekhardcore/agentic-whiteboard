@@ -62,7 +62,7 @@ export async function loadDocSession({
     audience: "doc",
     userId: userIdOf(actor),
     roomId: result.documentName,
-    accountId: actor.accountId,
+    organizationId: actor.organizationId,
     permission: result.readOnly ? "read" : "write",
     readOnly: result.readOnly,
     secret: service.secret,

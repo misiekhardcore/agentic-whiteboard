@@ -1,7 +1,18 @@
+import { BaseCallbackHandler } from "@langchain/core/callbacks/base";
+import type {
+  HandleLLMNewTokenCallbackFields,
+  NewTokenIndices,
+} from "@langchain/core/callbacks/base";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage, HumanMessage, SystemMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
-import type { BaseCheckpointSaver, LangGraphRunnableConfig } from "@langchain/langgraph";
+import { ensureConfig, mergeConfigs } from "@langchain/core/runnables";
+import type { RunnableConfig } from "@langchain/core/runnables";
+import type {
+  BaseCheckpointSaver,
+  LangGraphRunnableConfig,
+  StateSnapshot,
+} from "@langchain/langgraph";
 import {
   Annotation,
   Command,
@@ -19,6 +30,7 @@ import { declineMessage } from "./approvals";
 import { cancelledToolResults } from "./messages";
 import { reasoningTextOf } from "./reasoning";
 import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
+import { toAgentUiStream } from "./ui-stream";
 import { capabilityNameOf } from "./wire";
 
 export type AgentOutcome = {
@@ -47,11 +59,9 @@ export type AgentGraphDependencies = {
   authority: AuthorityCheck;
   checkpointer: BaseCheckpointSaver;
   run: AgentRunContext;
-  emit?: (chunk: UIMessageChunk) => void;
   onUsage?: (usage: Usage) => void;
   now?: () => Date;
   signal?: AbortSignal;
-  newId?: () => string;
   approverUserId?: string | null;
   pause?: (ms: number, signal?: AbortSignal) => Promise<void>;
   rateLimitWaits?: number;
@@ -92,7 +102,7 @@ const SYSTEM_PROMPT = [
 const DASHBOARD_PROMPT = [
   SYSTEM_PROMPT,
   "This conversation is on the dashboard and no workspace is open.",
-  "The board is the account's workspaces grouped by stage; it never holds a",
+  "The board is the organization's workspaces grouped by stage; it never holds a",
   "document's headings.",
   "Name only workspaces a tool returned.",
   "Never describe a document's contents.",
@@ -131,31 +141,29 @@ export type PendingApproval = {
   description: string;
 };
 
-type Snapshot = {
-  values?: { messages?: BaseMessage[]; outcome?: AgentOutcome | null };
-  next?: string[];
-  tasks?: { id: string; name: string; interrupts?: ToolApproval[] }[];
-};
+function tokenCount(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
 
-type AgentGraph = {
-  invoke(
-    input: unknown,
-    config: unknown,
-  ): Promise<{ messages?: BaseMessage[]; outcome?: AgentOutcome | null; __interrupt__?: unknown }>;
-  getState(config: unknown): Promise<Snapshot>;
-  updateState(config: unknown, values: unknown): Promise<unknown>;
-};
+function providerUsageOf(value: unknown): Usage | null {
+  if (typeof value !== "object" || value === null) return null;
 
-type ReportedUsage = {
-  input_tokens?: number;
-  output_tokens?: number;
-  prompt_tokens?: number;
-  completion_tokens?: number;
-  inputTokens?: number;
-  outputTokens?: number;
-  promptTokens?: number;
-  completionTokens?: number;
-};
+  const reported = value as Record<string, unknown>;
+  const inputTokens =
+    tokenCount(reported.input_tokens) ??
+    tokenCount(reported.prompt_tokens) ??
+    tokenCount(reported.inputTokens) ??
+    tokenCount(reported.promptTokens);
+  const outputTokens =
+    tokenCount(reported.output_tokens) ??
+    tokenCount(reported.completion_tokens) ??
+    tokenCount(reported.outputTokens) ??
+    tokenCount(reported.completionTokens);
+
+  if (inputTokens === null || outputTokens === null) return null;
+
+  return { inputTokens, outputTokens };
+}
 
 function usageOf(message: BaseMessage): Usage | null {
   const usageMetadata = AIMessage.isInstance(message) ? message.usage_metadata : undefined;
@@ -167,27 +175,11 @@ function usageOf(message: BaseMessage): Usage | null {
     };
   }
 
-  const metadata = message.response_metadata as {
-    usage?: ReportedUsage;
-    tokenUsage?: ReportedUsage;
-  };
-  const reported = metadata?.tokenUsage ?? metadata?.usage;
-  if (reported === undefined) return null;
+  const metadata = message.response_metadata;
+  if (typeof metadata !== "object" || metadata === null) return null;
 
-  const inputTokens =
-    reported.input_tokens ??
-    reported.prompt_tokens ??
-    reported.inputTokens ??
-    reported.promptTokens;
-  const outputTokens =
-    reported.output_tokens ??
-    reported.completion_tokens ??
-    reported.outputTokens ??
-    reported.completionTokens;
-
-  if (typeof inputTokens !== "number" || typeof outputTokens !== "number") return null;
-
-  return { inputTokens, outputTokens };
+  const reported = metadata as Record<string, unknown>;
+  return providerUsageOf(reported.tokenUsage) ?? providerUsageOf(reported.usage);
 }
 
 function refused(error: string, code: Refusal["code"] = "forbidden"): Result<object> {
@@ -312,6 +304,7 @@ function toolResult(call: { id: string; name: string }, result: ToolResult): Too
     tool_call_id: call.id,
     name: call.name,
     content: JSON.stringify(modelFacing(result.output)),
+    artifact: result.output,
     status: result.ok ? "success" : "error",
   });
 }
@@ -361,10 +354,17 @@ function messageChain(error: unknown): string {
   return messages.join(" | ");
 }
 
-function pendingOf(snapshot: Snapshot): ToolApproval[] {
-  return (snapshot.tasks ?? [])
-    .flatMap((task) => task.interrupts ?? [])
-    .filter((interrupt): interrupt is ToolApproval => interrupt.value?.type === "tool_approval");
+function pendingOf(snapshot: StateSnapshot): ToolApproval[] {
+  const pending: ToolApproval[] = [];
+
+  for (const task of snapshot.tasks ?? []) {
+    for (const interrupt of task.interrupts ?? []) {
+      const value = interrupt.value as ToolApproval["value"] | undefined;
+      if (value?.type === "tool_approval") pending.push({ id: interrupt.id ?? "", value });
+    }
+  }
+
+  return pending;
 }
 
 function configOf(dependencies: AgentGraphDependencies): LangGraphRunnableConfig {
@@ -378,26 +378,65 @@ function toolCallsOf(message: BaseMessage | undefined) {
   return message !== undefined && AIMessage.isInstance(message) ? (message.tool_calls ?? []) : [];
 }
 
-export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGraph {
+type ModelInvoker = {
+  invoke(
+    input: BaseMessage[],
+    options?: { signal?: AbortSignal; callbacks?: RunnableConfig["callbacks"] },
+  ): Promise<BaseMessage>;
+};
+
+class VisibleOutput extends BaseCallbackHandler {
+  name = "VisibleOutput";
+  spoke = false;
+
+  override handleLLMNewToken(
+    token: string,
+    _idx: NewTokenIndices,
+    _runId: string,
+    _parentRunId?: string,
+    _tags?: string[],
+    fields?: HandleLLMNewTokenCallbackFields,
+  ): void {
+    const chunk = fields?.chunk;
+    const message = chunk !== undefined && "message" in chunk ? chunk.message : undefined;
+
+    if (message !== undefined) {
+      if (message.text.length > 0 || reasoningTextOf(message).length > 0) this.spoke = true;
+      return;
+    }
+
+    if (token.length > 0) this.spoke = true;
+  }
+}
+
+export function createAgentGraph(
+  dependencies: AgentGraphDependencies,
+  onToolOutput?: (toolCallId: string, output: unknown) => void,
+) {
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
-  const newId = dependencies.newId ?? (() => crypto.randomUUID());
 
   async function ask(
-    bound: { invoke: typeof model.invoke },
+    bound: ModelInvoker,
     system: string,
     history: readonly BaseMessage[],
   ): Promise<BaseMessage> {
-    const call = () => bound.invoke([new SystemMessage(system), ...history], { signal });
+    const messages = [new SystemMessage(system), ...history];
     const pause = dependencies.pause ?? pauseFor;
     const waits = dependencies.rateLimitWaits ?? RATE_LIMIT_WAITS;
 
     let waited = 0;
 
     for (;;) {
+      const visible = new VisibleOutput();
+      const callbacks = mergeConfigs(ensureConfig({}) as RunnableConfig, {
+        callbacks: [visible],
+      }).callbacks;
       try {
-        return await call();
+        return await bound.invoke(messages, { signal, callbacks });
       } catch (error) {
+        if (visible.spoke) throw error;
+
         const limit = limitKindOf(error);
         if (limit === null) throw error;
 
@@ -426,29 +465,13 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       return { outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome };
     }
 
-    const bound = definitions.length > 0 ? model.bindTools!(definitions) : model;
+    const bound: ModelInvoker = definitions.length > 0 ? model.bindTools!(definitions) : model;
     const system = run.workspaceId === null ? DASHBOARD_PROMPT : workspacePrompt(run.workspaceId);
 
     const response = await ask(bound, system, state.messages);
 
     const usage = usageOf(response);
     if (usage !== null) dependencies.onUsage?.(usage);
-
-    const reasoning = reasoningTextOf(response);
-    if (reasoning.length > 0) {
-      const rid = newId();
-      dependencies.emit?.({ type: "reasoning-start", id: rid });
-      dependencies.emit?.({ type: "reasoning-delta", id: rid, delta: reasoning });
-      dependencies.emit?.({ type: "reasoning-end", id: rid });
-    }
-
-    const content = response.text;
-    if (content.length > 0) {
-      const tid = newId();
-      dependencies.emit?.({ type: "text-start", id: tid });
-      dependencies.emit?.({ type: "text-delta", id: tid, delta: content });
-      dependencies.emit?.({ type: "text-end", id: tid });
-    }
 
     return { messages: [response] };
   }
@@ -467,11 +490,7 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
   };
 
   const finish = (call: { id: string; name: string }, result: ToolResult) => {
-    dependencies.emit?.({
-      type: "tool-output-available",
-      toolCallId: call.id,
-      output: result.output,
-    });
+    onToolOutput?.(call.id, result.output);
     return { messages: [toolResult(call, result)] };
   };
 
@@ -489,13 +508,6 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
         outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome,
       };
     }
-
-    dependencies.emit?.({
-      type: "tool-input-available",
-      toolCallId,
-      toolName: capabilityName,
-      input: call.args,
-    });
 
     const target = { id: toolCallId, name: call.name };
 
@@ -548,17 +560,15 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
       decision: decision?.type === "revise" ? "revise" : "reject",
       note: decision?.note ?? null,
     });
-    dependencies.emit?.({
-      type: "tool-output-available",
-      toolCallId,
-      output: { ok: false, code: "forbidden", error: message },
-    });
+    const declined = { ok: false, code: "forbidden", error: message };
+    onToolOutput?.(toolCallId, declined);
     return {
       messages: [
         new ToolMessage({
           tool_call_id: toolCallId,
           name: call.name,
           content: message,
+          artifact: declined,
           status: "error",
         }),
       ],
@@ -579,7 +589,149 @@ export function createAgentGraph(dependencies: AgentGraphDependencies): AgentGra
     .addEdge(START, "reason")
     .addConditionalEdges("reason", routeReason)
     .addEdge("tools", "reason")
-    .compile({ checkpointer: dependencies.checkpointer }) as unknown as AgentGraph;
+    .compile({ checkpointer: dependencies.checkpointer });
+}
+
+export type AgentTurnSettled = { ok: true; outcome: AgentOutcome } | { ok: false; error: unknown };
+
+export type AgentTurn = {
+  stream: ReadableStream<UIMessageChunk>;
+  result: Promise<AgentTurnSettled>;
+};
+
+type TurnState = {
+  messages?: BaseMessage[];
+  outcome?: AgentOutcome | null;
+  __interrupt__?: unknown;
+};
+
+type AgentGraph = ReturnType<typeof createAgentGraph>;
+
+function turnState(snapshot: StateSnapshot): TurnState {
+  return snapshot.values as TurnState;
+}
+
+function outcomeOf(state: TurnState | undefined): AgentOutcome {
+  if (state?.__interrupt__ !== undefined) return { status: "awaiting_approval" };
+  return state?.outcome ?? { status: "idle" };
+}
+
+function failedTurn(dependencies: AgentGraphDependencies, error: unknown): AgentTurnSettled {
+  if (isGraphInterrupt(error)) return { ok: true, outcome: { status: "awaiting_approval" } };
+
+  try {
+    return { ok: true, outcome: endingOrThrow(dependencies, error) };
+  } catch (unhandled) {
+    return { ok: false, error: unhandled };
+  }
+}
+
+async function prepareTurn(
+  graph: AgentGraph,
+  config: LangGraphRunnableConfig,
+  dependencies: AgentGraphDependencies,
+  text: string,
+  options: { retry?: boolean },
+): Promise<{ input: Parameters<AgentGraph["invoke"]>[0] }> {
+  const prior = await graph.getState(config);
+  const priorMessages = turnState(prior).messages ?? [];
+  const repairs = cancelledToolResults(priorMessages);
+  if (repairs.length > 0) {
+    await graph.updateState(config, { messages: repairs });
+  }
+
+  const last = priorMessages.at(-1);
+  const reusesStoredPrompt =
+    options.retry === true &&
+    last !== undefined &&
+    HumanMessage.isInstance(last) &&
+    last.id === dependencies.run.messageId;
+  const input = reusesStoredPrompt
+    ? { outcome: null }
+    : {
+        messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
+        outcome: null,
+      };
+
+  return { input };
+}
+
+async function invokeTurn(
+  dependencies: AgentGraphDependencies,
+  graph: AgentGraph,
+  config: LangGraphRunnableConfig,
+  input: Parameters<AgentGraph["invoke"]>[0],
+): Promise<AgentOutcome> {
+  try {
+    const state = await graph.invoke(input, { ...config, signal: dependencies.signal });
+    return outcomeOf(state);
+  } catch (error) {
+    if (isGraphInterrupt(error)) return { status: "awaiting_approval" };
+    return endingOrThrow(dependencies, error);
+  }
+}
+
+export async function streamAgentTurn(
+  dependencies: AgentGraphDependencies,
+  text: string,
+  options: { retry?: boolean } = {},
+): Promise<AgentTurn> {
+  const toolOutputs = new Map<string, unknown>();
+  const graph = createAgentGraph(dependencies, (toolCallId, output) => {
+    toolOutputs.set(toolCallId, output);
+  });
+  const config = configOf(dependencies);
+  const { input } = await prepareTurn(graph, config, dependencies, text, options);
+
+  let settle!: (settled: AgentTurnSettled) => void;
+  const result = new Promise<AgentTurnSettled>((resolve) => {
+    settle = resolve;
+  });
+  let done = false;
+  const finish = (settled: AgentTurnSettled) => {
+    if (done) return;
+    done = true;
+    settle(settled);
+  };
+
+  let stream: AsyncIterable<unknown>;
+  try {
+    stream = await graph.stream(input, {
+      ...config,
+      streamMode: ["values", "messages"],
+      signal: dependencies.signal,
+    });
+  } catch (error) {
+    finish(failedTurn(dependencies, error));
+    return {
+      stream: new ReadableStream<UIMessageChunk>({
+        start(controller) {
+          controller.close();
+        },
+      }),
+      result,
+    };
+  }
+
+  const events = (async function* (): AsyncGenerator<unknown> {
+    try {
+      for await (const event of stream) yield event;
+    } catch (error) {
+      finish(failedTurn(dependencies, error));
+    }
+  })();
+
+  const ui = toAgentUiStream<TurnState>(events, {
+    toolOutputs,
+    onFinish: (state) => {
+      finish({ ok: true, outcome: outcomeOf(state) });
+    },
+    onError: (error) => {
+      finish(failedTurn(dependencies, error));
+    },
+  });
+
+  return { stream: ui, result };
 }
 
 export async function runAgentTurn(
@@ -589,49 +741,8 @@ export async function runAgentTurn(
 ): Promise<AgentOutcome> {
   const graph = createAgentGraph(dependencies);
   const config = configOf(dependencies);
-
-  const prior = await graph.getState(config);
-  const repairs = cancelledToolResults(prior.values?.messages ?? []);
-  if (repairs.length > 0) {
-    await graph.updateState(config, { messages: repairs });
-  }
-
-  const priorMessages = prior.values?.messages ?? [];
-  const last = priorMessages.at(-1);
-  const reusesStoredPrompt =
-    options.retry === true &&
-    last !== undefined &&
-    HumanMessage.isInstance(last) &&
-    last.id === dependencies.run.messageId;
-
-  let finalState: {
-    messages?: BaseMessage[];
-    outcome?: AgentOutcome | null;
-    __interrupt__?: unknown;
-  };
-  try {
-    finalState = await graph.invoke(
-      reusesStoredPrompt
-        ? { outcome: null }
-        : {
-            messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
-            outcome: null,
-          },
-      { ...config, signal: dependencies.signal },
-    );
-  } catch (error) {
-    if (isGraphInterrupt(error)) {
-      return { status: "awaiting_approval" };
-    }
-    return endingOrThrow(dependencies, error);
-  }
-
-  if (finalState.__interrupt__ !== undefined) {
-    return { status: "awaiting_approval" };
-  }
-
-  const outcome = finalState.outcome ?? null;
-  return outcome ?? { status: "idle" };
+  const { input } = await prepareTurn(graph, config, dependencies, text, options);
+  return invokeTurn(dependencies, graph, config, input);
 }
 
 export async function resumeAgentTurn(
@@ -655,36 +766,14 @@ export async function resumeAgentTurn(
       ? { type: "approve" as const }
       : { type: answer.decision, note: answer.note ?? null };
 
-  let finalState: {
-    messages?: BaseMessage[];
-    outcome?: AgentOutcome | null;
-    __interrupt__?: unknown;
-  };
-  try {
-    finalState = await graph.invoke(new Command({ resume: { [target.id]: payload } }), {
-      ...config,
-      signal: dependencies.signal,
-    });
-  } catch (error) {
-    if (isGraphInterrupt(error)) {
-      return { status: "awaiting_approval" };
-    }
-    return endingOrThrow(dependencies, error);
-  }
-
-  if (finalState.__interrupt__ !== undefined) {
-    return { status: "awaiting_approval" };
-  }
-
-  const outcome = finalState.outcome ?? null;
-  return outcome ?? { status: "idle" };
+  return invokeTurn(dependencies, graph, config, new Command({ resume: { [target.id]: payload } }));
 }
 
 export async function readCheckpoint(dependencies: AgentGraphDependencies): Promise<BaseMessage[]> {
   const graph = createAgentGraph(dependencies);
   const snapshot = await graph.getState(configOf(dependencies));
 
-  return snapshot.values?.messages ?? [];
+  return turnState(snapshot).messages ?? [];
 }
 
 export async function pendingApprovals(

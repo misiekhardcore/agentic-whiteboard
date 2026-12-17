@@ -63,7 +63,7 @@ export type {
 } from "./chat";
 export type { Change, ChangeBatch } from "./changes";
 export {
-  ACCOUNT_TOPIC_PREFIX,
+  ORGANIZATION_TOPIC_PREFIX,
   CHANGE_KEYS,
   changesByTopic,
   PERSON_TOPIC_PREFIX,

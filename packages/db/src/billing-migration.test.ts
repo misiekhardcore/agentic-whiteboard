@@ -42,7 +42,7 @@ async function entitlements(client: PGlite): Promise<Row[]> {
   return result.rows;
 }
 
-it("gives every existing and every new account the free plan, once", async () => {
+it("gives every existing and every new organization the free plan, once", async () => {
   const billing = await billingMigration();
   const files = (await readdir(migrationsFolder)).filter((name) => name.endsWith(".sql")).sort();
   const before = files.filter((name) => name < billing);

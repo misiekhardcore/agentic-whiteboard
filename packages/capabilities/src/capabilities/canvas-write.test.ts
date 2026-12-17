@@ -196,7 +196,7 @@ describe.each(verbs)("$name", ({ capability, input, op }) => {
     expect(result.ok).toBe(true);
     expect(canvas.calls).toHaveLength(1);
     expect(canvas.calls[0]).toMatchObject({
-      room: { kind: "canvas", id: "ws-run", accountId: "account-1" },
+      room: { kind: "canvas", id: "ws-run", organizationId: "org-1" },
       idempotencyKey: "op-1",
       mode: "auto",
       ops: [op],

@@ -8,7 +8,7 @@ Status: accepted · Date: 2026-12-08 · Companion to
 On 2026-12-08 every comment in the v2 tree was classified and deleted. Most
 restated the code. A few hundred recorded a rule that the code cannot show: a
 trade-off, an invariant, an ordering constraint, an upstream quirk, or a refusal
-that protects an account. Those are collected here so they survive the deletion.
+that protects an organization. Those are collected here so they survive the deletion.
 
 This is a log, not a redesign: nothing below changes behaviour. Each row states
 the rule as it is implemented today. Where a record already exists, the topical
@@ -26,7 +26,7 @@ it rather than repeating its argument.
 | Only the last `x-forwarded-for` entry is trusted, and an unparseable address shares one budget. | The nearest proxy writes the entry the app can trust; inventing a key per malformed value would make the limiter free to bypass. |
 | A redirect target must be a same-origin absolute path, and control characters are rejected. | Browsers strip control characters into protocol-relative URLs. |
 | An invitation belongs to the verified address it names, not to whoever holds the link; acceptance re-checks verification at the page and the API. | A forwarded link must not claim someone else's seat. |
-| The identity JWT names person and account but never a role. | A token that outlives a role change must not carry the old role. |
+| The identity JWT names person and organization but never a role. | A token that outlives a role change must not carry the old role. |
 | The edge proxy reads cookie presence only and is never the authority; the `(app)` layout resolves the real actor. | Redirecting cookie-bearing visitors produces loops after sign-out and reset. |
 | A session is a row, so signing out deletes it and a copied cookie authenticates nothing. | Revocation has to be immediate. |
 | Removing a member sets `member.revoked_at`; the row is never deleted, and only a live row grants authority or holds a seat. | The period's spend and the bill must outlive the membership. [membership-history](membership-history.md) |
@@ -55,7 +55,7 @@ it rather than repeating its argument.
 | The plan catalog is the single definition of price, credits, features and seats; UI reads it and never restates a number. | A price change must not require a copy edit, and a hard-coded price fails the drift test. |
 | Only the signed webhook writes an entitlement. Returning from checkout or the portal grants nothing. | A replayed or forged return URL must not buy a plan. |
 | `canceled` still grants the plan until the paid period ends. | Cancellation ends renewal, not the time already paid for. |
-| A billing owner key is a person or one organization, never an organization id alone. | Personal and shared accounts are distinct payers. |
+| A billing owner key is a person or one organization, never an organization id alone. | Personal and shared organizations are distinct payers. |
 | Checkout and portal are hand-offs; a free plan cannot be bought and an existing subscription is sent to Manage. | No client-side state decides what was purchased. |
 | Any member may read billing; only owner and admin are offered controls; an ended period reads as the free plan. | The view and the entitlement rules must not disagree. |
 | A plan's `providerPriceEnv` is a deployment identifier, not a second price definition. | One source for money. |
@@ -112,12 +112,12 @@ it rather than repeating its argument.
 | Broadcast is best-effort: at most once, short abort, never thrown. | A committed write must not fail because the gateway was slow. A missed event costs freshness, not correctness, because a surface re-reads on focus. |
 | Realtime topics are private and derived server-side from the actor. | A browser that chooses its own topic can choose someone else's. |
 | Realtime tokens are ES256 with the stack's EC key, not HS256. | Nothing outside the app can mint one. |
-| A personal account's change goes to the person; an organization's goes to the organization when it is active. | A personal account's id is the person's. |
+| A personal organization's change goes to the person; an organization's goes to the organization when it is active. | A personal organization's id is the person's. |
 | LangGraph's checkpoint tables are created by the migration pipeline, not at service boot. | `db:migrate` is the only writer of schema. |
 | A partial unique index makes "one live turn per conversation" a schema fact. | Opening a turn cannot race a read-then-write. |
 | Entitlements are keyed by `(owner_type, owner_id)` and a trigger grants the free plan on creation. | Every owner has a plan without a background job. |
 | Identity tables keep Better Auth's model and field names. | Its Drizzle adapter resolves by name; renaming breaks the adapter. |
-| A personal account is a one-person organization whose id is the person's. | Every account-scoped row already stores that id, so nothing moves, and membership-based code has a row for both kinds of account. |
+| A personal organization holds one person and its id is the person's. | Every organization-scoped row already stores that id, so nothing moves, and membership-based code has a row for both kinds of organization. |
 | A personal organization is never shared: no invitations, no removals, no role changes. | A per-seat price with an invitable one-person organization is a different product. |
 
 ## Configuration, tooling and environments

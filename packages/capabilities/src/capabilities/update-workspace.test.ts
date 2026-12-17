@@ -6,19 +6,30 @@ import type { CapabilityContext, WorkspaceReader } from "../context";
 import { invoke, updateWorkspace } from "../index";
 import { auditMatching } from "../testing";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
-const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "org-1",
+};
+const outsider: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-2",
+  organizationId: "org-2",
+};
 const agent: Actor = {
+  memberId: "member-1",
   type: "agent",
   runId: "run-1",
-  accountId: "account-1",
+  organizationId: "org-1",
   requestedByUserId: "user-1",
 };
 
 const workspace = {
   id: "ws-1",
   name: "Launch plan",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -123,7 +134,7 @@ describe("workspace.update", () => {
     });
   });
 
-  it("refuses a workspace in another account without writing anything", async () => {
+  it("refuses a workspace in another organization without writing anything", async () => {
     const { context: capabilityContext, updates } = context(outsider);
 
     const result = await invoke(updateWorkspace, capabilityContext, {
@@ -181,8 +192,8 @@ describe("workspace.update", () => {
         status: "PLANNING",
       }),
     ).toEqual([
-      { key: "workspaces", scope: "account" },
-      { key: "workspace:ws-1", scope: "account" },
+      { key: "workspaces", scope: "organization" },
+      { key: "workspace:ws-1", scope: "organization" },
     ]);
   });
 });

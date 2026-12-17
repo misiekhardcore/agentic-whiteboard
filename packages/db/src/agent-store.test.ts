@@ -17,7 +17,7 @@ const run = {
   conversationId: "workspace:ws-1:user:user-ada",
   messageId: "message-1",
   workspaceId: "ws-1",
-  accountId: "org-1",
+  memberId: "member-1",
   requestedByUserId: "user-ada",
 };
 
@@ -38,13 +38,13 @@ beforeEach(async () => {
   ]);
   await database.insert(workspace).values({
     id: "ws-1",
-    accountId: "org-1",
+    organizationId: "org-1",
     name: "Brief",
     docRoomId: "room-1",
   });
   await database.insert(workspace).values({
     id: "ws-2",
-    accountId: "org-1",
+    organizationId: "org-1",
     name: "Second",
     docRoomId: "room-2",
   });
@@ -56,6 +56,9 @@ describe("the agent run store", () => {
   it("opens one run per message identity and answers a resend with the same row", async () => {
     const first = await store.openRun(run, NOW);
     expect(first.state).toBe("opened");
+    expect(first).toMatchObject({
+      run: { memberId: "member-1", organizationId: "org-1" },
+    });
 
     const resend = await store.openRun({ ...run, id: "run-other" }, NOW);
     expect(resend).toMatchObject({ state: "existing", run: { id: "run-1" } });
@@ -171,30 +174,49 @@ describe("the agent run store", () => {
     await store.addUsage("run-1", { inputTokens: 8, outputTokens: 20 }, NOW);
 
     await expect(store.getRun("run-1")).resolves.toMatchObject({
+      memberId: "member-1",
       inputTokens: 20,
       outputTokens: 25,
     });
   });
 
-  it("reads the person's membership fresh for the authority check", async () => {
-    await expect(store.actorStillValid({ userId: "user-ada", accountId: "org-1" })).resolves.toBe(
-      true,
-    );
-    await expect(store.actorStillValid({ userId: "user-grace", accountId: "org-2" })).resolves.toBe(
-      false,
-    );
+  it("reads the run's membership fresh for the authority check", async () => {
+    await expect(store.actorStillValid("member-1")).resolves.toBe(true);
+    await expect(store.actorStillValid("member-2")).resolves.toBe(true);
+    await expect(store.actorStillValid("member-missing")).resolves.toBe(false);
   });
 
-  it("accepts a person in their personal account, which has no membership row", async () => {
+  it("scopes the latest run for a conversation to its owning membership", async () => {
+    await store.openRun(run, NOW);
+
     await expect(
-      store.actorStillValid({ userId: "user-ada", accountId: "user-ada" }),
-    ).resolves.toBe(true);
+      store.latestRunForConversation(run.conversationId, "member-1"),
+    ).resolves.toMatchObject({ id: "run-1", organizationId: "org-1" });
     await expect(
-      store.actorStillValid({ userId: "user-ada", accountId: "user-grace" }),
-    ).resolves.toBe(false);
+      store.latestRunForConversation(run.conversationId, "member-2"),
+    ).resolves.toBeNull();
+  });
+
+  it("reopens a failed run only for its owning membership", async () => {
+    await store.openRun(run, NOW);
+    await store.finishRun({ runId: "run-1", status: "failed", now: NOW });
+
     await expect(
-      store.actorStillValid({ userId: "user-missing", accountId: "user-missing" }),
-    ).resolves.toBe(false);
+      store.reopenFailedRun({
+        conversationId: run.conversationId,
+        messageId: run.messageId,
+        memberId: "member-2",
+        now: NOW,
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      store.reopenFailedRun({
+        conversationId: run.conversationId,
+        messageId: run.messageId,
+        memberId: "member-1",
+        now: NOW,
+      }),
+    ).resolves.toMatchObject({ id: "run-1", status: "running" });
   });
 
   it("cascades a workspace's runs when the workspace is deleted", async () => {

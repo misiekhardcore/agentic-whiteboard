@@ -1,4 +1,9 @@
-import { AccountActionError, creditsForTokens, DEFAULT_PLAN_ID, PLAN_IDS } from "@v2/capabilities";
+import {
+  OrganizationActionError,
+  creditsForTokens,
+  DEFAULT_PLAN_ID,
+  PLAN_IDS,
+} from "@v2/capabilities";
 import type {
   BillingGateway,
   BillingRecords,
@@ -112,25 +117,28 @@ function recordsOf(row: BillingRecordsRow, credits: CreditUsage): BillingRecords
   };
 }
 
-function providerRefusal(error: unknown): AccountActionError {
+function providerRefusal(error: unknown): OrganizationActionError {
   if (error instanceof BillingProviderError) {
-    return new AccountActionError("unavailable", error.message);
+    return new OrganizationActionError("unavailable", error.message);
   }
 
   console.error("[billing] provider call failed:", error instanceof Error ? error.message : error);
-  return new AccountActionError("unavailable", "Billing is unavailable right now. Try again.");
+  return new OrganizationActionError("unavailable", "Billing is unavailable right now. Try again.");
 }
 
 export function billingGateway(): BillingGateway {
   return {
-    async account({ userId, accountId }) {
-      const row = await billingStore().account({ userId, accountId });
+    async context({ memberId }) {
+      const row = await billingStore().context({ memberId });
       if (row === null) return null;
 
       return {
+        organization: {
+          id: row.organizationId,
+          name: row.organizationName,
+          personal: row.personal,
+        },
         owner: { ownerType: row.ownerType, ownerId: row.ownerId },
-        name: row.name,
-        personal: row.personal,
         role: roleOf(row.role),
         activeMembers: row.activeMembers,
         memberId: row.memberId,

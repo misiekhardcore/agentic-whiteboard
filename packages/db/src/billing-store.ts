@@ -14,10 +14,11 @@ import {
 
 export type BillingOwnerType = "person" | "organization";
 
-export type BillingOwnerRecord = {
+export type BillingContextRecord = {
+  organizationId: string;
+  organizationName: string;
   ownerType: BillingOwnerType;
   ownerId: string;
-  name: string;
   personal: boolean;
   role: string | null;
   activeMembers: number;
@@ -75,7 +76,7 @@ export type NewEntitlement = {
 };
 
 export type BillingStore = {
-  account(input: { userId: string; accountId: string }): Promise<BillingOwnerRecord | null>;
+  context(input: { memberId: string }): Promise<BillingContextRecord | null>;
   records(owner: BillingOwnerRef): Promise<BillingRecordsRow>;
   claimEvent(input: { id: string; type: string }): Promise<boolean>;
   resolveOwner(input: {
@@ -161,63 +162,37 @@ function subscriptionOf(
 
 export function billingStores(database: AgentDatabase): BillingStore {
   return {
-    async account({ userId, accountId }) {
-      if (accountId === userId) {
-        const rows = await database
-          .select({ id: organization.id, name: organization.name, memberId: member.id })
-          .from(organization)
-          .innerJoin(
-            member,
-            and(
-              eq(member.organizationId, organization.id),
-              eq(member.userId, organization.id),
-              isNull(member.revokedAt),
-            ),
-          )
-          .where(and(eq(organization.id, userId), eq(organization.personal, true)))
-          .limit(1);
-        const personal = rows.at(0);
-        if (personal === undefined) return null;
-
-        return {
-          ownerType: "person",
-          ownerId: personal.id,
-          name: personal.name,
-          personal: true,
-          role: null,
-          activeMembers: 1,
-          memberId: personal.memberId,
-        };
-      }
-
-      const memberships = await database
-        .select({ organizationName: organization.name, role: member.role, memberId: member.id })
+    async context({ memberId }) {
+      const rows = await database
+        .select({
+          memberId: member.id,
+          userId: member.userId,
+          organizationId: organization.id,
+          organizationName: organization.name,
+          personal: organization.personal,
+          role: member.role,
+        })
         .from(member)
         .innerJoin(organization, eq(organization.id, member.organizationId))
-        .where(
-          and(
-            eq(member.organizationId, accountId),
-            eq(member.userId, userId),
-            isNull(member.revokedAt),
-          ),
-        )
+        .where(and(eq(member.id, memberId), isNull(member.revokedAt)))
         .limit(1);
-      const membership = memberships.at(0);
-      if (membership === undefined) return null;
+      const row = rows.at(0);
+      if (row === undefined) return null;
 
       const totals = await database
         .select({ value: count() })
         .from(member)
-        .where(and(eq(member.organizationId, accountId), isNull(member.revokedAt)));
+        .where(and(eq(member.organizationId, row.organizationId), isNull(member.revokedAt)));
 
       return {
-        ownerType: "organization",
-        ownerId: accountId,
-        name: membership.organizationName,
-        personal: false,
-        role: membership.role,
-        activeMembers: Math.max(1, Number(totals.at(0)?.value ?? 1)),
-        memberId: membership.memberId,
+        organizationId: row.organizationId,
+        organizationName: row.organizationName,
+        ownerType: row.personal ? "person" : "organization",
+        ownerId: row.personal ? row.userId : row.organizationId,
+        personal: row.personal,
+        role: row.personal ? null : row.role,
+        activeMembers: row.personal ? 1 : Math.max(1, Number(totals.at(0)?.value ?? 1)),
+        memberId: row.memberId,
       };
     },
 

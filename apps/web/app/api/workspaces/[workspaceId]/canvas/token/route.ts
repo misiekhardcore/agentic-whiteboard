@@ -30,7 +30,7 @@ export async function GET(
     audience: "canvas",
     userId: session.actor.userId,
     roomId: workspaceId,
-    accountId: session.actor.accountId,
+    organizationId: session.actor.organizationId,
     permission: view.readOnly ? "read" : "write",
     readOnly: view.readOnly,
     secret: canvasService.secret,

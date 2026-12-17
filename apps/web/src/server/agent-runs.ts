@@ -89,11 +89,11 @@ async function beginRun(session: SessionActor, runId: string): Promise<StartedRu
 }
 
 async function settleRunCredits(session: SessionActor, runId: string): Promise<void> {
-  const run = await agentStore().getRun(runId);
-  if (run === null) return;
-  if (run.status === "running" || run.status === "awaiting_approval") return;
-
   try {
+    const run = await agentStore().getRun(runId);
+    if (run === null) return;
+    if (run.status === "running" || run.status === "awaiting_approval") return;
+
     await invoke(runSettle, capabilityContext(session), {
       runId,
       inputTokens: run.inputTokens,
@@ -107,6 +107,7 @@ async function settleRunCredits(session: SessionActor, runId: string): Promise<v
 function settleOnEnd(
   body: ReadableStream<Uint8Array>,
   done: () => Promise<void>,
+  cancelled: () => Promise<void> = done,
 ): ReadableStream<Uint8Array> {
   const reader = body.getReader();
 
@@ -124,7 +125,7 @@ function settleOnEnd(
     },
     cancel(reason) {
       void reader.cancel(reason);
-      void done();
+      void cancelled();
     },
   });
 }
@@ -228,7 +229,10 @@ export async function openTurn(input: {
     }
   }
 
-  const latest = await agentStore().latestRun(input.threadId);
+  const latest = await agentStore().latestRunForConversation(
+    input.threadId,
+    input.session.actor.memberId,
+  );
 
   async function reopenFailedPrompt(): Promise<AgentRun | "busy" | null> {
     if (input.editMessageId === undefined || input.editMessageId === null) return null;
@@ -237,6 +241,7 @@ export async function openTurn(input: {
       return await agentStore().reopenFailedRun({
         conversationId: input.threadId,
         messageId: input.editMessageId,
+        memberId: input.session.actor.memberId,
         now: new Date(),
       });
     } catch {
@@ -245,7 +250,7 @@ export async function openTurn(input: {
   }
 
   if (input.editMessageId !== undefined && input.editMessageId !== null) {
-    const transcript = await readThread(input.threadId, input.session.actor.accountId);
+    const transcript = await readThread(input.threadId, input.session.actor.memberId);
     if (transcript.state === "unavailable") {
       return { state: "refused", code: "unavailable", message: transcript.message };
     }
@@ -375,7 +380,7 @@ async function openRun(input: {
       conversationId: input.conversationId,
       messageId: input.messageId,
       workspaceId: input.workspaceId,
-      accountId: input.session.actor.accountId,
+      memberId: input.session.actor.memberId,
       requestedByUserId: input.session.actor.userId,
     },
     new Date(),
@@ -400,7 +405,7 @@ export async function loadThread(session: SessionActor, threadId: string): Promi
     return { state: "refused", code: thread.code, message: thread.error };
   }
 
-  return readThread(threadId, session.actor.accountId);
+  return readThread(threadId, session.actor.memberId);
 }
 
 export async function forwardTurn(
@@ -429,13 +434,21 @@ export async function forwardTurn(
     const body =
       session === undefined
         ? upstream.body
-        : settleOnEnd(upstream.body, () => settleRunCredits(session, runId));
+        : settleOnEnd(
+            upstream.body,
+            () => settleRunCredits(session, runId),
+            async () => {
+              await stopAgentService(runId);
+              await settleRunCredits(session, runId);
+            },
+          );
 
     return new Response(body, {
       status: 200,
       headers: {
         "content-type": "text/event-stream; charset=utf-8",
         "cache-control": "no-store, no-transform",
+        "x-agent-run-id": runId,
         ...(marker === null ? {} : { "x-vercel-ai-ui-message-stream": marker }),
       },
     });
@@ -450,8 +463,8 @@ export async function forwardTurn(
   return Response.json(failure, { status: upstream.status });
 }
 
-async function readThread(conversationId: string, accountId: string): Promise<ThreadOutcome> {
-  const latest = await agentStore().latestRunForConversation(conversationId, accountId);
+async function readThread(conversationId: string, memberId: string): Promise<ThreadOutcome> {
+  const latest = await agentStore().latestRunForConversation(conversationId, memberId);
 
   try {
     const response = await fetch(
@@ -475,9 +488,7 @@ async function readThread(conversationId: string, accountId: string): Promise<Th
 }
 
 function ownedBy(run: AgentRun, session: SessionActor): boolean {
-  return (
-    run.accountId === session.actor.accountId && run.requestedByUserId === session.actor.userId
-  );
+  return run.memberId === session.actor.memberId;
 }
 
 export type ApprovalAnswer =
@@ -541,13 +552,7 @@ export async function decideApproval(
   return { state: "answered", runStatus: status };
 }
 
-export async function stopRun(
-  session: SessionActor,
-  runId: string,
-): Promise<AgentRunStatus | null> {
-  const run = await agentStore().getRun(runId);
-  if (run === null || !ownedBy(run, session)) return null;
-
+async function stopAgentService(runId: string): Promise<AgentRunStatus | null> {
   try {
     const response = await fetch(`${agentBaseUrl()}/runs/${encodeURIComponent(runId)}/stop`, {
       method: "POST",
@@ -556,14 +561,24 @@ export async function stopRun(
       signal: AbortSignal.timeout(3_000),
     });
 
-    if (response.ok) {
-      const body = (await response.json()) as { status?: AgentRunStatus };
-      return body.status ?? "stopped";
-    }
+    if (!response.ok) return null;
+
+    const body = (await response.json()) as { status?: AgentRunStatus };
+    return body.status ?? "stopped";
   } catch (error) {
     console.error("[agent] stop request failed", error);
+    return null;
   }
+}
 
+export async function stopRun(
+  session: SessionActor,
+  runId: string,
+): Promise<AgentRunStatus | null> {
+  const run = await agentStore().getRun(runId);
+  if (run === null || !ownedBy(run, session)) return null;
+
+  const stopped = await stopAgentService(runId);
   await settleRunCredits(session, runId);
-  return run.status;
+  return stopped ?? run.status;
 }

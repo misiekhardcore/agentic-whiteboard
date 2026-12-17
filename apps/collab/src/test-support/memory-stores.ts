@@ -62,7 +62,7 @@ export function memoryStores(): MemoryStores {
 
       workspaceOf(roomId) {
         return Promise.resolve(
-          targets.get(roomId) ?? { workspaceId: "ws-1", accountId: "account-1" },
+          targets.get(roomId) ?? { workspaceId: "ws-1", organizationId: "org-1" },
         );
       },
     },

@@ -2,19 +2,23 @@ import { CHANGE_KEYS } from "@v2/contracts";
 import type { Actor } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 
-import type { BillingAccount, BillingGateway, BillingRecords } from "../billing/types";
+import type { BillingContext, BillingGateway, BillingRecords } from "../billing/types";
 import type { CapabilityContext } from "../context";
 import { invoke, runBudgetRead, runReserve, runSettle } from "../index";
 
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "user-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "user-1",
+};
 
-const account: BillingAccount = {
+const billingContext: BillingContext = {
+  organization: { id: "user-1", name: "Ada", personal: true },
   owner: { ownerType: "person", ownerId: "user-1" },
-  name: "Ada",
-  personal: true,
   role: null,
   activeMembers: 1,
   memberId: "member-1",
@@ -39,7 +43,7 @@ function records(used: number, reserved = 0): BillingRecords {
 
 function gateway(overrides: Partial<BillingGateway> = {}): BillingGateway {
   return {
-    account: () => Promise.resolve(account),
+    context: () => Promise.resolve(billingContext),
     records: () => Promise.resolve(records(0)),
     checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
     portal: () => Promise.reject(new Error("billing.portal was not expected")),
@@ -54,7 +58,7 @@ function context(actor: Actor, billing: BillingGateway): CapabilityContext {
 }
 
 describe("run.budget", () => {
-  it("allows a run on an account with credits left", async () => {
+  it("allows a run on an organization with credits left", async () => {
     const result = await invoke(runBudgetRead, context(person, gateway()), {});
 
     if (!result.ok) throw new Error("expected the budget read to succeed");
@@ -105,7 +109,7 @@ describe("the credits changes", () => {
 });
 
 describe("run.reserve", () => {
-  it("reserves the actor's grant with their account as the payer", async () => {
+  it("reserves the actor's grant with their organization as the payer", async () => {
     const reserveCredits = vi.fn<BillingGateway["reserveCredits"]>(() =>
       Promise.resolve({ state: "reserved" }),
     );

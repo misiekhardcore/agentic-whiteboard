@@ -7,7 +7,9 @@ import { jwt, organization } from "better-auth/plugins";
 
 import { database } from "../database";
 
+import { identityStore } from "./identityStore";
 import { sendIdentityMail } from "./mail";
+import { resolveMembership } from "./resolveMembership";
 
 export function appOrigin(): string {
   return optional(process.env, "WEB_URL", "http://localhost:3000").replace(/\/$/, "");
@@ -82,11 +84,19 @@ export const auth = betterAuth({
       jwt: {
         issuer: appOrigin(),
         audience: appOrigin(),
-        definePayload: ({ user, session }) => {
+        definePayload: async ({ user, session }) => {
           const activeOrganizationId: unknown = session.activeOrganizationId;
+          const activeId = typeof activeOrganizationId === "string" ? activeOrganizationId : null;
+          const store = identityStore();
+          const membership = await resolveMembership({
+            userId: user.id,
+            activeOrganizationId: activeId,
+            membership: (input) => store.sessionMembership(input),
+          });
 
           return {
-            accountId: typeof activeOrganizationId === "string" ? activeOrganizationId : user.id,
+            organizationId: membership.organizationId,
+            memberId: membership.memberId,
           };
         },
       },

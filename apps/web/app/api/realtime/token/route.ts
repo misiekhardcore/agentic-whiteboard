@@ -12,7 +12,7 @@ export async function GET(): Promise<Response> {
     session:
       session === null
         ? null
-        : { userId: session.actor.userId, accountId: session.actor.accountId },
+        : { userId: session.actor.userId, organizationId: session.actor.organizationId },
     config: {
       url: config.supabase.browserUrl,
       key: config.supabase.browserKey,

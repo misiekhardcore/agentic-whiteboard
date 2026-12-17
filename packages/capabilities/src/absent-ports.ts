@@ -56,10 +56,10 @@ export const absentPorts = {
     updatePreferences: absent,
     changePassword: absent,
     revokeSessions: absent,
-    accounts: absent,
+    organizations: absent,
   },
   billing: {
-    account: absent,
+    context: absent,
     records: absent,
     checkout: absent,
     portal: absent,

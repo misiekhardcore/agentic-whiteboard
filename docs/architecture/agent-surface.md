@@ -39,12 +39,12 @@ operation's behaviour already lives:
 `call.authorize` returns `{ args, row }` as a prepared call. The agent's `prepare` keeps it and `execute` hands it to `invoke`, so one agent call authorizes once. `commit` authorizes again as the approver and runs the handler with the row the approver saw, not the row `prepare` kept.
 
 `AGENT_CALL` is a sentinel that carries no row. Authorization admitting the call
-is the point: an account-owned operation has nothing for the agent to load, and an absent port must not turn the answer into "that item could not
+is the point: an organization-owned operation has nothing for the agent to load, and an absent port must not turn the answer into "that item could not
 be found". The answer is then an ordinary tool result — the refusal's `error` —
 which the model relays to the person. There is no card, no second surface and no
 hint field to keep in sync.
 
-Eleven capabilities answer this way today: the eight account-owned operations
+Eleven capabilities answer this way today: the eight organization-owned operations
 (`billing.read`, `billing.checkout`, `billing.portal`, `organization.read`,
 `organization.create`, member invite/remove/changeRole) and three the agent
 cannot stand in for (`workspace.create`, `doc.connection`, `doc.save`).
@@ -61,9 +61,9 @@ never written by the model, and deterministic, so no retrieval is involved.
 no longer stores, so a moved settings page breaks a test rather than sending
 somebody to a 404.
 
-The account-owned answers say why the agent cannot act: it acts for one person and
+The organization-owned answers say why the agent cannot act: it acts for one person and
 cannot take custody of a payment method or sign a contract, and these actions move
-who holds authority over the account rather than what is in a workspace. Neither
+who holds authority over the organization rather than what is in a workspace. Neither
 is something an approval can lend, because the approver is not necessarily the
 person the action is about and a wrong charge or an ownership transfer is not a
 diff a later revert can undo.
@@ -113,7 +113,7 @@ is never asked for an id it must not invent.
   an agent actor against ports that fail if they are touched, so "the agent is
   answered without loading a row" is a behaviour the suite proves rather than a
   property a type declares.
-- The account-owned families are still closed by test: a new `billing.*`,
+- The organization-owned families are still closed by test: a new `billing.*`,
   `organization.*` or `member.*` capability without an answer fails the suite.
 - `can()` is table-driven by `Actor["type"]` directly; the local translation from
   `user`/`agent` to `human`/`agent` was a rename of the type that already existed.

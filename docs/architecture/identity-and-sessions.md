@@ -4,7 +4,7 @@
 
 v2 starts every request with a person. This record fixes the four decisions that
 make that true: better-auth owns identity, the actor is resolved once from the
-session, a mutation acts in the account the session names, and pre-auth flows
+session, a mutation acts in the organization the session names, and pre-auth flows
 are the documented exception to the capability rule.
 
 ## Context
@@ -12,7 +12,7 @@ are the documented exception to the capability rule.
 The six-package skeleton had no notion of a person: every page read the seeded
 demo workspace through a hard-coded actor, and the document routes authorized
 that actor instead of a session. The browser could therefore open any workspace
-row the demo account owned, and there was no sign-in, sign-out, reset or
+row the demo organization owned, and there was no sign-in, sign-out, reset or
 invitation path to change it.
 
 The platform record fixes the ownership: L1 is `apps/web` + better-auth
@@ -46,20 +46,28 @@ organization against the `member` table, and returns:
 {
   actor: UserActor;
   person: {
-    name;
-    email;
-  }
-  account: Account;
+    name: string;
+    email: string;
+    emailVerified: boolean;
+    image?: string | null;
+  };
+  organization: { id: string; name: string; personal: boolean };
+  role: Role | null;
 }
 ```
 
 or `null` when signed out. A page redirects; a route handler answers 401. It
-takes no arguments, so there is nothing to pass an id, account or role in, and
+takes no arguments, so there is nothing to pass an id, organization or role in, and
 `resolveSessionActor` is a pure function of the session and the membership,
-tested with a fake port.
+tested with a fake port. `sessionMembership` resolves the live membership in one
+query and returns `memberId`, `organizationId`, `role`, `organizationName` and
+`personal`. The actor carries `organizationId` and `memberId`: the active shared
+membership when there is one, otherwise the person's personal membership. A
+signed-in person with no live membership is an invariant error, not an actor; only
+a request without a session resolves to `null`.
 
 A session that names an organization the person has left resolves to their
-personal account rather than to a tenant they can no longer reach, so a stale
+personal organization rather than to a tenant they can no longer reach, so a stale
 cookie cannot keep a removed member inside an organization.
 
 `apps/web/src/server/identity/routeTable.test.ts` walks every `route.ts` and
@@ -70,26 +78,28 @@ decision: better-auth's `/api/auth/[...all]` handler, the pre-auth actions
 (`(auth)/actions.ts`), and sign-out (`(app)/actions.ts`), which deletes whatever
 session the request carries and has no actor to require.
 
-### 3. The account is the tenant, not a parameter
+### 3. The organization is the tenant, not a parameter
 
 A capability's `authorize` loads the workspace and passes it to `can`, which
-compares `actor.accountId` with `workspace.accountId`. The account comes from
-the session, so a workspace URL that belongs to another account is **not
+compares `actor.organizationId` with `workspace.organizationId`. The organization comes from
+the session, so a workspace URL that belongs to another organization is **not
 found** — it never switches the session's organization to match the link.
 
-The corollary is the render/submit race: a form rendered under account A carries
+The corollary is the render/submit race: a form rendered under organization A carries
 no authority; when the session now says B, the workspace it names belongs to A,
 `authorize` returns `null`, and the mutation is refused before the room owner is
-asked to do anything. The account is carried by the session at submit time, and
+asked to do anything. The organization is carried by the session at submit time, and
 the resource is the thing that decides whether the request is in scope.
 
-### 3a. A personal account is a one-person organization
+### 3a. A personal organization holds one person
 
-A person's account has a real `organization` row and an owner `member` row. Its
-id is the person's id, so every `account_id` already written keeps its meaning,
-and `owner_type` for its plan stays `person`. The row is `personal`, and that
-flag keeps it out of the organization lists, out of the one-organization cap and
-out of every invitation. See [personal-accounts](personal-accounts.md).
+A person's organization has a real `organization` row and an owner `member` row. Its
+id is the person's id, so every `organization_id` already written keeps its meaning,
+and `owner_type` for its plan stays `person`. That membership is the actor's
+`memberId` when the personal organization is active, the same as any shared
+organization. The row is `personal`, and that flag keeps it out of the
+organization lists, out of the one-organization cap and out of every invitation.
+See [personal-organizations](personal-organizations.md).
 
 ### 4. Pre-auth flows are not capabilities
 
@@ -159,7 +169,7 @@ scope.
 ## Invitations
 
 An invitation is a row that names one address and one role. The accept page
-shows the account, the role and the inviter before the decision. Accepting
+shows the organization, the role and the inviter before the decision. Accepting
 checks the pending status, the expiry, the invited address against the session's
 email — case-insensitively — and that the address is **verified**, and then lets
 better-auth write the member with the invited role and mark the invitation
@@ -192,13 +202,13 @@ An organization is managed through capabilities, not through a second policy
 path: `organization.create`, `organization.read`, `member.invite`,
 `member.remove` and `member.changeRole`. Their rules are cells in the one
 `can(actor, action, resource)` table (`packages/capabilities/src/can.ts`), next
-to the workspace actions, so a new account operation with no rule does not
+to the workspace actions, so a new organization operation with no rule does not
 typecheck.
 
-A role belongs to a membership, not to a person. Every account capability
+A role belongs to a membership, not to a person. Every organization capability
 authorizes against the membership row it loads for this call, never against a
 copy the session carried, so a role change is effective on the next request.
-The actor names only the account; `authorize` loads the rest.
+The actor names its organization and membership id; `authorize` loads the role.
 
 The kernel stays pure because the writes leave through `OrganizationGateway`:
 `apps/web/src/server/identity/organization-gateway.ts` implements it over
@@ -212,7 +222,7 @@ The slug is `crypto.randomUUID()`, not a name-derived string: an address that
 carries the organization's name leaks it into every URL and invites collisions
 between two organizations called "Orbit". Better Auth writes the creator's
 `member` row with the `owner` role and makes the new organization the session's
-active account; the capability wraps that call rather than repeating it. A slug
+active organization; the capability wraps that call rather than repeating it. A slug
 collision is retried with a fresh UUID; any other provider refusal is one
 sentence.
 
@@ -227,7 +237,7 @@ sign-in and sign-up.
 ### The section
 
 `/settings/organization` is the Organization section of the settings shell. With
-a personal account active it renders the create card (disabled with a resend
+a personal organization active it renders the create card (disabled with a resend
 link when the address is unverified, replaced by the limit sentence at the cap)
 and the person's organizations; with an organization active it renders members,
 pending invitations and the invite form. The route is the same for both, so
@@ -236,7 +246,7 @@ redirecting somewhere else.
 
 Removing a member is what the actor resolution already promises: their session
 may still name the organization, but `isMember` is false, so the next request
-resolves to their personal account and the document token path refuses their
+resolves to their personal organization and the document token path refuses their
 next refresh.
 
 ## The identity token
@@ -247,11 +257,13 @@ plugin signs an Ed25519 JWT at `/api/auth/token`, publishes the public half as a
 JWKS at `/api/auth/jwks`, and keeps the private half encrypted in the `jwks`
 table with the auth secret.
 
-The payload is the person (`sub`), the account (`accountId`, the active
-organization or the person's own id) and one expiry — 15 minutes by default.
-There is deliberately **no role**: a role belongs to a membership row and can
-change while a token is still valid, so a token that carried one would keep
-granting it. A verifier that finds a `role` claim ignores it.
+The payload is the person (`sub`), the organization (`organizationId`, the active
+organization or the person's own id), the active membership (`memberId`, read
+the same way the session actor resolves it, including the personal membership)
+and one expiry — 15 minutes by default. There is deliberately **no role**: a
+role belongs to a membership row and can change while a token is still valid,
+so a token that carried one would keep granting it. A verifier that finds a
+`role` claim ignores it.
 
 `packages/identity` is the verifier, and it is pure: it imports only the
 contracts and `jose`, holds no session store, database handle or framework, and
@@ -260,9 +272,33 @@ Its purity test walks the package source and its dependency list, so the
 boundary is a failing test rather than a convention. `issuer` and `audience`
 are checked when configured, with the deployment's own origin.
 
+## Revision 2026-12-17: the actor names its membership
+
+The actor gained a `memberId` because every tenant, including a personal
+organization, is an organization with a member row. `resolveSessionActor` reads the
+active shared membership when the session names one; when the session names no
+organization, names a personal organization, or names a shared membership that
+is no longer live, it reads the person's personal membership.
+
+The identity token carries the same `memberId` claim and `actorFromClaims`
+requires it, matching the actor shape a session produces. Thread capabilities
+authorize on `memberId`, and the agent run row stores only the requester's
+membership so the agent actor and approval actor carry it too. The glossary now
+says the actor names a membership, and [chat-threads](chat-threads.md) records
+the thread ownership change.
+
+## Revision 2026-12-17: organization naming
+
+The tenant scope is named `organization` everywhere: `organizationId` in
+types, `organization_id` in the schema, and `organization` in copy. Better
+Auth's `account` table and `accountId` column remain only for provider sign-in
+rows. The session resolves through one `sessionMembership` query, agent runs
+belong to `member_id` alone, and billing resolves its context from `memberId`.
+See [organization-naming](organization-naming.md).
+
 ## Not in this slice
 
-- The account switcher in the header and per-role navigation. This slice
+- The organization switcher in the header and per-role navigation. This slice
   produces the sections; #95 builds the switcher that lists the same memberships.
 - A real mail transport.
 - The agent's message path does not exist in v2 yet. When it lands, it posts

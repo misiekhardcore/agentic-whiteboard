@@ -46,7 +46,7 @@ async function insertRun(id: string, status: string, inputTokens = 0, outputToke
     id,
     conversationId: "thread-1",
     messageId: `m-${id}`,
-    accountId: "org-1",
+    memberId: "member-ada",
     requestedByUserId: "user-ada",
     status,
     inputTokens,
@@ -84,7 +84,7 @@ beforeEach(async () => {
 });
 
 describe("the credit usage counter", () => {
-  it("counts a reservation against the person who spends, not the account that pays", async () => {
+  it("counts a reservation against the person who spends, not the organization that pays", async () => {
     const reserved = await store.reserve({
       memberId: "member-ada",
       payer,

@@ -132,6 +132,6 @@ once.
 
 ## Deferred
 
-- A queryable per-account action log (tool calls are only message parts today).
+- A queryable per-organization action log (tool calls are only message parts today).
 - Client tools beyond navigation, and returning their result into the run.
 - Per-capability rate limits and cost budgets.

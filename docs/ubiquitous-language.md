@@ -25,28 +25,26 @@ is a defect.
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
 | person           | A signed-in human, the row the schema calls `user`. The agent acts on a person's behalf but is never that person.                                          | `apps/web` |
 | session          | The row that makes a cookie authenticate. It names the person and their active organization; signing out deletes it, so a copied cookie is useless afterwards. The cookie is a lookup key, never a bearer credential. | `apps/web` |
-| actor            | Who a capability call acts as: a signed-in person in one account, or the agent on a person's behalf. It is resolved from the session on the server, never read from a body, query or header. | `packages/contracts` |
-| account          | The tenancy and paying scope a request acts in: an organization, or the person's own. Read from the session, never from a body, a form field or the model. | `apps/web` |
-| personal account | The account when no organization is active. Its id is the person's, and it holds the workspaces they created outside any organization.                     | `apps/web` |
+| actor            | Who a capability call acts as: a signed-in person in one organization with their membership id, or the agent on a person's behalf with the requester's membership id. It is resolved from the session on the server, never read from a body, query or header. | `packages/contracts` |
 | revoked membership | A membership whose `revoked_at` is set. It holds no seat, grants no authority and keeps the spend it made. | `packages/db` |
-| personal organization | The one-person organization behind a personal account. Its id is the person's, it holds one owner membership, and it is never shared, listed or counted as an owned organization. | `packages/db` |
-| active account   | The account the session is acting as. Switching it changes the session only; no row moves between accounts.                                                | `apps/web` |
+| personal organization | The one-person organization every person gets. Its id is the person's, it holds one owner membership, and it is never shared, listed or counted as an owned organization. When no shared organization is active, it is the scope a request acts in. | `packages/db` |
+| active organization   | The organization the session is acting as. Switching it changes the session only; no row moves between organizations.                                                | `apps/web` |
 | invitation       | A pending offer to one email address to join an organization with a role. Accepting is the invited person's own act and happens once, and only with a verified address; a spent or expired invitation is refused. | `apps/web` |
 | verified address | An address the person proved they can read by following the link sent to it. Only a verified address can accept an invitation, because registering an address is not owning it. | `apps/web` |
 | profile | The person's own display name and picture, read and changed only by that person. A change renames the author line, the audit rows and the agent's attribution, because those read the person row rather than a copy of the string. | `apps/web` |
 | preferences | The person's own theme, time zone, read-aloud switch and voice. They follow the person to every device, and `system` follows the operating system. | `apps/web` |
-| picture | An image on a person or on a shared account. The image types are the media allow-list's, and the fallback is initials. A person's picture is not a workspace file. | `packages/capabilities` |
-| account switcher | The shell's one list of every account the person belongs to, with their role, inside the header's account menu. Switching re-scopes the session; the last account used is kept. | `apps/web` |
+| picture | An image on a person or on a shared organization. The image types are the media allow-list's, and the fallback is initials. A person's picture is not a workspace file. | `packages/capabilities` |
+| organization switcher | The shell's one list of every organization the person belongs to, with their role, inside the header's organization menu. Switching re-scopes the session; the last organization used is kept. | `apps/web` |
 | attempt budget | The attempts one action allows one key — an address or an IP — inside a sliding window. It lives in Redis under the action and the key, so every web instance reads one budget; a refusal names the wait. | `apps/web` |
-| identity token | A short-lived Ed25519-signed JWT minted by the auth service that names the person and the account they act in — never a role. `@v2/identity` verifies it against the published JWKS and turns it into the same `actor` a session produces, so a process without a session store can authorize a call. | `packages/identity` |
+| identity token | A short-lived Ed25519-signed JWT minted by the auth service that names the person, the organization and the membership they act in — never a role. `@v2/identity` verifies it against the published JWKS and turns it into the same `actor` a session produces, so a process without a session store can authorize a call. | `packages/identity` |
 
 ## Organizations
 
 | Term              | Definition                                                                                                         | Owner               |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------- |
-| organization      | The shared account: members, invitations, a slug and at most one subscription.                                     | `lib/organizations` |
+| organization      | The shared tenancy and paying scope: members, invitations, a slug and at most one subscription. A personal organization is the other kind. Read from the session, never from a body, a form field or the model. | `lib/organizations` |
 | member            | A person's membership in one organization, with a role. A removed member keeps the row with `revoked_at` set.       | `lib/organizations` |
-| role              | `owner`, `admin` or `member`. Owners and admins invite, remove, change roles and pay; only an owner grants the owner role or renames the account, and nobody edits their own role. | `packages/capabilities` |
+| role              | `owner`, `admin` or `member`. Owners and admins invite, remove, change roles and pay; only an owner grants the owner role or renames the organization, and nobody edits their own role. | `packages/capabilities` |
 | invitation        | A time-limited offer to an email address to join with a role. The emailed link states a 48 hour expiry.            | `lib/organizations` |
 | organization slug | The organization's opaque address in every URL: a UUID minted at creation, never derived from its name and never edited. | `apps/web` |
 | owned organization | An organization whose membership row for the person carries the `owner` role. A person may own one; a membership in somebody else's organization is not an owned organization and does not count towards the cap. | `apps/web` |
@@ -56,9 +54,9 @@ is a defect.
 
 | Term             | Definition                                                                                                                                                                                                    | Owner           |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
-| workspace        | The unit of work in an account: a name, a description, a status, at most one document, at most one canvas, and its agent history.                                                                             | `lib/workspace` |
+| workspace        | The unit of work in an organization: a name, a description, a status, at most one document, at most one canvas, and its agent history.                                                                             | `lib/workspace` |
 | workspace status | Where the work stands: `PLANNING`, `IN_PROGRESS`, `IN_REVIEW`, `DONE`. Archiving is not a status; an archived workspace keeps the one it had.                                                                 | `lib/workspace` |
-| board            | The stage columns on `/workspaces`: every non-archived workspace of the active account, placed by status and ordered inside its column.                                                                       | `lib/workspace` |
+| board            | The stage columns on `/workspaces`: every non-archived workspace of the active organization, placed by status and ordered inside its column.                                                                       | `lib/workspace` |
 | column           | One status on the board. Fixed and always shown, so an empty stage is information rather than absence.                                                                                                        | `lib/workspace` |
 | position         | A workspace's place inside its column, ascending. Only a move writes it, and a value means something only relative to its neighbours.                                                                         | `lib/workspace` |
 | workspace access | A workspace and the person's relationship to it: personal or organization, the organization, and their role there.                                                                                            | `lib/workspace` |
@@ -66,7 +64,7 @@ is a defect.
 | include archived | Whether a workspace list also reads archived rows. Off by default, so the reader drops every row with an `archivedAt` stamp.                                                                                                                             | `packages/capabilities` |
 | restore          | Clearing the archive, undoing the person's own archive. The agent may restore.                                                                                                                                | `lib/workspace` |
 | delete           | Permanent removal of an archived workspace and everything under it. Only an archived workspace can be deleted, so one request cannot erase live work.                                                         | `lib/workspace` |
-| workspace limit  | The number of non-archived workspaces an account may hold on a plan, checked under a lock so two creates cannot take the last slot.                                                                           | `lib/workspace` |
+| workspace limit  | The number of non-archived workspaces an organization may hold on a plan, checked under a lock so two creates cannot take the last slot.                                                                           | `lib/workspace` |
 | activity         | One recorded state change of a workspace on one of its surfaces: the kind, the actor, the time and what changed. Append-only.                                                                                 | `lib/workspace` |
 | activity kind    | The named change: created, renamed, described, stage moved, archived, restored, doc saved, canvas saved.                                                                                                      | `lib/workspace` |
 | actor            | Who performed an activity: a person, or the agent acting on a person's behalf, which records that person as the requester.                                                                                    | `lib/workspace` |
@@ -77,13 +75,13 @@ is a defect.
 
 | Term            | Definition                                                                                                                                                    | Owner                  |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| shell           | The one signed-in layout: the header, the primary navigation, the account and the person. Every signed-in page renders its content inside it and never restates it. | `apps/web`             |
+| shell           | The one signed-in layout: the header, the primary navigation, the organization and the person. Every signed-in page renders its content inside it and never restates it. | `apps/web`             |
 | navigation      | The shell's destinations plus the sections inside settings, filtered by the same `can()` rule the capabilities enforce.                                       | `apps/web`             |
-| workspaces index | `/workspaces`: every non-archived workspace of the active account, newest activity first, with its stage, surfaces and preview.                               | `apps/web`             |
+| workspaces index | `/workspaces`: every non-archived workspace of the active organization, newest activity first, with its stage, surfaces and preview.                               | `apps/web`             |
 | stage           | Where a workspace's work stands, stored as `workspace.status`; labels are presentation.                                                                       | `packages/db`          |
 | preview         | The workspace's description, as the index card states it and the search reads besides the name.                                                                | `packages/db`          |
 | last activity   | The newest `workspace_activity` row of a workspace; the index falls back to the row's update time when none is recorded.                                       | `packages/capabilities` |
-| touched by      | The person the newest activity names, or nothing when the row records the account.                                                                            | `packages/capabilities` |
+| touched by      | The person the newest activity names, or nothing when the row records the organization.                                                                            | `packages/capabilities` |
 
 ## Content surfaces
 
@@ -113,8 +111,8 @@ is a defect.
 
 | Term          | Definition                                                                                                                                                                               | Owner                   |
 | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| media         | A stored image: its row in Postgres plus its bytes in object storage. Scoped to the account it was uploaded into, which is what decides who may read it; only its uploader may delete it. | `packages/capabilities` |
-| media row     | The record a read or a delete is answered from: id, uploader, account, declared content type, byte size and storage key. The bytes never enter the database.                              | `packages/db`           |
+| media         | A stored image: its row in Postgres plus its bytes in object storage. Scoped to the organization it was uploaded into, which is what decides who may read it; only its uploader may delete it. | `packages/capabilities` |
+| media row     | The record a read or a delete is answered from: id, uploader, organization, declared content type, byte size and storage key. The bytes never enter the database.                              | `packages/db`           |
 | media storage port | The object store as a capability sees it: put a bounded blob under a key, read it back, drop it. The adapter owns the protocol; nothing above it names a URL or a bucket.            | `packages/contracts`    |
 | absent port | The stand-in the kernel puts in a call context for a gateway its caller did not supply. Reaching it throws, so a handler that needs a gateway its caller lacks fails loudly instead of reading `undefined`. A caller may pass a partial context, and a gateway given as `undefined` counts as left out. | `packages/capabilities` |
 | storage key   | The name a media object is stored under in the bucket, minted with the media id. Never shown to a browser; a reader asks the app for the file by its media id instead.                    | `packages/capabilities` |
@@ -138,7 +136,7 @@ is a defect.
 | default plan    | The free plan granted to a person or an organization the moment it is created, by `grant_default_plan`; the backfill gives the same plan to the rows that predate it. | `packages/db` |
 | subscription    | Our mirror of one Stripe subscription, one row per billing owner. Active, trialing and past due grant the plan; a cancelled one keeps the period already paid for and its row. | `packages/db` |
 | billing owner   | Who pays: a person or an organization, by that owner's id. A person's own plan and each organization's plan are independent rows. | `packages/capabilities` |
-| seat            | One person a plan is bought for, and the holder of that plan's whole credit allowance. A checkout counts the account's active members and refuses fewer, naming the number. | `packages/capabilities` |
+| seat            | One person a plan is bought for, and the holder of that plan's whole credit allowance. A checkout counts the organization's active members and refuses fewer, naming the number. | `packages/capabilities` |
 | usage window    | The period a count belongs to: a subscriber's provider period, otherwise the UTC calendar month. | `packages/capabilities` |
 | credit          | A thousand tokens of agent work. One person's allowance, that person's used and reserved figures and every charge are counted in credits, never in prompts. | `packages/capabilities` |
 | credit usage    | One row per membership and period: what that membership used and reserved. The row follows the seat, so a removed member keeps their spend and the bill. | `packages/db` |
@@ -153,11 +151,11 @@ is a defect.
 
 | Term               | Definition                                                                                                                                                                                                                                                                                                    | Owner    |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| agent              | The model participant. It acts as its own actor on behalf of the requester and never chooses the person, account or workspace it writes to.                                                                                                                                                                   | `lib/ai` |
+| agent              | The model participant. It acts as its own actor on behalf of the requester and never chooses the person, organization or workspace it writes to.                                                                                                                                                                   | `lib/ai` |
 | prompt             | One accepted request to the agent: the billing unit and the execution unit in one row, from queued through running and awaiting approval to completed, failed or cancelled. A refused request records nothing. The architecture records still call this execution a run; it is this row, not a second record. | `lib/ai` |
 | turn               | A prompt together with the messages it produced, as the thread reads it. The tip is a conversation's newest live prompt, and only a failed tip can be retried.                                                                                                                                                | `lib/ai` |
-| conversation       | The stored container a person's prompts belong to, in one account: personal or organization, and never shared with a teammate. In v2 this is the chat thread, whose id is the checkpoint's `thread_id`.                                                                                                            | `lib/ai` |
-| chat thread        | One person's chat: a `chat_thread` row holding its person, account, workspace context, title, last activity and archive state. Its id is the checkpoint's `thread_id`; the messages are never a second table.                                                                                                | `packages/db` |
+| conversation       | The stored container a person's prompts belong to, in one organization: personal or organization, and never shared with a teammate. In v2 this is the chat thread, whose id is the checkpoint's `thread_id`.                                                                                                            | `lib/ai` |
+| chat thread        | One membership's chat: a `chat_thread` row holding its owning membership (`member_id`), workspace context, title, last activity and archive state. Its id is the checkpoint's `thread_id`; the messages are never a second table.                                                                              | `packages/db` |
 | thread context     | The workspace a chat was started about, or none. A hint for the run, never a permission and never a foreign key: archiving or deleting the workspace leaves the chat untouched.                                                                                                                               | `packages/db` |
 | thread title       | The name a chat carries. A new chat starts as "New chat", takes the first line of its first accepted message once, is named once by the model after the first turn, and can be renamed by its person or by the agent; a rename changes nothing else.                                                          | `packages/capabilities` |
 | generated thread title | A chat the model has named, on its first answered turn. The model writes the title the same way a person's rename does, so nothing records who wrote it: the model's name replaces an earlier rename and a later rename stays.                                              | `packages/db` |
@@ -185,8 +183,8 @@ is a defect.
 | Term           | Definition                                                                                                                                                                             | Owner              |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
 | change         | One dataset a successful call changed, named by a key and a scope. Declared by the capability that made the change, published by the kernel, never by the page.                        | `lib/capabilities` |
-| change key     | The name of a dataset the interface shows: one of the coarse keys (`workspaces`, `conversations`, `account`, `settings`) or a per-resource key such as `workspace:<id>`.               | `lib/shared`       |
-| change scope   | Who may be told: `person` for the caller, `account` for everyone in the active account, which is the caller alone when the account is personal.                                        | `lib/shared`       |
+| change key     | The name of a dataset the interface shows: one of the coarse keys (`workspaces`, `conversations`, `organization`, `settings`) or a per-resource key such as `workspace:<id>`.               | `lib/shared`       |
+| change scope   | Who may be told: `person` for the caller, `organization` for everyone in the active organization, which is the caller alone when the organization is personal.                                        | `lib/shared`       |
 | change topic   | The Realtime channel a change travels on: `app:user:<id>` or `app:org:<id>`. A browser may read only the topics its session owns.                                                      | `lib/shared`       |
 | broadcast      | The at-most-once delivery of a change over a private Realtime channel. A hint to re-read, so a lost message costs freshness and never truth.                                           | `lib/capabilities` |
 | realtime token | The short-lived JWT the browser shows Realtime, minted from the session and signed with the stack's secret. It carries the person as `sub`, and RLS decides what that person may read. | `lib/identity`     |
@@ -211,7 +209,7 @@ is a defect.
 | capability | One semantic operation: a name, a description, an input schema, an optional `approval`, an `authorize` step that returns a prepared call carrying the row it authorized, a handler and the datasets it changes. A person's click and an agent's tool call invoke the same record. A capability that names changes is a write; one that names none is a read. | `packages/capabilities` |
 | port | One interface a capability reads or writes through: the workspace reader, the room owner, the organization gateway, the person gateway, the billing gateway, the chat thread reader, media storage, media rows or the audit recorder. A capability receives the whole call context and reads the ports it needs. | `packages/capabilities` |
 | prepared call | The authorizer's answer: the parsed input together with the row it loaded. `invoke` runs the handler with both and does not authorize again. A refusal is the other possible answer. | `packages/capabilities` |
-| room token | A short-lived claim minted by the app naming the actor, room, account and permission. The room owner verifies it and re-checks membership at apply time, because a run outlives a membership.                                                                                                             | `apps/web`             |
+| room token | A short-lived claim minted by the app naming the actor, room, organization and permission. The room owner verifies it and re-checks membership at apply time, because a run outlives a membership.                                                                                                             | `apps/web`             |
 | room lease | The exclusive claim an instance of a room owner holds on one room, with an expiry. A second instance refuses the room and names the holder; an expired lease is the only way to take it over.                                                                                                             | `apps/collab`          |
 | canvas room state store | The four operations a canvas room owner keeps on one room's bookkeeping: read, apply, ack and revoke. The owner holds this port, never a database client; the SQLite adapter is in `packages/db` and a test store is in `apps/collab` test support.                                                       | `packages/db`          |
 
@@ -221,8 +219,8 @@ is a defect.
 | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | change      | The declared fact that a dataset a page shows differs after a successful write. It is a key and a scope, never a row, so it can be late but cannot be wrong.                                           | `packages/contracts`    |
 | change key  | The dataset a page names and re-reads: `workspaces`, `organization`, or one workspace's own `workspace:<id>`. Not a route.                                                                             | `packages/contracts`    |
-| change scope| `person` or `account`. It decides the topic; the publisher never chooses one from a body, a query or a header.                                                                                         | `packages/contracts`    |
-| topic       | The private Realtime channel a change is published on: `app:user:<personId>` or `app:org:<accountId>`. A personal account's topic is the person's.                                                      | `apps/web`              |
+| change scope| `person` or `organization`. It decides the topic; the publisher never chooses one from a body, a query or a header.                                                                                         | `packages/contracts`    |
+| topic       | The private Realtime channel a change is published on: `app:user:<personId>` or `app:org:<organizationId>`. A personal organization's topic is the person's.                                                      | `apps/web`              |
 | publication | Handing a write's changes to the gateway. It is scheduled after the response, at most once, and its failure is logged rather than raised.                                                              | `apps/web`              |
 | delivery    | Realtime handing a publication to a joined socket. It can fail, so every reaction re-reads through the app's own authorization.                                                                        | `apps/web`              |
 
@@ -237,21 +235,22 @@ is a defect.
 | interrupted      | The reaper's terminal status for a run whose lease expired. It is distinct from `stopped` (a person) and `aborted` (authority was lost).                        | `packages/db`              |
 | run field        | The input a run fills in for a capability rather than the model: `idempotencyKey` (`(runId, tool-call id)`). One convention in the kernel, never declared per capability, and stripped from every model schema. A tool's `workspaceId` is not one: the model passes it, and the prompt names the workspace a run is in. | `packages/capabilities` |
 | agent answer     | The words the agent returns instead of acting, for a capability that is not its to perform: why it cannot, the page and control that can, and the route the person opens. Held in code beside the capabilities and keyed by their name, never written by the model, and returned as an ordinary refusal from the capability's own `run`. | `packages/capabilities` |
-| encrypted key    | An account's provider API key as it is stored: `v1:<base64(iv \| tag \| ciphertext)>`, encrypted with AES-256-GCM under the master key, with the account id as associated data. It decrypts only under that key and that account, and it is never shown to a browser. | `packages/secrets` |
+| encrypted key    | An organization's provider API key as it is stored: `v1:<base64(iv \| tag \| ciphertext)>`, encrypted with AES-256-GCM under the master key, with the organization id as associated data. It decrypts only under that key and that organization, and it is never shown to a browser. | `packages/secrets` |
 | encryption       | Turning a provider API key into an encrypted key, in code `seal`. The web app encrypts on save. | `packages/secrets` |
 | decryption       | Turning an encrypted key back into the plaintext, in code `open`. Only the agent service decrypts one, and a value that does not decrypt is an error that names no key material. | `packages/secrets` |
 | master key       | `MODEL_KEY_KEK`: the 32-byte key the deployment keeps in its environment and never in the database. Unset, an encryption or a decryption is refused, and the rest of the app runs. | `packages/config` |
-| model configuration | The provider, base URL, model name, encrypted key and masked key value one account brings for the agent, in one `model_config` row keyed by `org_id`, a foreign key to `organization.id`. An account with no row uses the deployment's model. | `packages/db` |
-| masked key value | The last four characters of an account's provider API key, `••••1234`, stored beside the encrypted key when the key is saved. It is the only key material a browser sees, and an empty key field keeps the stored key. | `packages/db` |
+| model configuration | The provider, base URL, model name, encrypted key and masked key value one organization brings for the agent, in one `model_config` row keyed by `organization_id`, a foreign key to `organization.id`. An organization with no row uses the deployment's model. | `packages/db` |
+| masked key value | The last four characters of an organization's provider API key, `••••1234`, stored beside the encrypted key when the key is saved. It is the only key material a browser sees, and an empty key field keeps the stored key. | `packages/db` |
 | model capacity   | The context window, token rate and step count a provider allows. The agent does not reshape its schemas, prompts or history to fit one: whoever supplies the model supplies one that can carry the app, and a refusal becomes the run's own reason. | `apps/agent`               |
 | page             | The rows one read returns. `workspace.list`, `doc.read` and `canvas.read` answer with a page, a `nextCursor` for the rest and a `total`; a cursor continues from the row it names, not from an offset, so a change between calls does not shift the rest. | `packages/capabilities`    |
 | awaiting approval | The run's status while a declared approval waits for its person. The lease is released, so a restarted process resumes the same checkpoint, and the conversation is free for another turn. | `packages/db`              |
 
 ## Distinctions that carry rules
 
-- **Person, account, organization.** A person is a human. An account is the
-  tenancy and paying scope. An organization is the shared account; the personal
-  account is the other kind of account.
+- **Person, organization, membership.** A person is a human. An organization is the
+  tenancy and paying scope, either shared or personal. A personal organization is
+  the one-person kind every person gets; a membership is a person's live row in an
+  organization and carries their role.
 - **Prompt, turn, message.** A prompt is one accepted request and one billed
   unit. A turn is that prompt with the messages it produced, as the person reads
   it. A message is one stored chat row.
@@ -261,7 +260,7 @@ is a defect.
   Restore undoes it. Delete is permanent, and only possible after archiving.
 - **Plan, subscription, entitlements.** The plan is catalog data, the
   subscription is mirrored Stripe state, and the entitlements are what the
-  account may do once both resolve.
+  organization may do once both resolve.
 - **Status, stage.** One value: coded and stored as `status`, labelled "stage"
   in the interface, where each value is a board column.
 - **Stage move, workspace edit, activity.** A stage move is one kind of activity,

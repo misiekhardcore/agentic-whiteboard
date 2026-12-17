@@ -4,13 +4,15 @@ import { DEFAULT_PLAN_ID, PLANS, planById } from "@v2/capabilities";
 import { formatCreditsPerMonth, formatPrice } from "../src/ui/billing/formatPlan";
 
 import { deliverWebhook, E2E_PRICE_IDS, subscriptionUpdatedEvent } from "./billing-webhook";
-import { joinDemoAccount, queryDb, setActiveDemoAccount, signUp } from "./support";
+import { joinDemoOrganization, queryDb, setActiveDemoOrganization, signUp } from "./support";
 
 const free = planById(DEFAULT_PLAN_ID);
 
 if (free === null) throw new Error("The free plan is missing from the catalog");
 
-test("a new account lands on the free plan and the page reads the catalog", async ({ page }) => {
+test("a new personal organization lands on the free plan and the page reads the catalog", async ({
+  page,
+}) => {
   await signUp(page, "Bella Billing");
 
   await page.goto("/dashboard/billing");
@@ -84,8 +86,8 @@ test("a delivery whose signature does not match is refused and writes nothing", 
 
 test("a member reads the plan but is offered no controls", async ({ page }) => {
   const person = await signUp(page, "Mia Member");
-  await joinDemoAccount(person.email, "member");
-  await setActiveDemoAccount(page);
+  await joinDemoOrganization(person.email, "member");
+  await setActiveDemoOrganization(page);
 
   await page.goto("/dashboard/billing");
 

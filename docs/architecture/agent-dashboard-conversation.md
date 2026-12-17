@@ -15,9 +15,9 @@ workspace. #88 asked for that conversation, and the run row is opened with
 `workspace_id = null`.
 
 An earlier revision of this record split the run. A tool-less model call
-classified the newest message into `workspace`, `content` or `account`; the
+classified the newest message into `workspace`, `content` or `organization`; the
 reasoning step bound only that slice's tools and refused a call outside it; and
-`account` requests were answered from `AGENT_ANSWERS` without a call. It also
+`organization` requests were answered from `AGENT_ANSWERS` without a call. It also
 added `workspace.createFromPlan`, which created the workspace and wrote its
 outline in one call.
 
@@ -31,12 +31,12 @@ plan-shaped create is a second write path beside the atomic ones.
 
 | Area | Decision | Why |
 | --- | --- | --- |
-| Conversation identity | `user:<userId>`, one conversation per person in the active account, on every page. A run records the workspace its page sent, or `workspace_id = null` from the dashboard. | The agent is the same agent on the board and on the dashboard, so its thread is the same thread: a person who plans on the dashboard and then opens a workspace finds the conversation they were having. The workspace is a property of the turn, not of the conversation, because it changes without the transcript changing. |
+| Conversation identity | `user:<userId>`, one conversation per person in the active organization, on every page. A run records the workspace its page sent, or `workspace_id = null` from the dashboard. | The agent is the same agent on the board and on the dashboard, so its thread is the same thread: a person who plans on the dashboard and then opens a workspace finds the conversation they were having. The workspace is a property of the turn, not of the conversation, because it changes without the transcript changing. |
 | One catalogue | Every run binds every capability in the registry. There is no classification step, no per-surface slice and no refusal for a call outside a set. | The side panel and the dashboard are the same agent. A slice is a rule that the model may not do from one page what it may do from another, which is the opposite of what the product promises. It also made the dashboard prompt carry the workspace's vocabulary without the tools to use it. |
 | Workspace addressing | `workspaceId` is an ordinary tool input, drawn in every model schema. A workspace run's system prompt names the workspace it is in; a dashboard prompt says the id is one the model listed or created in this conversation. | The model says which workspace it means. The old run-supplied field only worked while every conversation had a workspace; on the dashboard it was `null`, so the tool was never bound and a create-then-write answer had nothing to address. |
 | Creating a workspace | `workspace.create` admits the agent and takes the blank name. A described project is a create and then a `doc.append` for each block the person asked for. | Atomic capabilities: each call names one change, and the create that also wrote a document would be a second writer beside `doc.append` and `doc.replace`. The cost is one model call per block — accepted, because the alternative hid two writes behind one name and knew the row id the first call generated. |
 | Block writes | `doc.append` and `doc.replace` take one block object: `kind` (`paragraph` or `heading`), `text`, and an optional `level` the capability derives — a paragraph has none, a heading defaults to 1. | The provider's strict tool validation cannot express a discriminated union: it validated every call against the heading branch alone, so a paragraph was refused before the capability saw it. One object per block is the rule `canvas.create` already follows for shapes. |
-| Account requests | No classifier. The capability itself answers the agent from its own `run` with its `AGENT_ANSWERS` text, and the model relays that refusal. | #125's shape, one surface for both conversations. The attempt is safe: the capability refuses before it reads a port, and the words come from the capability, never from the model. |
+| Organization requests | No classifier. The capability itself answers the agent from its own `run` with its `AGENT_ANSWERS` text, and the model relays that refusal. | #125's shape, one surface for both conversations. The attempt is safe: the capability refuses before it reads a port, and the words come from the capability, never from the model. |
 | Navigating in | The panel follows the `workspace.create` tool's own output, not the model's sentence, and pushes the workspace route once. Only a create the live turn produced counts: every create already in the loaded transcript is recorded as known, so a reload stays on the dashboard and a follow-up turn does not open the same workspace again. | The output is the row the capability answered. The model writes prose, not routes. A conversation is history; opening it is not an instruction to leave it. |
 
 ## Flow
@@ -47,11 +47,11 @@ plan-shaped create is a second write path beside the atomic ones.
 2. The app opens the run row under `user:<userId>`, with the page's workspace
    or `workspace_id = null` from the dashboard, then proxies the agent's stream.
 3. The reasoning step binds the whole catalogue. The dashboard prompt says the
-   board is the account's workspaces and that a `workspaceId` comes from a list
+   board is the organization's workspaces and that a `workspaceId` comes from a list
    or a create in this conversation.
 4. A create is `workspace.create`; the row it answers carries the id the next
    call addresses a document with.
-5. An account request goes through the same catalogue: the capability refuses in
+5. An organization request goes through the same catalogue: the capability refuses in
    its own `run`, and the model relays the answer it was given.
 6. A workspace conversation binds the same catalogue, and its prompt names the
    workspace, so a tool that takes a `workspaceId` has the id without a read.
@@ -66,7 +66,7 @@ plan-shaped create is a second write path beside the atomic ones.
   because the tool is bound and the id is the model's input. That is the point;
   `authorize` still decides per call, and a workspace the person may not write
   refuses as it does on the board page.
-- Nothing is answered before it is attempted. An account capability still writes
+- Nothing is answered before it is attempted. An organization capability still writes
   nothing: `authorize` returns `AGENT_CALL` and `run` returns the recorded
   answer, so the refusal is the same value the dashboard showed before.
 - `workspace.create` is ungated. Creating a workspace is not destructive, and
@@ -76,7 +76,7 @@ plan-shaped create is a second write path beside the atomic ones.
   the conversation has to fit beside. The request budget trims the transcript to
   fit and asks once more with half when a provider refuses the size, and the
   reads answer in pages rather than whole documents.
-- There is no card, no `data-guidance` part and no save button. An account
+- There is no card, no `data-guidance` part and no save button. An organization
   answer is markdown in the transcript, rendered by the same message component
   as every other answer, with its link.
 
@@ -93,12 +93,12 @@ plan-shaped create is a second write path beside the atomic ones.
 ## Removal
 
 `workspace.createFromPlan`, `MAX_PLAN_BLOCKS`, the classifier prompt,
-`SPECIALISTS`, `SPECIALIST_TOOLS`, `ACCOUNT_CAPABILITIES`, `parseClassification`,
+`SPECIALISTS`, `SPECIALIST_TOOLS`, `ORGANIZATION_CAPABILITIES`, `parseClassification`,
 the `classify` node and the `specialist` and `answer` state fields were deleted
 with this revision. `AGENT_ANSWERS["workspace.create"]` went with them: the
 capability now creates for the agent.
 
 `guidance.ts`, `GUIDANCE_FAMILIES`, `AgentGuidance`, `GuidanceCard`, the
 `data-guidance` stream part, its checkpoint replay and `savePlanAction` were
-deleted with the #125 revision. The account answers live in
+deleted with the #125 revision. The organization answers live in
 `packages/capabilities/src/agent-answer.ts` and the words are #125's.

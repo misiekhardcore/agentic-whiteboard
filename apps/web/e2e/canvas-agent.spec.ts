@@ -68,8 +68,9 @@ async function apply(
       actor: {
         type: "agent",
         runId: `run-${key}`,
-        accountId: "acct_demo",
+        organizationId: "org_demo",
         requestedByUserId: "user-e2e",
+        memberId: "member-e2e",
       },
       idempotencyKey: key,
       ops,

@@ -2,7 +2,7 @@ import type { Actor } from "./actor";
 
 export type Change = {
   key: string;
-  scope: "person" | "account";
+  scope: "person" | "organization";
 };
 
 export type ChangeBatch = {
@@ -20,7 +20,7 @@ export const CHANGE_KEYS = {
 } as const;
 
 export const PERSON_TOPIC_PREFIX = "app:user:";
-export const ACCOUNT_TOPIC_PREFIX = "app:org:";
+export const ORGANIZATION_TOPIC_PREFIX = "app:org:";
 
 function personIdOf(actor: Actor): string {
   return actor.type === "user" ? actor.userId : actor.requestedByUserId;
@@ -30,9 +30,9 @@ export function topicForChange(change: Change, actor: Actor): string {
   const personTopic = `${PERSON_TOPIC_PREFIX}${personIdOf(actor)}`;
   if (change.scope === "person") return personTopic;
 
-  return actor.accountId === personIdOf(actor)
+  return actor.organizationId === personIdOf(actor)
     ? personTopic
-    : `${ACCOUNT_TOPIC_PREFIX}${actor.accountId}`;
+    : `${ORGANIZATION_TOPIC_PREFIX}${actor.organizationId}`;
 }
 
 export function changesByTopic(changes: readonly Change[], actor: Actor): ChangeBatch[] {

@@ -100,8 +100,8 @@ export function UpgradeForm({
           <SheetHeader>
             <SheetTitle>{planName} checkout</SheetTitle>
             <SheetDescription>
-              Pay with a card. This account stays on its current plan until the provider confirms
-              the payment.
+              Pay with a card. This organization stays on its current plan until the provider
+              confirms the payment.
             </SheetDescription>
           </SheetHeader>
 

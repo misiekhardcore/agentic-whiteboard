@@ -7,7 +7,12 @@ import { absentPorts } from "./absent-ports";
 import { defineCapability, invoke, isPreparedCall, success } from "./index";
 import type { CapabilityContext } from "./index";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "org-1",
+};
 
 const context = (actor: Actor = person): CapabilityContext => ({
   actor,
@@ -31,9 +36,10 @@ describe("invoke", () => {
 
   it("runs a capability for either actor", async () => {
     const agent: Actor = {
+      memberId: "member-1",
       type: "agent",
       runId: "run-1",
-      accountId: "account-1",
+      organizationId: "org-1",
       requestedByUserId: "user-1",
     };
 
@@ -147,9 +153,9 @@ const writer = defineCapability({
   input: z.object({}),
   run: () => success({ saved: true }),
   changes: () => [
-    { key: "workspaces", scope: "account" },
+    { key: "workspaces", scope: "organization" },
     { key: "organization", scope: "person" },
-    { key: "workspaces", scope: "account" },
+    { key: "workspaces", scope: "organization" },
   ],
 });
 
@@ -166,7 +172,7 @@ describe("invoke and the changes a call declared", () => {
     expect(result).toEqual({ ok: true, saved: true });
     expect(published).toEqual([
       [
-        { topic: "app:org:account-1", keys: ["workspaces"] },
+        { topic: "app:org:org-1", keys: ["workspaces"] },
         { topic: "app:user:user-1", keys: ["organization"] },
       ],
     ]);
@@ -178,7 +184,7 @@ describe("invoke and the changes a call declared", () => {
       description: "Declares a change but answers a refusal.",
       input: z.object({}),
       run: () => ({ ok: false, code: "forbidden", error: "Not this time." }) as const,
-      changes: () => [{ key: "workspaces", scope: "account" }],
+      changes: () => [{ key: "workspaces", scope: "organization" }],
     });
     const publishChanges = vi.fn();
 
@@ -212,7 +218,7 @@ describe("invoke and the changes a call declared", () => {
       const [message, ...rest] = records[0] ?? [];
       expect(String(message)).toMatch(/^\[changes\]/);
       expect([message, ...rest]).toContain(failure);
-      expect(JSON.stringify(records)).not.toContain("app:org:account-1");
+      expect(JSON.stringify(records)).not.toContain("app:org:org-1");
     } finally {
       log.mockRestore();
     }

@@ -7,13 +7,23 @@ import { absentPorts } from "../absent-ports";
 import { docSave, invoke } from "../index";
 import type { CapabilityContext, WorkspaceRecord } from "../index";
 
-const person: Actor = { type: "user", userId: "user-1", accountId: "account-1" };
-const outsider: Actor = { type: "user", userId: "user-2", accountId: "account-2" };
+const person: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-1",
+  organizationId: "org-1",
+};
+const outsider: Actor = {
+  memberId: "member-1",
+  type: "user",
+  userId: "user-2",
+  organizationId: "org-2",
+};
 
 const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Product brief",
-  accountId: "account-1",
+  organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
 };
@@ -30,7 +40,7 @@ function roomOwner(): RoomOwnerPort {
   return createInMemoryRoomOwner({
     rooms: [
       {
-        room: { kind: "doc", id: workspace.docRoomId, accountId: workspace.accountId },
+        room: { kind: "doc", id: workspace.docRoomId, organizationId: workspace.organizationId },
         content: { blocks: [seedBlock] } satisfies DocProjection,
         revision: "rev-1",
       },
@@ -64,7 +74,7 @@ describe("doc.save", () => {
     const snapshot = await rooms.snapshot({
       kind: "doc",
       id: workspace.docRoomId,
-      accountId: workspace.accountId,
+      organizationId: workspace.organizationId,
     });
     expect(isDocProjection(snapshot.content) && snapshot.content.blocks).toEqual([seedBlock]);
   });

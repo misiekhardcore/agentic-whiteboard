@@ -5,7 +5,7 @@ import { broadcastChanges, BROADCAST_TIMEOUT_MS } from "./broadcast";
 const target = { url: "http://127.0.0.1:8000", key: "sb_secret_server" };
 
 const batches = [
-  { topic: "app:org:account-9", keys: ["workspaces", "workspace:ws-1"] },
+  { topic: "app:org:org-9", keys: ["workspaces", "workspace:ws-1"] },
   { topic: "app:user:user-1", keys: ["organization"] },
 ];
 
@@ -56,7 +56,7 @@ describe("broadcastChanges", () => {
     const first = jsonOf(calls[0] as Call);
     expect(first.messages).toEqual([
       {
-        topic: "app:org:account-9",
+        topic: "app:org:org-9",
         event: "changes",
         private: true,
         payload: { keys: ["workspaces", "workspace:ws-1"], at: at.toISOString() },

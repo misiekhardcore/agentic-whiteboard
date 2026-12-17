@@ -103,7 +103,7 @@ describe("a canvas board that is already open", () => {
       audience: "canvas",
       userId: "user-1",
       roomId,
-      accountId: "account-1",
+      organizationId: "org-1",
       permission: "write",
       readOnly: false,
     });
@@ -137,7 +137,7 @@ describe("a canvas board that is already open", () => {
       method: "POST",
       headers: authorization,
       body: JSON.stringify({
-        actor: { type: "user", userId: "user-1", accountId: "account-1" },
+        actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "org-1" },
         idempotencyKey: "op-live-shape",
         ops: [
           {
