@@ -121,6 +121,5 @@ owner/admin            web (Next)                          agent
 - Other organization secrets, such as custom environment variables, as more
   use cases in the same table once they share the endpoint shape.
 - A test call from the settings card.
-- A per-run reference to the secret it used, once the agent reads organization
-  secrets at run time.
+- A per-run reference to the organization secret a run used.
 - A credits ledger over the run columns.

@@ -3,7 +3,9 @@ import { AIMessage, HumanMessage, SystemMessage } from "@langchain/core/messages
 import type { BaseMessage } from "@langchain/core/messages";
 import { type Environment, envValue } from "@v2/config/env/read";
 import { CHAT_TITLE_MAX } from "@v2/contracts";
+import type { SecretStores } from "@v2/db";
 
+import { chatModelForOrganization, modelFromStoredSecret } from "./model";
 import { chatModelFromEnvironment, chatSelectionFromEnvironment } from "./providers";
 
 export const TITLE_SOURCE_MAX_LENGTH = 2_000;
@@ -30,6 +32,40 @@ export function titleModelFromEnvironment(
     maxRetries: 0,
     ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
   });
+}
+
+export async function titleModelForOrganization(input: {
+  organizationId: string;
+  secrets: SecretStores | null;
+  env?: TitleModelEnvironment;
+  fallbackModel?: BaseChatModel | null;
+}): Promise<BaseChatModel | null> {
+  const env = input.env ?? process.env;
+  const secret =
+    input.secrets === null
+      ? null
+      : await input.secrets.findOne({
+          organizationId: input.organizationId,
+          useCase: "title",
+        });
+  const reasoningEffort = envValue(env, "TITLE_AI_REASONING_EFFORT");
+  const options = {
+    maxRetries: 0,
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+  };
+
+  if (secret !== null) return modelFromStoredSecret({ secret, env, options });
+
+  try {
+    const selection = chatSelectionFromEnvironment(env, "TITLE");
+    if (selection !== null) return chatModelFromEnvironment(env, selection, options);
+  } catch (error) {
+    console.error("[ai] titles", error);
+  }
+
+  if (input.fallbackModel !== undefined) return input.fallbackModel;
+
+  return chatModelForOrganization(input);
 }
 
 export function isFirstTurn(messages: readonly BaseMessage[]): boolean {

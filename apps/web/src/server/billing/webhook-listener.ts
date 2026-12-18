@@ -1,6 +1,8 @@
 import { type Environment, envValue } from "@v2/config/env/read";
 
 export const STRIPE_WEBHOOK_EVENTS = [
+  "checkout.session.completed",
+  "checkout.session.async_payment_succeeded",
   "customer.subscription.created",
   "customer.subscription.updated",
   "customer.subscription.deleted",
@@ -17,11 +19,6 @@ export function stripeListenArgs(webOrigin: string): string[] {
     "--events",
     STRIPE_WEBHOOK_EVENTS.join(","),
   ];
-}
-
-export function signingSecretFromListenOutput(text: string): string | null {
-  const match = /webhook signing secret is (whsec_[A-Za-z0-9]+)/.exec(text);
-  return match?.[1] ?? null;
 }
 
 export function webhookConfigurationWarning(env: Environment): string | null {

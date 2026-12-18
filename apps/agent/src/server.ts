@@ -12,6 +12,7 @@ import type {
   WorkspaceReader,
 } from "@v2/capabilities";
 import { required } from "@v2/config/env/read";
+import type { Environment } from "@v2/config/env/read";
 import {
   CHAT_BRANCH_MISSING,
   CHAT_BRANCH_UNFINISHED,
@@ -26,11 +27,12 @@ import {
   createAgentStore,
   createBillingStore,
   createDatabase,
+  createSecretStore,
   createThreadStore,
   createWorkspaceStore,
   helpStores,
 } from "@v2/db";
-import type { AgentRun, AgentStores, ThreadRecord, ThreadStores } from "@v2/db";
+import type { AgentRun, AgentStores, SecretStores, ThreadRecord, ThreadStores } from "@v2/db";
 import {
   authorizeServiceRequest,
   readJson as readJsonBody,
@@ -50,8 +52,12 @@ import {
 } from "./agent/graph";
 import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
 import { branchPrefix, lastHumanText, messageTarget, toUiMessages } from "./agent/messages";
-import { modelFromEnvironment } from "./agent/model";
-import { isFirstTurn, nameThread, titleModelFromEnvironment } from "./agent/title";
+import {
+  ModelBaseUrlMissingError,
+  ModelKeyUnreadableError,
+  chatModelForOrganization,
+} from "./agent/model";
+import { isFirstTurn, nameThread, titleModelForOrganization } from "./agent/title";
 import { agentWorkspaces, createToolCatalog } from "./agent/tools";
 import type { AgentRunContext, ToolCatalog } from "./agent/tools";
 import { helpEmbeddingsFromEnvironment } from "./help/embeddings";
@@ -76,6 +82,8 @@ export type AgentServerOptions = {
   threads?: ThreadStores;
   now?: () => Date;
   newId?: () => string;
+  secrets?: SecretStores;
+  env?: Environment;
   heartbeatIntervalMs?: number;
   reapIntervalMs?: number;
   leaseSeconds?: number;
@@ -83,8 +91,10 @@ export type AgentServerOptions = {
 
 type Resolved = {
   store: AgentStores;
-  model: BaseChatModel | null;
-  titleModel: BaseChatModel | null;
+  model: BaseChatModel | null | undefined;
+  titleModel: BaseChatModel | null | undefined;
+  secrets: SecretStores | null;
+  env: Environment;
   catalog: ToolCatalog;
   checkpointer: BaseCheckpointSaver | null;
   threads: ThreadStores | null;
@@ -160,6 +170,10 @@ const FAILURE_COPY: Record<string, string> = {
     "This request is more than the model can take right now: the conversation is long, or the model is close to its per-minute limit. Try again in a minute, or start a new conversation.",
   "step-budget-exhausted": "That took more steps than one turn allows. Try a narrower request.",
   "model-rate-limited": "The model is at its rate limit right now. Try again in a minute.",
+  "model-key-unreadable":
+    "The organization's stored model key cannot be read. Save the key again in the organization settings.",
+  "model-base-url-missing":
+    "The organization's stored model secret needs a base URL. Save the base URL in the organization settings.",
   "service-error": "The agent failed before it finished. Try again.",
 };
 
@@ -252,11 +266,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       (options.store === undefined ? createPostgresCheckpointer(databaseUrl!) : null);
     const threads =
       options.threads ?? (databaseHandle === undefined ? null : createThreadStore(databaseHandle));
-    const model = options.model !== undefined ? options.model : modelFromEnvironment();
-    const titleModel =
-      options.titleModel !== undefined
-        ? options.titleModel
-        : (titleModelFromEnvironment() ?? model);
+    const env = options.env ?? process.env;
+    const secrets =
+      options.secrets ?? (databaseHandle === undefined ? null : createSecretStore(databaseHandle));
+    const model = options.model;
+    const titleModel = options.titleModel;
 
     const catalog =
       options.catalog ??
@@ -284,6 +298,8 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       store,
       model,
       titleModel,
+      secrets,
+      env,
       catalog,
       checkpointer,
       threads,
@@ -318,9 +334,32 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     };
   }
 
-  function graphFor(deps: Resolved, run: AgentRun): AgentGraphDependencies {
+  async function chatModelFor(
+    deps: Resolved,
+    organizationId: string,
+  ): Promise<BaseChatModel | null> {
+    if (deps.model !== undefined) return deps.model;
+
+    return chatModelForOrganization({ organizationId, secrets: deps.secrets, env: deps.env });
+  }
+
+  async function titleModelFor(
+    deps: Resolved,
+    organizationId: string,
+  ): Promise<BaseChatModel | null> {
+    if (deps.titleModel !== undefined) return deps.titleModel;
+
+    return titleModelForOrganization({
+      organizationId,
+      secrets: deps.secrets,
+      env: deps.env,
+      ...(deps.model === undefined ? {} : { fallbackModel: deps.model }),
+    });
+  }
+
+  function graphFor(deps: Resolved, run: AgentRun, model: BaseChatModel): AgentGraphDependencies {
     return {
-      model: deps.model as BaseChatModel,
+      model,
       catalog: deps.catalog,
       authority: authorityFor(deps, run.id),
       checkpointer: deps.checkpointer as BaseCheckpointSaver,
@@ -355,7 +394,17 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
   }
 
   async function nameThreadAfterTurn(deps: Resolved, run: AgentRun): Promise<void> {
-    if (deps.threads === null || deps.checkpointer === null || deps.titleModel === null) return;
+    if (deps.threads === null || deps.checkpointer === null) return;
+
+    let model: BaseChatModel | null;
+    try {
+      model = await titleModelFor(deps, run.organizationId);
+    } catch (error) {
+      console.error("[ai] titles", error);
+      return;
+    }
+
+    if (model === null) return;
 
     const messages = await threadMessages(deps, run.conversationId);
     if (!isFirstTurn(messages)) return;
@@ -363,7 +412,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     await nameThread({
       threadId: run.conversationId,
       messages,
-      model: deps.titleModel,
+      model,
       threads: deps.threads,
     });
   }
@@ -479,6 +528,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
   async function advance<T>(
     deps: Resolved,
     run: AgentRun,
+    model: BaseChatModel,
     step: (graph: AgentGraphDependencies) => Promise<T>,
   ): Promise<T> {
     const holder = `agent-${process.pid}-${deps.newId()}`;
@@ -507,7 +557,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
     try {
       return await step({
-        model: deps.model as BaseChatModel,
+        model,
         catalog: deps.catalog,
         authority: authorityFor(deps, run.id),
         checkpointer: deps.checkpointer as BaseCheckpointSaver,
@@ -561,7 +611,25 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
-    if (deps.model === null || deps.checkpointer === null) {
+    let model: BaseChatModel | null;
+    try {
+      model = await chatModelFor(deps, run.organizationId);
+    } catch (error) {
+      if (error instanceof ModelKeyUnreadableError || error instanceof ModelBaseUrlMissingError) {
+        await deps.store.finishRun({
+          runId: run.id,
+          status: "failed",
+          reason: error.code,
+          now: deps.now(),
+        });
+        sendJson(response, 503, { error: failureCopy(error.code) });
+        return;
+      }
+
+      throw error;
+    }
+
+    if (model === null || deps.checkpointer === null) {
       await deps.store.finishRun({
         runId: run.id,
         status: "failed",
@@ -577,7 +645,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const stream = createUIMessageStream({
       execute: async ({ writer }) => {
         try {
-          const outcome = await advance(deps, run, async (graph) => {
+          const outcome = await advance(deps, run, model, async (graph) => {
             const turn = await streamAgentTurn(graph, text, { retry });
             writer.merge(turn.stream);
 
@@ -666,14 +734,26 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
-    if (deps.model === null || deps.checkpointer === null) {
+    let model: BaseChatModel | null;
+    try {
+      model = await chatModelFor(deps, run.organizationId);
+    } catch (error) {
+      if (error instanceof ModelKeyUnreadableError || error instanceof ModelBaseUrlMissingError) {
+        sendJson(response, 503, { error: failureCopy(error.code) });
+        return;
+      }
+
+      throw error;
+    }
+
+    if (model === null || deps.checkpointer === null) {
       sendJson(response, 503, {
         error: "The agent's model is not configured for this deployment.",
       });
       return;
     }
 
-    const parked = await pendingApprovals(graphFor(deps, run));
+    const parked = await pendingApprovals(graphFor(deps, run, model));
     const target = parked.find((call) => call.toolCallId === toolCallId);
 
     if (target === undefined) {
@@ -696,7 +776,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     };
     let outcome: AgentOutcome;
     try {
-      outcome = await advance(deps, reopened, (graph) => resumeAgentTurn(graph, answer));
+      outcome = await advance(deps, reopened, model, (graph) => resumeAgentTurn(graph, answer));
     } catch (error) {
       console.error("[agent] approval resume failed", error);
       await closeRun(deps, reopened, { status: "failed", reason: "service-error" });

@@ -3,10 +3,13 @@ import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { ChatGroq } from "@langchain/groq";
 import { ChatOpenRouter } from "@langchain/openrouter";
 import type { Environment } from "@v2/config/env/read";
+import { seal } from "@v2/secrets";
 import { describe, expect, it } from "vitest";
 
-import { modelFromEnvironment } from "./model";
-import { titleModelFromEnvironment } from "./title";
+import { KEK, KEK_BASE64, aSecret, memorySecrets } from "../test-support/memory-secrets";
+
+import { ModelKeyUnreadableError, chatModelForOrganization, modelFromEnvironment } from "./model";
+import { titleModelForOrganization, titleModelFromEnvironment } from "./title";
 
 function maxRetriesOf(model: BaseChatModel): number | undefined {
   return (model.caller as unknown as { maxRetries?: number }).maxRetries;
@@ -61,6 +64,156 @@ function titleEnvironment(env: Environment): Environment {
     TITLE_AI_MODEL: env.CHAT_AI_MODEL,
   };
 }
+
+describe("choosing a model from an organization secret", () => {
+  it("uses the organization's chat secret before the deployment environment", async () => {
+    const secrets = memorySecrets([aSecret()]);
+
+    const model = await chatModelForOrganization({
+      organizationId: "org-1",
+      secrets: secrets.store,
+      env: {
+        MODEL_KEY_KEK: KEK_BASE64,
+        CHAT_AI_PROVIDER: "openai",
+        CHAT_AI_MODEL: "deployment-model",
+        OPENAI_API_KEY: "deployment-key",
+        OPENAI_BASE_URL: "https://deployment.example/v1",
+      },
+    });
+
+    if (!(model instanceof ChatOpenRouter)) {
+      throw new Error("the agent did not build a ChatOpenRouter from the stored secret");
+    }
+
+    expect(model.baseURL).toBe("https://org.example/v1");
+    expect(model.model).toBe("org-model");
+  });
+
+  it("falls back to the deployment environment when the organization has no secret", async () => {
+    const secrets = memorySecrets([]);
+
+    const model = await chatModelForOrganization({
+      organizationId: "org-1",
+      secrets: secrets.store,
+      env: {
+        CHAT_AI_PROVIDER: "openrouter",
+        CHAT_AI_MODEL: "deployment-model",
+        OPENROUTER_API_KEY: "deployment-key",
+        OPENROUTER_BASE_URL: "https://deployment.example/v1",
+      },
+    });
+
+    if (!(model instanceof ChatOpenRouter)) {
+      throw new Error("the agent did not build a ChatOpenRouter from the environment");
+    }
+
+    expect(model.baseURL).toBe("https://deployment.example/v1");
+    expect(model.model).toBe("deployment-model");
+  });
+
+  it("refuses a stored key that cannot be opened with the deployment master key", async () => {
+    const secrets = memorySecrets([
+      aSecret({
+        keyCiphertext: seal("org-secret-key", { kek: KEK, organizationId: "another-org" }),
+      }),
+    ]);
+
+    await expect(
+      chatModelForOrganization({
+        organizationId: "org-1",
+        secrets: secrets.store,
+        env: {
+          MODEL_KEY_KEK: KEK_BASE64,
+          CHAT_AI_PROVIDER: "openai",
+          CHAT_AI_MODEL: "deployment-model",
+          OPENAI_API_KEY: "deployment-key",
+          OPENAI_BASE_URL: "https://deployment.example/v1",
+        },
+      }),
+    ).rejects.toMatchObject({ code: "model-key-unreadable" });
+  });
+
+  it("refuses a stored secret without a base URL", async () => {
+    const secrets = memorySecrets([aSecret({ baseUrl: null })]);
+
+    await expect(
+      chatModelForOrganization({
+        organizationId: "org-1",
+        secrets: secrets.store,
+        env: {
+          MODEL_KEY_KEK: KEK_BASE64,
+          CHAT_AI_PROVIDER: "openai",
+          CHAT_AI_MODEL: "deployment-model",
+          OPENAI_API_KEY: "deployment-key",
+          OPENAI_BASE_URL: "https://deployment.example/v1",
+        },
+      }),
+    ).rejects.toMatchObject({ code: "model-base-url-missing" });
+  });
+
+  it("refuses a stored key when the deployment has no master key", async () => {
+    const secrets = memorySecrets([aSecret()]);
+
+    await expect(
+      chatModelForOrganization({
+        organizationId: "org-1",
+        secrets: secrets.store,
+        env: {
+          CHAT_AI_PROVIDER: "openai",
+          CHAT_AI_MODEL: "deployment-model",
+          OPENAI_API_KEY: "deployment-key",
+          OPENAI_BASE_URL: "https://deployment.example/v1",
+        },
+      }),
+    ).rejects.toBeInstanceOf(ModelKeyUnreadableError);
+  });
+
+  it("uses the organization's title secret before the deployment title environment", async () => {
+    const secrets = memorySecrets([
+      aSecret({
+        useCase: "title",
+        baseUrl: "https://title.example/v1",
+        modelName: "title-model",
+      }),
+    ]);
+
+    const model = await titleModelForOrganization({
+      organizationId: "org-1",
+      secrets: secrets.store,
+      env: {
+        MODEL_KEY_KEK: KEK_BASE64,
+        TITLE_AI_PROVIDER: "openai",
+        TITLE_AI_MODEL: "deployment-title",
+        OPENAI_API_KEY: "deployment-key",
+        OPENAI_BASE_URL: "https://deployment.example/v1",
+      },
+    });
+
+    if (!(model instanceof ChatOpenRouter)) {
+      throw new Error("the agent did not build a ChatOpenRouter from the stored title secret");
+    }
+
+    expect(model.baseURL).toBe("https://title.example/v1");
+    expect(model.model).toBe("title-model");
+  });
+
+  it("falls back to the organization's chat secret when it has no title secret or title environment", async () => {
+    const secrets = memorySecrets([aSecret()]);
+
+    const model = await titleModelForOrganization({
+      organizationId: "org-1",
+      secrets: secrets.store,
+      env: { MODEL_KEY_KEK: KEK_BASE64 },
+    });
+
+    if (!(model instanceof ChatOpenRouter)) {
+      throw new Error("the agent did not fall back to the organization's chat model");
+    }
+
+    expect(model.baseURL).toBe("https://org.example/v1");
+    expect(model.model).toBe("org-model");
+  });
+});
 
 describe("choosing the chat model from the environment", () => {
   it("uses the selected provider, its base url and the use case model", () => {

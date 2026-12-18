@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   STRIPE_WEBHOOK_EVENTS,
-  signingSecretFromListenOutput,
   stripeListenArgs,
   webhookConfigurationWarning,
 } from "./webhook-listener";
@@ -43,6 +42,8 @@ describe("stripeListenArgs", () => {
     );
     expect(args[args.indexOf("--events") + 1]).toBe(STRIPE_WEBHOOK_EVENTS.join(","));
     expect(STRIPE_WEBHOOK_EVENTS).toEqual([
+      "checkout.session.completed",
+      "checkout.session.async_payment_succeeded",
       "customer.subscription.created",
       "customer.subscription.updated",
       "customer.subscription.deleted",
@@ -50,18 +51,5 @@ describe("stripeListenArgs", () => {
       "invoice.payment_succeeded",
       "invoice.payment_failed",
     ]);
-  });
-});
-
-describe("signingSecretFromListenOutput", () => {
-  it("reads the signing secret from the listener banner", () => {
-    const output =
-      "\u001b[K> Ready! Your webhook signing secret is whsec_8cb770f4cf823e0cbe46f70e9296a6a6 (^C to quit)";
-
-    expect(signingSecretFromListenOutput(output)).toBe("whsec_8cb770f4cf823e0cbe46f70e9296a6a6");
-  });
-
-  it("answers null while the banner has not arrived yet", () => {
-    expect(signingSecretFromListenOutput("Getting ready...")).toBeNull();
   });
 });

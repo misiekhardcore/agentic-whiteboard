@@ -27,63 +27,68 @@ export async function applyBillingEvent(
     return { applied: false, reason: "duplicate" };
   }
 
-  switch (event.type) {
-    case "subscription.changed": {
-      await ledger.saveSubscription({
-        owner,
-        subscription: {
-          provider: "stripe",
-          providerCustomerId: event.providerCustomerId ?? "",
-          providerSubscriptionId: event.providerSubscriptionId ?? "",
-          planId: event.planId,
-          status: event.status,
-          seats: event.seats,
-          currentPeriodStart: event.currentPeriodStart,
-          currentPeriodEnd: event.currentPeriodEnd,
-          cancelAtPeriodEnd: event.cancelAtPeriodEnd,
-        },
-      });
-
-      if (GRANTS_PLAN.includes(event.status)) {
-        await ledger.grantEntitlement({
+  try {
+    switch (event.type) {
+      case "subscription.changed": {
+        await ledger.saveSubscription({
           owner,
-          planId: event.planId,
-          seats: event.seats,
-          periodStart: event.currentPeriodStart,
-          periodEnd: event.currentPeriodEnd,
+          subscription: {
+            provider: "stripe",
+            providerCustomerId: event.providerCustomerId ?? "",
+            providerSubscriptionId: event.providerSubscriptionId ?? "",
+            planId: event.planId,
+            status: event.status,
+            seats: event.seats,
+            currentPeriodStart: event.currentPeriodStart,
+            currentPeriodEnd: event.currentPeriodEnd,
+            cancelAtPeriodEnd: event.cancelAtPeriodEnd,
+          },
         });
-      }
-      break;
-    }
 
-    case "subscription.ended": {
-      if (event.providerSubscriptionId !== null) {
-        await ledger.endSubscription({
+        if (GRANTS_PLAN.includes(event.status)) {
+          await ledger.grantEntitlement({
+            owner,
+            planId: event.planId,
+            seats: event.seats,
+            periodStart: event.currentPeriodStart,
+            periodEnd: event.currentPeriodEnd,
+          });
+        }
+        break;
+      }
+
+      case "subscription.ended": {
+        if (event.providerSubscriptionId !== null) {
+          await ledger.endSubscription({
+            owner,
+            providerSubscriptionId: event.providerSubscriptionId,
+            endedAt: event.endedAt,
+          });
+        }
+        break;
+      }
+
+      case "invoice.paid": {
+        await ledger.recordInvoice({ owner, invoice: event.invoice });
+        await ledger.clearPaymentFailure(owner);
+        break;
+      }
+
+      case "invoice.failed": {
+        await ledger.recordPaymentFailure({
           owner,
-          providerSubscriptionId: event.providerSubscriptionId,
-          endedAt: event.endedAt,
+          paymentFailure: {
+            amountCents: event.amountCents,
+            currency: event.currency,
+            failedAt: event.failedAt,
+          },
         });
+        break;
       }
-      break;
     }
-
-    case "invoice.paid": {
-      await ledger.recordInvoice({ owner, invoice: event.invoice });
-      await ledger.clearPaymentFailure(owner);
-      break;
-    }
-
-    case "invoice.failed": {
-      await ledger.recordPaymentFailure({
-        owner,
-        paymentFailure: {
-          amountCents: event.amountCents,
-          currency: event.currency,
-          failedAt: event.failedAt,
-        },
-      });
-      break;
-    }
+  } catch (error) {
+    await ledger.releaseEvent({ id: event.id });
+    throw error;
   }
 
   return { applied: true, reason: "applied" };

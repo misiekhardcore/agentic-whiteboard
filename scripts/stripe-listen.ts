@@ -1,60 +1,34 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 
 import { loadEnvironment } from "@v2/config/env";
-import { envValue } from "@v2/config/env/read";
-import { appEnvFile, mergeEnvironmentText } from "@v2/config/stack";
+import { required } from "@v2/config/env/read";
 
-import {
-  signingSecretFromListenOutput,
-  stripeListenArgs,
-} from "../apps/web/src/server/billing/webhook-listener";
+import { stripeListenArgs } from "../apps/web/src/server/billing/webhook-listener";
 
 import { repositoryRoot } from "./stack-env";
 
 loadEnvironment(repositoryRoot);
 
-const webOrigin = (envValue(process.env, "WEB_URL") ?? "http://localhost:3000").replace(/\/+$/, "");
-const envName = appEnvFile(readdirSync(repositoryRoot));
-const envPath = join(repositoryRoot, envName);
-let envText = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";
-let handled = false;
+const webOrigin = required(
+  process.env,
+  "WEB_URL",
+  "The WEB_URL environment variable is required to run the Stripe webhook listener. Please set it in your environment or in your .env file.",
+);
+const secretKey = required(
+  process.env,
+  "STRIPE_SECRET_KEY",
+  "The STRIPE_SECRET_KEY environment variable is required to run the Stripe webhook listener. Please set it in your environment or in your .env file.",
+);
 
 const child = spawn("stripe", stripeListenArgs(webOrigin), {
   stdio: ["inherit", "pipe", "pipe"],
+  env: { ...process.env, STRIPE_API_KEY: secretKey },
 });
-
-function writeSecret(secret: string): void {
-  handled = true;
-  const merged = mergeEnvironmentText(envText, [["STRIPE_WEBHOOK_SECRET", secret]]);
-
-  if (merged === envText) {
-    console.info(`[stripe] ${envName} already holds the listener's STRIPE_WEBHOOK_SECRET.`);
-    return;
-  }
-
-  writeFileSync(envPath, merged);
-  envText = merged;
-  console.info(
-    `[stripe] wrote STRIPE_WEBHOOK_SECRET to ${envName}. Restart \`pnpm dev\` so the web app reads it.`,
-  );
-}
-
-let banner = "";
 
 child.stdout?.on("data", (chunk: Buffer) => {
   const text = chunk.toString();
   process.stdout.write(text);
-
-  if (handled) return;
-
-  banner += text;
-  if (banner.length > 8_000) banner = banner.slice(-4_000);
-
-  const secret = signingSecretFromListenOutput(banner);
-  if (secret !== null) writeSecret(secret);
 });
 
 child.stderr?.on("data", (chunk: Buffer) => process.stderr.write(chunk));

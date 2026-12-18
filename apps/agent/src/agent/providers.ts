@@ -78,7 +78,15 @@ export function chatModelFromEnvironment(
 ): BaseChatModel {
   const selectedBy = `${selection.useCase}_AI_PROVIDER`;
   const credentials = providerCredentials(env, selection.provider, selectedBy);
-  const { model } = selection;
+
+  return chatModelFromCredentials(credentials, selection.model, options);
+}
+
+export function chatModelFromCredentials(
+  credentials: ProviderCredentials,
+  model: string,
+  options: ChatModelOptions = {},
+): BaseChatModel {
   const maxRetries = options.maxRetries === undefined ? {} : { maxRetries: options.maxRetries };
 
   if (credentials.provider === "openrouter") {

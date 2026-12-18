@@ -244,6 +244,9 @@ importers:
       '@v2/room-client':
         specifier: workspace:*
         version: link:../../packages/room-client
+      '@v2/secrets':
+        specifier: workspace:*
+        version: link:../../packages/secrets
       ai:
         specifier: 7.1.7
         version: 7.1.7(zod@4.6.7)
