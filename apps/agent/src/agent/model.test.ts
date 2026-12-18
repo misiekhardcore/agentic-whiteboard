@@ -1,8 +1,10 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
 import { ChatGroq } from "@langchain/groq";
+import { ChatOpenAI } from "@langchain/openai";
 import { ChatOpenRouter } from "@langchain/openrouter";
 import type { Environment } from "@v2/config/env/read";
+import { MODEL_PROVIDERS } from "@v2/contracts";
 import { seal } from "@v2/secrets";
 import { describe, expect, it } from "vitest";
 
@@ -279,6 +281,25 @@ describe("choosing the chat model from the environment", () => {
       if (model === null) throw new Error(`no model for ${label}`);
 
       expect(maxRetriesOf(model), label).toBe(0);
+    }
+  });
+
+  it("builds a chat client for every provider the contracts list", () => {
+    const expected = {
+      openai: ChatOpenAI,
+      openrouter: ChatOpenRouter,
+      groq: ChatGroq,
+      gemini: ChatGoogleGenerativeAI,
+    };
+
+    for (const provider of MODEL_PROVIDERS) {
+      const model = modelFromEnvironment({
+        CHAT_AI_PROVIDER: provider,
+        CHAT_AI_MODEL: "model-1",
+        [`${provider.toUpperCase()}_API_KEY`]: "key",
+        [`${provider.toUpperCase()}_BASE_URL`]: "https://provider.test",
+      });
+      expect(model, provider).toBeInstanceOf(expected[provider]);
     }
   });
 

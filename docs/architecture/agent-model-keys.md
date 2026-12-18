@@ -48,6 +48,7 @@ columns bolted onto a single row.
 | Authority | Both actions are cells of `can()` in `ORGANIZATION_ACTIONS`: an owner or an admin reads and writes, a member does not. The agent holds no seat, so both are false for it. | One policy table decides. The agent reads the sealed secret directly instead of calling a capability, so it needs no seat and gains no authority. |
 | Mask | The last four characters, stored at write time as `••••1234`. | Computing a mask from the ciphertext is impossible, and computing it at read time needs the plaintext. The mask is written with the value, so it never drifts from it. |
 | Provider | `openai`, `openrouter`, `groq` or `gemini`, for both chat and title. | These are the four clients the agent already builds. A fifth provider is a new branch in one factory, not a new column. |
+| Where the types live | `MODEL_PROVIDERS`, `SECRET_USE_CASES`, `ModelProvider` and `SecretUseCase` are declared in `@v2/contracts`. The agent's `PROVIDER_PREFIXES` map is typed as `Record<ModelProvider, string>`, so a provider added to the contract list fails the agent typecheck until the factory names its environment prefix. | The web page, the capability and the database store all name these values, and the kernel may not import an app. Putting them in the agent package would make the other layers depend on an app. The agent keeps the client factory, and the shared list forces it to cover every provider. |
 | Settings section | Settings → Organization has a **Secrets** card with two forms, **Chat model** and **Title model**. Each form has a provider select, base URL, model name, key and its own save button. A member sees the configured state and mask for both and no form. | Secrets are a section of their own, not fields bolted onto another settings card. Chat and title are edited independently because they are independent rows. |
 | Missing master key | The app boots. A settings save answers "not configured" and the page says so. A run that needs an organization key fails with `model-key-unreadable`. | A deployment without the master key still serves every workspace. It loses only the feature that needs the master key. |
 | No test call | A save does not call the provider. A wrong key shows up as a failure in the chat on the first run. | A provider call on save costs a request per keystroke of the form, and a bad key is not a reason to refuse to store it. |
@@ -70,22 +71,24 @@ columns bolted onto a single row.
 
 ## Flow
 
-```text
-owner/admin            web (Next)                          agent
-    │                     │                                  │
-    ├─ save a secret ────►│ session + can()                  │
-    │  (chat or title)    ├─ seal(key, kek, organizationId) │
-    │                     ├─ upsert organization_secret ────►│ Postgres
-    │◄──── { mask } ───────┤ (organization_id, use_case)      │
-    │                     │                                  │
-    │                     │      run starts                  │
-    │                     │◄─────────────────────────────────┤
-    │                     │                                  ├─ read organization_secret
-    │                     │                                  │  for organization + chat
-    │                     │                                  ├─ open(ciphertext, kek, organizationId)
-    │                     │                                  ├─ ChatOpenAI / ChatGroq / ChatOpenRouter / ChatGemini
-    │                     │                                  ├─ record source, provider, name
-    │                     │                                  │  on agent_run
+```mermaid
+sequenceDiagram
+    actor Owner as Owner or admin
+    participant Web as Web (Next)
+    participant Db as Postgres
+    participant Agent
+
+    Owner->>Web: save a secret (chat or title)
+    Web->>Web: session + can()
+    Web->>Web: seal(key, kek, organizationId)
+    Web->>Db: upsert organization_secret (organization_id, use_case)
+    Web-->>Owner: { mask }
+
+    Web->>Agent: run starts
+    Agent->>Db: read organization_secret for organization + chat
+    Agent->>Agent: open(ciphertext, kek, organizationId)
+    Agent->>Agent: ChatOpenAI / ChatGroq / ChatOpenRouter / ChatGemini
+    Agent->>Db: record source, provider, name on agent_run
 ```
 
 ## Failure modes

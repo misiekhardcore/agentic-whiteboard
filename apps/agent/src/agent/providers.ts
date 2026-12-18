@@ -8,25 +8,24 @@ import type { ChatGroqInput } from "@langchain/groq";
 import { ChatOpenAI } from "@langchain/openai";
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { type Environment, envValue, required, requiredAll } from "@v2/config/env/read";
+import type { ModelProvider } from "@v2/contracts";
 
-export const PROVIDER_PREFIXES = {
+export const PROVIDER_PREFIXES: Record<ModelProvider, string> = {
   openai: "OPENAI",
   openrouter: "OPENROUTER",
   groq: "GROQ",
   gemini: "GEMINI",
-} as const;
-
-export type ProviderName = keyof typeof PROVIDER_PREFIXES;
+};
 
 export type ProviderCredentials = {
-  provider: ProviderName;
+  provider: ModelProvider;
   apiKey: string;
   baseUrl: string;
 };
 
 export function providerCredentials(
   env: Environment,
-  provider: ProviderName,
+  provider: ModelProvider,
   selectedBy: string,
 ): ProviderCredentials {
   const prefix = PROVIDER_PREFIXES[provider];
@@ -37,7 +36,7 @@ export function providerCredentials(
 }
 
 export type ChatSelection = {
-  provider: ProviderName;
+  provider: ModelProvider;
   model: string;
   useCase: "CHAT" | "TITLE";
 };
@@ -46,21 +45,21 @@ export function chatSelectionFromEnvironment(
   env: Environment,
   useCase: "CHAT" | "TITLE",
 ): ChatSelection | null {
-  const providerName = `${useCase}_AI_PROVIDER`;
+  const ModelProvider = `${useCase}_AI_PROVIDER`;
   const modelName = `${useCase}_AI_MODEL`;
-  if (envValue(env, providerName) === undefined && envValue(env, modelName) === undefined) {
+  if (envValue(env, ModelProvider) === undefined && envValue(env, modelName) === undefined) {
     return null;
   }
 
   const selected = requiredAll(
     env,
-    [providerName, modelName] as const,
+    [ModelProvider, modelName] as const,
     (missing) =>
-      `${missing.join(" and ")} ${missing.length === 1 ? "is" : "are"} required: set both ${providerName} and ${modelName}.`,
+      `${missing.join(" and ")} ${missing.length === 1 ? "is" : "are"} required: set both ${ModelProvider} and ${modelName}.`,
   );
 
   return {
-    provider: selected[providerName] as ProviderName,
+    provider: selected[ModelProvider] as ModelProvider,
     model: selected[modelName] as string,
     useCase,
   };
