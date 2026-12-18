@@ -1,15 +1,10 @@
-import type { Actor } from "@v2/contracts";
+import type { Actor, ModelProvider } from "@v2/contracts";
 import { open } from "@v2/secrets";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
-import type { CapabilityContext, ModelConfigRecord, OrganizationGateway } from "../context";
-import {
-  invoke,
-  isPreparedCall,
-  organizationModelConfigRead,
-  organizationModelConfigWrite,
-} from "../index";
+import type { CapabilityContext, OrganizationGateway, OrganizationSecretRecord } from "../context";
+import { invoke, isPreparedCall, organizationSecretRead, organizationSecretWrite } from "../index";
 
 const KEK = Buffer.alloc(32, 7);
 const KEK_BASE64 = KEK.toString("base64");
@@ -42,12 +37,13 @@ const agent: Actor = {
   memberId: "member-1",
 };
 
-const existingRecord: ModelConfigRecord = {
+const chatSecret: OrganizationSecretRecord = {
   organizationId: "org-1",
+  useCase: "chat",
   provider: "openai",
   baseUrl: "https://api.openai.com/v1",
   modelName: "gpt-4.1-mini",
-  keyCiphertext: "v1:existing-ciphertext",
+  keyCiphertext: "v1:chat-ciphertext",
   keyMask: "••••1234",
   updatedByUserId: "user-1",
   updatedAt: SAVED_AT,
@@ -55,15 +51,29 @@ const existingRecord: ModelConfigRecord = {
   lastFailedAt: FAILED_AT,
 };
 
+const titleSecret: OrganizationSecretRecord = {
+  organizationId: "org-1",
+  useCase: "title",
+  provider: "gemini",
+  baseUrl: null,
+  modelName: "gemini-2.0-flash",
+  keyCiphertext: "v1:title-ciphertext",
+  keyMask: "••••5678",
+  updatedByUserId: "user-1",
+  updatedAt: SAVED_AT,
+  lastFailureReason: null,
+  lastFailedAt: null,
+};
+
 type TestGateway = OrganizationGateway & {
-  saved: ModelConfigRecord[];
+  saved: OrganizationSecretRecord[];
 };
 
 function gateway(
   role: "owner" | "admin" | "member",
-  record: ModelConfigRecord | null = null,
+  records: OrganizationSecretRecord[] = [],
 ): TestGateway {
-  const saved: ModelConfigRecord[] = [];
+  const saved: OrganizationSecretRecord[] = [];
   const base: OrganizationGateway = {
     facts: () => Promise.resolve({ emailVerified: true, ownedOrganizations: 1 }),
     view: () => Promise.resolve(null),
@@ -82,8 +92,8 @@ function gateway(
     changeRole: () => Promise.resolve(),
     rename: () => Promise.resolve(),
     setLogo: () => Promise.resolve(),
-    modelConfig: () => Promise.resolve(record),
-    saveModelConfig: (next) => {
+    secrets: () => Promise.resolve(records),
+    saveSecret: (next) => {
       saved.push(next);
       return Promise.resolve();
     },
@@ -107,57 +117,80 @@ afterEach(() => {
   else process.env.MODEL_KEY_KEK = previousKek;
 });
 
-describe("organization.modelConfig.read", () => {
-  it("returns an unconfigured view when the organization has no row", async () => {
-    const result = await invoke(organizationModelConfigRead, context(owner, gateway("owner")), {});
+describe("organization.secret.read", () => {
+  it("returns unconfigured views when the organization has no secrets", async () => {
+    const result = await invoke(organizationSecretRead, context(owner, gateway("owner")), {});
 
     expect(result).toMatchObject({
       ok: true,
       view: {
-        mask: "",
-        provider: "openai",
-        baseUrl: null,
-        modelName: "",
-        configured: false,
-        lastFailureReason: null,
-        lastFailedAt: null,
+        chat: {
+          mask: "",
+          provider: "openai",
+          baseUrl: null,
+          modelName: "",
+          configured: false,
+          lastFailureReason: null,
+          lastFailedAt: null,
+        },
+        title: {
+          mask: "",
+          provider: "openai",
+          baseUrl: null,
+          modelName: "",
+          configured: false,
+          lastFailureReason: null,
+          lastFailedAt: null,
+        },
       },
     });
   });
 
-  it("returns the safe view with the mask and last failure but no key or ciphertext", async () => {
+  it("returns the safe views for chat and title with no key or ciphertext", async () => {
     for (const actor of [owner, admin, member]) {
       const result = await invoke(
-        organizationModelConfigRead,
-        context(actor, gateway("owner", existingRecord)),
+        organizationSecretRead,
+        context(actor, gateway("owner", [chatSecret, titleSecret])),
         {},
       );
 
       expect(result).toMatchObject({
         ok: true,
         view: {
-          mask: "••••1234",
-          provider: "openai",
-          baseUrl: "https://api.openai.com/v1",
-          modelName: "gpt-4.1-mini",
-          configured: true,
-          lastFailureReason: "model-unauthorized: invalid api key",
-          lastFailedAt: FAILED_AT.toISOString(),
+          chat: {
+            mask: "••••1234",
+            provider: "openai",
+            baseUrl: "https://api.openai.com/v1",
+            modelName: "gpt-4.1-mini",
+            configured: true,
+            lastFailureReason: "model-unauthorized: invalid api key",
+            lastFailedAt: FAILED_AT.toISOString(),
+          },
+          title: {
+            mask: "••••5678",
+            provider: "gemini",
+            baseUrl: null,
+            modelName: "gemini-2.0-flash",
+            configured: true,
+            lastFailureReason: null,
+            lastFailedAt: null,
+          },
         },
       });
       if (!result.ok) throw new Error("expected the read to succeed");
       expect(result.view).not.toHaveProperty("key");
-      expect(result.view).not.toHaveProperty("keyCiphertext");
-      expect(JSON.stringify(result)).not.toContain(existingRecord.keyCiphertext);
+      expect(JSON.stringify(result)).not.toContain(chatSecret.keyCiphertext);
+      expect(JSON.stringify(result)).not.toContain(titleSecret.keyCiphertext);
     }
   });
 });
 
-describe("organization.modelConfig.write", () => {
-  it("seals the key, stores the last four characters and records who saved it", async () => {
+describe("organization.secret.write", () => {
+  it("seals a chat key, stores the last four characters and records who saved it", async () => {
     const organizations = gateway("owner");
 
-    const result = await invoke(organizationModelConfigWrite, context(owner, organizations), {
+    const result = await invoke(organizationSecretWrite, context(owner, organizations), {
+      useCase: "chat",
       provider: "groq",
       baseUrl: "https://api.groq.com/openai/v1",
       modelName: "llama-3.3-70b-versatile",
@@ -169,6 +202,7 @@ describe("organization.modelConfig.write", () => {
     const saved = organizations.saved[0];
     if (saved === undefined) throw new Error("expected the write to save");
     expect(saved.organizationId).toBe("org-1");
+    expect(saved.useCase).toBe("chat");
     expect(saved.provider).toBe("groq");
     expect(saved.baseUrl).toBe("https://api.groq.com/openai/v1");
     expect(saved.modelName).toBe("llama-3.3-70b-versatile");
@@ -181,10 +215,31 @@ describe("organization.modelConfig.write", () => {
     expect(saved.updatedAt).toBeInstanceOf(Date);
   });
 
-  it("lets an admin save the settings", async () => {
+  it("saves a title secret for every supported provider", async () => {
+    for (const provider of ["openai", "openrouter", "groq", "gemini"] satisfies ModelProvider[]) {
+      const organizations = gateway("owner");
+
+      const result = await invoke(organizationSecretWrite, context(owner, organizations), {
+        useCase: "title",
+        provider,
+        baseUrl: "https://provider.example/v1",
+        modelName: "title-model",
+        key: `sk-${provider}-1234`,
+      });
+
+      expect(result).toMatchObject({ ok: true, mask: "••••1234" });
+      const saved = organizations.saved[0];
+      if (saved === undefined) throw new Error("expected the write to save");
+      expect(saved.useCase).toBe("title");
+      expect(saved.provider).toBe(provider);
+    }
+  });
+
+  it("lets an admin save the secrets", async () => {
     const organizations = gateway("admin");
 
-    const result = await invoke(organizationModelConfigWrite, context(admin, organizations), {
+    const result = await invoke(organizationSecretWrite, context(admin, organizations), {
+      useCase: "chat",
       provider: "openai",
       baseUrl: null,
       modelName: "gpt-4.1-mini",
@@ -198,7 +253,8 @@ describe("organization.modelConfig.write", () => {
   it("refuses a member and saves nothing", async () => {
     const organizations = gateway("member");
 
-    const result = await invoke(organizationModelConfigWrite, context(member, organizations), {
+    const result = await invoke(organizationSecretWrite, context(member, organizations), {
+      useCase: "chat",
       provider: "openai",
       baseUrl: null,
       modelName: "gpt-4.1-mini",
@@ -213,7 +269,8 @@ describe("organization.modelConfig.write", () => {
     delete process.env.MODEL_KEY_KEK;
     const organizations = gateway("owner");
 
-    const result = await invoke(organizationModelConfigWrite, context(owner, organizations), {
+    const result = await invoke(organizationSecretWrite, context(owner, organizations), {
+      useCase: "chat",
       provider: "openai",
       baseUrl: null,
       modelName: "gpt-4.1-mini",
@@ -226,10 +283,11 @@ describe("organization.modelConfig.write", () => {
     expect(organizations.saved).toEqual([]);
   });
 
-  it("keeps the stored key and mask when the key field is empty", async () => {
-    const organizations = gateway("owner", existingRecord);
+  it("keeps the stored key and mask for that use case when the key field is empty", async () => {
+    const organizations = gateway("owner", [chatSecret, titleSecret]);
 
-    const result = await invoke(organizationModelConfigWrite, context(owner, organizations), {
+    const result = await invoke(organizationSecretWrite, context(owner, organizations), {
+      useCase: "chat",
       provider: "openai",
       baseUrl: "https://api.openai.com/v1",
       modelName: "gpt-4.1-mini",
@@ -239,31 +297,34 @@ describe("organization.modelConfig.write", () => {
     expect(result).toMatchObject({ ok: true, mask: "••••1234" });
     const saved = organizations.saved[0];
     if (saved === undefined) throw new Error("expected the write to save");
-    expect(saved.keyCiphertext).toBe(existingRecord.keyCiphertext);
-    expect(saved.keyMask).toBe(existingRecord.keyMask);
+    expect(saved.keyCiphertext).toBe(chatSecret.keyCiphertext);
+    expect(saved.keyMask).toBe(chatSecret.keyMask);
   });
 
   it("keeps the stored key when the mask is posted back as the key", async () => {
-    const organizations = gateway("owner", existingRecord);
+    const organizations = gateway("owner", [titleSecret]);
 
-    const result = await invoke(organizationModelConfigWrite, context(owner, organizations), {
-      provider: "openai",
+    const result = await invoke(organizationSecretWrite, context(owner, organizations), {
+      useCase: "title",
+      provider: "gemini",
       baseUrl: null,
-      modelName: "gpt-4.1",
-      key: existingRecord.keyMask,
+      modelName: "gemini-2.5-flash",
+      key: titleSecret.keyMask,
     });
 
-    expect(result).toMatchObject({ ok: true, mask: "••••1234" });
+    expect(result).toMatchObject({ ok: true, mask: "••••5678" });
     const saved = organizations.saved[0];
     if (saved === undefined) throw new Error("expected the write to save");
-    expect(saved.keyCiphertext).toBe(existingRecord.keyCiphertext);
-    expect(saved.keyMask).toBe(existingRecord.keyMask);
+    expect(saved.keyCiphertext).toBe(titleSecret.keyCiphertext);
+    expect(saved.keyMask).toBe(titleSecret.keyMask);
+    expect(saved.modelName).toBe("gemini-2.5-flash");
   });
 
-  it("refuses an empty key when no key has been stored yet", async () => {
-    const organizations = gateway("owner");
+  it("refuses an empty key when that use case has no stored key yet", async () => {
+    const organizations = gateway("owner", [chatSecret]);
 
-    const result = await invoke(organizationModelConfigWrite, context(owner, organizations), {
+    const result = await invoke(organizationSecretWrite, context(owner, organizations), {
+      useCase: "title",
       provider: "openai",
       baseUrl: null,
       modelName: "gpt-4.1-mini",
@@ -277,28 +338,29 @@ describe("organization.modelConfig.write", () => {
   it("answers the agent instead of writing", async () => {
     const organizations = gateway("owner");
     const input = {
-      provider: "openai",
+      useCase: "chat" as const,
+      provider: "openai" as const,
       baseUrl: null,
       modelName: "gpt-4.1-mini",
       key: "sk-live-0000",
     };
 
-    const authorization = await organizationModelConfigWrite.call.authorize(
+    const authorization = await organizationSecretWrite.call.authorize(
       context(agent, organizations),
       input,
     );
     expect(isPreparedCall(authorization) && authorization.row).toBe(AGENT_CALL);
 
-    const result = await invoke(organizationModelConfigWrite, context(agent, organizations), input);
+    const result = await invoke(organizationSecretWrite, context(agent, organizations), input);
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
-    expect(result.error).toBe(AGENT_ANSWERS["organization.modelConfig.write"]);
+    expect(result.error).toBe(AGENT_ANSWERS["organization.secret.write"]);
     expect(organizations.saved).toEqual([]);
   });
 
   it("publishes the change to the organization", () => {
-    expect(organizationModelConfigWrite.changes?.({ mask: "••••1234" })).toEqual([
+    expect(organizationSecretWrite.changes?.({ mask: "••••1234" })).toEqual([
       { key: "organization", scope: "organization" },
     ]);
   });

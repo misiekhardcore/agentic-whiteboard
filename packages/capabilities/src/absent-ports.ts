@@ -49,8 +49,8 @@ export const absentPorts = {
     changeRole: absent,
     rename: absent,
     setLogo: absent,
-    modelConfig: absent,
-    saveModelConfig: absent,
+    secrets: absent,
+    saveSecret: absent,
   },
   people: {
     profile: absent,

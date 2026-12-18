@@ -1,6 +1,6 @@
 "use server";
 
-import { isRole, MODEL_PROVIDERS } from "@v2/contracts";
+import { isRole, MODEL_PROVIDERS, SECRET_USE_CASES } from "@v2/contracts";
 import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -12,8 +12,8 @@ import type {
   RemoveMemberFormState,
   ResendVerificationFormState,
   SwitchOrganizationFormState,
-  UpdateModelConfigFormState,
   UpdateOrganizationFormState,
+  UpdateSecretFormState,
 } from "./formState";
 
 import { routes, signInPath } from "@/src/routes";
@@ -24,8 +24,8 @@ import {
   inviteMember,
   removeMember,
   switchOrganization,
-  updateModelConfig,
   updateOrganization,
+  updateSecret,
 } from "@/src/server/identity/organizations";
 import { resendVerification } from "@/src/server/identity/verification";
 
@@ -184,18 +184,23 @@ export async function updateOrganizationAction(
   return { error: null, notice: result.notice };
 }
 
-export async function updateModelConfigAction(
-  _previous: UpdateModelConfigFormState,
+export async function updateSecretAction(
+  _previous: UpdateSecretFormState,
   formData: FormData,
-): Promise<UpdateModelConfigFormState> {
+): Promise<UpdateSecretFormState> {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardOrganization));
+
+  const useCaseValue = field(formData, "useCase");
+  const useCase = SECRET_USE_CASES.find((option) => option === useCaseValue);
+  if (useCase === undefined) return { error: "Choose a secret." };
 
   const providerValue = field(formData, "provider");
   const provider = MODEL_PROVIDERS.find((option) => option === providerValue);
   if (provider === undefined) return { error: "Choose a provider." };
 
-  const result = await updateModelConfig({
+  const result = await updateSecret({
+    useCase,
     provider,
     baseUrl: field(formData, "baseUrl") || null,
     modelName: field(formData, "modelName"),

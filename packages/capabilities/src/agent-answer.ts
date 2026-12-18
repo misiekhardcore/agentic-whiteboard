@@ -137,21 +137,21 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "organization.modelConfig.read": `I cannot do this for you. The organization's model settings name the provider and the masked API key that bills the organization, and I act inside a turn rather than as its owner or admin.
+  "organization.secret.read": `I cannot do this for you. The organization's secrets name the chat and title providers and hold their masked API keys, and I act inside a turn rather than as its owner or admin.
 
 What you can do:
 
-1. Open **Settings → Organization** to see the model provider, model name and masked key.
-2. Ask an owner or admin to press **Save model settings** if the settings need to change.
+1. Open **Settings → Organization → Secrets** to see the chat and title providers, model names and masked keys.
+2. Ask an owner or admin to save a secret if it needs to change.
 
 Open [Organization](/dashboard/organization).`,
 
-  "organization.modelConfig.write": `I cannot do this for you. The organization's model settings carry its provider API key, and only an owner or admin may save them.
+  "organization.secret.write": `I cannot do this for you. The organization's secrets carry its provider API keys, and only an owner or admin may save them.
 
 What you can do:
 
-1. Open **Settings → Organization** and choose the **Provider**, **Base URL** and **Model name**.
-2. Enter the API key, or leave the key field empty to keep the stored key, then press **Save model settings**.
+1. Open **Settings → Organization → Secrets** and choose the chat or title secret.
+2. Choose the **Provider**, enter the **Base URL** and **Model name**, and enter the API key or leave it empty to keep the stored key, then press **Save secret**.
 
 Open [Organization](/dashboard/organization).`,
 

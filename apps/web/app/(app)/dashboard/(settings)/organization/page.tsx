@@ -10,7 +10,7 @@ import {
 import { can } from "@v2/capabilities";
 import type { OrganizationSummary, OrganizationView } from "@v2/capabilities";
 import { CHANGE_KEYS } from "@v2/contracts";
-import type { ModelConfigView } from "@v2/contracts";
+import type { OrganizationSecretsView } from "@v2/contracts";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -18,15 +18,15 @@ import { notFound } from "next/navigation";
 import { CreateOrganizationForm } from "./_components/create-organization-form";
 import { InviteMemberForm } from "./_components/invite-member-form";
 import { ChangeRoleForm, RemoveMemberForm } from "./_components/member-controls";
-import { ModelConfigForm } from "./_components/model-config-form";
 import {
   ResendVerificationForm,
   SwitchOrganizationForm,
 } from "./_components/organization-controls";
 import { OrganizationForm } from "./_components/organization-form";
+import { SecretsForm } from "./_components/secrets-form";
 
 import { requireActor } from "@/src/server/identity/actor";
-import { loadModelConfig, loadOrganizationView } from "@/src/server/identity/organizations";
+import { loadOrganizationView, loadSecrets } from "@/src/server/identity/organizations";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 
 export const metadata: Metadata = { title: "Organization" };
@@ -40,17 +40,17 @@ export default async function OrganizationSettingsPage() {
   const view = await loadOrganizationView(session, requestHeaders);
   if (view === null) notFound();
 
-  const modelConfig = await loadModelConfig(session, requestHeaders);
+  const secrets = await loadSecrets(session, requestHeaders);
 
   return (
     <>
       <RefreshOnChanges keys={[CHANGE_KEYS.organization]} />
       {view.organization.personal ? (
-        <PersonalOrganizationSection view={view} modelConfig={modelConfig} session={session} />
+        <PersonalOrganizationSection view={view} secrets={secrets} session={session} />
       ) : (
         <SharedOrganizationSection
           view={view}
-          modelConfig={modelConfig}
+          secrets={secrets}
           session={session}
           personUserId={session.actor.userId}
           personEmail={session.person.email}
@@ -105,18 +105,24 @@ function OrganizationList({
   );
 }
 
-function ModelConfigCard({ view, canEdit }: { view: ModelConfigView | null; canEdit: boolean }) {
+function SecretsCard({
+  view,
+  canEdit,
+}: {
+  view: OrganizationSecretsView | null;
+  canEdit: boolean;
+}) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Agent model</CardTitle>
+        <CardTitle>Secrets</CardTitle>
         <CardDescription>
-          The provider, endpoint and key this organization&apos;s agent runs use. Without a row here
-          the deployment&apos;s model is used.
+          The chat and title providers, endpoints, model names and keys this organization brings.
+          Without a secret for a use case the deployment&apos;s model is used.
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <ModelConfigForm view={view} canEdit={canEdit} />
+        <SecretsForm view={view} canEdit={canEdit} />
       </CardContent>
     </Card>
   );
@@ -124,24 +130,24 @@ function ModelConfigCard({ view, canEdit }: { view: ModelConfigView | null; canE
 
 function PersonalOrganizationSection({
   view,
-  modelConfig,
+  secrets,
   session,
 }: {
   view: OrganizationView;
-  modelConfig: ModelConfigView | null;
+  secrets: OrganizationSecretsView | null;
   session: Awaited<ReturnType<typeof requireActor>>;
 }) {
   const atCap = view.facts.ownedOrganizations >= 1;
   const canEdit =
     session !== null &&
-    can(session.actor, "organization.modelConfig.write", {
+    can(session.actor, "organization.secret.write", {
       organizationId: view.organization.id,
       role: view.role,
     });
 
   return (
     <>
-      <ModelConfigCard view={modelConfig} canEdit={canEdit} />
+      <SecretsCard view={secrets} canEdit={canEdit} />
 
       <Card>
         <CardHeader>
@@ -190,13 +196,13 @@ function PersonalOrganizationSection({
 
 function SharedOrganizationSection({
   view,
-  modelConfig,
+  secrets,
   session,
   personUserId,
   personEmail,
 }: {
   view: OrganizationView;
-  modelConfig: ModelConfigView | null;
+  secrets: OrganizationSecretsView | null;
   session: Awaited<ReturnType<typeof requireActor>>;
   personUserId: string;
   personEmail: string;
@@ -204,8 +210,8 @@ function SharedOrganizationSection({
   const isManager = view.role === "owner" || view.role === "admin";
   const isOwner = view.role === "owner";
   const resource = { organizationId: view.organization.id, role: view.role };
-  const canEditModelConfig =
-    session !== null && can(session.actor, "organization.modelConfig.write", resource);
+  const canEditSecrets =
+    session !== null && can(session.actor, "organization.secret.write", resource);
 
   return (
     <>
@@ -231,7 +237,7 @@ function SharedOrganizationSection({
         </CardContent>
       </Card>
 
-      <ModelConfigCard view={modelConfig} canEdit={canEditModelConfig} />
+      <SecretsCard view={secrets} canEdit={canEditSecrets} />
 
       <Card>
         <CardHeader>

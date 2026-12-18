@@ -34,7 +34,7 @@ export type UpdateOrganizationFormState = {
   notice?: string | null;
 };
 
-export type UpdateModelConfigFormState = {
+export type UpdateSecretFormState = {
   error: string | null;
   notice?: string | null;
 };

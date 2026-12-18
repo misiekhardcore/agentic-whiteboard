@@ -10,9 +10,9 @@ import type { Role } from "@v2/contracts";
 import type { OrganizationViewRow } from "@v2/db";
 
 import { auth } from "./auth";
-import { modelConfigStore } from "./model-config-store";
 import { organizationStore } from "./organization-store";
 import { alreadyAMemberCode } from "./providerCodes";
+import { secretStore } from "./secret-store";
 
 function roleOf(value: string | null): Role {
   return isRole(value) ? value : "member";
@@ -165,9 +165,9 @@ export function organizationGateway(headers?: Headers): OrganizationGateway {
 
     setLogo: ({ organizationId, logo }) => organizationStore().setLogo({ organizationId, logo }),
 
-    modelConfig: (organizationId) => modelConfigStore().find(organizationId),
+    secrets: (organizationId) => secretStore().find(organizationId),
 
-    saveModelConfig: (record) => modelConfigStore().save(record),
+    saveSecret: (record) => secretStore().save(record),
 
     async changeRole({ organizationId, memberId, role }) {
       try {

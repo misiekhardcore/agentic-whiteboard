@@ -37,10 +37,6 @@ import { mediaRead } from "./capabilities/media-read";
 import { memberChangeRole } from "./capabilities/member-change-role";
 import { memberInvite } from "./capabilities/member-invite";
 import { memberRemove } from "./capabilities/member-remove";
-import {
-  organizationModelConfigRead,
-  organizationModelConfigWrite,
-} from "./capabilities/model-config";
 import { moveWorkspace } from "./capabilities/move-workspace";
 import { organizationCreate } from "./capabilities/organization-create";
 import { organizationList } from "./capabilities/organization-list";
@@ -54,6 +50,7 @@ import { readWorkspace } from "./capabilities/read-workspace";
 import { runBudgetRead } from "./capabilities/run-budget";
 import { runReserve } from "./capabilities/run-reserve";
 import { runSettle } from "./capabilities/run-settle";
+import { organizationSecretRead, organizationSecretWrite } from "./capabilities/secret";
 import { sessionRevokeAll } from "./capabilities/session-revoke-all";
 import { updateWorkspace } from "./capabilities/update-workspace";
 import { archiveWorkspace } from "./capabilities/workspace-archive";
@@ -97,8 +94,8 @@ export const capabilities = [
   organizationRead,
   organizationCreate,
   organizationUpdate,
-  organizationModelConfigRead,
-  organizationModelConfigWrite,
+  organizationSecretRead,
+  organizationSecretWrite,
   profileRead,
   profileUpdate,
   preferencesUpdate,

@@ -4,13 +4,19 @@ import {
   memberInvite,
   memberRemove,
   organizationCreate,
-  organizationModelConfigRead,
-  organizationModelConfigWrite,
   organizationRead,
+  organizationSecretRead,
+  organizationSecretWrite,
   organizationUpdate,
 } from "@v2/capabilities";
 import type { OrganizationView } from "@v2/capabilities";
-import type { ModelConfigView, ModelProvider, Refusal, Role } from "@v2/contracts";
+import type {
+  ModelProvider,
+  OrganizationSecretsView,
+  Refusal,
+  Role,
+  SecretUseCase,
+} from "@v2/contracts";
 import type { RateLimitStore } from "@v2/db";
 
 import { capabilityContext } from "../capability-context";
@@ -62,11 +68,11 @@ export async function loadOrganizationView(
   return result.ok ? result.view : null;
 }
 
-export async function loadModelConfig(
+export async function loadSecrets(
   session: SessionActor,
   headers: Headers,
-): Promise<ModelConfigView | null> {
-  const result = await invoke(organizationModelConfigRead, capabilityContext(session, headers), {});
+): Promise<OrganizationSecretsView | null> {
+  const result = await invoke(organizationSecretRead, capabilityContext(session, headers), {});
   return result.ok ? result.view : null;
 }
 
@@ -196,7 +202,8 @@ export async function updateOrganization({
   return result.ok ? { ok: true, notice: "Organization saved." } : refusalResult(result);
 }
 
-export async function updateModelConfig({
+export async function updateSecret({
+  useCase,
   provider,
   baseUrl,
   modelName,
@@ -204,6 +211,7 @@ export async function updateModelConfig({
   session,
   headers,
 }: {
+  useCase: SecretUseCase;
   provider: ModelProvider;
   baseUrl: string | null;
   modelName: string;
@@ -211,12 +219,15 @@ export async function updateModelConfig({
   session: SessionActor;
   headers: Headers;
 }): Promise<OrganizationResult> {
-  const result = await invoke(organizationModelConfigWrite, capabilityContext(session, headers), {
+  const result = await invoke(organizationSecretWrite, capabilityContext(session, headers), {
+    useCase,
     provider,
     baseUrl,
     modelName,
     key,
   });
 
-  return result.ok ? { ok: true, notice: "Model settings saved." } : refusalResult(result);
+  return result.ok
+    ? { ok: true, notice: `${useCase === "chat" ? "Chat" : "Title"} secret saved.` }
+    : refusalResult(result);
 }

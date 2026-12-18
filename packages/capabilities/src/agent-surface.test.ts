@@ -47,8 +47,9 @@ const argsFor: Record<string, unknown> = {
   "member.remove": { memberId: "member-2" },
   "member.changeRole": { memberId: "member-2", role: "admin" },
   "organization.update": { name: "Orbit" },
-  "organization.modelConfig.read": {},
-  "organization.modelConfig.write": {
+  "organization.secret.read": {},
+  "organization.secret.write": {
+    useCase: "chat",
     provider: "openai",
     baseUrl: null,
     modelName: "gpt-4.1-mini",
