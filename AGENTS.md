@@ -84,6 +84,7 @@ pnpm db:migrate    # migrations only; also db:seed, db:policies, db:generate
 pnpm help:index    # reconcile the help index rows with docs/help
 pnpm help:search   # print the top five help pages for a question
 pnpm help:reset    # truncate both help tables and index again
+pnpm stripe:listen # forward Stripe webhooks locally and write STRIPE_WEBHOOK_SECRET
 pnpm test:e2e      # Playwright against the running stack
 pnpm dev           # web, agent and document service (run db:setup first)
 ```

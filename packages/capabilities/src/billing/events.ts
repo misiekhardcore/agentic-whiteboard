@@ -62,6 +62,7 @@ export type BillingEventResult = {
 
 export type BillingLedger = {
   claimEvent(input: { id: string; type: string }): Promise<boolean>;
+  releaseEvent(input: { id: string }): Promise<void>;
   resolveOwner(input: {
     providerSubscriptionId: string | null;
     providerCustomerId: string | null;

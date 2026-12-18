@@ -43,14 +43,14 @@ export { createIdentityStore } from "./identity-store";
 export type { IdentityStore, InvitationDetails } from "./identity-store";
 export { createMediaStore, mediaStores } from "./media-store";
 export type { MediaDatabase, MediaStore, MediaStores, NewMediaRow } from "./media-store";
-export { createModelConfigStore, modelConfigStores } from "./model-config-store";
+export { createSecretStore, secretStores } from "./secret-store";
 export type {
-  ModelConfigDatabase,
-  ModelConfigFailure,
-  ModelConfigRecord,
-  ModelConfigStore,
-  ModelConfigStores,
-} from "./model-config-store";
+  OrganizationSecretRecord,
+  SecretDatabase,
+  SecretFailure,
+  SecretStore,
+  SecretStores,
+} from "./secret-store";
 export { createOrganizationStore } from "./organization-store";
 export type {
   OrganizationSummaryRow,

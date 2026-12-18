@@ -29,7 +29,7 @@ export type BillingProvider = {
     customerId: string | null;
   }): Promise<{ clientSecret: string }>;
   portal(input: { owner: BillingOwner; customerId: string }): Promise<{ url: string }>;
-  parseWebhook(input: { payload: string; signature: string }): BillingEvent;
+  parseWebhook(input: { payload: string; signature: string }): Promise<BillingEvent>;
 };
 
 export type StripeClient = {
@@ -48,6 +48,9 @@ export type StripeClient = {
     sessions: {
       create(params: Stripe.BillingPortal.SessionCreateParams): Promise<{ url: string }>;
     };
+  };
+  subscriptions: {
+    retrieve(subscriptionId: string): Promise<Stripe.Subscription>;
   };
 };
 
@@ -176,6 +179,25 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
     return subscriptionEvent(event.data.object as Stripe.Subscription, event.id, event.type);
   }
 
+  async function normalizedCheckoutSession(event: Stripe.Event): Promise<BillingEvent> {
+    const checkout = event.data.object as Stripe.Checkout.Session;
+    const providerSubscriptionId = idOf(checkout.subscription);
+
+    if (checkout.mode !== "subscription" || providerSubscriptionId === null) {
+      return { id: event.id, type: "ignored", providerType: event.type };
+    }
+
+    let subscription: Stripe.Subscription;
+
+    try {
+      subscription = await stripe().subscriptions.retrieve(providerSubscriptionId);
+    } catch {
+      throw new BillingProviderError("unavailable", "The checkout subscription could not be read.");
+    }
+
+    return subscriptionEvent(subscription, event.id, event.type);
+  }
+
   function normalizedInvoice(event: Stripe.Event): BillingEvent {
     const invoice = event.data.object as Stripe.Invoice;
     const details = invoice.parent?.subscription_details ?? null;
@@ -269,7 +291,7 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
       }
     },
 
-    parseWebhook({ payload, signature }) {
+    async parseWebhook({ payload, signature }) {
       if (options.webhookSecret === undefined || options.webhookSecret.length === 0) {
         throw new BillingProviderError(
           "unconfigured",
@@ -287,6 +309,9 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
       }
 
       switch (event.type) {
+        case "checkout.session.completed":
+        case "checkout.session.async_payment_succeeded":
+          return normalizedCheckoutSession(event);
         case "customer.subscription.created":
         case "customer.subscription.updated":
         case "customer.subscription.deleted":

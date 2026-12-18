@@ -53,6 +53,7 @@
     "help:search": "tsx apps/agent/src/help/cli-main.ts search",
     "help:reset": "tsx apps/agent/src/help/cli-main.ts reset",
     "db:setup": "pnpm db:migrate && pnpm db:seed && pnpm db:policies",
+    "stripe:listen": "tsx scripts/stripe-listen.ts",
     "db:migrate": "pnpm --filter @v2/db migrate",
     "db:seed": "pnpm --filter @v2/db seed"
   },

@@ -133,7 +133,6 @@ export function aRun(overrides: Partial<AgentRun> = {}): AgentRun {
     leaseExpiresAt: null,
     inputTokens: 0,
     outputTokens: 0,
-    modelConfigOrganizationId: null,
     createdAt: new Date("2026-11-30T12:00:00.000Z"),
     updatedAt: new Date("2026-11-30T12:00:00.000Z"),
     ...overrides,

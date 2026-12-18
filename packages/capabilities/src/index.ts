@@ -139,6 +139,7 @@ export { memberInvite } from "./capabilities/member-invite";
 export { memberRemove } from "./capabilities/member-remove";
 export { moveWorkspace } from "./capabilities/move-workspace";
 export { organizationCreate, ORGANIZATION_NAME_MAX } from "./capabilities/organization-create";
+export { organizationSecretRead, organizationSecretWrite } from "./capabilities/secret";
 export { organizationRead } from "./capabilities/organization-read";
 export { organizationUpdate } from "./capabilities/organization-update";
 export { passwordChange, PASSWORD_MIN_LENGTH } from "./capabilities/password-change";
@@ -181,6 +182,7 @@ export type {
   MembershipRecord,
   OrganizationChoice,
   OrganizationFacts,
+  OrganizationSecretRecord,
   OrganizationGateway,
   PersonGateway,
   PersonProfile,

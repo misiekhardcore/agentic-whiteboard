@@ -61,10 +61,10 @@ function subscriptionPayload(priceId = "price_team"): string {
 }
 
 describe("the Stripe provider", () => {
-  it("verifies the signature and normalizes a subscription into a plan, seats and a period", () => {
+  it("verifies the signature and normalizes a subscription into a plan, seats and a period", async () => {
     const payload = subscriptionPayload();
 
-    const event = provider().parseWebhook({ payload, signature: signed(payload) });
+    const event = await provider().parseWebhook({ payload, signature: signed(payload) });
 
     expect(event).toEqual({
       id: "evt_1",
@@ -82,21 +82,21 @@ describe("the Stripe provider", () => {
     });
   });
 
-  it("rejects a payload whose signature does not match", () => {
+  it("rejects a payload whose signature does not match", async () => {
     const payload = subscriptionPayload();
 
-    expect(() => provider().parseWebhook({ payload, signature: "t=1,v1=deadbeef" })).toThrow(
-      BillingProviderError,
-    );
+    await expect(
+      provider().parseWebhook({ payload, signature: "t=1,v1=deadbeef" }),
+    ).rejects.toThrow(BillingProviderError);
 
     try {
-      provider().parseWebhook({ payload, signature: "t=1,v1=deadbeef" });
+      await provider().parseWebhook({ payload, signature: "t=1,v1=deadbeef" });
     } catch (error) {
       expect(error).toMatchObject({ code: "invalid-signature" });
     }
   });
 
-  it("refuses a webhook when the deployment has no secret key", () => {
+  it("refuses a webhook when the deployment has no secret key", async () => {
     const unconfigured = createStripeProvider({
       secretKey: undefined,
       webhookSecret: WEBHOOK_SECRET,
@@ -107,7 +107,7 @@ describe("the Stripe provider", () => {
     let refusal: unknown = null;
 
     try {
-      unconfigured.parseWebhook({ payload, signature: signed(payload) });
+      await unconfigured.parseWebhook({ payload, signature: signed(payload) });
     } catch (error) {
       refusal = error;
     }
@@ -117,15 +117,84 @@ describe("the Stripe provider", () => {
     expect((refusal as BillingProviderError).message).toContain("STRIPE_SECRET_KEY");
   });
 
-  it("ignores a subscription whose price is not in the catalog", () => {
+  it("ignores a subscription whose price is not in the catalog", async () => {
     const payload = subscriptionPayload("price_unknown");
 
-    const event = provider().parseWebhook({ payload, signature: signed(payload) });
+    const event = await provider().parseWebhook({ payload, signature: signed(payload) });
 
     expect(event).toMatchObject({ type: "ignored", providerType: "customer.subscription.updated" });
   });
 
-  it("normalizes a paid invoice with its owner and hosted copy", () => {
+  it.each(["checkout.session.completed", "checkout.session.async_payment_succeeded"] as const)(
+    "normalizes a %s checkout by reading its subscription",
+    async (type) => {
+      const payload = JSON.stringify({
+        id: "evt_checkout",
+        object: "event",
+        type,
+        data: {
+          object: {
+            id: "cs_1",
+            object: "checkout.session",
+            mode: "subscription",
+            subscription: "sub_1",
+            metadata: { ownerType: "organization", ownerId: "checkout-org" },
+          },
+        },
+      });
+      const retrieve = vi.fn(() =>
+        Promise.resolve({
+          id: "sub_1",
+          object: "subscription",
+          customer: "cus_1",
+          status: "active",
+          cancel_at_period_end: false,
+          metadata: { ownerType: "organization", ownerId: "org-1" },
+          items: {
+            object: "list",
+            data: [
+              {
+                id: "si_1",
+                quantity: 1,
+                price: { id: "price_pro" },
+                current_period_start: 1_764_547_200,
+                current_period_end: 1_767_139_200,
+              },
+            ],
+          },
+        }),
+      );
+      const client = {
+        webhooks: {
+          constructEvent: vi.fn(() => JSON.parse(payload) as Record<string, unknown>),
+        },
+        subscriptions: { retrieve },
+        checkout: { sessions: { create: vi.fn() } },
+        billingPortal: { sessions: { create: vi.fn() } },
+      } as unknown as StripeClient;
+
+      const event = await provider(client).parseWebhook({
+        payload,
+        signature: "ignored",
+      });
+
+      expect(retrieve).toHaveBeenCalledWith("sub_1");
+      expect(event).toMatchObject({
+        id: "evt_checkout",
+        type: "subscription.changed",
+        providerType: type,
+        owner: { ownerType: "organization", ownerId: "org-1" },
+        providerSubscriptionId: "sub_1",
+        providerCustomerId: "cus_1",
+        planId: "pro",
+        status: "active",
+        seats: 1,
+        cancelAtPeriodEnd: false,
+      });
+    },
+  );
+
+  it("normalizes a paid invoice with its owner and hosted copy", async () => {
     const payload = JSON.stringify({
       id: "evt_invoice",
       object: "event",
@@ -152,7 +221,7 @@ describe("the Stripe provider", () => {
       },
     });
 
-    const event = provider().parseWebhook({ payload, signature: signed(payload) });
+    const event = await provider().parseWebhook({ payload, signature: signed(payload) });
 
     expect(event).toMatchObject({
       type: "invoice.paid",

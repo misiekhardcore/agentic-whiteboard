@@ -12,6 +12,7 @@ import type { OrganizationViewRow } from "@v2/db";
 import { auth } from "./auth";
 import { organizationStore } from "./organization-store";
 import { alreadyAMemberCode } from "./providerCodes";
+import { secretStore } from "./secret-store";
 
 function roleOf(value: string | null): Role {
   return isRole(value) ? value : "member";
@@ -163,6 +164,10 @@ export function organizationGateway(headers?: Headers): OrganizationGateway {
     rename: ({ organizationId, name }) => organizationStore().rename({ organizationId, name }),
 
     setLogo: ({ organizationId, logo }) => organizationStore().setLogo({ organizationId, logo }),
+
+    secrets: (organizationId) => secretStore().find(organizationId),
+
+    saveSecret: (record) => secretStore().save(record),
 
     async changeRole({ organizationId, memberId, role }) {
       try {

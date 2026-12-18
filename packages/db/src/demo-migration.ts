@@ -9,8 +9,8 @@ import {
   invitation,
   media,
   member,
-  modelConfig,
   organization,
+  organizationSecret,
   workspace,
   workspaceActivity,
 } from "./schema";
@@ -53,22 +53,23 @@ export async function migrateLegacyDemoOrganization(
       .set({ organizationId: "org_demo" })
       .where(eq(invitation.organizationId, "acct_demo"));
 
-    const [legacyConfig] = await tx
-      .select({ organizationId: modelConfig.organizationId })
-      .from(modelConfig)
-      .where(eq(modelConfig.organizationId, "acct_demo"))
-      .limit(1);
-    if (legacyConfig !== undefined) {
-      const [currentConfig] = await tx
-        .select({ organizationId: modelConfig.organizationId })
-        .from(modelConfig)
-        .where(eq(modelConfig.organizationId, "org_demo"))
+    const legacySecrets = await tx
+      .select()
+      .from(organizationSecret)
+      .where(eq(organizationSecret.organizationId, "acct_demo"));
+    for (const legacySecret of legacySecrets) {
+      const [currentSecret] = await tx
+        .select({ organizationId: organizationSecret.organizationId })
+        .from(organizationSecret)
+        .where(
+          and(
+            eq(organizationSecret.organizationId, "org_demo"),
+            eq(organizationSecret.useCase, legacySecret.useCase),
+          ),
+        )
         .limit(1);
-      if (currentConfig === undefined) {
-        await tx
-          .update(modelConfig)
-          .set({ organizationId: "org_demo" })
-          .where(eq(modelConfig.organizationId, "acct_demo"));
+      if (currentSecret === undefined) {
+        await tx.insert(organizationSecret).values({ ...legacySecret, organizationId: "org_demo" });
       }
     }
 

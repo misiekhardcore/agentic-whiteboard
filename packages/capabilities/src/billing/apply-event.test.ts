@@ -17,6 +17,7 @@ function fakeLedger(overrides: Partial<BillingLedger> = {}) {
     invoices: [] as unknown[],
     failures: [] as unknown[],
     cleared: [] as unknown[],
+    released: [] as string[],
   };
   const claimed = new Set<string>();
 
@@ -25,6 +26,11 @@ function fakeLedger(overrides: Partial<BillingLedger> = {}) {
       if (claimed.has(id)) return Promise.resolve(false);
       claimed.add(id);
       return Promise.resolve(true);
+    },
+    releaseEvent: ({ id }) => {
+      claimed.delete(id);
+      calls.released.push(id);
+      return Promise.resolve();
     },
     resolveOwner: () => Promise.resolve(owner),
     saveSubscription: (input) => {
@@ -103,6 +109,28 @@ describe("applying a provider event", () => {
     expect(replay).toEqual({ applied: false, reason: "duplicate" });
     expect(calls.entitlements).toHaveLength(1);
     expect(calls.subscriptions).toHaveLength(1);
+  });
+
+  it("releases the claim when a write fails, so the provider retry applies the event", async () => {
+    let fail = true;
+    const { ledger, calls } = fakeLedger({
+      saveSubscription: (input) => {
+        if (fail) {
+          fail = false;
+          return Promise.reject(new Error("database unavailable"));
+        }
+        calls.subscriptions.push(input);
+        return Promise.resolve();
+      },
+    });
+    const event = subscriptionEvent({ id: "evt_retry" });
+
+    await expect(applyBillingEvent(ledger, event)).rejects.toThrow("database unavailable");
+    const retry = await applyBillingEvent(ledger, event);
+
+    expect(calls.released).toEqual(["evt_retry"]);
+    expect(retry).toEqual({ applied: true, reason: "applied" });
+    expect(calls.entitlements).toHaveLength(1);
   });
 
   it("keeps the paid period when a cancellation is scheduled for its end", async () => {

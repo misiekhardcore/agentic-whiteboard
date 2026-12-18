@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+
 import { AIMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
@@ -6,12 +8,14 @@ import { auditMatching } from "@v2/capabilities/testing";
 import type { AgentThread } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import type { AgentStores } from "@v2/db";
+import { seal } from "@v2/secrets";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createToolCatalog } from "./agent/tools";
 import { createAgentServer } from "./server";
 import type { AgentServerOptions } from "./server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
+import { KEK, KEK_BASE64, aSecret, memorySecrets } from "./test-support/memory-secrets";
 import { ScriptedChatModel } from "./test-support/scripted-model";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
@@ -52,6 +56,66 @@ async function withServer<T>(
   }
 
   return run(`http://127.0.0.1:${address.port}`);
+}
+
+async function completionEndpoint(content: string) {
+  const requests: Record<string, unknown>[] = [];
+  const headers: (string | undefined)[] = [];
+
+  const server = createServer((request, response) => {
+    let raw = "";
+    request.on("data", (chunk: Buffer) => {
+      raw += chunk.toString();
+    });
+    request.on("end", () => {
+      const body = raw.length === 0 ? {} : (JSON.parse(raw) as Record<string, unknown>);
+      requests.push(body);
+      headers.push(request.headers.authorization);
+
+      if (body.stream === true) {
+        response.writeHead(200, { "content-type": "text/event-stream" });
+        const chunk = {
+          id: "chatcmpl-1",
+          object: "chat.completion.chunk",
+          created: 0,
+          model: "org-model",
+          choices: [{ index: 0, delta: { role: "assistant", content }, finish_reason: null }],
+        };
+        const done = {
+          ...chunk,
+          choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+          usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 },
+        };
+        response.end(
+          `data: ${JSON.stringify(chunk)}\n\ndata: ${JSON.stringify(done)}\n\ndata: [DONE]\n\n`,
+        );
+        return;
+      }
+
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          id: "chatcmpl-1",
+          object: "chat.completion",
+          created: 0,
+          model: "org-model",
+          choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 },
+        }),
+      );
+    });
+  });
+  servers.push(server);
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("The completion fixture did not bind a TCP port");
+  }
+
+  return { url: `http://127.0.0.1:${address.port}/v1`, requests, headers };
 }
 
 function scripted(replies: AIMessage[]) {
@@ -832,6 +896,150 @@ describe("the agent service's turn surface", () => {
     expect(result).toContain('"type":"tool-input-available"');
     expect(result).not.toContain("The call was cancelled");
     expect(memory.runs.get("run-1")).toMatchObject({ status: "idle", abortReason: null });
+  });
+
+  it("runs a turn with the organization's stored chat secret", async () => {
+    const endpoint = await completionEndpoint("From the stored secret.");
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+    const secrets = memorySecrets([
+      aSecret({
+        provider: "openai",
+        baseUrl: endpoint.url,
+        modelName: "org-model",
+        keyCiphertext: seal("org-secret-key", { kek: KEK, organizationId: "org-1" }),
+      }),
+    ]);
+
+    const result = await withServer(
+      {
+        store: memory.store,
+        checkpointer: new MemorySaver(),
+        secrets: secrets.store,
+        env: {
+          MODEL_KEY_KEK: KEK_BASE64,
+          CHAT_AI_PROVIDER: "openai",
+          CHAT_AI_MODEL: "deployment-model",
+          OPENAI_API_KEY: "deployment-key",
+          OPENAI_BASE_URL: "https://deployment.example/v1",
+        },
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        const response = await call(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "What does the secret say?" }),
+        });
+
+        return { status: response.status, body: await response.text() };
+      },
+    );
+
+    expect(result.status).toBe(200);
+    expect(result.body).toContain("From the stored secret.");
+    expect(endpoint.requests[0]?.model).toBe("org-model");
+    expect(endpoint.headers[0]).toBe("Bearer org-secret-key");
+  });
+
+  it("fails a run with model-key-unreadable when the organization key cannot be opened", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+    const secrets = memorySecrets([
+      aSecret({
+        keyCiphertext: seal("org-secret-key", { kek: KEK, organizationId: "another-org" }),
+      }),
+    ]);
+
+    const result = await withServer(
+      {
+        store: memory.store,
+        checkpointer: new MemorySaver(),
+        secrets: secrets.store,
+        env: {
+          MODEL_KEY_KEK: KEK_BASE64,
+          CHAT_AI_PROVIDER: "openai",
+          CHAT_AI_MODEL: "deployment-model",
+          OPENAI_API_KEY: "deployment-key",
+          OPENAI_BASE_URL: "https://deployment.example/v1",
+        },
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        const response = await call(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Go." }),
+        });
+
+        return { status: response.status, body: await response.json() };
+      },
+    );
+
+    expect(result.status).toBe(503);
+    expect(memory.runs.get("run-1")).toMatchObject({
+      status: "failed",
+      abortReason: "model-key-unreadable",
+    });
+  });
+
+  it("fails a run with model-base-url-missing when the organization secret has no base URL", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+    const secrets = memorySecrets([aSecret({ baseUrl: null })]);
+
+    const result = await withServer(
+      {
+        store: memory.store,
+        checkpointer: new MemorySaver(),
+        secrets: secrets.store,
+        env: {
+          MODEL_KEY_KEK: KEK_BASE64,
+          CHAT_AI_PROVIDER: "openai",
+          CHAT_AI_MODEL: "deployment-model",
+          OPENAI_API_KEY: "deployment-key",
+          OPENAI_BASE_URL: "https://deployment.example/v1",
+        },
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        const response = await call(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Go." }),
+        });
+
+        return { status: response.status, body: (await response.json()) as { error?: string } };
+      },
+    );
+
+    expect(result.status).toBe(503);
+    expect(result.body.error).toContain("base URL");
+    expect(memory.runs.get("run-1")).toMatchObject({
+      status: "failed",
+      abortReason: "model-base-url-missing",
+    });
+  });
+
+  it("reads a thread without building a model from an incomplete deployment environment", async () => {
+    const memory = memoryAgentStore();
+    memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
+
+    const status = await withServer(
+      {
+        store: memory.store,
+        model: null,
+        checkpointer: new MemorySaver(),
+        env: {
+          TITLE_AI_PROVIDER: "groq",
+          TITLE_AI_MODEL: "title-model",
+          GROQ_BASE_URL: "",
+        },
+      },
+      (url) => call(`${url}/threads/conversation-1`).then((response) => response.status),
+    );
+
+    expect(status).toBe(200);
   });
 
   it("answers a missing run and an unknown stop with 404", async () => {
