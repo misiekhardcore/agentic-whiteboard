@@ -79,6 +79,7 @@ export type BillingStore = {
   context(input: { memberId: string }): Promise<BillingContextRecord | null>;
   records(owner: BillingOwnerRef): Promise<BillingRecordsRow>;
   claimEvent(input: { id: string; type: string }): Promise<boolean>;
+  releaseEvent(input: { id: string }): Promise<void>;
   resolveOwner(input: {
     providerSubscriptionId: string | null;
     providerCustomerId: string | null;
@@ -250,6 +251,10 @@ export function billingStores(database: AgentDatabase): BillingStore {
         .returning({ eventId: billingEvent.eventId });
 
       return claimed.length > 0;
+    },
+
+    async releaseEvent({ id }) {
+      await database.delete(billingEvent).where(eq(billingEvent.eventId, id));
     },
 
     async resolveOwner({ providerSubscriptionId, providerCustomerId }) {

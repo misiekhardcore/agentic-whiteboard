@@ -7,6 +7,7 @@ export function billingLedger(): BillingLedger {
 
   return {
     claimEvent: (input) => store.claimEvent(input),
+    releaseEvent: (input) => store.releaseEvent(input),
     resolveOwner: (input) => store.resolveOwner(input),
     saveSubscription: (input) => store.saveSubscription(input),
     endSubscription: (input) => store.endSubscription(input),

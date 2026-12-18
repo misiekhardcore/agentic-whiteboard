@@ -6,7 +6,7 @@ tags: failures, errors, rate limit, model, unavailable, retry
 
 ## The model is not configured
 
-If the deployment has no agent model or an organization's stored key cannot be read, the chat panel says the agent is not configured. The run fails with a clear reason and nothing is charged. Ask an organization owner or admin to save a valid model key in the model settings.
+If the deployment has no agent model or an organization's stored key cannot be read, the chat panel says the agent is not configured. The run fails with a clear reason and nothing is charged. Ask an organization owner or admin to save a valid key in the organization's secrets.
 
 ## Rate limits and long conversations
 

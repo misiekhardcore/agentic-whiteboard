@@ -3,8 +3,9 @@ import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
 import type { GoogleGenerativeAIEmbeddingsParams } from "@langchain/google-genai";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { type Environment, envValue, requiredAll } from "@v2/config/env/read";
+import type { ModelProvider } from "@v2/contracts";
 
-import { type ProviderName, providerCredentials } from "../agent/providers";
+import { providerCredentials } from "../agent/providers";
 
 export const EMBEDDING_DIMENSIONS = 768;
 
@@ -22,7 +23,7 @@ function taskType(value: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY"): EmbeddingTas
 
 function buildHelpEmbeddings(
   env: Environment,
-  provider: ProviderName,
+  provider: ModelProvider,
   model: string,
 ): HelpEmbeddings {
   const credentials = providerCredentials(env, provider, "RAG_AI_PROVIDER");
@@ -83,5 +84,5 @@ export function helpEmbeddingsFromEnvironment(
       : `${missing.join(", ")} is required when the other RAG_AI_* variable is set.`,
   );
 
-  return buildHelpEmbeddings(env, selected.RAG_AI_PROVIDER as ProviderName, selected.RAG_AI_MODEL);
+  return buildHelpEmbeddings(env, selected.RAG_AI_PROVIDER as ModelProvider, selected.RAG_AI_MODEL);
 }

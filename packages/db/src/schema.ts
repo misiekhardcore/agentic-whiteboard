@@ -1,4 +1,4 @@
-import type { AuditSummary, JsonValue, ModelProvider } from "@v2/contracts";
+import type { AuditSummary, JsonValue, ModelProvider, SecretUseCase } from "@v2/contracts";
 import { sql } from "drizzle-orm";
 import {
   bigserial,
@@ -388,22 +388,27 @@ export type CreditUsageRow = typeof creditUsage.$inferSelect;
 export type BillingSubscriptionRow = typeof billingSubscription.$inferSelect;
 export type BillingInvoiceRow = typeof billingInvoice.$inferSelect;
 
-export const modelConfig = pgTable("model_config", {
-  organizationId: text("organization_id")
-    .primaryKey()
-    .references(() => organization.id, { onDelete: "cascade" }),
-  provider: text("provider").$type<ModelProvider>().notNull(),
-  baseUrl: text("base_url"),
-  modelName: text("model_name").notNull(),
-  keyCiphertext: text("key_ciphertext").notNull(),
-  keyMask: text("key_mask").notNull(),
-  updatedByUserId: text("updated_by_user_id").notNull(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  lastFailureReason: text("last_failure_reason"),
-  lastFailedAt: timestamp("last_failed_at", { withTimezone: true }),
-});
+export const organizationSecret = pgTable(
+  "organization_secret",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    useCase: text("use_case").$type<SecretUseCase>().notNull(),
+    provider: text("provider").$type<ModelProvider>().notNull(),
+    baseUrl: text("base_url"),
+    modelName: text("model_name").notNull(),
+    keyCiphertext: text("key_ciphertext").notNull(),
+    keyMask: text("key_mask").notNull(),
+    updatedByUserId: text("updated_by_user_id").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    lastFailureReason: text("last_failure_reason"),
+    lastFailedAt: timestamp("last_failed_at", { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.organizationId, table.useCase] })],
+);
 
-export type ModelConfigRow = typeof modelConfig.$inferSelect;
+export type OrganizationSecretRow = typeof organizationSecret.$inferSelect;
 
 export const agentRun = pgTable(
   "agent_run",
@@ -422,12 +427,6 @@ export const agentRun = pgTable(
     leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
     inputTokens: integer("input_tokens").notNull().default(0),
     outputTokens: integer("output_tokens").notNull().default(0),
-    modelConfigOrganizationId: text("model_config_organization_id").references(
-      () => modelConfig.organizationId,
-      {
-        onDelete: "set null",
-      },
-    ),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },

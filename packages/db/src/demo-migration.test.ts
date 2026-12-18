@@ -10,8 +10,8 @@ import {
   invitation,
   media,
   member,
-  modelConfig,
   organization,
+  organizationSecret,
   user,
   workspace,
   workspaceActivity,
@@ -35,8 +35,9 @@ async function legacyRows(database: Awaited<ReturnType<typeof testDatabase>>) {
     expiresAt: periodEnd,
     inviterId: "user-ada",
   });
-  await database.insert(modelConfig).values({
+  await database.insert(organizationSecret).values({
     organizationId: "acct_demo",
+    useCase: "chat",
     provider: "openai",
     modelName: "gpt-test",
     keyCiphertext: "cipher",
@@ -113,8 +114,11 @@ async function expectMigrated(database: Awaited<ReturnType<typeof testDatabase>>
   ).toMatchObject([{ id: "invite-1" }]);
 
   expect(
-    await database.select().from(modelConfig).where(eq(modelConfig.organizationId, "org_demo")),
-  ).toMatchObject([{ organizationId: "org_demo", modelName: "gpt-test" }]);
+    await database
+      .select()
+      .from(organizationSecret)
+      .where(eq(organizationSecret.organizationId, "org_demo")),
+  ).toMatchObject([{ organizationId: "org_demo", useCase: "chat", modelName: "gpt-test" }]);
 
   expect(
     await database.select().from(entitlement).where(eq(entitlement.ownerId, "acct_demo")),

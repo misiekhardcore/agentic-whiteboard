@@ -36,6 +36,7 @@
     "@v2/help-docs": "workspace:*",
     "@v2/http": "workspace:*",
     "@v2/room-client": "workspace:*",
+    "@v2/secrets": "workspace:*",
     "ai": "7.1.7",
     "langchain": "1.6.10",
     "zod": "^4.6.7"

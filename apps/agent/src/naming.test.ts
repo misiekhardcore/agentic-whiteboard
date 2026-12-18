@@ -1,9 +1,12 @@
+import { createServer } from "node:http";
+
 import { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { ChatResult } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
 import type { ThreadRecord, ThreadStores } from "@v2/db";
+import { seal } from "@v2/secrets";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createAgentGraph } from "./agent/graph";
@@ -12,6 +15,7 @@ import type { ToolCatalog } from "./agent/tools";
 import { createAgentServer } from "./server";
 import type { AgentServerOptions } from "./server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
+import { KEK, KEK_BASE64, aSecret, memorySecrets } from "./test-support/memory-secrets";
 import { ScriptedChatModel } from "./test-support/scripted-model";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
@@ -62,6 +66,44 @@ async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
     if (Date.now() - started > timeoutMs) throw new Error("the naming job did not finish");
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
+}
+
+async function completionEndpoint(content: string) {
+  const requests: Record<string, unknown>[] = [];
+  const headers: (string | undefined)[] = [];
+
+  const server = createServer((request, response) => {
+    let raw = "";
+    request.on("data", (chunk: Buffer) => {
+      raw += chunk.toString();
+    });
+    request.on("end", () => {
+      requests.push(JSON.parse(raw) as Record<string, unknown>);
+      headers.push(request.headers.authorization);
+      response.writeHead(200, { "content-type": "application/json" });
+      response.end(
+        JSON.stringify({
+          id: "chatcmpl-1",
+          object: "chat.completion",
+          created: 0,
+          model: "org-title-model",
+          choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+          usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 },
+        }),
+      );
+    });
+  });
+  servers.push(server);
+  await new Promise<void>((resolve) => {
+    server.listen(0, "127.0.0.1", resolve);
+  });
+
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("The title completion fixture did not bind a TCP port");
+  }
+
+  return { url: `http://127.0.0.1:${address.port}/v1`, requests, headers };
 }
 
 function aThread(overrides: Partial<ThreadRecord> = {}): ThreadRecord {
@@ -249,6 +291,52 @@ describe("naming a thread after its first turn", () => {
 
     expect(titleModel.calls).toHaveLength(0);
     expect(threads.rows[0]?.title).toBe("Q1 launch");
+  });
+
+  it("names the thread with the organization's stored title secret", async () => {
+    const endpoint = await completionEndpoint('"From the stored title secret."');
+    const secrets = memorySecrets([
+      aSecret({
+        useCase: "title",
+        provider: "openai",
+        baseUrl: endpoint.url,
+        modelName: "org-title-model",
+        keyCiphertext: seal("org-title-key", { kek: KEK, organizationId: "org-1" }),
+      }),
+    ]);
+    const memory = memoryAgentStore();
+    const checkpointer = new MemorySaver();
+    const threads = memoryThreads([aThread()]);
+
+    await withServer(
+      {
+        store: memory.store,
+        model: new ScriptedChatModel([new AIMessage("Here is the plan.")]),
+        checkpointer,
+        threads: threads.store,
+        secrets: secrets.store,
+        env: {
+          MODEL_KEY_KEK: KEK_BASE64,
+          TITLE_AI_PROVIDER: "groq",
+          TITLE_AI_MODEL: "broken-title",
+          GROQ_BASE_URL: "",
+        },
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        memory.addRun(aRun({ id: "run-1", conversationId: "conversation-1" }));
+        await call(`${url}/turns`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ runId: "run-1", text: "Plan the invoicing schema" }),
+        }).then((response) => response.text());
+      },
+    );
+
+    await until(() => threads.rows[0]?.title === "From the stored title secret");
+
+    expect(endpoint.requests[0]?.model).toBe("org-title-model");
+    expect(endpoint.headers[0]).toBe("Bearer org-title-key");
   });
 
   it("replaces a title the person renamed before the model named the thread", async () => {

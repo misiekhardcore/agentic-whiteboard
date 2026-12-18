@@ -244,6 +244,9 @@ importers:
       '@v2/room-client':
         specifier: workspace:*
         version: link:../../packages/room-client
+      '@v2/secrets':
+        specifier: workspace:*
+        version: link:../../packages/secrets
       ai:
         specifier: 7.1.7
         version: 7.1.7(zod@4.6.7)
@@ -478,9 +481,15 @@ importers:
 
   packages/capabilities:
     dependencies:
+      '@v2/config':
+        specifier: workspace:*
+        version: link:../config
       '@v2/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@v2/secrets':
+        specifier: workspace:*
+        version: link:../secrets
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -488,9 +497,6 @@ importers:
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.10
-      '@v2/config':
-        specifier: workspace:*
-        version: link:../config
       eslint:
         specifier: ^10.15.0
         version: 10.15.0(jiti@2.7.0)

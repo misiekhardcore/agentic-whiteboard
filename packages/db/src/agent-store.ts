@@ -23,7 +23,6 @@ export type AgentRun = {
   leaseExpiresAt: Date | null;
   inputTokens: number;
   outputTokens: number;
-  modelConfigOrganizationId: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -99,7 +98,6 @@ function asRun(row: AgentRunRow, organizationId: string): AgentRun {
     leaseExpiresAt: row.leaseExpiresAt,
     inputTokens: row.inputTokens,
     outputTokens: row.outputTokens,
-    modelConfigOrganizationId: row.modelConfigOrganizationId,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

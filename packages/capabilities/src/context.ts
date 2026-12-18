@@ -5,7 +5,9 @@ import type {
   ChangeBatch,
   ChatThreadContext,
   MediaStoragePort,
+  ModelProvider,
   Role,
+  SecretUseCase,
   RoomOwnerPort,
   WorkspaceStatus,
   WorkspaceSurface,
@@ -170,6 +172,20 @@ export type OrganizationView = {
   invitations: PendingInvitation[];
 };
 
+export type OrganizationSecretRecord = {
+  organizationId: string;
+  useCase: SecretUseCase;
+  provider: ModelProvider;
+  baseUrl: string | null;
+  modelName: string;
+  keyCiphertext: string;
+  keyMask: string;
+  updatedByUserId: string;
+  updatedAt: Date;
+  lastFailureReason: string | null;
+  lastFailedAt: Date | null;
+};
+
 export type Theme = "light" | "dark" | "system";
 
 export type Preferences = {
@@ -218,6 +234,8 @@ export type OrganizationGateway = {
   changeRole(input: { organizationId: string; memberId: string; role: Role }): Promise<void>;
   rename(input: { organizationId: string; name: string }): Promise<void>;
   setLogo(input: { organizationId: string; logo: string | null }): Promise<void>;
+  secrets(organizationId: string): Promise<OrganizationSecretRecord[]>;
+  saveSecret(record: OrganizationSecretRecord): Promise<void>;
 };
 
 export type ChangesPublisher = (batches: readonly ChangeBatch[]) => void;

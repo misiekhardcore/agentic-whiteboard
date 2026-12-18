@@ -42,6 +42,8 @@ function gateway(
     changeRole: () => Promise.resolve(),
     rename: () => Promise.resolve(),
     setLogo: () => Promise.resolve(),
+    secrets: () => Promise.resolve([]),
+    saveSecret: () => Promise.resolve(),
   };
 
   return Object.assign(base, overrides);

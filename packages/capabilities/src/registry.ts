@@ -50,6 +50,7 @@ import { readWorkspace } from "./capabilities/read-workspace";
 import { runBudgetRead } from "./capabilities/run-budget";
 import { runReserve } from "./capabilities/run-reserve";
 import { runSettle } from "./capabilities/run-settle";
+import { organizationSecretRead, organizationSecretWrite } from "./capabilities/secret";
 import { sessionRevokeAll } from "./capabilities/session-revoke-all";
 import { updateWorkspace } from "./capabilities/update-workspace";
 import { archiveWorkspace } from "./capabilities/workspace-archive";
@@ -93,6 +94,8 @@ export const capabilities = [
   organizationRead,
   organizationCreate,
   organizationUpdate,
+  organizationSecretRead,
+  organizationSecretWrite,
   profileRead,
   profileUpdate,
   preferencesUpdate,

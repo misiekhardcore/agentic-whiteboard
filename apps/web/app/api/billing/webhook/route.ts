@@ -13,7 +13,7 @@ export async function POST(request: Request): Promise<Response> {
   let event;
 
   try {
-    event = billingProvider().parseWebhook({ payload, signature });
+    event = await billingProvider().parseWebhook({ payload, signature });
   } catch (error) {
     if (error instanceof BillingProviderError && error.code === "invalid-signature") {
       console.error("[billing] rejected a webhook with an invalid signature");
