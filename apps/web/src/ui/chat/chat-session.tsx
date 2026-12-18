@@ -21,16 +21,26 @@ import { canvasHandoversOf } from "./canvas-handover";
 import type { CanvasHandover } from "./canvas-handover";
 import { turnBodyFor } from "./chat-context";
 import type { ChatSurfaceContext } from "./chat-context";
+import { firstQueueItem } from "./chat-queue";
 import { chatRunReducer, initialChatRunState } from "./chat-run-state";
 import { useChatThreads } from "./useChatThreads";
 
 import { setReadAloudAction } from "@/app/(app)/preferences-actions";
 import {
   AGENT_TURNS_URL,
+  addQueuePrompt,
   answerApproval,
   branchThread,
+  editQueuePrompt,
+  fetchQueue,
+  pauseQueuePrompts,
+  removeQueuePrompt,
+  reorderQueuePrompts,
+  resumeQueuePrompts,
+  sendQueuePromptNow,
   stopAgentRun,
 } from "@/src/ui/agent/chat-client";
+import type { ChatQueueItem } from "@/src/ui/agent/chat-client";
 import { createdWorkspacesOf, workspacesToEnter } from "@/src/ui/agent/createdWorkspace";
 import type { CreatedWorkspace } from "@/src/ui/agent/createdWorkspace";
 import { useChangesDispatch, useDataChanges } from "@/src/ui/changes/ChangesProvider";
@@ -55,6 +65,23 @@ function useChatSessionValue({
 }) {
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const activeRunIdRef = useRef<string | null>(null);
+  const [queue, setQueue] = useState<{
+    threadId: string | null;
+    items: ChatQueueItem[];
+    paused: boolean;
+  }>({ threadId: null, items: [], paused: false });
+  const queueRef = useRef(queue);
+  const queueThreadRef = useRef<string | null>(null);
+  const surfaceContextRef = useRef<ChatSurfaceContext | null>(null);
+  const applyQueue = useCallback(
+    (threadId: string, next: { paused: boolean; items: ChatQueueItem[] }) => {
+      if (queueThreadRef.current !== threadId) return;
+      const value = { threadId, ...next };
+      queueRef.current = value;
+      setQueue(value);
+    },
+    [],
+  );
   useEffect(() => {
     activeRunIdRef.current = activeRunId;
   }, [activeRunId]);
@@ -84,10 +111,17 @@ function useChatSessionValue({
   );
 
   const reconcileRef = useRef<() => void>(() => {});
+  const finishOutcomeRef = useRef<"finished" | "error">("finished");
   const { messages, sendMessage, setMessages, status, stop, error } = useChat({
     transport,
-    onFinish: () => reconcileRef.current(),
-    onError: () => reconcileRef.current(),
+    onFinish: () => {
+      finishOutcomeRef.current = "finished";
+      reconcileRef.current();
+    },
+    onError: () => {
+      finishOutcomeRef.current = "error";
+      reconcileRef.current();
+    },
   });
 
   const [state, dispatch] = useReducer(chatRunReducer, initialChatRunState);
@@ -144,6 +178,39 @@ function useChatSessionValue({
 
   const streaming = status === "submitted" || status === "streaming";
 
+  const syncQueue = useCallback(
+    async (threadId: string, pauseOnOpen: boolean) => {
+      const answer = await fetchQueue(threadId);
+      if ("error" in answer) return null;
+
+      let paused = answer.paused;
+      if (pauseOnOpen && answer.items.length > 0 && !paused) {
+        const result = await pauseQueuePrompts(threadId);
+        if (!("error" in result)) paused = true;
+      }
+
+      if (queueThreadRef.current !== threadId) return null;
+      applyQueue(threadId, { paused, items: answer.items });
+      return { paused, items: answer.items };
+    },
+    [applyQueue],
+  );
+
+  const pauseQueueIfItems = useCallback(
+    async (threadId: string) => {
+      const current = queueRef.current.threadId === threadId ? queueRef.current : null;
+      if (current !== null && current.items.length === 0) return;
+
+      const result = await pauseQueuePrompts(threadId);
+      if ("error" in result) return;
+      applyQueue(threadId, {
+        paused: true,
+        items: current?.items ?? [],
+      });
+    },
+    [applyQueue],
+  );
+
   const endStream = useCallback(async () => {
     if (!streamActive.current) return;
     streamActive.current = false;
@@ -154,8 +221,10 @@ function useChatSessionValue({
   }, [stop]);
 
   const showThread = useCallback(
-    (thread: AgentThread) => {
+    (thread: AgentThread, threadId: string) => {
       if (streamActive.current) return;
+
+      if (thread.status === "interrupted") void pauseQueueIfItems(threadId);
 
       for (const handover of canvasHandoversOf(thread.messages)) {
         seenHandovers.current.add(handover.id);
@@ -171,16 +240,26 @@ function useChatSessionValue({
         approvals: thread.approvals,
       });
     },
-    [setMessages],
+    [pauseQueueIfItems, setMessages],
   );
 
   const clearThread = useCallback(() => {
     setMessages([]);
     dispatch({ type: "thread-cleared" });
+    queueThreadRef.current = null;
+    queueRef.current = { threadId: null, items: [], paused: false };
+    setQueue({ threadId: null, items: [], paused: false });
   }, [setMessages]);
 
   const { selectedId, createThread, clearAlerts, load, openThread, reloadThreads, ...threads } =
     useChatThreads({ organizationId, showThread, clearThread, endStream });
+
+  useEffect(() => {
+    queueThreadRef.current = selectedId;
+    if (selectedId === null) return;
+
+    void syncQueue(selectedId, true);
+  }, [selectedId, syncQueue]);
 
   const freshHandovers = useCallback((loaded: readonly UIMessage[]): CanvasHandover[] => {
     const fresh = canvasHandoversOf(loaded).filter(
@@ -209,17 +288,78 @@ function useChatSessionValue({
     [sendMessage],
   );
 
+  const currentQueueFor = useCallback((threadId: string) => {
+    return queueRef.current.threadId === threadId
+      ? queueRef.current
+      : { threadId, items: [] as ChatQueueItem[], paused: false };
+  }, []);
+
+  const addQueuedPrompt = useCallback(
+    async (text: string): Promise<boolean> => {
+      if (selectedId === null) return false;
+
+      const answer = await addQueuePrompt(selectedId, text);
+      if ("error" in answer) {
+        setComposerNotice(answer.error);
+        return false;
+      }
+
+      const current = currentQueueFor(selectedId);
+      applyQueue(selectedId, {
+        paused: current.paused,
+        items: [...current.items, answer.item],
+      });
+      return true;
+    },
+    [applyQueue, currentQueueFor, selectedId, setComposerNotice],
+  );
+
+  const sendQueuedItem = useCallback(
+    async (item: ChatQueueItem, threadId: string): Promise<void> => {
+      const removed = await removeQueuePrompt(threadId, item.id);
+      if ("error" in removed) {
+        setComposerNotice(removed.error);
+        return;
+      }
+
+      const current = currentQueueFor(threadId);
+      const remaining = current.items.filter((one) => one.id !== item.id);
+      applyQueue(threadId, {
+        paused: remaining.length === 0 ? false : current.paused,
+        items: remaining,
+      });
+      clearAlerts();
+      await sendText(item.text, threadId, surfaceContextRef.current);
+    },
+    [applyQueue, clearAlerts, currentQueueFor, sendText, setComposerNotice],
+  );
+
   const send = useCallback(
     async (
       submission: { text: string; files: readonly File[] },
       context: ChatSurfaceContext | null,
     ): Promise<void> => {
-      if (submission.text.length === 0 || streaming) return;
-
       if (submission.files.length > 0) {
         setComposerNotice("Attachments are not supported yet. Send the text on its own.");
         return;
       }
+
+      if (streaming) {
+        const text = submission.text.trim();
+        if (text.length === 0 || selectedId === null) return;
+
+        surfaceContextRef.current = context;
+        const queued = await addQueuedPrompt(text);
+        if (!queued) return;
+
+        sendComposerText("");
+        clearAlerts();
+        return;
+      }
+
+      if (submission.text.length === 0) return;
+
+      surfaceContextRef.current = context;
 
       if (selectedId === null) {
         const created = await createThread(context?.workspaceId);
@@ -246,12 +386,115 @@ function useChatSessionValue({
       dispatch({ type: "edit-cleared" });
     },
     [
+      addQueuedPrompt,
       clearAlerts,
       createThread,
       editingMessageId,
       selectedId,
       sendComposerText,
       sendMessage,
+      setComposerNotice,
+      streaming,
+    ],
+  );
+
+  const editQueuedPrompt = useCallback(
+    async (itemId: string, text: string): Promise<void> => {
+      if (selectedId === null) return;
+
+      const answer = await editQueuePrompt(selectedId, itemId, text);
+      if ("error" in answer) {
+        setComposerNotice(answer.error);
+        return;
+      }
+
+      const current = currentQueueFor(selectedId);
+      applyQueue(selectedId, {
+        paused: current.paused,
+        items: current.items.map((one) => (one.id === itemId ? answer.item : one)),
+      });
+    },
+    [applyQueue, currentQueueFor, selectedId, setComposerNotice],
+  );
+
+  const removeQueuedPrompt = useCallback(
+    async (itemId: string): Promise<void> => {
+      if (selectedId === null) return;
+
+      const answer = await removeQueuePrompt(selectedId, itemId);
+      if ("error" in answer) {
+        setComposerNotice(answer.error);
+        return;
+      }
+
+      const current = currentQueueFor(selectedId);
+      const remaining = current.items.filter((one) => one.id !== itemId);
+      applyQueue(selectedId, {
+        paused: remaining.length === 0 ? false : current.paused,
+        items: remaining,
+      });
+    },
+    [applyQueue, currentQueueFor, selectedId, setComposerNotice],
+  );
+
+  const reorderQueuedPrompts = useCallback(
+    async (ids: string[]): Promise<void> => {
+      if (selectedId === null) return;
+
+      const answer = await reorderQueuePrompts(selectedId, ids);
+      if ("error" in answer) {
+        setComposerNotice(answer.error);
+        return;
+      }
+
+      const current = currentQueueFor(selectedId);
+      applyQueue(selectedId, { paused: current.paused, items: answer.items });
+    },
+    [applyQueue, currentQueueFor, selectedId, setComposerNotice],
+  );
+
+  const resumeQueue = useCallback(async (): Promise<void> => {
+    if (selectedId === null) return;
+
+    const result = await resumeQueuePrompts(selectedId);
+    if ("error" in result) {
+      setComposerNotice(result.error);
+      return;
+    }
+
+    const fresh = await fetchQueue(selectedId);
+    if ("error" in fresh) return;
+
+    applyQueue(selectedId, { paused: false, items: fresh.items });
+    if (!streaming) {
+      const next = firstQueueItem(fresh.items, selectedId);
+      if (next !== null) await sendQueuedItem(next, selectedId);
+    }
+  }, [applyQueue, selectedId, sendQueuedItem, setComposerNotice, streaming]);
+
+  const sendQueuedNow = useCallback(
+    async (itemId: string): Promise<void> => {
+      if (selectedId === null) return;
+
+      const answer = await sendQueuePromptNow(selectedId, itemId);
+      if ("error" in answer) {
+        setComposerNotice(answer.error);
+        return;
+      }
+
+      const current = currentQueueFor(selectedId);
+      const rest = current.items.filter((one) => one.id !== answer.item.id);
+      applyQueue(selectedId, { paused: current.paused, items: [answer.item, ...rest] });
+
+      if (streaming) await endStream();
+      await sendQueuedItem(answer.item, selectedId);
+    },
+    [
+      applyQueue,
+      currentQueueFor,
+      endStream,
+      selectedId,
+      sendQueuedItem,
       setComposerNotice,
       streaming,
     ],
@@ -270,6 +513,7 @@ function useChatSessionValue({
         return;
       }
 
+      surfaceContextRef.current = context;
       clearAlerts();
       streamActive.current = true;
       await sendMessage(
@@ -327,6 +571,7 @@ function useChatSessionValue({
   const reconcile = useCallback(() => {
     if (!streamActive.current) return;
     streamActive.current = false;
+    const outcome = finishOutcomeRef.current;
     activeRunIdRef.current = null;
     setActiveRunId(null);
     announceChanges([CHANGE_KEYS.credits]);
@@ -334,8 +579,32 @@ function useChatSessionValue({
     void (async () => {
       await load();
       await reloadThreads();
+
+      const threadId = selectedId;
+      if (threadId === null || queueThreadRef.current !== threadId) return;
+
+      if (outcome === "error") {
+        await pauseQueueIfItems(threadId);
+        return;
+      }
+
+      const answer = await fetchQueue(threadId);
+      if ("error" in answer) return;
+      applyQueue(threadId, { paused: answer.paused, items: answer.items });
+      if (answer.paused) return;
+
+      const next = firstQueueItem(answer.items, threadId);
+      if (next !== null) await sendQueuedItem(next, threadId);
     })();
-  }, [announceChanges, load, reloadThreads]);
+  }, [
+    announceChanges,
+    applyQueue,
+    load,
+    pauseQueueIfItems,
+    reloadThreads,
+    selectedId,
+    sendQueuedItem,
+  ]);
 
   useEffect(() => {
     reconcileRef.current = reconcile;
@@ -356,6 +625,15 @@ function useChatSessionValue({
     useCallback(() => {
       void reloadThreads();
     }, [reloadThreads]),
+  );
+
+  useDataChanges(
+    [CHANGE_KEYS.queue],
+    useCallback(() => {
+      const threadId = queueThreadRef.current;
+      if (threadId === null) return;
+      void syncQueue(threadId, false);
+    }, [syncQueue]),
   );
 
   async function decide(approval: AgentApprovalView, decision: ApprovalDecision): Promise<void> {
@@ -384,6 +662,7 @@ function useChatSessionValue({
     activeRunIdRef.current = null;
     setActiveRunId(null);
     await stop();
+    if (selectedId !== null) await pauseQueueIfItems(selectedId);
     await load();
   }
 
@@ -412,6 +691,13 @@ function useChatSessionValue({
     send,
     decide,
     stopRun,
+    queueItems: queue.threadId === selectedId ? queue.items : [],
+    queuePaused: queue.threadId === selectedId ? queue.paused : false,
+    editQueuedPrompt,
+    removeQueuedPrompt,
+    reorderQueuedPrompts,
+    resumeQueue,
+    sendQueuedNow,
     freshHandovers,
     freshWorkspaces,
     readAloud,

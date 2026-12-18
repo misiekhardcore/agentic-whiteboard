@@ -14,6 +14,7 @@ export const CHANGE_KEYS = {
   profile: "profile",
   workspaces: "workspaces",
   threads: "threads",
+  queue: "queue",
   credits: "credits",
   organization: "organization",
   workspace: (id: string): string => `workspace:${id}`,

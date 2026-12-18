@@ -114,6 +114,8 @@ export const branchChatThread = defineCapability<
         : refusal("conflict", CHAT_BRANCH_UNFINISHED);
     }
 
+    await context.queues.clear(thread.id);
+
     try {
       const created = await context.threads.create({
         id: newThreadId,

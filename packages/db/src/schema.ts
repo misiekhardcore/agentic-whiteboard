@@ -241,6 +241,7 @@ export const chatThread = pgTable(
     title: text("title").notNull(),
     branchedFromId: text("branched_from_id"),
     branchedFromMessageId: text("branched_from_message_id"),
+    queuePaused: boolean("queue_paused").notNull().default(false),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -253,6 +254,22 @@ export const chatThread = pgTable(
 );
 
 export type ChatThreadRow = typeof chatThread.$inferSelect;
+
+export const chatQueueItem = pgTable(
+  "chat_queue_item",
+  {
+    id: text("id").primaryKey(),
+    threadId: text("thread_id")
+      .notNull()
+      .references(() => chatThread.id, { onDelete: "cascade" }),
+    position: doublePrecision("position").notNull(),
+    text: text("text").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("chat_queue_item_thread_position_idx").on(table.threadId, table.position)],
+);
+
+export type ChatQueueItemRow = typeof chatQueueItem.$inferSelect;
 
 export const docRoom = pgTable("doc_room", {
   roomId: text("room_id").primaryKey(),

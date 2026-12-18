@@ -1,21 +1,21 @@
+export const COMPOSER_BUSY_HINT =
+  "Shift + Enter for a new line · Enter queues this prompt for the next turn";
+
 export type ComposerHintInput = {
-  dictationError: string | null;
   isListening: boolean;
-  speechError: string | null;
+  busy: boolean;
   dictationSupported: boolean;
   readAloudSupported: boolean;
 };
 
 export function composerHint({
-  dictationError,
   isListening,
-  speechError,
+  busy,
   dictationSupported,
   readAloudSupported,
 }: ComposerHintInput): string {
-  if (dictationError) return dictationError;
   if (isListening) return "Listening… speak your prompt, then press the microphone again";
-  if (speechError) return speechError;
+  if (busy) return COMPOSER_BUSY_HINT;
   if (!dictationSupported) {
     return "Voice input needs a browser with speech recognition, such as Chrome or Safari";
   }

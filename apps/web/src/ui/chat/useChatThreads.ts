@@ -33,7 +33,7 @@ export function useChatThreads({
   endStream,
 }: {
   organizationId: string;
-  showThread: (thread: AgentThread) => void;
+  showThread: (thread: AgentThread, threadId: string) => void;
   clearThread: () => void;
   endStream: () => Promise<void>;
 }) {
@@ -53,7 +53,7 @@ export function useChatThreads({
 
       dispatch({ type: "opened" });
       rememberSelection(organizationId, threadId);
-      showThread(thread);
+      showThread(thread, threadId);
     },
     [organizationId, endStream, showThread],
   );
@@ -112,7 +112,7 @@ export function useChatThreads({
     }
 
     dispatch({ type: "opened" });
-    showThread(thread);
+    showThread(thread, threadId);
   }, [showThread, state.selectedId]);
 
   const createThread = useCallback(

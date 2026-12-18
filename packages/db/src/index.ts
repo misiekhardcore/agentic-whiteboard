@@ -62,6 +62,15 @@ export type {
 } from "./organization-store";
 export { createProfileStore } from "./profile-store";
 export type { OrganizationChoiceRow, PersonProfileRow, ProfileStore } from "./profile-store";
+export { createQueueStore, queueStores } from "./queue-store";
+export type {
+  AddQueueItemResult,
+  QueueDatabase,
+  QueueItem,
+  QueueStore,
+  QueueStores,
+  QueueView,
+} from "./queue-store";
 export { createRateLimitStore, rateLimitStores } from "./rate-limit-store";
 export type {
   RateLimitClient,
@@ -71,7 +80,13 @@ export type {
 } from "./rate-limit-store";
 export * as schema from "./schema";
 export { media, workspace, workspaceActivity } from "./schema";
-export type { ChatThreadRow, HelpChunkRow, HelpIndexRecordRow, MediaRow } from "./schema";
+export type {
+  ChatQueueItemRow,
+  ChatThreadRow,
+  HelpChunkRow,
+  HelpIndexRecordRow,
+  MediaRow,
+} from "./schema";
 export type {
   InvitationRow,
   MemberRow,

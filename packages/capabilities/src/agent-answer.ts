@@ -200,6 +200,78 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
+  "chat.queue.list": `I cannot do this for you. I answer inside a conversation, so I cannot read the prompts waiting around the turn I am running in. The queue belongs to the person's chat and only they see it.
+
+What you can do:
+
+1. Open the **prompt queue** above the composer in the **chat panel**.
+2. Press **Resume** to let the queued prompts run when the current turn ends.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.queue.add": `I cannot do this for you. I answer inside a conversation, so I cannot queue prompts for the person. Only they choose what the chat sends next.
+
+What you can do:
+
+1. Type the next prompt in the **chat panel** while I am working and press **Queue prompt**.
+2. Open the **prompt queue** above the composer to edit, reorder or remove it.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.queue.edit": `I cannot do this for you. The prompts waiting in the **prompt queue** belong to the person, and I do not rewrite what they ask next.
+
+What you can do:
+
+1. Open the **prompt queue** above the composer in the **chat panel**.
+2. Open the **...** menu on the prompt and choose **Edit**.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.queue.remove": `I cannot do this for you. The prompts waiting in the **prompt queue** belong to the person, and only they remove one.
+
+What you can do:
+
+1. Open the **prompt queue** above the composer in the **chat panel**.
+2. Open the **...** menu on the prompt and choose **Remove**.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.queue.reorder": `I cannot do this for you. The order of the **prompt queue** is the person's choice of what to ask next.
+
+What you can do:
+
+1. Open the **prompt queue** above the composer in the **chat panel**.
+2. Drag a prompt by its handle to its new place.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.queue.sendNow": `I cannot do this for you. Choosing which queued prompt runs next is the person's decision.
+
+What you can do:
+
+1. Open the **prompt queue** above the composer in the **chat panel**.
+2. Open the **...** menu on the prompt and choose **Send now**.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.queue.resume": `I cannot do this for you. Starting a paused **prompt queue** is the person's decision, so I do not resume it on my own.
+
+What you can do:
+
+1. Open the **prompt queue** above the composer in the **chat panel**.
+2. Press **Resume** to send its next prompt when the current turn ends.
+
+Open [Dashboard](/dashboard).`,
+
+  "chat.queue.pause": `I cannot do this for you. Pausing the **prompt queue** is the person's decision.
+
+What you can do:
+
+1. Open the **prompt queue** above the composer in the **chat panel**.
+2. Press **Stop** while a turn runs to pause the queue.
+
+Open [Dashboard](/dashboard).`,
+
   "run.budget": `I cannot do this for you. A run's credit budget belongs to the person who starts it, and the agent never charges an organization's credits.
 
 What you can do:
