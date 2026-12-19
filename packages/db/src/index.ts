@@ -102,6 +102,14 @@ export type {
   ThreadStore,
   ThreadStores,
 } from "./thread-store";
+export { createLlmUsageStore, createUsageStore, llmUsageStores, usageStores } from "./usage-store";
+export type {
+  LlmUsageDatabase,
+  LlmUsageEvent,
+  LlmUsageEventInput,
+  LlmUsageStore,
+  LlmUsageStores,
+} from "./usage-store";
 export { createWorkspaceStore } from "./workspace-store";
 export type {
   CreateWorkspaceResult,

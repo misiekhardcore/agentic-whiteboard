@@ -94,6 +94,7 @@ export function chatModelFromCredentials(
       model,
       baseURL: credentials.baseUrl,
       temperature: 0,
+      streamUsage: true,
       ...maxRetries,
       ...(options.reasoningEffort === undefined
         ? {}
@@ -107,6 +108,7 @@ export function chatModelFromCredentials(
       model,
       temperature: 0,
       baseUrl: credentials.baseUrl,
+      streamUsage: true,
       ...maxRetries,
     });
   }
@@ -117,6 +119,7 @@ export function chatModelFromCredentials(
       model,
       temperature: 0,
       baseUrl: credentials.baseUrl,
+      streamUsage: true,
       ...maxRetries,
       ...(options.reasoningEffort === undefined
         ? {}
@@ -128,6 +131,7 @@ export function chatModelFromCredentials(
     apiKey: credentials.apiKey,
     model,
     temperature: 0,
+    streamUsage: true,
     configuration: { baseURL: credentials.baseUrl },
     ...maxRetries,
     ...(options.reasoningEffort === undefined

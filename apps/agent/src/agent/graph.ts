@@ -28,6 +28,13 @@ import type { UIMessageChunk } from "ai";
 
 import { declineMessage } from "./approvals";
 import { cancelledToolResults } from "./messages";
+import {
+  errorStatusOf,
+  type ModelCallResult,
+  type ModelIdentity,
+  sanitizeErrorReason,
+  usageOf,
+} from "./model-usage";
 import { reasoningTextOf } from "./reasoning";
 import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
 import { toAgentUiStream } from "./ui-stream";
@@ -60,6 +67,10 @@ export type AgentGraphDependencies = {
   checkpointer: BaseCheckpointSaver;
   run: AgentRunContext;
   onUsage?: (usage: Usage) => void;
+  modelIdentity?: ModelIdentity;
+  redactions?: readonly string[];
+  onModelCall?: (call: ModelCallResult) => void;
+  onModelFailure?: (reason: string) => void | Promise<void>;
   now?: () => Date;
   signal?: AbortSignal;
   approverUserId?: string | null;
@@ -140,47 +151,6 @@ export type PendingApproval = {
   args: Record<string, unknown>;
   description: string;
 };
-
-function tokenCount(value: unknown): number | null {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
-}
-
-function providerUsageOf(value: unknown): Usage | null {
-  if (typeof value !== "object" || value === null) return null;
-
-  const reported = value as Record<string, unknown>;
-  const inputTokens =
-    tokenCount(reported.input_tokens) ??
-    tokenCount(reported.prompt_tokens) ??
-    tokenCount(reported.inputTokens) ??
-    tokenCount(reported.promptTokens);
-  const outputTokens =
-    tokenCount(reported.output_tokens) ??
-    tokenCount(reported.completion_tokens) ??
-    tokenCount(reported.outputTokens) ??
-    tokenCount(reported.completionTokens);
-
-  if (inputTokens === null || outputTokens === null) return null;
-
-  return { inputTokens, outputTokens };
-}
-
-function usageOf(message: BaseMessage): Usage | null {
-  const usageMetadata = AIMessage.isInstance(message) ? message.usage_metadata : undefined;
-
-  if (usageMetadata !== undefined) {
-    return {
-      inputTokens: usageMetadata.input_tokens,
-      outputTokens: usageMetadata.output_tokens,
-    };
-  }
-
-  const metadata = message.response_metadata;
-  if (typeof metadata !== "object" || metadata === null) return null;
-
-  const reported = metadata as Record<string, unknown>;
-  return providerUsageOf(reported.tokenUsage) ?? providerUsageOf(reported.usage);
-}
 
 function refused(error: string, code: Refusal["code"] = "forbidden"): Result<object> {
   return { ok: false, code, error };
@@ -415,6 +385,8 @@ export function createAgentGraph(
 ) {
   const { model, catalog, authority, run, signal } = dependencies;
   const definitions = catalog.definitions();
+  const redactions = dependencies.redactions ?? [];
+  const clock = dependencies.now ?? (() => new Date());
 
   async function ask(
     bound: ModelInvoker,
@@ -432,23 +404,66 @@ export function createAgentGraph(
       const callbacks = mergeConfigs(ensureConfig({}) as RunnableConfig, {
         callbacks: [visible],
       }).callbacks;
+      const started = clock().getTime();
       try {
-        return await bound.invoke(messages, { signal, callbacks });
+        const response = await bound.invoke(messages, { signal, callbacks });
+        const usage = usageOf(response);
+        if (usage !== null) {
+          dependencies.onUsage?.({
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
+          });
+        }
+        dependencies.onModelCall?.({
+          inputTokens: usage?.inputTokens ?? 0,
+          outputTokens: usage?.outputTokens ?? 0,
+          cachedTokens: usage?.cachedTokens ?? 0,
+          latencyMs: clock().getTime() - started,
+          status: "success",
+          errorReason: null,
+        });
+        return response;
       } catch (error) {
+        const latencyMs = clock().getTime() - started;
+        const status = errorStatusOf(error);
+        if (status === 401) {
+          dependencies.onModelCall?.({
+            inputTokens: 0,
+            outputTokens: 0,
+            cachedTokens: 0,
+            latencyMs,
+            status: "auth_error",
+            errorReason: sanitizeErrorReason(error, redactions),
+          });
+          await dependencies.onModelFailure?.("model-unauthorized");
+          throw new RunEnded({ status: "failed", reason: "model-unauthorized" });
+        }
+
         if (visible.spoke) throw error;
 
         const limit = limitKindOf(error);
         if (limit === null) throw error;
 
-        console.error("[agent] the model refused the call", limit, error);
+        const reason = sanitizeErrorReason(error, redactions);
+        console.error("[agent] the model refused the call", limit, reason);
 
         if (limit === "size") {
           throw new RunEnded({ status: "failed", reason: "conversation-too-long" });
         }
 
+        dependencies.onModelCall?.({
+          inputTokens: 0,
+          outputTokens: 0,
+          cachedTokens: 0,
+          latencyMs,
+          status: "rate_limited",
+          errorReason: reason,
+        });
+
         const wait = rateLimitDelayMs(error) ?? RATE_LIMIT_FALLBACK_MS;
 
         if (waited >= waits || wait > RATE_LIMIT_MAX_WAIT_MS) {
+          await dependencies.onModelFailure?.("model-rate-limited");
           throw new RunEnded({ status: "failed", reason: "model-rate-limited" });
         }
 
@@ -469,9 +484,6 @@ export function createAgentGraph(
     const system = run.workspaceId === null ? DASHBOARD_PROMPT : workspacePrompt(run.workspaceId);
 
     const response = await ask(bound, system, state.messages);
-
-    const usage = usageOf(response);
-    if (usage !== null) dependencies.onUsage?.(usage);
 
     return { messages: [response] };
   }
