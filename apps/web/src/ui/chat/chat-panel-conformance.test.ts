@@ -40,7 +40,8 @@ describe("one chat panel on every surface", () => {
 
     expect(panel).toContain('from "@konopskidev/ui/components/ai/prompt-queue"');
     expect(panel).toContain("<PromptQueue");
-    expect(panel).toContain("queue");
+    expect(panel).toContain("Queued prompts · {count}");
+    expect(panel).toContain('queue: "Queue prompt"');
     expect(filesMatching(/QueuedPromptList/)).toEqual([]);
   });
 

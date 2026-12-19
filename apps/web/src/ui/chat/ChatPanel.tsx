@@ -431,6 +431,16 @@ export function ChatPanel({
               onEdit={(itemId, text) => void session.editQueuedPrompt(itemId, text)}
               onRemove={(itemId) => void session.removeQueuedPrompt(itemId)}
               onSendNow={(itemId) => void session.sendQueuedNow(itemId)}
+              labels={{
+                queue: "Prompt queue",
+                count: "Queued prompts · {count}",
+                expand: "Expand",
+                collapse: "Collapse",
+                resume: "Resume",
+                reorder: "Reorder queued prompt",
+                actions: "Queued prompt actions",
+                editPrompt: "Queued prompt text",
+              }}
             />
             {!creditsExhausted && (
               <PromptInput
