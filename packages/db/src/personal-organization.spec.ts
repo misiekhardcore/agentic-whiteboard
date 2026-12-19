@@ -1,15 +1,19 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import type { PGlite } from "@electric-sql/pglite";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 
 import { createBillingStore } from "./billing-store";
 import type { DatabaseSource } from "./database";
 import { entitlement, member, organization, user } from "./schema";
-import { migrationsFolder, testClient, testDatabase } from "./test-support/database";
-import type { TestDatabase } from "./test-support/database";
+import {
+  migrationsFolder,
+  type TestClient,
+  testClient,
+  testDatabase,
+  type TestDatabase,
+} from "./test-support/database";
 
 const people = [
   { id: "user-ada", name: "Ada", email: "ada@example.com" },
@@ -24,7 +28,7 @@ async function statements(file: string): Promise<string[]> {
     .filter((statement) => statement.length > 0);
 }
 
-async function apply(client: PGlite, files: string[]): Promise<void> {
+async function apply(client: TestClient, files: string[]): Promise<void> {
   for (const file of files) {
     for (const statement of await statements(file)) {
       await client.exec(statement);

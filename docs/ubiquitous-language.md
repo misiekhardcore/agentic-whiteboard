@@ -205,6 +205,17 @@ is a defect.
 | records its own change | A capability declaration that its successful write is recorded by the store or the room owner, not by the kernel. A refusal is still the kernel's row. | `packages/capabilities` |
 | content commit   | Writing a document or canvas snapshot together with its audit row in one transaction. A commit lands 5 seconds after the last update, 30 seconds into continuous editing, or on an explicit save. | `apps/collab` |
 
+## Testing
+
+| Term             | Definition                                                                                                                                                                                                                                             | Owner                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| static check     | Format, lint, types and the workspace rules. It needs no service and runs beside the unit layer, not after it.                                                                                                                                         | `packages/config`      |
+| unit test        | One module or package in memory, `*.test.ts`, needing no Postgres, Redis or browser.                                                                                                                                                                  | `packages/config`      |
+| integration test | A package against real Postgres or Redis, or a started process without a browser, `*.spec.ts`. It declares the service it needs where it runs.                                                                                                        | `packages/db`          |
+| end-to-end test  | A person's flow through the built web app, the built collab service, the agent stub and the full stack, driven by Playwright.                                                                                                                          | `apps/web`             |
+| stack smoke      | `pnpm stack:check`: the gateway answers REST, Storage and Realtime, and the policies refuse what they must. It proves the stack, not a flow.                                                                                                          | `packages/config`      |
+| boundary suite   | A static test that reads every package's files and manifests to assert one dependency rule. It lives in the package that rule protects, so a failure names the owner.                                                                                  | `packages/config`      |
+
 ## Platform layers
 
 | Term       | Definition                                                                                                                                                                                                                                                                                                | Owner                  |

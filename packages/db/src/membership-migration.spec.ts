@@ -1,10 +1,9 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { PGlite } from "@electric-sql/pglite";
 import { expect, it } from "vitest";
 
-import { migrationsFolder, testClient } from "./test-support/database";
+import { migrationsFolder, type TestClient, testClient } from "./test-support/database";
 
 async function statements(file: string): Promise<string[]> {
   const sql = await readFile(join(migrationsFolder, file), "utf8");
@@ -14,7 +13,7 @@ async function statements(file: string): Promise<string[]> {
     .filter((statement) => statement.length > 0);
 }
 
-async function apply(client: PGlite, files: string[]): Promise<void> {
+async function apply(client: TestClient, files: string[]): Promise<void> {
   for (const file of files) {
     for (const statement of await statements(file)) {
       await client.exec(statement);

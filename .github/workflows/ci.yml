@@ -9,39 +9,24 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+  REDIS_URL: redis://127.0.0.1:63790
+  SUPABASE_URL: http://127.0.0.1:8000
+  SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
+  SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
+  NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
+  MEDIA_STORAGE_URL: http://127.0.0.1:8000
+  MEDIA_BUCKET: media
+  BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+  WEB_URL: http://localhost:3000
+
 jobs:
-  verify:
-    name: Format, lint, typecheck, test, build
+  static:
+    name: Format, lint and types
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-
-    # The stack values a deployment has, so the app's boot check and the build
-    # see them. Nothing here opens a database connection: the cheap path stays
-    # cheap. Redis is the one service container, because the rate limit store's
-    # test spends real budgets.
-    services:
-      redis:
-        image: redis:7.4-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
-      REDIS_URL: redis://127.0.0.1:6379
-      SUPABASE_URL: http://127.0.0.1:8000
-      SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
-      SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
-      NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
-      MEDIA_STORAGE_URL: http://127.0.0.1:8000
-      MEDIA_BUCKET: media
-      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
-      WEB_URL: http://localhost:3000
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@v4.4.0
@@ -67,14 +52,111 @@ jobs:
       - name: Typecheck
         run: pnpm typecheck
 
-      - name: Test
-        run: pnpm test
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4.4.0
+
+      - uses: pnpm/action-setup@v4.3.0
+        with:
+          version: 12.21.0
+
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Build
         run: pnpm build
 
-  stack:
-    name: The stack, and the end-to-end document flows
+  unit:
+    name: Unit (${{ matrix.package }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - capabilities
+          - config
+          - contracts
+          - help-docs
+          - http
+          - identity
+          - room-client
+          - secrets
+          - web
+          - agent
+          - collab
+
+    steps:
+      - uses: actions/checkout@v4.4.0
+
+      - uses: pnpm/action-setup@v4.3.0
+        with:
+          version: 12.21.0
+
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Test with coverage
+        run: pnpm --filter @v2/${{ matrix.package }} test:coverage
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: coverage-${{ matrix.package }}
+          path: packages/${{ matrix.package }}/coverage/lcov.info
+          if-no-files-found: ignore
+
+  integration:
+    name: Integration (database)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4.4.0
+
+      - uses: pnpm/action-setup@v4.3.0
+        with:
+          version: 12.21.0
+
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start the data services
+        run: pnpm db:up --services db,redis
+
+      - name: Test with coverage
+        run: pnpm --filter @v2/db test:coverage
+
+      - name: Upload coverage
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: coverage-db
+          path: packages/db/coverage/lcov.info
+          if-no-files-found: ignore
+
+  e2e:
+    name: End to end against the built apps
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -93,16 +175,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Migrations, lints, unit tests and the build already ran on the cheap
-      # path; the stack job is only for what genuinely needs the stack.
       - name: Start the stack
         run: pnpm db:up
 
       - name: Migrate, seed and install the policies
         run: pnpm db:setup
 
-      # The bucket lives outside the migrations (docs/architecture/media-store.md),
-      # so the media end-to-end run needs it before the app accepts an upload.
       - name: Create the media bucket
         run: pnpm media:bucket
 
@@ -112,42 +190,21 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @v2/web exec playwright install --with-deps chromium
 
+      - name: Build the apps
+        run: pnpm build
+
       - name: Run end-to-end tests
         run: pnpm --filter @v2/web test:e2e
 
       - name: Run the LLM usage end-to-end test
         run: pnpm --filter @v2/web test:e2e:usage
 
-  realtime:
-    name: E2E (Realtime)
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - uses: actions/checkout@v4.4.0
-
-      - uses: pnpm/action-setup@v4.3.0
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
         with:
-          version: 12.21.0
-
-      - uses: actions/setup-node@v4.4.0
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # Delivery needs the real gateway and the realtime.messages policy, so the
-      # suite is its own job against the same stack the end-to-end job starts.
-      - name: Start the stack
-        run: pnpm db:up
-
-      - name: Migrate, seed and install the policies
-        run: pnpm db:setup
-
-      - name: Install Chromium
-        run: pnpm --filter @v2/web exec playwright install --with-deps chromium
-
-      - name: Run the realtime delivery suite
-        run: pnpm test:e2e:realtime
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: ignore

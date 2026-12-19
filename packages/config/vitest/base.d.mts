@@ -1,3 +1,13 @@
 import type { UserConfig } from "vitest/config";
 
-export declare function createVitestConfig(options?: { include?: string[] }): UserConfig;
+export type CoverageThresholds = {
+  lines: number;
+  functions: number;
+  branches: number;
+  statements: number;
+};
+
+export declare function createVitestConfig(options?: {
+  include?: string[];
+  coverage?: { thresholds: CoverageThresholds };
+}): UserConfig;

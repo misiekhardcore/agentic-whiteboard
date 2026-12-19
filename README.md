@@ -87,8 +87,10 @@ model has a default. Without a chat model the panel says so instead of spinning.
 Content only ever moves through a room owner. Metadata lives in Postgres.
 `packages/capabilities` imports no framework, no database client and no app;
 `packages/db` is the only package allowed a database client and DDL, and only
-`apps/collab` imports the document body store. The dependency rules are enforced
-by `packages/config/test/workspace-boundaries.test.ts`, not by review.
+`apps/collab` imports the document body store. The dependency rules are boundary
+suites in the package each rule protects, not review; the layers and the
+services each one needs are recorded in
+[docs/architecture/testing.md](docs/architecture/testing.md).
 
 ## Running it
 
@@ -158,7 +160,10 @@ change to them — or a cluster created by the previous `compose.yaml` — needs
 ## Gates
 
 ```bash
-pnpm verify   # format:check, lint, typecheck, test, build
+pnpm verify     # format:check, lint, typecheck, test:unit, build
+pnpm test:unit  # every unit suite; needs no Postgres, Redis or Chromium
+pnpm test:int   # the service-backed suites; needs the data services
+pnpm test       # both layers, package by package
 ```
 
 `pnpm verify` is the one root command. Each gate fans out with `pnpm -r`, which
@@ -167,28 +172,34 @@ orchestrator until a measured build-time trigger says otherwise. It needs the
 stack values in `.env` (`pnpm db:up` writes them), because the app checks them
 at boot, but not a running database.
 
+The database suite is the one integration layer. `pnpm db:up --services db,redis`
+starts only the data services, writes `DATABASE_URL` and `REDIS_URL` into the app
+environment file, and skips the gateway; the suite migrates its own template
+database, so `db:setup` is not needed for it.
+
 Every task also reaches a single target from the root, so nothing needs a `cd`
 or a remembered `--filter`:
 
-| Command                 | Does                                                   |
-| ----------------------- | ------------------------------------------------------ |
-| `pnpm dev:web`          | One app: `dev:web`, `dev:agent`, `dev:collab`          |
-| `pnpm build:web`        | One build: `build:web`, `build:agent`, `build:collab`  |
-| `pnpm start:web`        | One process, after a build                             |
-| `pnpm test:web`         | One package's unit tests (`test:db`, `test:config`, …) |
-| `pnpm test:e2e`         | The browser suite, migrating and seeding first         |
-| `pnpm test:e2e:install` | Playwright's Chromium, once per machine                |
+| Command                 | Does                                                  |
+| ----------------------- | ----------------------------------------------------- |
+| `pnpm dev:web`          | One app: `dev:web`, `dev:agent`, `dev:collab`         |
+| `pnpm build:web`        | One build: `build:web`, `build:agent`, `build:collab` |
+| `pnpm start:web`        | One process, after a build                            |
+| `pnpm test:web`         | One package's tests (`test:db`, `test:config`, …)     |
+| `pnpm test:e2e`         | Build, migrate and seed, then the browser suite       |
+| `pnpm test:e2e:install` | Playwright's Chromium, once per machine               |
 
 `packages/config/test/workspace-scripts.test.ts` holds the surface together: a
 root proxy that names a task its package does not define fails the unit suite, as
-does a package that stops defining `lint`, `typecheck` or `test`.
+does a package that stops defining `lint`, `typecheck`, `test` or `test:unit`,
+and a package with a `*.spec.ts` file but no `test:int`.
 
 ## End-to-end tests
 
-The browser suite starts the real document service and the Next dev server on
-`3100` and `3103`, so stop `pnpm dev` first; Next allows one dev server per
-project directory. The stack must be up (`pnpm db:up`), and the root command
-applies the migrations, the seed and the policies before Playwright starts.
+The browser suite runs the built apps: `next start` and the built document
+service on `3100` and `3103`, plus the agent stub. Stop `pnpm dev` first. The
+stack must be up (`pnpm db:up`), and the root command builds, then applies the
+migrations, the seed and the policies before Playwright starts.
 
 ```bash
 pnpm test:e2e:install   # once per machine
@@ -198,7 +209,9 @@ pnpm test:e2e
 The specs cover two tabs syncing, a reload keeping the text, an archived
 workspace staying read-only, a failed token request leaving the rest of the
 workspace usable, and a server insert landing once, replaying, and surviving a
-reload. CI starts the stack in its own job and runs the same command against it.
+reload. The LLM usage flow runs with the real agent against a fake model
+provider: `pnpm --filter @v2/web test:e2e:usage`. CI starts the stack in its own
+`e2e` job and runs both Playwright suites against the built apps.
 
 ## What is temporary in this slice
 

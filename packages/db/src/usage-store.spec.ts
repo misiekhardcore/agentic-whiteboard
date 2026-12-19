@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { organization } from "./schema";
 import { testDatabase } from "./test-support/database";
 import type { TestDatabase } from "./test-support/database";
-import type { LlmUsageDatabase, LlmUsageStores } from "./usage-store";
+import type { LlmUsageStores } from "./usage-store";
 import { usageStores } from "./usage-store";
 
 let database: TestDatabase;
@@ -53,7 +53,7 @@ beforeEach(async () => {
   await database.insert(organization).values({ id: "org-1", name: "Orbit", slug: "orbit" });
   await database.insert(organization).values({ id: "org-2", name: "Other", slug: "other" });
 
-  store = usageStores(database as unknown as LlmUsageDatabase);
+  store = usageStores(database);
 });
 
 describe("the LLM usage store", () => {
