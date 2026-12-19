@@ -208,6 +208,11 @@ export function pendingSpeech(reply: string, spoken: number, final: boolean): Pe
   return { utterances, spoken: consumed };
 }
 
+function compareSpeechVoices(left: SpeechVoice, right: SpeechVoice): number {
+  if (left.default !== right.default) return left.default ? -1 : 1;
+  return left.name.localeCompare(right.name);
+}
+
 export function speechVoiceChoices<T extends SpeechVoice>(
   voices: readonly T[],
   language: string = READ_ALOUD_LANGUAGE,
@@ -222,9 +227,7 @@ export function speechVoiceChoices<T extends SpeechVoice>(
     choices.push(voice);
   }
 
-  return choices.sort((left, right) =>
-    left.default === right.default ? left.name.localeCompare(right.name) : left.default ? -1 : 1,
-  );
+  return choices.sort(compareSpeechVoices);
 }
 
 export function chooseSpeechVoice<T extends SpeechVoice>(

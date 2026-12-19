@@ -5,8 +5,21 @@ import { type Environment, envValue } from "@v2/config/env/read";
 import { CHAT_TITLE_MAX } from "@v2/contracts";
 import type { SecretStores } from "@v2/db";
 
-import { chatModelForOrganization, modelFromStoredSecret } from "./model";
-import { chatModelFromEnvironment, chatSelectionFromEnvironment } from "./providers";
+import {
+  type ResolvedModel,
+  resolveChatModelForOrganization,
+  resolveModelFromSelection,
+  resolveModelFromStoredSecret,
+} from "./model";
+import {
+  type ModelCallResult,
+  failureCall,
+  failureOf,
+  sanitizeErrorReason,
+  successCall,
+  usageOf,
+} from "./model-usage";
+import { type ChatModelOptions, chatSelectionFromEnvironment } from "./providers";
 
 export const TITLE_SOURCE_MAX_LENGTH = 2_000;
 
@@ -20,26 +33,36 @@ const TITLE_PROMPT = [
 
 export type TitleModelEnvironment = Environment;
 
-export function titleModelFromEnvironment(
+function titleOptions(env: TitleModelEnvironment): ChatModelOptions {
+  const reasoningEffort = envValue(env, "TITLE_AI_REASONING_EFFORT");
+
+  return {
+    maxRetries: 0,
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+  };
+}
+
+export function resolveTitleModelFromEnvironment(
   env: TitleModelEnvironment = process.env,
-): BaseChatModel | null {
+): ResolvedModel | null {
   const selection = chatSelectionFromEnvironment(env, "TITLE");
   if (selection === null) return null;
 
-  const reasoningEffort = envValue(env, "TITLE_AI_REASONING_EFFORT");
-
-  return chatModelFromEnvironment(env, selection, {
-    maxRetries: 0,
-    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
-  });
+  return resolveModelFromSelection(env, selection, titleOptions(env));
 }
 
-export async function titleModelForOrganization(input: {
+export function titleModelFromEnvironment(
+  env: TitleModelEnvironment = process.env,
+): BaseChatModel | null {
+  return resolveTitleModelFromEnvironment(env)?.model ?? null;
+}
+
+export async function resolveTitleModelForOrganization(input: {
   organizationId: string;
   secrets: SecretStores | null;
   env?: TitleModelEnvironment;
-  fallbackModel?: BaseChatModel | null;
-}): Promise<BaseChatModel | null> {
+  fallback?: ResolvedModel | null;
+}): Promise<ResolvedModel | null> {
   const env = input.env ?? process.env;
   const secret =
     input.secrets === null
@@ -48,24 +71,31 @@ export async function titleModelForOrganization(input: {
           organizationId: input.organizationId,
           useCase: "title",
         });
-  const reasoningEffort = envValue(env, "TITLE_AI_REASONING_EFFORT");
-  const options = {
-    maxRetries: 0,
-    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
-  };
+  const options = titleOptions(env);
 
-  if (secret !== null) return modelFromStoredSecret({ secret, env, options });
+  if (secret !== null) {
+    return resolveModelFromStoredSecret({ secret, env, options });
+  }
 
   try {
     const selection = chatSelectionFromEnvironment(env, "TITLE");
-    if (selection !== null) return chatModelFromEnvironment(env, selection, options);
+    if (selection !== null) return resolveModelFromSelection(env, selection, options);
   } catch (error) {
-    console.error("[ai] titles", error);
+    console.error("[ai] titles", sanitizeErrorReason(error));
   }
 
-  if (input.fallbackModel !== undefined) return input.fallbackModel;
+  if (input.fallback !== undefined && input.fallback !== null) return input.fallback;
 
-  return chatModelForOrganization(input);
+  return resolveChatModelForOrganization(input);
+}
+
+export async function titleModelForOrganization(input: {
+  organizationId: string;
+  secrets: SecretStores | null;
+  env?: TitleModelEnvironment;
+  fallback?: ResolvedModel | null;
+}): Promise<BaseChatModel | null> {
+  return (await resolveTitleModelForOrganization(input))?.model ?? null;
 }
 
 export function isFirstTurn(messages: readonly BaseMessage[]): boolean {
@@ -118,9 +148,15 @@ export async function nameThread(input: {
   messages: readonly BaseMessage[];
   model: BaseChatModel | null;
   threads: TitleSubject;
+  redactions?: readonly string[];
+  onModelCall?: (call: ModelCallResult) => void;
+  onModelFailure?: (reason: string) => void | Promise<void>;
 }): Promise<boolean> {
   const { threadId, messages, model, threads } = input;
   if (model === null) return false;
+
+  const redactions = input.redactions ?? [];
+  const started = Date.now();
 
   try {
     const source = titleSource(messages);
@@ -130,13 +166,21 @@ export async function nameThread(input: {
       signal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
     });
 
+    input.onModelCall?.(successCall(usageOf(reply), Date.now() - started));
+
     const title = cleanTitle(reply.text);
     if (title.length === 0) throw new Error("The title endpoint answered nothing usable.");
 
     await threads.rename(threadId, title);
     return true;
   } catch (error) {
-    console.error("[ai] titles", error);
+    const failure = failureOf(error);
+    if (failure !== null) {
+      input.onModelCall?.(failureCall(failure, error, redactions, Date.now() - started));
+      await input.onModelFailure?.(failure.reason);
+    }
+
+    console.error("[ai] titles", sanitizeErrorReason(error, redactions));
     return false;
   }
 }

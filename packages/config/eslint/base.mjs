@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import { defineConfig } from "eslint/config";
 import eslintConfigPrettier from "eslint-config-prettier";
 import importX from "eslint-plugin-import-x";
 import react from "eslint-plugin-react";
@@ -23,9 +24,12 @@ const IGNORED = [
 ];
 
 export function createConfig({ tsconfigRootDir, extra = [] }) {
-  return tseslint.config(
+  return defineConfig(
     { ignores: IGNORED },
     js.configs.recommended,
+    {
+      rules: { "no-nested-ternary": "error" },
+    },
     ...tseslint.configs.recommendedTypeChecked.map((config) => ({
       ...config,
       files: TYPESCRIPT_FILES,

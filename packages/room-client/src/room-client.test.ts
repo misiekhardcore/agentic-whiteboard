@@ -39,12 +39,16 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
+function urlOf(input: string | URL | Request): string {
+  if (typeof input === "string") return input;
+  return input instanceof URL ? input.href : input.url;
+}
+
 function stubFetch(respond: () => Response): { calls: { url: string; init?: RequestInit }[] } {
   const calls: { url: string; init?: RequestInit }[] = [];
 
   globalThis.fetch = (input: string | URL | Request, init?: RequestInit) => {
-    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-    calls.push({ url, init });
+    calls.push({ url: urlOf(input), init });
     return Promise.resolve(respond());
   };
 

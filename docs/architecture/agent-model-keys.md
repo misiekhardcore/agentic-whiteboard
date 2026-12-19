@@ -54,6 +54,7 @@ columns bolted onto a single row.
 | No test call | A save does not call the provider. A wrong key shows up as a failure in the chat on the first run. | A provider call on save costs a request per keystroke of the form, and a bad key is not a reason to refuse to store it. |
 | Precedence | An organization secret for a use case wins. The deployment's `CHAT_AI_PROVIDER`/`CHAT_AI_MODEL` or `TITLE_AI_PROVIDER`/`TITLE_AI_MODEL` is the fallback for an organization without that secret. | A customer who brings a key expects it to be used. A deployment keeps working for everyone else. |
 | Credits | Nothing counts credits from these columns. | Usage is a metric in this slice. A ledger is a separate decision. |
+| Usage events | `llm_usage_event` is an append-only table with one row per model call, written by the agent after the call. A row records organization, member, conversation, run, message, use case, provider, model, model source, token counts, cached tokens, latency, status and error reason. Indexes on `(organization_id, created_at)` and `(organization_id, provider, model, created_at)`. | A conversation is not tied to one model: users switch providers, a run makes several calls, and an organization can change its secret. Raw immutable events are the source of truth; daily rollups and cost from a pricing table read them later. Token counts are stored, not cost, because prices change and BYOK cost is informational. |
 
 ## Threat model
 
@@ -88,7 +89,7 @@ sequenceDiagram
     Agent->>Db: read organization_secret for organization + chat
     Agent->>Agent: open(ciphertext, kek, organizationId)
     Agent->>Agent: ChatOpenAI / ChatGroq / ChatOpenRouter / ChatGemini
-    Agent->>Db: record source, provider, name on agent_run
+    Agent->>Db: append one llm_usage_event per model call
 ```
 
 ## Failure modes

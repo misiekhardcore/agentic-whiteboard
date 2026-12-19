@@ -1,4 +1,11 @@
-import type { AuditSummary, JsonValue, ModelProvider, SecretUseCase } from "@v2/contracts";
+import type {
+  AuditSummary,
+  JsonValue,
+  LlmUsageStatus,
+  ModelProvider,
+  ModelSource,
+  SecretUseCase,
+} from "@v2/contracts";
 import { sql } from "drizzle-orm";
 import {
   bigserial,
@@ -426,6 +433,42 @@ export const organizationSecret = pgTable(
 );
 
 export type OrganizationSecretRow = typeof organizationSecret.$inferSelect;
+
+export const llmUsageEvent = pgTable(
+  "llm_usage_event",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    memberId: text("member_id").notNull(),
+    conversationId: text("conversation_id").notNull(),
+    runId: text("run_id"),
+    messageId: text("message_id"),
+    useCase: text("use_case").$type<SecretUseCase>().notNull(),
+    provider: text("provider").$type<ModelProvider>().notNull(),
+    model: text("model").notNull(),
+    modelSource: text("model_source").$type<ModelSource>().notNull(),
+    inputTokens: integer("input_tokens").notNull().default(0),
+    outputTokens: integer("output_tokens").notNull().default(0),
+    cachedTokens: integer("cached_tokens").notNull().default(0),
+    latencyMs: integer("latency_ms").notNull().default(0),
+    status: text("status").$type<LlmUsageStatus>().notNull(),
+    errorReason: text("error_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("llm_usage_event_organization_created_idx").on(table.organizationId, table.createdAt),
+    index("llm_usage_event_organization_model_created_idx").on(
+      table.organizationId,
+      table.provider,
+      table.model,
+      table.createdAt,
+    ),
+  ],
+);
+
+export type LlmUsageEventRow = typeof llmUsageEvent.$inferSelect;
 
 export const agentRun = pgTable(
   "agent_run",

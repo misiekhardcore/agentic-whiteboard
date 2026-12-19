@@ -68,6 +68,11 @@ function readNumber(value: unknown): number | null {
   return typeof value === "number" ? value : null;
 }
 
+function readContent(room: RoomRef, value: unknown): Snapshot["content"] {
+  if (room.kind === "canvas") return isCanvasContent(value) ? value : null;
+  return isDocProjection(value) ? value : null;
+}
+
 export function createRoomClient(options: RoomClientOptions): RoomClient {
   const fetchImpl = options.fetchImpl ?? fetch;
 
@@ -123,14 +128,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
       const revision = readNumber(body.revision);
       if (revision === null) throw new Error("The room service returned no revision.");
 
-      const content =
-        room.kind === "canvas"
-          ? isCanvasContent(body.content)
-            ? body.content
-            : null
-          : isDocProjection(body.content)
-            ? body.content
-            : null;
+      const content = readContent(room, body.content);
 
       return { room, revision: revisionString(revision), content };
     },

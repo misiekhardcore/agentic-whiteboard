@@ -37,6 +37,18 @@ function lastAssistantMessage(messages: readonly UIMessage[]): UIMessage | undef
   return undefined;
 }
 
+function activeSpeakerId(
+  isSpeaking: boolean,
+  speakingId: string | null,
+  messages: readonly UIMessage[],
+): string | null {
+  if (!isSpeaking) return null;
+  if (speakingId !== null && messages.some((message) => message.id === speakingId)) {
+    return speakingId;
+  }
+  return lastAssistantMessage(messages)?.id ?? speakingId;
+}
+
 export function useReadAloud({
   messages,
   isBusy,
@@ -194,11 +206,7 @@ export function useReadAloud({
 
   useEffect(() => halt, [halt]);
 
-  const activeSpeakingId = !isSpeaking
-    ? null
-    : speakingId !== null && messages.some((message) => message.id === speakingId)
-      ? speakingId
-      : (lastAssistantMessage(messages)?.id ?? speakingId);
+  const activeSpeakingId = activeSpeakerId(isSpeaking, speakingId, messages);
 
   return { supported, isSpeaking, speakingId: activeSpeakingId, error, cancel, readMessage };
 }

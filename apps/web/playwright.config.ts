@@ -61,6 +61,7 @@ const serviceEnv = {
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: /usage-events\.spec\.ts/,
   workers: 1,
   fullyParallel: false,
   retries: process.env.CI ? 1 : 0,

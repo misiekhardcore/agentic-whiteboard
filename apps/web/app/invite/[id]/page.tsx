@@ -10,6 +10,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 
 import { Providers } from "../../providers";
 
@@ -35,42 +36,51 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[id]
   const invitationPath = routes.invite(id);
   const invitedAsAnotherPerson =
     session !== null && session.person.email.toLowerCase() !== invitation.email.toLowerCase();
-  const content = !pending ? (
-    <Alert>
-      <AlertDescription>
-        {invitation.expired
-          ? "This invitation has expired. Ask a team admin to send a new one."
-          : "This invitation is no longer pending."}
-      </AlertDescription>
-    </Alert>
-  ) : session === null ? (
-    <>
-      <p className="text-sm text-muted-foreground">
-        Sign in with {invitation.email} to accept the invitation.
-      </p>
-      <Button asChild className="w-full">
-        <Link href={signInPath(invitationPath)}>Sign in to accept</Link>
-      </Button>
-      <Button asChild variant="outline" className="w-full">
-        <Link href={signUpPath(invitationPath)}>Create an account</Link>
-      </Button>
-    </>
-  ) : invitedAsAnotherPerson ? (
-    <Alert variant="destructive">
-      <AlertDescription>
-        This invitation is for {invitation.email}, but you are signed in as {session.person.email}.
-        Sign in with the invited address to accept.
-      </AlertDescription>
-    </Alert>
-  ) : !session.person.emailVerified ? (
-    <Alert>
-      <AlertDescription>
-        Verify {invitation.email} before accepting. The verification link is in that inbox.
-      </AlertDescription>
-    </Alert>
-  ) : (
-    <AcceptInvitationForm invitationId={invitation.id} />
-  );
+  let content: ReactNode;
+  if (!pending) {
+    content = (
+      <Alert>
+        <AlertDescription>
+          {invitation.expired
+            ? "This invitation has expired. Ask a team admin to send a new one."
+            : "This invitation is no longer pending."}
+        </AlertDescription>
+      </Alert>
+    );
+  } else if (session === null) {
+    content = (
+      <>
+        <p className="text-sm text-muted-foreground">
+          Sign in with {invitation.email} to accept the invitation.
+        </p>
+        <Button asChild className="w-full">
+          <Link href={signInPath(invitationPath)}>Sign in to accept</Link>
+        </Button>
+        <Button asChild variant="outline" className="w-full">
+          <Link href={signUpPath(invitationPath)}>Create an account</Link>
+        </Button>
+      </>
+    );
+  } else if (invitedAsAnotherPerson) {
+    content = (
+      <Alert variant="destructive">
+        <AlertDescription>
+          This invitation is for {invitation.email}, but you are signed in as {session.person.email}
+          . Sign in with the invited address to accept.
+        </AlertDescription>
+      </Alert>
+    );
+  } else if (!session.person.emailVerified) {
+    content = (
+      <Alert>
+        <AlertDescription>
+          Verify {invitation.email} before accepting. The verification link is in that inbox.
+        </AlertDescription>
+      </Alert>
+    );
+  } else {
+    content = <AcceptInvitationForm invitationId={invitation.id} />;
+  }
 
   return (
     <Providers>

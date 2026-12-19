@@ -165,6 +165,8 @@ export type {
 } from "./media";
 export { MODEL_PROVIDERS, SECRET_USE_CASES } from "./secret";
 export type { ModelProvider, OrganizationSecretsView, SecretUseCase, SecretView } from "./secret";
+export { LLM_USAGE_STATUSES, MODEL_SOURCES } from "./usage";
+export type { LlmUsageStatus, ModelSource } from "./usage";
 export { isRole, ROLES } from "./roles";
 export type { Role } from "./roles";
 export { mintRoomToken, ROOM_TOKEN_TTL_SECONDS, verifyRoomToken } from "./room-token";

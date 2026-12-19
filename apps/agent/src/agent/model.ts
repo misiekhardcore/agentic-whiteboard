@@ -1,17 +1,27 @@
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { modelKeyKek } from "@v2/config/env/model-key";
 import type { Environment } from "@v2/config/env/read";
+import type { ModelProvider, ModelSource, SecretUseCase } from "@v2/contracts";
 import type { OrganizationSecretRecord, SecretStores } from "@v2/db";
 import { open } from "@v2/secrets";
 
 import {
   chatModelFromCredentials,
-  chatModelFromEnvironment,
   chatSelectionFromEnvironment,
+  providerCredentials,
 } from "./providers";
-import type { ChatModelOptions } from "./providers";
+import type { ChatModelOptions, ChatSelection } from "./providers";
 
 export type ModelEnvironment = Environment;
+
+export type ResolvedModel = {
+  model: BaseChatModel;
+  provider: ModelProvider;
+  modelName: string;
+  source: ModelSource;
+  secret: { organizationId: string; useCase: SecretUseCase } | null;
+  redactions: readonly string[];
+};
 
 export class ModelKeyUnreadableError extends Error {
   readonly code = "model-key-unreadable";
@@ -31,11 +41,11 @@ export class ModelBaseUrlMissingError extends Error {
   }
 }
 
-export function modelFromStoredSecret(input: {
+export function resolveModelFromStoredSecret(input: {
   secret: OrganizationSecretRecord;
   env?: ModelEnvironment;
   options?: ChatModelOptions;
-}): BaseChatModel {
+}): ResolvedModel {
   const env = input.env ?? process.env;
   const kek = modelKeyKek(env);
   if (kek === null) throw new ModelKeyUnreadableError();
@@ -53,7 +63,7 @@ export function modelFromStoredSecret(input: {
   const baseUrl = input.secret.baseUrl?.trim();
   if (baseUrl === undefined || baseUrl.length === 0) throw new ModelBaseUrlMissingError();
 
-  return chatModelFromCredentials(
+  const model = chatModelFromCredentials(
     {
       provider: input.secret.provider,
       apiKey,
@@ -62,13 +72,50 @@ export function modelFromStoredSecret(input: {
     input.secret.modelName,
     input.options ?? {},
   );
+
+  return {
+    model,
+    provider: input.secret.provider,
+    modelName: input.secret.modelName,
+    source: "organization",
+    secret: { organizationId: input.secret.organizationId, useCase: input.secret.useCase },
+    redactions: [apiKey],
+  };
 }
 
-export function modelFromEnvironment(env: ModelEnvironment = process.env): BaseChatModel | null {
+export function resolveModelFromSelection(
+  env: ModelEnvironment,
+  selection: ChatSelection,
+  options: ChatModelOptions,
+): ResolvedModel {
+  const credentials = providerCredentials(
+    env,
+    selection.provider,
+    `${selection.useCase}_AI_PROVIDER`,
+  );
+  const model = chatModelFromCredentials(credentials, selection.model, options);
+
+  return {
+    model,
+    provider: selection.provider,
+    modelName: selection.model,
+    source: "deployment",
+    secret: null,
+    redactions: [credentials.apiKey],
+  };
+}
+
+export function resolveModelFromEnvironment(
+  env: ModelEnvironment = process.env,
+): ResolvedModel | null {
   const selection = chatSelectionFromEnvironment(env, "CHAT");
   if (selection === null) return null;
 
-  return chatModelFromEnvironment(env, selection, { maxRetries: 0 });
+  return resolveModelFromSelection(env, selection, { maxRetries: 0 });
+}
+
+export function modelFromEnvironment(env: ModelEnvironment = process.env): BaseChatModel | null {
+  return resolveModelFromEnvironment(env)?.model ?? null;
 }
 
 export type OrganizationModelInput = {
@@ -77,16 +124,26 @@ export type OrganizationModelInput = {
   env?: ModelEnvironment;
 };
 
-export async function chatModelForOrganization(
+export async function resolveChatModelForOrganization(
   input: OrganizationModelInput,
-): Promise<BaseChatModel | null> {
+): Promise<ResolvedModel | null> {
   const env = input.env ?? process.env;
   const secret =
     input.secrets === null
       ? null
       : await input.secrets.findOne({ organizationId: input.organizationId, useCase: "chat" });
 
-  if (secret === null) return modelFromEnvironment(env);
+  if (secret === null) return resolveModelFromEnvironment(env);
 
-  return modelFromStoredSecret({ secret, env, options: { maxRetries: 0 } });
+  return resolveModelFromStoredSecret({
+    secret,
+    env,
+    options: { maxRetries: 0 },
+  });
+}
+
+export async function chatModelForOrganization(
+  input: OrganizationModelInput,
+): Promise<BaseChatModel | null> {
+  return (await resolveChatModelForOrganization(input))?.model ?? null;
 }
