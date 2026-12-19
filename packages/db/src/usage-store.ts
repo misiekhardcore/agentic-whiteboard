@@ -1,13 +1,12 @@
 import { randomUUID } from "node:crypto";
 
 import type { LlmUsageStatus, ModelProvider, ModelSource, SecretUseCase } from "@v2/contracts";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { DatabaseSource } from "./database";
 import { resolveDatabase } from "./database";
 import { llmUsageEvent } from "./schema";
-import type { LlmUsageEventRow } from "./schema";
 
 export type LlmUsageDatabase = NodePgDatabase<Record<string, never>>;
 
@@ -59,28 +58,6 @@ export type LlmUsageStore = LlmUsageStores & {
   close(): Promise<void>;
 };
 
-function recordOf(row: LlmUsageEventRow): LlmUsageEvent {
-  return {
-    id: row.id,
-    organizationId: row.organizationId,
-    memberId: row.memberId,
-    conversationId: row.conversationId,
-    runId: row.runId,
-    messageId: row.messageId,
-    useCase: row.useCase,
-    provider: row.provider,
-    model: row.model,
-    modelSource: row.modelSource,
-    inputTokens: row.inputTokens,
-    outputTokens: row.outputTokens,
-    cachedTokens: row.cachedTokens,
-    latencyMs: row.latencyMs,
-    status: row.status,
-    errorReason: row.errorReason,
-    createdAt: row.createdAt,
-  };
-}
-
 export function usageStores(database: LlmUsageDatabase): LlmUsageStores {
   return {
     async append(event) {
@@ -105,30 +82,24 @@ export function usageStores(database: LlmUsageDatabase): LlmUsageStores {
       });
     },
 
-    async list(filter = {}) {
-      const query = database.select().from(llmUsageEvent).orderBy(desc(llmUsageEvent.createdAt));
-
-      if (filter.organizationId === undefined) {
-        const rows = await query;
-        return rows.map(recordOf);
-      }
-
-      const rows = await database
+    list(filter = {}) {
+      return database
         .select()
         .from(llmUsageEvent)
-        .where(eq(llmUsageEvent.organizationId, filter.organizationId))
-        .orderBy(desc(llmUsageEvent.createdAt));
-      return rows.map(recordOf);
+        .where(
+          and(
+            filter.organizationId === undefined
+              ? undefined
+              : eq(llmUsageEvent.organizationId, filter.organizationId),
+          ),
+        )
+        .orderBy(desc(llmUsageEvent.createdAt), desc(llmUsageEvent.id));
     },
   };
 }
-
-export const llmUsageStores = usageStores;
 
 export function createUsageStore(source: DatabaseSource): LlmUsageStore {
   const { database, pool } = resolveDatabase(source);
 
   return { ...usageStores(database), close: () => pool.end() };
 }
-
-export const createLlmUsageStore = createUsageStore;

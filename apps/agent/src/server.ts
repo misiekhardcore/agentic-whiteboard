@@ -226,9 +226,7 @@ function injectedModel(
     provider,
     modelName,
     source: "deployment",
-    useCase,
     secret: null,
-    apiKey: null,
     redactions: [],
   };
 }
@@ -430,11 +428,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     useCase: "chat" | "title",
   ) {
     return {
-      modelIdentity: {
-        provider: resolvedModel.provider,
-        model: resolvedModel.modelName,
-        source: resolvedModel.source,
-      },
       redactions: resolvedModel.redactions,
       onModelCall: (call: ModelCallResult) => {
         if (deps.usage === null) return;

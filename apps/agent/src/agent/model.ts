@@ -19,9 +19,7 @@ export type ResolvedModel = {
   provider: ModelProvider;
   modelName: string;
   source: ModelSource;
-  useCase: SecretUseCase;
   secret: { organizationId: string; useCase: SecretUseCase } | null;
-  apiKey: string | null;
   redactions: readonly string[];
 };
 
@@ -47,7 +45,6 @@ export function resolveModelFromStoredSecret(input: {
   secret: OrganizationSecretRecord;
   env?: ModelEnvironment;
   options?: ChatModelOptions;
-  useCase?: SecretUseCase;
 }): ResolvedModel {
   const env = input.env ?? process.env;
   const kek = modelKeyKek(env);
@@ -81,9 +78,7 @@ export function resolveModelFromStoredSecret(input: {
     provider: input.secret.provider,
     modelName: input.secret.modelName,
     source: "organization",
-    useCase: input.useCase ?? input.secret.useCase,
     secret: { organizationId: input.secret.organizationId, useCase: input.secret.useCase },
-    apiKey,
     redactions: [apiKey],
   };
 }
@@ -96,11 +91,10 @@ export function modelFromStoredSecret(input: {
   return resolveModelFromStoredSecret(input).model;
 }
 
-function resolvedFromEnvironment(
+export function resolveModelFromSelection(
   env: ModelEnvironment,
   selection: ChatSelection,
   options: ChatModelOptions,
-  useCase: SecretUseCase,
 ): ResolvedModel {
   const credentials = providerCredentials(
     env,
@@ -114,9 +108,7 @@ function resolvedFromEnvironment(
     provider: selection.provider,
     modelName: selection.model,
     source: "deployment",
-    useCase,
     secret: null,
-    apiKey: credentials.apiKey,
     redactions: [credentials.apiKey],
   };
 }
@@ -127,7 +119,7 @@ export function resolveModelFromEnvironment(
   const selection = chatSelectionFromEnvironment(env, "CHAT");
   if (selection === null) return null;
 
-  return resolvedFromEnvironment(env, selection, { maxRetries: 0 }, "chat");
+  return resolveModelFromSelection(env, selection, { maxRetries: 0 });
 }
 
 export function modelFromEnvironment(env: ModelEnvironment = process.env): BaseChatModel | null {
@@ -155,7 +147,6 @@ export async function resolveChatModelForOrganization(
     secret,
     env,
     options: { maxRetries: 0 },
-    useCase: "chat",
   });
 }
 

@@ -1,14 +1,8 @@
 import { AIMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
-import type { LlmUsageStatus, ModelProvider, ModelSource } from "@v2/contracts";
+import type { LlmUsageStatus } from "@v2/contracts";
 
 export const ERROR_REASON_MAX = 300;
-
-export type ModelIdentity = {
-  provider: ModelProvider;
-  model: string;
-  source: ModelSource;
-};
 
 export type ModelCallUsage = {
   inputTokens: number;
@@ -26,20 +20,20 @@ function tokenCount(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+function objectOf(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
+}
+
 function cachedCountOf(reported: Record<string, unknown>): number {
-  const details =
-    (typeof reported.prompt_tokens_details === "object" && reported.prompt_tokens_details !== null
-      ? (reported.prompt_tokens_details as Record<string, unknown>)
-      : null) ??
-    (typeof reported.input_tokens_details === "object" && reported.input_tokens_details !== null
-      ? (reported.input_tokens_details as Record<string, unknown>)
-      : null);
+  const promptDetails = objectOf(reported.prompt_tokens_details);
+  const inputDetails = objectOf(reported.input_tokens_details);
 
   return (
     tokenCount(reported.cached_tokens) ??
     tokenCount(reported.cache_read_input_tokens) ??
-    tokenCount(details?.cached_tokens) ??
-    tokenCount(details?.cache_read) ??
+    tokenCount(promptDetails?.cached_tokens) ??
+    tokenCount(inputDetails?.cached_tokens) ??
+    tokenCount(inputDetails?.cache_read) ??
     0
   );
 }
@@ -100,8 +94,9 @@ export function errorStatusOf(error: unknown): number | null {
     if (typeof current !== "object" || current === null) continue;
 
     const record = current as { status?: unknown; statusCode?: unknown };
-    const status = record.status ?? record.statusCode;
-    if (typeof status === "number" && Number.isFinite(status)) return status;
+    for (const status of [record.status, record.statusCode]) {
+      if (typeof status === "number" && Number.isFinite(status)) return status;
+    }
   }
 
   return null;

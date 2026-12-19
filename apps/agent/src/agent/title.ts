@@ -8,14 +8,11 @@ import type { SecretStores } from "@v2/db";
 import {
   type ResolvedModel,
   resolveChatModelForOrganization,
+  resolveModelFromSelection,
   resolveModelFromStoredSecret,
 } from "./model";
 import { errorStatusOf, type ModelCallResult, sanitizeErrorReason, usageOf } from "./model-usage";
-import {
-  chatModelFromCredentials,
-  chatSelectionFromEnvironment,
-  providerCredentials,
-} from "./providers";
+import { chatSelectionFromEnvironment } from "./providers";
 
 export const TITLE_SOURCE_MAX_LENGTH = 2_000;
 
@@ -36,22 +33,10 @@ export function resolveTitleModelFromEnvironment(
   if (selection === null) return null;
 
   const reasoningEffort = envValue(env, "TITLE_AI_REASONING_EFFORT");
-  const credentials = providerCredentials(env, selection.provider, "TITLE_AI_PROVIDER");
-  const model = chatModelFromCredentials(credentials, selection.model, {
+  return resolveModelFromSelection(env, selection, {
     maxRetries: 0,
     ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
   });
-
-  return {
-    model,
-    provider: selection.provider,
-    modelName: selection.model,
-    source: "deployment",
-    useCase: "title",
-    secret: null,
-    apiKey: credentials.apiKey,
-    redactions: [credentials.apiKey],
-  };
 }
 
 export function titleModelFromEnvironment(
@@ -64,7 +49,6 @@ export async function resolveTitleModelForOrganization(input: {
   organizationId: string;
   secrets: SecretStores | null;
   env?: TitleModelEnvironment;
-  fallbackModel?: BaseChatModel | null;
   fallback?: ResolvedModel | null;
 }): Promise<ResolvedModel | null> {
   const env = input.env ?? process.env;
@@ -82,54 +66,25 @@ export async function resolveTitleModelForOrganization(input: {
   };
 
   if (secret !== null) {
-    return resolveModelFromStoredSecret({ secret, env, options, useCase: "title" });
+    return resolveModelFromStoredSecret({ secret, env, options });
   }
 
   try {
     const selection = chatSelectionFromEnvironment(env, "TITLE");
-    if (selection !== null) {
-      const credentials = providerCredentials(env, selection.provider, "TITLE_AI_PROVIDER");
-      return {
-        model: chatModelFromCredentials(credentials, selection.model, options),
-        provider: selection.provider,
-        modelName: selection.model,
-        source: "deployment",
-        useCase: "title",
-        secret: null,
-        apiKey: credentials.apiKey,
-        redactions: [credentials.apiKey],
-      };
-    }
+    if (selection !== null) return resolveModelFromSelection(env, selection, options);
   } catch (error) {
     console.error("[ai] titles", sanitizeErrorReason(error));
   }
 
-  if (input.fallback !== undefined && input.fallback !== null) {
-    return { ...input.fallback, useCase: "title" };
-  }
+  if (input.fallback !== undefined && input.fallback !== null) return input.fallback;
 
-  if (input.fallbackModel !== undefined && input.fallbackModel !== null) {
-    return {
-      model: input.fallbackModel,
-      provider: "openai",
-      modelName: "test-model",
-      source: "deployment",
-      useCase: "title",
-      secret: null,
-      apiKey: null,
-      redactions: [],
-    };
-  }
-
-  const chat = await resolveChatModelForOrganization(input);
-  return chat === null ? null : { ...chat, useCase: "title" };
+  return resolveChatModelForOrganization(input);
 }
 
 export async function titleModelForOrganization(input: {
   organizationId: string;
   secrets: SecretStores | null;
   env?: TitleModelEnvironment;
-  fallbackModel?: BaseChatModel | null;
   fallback?: ResolvedModel | null;
 }): Promise<BaseChatModel | null> {
   return (await resolveTitleModelForOrganization(input))?.model ?? null;

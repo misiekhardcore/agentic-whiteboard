@@ -28,13 +28,7 @@ import type { UIMessageChunk } from "ai";
 
 import { declineMessage } from "./approvals";
 import { cancelledToolResults } from "./messages";
-import {
-  errorStatusOf,
-  type ModelCallResult,
-  type ModelIdentity,
-  sanitizeErrorReason,
-  usageOf,
-} from "./model-usage";
+import { errorStatusOf, type ModelCallResult, sanitizeErrorReason, usageOf } from "./model-usage";
 import { reasoningTextOf } from "./reasoning";
 import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
 import { toAgentUiStream } from "./ui-stream";
@@ -67,7 +61,6 @@ export type AgentGraphDependencies = {
   checkpointer: BaseCheckpointSaver;
   run: AgentRunContext;
   onUsage?: (usage: Usage) => void;
-  modelIdentity?: ModelIdentity;
   redactions?: readonly string[];
   onModelCall?: (call: ModelCallResult) => void;
   onModelFailure?: (reason: string) => void | Promise<void>;

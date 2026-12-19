@@ -102,7 +102,7 @@ export type {
   ThreadStore,
   ThreadStores,
 } from "./thread-store";
-export { createLlmUsageStore, createUsageStore, llmUsageStores, usageStores } from "./usage-store";
+export { createUsageStore, usageStores } from "./usage-store";
 export type {
   LlmUsageDatabase,
   LlmUsageEvent,
