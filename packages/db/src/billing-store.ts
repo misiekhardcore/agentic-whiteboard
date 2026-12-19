@@ -1,4 +1,4 @@
-import { and, count, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
 
 import type { AgentDatabase } from "./agent-store";
 import { resolveDatabase } from "./database";
@@ -258,28 +258,30 @@ export function billingStores(database: AgentDatabase): BillingStore {
     },
 
     async resolveOwner({ providerSubscriptionId, providerCustomerId }) {
-      const condition =
-        providerSubscriptionId !== null
-          ? eq(billingSubscription.providerSubscriptionId, providerSubscriptionId)
-          : providerCustomerId !== null
-            ? eq(billingSubscription.providerCustomerId, providerCustomerId)
-            : null;
+      const findOwner = async (condition: SQL) => {
+        const rows = await database
+          .select({
+            ownerType: billingSubscription.ownerType,
+            ownerId: billingSubscription.ownerId,
+          })
+          .from(billingSubscription)
+          .where(condition)
+          .limit(1);
+        const row = rows.at(0);
 
-      if (condition === null) return null;
+        return row === undefined
+          ? null
+          : { ownerType: ownerTypeOf(row.ownerType), ownerId: row.ownerId };
+      };
 
-      const rows = await database
-        .select({
-          ownerType: billingSubscription.ownerType,
-          ownerId: billingSubscription.ownerId,
-        })
-        .from(billingSubscription)
-        .where(condition)
-        .limit(1);
-      const row = rows.at(0);
+      if (providerSubscriptionId !== null) {
+        return findOwner(eq(billingSubscription.providerSubscriptionId, providerSubscriptionId));
+      }
+      if (providerCustomerId !== null) {
+        return findOwner(eq(billingSubscription.providerCustomerId, providerCustomerId));
+      }
 
-      return row === undefined
-        ? null
-        : { ownerType: ownerTypeOf(row.ownerType), ownerId: row.ownerId };
+      return null;
     },
 
     async saveSubscription({ owner, subscription }) {

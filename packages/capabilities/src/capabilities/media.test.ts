@@ -80,8 +80,11 @@ function context(actor: Actor, driven: Harness = harness()): CapabilityContext &
   return {
     actor,
     workspaces: {
-      findById: (id) =>
-        Promise.resolve(id === workspace.id ? workspace : id === archived.id ? archived : null),
+      findById: (id) => {
+        if (id === workspace.id) return Promise.resolve(workspace);
+        if (id === archived.id) return Promise.resolve(archived);
+        return Promise.resolve(null);
+      },
       list: () => Promise.resolve([]),
       countActive: () => Promise.resolve(0),
       createWithinLimit: () => Promise.reject(new Error("workspace.create was not expected")),

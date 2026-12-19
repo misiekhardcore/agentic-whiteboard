@@ -115,6 +115,9 @@ jobs:
       - name: Run end-to-end tests
         run: pnpm --filter @v2/web test:e2e
 
+      - name: Run the LLM usage end-to-end test
+        run: pnpm --filter @v2/web test:e2e:usage
+
   realtime:
     name: E2E (Realtime)
     runs-on: ubuntu-latest

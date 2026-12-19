@@ -94,7 +94,7 @@ export type AgentServerOptions = {
   now?: () => Date;
   newId?: () => string;
   secrets?: SecretStores;
-  usage?: LlmUsageStores | null;
+  usage?: LlmUsageStores;
   env?: Environment;
   heartbeatIntervalMs?: number;
   reapIntervalMs?: number;
@@ -310,11 +310,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const secrets =
       options.secrets ?? (databaseHandle === undefined ? null : createSecretStore(databaseHandle));
     const usage =
-      options.usage !== undefined
-        ? options.usage
-        : databaseHandle === undefined
-          ? null
-          : createUsageStore(databaseHandle);
+      options.usage ?? (databaseHandle === undefined ? null : createUsageStore(databaseHandle));
     const model = options.model;
     const titleModel = options.titleModel;
 

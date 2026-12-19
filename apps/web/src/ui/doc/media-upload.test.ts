@@ -8,11 +8,16 @@ function file(): File {
   return new File([png().buffer as ArrayBuffer], "screenshot.png", { type: "image/png" });
 }
 
+function urlOf(input: string | URL | Request): string {
+  if (typeof input === "string") return input;
+  return input instanceof URL ? input.href : input.url;
+}
+
 describe("uploading an image from the editor", () => {
   it("posts the file with the workspace it was dropped on", async () => {
     const calls: Request[] = [];
     const send: typeof globalThis.fetch = (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      const url = urlOf(input);
       calls.push(new Request(new URL(url, "http://localhost"), init));
       return Promise.resolve(Response.json({ id: "media-1" }, { status: 201 }));
     };

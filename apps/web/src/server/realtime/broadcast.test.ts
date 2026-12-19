@@ -11,6 +11,11 @@ const batches = [
 
 type Call = { url: string; init: RequestInit };
 
+function urlOf(input: RequestInfo | URL): string {
+  if (typeof input === "string") return input;
+  return input instanceof URL ? input.toString() : input.url;
+}
+
 function recorder(status = 202): {
   calls: Call[];
   fetchImpl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -20,8 +25,7 @@ function recorder(status = 202): {
   return {
     calls,
     fetchImpl: (input, init) => {
-      const url =
-        typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const url = urlOf(input);
       calls.push({ url, init: init ?? {} });
       return Promise.resolve(new Response("{}", { status }));
     },
