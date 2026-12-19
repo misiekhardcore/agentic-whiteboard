@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { AgentDatabase } from "./agent-store";
 import { creditStores } from "./credits-store";
 import type { CreditStores } from "./credits-store";
 import {
@@ -80,7 +79,7 @@ beforeEach(async () => {
   ]);
   await grantEntitlement("organization", "org-1");
 
-  store = creditStores(database as unknown as AgentDatabase);
+  store = creditStores(database);
 });
 
 describe("the credit usage counter", () => {

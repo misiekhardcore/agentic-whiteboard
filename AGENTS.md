@@ -19,6 +19,9 @@ Read the relevant record before changing a boundary.
 3. **Implement test-first.** Red, green, refactor. The room owner's conformance
    suite is the example: the fake passes it, and every real owner must too.
 4. **Verify.** Run `pnpm verify` and report what passed, failed or could not run.
+   `pnpm test:int` and `pnpm test:e2e` need services; say when they could not run.
+   The layers and the rule for where a test belongs are in
+   [docs/architecture/testing.md](docs/architecture/testing.md).
 
 ## Invariants
 
@@ -72,20 +75,23 @@ a list inside an issue. The project is the plan.
 ## Commands
 
 ```bash
-pnpm verify        # format:check, lint, typecheck, test, build
+pnpm verify        # format:check, lint, typecheck, test:unit, build
 pnpm format        # Prettier write
 pnpm lint          # ESLint in every package
 pnpm typecheck     # tsc in every package (web runs next typegen first)
-pnpm test          # Vitest in every package
+pnpm test:unit     # Vitest in every package; no Postgres, Redis or Chromium
+pnpm test:int      # Vitest against real services; needs the data services
+pnpm test          # both layers, package by package
 pnpm build         # Next build and the agent bundle
-pnpm db:up         # Postgres via compose (:54322)
+pnpm db:up         # the stack via compose (:54322)
+pnpm db:up --services db,redis  # only the data services, for test:int
 pnpm db:setup      # migrate + seed the demo workspace, then the policies
 pnpm db:migrate    # migrations only; also db:seed, db:policies, db:generate
 pnpm help:index    # reconcile the help index rows with docs/help
 pnpm help:search   # print the top five help pages for a question
 pnpm help:reset    # truncate both help tables and index again
 pnpm stripe:listen # forward Stripe webhooks locally and write STRIPE_WEBHOOK_SECRET
-pnpm test:e2e      # Playwright against the running stack
+pnpm test:e2e      # build, migrate and seed, then Playwright on the built apps
 pnpm dev           # web, agent and document service (run db:setup first)
 ```
 

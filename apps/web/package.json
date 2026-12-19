@@ -10,10 +10,11 @@
     "start": "next start --hostname 0.0.0.0",
     "lint": "next typegen && eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run",
+    "test": "pnpm run test:unit",
     "test:e2e": "playwright test",
     "test:e2e:usage": "playwright test --config playwright.usage.config.ts",
-    "test:e2e:realtime": "playwright test --config playwright.realtime.config.ts"
+    "test:unit": "vitest run",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@ai-sdk/react": "^4.0.189",
@@ -59,6 +60,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "^5.1.0",
     "eslint": "^10.15.0",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4.3.5",

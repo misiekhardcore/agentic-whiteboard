@@ -2,8 +2,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { organization } from "./schema";
-import type { SecretDatabase, SecretStores } from "./secret-store";
-import { secretStores } from "./secret-store";
+import { secretStores, type SecretStores } from "./secret-store";
 import { testDatabase } from "./test-support/database";
 import type { TestDatabase } from "./test-support/database";
 
@@ -42,7 +41,7 @@ beforeEach(async () => {
 
   await database.insert(organization).values({ id: "org-1", name: "Orbit", slug: "orbit" });
 
-  store = secretStores(database as unknown as SecretDatabase);
+  store = secretStores(database);
 });
 
 describe("the secret store", () => {

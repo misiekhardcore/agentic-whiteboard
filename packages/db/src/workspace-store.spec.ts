@@ -4,11 +4,10 @@ import { describe, expect, it } from "vitest";
 import { docRoom, user, workspace, workspaceActivity } from "./schema";
 import { testDatabase } from "./test-support/database";
 import { workspaceStores } from "./workspace-store";
-import type { WorkspaceDatabase } from "./workspace-store";
 
 async function stores() {
   const database = await testDatabase();
-  return { store: workspaceStores(database as unknown as WorkspaceDatabase), database };
+  return { store: workspaceStores(database), database };
 }
 
 const ada = {

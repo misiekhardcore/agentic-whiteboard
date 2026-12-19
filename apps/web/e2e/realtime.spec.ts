@@ -8,11 +8,6 @@ import { joinFrame, socketUrl } from "../src/ui/changes/realtime-protocol";
 import { enterDemoWorkspace, queryDb, signUp } from "./support";
 
 test.describe("live changes over a real stack", () => {
-  test.skip(
-    process.env.E2E_REALTIME !== "1",
-    "run with `pnpm test:e2e:realtime` against the stack",
-  );
-
   test("the token route answers this session's topics, and nothing unsigned-in", async ({
     page,
     request,

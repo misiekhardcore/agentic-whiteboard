@@ -172,7 +172,7 @@ describe("legacy demo organization migration", () => {
     const database = await testDatabase();
     await legacyRows(database);
 
-    await migrateLegacyDemoOrganization(database as never);
+    await migrateLegacyDemoOrganization(database);
 
     await expectMigrated(database);
   });
@@ -188,7 +188,7 @@ describe("legacy demo organization migration", () => {
       .insert(organization)
       .values({ id: "org_demo", name: "Demo organization", slug: "demo" });
 
-    await migrateLegacyDemoOrganization(database as never);
+    await migrateLegacyDemoOrganization(database);
 
     await expectMigrated(database);
   });
