@@ -202,29 +202,25 @@ export function failureCopy(reason: string | null | undefined): string {
 
 const MEMBERSHIP_LOST = "You no longer have access to this workspace.";
 
+function environmentSelection(env: Environment, useCase: "CHAT" | "TITLE") {
+  try {
+    return chatSelectionFromEnvironment(env, useCase);
+  } catch {
+    return null;
+  }
+}
+
 function injectedModel(
   model: BaseChatModel,
   useCase: "chat" | "title",
   env: Environment,
 ): ResolvedModel {
-  let provider: ResolvedModel["provider"] = "openai";
-  let modelName = "test-model";
-
-  try {
-    const selection = chatSelectionFromEnvironment(env, useCase === "title" ? "TITLE" : "CHAT");
-    if (selection !== null) {
-      provider = selection.provider;
-      modelName = selection.model;
-    }
-  } catch {
-    provider = "openai";
-    modelName = "test-model";
-  }
+  const selection = environmentSelection(env, useCase === "title" ? "TITLE" : "CHAT");
 
   return {
     model,
-    provider,
-    modelName,
+    provider: selection?.provider ?? "openai",
+    modelName: selection?.model ?? "test-model",
     source: "deployment",
     secret: null,
     redactions: [],
@@ -451,7 +447,12 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
             errorReason: call.errorReason,
             createdAt: deps.now(),
           })
-          .catch(() => undefined);
+          .catch((error: unknown) => {
+            console.error(
+              "[agent] the usage event did not save",
+              sanitizeErrorReason(error, resolvedModel.redactions),
+            );
+          });
       },
       onModelFailure: async (reason: string) => {
         if (

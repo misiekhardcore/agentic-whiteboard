@@ -9,6 +9,7 @@ import { ScriptedChatModel } from "../test-support/scripted-model";
 
 import { rateLimitDelayMs, runAgentTurn, streamAgentTurn } from "./graph";
 import type { AgentGraphDependencies } from "./graph";
+import type { ModelCallResult } from "./model-usage";
 import type { AgentRunContext, ToolCatalog } from "./tools";
 
 const run: AgentRunContext = {
@@ -203,6 +204,36 @@ describe("a model at its rate limit", () => {
     expect(model.calls).toHaveLength(1);
     expect(recorder.waits).toEqual([]);
     expect(settled.ok).toBe(false);
+  });
+
+  it("records a rate limit that arrives after the model has shown text", async () => {
+    const model = new SpokeThenLimitedModel();
+    const recorder = waitRecorder();
+    const calls: ModelCallResult[] = [];
+    const failures: string[] = [];
+
+    const turn = await streamAgentTurn(
+      dependencies(model, {
+        pause: recorder.pause,
+        onModelCall: (call) => calls.push(call),
+        onModelFailure: (reason) => {
+          failures.push(reason);
+        },
+      }),
+      "Draw.",
+    );
+    const reader = turn.stream.getReader();
+    for (;;) {
+      const { done } = await reader.read();
+      if (done) break;
+    }
+    const settled = await turn.result;
+
+    expect(settled.ok).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.status).toBe("rate_limited");
+    expect(typeof calls[0]?.errorReason).toBe("string");
+    expect(failures).toEqual(["model-rate-limited"]);
   });
 });
 

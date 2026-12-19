@@ -11,8 +11,15 @@ import {
   resolveModelFromSelection,
   resolveModelFromStoredSecret,
 } from "./model";
-import { errorStatusOf, type ModelCallResult, sanitizeErrorReason, usageOf } from "./model-usage";
-import { chatSelectionFromEnvironment } from "./providers";
+import {
+  type ModelCallResult,
+  failureCall,
+  failureOf,
+  sanitizeErrorReason,
+  successCall,
+  usageOf,
+} from "./model-usage";
+import { type ChatModelOptions, chatSelectionFromEnvironment } from "./providers";
 
 export const TITLE_SOURCE_MAX_LENGTH = 2_000;
 
@@ -26,17 +33,22 @@ const TITLE_PROMPT = [
 
 export type TitleModelEnvironment = Environment;
 
+function titleOptions(env: TitleModelEnvironment): ChatModelOptions {
+  const reasoningEffort = envValue(env, "TITLE_AI_REASONING_EFFORT");
+
+  return {
+    maxRetries: 0,
+    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+  };
+}
+
 export function resolveTitleModelFromEnvironment(
   env: TitleModelEnvironment = process.env,
 ): ResolvedModel | null {
   const selection = chatSelectionFromEnvironment(env, "TITLE");
   if (selection === null) return null;
 
-  const reasoningEffort = envValue(env, "TITLE_AI_REASONING_EFFORT");
-  return resolveModelFromSelection(env, selection, {
-    maxRetries: 0,
-    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
-  });
+  return resolveModelFromSelection(env, selection, titleOptions(env));
 }
 
 export function titleModelFromEnvironment(
@@ -59,11 +71,7 @@ export async function resolveTitleModelForOrganization(input: {
           organizationId: input.organizationId,
           useCase: "title",
         });
-  const reasoningEffort = envValue(env, "TITLE_AI_REASONING_EFFORT");
-  const options = {
-    maxRetries: 0,
-    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
-  };
+  const options = titleOptions(env);
 
   if (secret !== null) {
     return resolveModelFromStoredSecret({ secret, env, options });
@@ -158,15 +166,7 @@ export async function nameThread(input: {
       signal: AbortSignal.timeout(TITLE_TIMEOUT_MS),
     });
 
-    const usage = usageOf(reply);
-    input.onModelCall?.({
-      inputTokens: usage?.inputTokens ?? 0,
-      outputTokens: usage?.outputTokens ?? 0,
-      cachedTokens: usage?.cachedTokens ?? 0,
-      latencyMs: Date.now() - started,
-      status: "success",
-      errorReason: null,
-    });
+    input.onModelCall?.(successCall(usageOf(reply), Date.now() - started));
 
     const title = cleanTitle(reply.text);
     if (title.length === 0) throw new Error("The title endpoint answered nothing usable.");
@@ -174,19 +174,10 @@ export async function nameThread(input: {
     await threads.rename(threadId, title);
     return true;
   } catch (error) {
-    const status = errorStatusOf(error);
-    if (status === 401 || status === 429) {
-      const failureStatus = status === 401 ? "auth_error" : "rate_limited";
-      const reason = status === 401 ? "model-unauthorized" : "model-rate-limited";
-      input.onModelCall?.({
-        inputTokens: 0,
-        outputTokens: 0,
-        cachedTokens: 0,
-        latencyMs: Date.now() - started,
-        status: failureStatus,
-        errorReason: sanitizeErrorReason(error, redactions),
-      });
-      await input.onModelFailure?.(reason);
+    const failure = failureOf(error);
+    if (failure !== null) {
+      input.onModelCall?.(failureCall(failure, error, redactions, Date.now() - started));
+      await input.onModelFailure?.(failure.reason);
     }
 
     console.error("[ai] titles", sanitizeErrorReason(error, redactions));

@@ -6,22 +6,8 @@ export function memoryUsage() {
   const store: LlmUsageStores = {
     append: (input: LlmUsageEventInput) => {
       events.push({
+        ...input,
         id: `event-${events.length + 1}`,
-        organizationId: input.organizationId,
-        memberId: input.memberId,
-        conversationId: input.conversationId,
-        runId: input.runId,
-        messageId: input.messageId,
-        useCase: input.useCase,
-        provider: input.provider,
-        model: input.model,
-        modelSource: input.modelSource,
-        inputTokens: input.inputTokens,
-        outputTokens: input.outputTokens,
-        cachedTokens: input.cachedTokens,
-        latencyMs: input.latencyMs,
-        status: input.status,
-        errorReason: input.errorReason,
         createdAt: input.createdAt ?? new Date(),
       });
       return Promise.resolve();

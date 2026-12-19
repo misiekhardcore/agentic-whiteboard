@@ -28,7 +28,15 @@ import type { UIMessageChunk } from "ai";
 
 import { declineMessage } from "./approvals";
 import { cancelledToolResults } from "./messages";
-import { errorStatusOf, type ModelCallResult, sanitizeErrorReason, usageOf } from "./model-usage";
+import {
+  type ModelCallResult,
+  type ModelFailure,
+  failureCall,
+  failureOf,
+  sanitizeErrorReason,
+  successCall,
+  usageOf,
+} from "./model-usage";
 import { reasoningTextOf } from "./reasoning";
 import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
 import { toAgentUiStream } from "./ui-stream";
@@ -407,32 +415,25 @@ export function createAgentGraph(
             outputTokens: usage.outputTokens,
           });
         }
-        dependencies.onModelCall?.({
-          inputTokens: usage?.inputTokens ?? 0,
-          outputTokens: usage?.outputTokens ?? 0,
-          cachedTokens: usage?.cachedTokens ?? 0,
-          latencyMs: clock().getTime() - started,
-          status: "success",
-          errorReason: null,
-        });
+        dependencies.onModelCall?.(successCall(usage, clock().getTime() - started));
         return response;
       } catch (error) {
         const latencyMs = clock().getTime() - started;
-        const status = errorStatusOf(error);
-        if (status === 401) {
-          dependencies.onModelCall?.({
-            inputTokens: 0,
-            outputTokens: 0,
-            cachedTokens: 0,
-            latencyMs,
-            status: "auth_error",
-            errorReason: sanitizeErrorReason(error, redactions),
-          });
+        const failure = failureOf(error);
+
+        if (failure?.status === "auth_error") {
+          dependencies.onModelCall?.(failureCall(failure, error, redactions, latencyMs));
           await dependencies.onModelFailure?.("model-unauthorized");
           throw new RunEnded({ status: "failed", reason: "model-unauthorized" });
         }
 
-        if (visible.spoke) throw error;
+        if (visible.spoke) {
+          if (failure !== null) {
+            dependencies.onModelCall?.(failureCall(failure, error, redactions, latencyMs));
+            await dependencies.onModelFailure?.(failure.reason);
+          }
+          throw error;
+        }
 
         const limit = limitKindOf(error);
         if (limit === null) throw error;
@@ -444,14 +445,11 @@ export function createAgentGraph(
           throw new RunEnded({ status: "failed", reason: "conversation-too-long" });
         }
 
-        dependencies.onModelCall?.({
-          inputTokens: 0,
-          outputTokens: 0,
-          cachedTokens: 0,
-          latencyMs,
+        const rateFailure: ModelFailure = {
           status: "rate_limited",
-          errorReason: reason,
-        });
+          reason: "model-rate-limited",
+        };
+        dependencies.onModelCall?.(failureCall(rateFailure, error, redactions, latencyMs));
 
         const wait = rateLimitDelayMs(error) ?? RATE_LIMIT_FALLBACK_MS;
 

@@ -83,14 +83,6 @@ export function resolveModelFromStoredSecret(input: {
   };
 }
 
-export function modelFromStoredSecret(input: {
-  secret: OrganizationSecretRecord;
-  env?: ModelEnvironment;
-  options?: ChatModelOptions;
-}): BaseChatModel {
-  return resolveModelFromStoredSecret(input).model;
-}
-
 export function resolveModelFromSelection(
   env: ModelEnvironment,
   selection: ChatSelection,

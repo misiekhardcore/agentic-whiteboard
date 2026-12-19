@@ -26,32 +26,24 @@ function objectOf(value: unknown): Record<string, unknown> | null {
 
 function cachedCountOf(reported: Record<string, unknown>): number {
   const promptDetails = objectOf(reported.prompt_tokens_details);
-  const inputDetails = objectOf(reported.input_tokens_details);
 
   return (
-    tokenCount(reported.cached_tokens) ??
-    tokenCount(reported.cache_read_input_tokens) ??
-    tokenCount(promptDetails?.cached_tokens) ??
-    tokenCount(inputDetails?.cached_tokens) ??
-    tokenCount(inputDetails?.cache_read) ??
-    0
+    tokenCount(reported.cache_read_input_tokens) ?? tokenCount(promptDetails?.cached_tokens) ?? 0
   );
 }
 
 function providerUsageOf(value: unknown): ModelCallUsage | null {
-  if (typeof value !== "object" || value === null) return null;
+  const reported = objectOf(value);
+  if (reported === null) return null;
 
-  const reported = value as Record<string, unknown>;
   const inputTokens =
     tokenCount(reported.input_tokens) ??
     tokenCount(reported.prompt_tokens) ??
-    tokenCount(reported.inputTokens) ??
-    tokenCount(reported.promptTokens);
+    tokenCount(reported.inputTokens);
   const outputTokens =
     tokenCount(reported.output_tokens) ??
     tokenCount(reported.completion_tokens) ??
-    tokenCount(reported.outputTokens) ??
-    tokenCount(reported.completionTokens);
+    tokenCount(reported.outputTokens);
 
   if (inputTokens === null || outputTokens === null) return null;
 
@@ -118,4 +110,44 @@ export function sanitizeErrorReason(error: unknown, redactions: readonly string[
   }
 
   return text.slice(0, ERROR_REASON_MAX);
+}
+
+export type ModelFailure = {
+  status: "auth_error" | "rate_limited";
+  reason: "model-unauthorized" | "model-rate-limited";
+};
+
+export function failureOf(error: unknown): ModelFailure | null {
+  const status = errorStatusOf(error);
+  if (status === 401) return { status: "auth_error", reason: "model-unauthorized" };
+  if (status === 429) return { status: "rate_limited", reason: "model-rate-limited" };
+
+  return null;
+}
+
+export function successCall(usage: ModelCallUsage | null, latencyMs: number): ModelCallResult {
+  return {
+    inputTokens: usage?.inputTokens ?? 0,
+    outputTokens: usage?.outputTokens ?? 0,
+    cachedTokens: usage?.cachedTokens ?? 0,
+    latencyMs,
+    status: "success",
+    errorReason: null,
+  };
+}
+
+export function failureCall(
+  failure: ModelFailure,
+  error: unknown,
+  redactions: readonly string[],
+  latencyMs: number,
+): ModelCallResult {
+  return {
+    inputTokens: 0,
+    outputTokens: 0,
+    cachedTokens: 0,
+    latencyMs,
+    status: failure.status,
+    errorReason: sanitizeErrorReason(error, redactions),
+  };
 }

@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 
 import { AIMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
-import type { ThreadRecord, ThreadStores } from "@v2/db";
+import type { LlmUsageStores, ThreadRecord, ThreadStores } from "@v2/db";
 import { seal } from "@v2/secrets";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -465,6 +465,45 @@ describe("recording LLM usage events", () => {
       status: "auth_error",
     });
     expect(secrets.failures).toEqual([]);
+  });
+
+  it("logs a sanitized error when the usage row cannot be saved", async () => {
+    const key = "org-secret-key-usage-log";
+    const logged: unknown[] = [];
+    vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      logged.push(args);
+    });
+    const api = await endpoint(401, { error: { message: `Invalid API key ${key}` } });
+    const memory = memoryAgentStore();
+    memory.addRun(aRun());
+    const brokenUsage: LlmUsageStores = {
+      append: () => Promise.reject(new Error(`the usage row failed for ${key}`)),
+      list: () => Promise.resolve([]),
+    };
+
+    await withServer(
+      {
+        store: memory.store,
+        checkpointer: new MemorySaver(),
+        usage: brokenUsage,
+        env: {
+          CHAT_AI_PROVIDER: "openai",
+          CHAT_AI_MODEL: "deployment-model",
+          OPENAI_API_KEY: key,
+          OPENAI_BASE_URL: api.url,
+        },
+        heartbeatIntervalMs: 60_000,
+      },
+      async (url) => {
+        await (await turn(url)).text();
+        await until(() => logged.length > 0);
+      },
+    );
+
+    expect(logged.some((entry) => JSON.stringify(entry).includes("usage event did not save"))).toBe(
+      true,
+    );
+    expect(JSON.stringify(logged)).not.toContain(key);
   });
 
   it("records a title secret failure on the title use case row", async () => {
