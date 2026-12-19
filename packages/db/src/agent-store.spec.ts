@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { agentStores } from "./agent-store";
-import type { AgentDatabase, AgentStores } from "./agent-store";
+import { agentStores, type AgentStores } from "./agent-store";
 import { member, organization, user, workspace } from "./schema";
 import { migrateTestDatabase, testClient } from "./test-support/database";
 import type { TestDatabase } from "./test-support/database";
@@ -49,7 +48,7 @@ beforeEach(async () => {
     docRoomId: "room-2",
   });
 
-  store = agentStores(database as unknown as AgentDatabase);
+  store = agentStores(database);
 });
 
 describe("the agent run store", () => {

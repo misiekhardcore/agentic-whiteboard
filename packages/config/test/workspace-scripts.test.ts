@@ -1,11 +1,24 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
 const repositoryRoot = join(import.meta.dirname, "../../..");
 
-type Manifest = { name: string; scripts: Record<string, string> };
+type Manifest = {
+  name: string;
+  scripts: Record<string, string>;
+  directory?: string;
+};
+
+function specFiles(directory: string): string[] {
+  return readdirSync(directory).flatMap((name) => {
+    if (["node_modules", ".next", "dist", "coverage", "e2e"].includes(name)) return [];
+    const path = join(directory, name);
+    if (statSync(path).isDirectory()) return specFiles(path);
+    return path.endsWith(".spec.ts") ? [path] : [];
+  });
+}
 
 function manifest(path: string): Manifest {
   return JSON.parse(readFileSync(path, "utf8")) as Manifest;
@@ -24,7 +37,10 @@ function workspacePackages(): Manifest[] {
           return false;
         }
       })
-      .map(manifest),
+      .map((path) => ({
+        ...manifest(path),
+        directory: join(path, ".."),
+      })),
   );
 }
 
@@ -83,6 +99,42 @@ describe("the root command surface", () => {
         task,
       );
     }
+  });
+});
+
+describe("the test layers", () => {
+  it("gives every package a unit suite and a test script that runs it", () => {
+    for (const pkg of workspacePackages()) {
+      expect(Object.keys(pkg.scripts), pkg.name).toContain("test:unit");
+      expect(Object.keys(pkg.scripts), pkg.name).toContain("test");
+      expect(pkg.scripts.test, pkg.name).toContain("test:unit");
+    }
+  });
+
+  it("gives an integration suite to exactly the packages with a spec file", () => {
+    for (const pkg of workspacePackages()) {
+      const specs = specFiles(pkg.directory as string);
+      const hasIntegration = Object.keys(pkg.scripts).includes("test:int");
+
+      expect(hasIntegration, `${pkg.name} declares test:int`).toBe(specs.length > 0);
+      if (specs.length === 0) continue;
+
+      expect(pkg.scripts["test:unit"], pkg.name).not.toContain(".spec.ts");
+      expect(pkg.scripts["test:int"], pkg.name).toContain("vitest.int.config.mts");
+      expect(pkg.scripts.test, pkg.name).toContain("test:int");
+    }
+  });
+
+  it("runs the layers separately from the root", () => {
+    expect(root.scripts.test).toBe("pnpm -r test");
+    expect(root.scripts["test:unit"]).toBe("pnpm -r test:unit");
+    expect(root.scripts["test:int"]).toBe("pnpm -r --if-present test:int");
+  });
+
+  it("keeps verify at the layers that need no service", () => {
+    expect(root.scripts.verify).toBe(
+      "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:unit && pnpm build",
+    );
   });
 });
 

@@ -2,8 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { member, organization, user, workspace } from "./schema";
 import { migrateTestDatabase, testClient } from "./test-support/database";
-import { threadStores } from "./thread-store";
-import type { ThreadDatabase, ThreadStore } from "./thread-store";
+import { threadStores, type ThreadStore } from "./thread-store";
 
 let client: ReturnType<typeof testClient>;
 let store: ThreadStore;
@@ -30,7 +29,7 @@ beforeEach(async () => {
     { id: "ws-secret", organizationId: "org-2", name: "Secret", docRoomId: "room-2" },
   ]);
 
-  store = threadStores(database as unknown as ThreadDatabase);
+  store = threadStores(database);
 });
 
 async function openThread(

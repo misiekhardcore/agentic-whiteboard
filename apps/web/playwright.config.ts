@@ -10,10 +10,8 @@ loadEnvironment(fileURLToPath(new URL("../../", import.meta.url)));
 const webPort = process.env.E2E_WEB_PORT ?? "3100";
 const docPort = process.env.E2E_DOC_PORT ?? "3103";
 const canvasPort = process.env.E2E_CANVAS_PORT ?? "3104";
-const sinkPort = process.env.E2E_BROADCAST_SINK_PORT ?? "3300";
 const agentPort = process.env.E2E_AGENT_PORT ?? "3200";
 const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${webPort}`;
-const sinkUrl = `http://127.0.0.1:${sinkPort}`;
 const agentUrl = `http://127.0.0.1:${agentPort}`;
 const databaseUrl =
   process.env.DATABASE_URL ??
@@ -28,7 +26,6 @@ const mediaServiceKey =
 const chromiumExecutable = process.env.E2E_CHROMIUM_EXECUTABLE;
 const skipWebServer = Boolean(process.env.E2E_SKIP_WEB_SERVER);
 
-process.env.REALTIME_BROADCAST_URL = sinkUrl;
 process.env.CANVAS_SERVICE_INTERNAL_URL = `http://127.0.0.1:${canvasPort}`;
 process.env.CANVAS_SERVICE_SECRET = canvasSecret;
 
@@ -46,7 +43,6 @@ const serviceEnv = {
   BETTER_AUTH_SECRET:
     process.env.BETTER_AUTH_SECRET ?? "e2e-only-better-auth-secret-0123456789abcdef",
   WEB_URL: baseURL,
-  REALTIME_BROADCAST_URL: sinkUrl,
   AGENT_URL: agentUrl,
   AGENT_SERVICE_SECRET: agentSecret,
   STRIPE_SECRET_KEY: "sk_test_e2e_webhook_only",
@@ -87,21 +83,14 @@ export default defineConfig({
           timeout: 30_000,
         },
         {
-          command: "node ../../scripts/broadcast-sink.mjs",
-          url: `${sinkUrl}/health`,
-          env: { BROADCAST_SINK_PORT: sinkPort },
-          reuseExistingServer: false,
-          timeout: 30_000,
-        },
-        {
-          command: "pnpm --filter @v2/collab exec tsx src/index.ts",
+          command: "pnpm --filter @v2/collab start",
           url: `http://127.0.0.1:${docPort}/health`,
           env: serviceEnv,
           reuseExistingServer: false,
           timeout: 120_000,
         },
         {
-          command: `pnpm --filter @v2/web exec next dev --hostname 0.0.0.0 --port ${webPort}`,
+          command: `pnpm --filter @v2/web exec next start --hostname 0.0.0.0 --port ${webPort}`,
           url: `${baseURL}/sign-in`,
           env: serviceEnv,
           reuseExistingServer: false,

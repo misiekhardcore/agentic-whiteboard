@@ -68,11 +68,16 @@ export function isListening(port: string): Promise<boolean> {
   });
 }
 
-export async function writeAppEnvironment(): Promise<void> {
+export type AppEnvironmentOptions = { dataOnly?: boolean };
+
+export async function writeAppEnvironment(options: AppEnvironmentOptions = {}): Promise<void> {
   const stack = parseEnv(readFileSync(stackEnvPath, "utf8")) as Record<string, string>;
+  const ports = options.dataOnly
+    ? [STACK_POSTGRES_PORT, STACK_REDIS_PORT]
+    : [STACK_POSTGRES_PORT, STACK_GATEWAY_PORT];
 
   const unreachable: string[] = [];
-  for (const port of [STACK_POSTGRES_PORT, STACK_GATEWAY_PORT]) {
+  for (const port of ports) {
     if (!(await isListening(port))) unreachable.push(port);
   }
 
@@ -89,7 +94,10 @@ export async function writeAppEnvironment(): Promise<void> {
   const target = join(repositoryRoot, appEnvFile(readdirSync(repositoryRoot)));
   const existing = existsSync(target) ? readFileSync(target, "utf8") : "";
   const existingValues = parseEnv(existing);
-  const entries = appEnvironment(stack);
+  const values = appEnvironment(stack);
+  const entries = options.dataOnly
+    ? values.filter(([name]) => name === "DATABASE_URL" || name === "REDIS_URL")
+    : values;
 
   if (existingValues.BETTER_AUTH_SECRET === undefined || existingValues.BETTER_AUTH_SECRET === "") {
     entries.push(["BETTER_AUTH_SECRET", randomBytes(32).toString("base64")]);

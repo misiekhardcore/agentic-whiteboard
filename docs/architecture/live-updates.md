@@ -84,24 +84,20 @@ renders from the database on navigation, and focus still refreshes it: the app
 is honest without a socket, rather than a stream of failed requests. That is also
 why the main e2e suite runs without the stack.
 
-That suite asserts the publication: `scripts/broadcast-sink.mjs` stands in for the
-gateway's broadcast endpoint, and the live-update specs read it back, so a
-capability that stops publishing, or a topic that drifts from the one
-`realtime-rls.sql` authorizes, fails there.
+There is no stand-in sink. The one end-to-end suite runs against the real
+gateway and the real policies, because a sink cannot prove delivery and a
+second publication suite repeated what the kernel's unit tests already assert.
 
-Delivery has its own run, because a sink cannot prove it: `pnpm test:e2e:realtime`
-starts no sink and expects a stack behind it (`pnpm db:up` plus
-`realtime-rls.sql`). `e2e/realtime.spec.ts` joins the private channel with a real
-socket, asserts the token route answered instead of `204`, and requires a second
-tab that never gained focus to re-read the page from the broadcast alone — once
-on the personal topic and once on an organization topic, where the change is
-asserted to arrive on `app:org:<id>` so members who did not act are included.
-The same spec mints a token for a person outside the organization and requires
-their join of that topic to be refused, with a member's join as the control. The
-CI job `E2E (Realtime)` starts the same stack with
-`scripts/db-up.ts` and runs that suite, so the token route, both
-branches of the policy, the channel names and the publish are all covered by a
-check.
+`e2e/realtime.spec.ts` joins the private channel with a real socket, asserts the
+token route answered instead of `204`, and requires a second tab that never
+gained focus to re-read the page from the broadcast alone — once on the personal
+topic and once on an organization topic, where the change is asserted to arrive
+on `app:org:<id>` so members who did not act are included. The same spec mints a
+token for a person outside the organization and requires their join of that
+topic to be refused, with a member's join as the control. The `e2e` CI job
+starts the stack with `scripts/db-up.ts` and runs Playwright against the built
+apps, so the token route, both branches of the policy, the channel names and the
+publish are all covered by one check.
 
 ## Flow
 
@@ -154,7 +150,7 @@ still shows a person their own writes at once; only other tabs wait for focus.
   `supabase/.env`, the gateway routes, and `realtime-rls.sql` re-applied
   after a database reset.
 - Delivery is checked separately from the publication: the default suite cannot
-  fail when the socket stops working, so `pnpm test:e2e:realtime` and its CI job
+  fail when the socket stops working, so `pnpm test:e2e` and its CI job
   exist for that half.
 
 ## Deferred

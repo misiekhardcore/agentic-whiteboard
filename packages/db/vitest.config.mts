@@ -1,7 +1,7 @@
 import { createVitestConfig } from "@v2/config/vitest";
-import { defineConfig, mergeConfig } from "vitest/config";
 
-export default mergeConfig(
-  createVitestConfig(),
-  defineConfig({ test: { fileParallelism: false } }),
-);
+export default createVitestConfig({
+  coverage: {
+    thresholds: { lines: 80, functions: 69, branches: 74, statements: 77 },
+  },
+});
