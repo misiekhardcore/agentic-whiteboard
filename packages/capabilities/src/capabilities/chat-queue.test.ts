@@ -72,7 +72,7 @@ function queuePort(initial: ChatQueueItemRecord[] = [], paused = false) {
     add: ({ threadId, text, limit }) => {
       if (threadId !== "thread-1") return Promise.resolve({ state: "missing" });
       if (items.length >= limit) {
-        return Promise.resolve({ state: "limit-reached", count: items.length });
+        return Promise.resolve({ state: "limit-reached" });
       }
       const item: ChatQueueItemRecord = {
         id: `q-${nextId++}`,

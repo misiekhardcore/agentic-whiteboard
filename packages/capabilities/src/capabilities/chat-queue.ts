@@ -18,6 +18,8 @@ const queueText = z.string().trim().min(1).max(QUEUE_TEXT_MAX);
 
 const threadIdInput = z.object({ threadId: z.string().min(1) });
 
+const itemInput = threadIdInput.extend({ itemId: z.string().min(1) });
+
 function authorizePerson(
   context: ReadyContext,
   threadId: string,
@@ -56,7 +58,7 @@ export const addChatQueueItem = defineCapability<
 >({
   name: "chat.queue.add",
   description: "Add a text prompt to a chat's queue, at most ten per chat.",
-  input: z.object({ threadId: z.string().min(1), text: queueText }),
+  input: threadIdInput.extend({ text: queueText }),
   authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
   run: async (context, input, thread) => {
     if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.add"]);
@@ -90,11 +92,7 @@ export const editChatQueueItem = defineCapability<
 >({
   name: "chat.queue.edit",
   description: "Change the text of one queued prompt in a chat without moving it.",
-  input: z.object({
-    threadId: z.string().min(1),
-    itemId: z.string().min(1),
-    text: queueText,
-  }),
+  input: itemInput.extend({ text: queueText }),
   authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
   run: async (context, input, thread) => {
     if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.edit"]);
@@ -121,7 +119,7 @@ export const removeChatQueueItem = defineCapability<
 >({
   name: "chat.queue.remove",
   description: "Remove one queued prompt from a chat.",
-  input: z.object({ threadId: z.string().min(1), itemId: z.string().min(1) }),
+  input: itemInput,
   authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
   run: async (context, input, thread) => {
     if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.remove"]);
@@ -176,7 +174,7 @@ export const sendChatQueueItemNow = defineCapability<
 >({
   name: "chat.queue.sendNow",
   description: "Move one queued prompt to the front so it is sent next.",
-  input: z.object({ threadId: z.string().min(1), itemId: z.string().min(1) }),
+  input: itemInput,
   authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
   run: async (context, input, thread) => {
     if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.sendNow"]);

@@ -24,9 +24,7 @@ export type QueueView = {
 };
 
 export type AddQueueItemResult =
-  | { state: "added"; item: QueueItem }
-  | { state: "limit-reached"; count: number }
-  | { state: "missing" };
+  { state: "added"; item: QueueItem } | { state: "limit-reached" } | { state: "missing" };
 
 export type QueueStore = {
   read(threadId: string): Promise<QueueView | null>;
@@ -95,7 +93,7 @@ export function queueStores(database: QueueDatabase): QueueStore {
         if (threads.length === 0) return { state: "missing" };
 
         const rows = await itemsOf(tx, threadId);
-        if (rows.length >= limit) return { state: "limit-reached", count: rows.length };
+        if (rows.length >= limit) return { state: "limit-reached" };
 
         const last = rows.at(-1);
         const position = last === undefined ? 0 : last.position + 1;
@@ -153,9 +151,7 @@ export function queueStores(database: QueueDatabase): QueueStore {
 
         const rows = await itemsOf(tx, threadId);
         const current = rows.map((row) => row.id);
-        if (current.length !== ids.length) return null;
-        if (new Set(ids).size !== ids.length) return null;
-        if (!ids.every((id) => current.includes(id))) return null;
+        if (current.length !== ids.length || !current.every((id) => ids.includes(id))) return null;
 
         for (const [index, id] of ids.entries()) {
           await tx.update(chatQueueItem).set({ position: index }).where(eq(chatQueueItem.id, id));
@@ -172,8 +168,7 @@ export function queueStores(database: QueueDatabase): QueueStore {
         const target = rows.find((row) => row.id === itemId);
         if (target === undefined) return null;
 
-        const first = rows.at(0);
-        const position = first === undefined ? 0 : Math.min(...rows.map((row) => row.position)) - 1;
+        const position = Math.min(...rows.map((row) => row.position)) - 1;
         const updated = await tx
           .update(chatQueueItem)
           .set({ position })

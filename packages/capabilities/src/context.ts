@@ -289,7 +289,7 @@ export type ChatQueueStore = {
     limit: number;
   }): Promise<
     | { state: "added"; item: ChatQueueItemRecord }
-    | { state: "limit-reached"; count: number }
+    | { state: "limit-reached" }
     | { state: "missing" }
   >;
   edit(input: {

@@ -18,13 +18,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function refused(outcome: QueueOutcome<object>): Response | null {
-  if (outcome.state === "ready") return null;
+function respond<Value>(outcome: QueueOutcome<Value>): Response {
+  if (outcome.state === "refused") {
+    return Response.json(
+      { code: outcome.code, error: outcome.message },
+      { status: statusOf(outcome.code), headers: NO_STORE },
+    );
+  }
 
-  return Response.json(
-    { code: outcome.code, error: outcome.message },
-    { status: statusOf(outcome.code), headers: NO_STORE },
-  );
+  return Response.json(outcome.value, { headers: NO_STORE });
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -38,12 +40,7 @@ export async function GET(request: Request): Promise<Response> {
     return Response.json({ error: "A chat is named by its id." }, { status: 400 });
   }
 
-  const outcome = await listQueue(session, threadId);
-  const denied = refused(outcome);
-  if (denied !== null) return denied;
-  if (outcome.state !== "ready") throw new Error("expected a ready queue");
-
-  return Response.json(outcome.value, { headers: NO_STORE });
+  return respond(await listQueue(session, threadId));
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -64,10 +61,7 @@ export async function POST(request: Request): Promise<Response> {
       if (typeof body.text !== "string") {
         return Response.json({ error: "A queued prompt needs its text." }, { status: 400 });
       }
-      const outcome = await addQueueItem(session, threadId, body.text);
-      const denied = refused(outcome);
-      if (denied !== null) return denied;
-      return Response.json(outcome.state === "ready" ? outcome.value : null, { headers: NO_STORE });
+      return respond(await addQueueItem(session, threadId, body.text));
     }
 
     case "edit": {
@@ -77,24 +71,20 @@ export async function POST(request: Request): Promise<Response> {
           { status: 400 },
         );
       }
-      const outcome = await editQueueItem(session, {
-        threadId,
-        itemId: body.itemId,
-        text: body.text,
-      });
-      const denied = refused(outcome);
-      if (denied !== null) return denied;
-      return Response.json(outcome.state === "ready" ? outcome.value : null, { headers: NO_STORE });
+      return respond(
+        await editQueueItem(session, {
+          threadId,
+          itemId: body.itemId,
+          text: body.text,
+        }),
+      );
     }
 
     case "remove": {
       if (typeof body.itemId !== "string") {
         return Response.json({ error: "Removing a queued prompt names it." }, { status: 400 });
       }
-      const outcome = await removeQueueItem(session, { threadId, itemId: body.itemId });
-      const denied = refused(outcome);
-      if (denied !== null) return denied;
-      return Response.json(outcome.state === "ready" ? outcome.value : null, { headers: NO_STORE });
+      return respond(await removeQueueItem(session, { threadId, itemId: body.itemId }));
     }
 
     case "reorder": {
@@ -104,35 +94,21 @@ export async function POST(request: Request): Promise<Response> {
           { status: 400 },
         );
       }
-      const outcome = await reorderQueue(session, { threadId, ids: body.ids as string[] });
-      const denied = refused(outcome);
-      if (denied !== null) return denied;
-      return Response.json(outcome.state === "ready" ? outcome.value : null, { headers: NO_STORE });
+      return respond(await reorderQueue(session, { threadId, ids: body.ids as string[] }));
     }
 
     case "send-now": {
       if (typeof body.itemId !== "string") {
         return Response.json({ error: "Send now names the queued prompt." }, { status: 400 });
       }
-      const outcome = await sendQueueItemNow(session, { threadId, itemId: body.itemId });
-      const denied = refused(outcome);
-      if (denied !== null) return denied;
-      return Response.json(outcome.state === "ready" ? outcome.value : null, { headers: NO_STORE });
+      return respond(await sendQueueItemNow(session, { threadId, itemId: body.itemId }));
     }
 
-    case "resume": {
-      const outcome = await resumeQueue(session, threadId);
-      const denied = refused(outcome);
-      if (denied !== null) return denied;
-      return Response.json(outcome.state === "ready" ? outcome.value : null, { headers: NO_STORE });
-    }
+    case "resume":
+      return respond(await resumeQueue(session, threadId));
 
-    case "pause": {
-      const outcome = await pauseQueue(session, threadId);
-      const denied = refused(outcome);
-      if (denied !== null) return denied;
-      return Response.json(outcome.state === "ready" ? outcome.value : null, { headers: NO_STORE });
-    }
+    case "pause":
+      return respond(await pauseQueue(session, threadId));
 
     default:
       return Response.json(

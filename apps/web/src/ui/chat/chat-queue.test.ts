@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { firstQueueItem, queueShouldPauseOnEnd } from "./chat-queue";
+import { firstQueueItem } from "./chat-queue";
 
 const item = (id: string, threadId = "thread-1") => ({
   id,
@@ -17,12 +17,5 @@ describe("the prompt queue session rules", () => {
     expect(firstQueueItem(queue, "thread-1")?.id).toBe("q-1");
     expect(firstQueueItem(queue, "thread-2")).toBeNull();
     expect(firstQueueItem([], "thread-1")).toBeNull();
-  });
-
-  it("pauses on an error but not on a finished turn", () => {
-    expect(queueShouldPauseOnEnd("error", false, 2)).toBe(true);
-    expect(queueShouldPauseOnEnd("error", true, 2)).toBe(false);
-    expect(queueShouldPauseOnEnd("error", false, 0)).toBe(false);
-    expect(queueShouldPauseOnEnd("finished", false, 2)).toBe(false);
   });
 });

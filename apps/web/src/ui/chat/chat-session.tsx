@@ -181,7 +181,7 @@ function useChatSessionValue({
   const syncQueue = useCallback(
     async (threadId: string, pauseOnOpen: boolean) => {
       const answer = await fetchQueue(threadId);
-      if ("error" in answer) return null;
+      if ("error" in answer) return;
 
       let paused = answer.paused;
       if (pauseOnOpen && answer.items.length > 0 && !paused) {
@@ -189,9 +189,7 @@ function useChatSessionValue({
         if (!("error" in result)) paused = true;
       }
 
-      if (queueThreadRef.current !== threadId) return null;
       applyQueue(threadId, { paused, items: answer.items });
-      return { paused, items: answer.items };
     },
     [applyQueue],
   );

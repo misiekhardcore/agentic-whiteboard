@@ -42,6 +42,8 @@ describe("one chat panel on every surface", () => {
     expect(panel).toContain("<PromptQueue");
     expect(panel).toContain("Queued prompts · {count}");
     expect(panel).toContain('queue: "Queue prompt"');
+    expect(panel).toContain("hint={hint}");
+    expect(panel).not.toContain("{hint}</p>");
     expect(filesMatching(/QueuedPromptList/)).toEqual([]);
   });
 

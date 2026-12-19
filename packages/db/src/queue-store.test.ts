@@ -66,7 +66,7 @@ describe("the prompt queue store", () => {
 
     const eleventh = await store.add({ threadId: thread.id, text: "Eleven", limit: 10 });
 
-    expect(eleventh).toEqual({ state: "limit-reached", count: 10 });
+    expect(eleventh).toEqual({ state: "limit-reached" });
     const queue = await store.read(thread.id);
     expect(queue?.items).toHaveLength(10);
   });

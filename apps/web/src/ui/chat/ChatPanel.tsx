@@ -453,6 +453,7 @@ export function ChatPanel({
                 }}
                 onStop={speech.stopPrompt}
                 status={status}
+                hint={hint}
                 queue
                 {...(dictation.supported
                   ? {
@@ -476,7 +477,6 @@ export function ChatPanel({
                 allowAttachments={false}
               />
             )}
-            <p className="text-sm text-muted-foreground">{hint}</p>
             {dictation.error !== null && <ChatError error={dictation.error} />}
             {readAloudError !== null && <ChatError error={readAloudError} />}
             {examples !== undefined && (
