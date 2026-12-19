@@ -70,6 +70,7 @@ describe("capabilityContext", () => {
       people: shared.people,
       billing: dependencies.billing,
       threads: dependencies.threads,
+      queues: dependencies.queues,
       media: dependencies.media,
       mediaRows: dependencies.mediaRows,
       help: absentPorts.help,

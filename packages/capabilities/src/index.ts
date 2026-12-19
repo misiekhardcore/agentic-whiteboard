@@ -95,6 +95,18 @@ export {
   renameChatThread,
   restoreChatThread,
 } from "./capabilities/chat-thread";
+export {
+  addChatQueueItem,
+  editChatQueueItem,
+  listChatQueue,
+  pauseChatQueue,
+  QUEUE_MAX_ITEMS,
+  QUEUE_TEXT_MAX,
+  removeChatQueueItem,
+  reorderChatQueue,
+  resumeChatQueue,
+  sendChatQueueItemNow,
+} from "./capabilities/chat-queue";
 export { canvasRead } from "./capabilities/canvas-read";
 export {
   canvasAlign,
@@ -154,6 +166,9 @@ export type {
   AuditRecorderPort,
   AuditSubject,
   CapabilityContext,
+  ChatQueueItemRecord,
+  ChatQueueRecord,
+  ChatQueueStore,
   ChatThreadPageRecord,
   ChatThreadReader,
   ChatThreadRecord,

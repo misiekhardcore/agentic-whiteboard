@@ -70,6 +70,14 @@ const argsFor: Record<string, unknown> = {
   "chat.thread.archive": { threadId: "thread-1" },
   "chat.thread.restore": { threadId: "thread-1" },
   "chat.thread.delete": { threadId: "thread-1" },
+  "chat.queue.list": { threadId: "thread-1" },
+  "chat.queue.add": { threadId: "thread-1", text: "Next" },
+  "chat.queue.edit": { threadId: "thread-1", itemId: "q-1", text: "Next" },
+  "chat.queue.remove": { threadId: "thread-1", itemId: "q-1" },
+  "chat.queue.reorder": { threadId: "thread-1", ids: ["q-1"] },
+  "chat.queue.sendNow": { threadId: "thread-1", itemId: "q-1" },
+  "chat.queue.resume": { threadId: "thread-1" },
+  "chat.queue.pause": { threadId: "thread-1" },
 };
 
 const chatThreadCapabilities = capabilities.filter((capability) =>

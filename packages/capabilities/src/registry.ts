@@ -14,6 +14,16 @@ import {
   canvasUpdate,
 } from "./capabilities/canvas-write";
 import {
+  addChatQueueItem,
+  editChatQueueItem,
+  listChatQueue,
+  pauseChatQueue,
+  removeChatQueueItem,
+  reorderChatQueue,
+  resumeChatQueue,
+  sendChatQueueItemNow,
+} from "./capabilities/chat-queue";
+import {
   archiveChatThread,
   branchChatThread,
   createChatThread,
@@ -113,6 +123,14 @@ export const capabilities = [
   archiveChatThread,
   restoreChatThread,
   deleteChatThread,
+  listChatQueue,
+  addChatQueueItem,
+  editChatQueueItem,
+  removeChatQueueItem,
+  reorderChatQueue,
+  sendChatQueueItemNow,
+  resumeChatQueue,
+  pauseChatQueue,
 ] as const;
 
 export const approvalGatedCapabilities = capabilities.filter(

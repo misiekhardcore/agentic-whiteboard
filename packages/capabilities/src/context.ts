@@ -268,6 +268,45 @@ export type ChatThreadPageRecord = {
   total: number;
 };
 
+export type ChatQueueItemRecord = {
+  id: string;
+  threadId: string;
+  text: string;
+  position: number;
+  createdAt: string;
+};
+
+export type ChatQueueRecord = {
+  paused: boolean;
+  items: ChatQueueItemRecord[];
+};
+
+export type ChatQueueStore = {
+  read(threadId: string): Promise<ChatQueueRecord | null>;
+  add(input: {
+    threadId: string;
+    text: string;
+    limit: number;
+  }): Promise<
+    | { state: "added"; item: ChatQueueItemRecord }
+    | { state: "limit-reached" }
+    | { state: "missing" }
+  >;
+  edit(input: {
+    threadId: string;
+    itemId: string;
+    text: string;
+  }): Promise<ChatQueueItemRecord | null>;
+  remove(input: { threadId: string; itemId: string }): Promise<boolean>;
+  reorder(input: {
+    threadId: string;
+    ids: readonly string[];
+  }): Promise<ChatQueueItemRecord[] | null>;
+  sendNow(input: { threadId: string; itemId: string }): Promise<ChatQueueItemRecord | null>;
+  setPaused(input: { threadId: string; paused: boolean }): Promise<boolean>;
+  clear(threadId: string): Promise<void>;
+};
+
 export type ChatThreadReader = {
   findById(id: string): Promise<ChatThreadRecord | null>;
   list(input: {
@@ -333,6 +372,7 @@ export type CapabilityContext = {
   people?: PersonGateway;
   billing?: BillingGateway;
   threads?: ChatThreadReader;
+  queues?: ChatQueueStore;
   media?: MediaStoragePort;
   mediaRows?: MediaRowStore;
   help?: HelpSearchPort;

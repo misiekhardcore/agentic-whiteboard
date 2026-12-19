@@ -1,5 +1,6 @@
 import type {
   BillingGateway,
+  ChatQueueStore,
   ChatThreadReader,
   MediaRowStore,
   OrganizationGateway,
@@ -19,6 +20,7 @@ import { resolveDocService } from "./doc-service";
 import { organizationGateway } from "./identity/organization-gateway";
 import { peopleGateway } from "./identity/people-gateway";
 import { mediaStorage } from "./media";
+import { queueGateway } from "./queue-gateway";
 import { threadGateway } from "./thread-gateway";
 
 export type AppDependencies = {
@@ -28,6 +30,7 @@ export type AppDependencies = {
   people: PersonGateway;
   billing: BillingGateway;
   threads: ChatThreadReader;
+  queues: ChatQueueStore;
   media: MediaStoragePort;
   mediaRows: MediaRowStore;
   audit?: AuditRecorder;
@@ -65,6 +68,7 @@ export function getDependencies(): AppDependencies {
     people: peopleGateway(),
     billing: billingGateway(),
     threads: threadGateway(),
+    queues: queueGateway(),
     media: mediaStorage(),
     mediaRows,
     audit: workspaceStore.audit,

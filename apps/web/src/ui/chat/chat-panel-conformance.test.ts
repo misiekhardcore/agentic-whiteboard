@@ -35,6 +35,18 @@ describe("one chat panel on every surface", () => {
     expect(filesMatching(/PromptInput/)).toEqual(["src/ui/chat/ChatPanel.tsx"]);
   });
 
+  it("uses the UI library queue instead of a local list", () => {
+    const panel = readFileSync(join(webRoot, "src/ui/chat/ChatPanel.tsx"), "utf8");
+
+    expect(panel).toContain('from "@konopskidev/ui/components/ai/prompt-queue"');
+    expect(panel).toContain("<PromptQueue");
+    expect(panel).toContain("Queued prompts · {count}");
+    expect(panel).toContain('queue: "Queue prompt"');
+    expect(panel).toContain("hint={hint}");
+    expect(panel).not.toContain("{hint}</p>");
+    expect(filesMatching(/QueuedPromptList/)).toEqual([]);
+  });
+
   it("mounts the conversation state above the routes, so navigation keeps it", () => {
     const providers = readFileSync(join(webRoot, "app/providers.tsx"), "utf8");
     const layout = readFileSync(join(webRoot, "app/(app)/layout.tsx"), "utf8");

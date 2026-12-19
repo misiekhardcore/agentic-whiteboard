@@ -121,4 +121,24 @@ scoped by organization.
 | Organization scope | `ChatSessionProvider` is mounted and keyed by `session.actor.organizationId` in `(app)/layout.tsx` and `useChatThreads` receives it; `chat-selection` keys `sessionStorage` by organization id | The provider must outlive navigation but not a change of organization. Server-side list scoping and client-side reset are both required: one stops foreign rows, the other stops local state. |
 | Stream stops | `createThread`, archiving the selected thread and deleting the selected thread call `endStream()` before they change the selection or send the request; `openThread` already did. `endStream` stops the client stream and the server run from the run id the turn response carries, and provider unmount stops any remaining run | A live stream belongs to the chat that started it. Starting, archiving or deleting a chat must stop it before messages are swapped, and switching organizations must not leave the old run working or its credits reserved. |
 
+## Revision 2026-12-18: a chat keeps a persistent prompt queue
+
+Sending a prompt while the agent is busy used to drop it: `PromptInput`
+replaced Send with Stop, and `ChatSession.send` returned early while streaming.
+The queue is now a per-chat list stored in Postgres, not the AI SDK's
+memory-only `experimental_queue`, so it survives a reload, a closed tab and a
+second device.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Storage | `chat_queue_item` holds `(id, thread_id, position, text, created_at)` with a foreign key to `chat_thread` that cascades on delete; `chat_thread.queue_paused` holds whether the queue runs. Deleting the last item clears the flag. | One owner per fact: the queue is metadata that must be queryable and survive reloads, and a chat owns its queue. |
+| Capabilities | `chat.queue.list|add|edit|remove|reorder|sendNow|resume|pause` authorize through `can(actor, "thread.read"|"thread.write", thread)` after loading the thread; agents are answered with `AGENT_CALL` and a markdown answer. Writes publish the person-scoped `queue` change key. | One invocation path and one authorization function; a second tab refreshes through the existing change channel. |
+| Limits | At most 10 items per chat and 1–32,000 characters after trim, the same limit as a turn. The store enforces the count under a row lock. | The queue holds prompts, not documents; a bounded queue keeps the composer honest and the contract explicit. |
+| Opening and draining | Only the open chat drains its queue. A queue loaded from the server opens paused; a new chat's queue starts running. When a turn ends normally and the queue is running, the session removes the first item and sends it through the ordinary turn path. A normal prompt sent while the queue is paused runs first and does not resume it. | A chat that is not open must not run turns in the background, and a saved queue must not surprise a person on reload. |
+| Pause | Stop, an error or an interrupted turn pauses a non-empty queue; only Resume starts it again. Resume sends the first item at once when the chat is idle. | Every stop leaves the queue in a state the person chose, and only an explicit Resume restarts it. |
+| Send now | Moving an item to the front and sending it stops a running turn first; the rest of the queue keeps its paused state. | The chosen prompt goes next without inheriting a stop's pause. |
+| Lifecycle | Archive, delete and branch drop the queue; edit and retry keep it and do not resume a paused queue. | A queue belongs to the chat it was built in, and editing a message is not a resume. |
+| UI | `PromptQueue` sits above the composer: count and expand/collapse in the header, Resume when paused, the next two items collapsed and five with scrolling expanded, a drag handle, a `...` menu with Edit, Remove and Send now, and inline Save/Cancel. `PromptInput` in queue mode keeps Stop beside Send while busy, with Send labelled "Queue prompt" and enabled only for non-space text. The hint reads "Shift + Enter for a new line · Enter queues this prompt for the next turn"; dictation and read-aloud errors render in `ChatError`. | It matches v1's look and makes the queue visible before it runs. |
+| UI library | `@konopskidev/ui` 0.17.0 ships `PromptQueue` and `PromptInput` queue mode, so `ChatPanel` uses both instead of the earlier local list and stop overlay. In the same release `SidebarProvider` no longer owns open state; each `Sidebar` does, so `DashboardSidebar` names its sidebar `dashboard` and sets `shortcut="b"` to keep the former provider shortcut. | The ticket requires the release that ships both features; the local stand-ins existed only until that release. |
+
 

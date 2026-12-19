@@ -7,12 +7,12 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { DatabaseSource } from "./database";
 import { resolveDatabase } from "./database";
-import { chatThread, member, workspace } from "./schema";
+import { chatQueueItem, chatThread, member, workspace } from "./schema";
 import type { ChatThreadRow } from "./schema";
 
 export type ThreadDatabase = NodePgDatabase<Record<string, never>>;
 
-export type ThreadRecord = ChatThreadRow & { workspaceName: string | null };
+export type ThreadRecord = Omit<ChatThreadRow, "queuePaused"> & { workspaceName: string | null };
 
 export type ThreadPage = {
   threads: ChatThreadSummary[];
@@ -195,13 +195,17 @@ export function threadStores(database: ThreadDatabase): ThreadStore {
     },
 
     async setArchived({ id, archived, deletedAt }) {
-      await database
-        .update(chatThread)
-        .set({
-          archivedAt: archived ? new Date() : null,
-          deletedAt: archived ? deletedAt : null,
-        })
-        .where(eq(chatThread.id, id));
+      await database.transaction(async (tx) => {
+        await tx
+          .update(chatThread)
+          .set({
+            archivedAt: archived ? new Date() : null,
+            deletedAt: archived ? deletedAt : null,
+          })
+          .where(eq(chatThread.id, id));
+
+        if (archived) await tx.delete(chatQueueItem).where(eq(chatQueueItem.threadId, id));
+      });
 
       const archivedThread = await read(id);
       if (archivedThread === null) throw new Error(`No chat thread has the id ${id}.`);

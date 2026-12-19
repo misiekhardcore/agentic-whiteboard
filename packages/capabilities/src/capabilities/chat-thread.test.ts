@@ -13,7 +13,12 @@ import {
   renameChatThread,
   restoreChatThread,
 } from "../index";
-import type { CapabilityContext, ChatThreadReader, ChatThreadRecord } from "../index";
+import type {
+  CapabilityContext,
+  ChatQueueStore,
+  ChatThreadReader,
+  ChatThreadRecord,
+} from "../index";
 
 const ada: Actor = {
   type: "user",
@@ -136,8 +141,33 @@ function port(initial: ChatThreadRecord[] = [thread]): {
   return { threads, records, removed, forked };
 }
 
-function context(actor: Actor, threads: ChatThreadReader): CapabilityContext {
-  return { actor, threads };
+function queues(initialCleared: string[] = []): {
+  store: ChatQueueStore;
+  cleared: string[];
+} {
+  const cleared = [...initialCleared];
+  const store: ChatQueueStore = {
+    read: () => Promise.resolve(null),
+    add: () => Promise.resolve({ state: "missing" }),
+    edit: () => Promise.resolve(null),
+    remove: () => Promise.resolve(false),
+    reorder: () => Promise.resolve(null),
+    sendNow: () => Promise.resolve(null),
+    setPaused: () => Promise.resolve(false),
+    clear: (threadId) => {
+      cleared.push(threadId);
+      return Promise.resolve();
+    },
+  };
+  return { store, cleared };
+}
+
+function context(
+  actor: Actor,
+  threads: ChatThreadReader,
+  queueStore: ChatQueueStore = queues().store,
+): CapabilityContext {
+  return { actor, threads, queues: queueStore };
 }
 
 afterEach(() => {
@@ -173,8 +203,9 @@ describe("chat.thread.create", () => {
 describe("chat.thread.branch", () => {
   it("copies through the message into a thread that records where it came from", async () => {
     const { threads, records, forked } = port();
+    const queued = queues();
 
-    const result = await invoke(branchChatThread, context(ada, threads), {
+    const result = await invoke(branchChatThread, context(ada, threads, queued.store), {
       threadId: "thread-1",
       messageId: "message-2",
     });
@@ -195,6 +226,7 @@ describe("chat.thread.branch", () => {
       branchedFromMessageId: "message-2",
     });
     expect(records[0]).toMatchObject({ title: "New chat", branchedFromId: null });
+    expect(queued.cleared).toEqual(["thread-1"]);
   });
 
   it("refuses a message that is no longer live", async () => {

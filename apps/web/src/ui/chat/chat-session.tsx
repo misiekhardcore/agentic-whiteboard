@@ -23,6 +23,7 @@ import { turnBodyFor } from "./chat-context";
 import type { ChatSurfaceContext } from "./chat-context";
 import { chatRunReducer, initialChatRunState } from "./chat-run-state";
 import { useChatThreads } from "./useChatThreads";
+import { usePromptQueue } from "./usePromptQueue";
 
 import { setReadAloudAction } from "@/app/(app)/preferences-actions";
 import {
@@ -55,6 +56,8 @@ function useChatSessionValue({
 }) {
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const activeRunIdRef = useRef<string | null>(null);
+  const surfaceContextRef = useRef<ChatSurfaceContext | null>(null);
+  const pauseQueueRef = useRef<(threadId: string) => Promise<void>>(async () => {});
   useEffect(() => {
     activeRunIdRef.current = activeRunId;
   }, [activeRunId]);
@@ -84,10 +87,17 @@ function useChatSessionValue({
   );
 
   const reconcileRef = useRef<() => void>(() => {});
+  const finishOutcomeRef = useRef<"finished" | "error">("finished");
   const { messages, sendMessage, setMessages, status, stop, error } = useChat({
     transport,
-    onFinish: () => reconcileRef.current(),
-    onError: () => reconcileRef.current(),
+    onFinish: () => {
+      finishOutcomeRef.current = "finished";
+      reconcileRef.current();
+    },
+    onError: () => {
+      finishOutcomeRef.current = "error";
+      reconcileRef.current();
+    },
   });
 
   const [state, dispatch] = useReducer(chatRunReducer, initialChatRunState);
@@ -154,8 +164,10 @@ function useChatSessionValue({
   }, [stop]);
 
   const showThread = useCallback(
-    (thread: AgentThread) => {
+    (thread: AgentThread, threadId: string) => {
       if (streamActive.current) return;
+
+      if (thread.status === "interrupted") void pauseQueueRef.current(threadId);
 
       for (const handover of canvasHandoversOf(thread.messages)) {
         seenHandovers.current.add(handover.id);
@@ -209,17 +221,46 @@ function useChatSessionValue({
     [sendMessage],
   );
 
+  const queue = usePromptQueue({
+    selectedId,
+    streaming,
+    surfaceContextRef,
+    sendText,
+    clearAlerts,
+    endStream,
+    setComposerNotice,
+  });
+  const { addQueuedPrompt, reconcileQueue, pauseQueueIfItems } = queue;
+  useEffect(() => {
+    pauseQueueRef.current = pauseQueueIfItems;
+  }, [pauseQueueIfItems]);
+
   const send = useCallback(
     async (
       submission: { text: string; files: readonly File[] },
       context: ChatSurfaceContext | null,
     ): Promise<void> => {
-      if (submission.text.length === 0 || streaming) return;
-
       if (submission.files.length > 0) {
         setComposerNotice("Attachments are not supported yet. Send the text on its own.");
         return;
       }
+
+      if (streaming) {
+        const text = submission.text.trim();
+        if (text.length === 0 || selectedId === null) return;
+
+        surfaceContextRef.current = context;
+        const queued = await addQueuedPrompt(text);
+        if (!queued) return;
+
+        sendComposerText("");
+        clearAlerts();
+        return;
+      }
+
+      if (submission.text.length === 0) return;
+
+      surfaceContextRef.current = context;
 
       if (selectedId === null) {
         const created = await createThread(context?.workspaceId);
@@ -246,6 +287,7 @@ function useChatSessionValue({
       dispatch({ type: "edit-cleared" });
     },
     [
+      addQueuedPrompt,
       clearAlerts,
       createThread,
       editingMessageId,
@@ -270,6 +312,7 @@ function useChatSessionValue({
         return;
       }
 
+      surfaceContextRef.current = context;
       clearAlerts();
       streamActive.current = true;
       await sendMessage(
@@ -327,6 +370,7 @@ function useChatSessionValue({
   const reconcile = useCallback(() => {
     if (!streamActive.current) return;
     streamActive.current = false;
+    const outcome = finishOutcomeRef.current;
     activeRunIdRef.current = null;
     setActiveRunId(null);
     announceChanges([CHANGE_KEYS.credits]);
@@ -334,8 +378,13 @@ function useChatSessionValue({
     void (async () => {
       await load();
       await reloadThreads();
+
+      const threadId = selectedId;
+      if (threadId === null) return;
+
+      await reconcileQueue(threadId, outcome);
     })();
-  }, [announceChanges, load, reloadThreads]);
+  }, [announceChanges, load, reconcileQueue, reloadThreads, selectedId]);
 
   useEffect(() => {
     reconcileRef.current = reconcile;
@@ -384,6 +433,7 @@ function useChatSessionValue({
     activeRunIdRef.current = null;
     setActiveRunId(null);
     await stop();
+    if (selectedId !== null) await pauseQueueIfItems(selectedId);
     await load();
   }
 
@@ -412,6 +462,13 @@ function useChatSessionValue({
     send,
     decide,
     stopRun,
+    queueItems: queue.queueItems,
+    queuePaused: queue.queuePaused,
+    editQueuedPrompt: queue.editQueuedPrompt,
+    removeQueuedPrompt: queue.removeQueuedPrompt,
+    reorderQueuedPrompts: queue.reorderQueuedPrompts,
+    resumeQueue: queue.resumeQueue,
+    sendQueuedNow: queue.sendQueuedNow,
     freshHandovers,
     freshWorkspaces,
     readAloud,

@@ -77,6 +77,16 @@ export const absentPorts = {
     setArchived: absent,
     remove: absent,
   },
+  queues: {
+    read: absent,
+    add: absent,
+    edit: absent,
+    remove: absent,
+    reorder: absent,
+    sendNow: absent,
+    setPaused: absent,
+    clear: absent,
+  },
   media: {
     put: absent,
     read: absent,

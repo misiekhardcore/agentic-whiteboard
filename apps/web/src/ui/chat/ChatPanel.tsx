@@ -2,6 +2,7 @@
 
 import { ChatError } from "@konopskidev/ui/components/ai/chat-error";
 import { PromptInput } from "@konopskidev/ui/components/ai/prompt-input";
+import { PromptQueue } from "@konopskidev/ui/components/ai/prompt-queue";
 import { TypingIndicator } from "@konopskidev/ui/components/ai/typing-indicator";
 import { Button } from "@konopskidev/ui/components/button";
 import {
@@ -166,9 +167,8 @@ export function ChatPanel({
   const selected = session.selected;
   const streaming = session.streaming;
   const hint = composerHint({
-    dictationError: dictation.error,
     isListening: dictation.isListening,
-    speechError: speech.error,
+    busy: streaming,
     dictationSupported: dictation.supported,
     readAloudSupported: speech.supported,
   });
@@ -423,6 +423,25 @@ export function ChatPanel({
                 )}
               </div>
             )}
+            <PromptQueue
+              items={session.queueItems}
+              paused={session.queuePaused}
+              onResume={() => void session.resumeQueue()}
+              onReorder={(ids) => void session.reorderQueuedPrompts(ids)}
+              onEdit={(itemId, text) => void session.editQueuedPrompt(itemId, text)}
+              onRemove={(itemId) => void session.removeQueuedPrompt(itemId)}
+              onSendNow={(itemId) => void session.sendQueuedNow(itemId)}
+              labels={{
+                queue: "Prompt queue",
+                count: "Queued prompts · {count}",
+                expand: "Expand",
+                collapse: "Collapse",
+                resume: "Resume",
+                reorder: "Reorder queued prompt",
+                actions: "Queued prompt actions",
+                editPrompt: "Queued prompt text",
+              }}
+            />
             {!creditsExhausted && (
               <PromptInput
                 textareaRef={textareaRef}
@@ -435,6 +454,7 @@ export function ChatPanel({
                 onStop={speech.stopPrompt}
                 status={status}
                 hint={hint}
+                queue
                 {...(dictation.supported
                   ? {
                       voiceInput: true,
@@ -447,6 +467,7 @@ export function ChatPanel({
                 labels={{
                   message: "Message the agent",
                   send: "Send",
+                  queue: "Queue prompt",
                   stop: "Stop the run",
                   read: "Turn on read aloud",
                   stopReading: "Turn off read aloud",
@@ -456,6 +477,7 @@ export function ChatPanel({
                 allowAttachments={false}
               />
             )}
+            {dictation.error !== null && <ChatError error={dictation.error} />}
             {readAloudError !== null && <ChatError error={readAloudError} />}
             {examples !== undefined && (
               <ExampleChips

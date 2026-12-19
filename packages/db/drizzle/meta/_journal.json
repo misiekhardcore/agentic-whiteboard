@@ -169,6 +169,13 @@
       "when": 1798000000003,
       "tag": "0024_organization_secret",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798000000004,
+      "tag": "0025_prompt_queue",
+      "breakpoints": true
     }
   ]
 }

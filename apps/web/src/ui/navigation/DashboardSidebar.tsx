@@ -40,6 +40,8 @@ export function DashboardSidebar({
 
   return (
     <Sidebar
+      id="dashboard"
+      shortcut="b"
       className="top-(--app-header-height) h-[calc(100svh-var(--app-header-height))]"
       variant="sidebar"
     >

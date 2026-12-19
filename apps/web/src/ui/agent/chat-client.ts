@@ -15,6 +15,16 @@ export const AGENT_TURNS_URL = "/api/agent/turns";
 
 export type RunBudgetPayload = { budget: RunBudget; message: string | null };
 
+export type ChatQueueItem = {
+  id: string;
+  threadId: string;
+  text: string;
+  position: number;
+  createdAt: string;
+};
+
+export type ChatQueuePayload = { paused: boolean; items: ChatQueueItem[] };
+
 export async function fetchRunBudget(): Promise<RunBudgetPayload | { error: string }> {
   try {
     const response = await fetch("/api/agent/budget", { cache: "no-store" });
@@ -208,4 +218,97 @@ export async function stopAgentRun(runId: string): Promise<void> {
   await fetch(`/api/agent/runs/${encodeURIComponent(runId)}/stop`, {
     method: "POST",
   }).catch(() => undefined);
+}
+
+export async function fetchQueue(threadId: string): Promise<ChatQueuePayload | { error: string }> {
+  try {
+    const response = await fetch(`/api/agent/queue?threadId=${encodeURIComponent(threadId)}`, {
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      return { error: await errorFrom(response, "The queue could not be read.") };
+    }
+
+    const body = (await response.json()) as Partial<ChatQueuePayload>;
+    if (typeof body.paused !== "boolean" || !Array.isArray(body.items)) {
+      return { error: "The queue could not be read." };
+    }
+
+    return { paused: body.paused, items: body.items };
+  } catch {
+    return { error: "The queue could not be read." };
+  }
+}
+
+async function queuePost<Answer>(
+  body: Record<string, unknown>,
+  fallback: string,
+): Promise<Answer | { error: string }> {
+  try {
+    const response = await fetch("/api/agent/queue", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+    });
+
+    if (!response.ok) return { error: await errorFrom(response, fallback) };
+
+    return (await response.json()) as Answer;
+  } catch {
+    return { error: fallback };
+  }
+}
+
+export function addQueuePrompt(
+  threadId: string,
+  text: string,
+): Promise<{ item: ChatQueueItem } | { error: string }> {
+  return queuePost({ threadId, action: "add", text }, "The prompt could not be queued.");
+}
+
+export function editQueuePrompt(
+  threadId: string,
+  itemId: string,
+  text: string,
+): Promise<{ item: ChatQueueItem } | { error: string }> {
+  return queuePost(
+    { threadId, action: "edit", itemId, text },
+    "The queued prompt could not be saved.",
+  );
+}
+
+export function removeQueuePrompt(
+  threadId: string,
+  itemId: string,
+): Promise<{ itemId: string } | { error: string }> {
+  return queuePost(
+    { threadId, action: "remove", itemId },
+    "The queued prompt could not be removed.",
+  );
+}
+
+export function reorderQueuePrompts(
+  threadId: string,
+  ids: readonly string[],
+): Promise<{ items: ChatQueueItem[] } | { error: string }> {
+  return queuePost({ threadId, action: "reorder", ids }, "The queue order could not be saved.");
+}
+
+export function sendQueuePromptNow(
+  threadId: string,
+  itemId: string,
+): Promise<{ item: ChatQueueItem } | { error: string }> {
+  return queuePost({ threadId, action: "send-now", itemId }, "The prompt could not be sent now.");
+}
+
+export function resumeQueuePrompts(
+  threadId: string,
+): Promise<{ paused: false } | { error: string }> {
+  return queuePost({ threadId, action: "resume" }, "The queue could not be resumed.");
+}
+
+export function pauseQueuePrompts(threadId: string): Promise<{ paused: true } | { error: string }> {
+  return queuePost({ threadId, action: "pause" }, "The queue could not be paused.");
 }
