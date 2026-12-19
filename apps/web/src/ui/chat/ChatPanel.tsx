@@ -2,6 +2,7 @@
 
 import { ChatError } from "@konopskidev/ui/components/ai/chat-error";
 import { PromptInput } from "@konopskidev/ui/components/ai/prompt-input";
+import { PromptQueue } from "@konopskidev/ui/components/ai/prompt-queue";
 import { TypingIndicator } from "@konopskidev/ui/components/ai/typing-indicator";
 import { Button } from "@konopskidev/ui/components/button";
 import {
@@ -25,7 +26,7 @@ import { planById } from "@v2/capabilities";
 import { CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
 import type { UIMessage } from "ai";
-import { Plus, Square } from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -40,7 +41,6 @@ import { ChatHistoryList } from "./ChatHistoryList";
 import { ChatMessage } from "./ChatMessage";
 import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
 import { composerHint } from "./composer-hint";
-import { QueuedPromptList } from "./QueuedPromptList";
 import { threadActions } from "./thread-actions";
 
 import { routes } from "@/src/routes";
@@ -164,7 +164,6 @@ export function ChatPanel({
   const [branchJump, setBranchJump] = useState<{ threadId: string; messageId: string } | null>(
     null,
   );
-  const [queueExpanded, setQueueExpanded] = useState(false);
   const selected = session.selected;
   const streaming = session.streaming;
   const hint = composerHint({
@@ -195,8 +194,6 @@ export function ChatPanel({
     : statusLine(session.run, streaming);
 
   const creditsExhausted = credits !== null && !credits.budget.allowed;
-  const promptStatus = streaming ? "submitted" : status;
-  const sendLabel = streaming ? "Queue prompt" : "Send";
 
   return (
     <div data-testid="chat-panel" className="flex h-full min-h-0 stack card p-6">
@@ -426,11 +423,9 @@ export function ChatPanel({
                 )}
               </div>
             )}
-            <QueuedPromptList
+            <PromptQueue
               items={session.queueItems}
               paused={session.queuePaused}
-              expanded={queueExpanded}
-              onToggleExpanded={() => setQueueExpanded((value) => !value)}
               onResume={() => void session.resumeQueue()}
               onReorder={(ids) => void session.reorderQueuedPrompts(ids)}
               onEdit={(itemId, text) => void session.editQueuedPrompt(itemId, text)}
@@ -438,53 +433,38 @@ export function ChatPanel({
               onSendNow={(itemId) => void session.sendQueuedNow(itemId)}
             />
             {!creditsExhausted && (
-              <div className="relative">
-                <PromptInput
-                  textareaRef={textareaRef}
-                  value={draft}
-                  onValueChange={setDraft}
-                  onSubmit={(submission) => {
-                    if (dictation.isListening) dictation.commit();
-                    void session.send(submission, context);
-                  }}
-                  onStop={speech.stopPrompt}
-                  status={promptStatus}
-                  {...(dictation.supported
-                    ? {
-                        voiceInput: true,
-                        listening: dictation.isListening,
-                        onListeningChange: dictation.toggle,
-                      }
-                    : {})}
-                  readAloud={speech.enabled}
-                  onReadAloudChange={speech.toggle}
-                  labels={{
-                    message: "Message the agent",
-                    send: sendLabel,
-                    stop: "Stop the run",
-                    read: "Turn on read aloud",
-                    stopReading: "Turn off read aloud",
-                    stopVoice: "Stop dictation",
-                    voice: "Start dictation",
-                  }}
-                  allowAttachments={false}
-                />
-                {!!streaming && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    className="absolute right-10 bottom-0 rounded-full shadow"
-                    aria-label="Stop the run"
-                    onClick={() => {
-                      speech.cancel();
-                      void session.stopRun();
-                    }}
-                  >
-                    <Square aria-hidden />
-                  </Button>
-                )}
-              </div>
+              <PromptInput
+                textareaRef={textareaRef}
+                value={draft}
+                onValueChange={setDraft}
+                onSubmit={(submission) => {
+                  if (dictation.isListening) dictation.commit();
+                  void session.send(submission, context);
+                }}
+                onStop={speech.stopPrompt}
+                status={status}
+                queue
+                {...(dictation.supported
+                  ? {
+                      voiceInput: true,
+                      listening: dictation.isListening,
+                      onListeningChange: dictation.toggle,
+                    }
+                  : {})}
+                readAloud={speech.enabled}
+                onReadAloudChange={speech.toggle}
+                labels={{
+                  message: "Message the agent",
+                  send: "Send",
+                  queue: "Queue prompt",
+                  stop: "Stop the run",
+                  read: "Turn on read aloud",
+                  stopReading: "Turn off read aloud",
+                  stopVoice: "Stop dictation",
+                  voice: "Start dictation",
+                }}
+                allowAttachments={false}
+              />
             )}
             <p className="text-sm text-muted-foreground">{hint}</p>
             {dictation.error !== null && <ChatError error={dictation.error} />}
