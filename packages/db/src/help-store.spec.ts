@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { helpStores } from "./help-store";
-import type { HelpDatabase, HelpStores } from "./help-store";
+import { helpStores, type HelpStores } from "./help-store";
 import { testDatabase } from "./test-support/database";
 
 let store: HelpStores;
@@ -19,7 +18,7 @@ function embeddingOf(...values: number[]): number[] {
 
 beforeEach(async () => {
   const database = await testDatabase();
-  store = helpStores(database as unknown as HelpDatabase);
+  store = helpStores(database);
 });
 
 describe("the help index record table", () => {

@@ -57,7 +57,7 @@ beforeEach(async () => {
 
 describe("a revoked membership", () => {
   it("keeps the row, the spend and the reservation", async () => {
-    const credits = creditStores(database as never);
+    const credits = creditStores(database);
     const organizations = createOrganizationStore(source());
 
     await credits.reserve({
@@ -94,7 +94,7 @@ describe("a revoked membership", () => {
   it("grants no authority and holds no seat", async () => {
     const organizations = createOrganizationStore(source());
     const billing = createBillingStore(source());
-    const agents = agentStores(database as never);
+    const agents = agentStores(database);
 
     await organizations.revoke({
       organizationId: "org-1",

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { docRoom, user, workspace, workspaceActivity } from "./schema";
 import { testDatabase } from "./test-support/database";
 import { workspaceStores } from "./workspace-store";
-import type { WorkspaceDatabase } from "./workspace-store";
 
 async function stores() {
   const database = await testDatabase();
@@ -16,7 +15,7 @@ async function stores() {
     emailVerified: true,
   });
 
-  return { store: workspaceStores(database as unknown as WorkspaceDatabase), database };
+  return { store: workspaceStores(database), database };
 }
 
 function row(overrides: Partial<typeof workspace.$inferInsert> = {}) {

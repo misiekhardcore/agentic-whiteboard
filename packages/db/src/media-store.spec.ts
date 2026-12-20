@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { mediaStores } from "./media-store";
-import type { MediaDatabase, MediaStores } from "./media-store";
+import { mediaStores, type MediaStores } from "./media-store";
 import { user } from "./schema";
 import { testDatabase } from "./test-support/database";
 
@@ -21,7 +20,7 @@ beforeEach(async () => {
 
   await database.insert(user).values({ id: "user-ada", name: "Ada", email: "ada@example.com" });
 
-  store = mediaStores(database as unknown as MediaDatabase);
+  store = mediaStores(database);
 });
 
 describe("the media row store", () => {

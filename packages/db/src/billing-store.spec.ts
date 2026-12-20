@@ -1,7 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import type { AgentDatabase } from "./agent-store";
 import { billingStores } from "./billing-store";
 import type { BillingStore } from "./billing-store";
 import { creditStores } from "./credits-store";
@@ -59,8 +58,8 @@ beforeEach(async () => {
     reserved: 0,
   });
 
-  store = billingStores(database as unknown as AgentDatabase);
-  credits = creditStores(database as unknown as AgentDatabase);
+  store = billingStores(database);
+  credits = creditStores(database);
 });
 
 async function entitlementOf(): Promise<{ planId: string; start: Date; end: Date } | null> {

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { queueStores } from "./queue-store";
-import type { QueueDatabase, QueueStore } from "./queue-store";
+import { queueStores, type QueueStore } from "./queue-store";
 import { chatQueueItem, member, organization, user, workspace } from "./schema";
 import { migrateTestDatabase, testClient } from "./test-support/database";
 import { threadStores } from "./thread-store";
@@ -32,8 +31,8 @@ beforeEach(async () => {
     .insert(workspace)
     .values([{ id: "ws-1", organizationId: "org-1", name: "Launch plan", docRoomId: "room-1" }]);
 
-  store = queueStores(database as unknown as QueueDatabase);
-  threads = threadStores(database as unknown as QueueDatabase);
+  store = queueStores(database);
+  threads = threadStores(database);
 });
 
 async function openThread() {
