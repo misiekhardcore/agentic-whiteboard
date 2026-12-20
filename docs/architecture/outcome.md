@@ -34,10 +34,13 @@ type Outcome<Output = Record<never, never>, Detail = Record<never, never>> =
 | `ToolResult` | `Outcome<{ output: unknown }, { output: unknown }>`, so `ok` is a discriminant and the output stays on both branches. |
 | Other ok/refused decisions in `packages/capabilities`, `apps/collab` and `apps/agent` | `Outcome` or `Result` directly, including seat decisions, chat fork results, token decisions, authority verdicts and settled turns. |
 
+`Success<Output>` is now `Extract<Outcome<Output>, { ok: true }>`, so the success branch has one definition. `Refusal` stays the named refusal branch (`{ ok: false } & RefusalDetail`) because capability code uses it directly.
+
 ## What stays different
 
 - **HTTP responses.** `@v2/http` and the service routes keep the HTTP status code and the `{ error, code }` body. The status is the discriminant, a `204` has no body, and clients already read that wire shape. Wrapping every response body in `{ ok: true }` would change every route for no gain on the server.
 - **Room owner failures.** `RoomOwnerError` stays an exception because it crosses the `RoomOwnerPort` boundary and is mapped to an outcome refusal or an HTTP status at the edge.
+- **Agent prepare and approval checks.** `PrepareOutcome` (`kind: "ready" | "refused"`) and `ApprovalAvailability` (`available: true | false`) in `apps/agent/src/agent/tools.ts` are local control-flow answers, not ok/refused results. They keep their own discriminants.
 - **Web action form results.** `apps/web` server action results carry form-facing notices and field errors. They are outside this change and keep their existing shape.
 
 ## Consequences

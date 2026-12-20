@@ -9,9 +9,9 @@ export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 export type InputSchema<Input> = {
   safeParse(value: unknown): SafeParseResult<Input>;
 };
-
 export type SafeParseResult<Input> =
-  { success: true; data: Input } | { success: false; error: unknown };
+  | { success: true; data: Input }
+  | { success: false; error: unknown };
 
 export type RefusalCode =
   | "not-found"
@@ -33,7 +33,7 @@ export type RefusalDetail = {
 
 export type Refusal = { ok: false } & RefusalDetail;
 
-export type Success<Output> = { ok: true } & Output;
+export type Success<Output> = Extract<Outcome<Output>, { ok: true }>;
 
 export type Result<Output = Record<never, never>> = Outcome<Output, RefusalDetail>;
 
