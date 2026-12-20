@@ -8,7 +8,7 @@ describe("the shared outcome", () => {
     const created: Outcome<{ id: string }> = { ok: true, id: "ws-1" };
     expect(created).toEqual({ ok: true, id: "ws-1" });
 
-    const refused: Outcome<Record<never, never>, { holder: string | null }> = {
+    const refused: Outcome<Record<string, unknown>, { holder: string | null }> = {
       ok: false,
       holder: "instance-a",
     };

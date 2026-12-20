@@ -10,7 +10,7 @@ import { resolveDatabase } from "./database";
 import { chatQueueItem, chatThread, member, workspace } from "./schema";
 import type { ChatThreadRow } from "./schema";
 
-export type ThreadDatabase = NodePgDatabase<Record<string, never>>;
+export type ThreadDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export type ThreadRecord = Omit<ChatThreadRow, "queuePaused"> & { workspaceName: string | null };
 

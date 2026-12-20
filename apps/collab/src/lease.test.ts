@@ -56,7 +56,7 @@ const log = () => undefined;
 describe("room leases", () => {
   it("spells a lease claim and a renewal as outcomes", async () => {
     expectTypeOf<LeaseClaim>().toEqualTypeOf<
-      Outcome<Record<never, never>, { holder: string | null }>
+      Outcome<Record<string, unknown>, { holder: string | null }>
     >();
 
     const db = new DatabaseSync(":memory:");

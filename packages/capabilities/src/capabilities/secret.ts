@@ -64,7 +64,7 @@ function useCaseLabel(useCase: SecretUseCase): string {
 }
 
 export const organizationSecretRead = defineCapability<
-  Record<string, never>,
+  Record<string, unknown>,
   { view: OrganizationSecretsView },
   MembershipRecord | typeof AGENT_CALL
 >({

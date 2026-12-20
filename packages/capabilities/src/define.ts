@@ -17,10 +17,10 @@ export type ModelSchema = z.ZodObject<z.ZodRawShape>;
 
 export type CapabilityCall = {
   authorize(context: CapabilityContext, raw: unknown): Promise<Authorization>;
-  invoke(context: CapabilityContext, input: unknown): Promise<Result<object>>;
+  invoke(context: CapabilityContext, input: unknown): Promise<Result>;
 };
 
-export type AppCapability<Input, Output extends object, Resource> = Capability<
+export type AppCapability<Input, Output extends Record<string, unknown>, Resource> = Capability<
   ReadyContext,
   Input,
   Output,
@@ -30,7 +30,7 @@ export type AppCapability<Input, Output extends object, Resource> = Capability<
   call: CapabilityCall;
 };
 
-export type CapabilityDefinition<Input, Output extends object, Resource> = Omit<
+export type CapabilityDefinition<Input, Output extends Record<string, unknown>, Resource> = Omit<
   AppCapability<Input, Output, Resource>,
   "modelSchema" | "call"
 > & { input: InputSchema<Input> & ModelSchema };
@@ -45,24 +45,32 @@ function modelInputOf(input: ModelSchema): ModelSchema {
   return z.object(kept);
 }
 
-type FamilyDefinition<Input, Output extends object, Resource> = Omit<
+type FamilyDefinition<Input, Output extends Record<string, unknown>, Resource> = Omit<
   CapabilityDefinition<Input, Output, Resource>,
   "surface"
 >;
 
-export function defineDocCapability<Input, Output extends object, Resource = undefined>(
-  capability: FamilyDefinition<Input, Output, Resource>,
-): AppCapability<Input, Output, Resource> {
+export function defineDocCapability<
+  Input,
+  Output extends Record<string, unknown>,
+  Resource = undefined,
+>(capability: FamilyDefinition<Input, Output, Resource>): AppCapability<Input, Output, Resource> {
   return defineCapability({ ...capability, surface: "DOC" });
 }
 
-export function defineCanvasCapability<Input, Output extends object, Resource = undefined>(
-  capability: FamilyDefinition<Input, Output, Resource>,
-): AppCapability<Input, Output, Resource> {
+export function defineCanvasCapability<
+  Input,
+  Output extends Record<string, unknown>,
+  Resource = undefined,
+>(capability: FamilyDefinition<Input, Output, Resource>): AppCapability<Input, Output, Resource> {
   return defineCapability({ ...capability, surface: "CANVAS" });
 }
 
-export function defineCapability<Input, Output extends object, Resource = undefined>(
+export function defineCapability<
+  Input,
+  Output extends Record<string, unknown>,
+  Resource = undefined,
+>(
   capability: CapabilityDefinition<Input, Output, Resource>,
 ): AppCapability<Input, Output, Resource> {
   return {

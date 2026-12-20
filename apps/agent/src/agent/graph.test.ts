@@ -164,7 +164,7 @@ function newToken(
 describe("the agent graph", () => {
   it("spells authority and settled turn answers as outcomes", () => {
     expectTypeOf<AuthorityVerdict>().toEqualTypeOf<
-      Outcome<Record<never, never>, { status: "stopped" | "aborted"; reason: string }>
+      Outcome<Record<string, unknown>, { status: "stopped" | "aborted"; reason: string }>
     >();
     expectTypeOf<AgentTurnSettled>().toEqualTypeOf<
       Outcome<{ outcome: AgentOutcome }, { error: unknown }>

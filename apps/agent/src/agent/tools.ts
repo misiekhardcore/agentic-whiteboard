@@ -119,7 +119,7 @@ function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
       code === "forbidden"
         ? "Tell the person what you tried and let them decide; do not retry it."
         : undefined,
-  } satisfies Result<object>;
+  } satisfies Result;
 }
 
 const noBillingContext: BillingGateway = {
@@ -204,7 +204,7 @@ export function createToolCatalog(ports: {
               ok: false,
               code: "not-found",
               error: `There is no tool called ${call.name}.`,
-            } satisfies Result<object>,
+            } satisfies Result,
           },
         };
       }

@@ -10,7 +10,7 @@ import { docRoom } from "./schema";
 
 export type { LeaseClaim, RoomLeaseStore } from "./room-lease";
 
-export type DocRoomDatabase = NodePgDatabase<Record<string, never>>;
+export type DocRoomDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export type DocSnapshot = {
   exists: boolean;

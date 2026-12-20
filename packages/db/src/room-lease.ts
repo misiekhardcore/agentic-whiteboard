@@ -4,7 +4,7 @@ import type { Outcome } from "@v2/contracts";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
-export type LeaseClaim = Outcome<Record<never, never>, { holder: string | null }>;
+export type LeaseClaim = Outcome<Record<string, unknown>, { holder: string | null }>;
 
 export type RoomLeaseStore = {
   acquire(input: { roomId: string; holder: string; ttlSeconds: number }): Promise<LeaseClaim>;
@@ -12,7 +12,7 @@ export type RoomLeaseStore = {
   release(input: { roomId: string; holder: string }): Promise<void>;
 };
 
-type LeaseDatabase = NodePgDatabase<Record<string, never>>;
+type LeaseDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export function createPostgresRoomLeaseStore({ db }: { db: LeaseDatabase }): RoomLeaseStore {
   return {

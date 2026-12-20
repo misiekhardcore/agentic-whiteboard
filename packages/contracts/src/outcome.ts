@@ -1,2 +1,2 @@
-export type Outcome<Output = Record<never, never>, Detail = Record<never, never>> =
+export type Outcome<Output = Record<string, unknown>, Detail = Record<string, unknown>> =
   ({ ok: true } & Output) | ({ ok: false } & Detail);

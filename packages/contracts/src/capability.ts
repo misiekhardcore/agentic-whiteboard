@@ -34,7 +34,7 @@ export type Refusal = { ok: false } & RefusalDetail;
 
 export type Success<Output> = Extract<Outcome<Output>, { ok: true }>;
 
-export type Result<Output = Record<never, never>> = Outcome<Output, RefusalDetail>;
+export type Result<Output = Record<string, unknown>> = Outcome<Output, RefusalDetail>;
 
 export type Capability<Context, Input, Output, Resource> = {
   name: string;

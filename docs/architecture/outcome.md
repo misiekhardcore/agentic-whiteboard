@@ -19,7 +19,7 @@ The same idea had four spellings, and callers could not narrow or pass them alon
 `packages/contracts` owns one generic outcome type (`packages/contracts/src/outcome.ts`):
 
 ```ts
-type Outcome<Output = Record<never, never>, Detail = Record<never, never>> =
+type Outcome<Output = Record<string, unknown>, Detail = Record<string, unknown>> =
   | ({ ok: true } & Output)
   | ({ ok: false } & Detail);
 ```
@@ -29,7 +29,7 @@ type Outcome<Output = Record<never, never>, Detail = Record<never, never>> =
 | Call site | Uses |
 | --- | --- |
 | Capability `Result<Output>` | `Outcome<Output, RefusalDetail>`, so every capability refusal keeps `code`, `error`, `hint` and `fieldErrors`. |
-| `LeaseClaim` | `Outcome<Record<never, never>, { holder: string | null }>`. |
+| `LeaseClaim` | `Outcome<Record<string, unknown>, { holder: string | null }>`. |
 | `RoomLeaseStore.renew` | `Outcome` with no extra refusal data, replacing the boolean. |
 | `ToolResult` | `Outcome<{ output: unknown }, { output: unknown }>`, so `ok` is a discriminant and the output stays on both branches. |
 | Other ok/refused decisions in `packages/capabilities`, `apps/collab` and `apps/agent` | `Outcome` or `Result` directly, including seat decisions, chat fork results, token decisions, authority verdicts and settled turns. |
@@ -42,6 +42,10 @@ type Outcome<Output = Record<never, never>, Detail = Record<never, never>> =
 - **Room owner failures.** `RoomOwnerError` stays an exception because it crosses the `RoomOwnerPort` boundary and is mapped to an outcome refusal or an HTTP status at the edge.
 - **Agent prepare and approval checks.** `PrepareOutcome` (`kind: "ready" | "refused"`) and `ApprovalAvailability` (`available: true | false`) in `apps/agent/src/agent/tools.ts` are local control-flow answers, not ok/refused results. They keep their own discriminants.
 - **Web action form results.** `apps/web` server action results carry form-facing notices and field errors. They are outside this change and keep their existing shape.
+
+## Banned placeholder types
+
+`object` and `Record<never, never>` hide the shape a value has. The shared ESLint preset rejects both through the local `v2/no-object-type` and `v2/no-never-record` rules. Name the real shape, use `unknown` before narrowing, or use `Record<string, unknown>` for a keyed bag.
 
 ## Consequences
 

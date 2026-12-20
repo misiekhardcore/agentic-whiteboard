@@ -8,7 +8,7 @@ import type { DatabaseSource } from "./database";
 import { resolveDatabase } from "./database";
 import { llmUsageEvent } from "./schema";
 
-export type LlmUsageDatabase = NodePgDatabase<Record<string, never>>;
+export type LlmUsageDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export type LlmUsageEventInput = {
   organizationId: string;

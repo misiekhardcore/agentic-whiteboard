@@ -133,7 +133,7 @@ const verbs = [
 ] as const;
 
 type InputOf<Capability> =
-  Capability extends AppCapability<infer Input, object, unknown> ? Input : never;
+  Capability extends AppCapability<infer Input, Record<string, unknown>, unknown> ? Input : never;
 
 type VerbRunField = "workspaceId" | "idempotencyKey";
 

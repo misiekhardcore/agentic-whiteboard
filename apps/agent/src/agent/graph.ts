@@ -48,7 +48,7 @@ export type AgentOutcome = {
 };
 
 export type AuthorityVerdict = Outcome<
-  Record<never, never>,
+  Record<string, unknown>,
   { status: "stopped" | "aborted"; reason: string }
 >;
 
@@ -155,7 +155,7 @@ export type PendingApproval = {
   description: string;
 };
 
-function refused(error: string, code: Refusal["code"] = "forbidden"): Result<object> {
+function refused(error: string, code: Refusal["code"] = "forbidden"): Result {
   return { ok: false, code, error };
 }
 
