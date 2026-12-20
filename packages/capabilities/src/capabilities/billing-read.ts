@@ -11,7 +11,7 @@ import { personOf } from "../internals";
 import { refusal, success } from "../result";
 
 export const billingRead = defineCapability<
-  Record<string, never>,
+  Record<string, unknown>,
   { view: BillingView },
   BillingContext | typeof AGENT_CALL
 >({

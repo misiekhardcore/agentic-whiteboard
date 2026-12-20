@@ -1,22 +1,18 @@
 import type { DatabaseSync } from "node:sqlite";
 
+import type { Outcome } from "@v2/contracts";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
-export type LeaseClaim =
-  | { ok: true }
-  | {
-      ok: false;
-      holder: string | null;
-    };
+export type LeaseClaim = Outcome<Record<string, unknown>, { holder: string | null }>;
 
 export type RoomLeaseStore = {
   acquire(input: { roomId: string; holder: string; ttlSeconds: number }): Promise<LeaseClaim>;
-  renew(input: { roomId: string; holder: string; ttlSeconds: number }): Promise<boolean>;
+  renew(input: { roomId: string; holder: string; ttlSeconds: number }): Promise<Outcome>;
   release(input: { roomId: string; holder: string }): Promise<void>;
 };
 
-type LeaseDatabase = NodePgDatabase<Record<string, never>>;
+type LeaseDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export function createPostgresRoomLeaseStore({ db }: { db: LeaseDatabase }): RoomLeaseStore {
   return {
@@ -51,7 +47,7 @@ export function createPostgresRoomLeaseStore({ db }: { db: LeaseDatabase }): Roo
         RETURNING "room_id"
       `);
 
-      return renewed.rows.length > 0;
+      return renewed.rows.length > 0 ? { ok: true } : { ok: false };
     },
 
     async release({ roomId, holder }) {
@@ -106,7 +102,7 @@ export function createSqliteRoomLeaseStore({
         )
         .run(at + ttlSeconds * 1000, roomId, holder, at);
 
-      return Promise.resolve(Number(result.changes) > 0);
+      return Promise.resolve(Number(result.changes) > 0 ? { ok: true } : { ok: false });
     },
 
     release({ roomId, holder }) {

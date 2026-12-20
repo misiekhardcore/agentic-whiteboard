@@ -127,7 +127,7 @@ async function applyCanvasVerb(
     });
 
     if (result.mode === "client" && result.action !== undefined) {
-      return success({
+      return success<CanvasVerbOutcome>({
         revision: revisionString(result.expectedRevision ?? 0),
         applied: 0,
         mode: "client",
@@ -143,7 +143,7 @@ async function applyCanvasVerb(
       });
     }
 
-    return success({
+    return success<CanvasVerbOutcome>({
       revision: result.revision,
       applied: result.applied,
       mode: "server",
@@ -173,7 +173,7 @@ function verbInput<Shape extends z.ZodRawShape>(fields: Shape): z.ZodObject<Verb
   return z.object<VerbShape<Shape>>({ ...verbBaseSchema.shape, ...fields });
 }
 
-function payloadOf<Kind extends VerbKind>(kind: Kind, input: object): CanvasVerbPayload {
+function payloadOf<Kind extends VerbKind>(kind: Kind, input: VerbKeys): CanvasVerbPayload {
   const payload: Record<string, unknown> = { ...(input as Record<string, unknown>), kind };
   delete payload.workspaceId;
   delete payload.idempotencyKey;

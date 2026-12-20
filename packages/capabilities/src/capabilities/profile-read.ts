@@ -6,7 +6,7 @@ import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
 export const profileRead = defineCapability<
-  Record<string, never>,
+  Record<string, unknown>,
   { profile: PersonProfile },
   PersonProfile | typeof AGENT_CALL
 >({

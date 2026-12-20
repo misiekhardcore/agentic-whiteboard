@@ -2,12 +2,12 @@ import type { ToolDefinition } from "@langchain/core/language_models/base";
 import type { BillingGateway, WorkspaceReader } from "@v2/capabilities";
 import { capabilities, absentPorts } from "@v2/capabilities";
 import { auditMatching } from "@v2/capabilities/testing";
-import type { ApplyInput, DocProjection, RoomOwnerPort } from "@v2/contracts";
+import type { ApplyInput, DocProjection, Outcome, RoomOwnerPort } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { createToolCatalog } from "./tools";
-import type { AgentRunContext, PrepareOutcome, PreparedCall } from "./tools";
+import type { AgentRunContext, PrepareOutcome, PreparedCall, ToolResult } from "./tools";
 
 const run: AgentRunContext = {
   runId: "run-1",
@@ -160,6 +160,10 @@ function canvasRooms(calls: ApplyInput[]): RoomOwnerPort {
 }
 
 describe("the agent's tool catalog", () => {
+  it("spells a tool result as the shared outcome", () => {
+    expectTypeOf<ToolResult>().toEqualTypeOf<Outcome<{ output: unknown }, { output: unknown }>>();
+  });
+
   it("has exactly one definition per capability in the registry, and no other", () => {
     const definitions = catalogFor().catalog.definitions();
 

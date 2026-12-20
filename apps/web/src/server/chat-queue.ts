@@ -18,7 +18,7 @@ import type { SessionActor } from "./identity/types";
 export type QueueOutcome<Value> =
   { state: "ready"; value: Value } | { state: "refused"; code: RefusalCode; message: string };
 
-async function outcome<Output extends object>(
+async function outcome<Output extends Record<string, unknown>>(
   result: Promise<Result<Output>>,
 ): Promise<QueueOutcome<Output>> {
   const answer = await result;

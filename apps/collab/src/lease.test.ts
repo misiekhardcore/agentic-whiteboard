@@ -1,8 +1,9 @@
 import { DatabaseSync } from "node:sqlite";
 
+import type { Outcome } from "@v2/contracts";
 import type { LeaseClaim, RoomLeaseStore } from "@v2/db/doc-room";
 import { createSqliteRoomLeaseStore } from "@v2/db/room-lease";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { createRoomLeases } from "./lease";
 
@@ -35,8 +36,10 @@ function fakeLeaseStore(): RoomLeaseStore & { holders: Map<string, string>; brok
       roomId: string;
       holder: string;
       ttlSeconds: number;
-    }): Promise<boolean> {
-      return Promise.resolve(holders.get(roomId) === holder && !store.broken);
+    }): Promise<Outcome> {
+      return Promise.resolve(
+        holders.get(roomId) === holder && !store.broken ? { ok: true } : { ok: false },
+      );
     },
 
     release({ roomId, holder }: { roomId: string; holder: string }): Promise<void> {
@@ -51,6 +54,25 @@ function fakeLeaseStore(): RoomLeaseStore & { holders: Map<string, string>; brok
 const log = () => undefined;
 
 describe("room leases", () => {
+  it("spells a lease claim and a renewal as outcomes", async () => {
+    expectTypeOf<LeaseClaim>().toEqualTypeOf<
+      Outcome<Record<string, unknown>, { holder: string | null }>
+    >();
+
+    const db = new DatabaseSync(":memory:");
+    const store = createSqliteRoomLeaseStore({ db, now: () => 1_000 });
+    await store.acquire({ roomId: "board-1", holder: "instance-a", ttlSeconds: 30 });
+
+    await expect(
+      store.renew({ roomId: "board-1", holder: "instance-a", ttlSeconds: 30 }),
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      store.renew({ roomId: "board-1", holder: "instance-b", ttlSeconds: 30 }),
+    ).resolves.toEqual({ ok: false });
+
+    db.close();
+  });
+
   it("claims a room once and names the instance that holds it", async () => {
     const store = fakeLeaseStore();
     const first = createRoomLeases({ store, holder: "instance-a", ttlSeconds: 30, log });

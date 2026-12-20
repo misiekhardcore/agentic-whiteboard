@@ -65,7 +65,7 @@ export const memberInvite = defineCapability<
       return organizationRefusal(error);
     }
 
-    return success({ invited: true });
+    return success<{ invited: true }>({ invited: true });
   },
   changes: () => [{ key: CHANGE_KEYS.organization, scope: "organization" }],
 });

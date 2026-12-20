@@ -35,10 +35,12 @@ export type {
   InputSchema,
   Refusal,
   RefusalCode,
+  RefusalDetail,
   Result,
   SafeParseResult,
   Success,
 } from "./capability";
+export type { Outcome } from "./outcome";
 export {
   ARCHIVED_THREAD_LIFETIME_DAYS,
   CHAT_BRANCH_MARKER,

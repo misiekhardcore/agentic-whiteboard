@@ -1,4 +1,4 @@
-import type { AuditChange } from "@v2/contracts";
+import type { AuditChange, Outcome } from "@v2/contracts";
 import type {
   DocSnapshotStore,
   DocWorkspaceTarget,
@@ -77,8 +77,8 @@ export function memoryStores(): MemoryStores {
         return Promise.resolve({ ok: true });
       },
 
-      renew({ roomId, holder }) {
-        return Promise.resolve(holders.get(roomId) === holder);
+      renew({ roomId, holder }): Promise<Outcome> {
+        return Promise.resolve(holders.get(roomId) === holder ? { ok: true } : { ok: false });
       },
 
       release({ roomId, holder }) {

@@ -1,8 +1,7 @@
 import { verifyRoomToken } from "@v2/contracts";
-import type { RoomTokenClaims } from "@v2/contracts";
+import type { Outcome, RoomTokenClaims } from "@v2/contracts";
 
-export type DocConnectionDecision =
-  { ok: true; claims: RoomTokenClaims } | { ok: false; reason: string };
+export type DocConnectionDecision = Outcome<{ claims: RoomTokenClaims }, { reason: string }>;
 
 export function authorizeDocConnection({
   token,
