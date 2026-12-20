@@ -1,4 +1,6 @@
-export type SeatDecision = { ok: true; seats: number } | { ok: false; error: string };
+import type { Outcome } from "@v2/contracts";
+
+export type SeatDecision = Outcome<{ seats: number }, { error: string }>;
 
 export function resolveSeats(input: { activeMembers: number; requested?: number }): SeatDecision {
   const minimum = Math.max(1, input.activeMembers);

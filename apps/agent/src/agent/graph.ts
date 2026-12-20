@@ -23,7 +23,7 @@ import {
   interrupt,
   isGraphInterrupt,
 } from "@langchain/langgraph";
-import type { AgentRunStatus, Refusal, Result } from "@v2/contracts";
+import type { AgentRunStatus, Outcome, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
 import { declineMessage } from "./approvals";
@@ -47,8 +47,10 @@ export type AgentOutcome = {
   reason?: string;
 };
 
-export type AuthorityVerdict =
-  { ok: true } | { ok: false; status: "stopped" | "aborted"; reason: string };
+export type AuthorityVerdict = Outcome<
+  Record<never, never>,
+  { status: "stopped" | "aborted"; reason: string }
+>;
 
 export type AuthorityCheck = {
   check(): Promise<AuthorityVerdict>;
@@ -563,7 +565,7 @@ export function createAgentGraph(
       decision: decision?.type === "revise" ? "revise" : "reject",
       note: decision?.note ?? null,
     });
-    const declined = { ok: false, code: "forbidden", error: message };
+    const declined: Refusal = { ok: false, code: "forbidden", error: message };
     onToolOutput?.(toolCallId, declined);
     return {
       messages: [
@@ -595,7 +597,7 @@ export function createAgentGraph(
     .compile({ checkpointer: dependencies.checkpointer });
 }
 
-export type AgentTurnSettled = { ok: true; outcome: AgentOutcome } | { ok: false; error: unknown };
+export type AgentTurnSettled = Outcome<{ outcome: AgentOutcome }, { error: unknown }>;
 
 export type AgentTurn = {
   stream: ReadableStream<UIMessageChunk>;

@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import type { Outcome } from "@v2/contracts";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { planById, planDifference } from "./plans";
+import type { SeatDecision } from "./seats";
 import { resolveSeats } from "./seats";
 
 function plan(id: "free" | "pro" | "team" | "enterprise") {
@@ -10,6 +12,10 @@ function plan(id: "free" | "pro" | "team" | "enterprise") {
 }
 
 describe("the seat count a checkout may use", () => {
+  it("spells the decision as an outcome", () => {
+    expectTypeOf<SeatDecision>().toEqualTypeOf<Outcome<{ seats: number }, { error: string }>>();
+  });
+
   it("counts every active member when no quantity is asked for", () => {
     expect(resolveSeats({ activeMembers: 3 })).toEqual({ ok: true, seats: 3 });
     expect(resolveSeats({ activeMembers: 1 })).toEqual({ ok: true, seats: 1 });

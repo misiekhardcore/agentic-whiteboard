@@ -1,4 +1,4 @@
-import type { Refusal } from "@v2/contracts";
+import type { Result } from "@v2/contracts";
 
 import { imageRefusal } from "../media/rules";
 import { refusal } from "../result";
@@ -13,7 +13,7 @@ export function avatarImage({
 }: {
   contentType: string;
   bytes: unknown;
-}): { ok: true; contentType: string; bytes: ArrayBuffer } | Refusal {
+}): Result<{ contentType: string; bytes: ArrayBuffer }> {
   if (!(bytes instanceof ArrayBuffer)) {
     return refusal("invalid-input", "Attach the image to store.");
   }

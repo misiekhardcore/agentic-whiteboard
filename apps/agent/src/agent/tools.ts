@@ -15,6 +15,7 @@ import type {
 import type {
   AgentActor,
   ApprovalKind,
+  Outcome,
   Refusal,
   Result,
   RoomOwnerPort,
@@ -35,7 +36,7 @@ export type AgentRunContext = {
 
 export type ToolCall = { id: string; name: string; args: unknown };
 
-export type ToolResult = { ok: boolean; output: unknown };
+export type ToolResult = Outcome<{ output: unknown }, { output: unknown }>;
 
 export function idempotencyKeyFor(runId: string, callId: string): string {
   return `${runId}-${callId}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80);

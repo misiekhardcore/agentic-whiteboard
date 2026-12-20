@@ -40,7 +40,7 @@ export function createRoomLeases({
     async renewAll() {
       for (const roomId of [...claimed]) {
         const renewed = await store.renew({ roomId, holder, ttlSeconds });
-        if (!renewed) {
+        if (!renewed.ok) {
           claimed.delete(roomId);
           log(`lost the lease on ${roomId}`);
           onLost?.(roomId);

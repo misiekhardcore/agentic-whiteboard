@@ -1,4 +1,4 @@
-import type { Refusal } from "@v2/contracts";
+import type { Result } from "@v2/contracts";
 
 import type { CapabilityContext } from "../context";
 import { refusal } from "../result";
@@ -25,7 +25,7 @@ export async function storeImage(
     contentType: string;
     bytes: ArrayBuffer;
   },
-): Promise<{ ok: true; url: string } | Refusal> {
+): Promise<Result<{ url: string }>> {
   if (context.media === undefined || context.mediaRows === undefined) {
     return refusal("unavailable", "This deployment does not store media.");
   }

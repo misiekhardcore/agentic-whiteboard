@@ -4,8 +4,9 @@ import type { BaseMessage } from "@langchain/core/messages";
 import { ChatGenerationChunk } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
 import { preparedCall } from "@v2/capabilities";
+import type { Outcome } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { ScriptedChatModel } from "../test-support/scripted-model";
 
@@ -161,6 +162,15 @@ function newToken(
 }
 
 describe("the agent graph", () => {
+  it("spells authority and settled turn answers as outcomes", () => {
+    expectTypeOf<AuthorityVerdict>().toEqualTypeOf<
+      Outcome<Record<never, never>, { status: "stopped" | "aborted"; reason: string }>
+    >();
+    expectTypeOf<AgentTurnSettled>().toEqualTypeOf<
+      Outcome<{ outcome: AgentOutcome }, { error: unknown }>
+    >();
+  });
+
   it("answers from the document, with the read shown as a tool call", async () => {
     const model = new ScriptedChatModel([
       new AIMessage({
