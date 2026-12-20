@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -144,6 +144,28 @@ describe("the commands the README and CI promise", () => {
 
     expect(called.length).toBeGreaterThan(0);
     for (const name of called) expect(Object.keys(rootPackage.scripts)).toContain(name);
+  });
+
+  it("uploads each unit job's coverage from the folder its package lives in", () => {
+    const unit = workflow.slice(
+      workflow.indexOf("\n  unit:"),
+      workflow.indexOf("\n  integration:"),
+    );
+    const entries = [...unit.matchAll(/^ {10}- package: ([\w-]+)\n {12}directory: (\S+)$/gm)].map(
+      (match) => ({ packageName: match[1] ?? "", directory: match[2] ?? "" }),
+    );
+
+    expect(entries.length).toBeGreaterThan(0);
+    expect(
+      entries
+        .filter(({ directory }) => directory === "apps")
+        .map(({ packageName }) => packageName)
+        .sort(),
+    ).toEqual(["agent", "collab", "web"]);
+    for (const { packageName, directory } of entries) {
+      expect(existsSync(join(repositoryRoot, directory, packageName, "package.json"))).toBe(true);
+    }
+    expect(unit).toContain("${{ matrix.directory }}/${{ matrix.package }}/coverage/lcov.info");
   });
 
   it("keeps the stack keys out of the full stack job environment, so compose reads them from supabase/.env", () => {
