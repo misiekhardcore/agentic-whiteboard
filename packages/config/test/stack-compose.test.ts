@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { stackEnvironment, stackSecrets } from "../stack/env";
+
 const repositoryRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
 function composeFiles(directory: string): string[] {
@@ -142,6 +144,42 @@ describe("the commands the README and CI promise", () => {
 
     expect(called.length).toBeGreaterThan(0);
     for (const name of called) expect(Object.keys(rootPackage.scripts)).toContain(name);
+  });
+
+  it("keeps the stack keys out of the full stack job environment, so compose reads them from supabase/.env", () => {
+    const stackKeys = new Set(
+      stackEnvironment({
+        database: "agentic_whiteboard_v2",
+        password: "postgres",
+        exposedPort: "54322",
+        redisPort: "63790",
+        gatewayPort: "8000",
+        secrets: stackSecrets(),
+      }).map(([name]) => name),
+    );
+    const jobBlocks: string[] = [];
+    let current: string[] = [];
+
+    for (const line of workflow.slice(workflow.indexOf("jobs:")).split("\n").slice(1)) {
+      if (/^ {2}[a-z][a-z0-9-]*:\s*$/.test(line)) {
+        if (current.length > 0) jobBlocks.push(current.join("\n"));
+        current = [line];
+      } else if (current.length > 0) {
+        current.push(line);
+      }
+    }
+    if (current.length > 0) jobBlocks.push(current.join("\n"));
+
+    const fullStackJobs = jobBlocks.filter((block) => /run: pnpm db:up\s*$/m.test(block));
+
+    expect(fullStackJobs.length).toBeGreaterThan(0);
+    for (const block of fullStackJobs) {
+      const assigned = [...block.matchAll(/^\s+([A-Z][A-Z0-9_]+):/gm)].map(
+        (match) => match[1] ?? "",
+      );
+
+      expect(assigned.filter((name) => stackKeys.has(name))).toEqual([]);
+    }
   });
 });
 

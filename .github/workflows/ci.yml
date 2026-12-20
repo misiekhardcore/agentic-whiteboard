@@ -9,24 +9,24 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
-  REDIS_URL: redis://127.0.0.1:63790
-  SUPABASE_URL: http://127.0.0.1:8000
-  SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
-  SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
-  NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
-  MEDIA_STORAGE_URL: http://127.0.0.1:8000
-  MEDIA_BUCKET: media
-  BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
-  WEB_URL: http://localhost:3000
-
 jobs:
   static:
     name: Format, lint and types
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
+    env:
+    DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+    REDIS_URL: redis://127.0.0.1:63790
+    SUPABASE_URL: http://127.0.0.1:8000
+    SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
+    SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
+    NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
+    MEDIA_STORAGE_URL: http://127.0.0.1:8000
+    MEDIA_BUCKET: media
+    BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+    WEB_URL: http://localhost:3000
 
     steps:
       - uses: actions/checkout@v4.4.0
@@ -56,6 +56,19 @@ jobs:
     name: Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+
+    env:
+    DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+    REDIS_URL: redis://127.0.0.1:63790
+    SUPABASE_URL: http://127.0.0.1:8000
+    SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
+    SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
+    NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
+    MEDIA_STORAGE_URL: http://127.0.0.1:8000
+    MEDIA_BUCKET: media
+    BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+    WEB_URL: http://localhost:3000
 
     steps:
       - uses: actions/checkout@v4.4.0
@@ -95,6 +108,19 @@ jobs:
           - agent
           - collab
 
+    env:
+    DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+    REDIS_URL: redis://127.0.0.1:63790
+    SUPABASE_URL: http://127.0.0.1:8000
+    SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
+    SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
+    NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
+    MEDIA_STORAGE_URL: http://127.0.0.1:8000
+    MEDIA_BUCKET: media
+    BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+    WEB_URL: http://localhost:3000
+
     steps:
       - uses: actions/checkout@v4.4.0
 
@@ -125,6 +151,19 @@ jobs:
     name: Integration (database)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
+    env:
+    DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+    REDIS_URL: redis://127.0.0.1:63790
+    SUPABASE_URL: http://127.0.0.1:8000
+    SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
+    SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
+    NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
+    MEDIA_STORAGE_URL: http://127.0.0.1:8000
+    MEDIA_BUCKET: media
+    BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+    WEB_URL: http://localhost:3000
 
     steps:
       - uses: actions/checkout@v4.4.0
