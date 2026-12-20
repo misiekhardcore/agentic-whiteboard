@@ -10,8 +10,7 @@ export type InputSchema<Input> = {
   safeParse(value: unknown): SafeParseResult<Input>;
 };
 export type SafeParseResult<Input> =
-  | { success: true; data: Input }
-  | { success: false; error: unknown };
+  { success: true; data: Input } | { success: false; error: unknown };
 
 export type RefusalCode =
   | "not-found"
