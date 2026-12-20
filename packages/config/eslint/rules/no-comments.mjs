@@ -1,5 +1,5 @@
 const DIRECTIVES =
-  /^(?:eslint-(?:disable|enable|env)|@ts-(?:expect-error|ignore)|prettier-ignore|turbopackIgnore\b|tslint:|istanbul|global\s|exported\s)/;
+  /^(?:eslint-(?:disable|enable|env)|@ts-(?:expect-error|ignore)|prettier-ignore|tslint:|istanbul|global\s|exported\s)/;
 const SKIPPED_TYPES = new Set(["Shebang"]);
 
 const rule = {

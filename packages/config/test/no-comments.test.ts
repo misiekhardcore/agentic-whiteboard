@@ -42,7 +42,6 @@ describe("no-comments", () => {
     expect(lint("// eslint-disable-next-line no-empty\n")).toEqual([]);
     expect(lint("// @ts-expect-error the SDK types lag\n")).toEqual([]);
     expect(lint("// prettier-ignore\n")).toEqual([]);
-    expect(lint("/* turbopackIgnore: true */\n")).toEqual([]);
     expect(lint('/// <reference types="node" />\n')).toEqual([]);
   });
 });

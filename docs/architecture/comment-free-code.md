@@ -37,7 +37,7 @@ The only exceptions are directives the toolchain itself reads:
 
 - `eslint-disable`, `eslint-enable`, `eslint-env`
 - `@ts-expect-error`, `@ts-ignore`
-- `prettier-ignore`, `turbopackIgnore`
+- `prettier-ignore`
 - `/// <reference … />`
 - `istanbul`, `global`, `exported`, `tslint:`
 
