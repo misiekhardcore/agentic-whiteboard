@@ -24,7 +24,8 @@ export function loadEnvironment(directory: string, options: LoadEnvironmentOptio
     let text: string;
 
     try {
-      text = readFileSync(join(directory, name), "utf8");
+      const path = join(/* turbopackIgnore: true */ directory, name);
+      text = readFileSync(/* turbopackIgnore: true */ path, "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
       throw error;
