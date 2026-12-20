@@ -1,6 +1,6 @@
 "use client";
 
-import { ToolApproval } from "@konopskidev/ui/components/ai/tool-approval";
+import { Tool } from "@konopskidev/ui/components/ai/tool";
 import type { AgentApprovalView, ApprovalDecision } from "@v2/contracts";
 import type { DynamicToolUIPart } from "ai";
 
@@ -39,7 +39,7 @@ export function ApprovalCard({
   }
 
   return (
-    <ToolApproval
+    <Tool
       data-testid="approval-card"
       part={partOf(approval)}
       onApprove={() => onDecide({ decision: "approve" })}

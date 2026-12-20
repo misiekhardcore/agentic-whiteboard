@@ -22,7 +22,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@hocuspocus/provider": "^4.9.0",
-    "@konopskidev/ui": "0.17.0",
+    "@konopskidev/ui": "file:/tmp/konopskidev-ui-0.18.0.tgz",
     "@shadcn/react": "^0.3.1",
     "@stripe/react-stripe-js": "^8.0.0",
     "@stripe/stripe-js": "^10.5.0",
@@ -49,6 +49,7 @@
     "react-dom": "19.3.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
+    "streamdown": "2.8.3",
     "stripe": "^23.2.0",
     "tldraw": "^5.6.2",
     "yjs": "^13.6.33"

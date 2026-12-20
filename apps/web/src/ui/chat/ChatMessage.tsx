@@ -1,27 +1,14 @@
 "use client";
 
+import { Message, MessageContent } from "@konopskidev/ui/components/ai/message";
 import { MessageActions } from "@konopskidev/ui/components/ai/message-actions";
 import { Reasoning } from "@konopskidev/ui/components/ai/reasoning";
 import { Response } from "@konopskidev/ui/components/ai/response";
 import { Tool } from "@konopskidev/ui/components/ai/tool";
 import type { ToolPart } from "@konopskidev/ui/components/ai/tool";
-import { Bubble, BubbleContent } from "@konopskidev/ui/components/bubble";
-import { Button } from "@konopskidev/ui/components/button";
-import {
-  Message,
-  MessageContent,
-  MessageFooter,
-  MessageGroup,
-} from "@konopskidev/ui/components/message";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@konopskidev/ui/components/tooltip";
+import { MessageGroup } from "@konopskidev/ui/components/message";
 import { CHAT_BRANCH_MARKER } from "@v2/contracts";
 import type { UIMessage } from "ai";
-import { GitBranch } from "lucide-react";
 
 import { actionTextOf } from "./agent-transcript";
 
@@ -68,10 +55,12 @@ export function ChatMessage({
       : undefined;
   const onRegenerate = !(onRetry === undefined || copied) ? onRetry : undefined;
   const editMessage = onEdit === undefined || !canEdit ? undefined : () => onEdit(message);
+  const onBranchMessage =
+    onBranch === undefined ? undefined : () => onBranch(message);
 
   return (
     <MessageGroup className="w-full">
-      <Message align={mine ? "end" : "start"}>
+      <Message from={message.role}>
         <MessageContent>
           {!!forkPoint && (
             <p className="text-xs text-muted-foreground" data-testid="branch-marker">
@@ -81,13 +70,7 @@ export function ChatMessage({
 
           {message.parts.map((part, index) => {
             if (part.type === "text") {
-              return mine ? (
-                <Bubble key={index} align="end">
-                  <BubbleContent>{part.text}</BubbleContent>
-                </Bubble>
-              ) : (
-                <Response key={index} part={part} />
-              );
+              return mine ? part.text : <Response key={index} part={part} />;
             }
 
             if (part.type === "reasoning") {
@@ -102,39 +85,21 @@ export function ChatMessage({
           })}
 
           {actionText.length > 0 &&
-            (onRetry !== undefined || onBranch !== undefined || onReadAloud !== undefined) && (
-              <MessageFooter>
-                <MessageActions
-                  copyValue={actionText}
-                  isReading={speaking}
-                  onCopy={onCopy}
-                  onReadAloud={onReadAloud}
-                  onRegenerate={onRegenerate}
-                  onEdit={editMessage}
-                  aria-pressed={editing}
-                />
-
-                {onBranch !== undefined && (
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipContent>Branch this conversation into a new chat</TooltipContent>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-muted-foreground"
-                          aria-label="Branch this conversation into a new chat"
-                          disabled={branching}
-                          onClick={() => onBranch(message)}
-                        >
-                          <GitBranch aria-hidden />
-                        </Button>
-                      </TooltipTrigger>
-                    </Tooltip>
-                  </TooltipProvider>
-                )}
-              </MessageFooter>
+            (onRetry !== undefined ||
+              onBranch !== undefined ||
+              onReadAloud !== undefined ||
+              editMessage !== undefined) && (
+              <MessageActions
+                copyValue={actionText}
+                isReading={speaking}
+                onCopy={onCopy}
+                onReadAloud={onReadAloud}
+                onRegenerate={onRegenerate}
+                onBranch={onBranchMessage}
+                branching={branching}
+                onEdit={editMessage}
+                aria-pressed={editing}
+              />
             )}
         </MessageContent>
       </Message>
