@@ -16,17 +16,17 @@ jobs:
     timeout-minutes: 10
 
     env:
-    DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
-    REDIS_URL: redis://127.0.0.1:63790
-    SUPABASE_URL: http://127.0.0.1:8000
-    SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
-    SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
-    NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
-    MEDIA_STORAGE_URL: http://127.0.0.1:8000
-    MEDIA_BUCKET: media
-    BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
-    WEB_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+      REDIS_URL: redis://127.0.0.1:63790
+      SUPABASE_URL: http://127.0.0.1:8000
+      SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
+      SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
+      MEDIA_STORAGE_URL: http://127.0.0.1:8000
+      MEDIA_BUCKET: media
+      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+      WEB_URL: http://localhost:3000
 
     steps:
       - uses: actions/checkout@v4.4.0
@@ -58,17 +58,17 @@ jobs:
     timeout-minutes: 15
 
     env:
-    DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
-    REDIS_URL: redis://127.0.0.1:63790
-    SUPABASE_URL: http://127.0.0.1:8000
-    SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
-    SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
-    NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
-    MEDIA_STORAGE_URL: http://127.0.0.1:8000
-    MEDIA_BUCKET: media
-    BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
-    WEB_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+      REDIS_URL: redis://127.0.0.1:63790
+      SUPABASE_URL: http://127.0.0.1:8000
+      SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
+      SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
+      MEDIA_STORAGE_URL: http://127.0.0.1:8000
+      MEDIA_BUCKET: media
+      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+      WEB_URL: http://localhost:3000
 
     steps:
       - uses: actions/checkout@v4.4.0
@@ -109,17 +109,17 @@ jobs:
           - collab
 
     env:
-    DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
-    REDIS_URL: redis://127.0.0.1:63790
-    SUPABASE_URL: http://127.0.0.1:8000
-    SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
-    SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
-    NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
-    MEDIA_STORAGE_URL: http://127.0.0.1:8000
-    MEDIA_BUCKET: media
-    BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
-    WEB_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+      REDIS_URL: redis://127.0.0.1:63790
+      SUPABASE_URL: http://127.0.0.1:8000
+      SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
+      SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
+      MEDIA_STORAGE_URL: http://127.0.0.1:8000
+      MEDIA_BUCKET: media
+      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+      WEB_URL: http://localhost:3000
 
     steps:
       - uses: actions/checkout@v4.4.0
@@ -153,17 +153,17 @@ jobs:
     timeout-minutes: 20
 
     env:
-    DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
-    REDIS_URL: redis://127.0.0.1:63790
-    SUPABASE_URL: http://127.0.0.1:8000
-    SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
-    SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
-    NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
-    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
-    MEDIA_STORAGE_URL: http://127.0.0.1:8000
-    MEDIA_BUCKET: media
-    BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
-    WEB_URL: http://localhost:3000
+      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/agentic_whiteboard_v2
+      REDIS_URL: redis://127.0.0.1:63790
+      SUPABASE_URL: http://127.0.0.1:8000
+      SUPABASE_SECRET_KEY: ci-secret-key-0000000000000000
+      SUPABASE_JWT_PRIVATE_KEY: ci-jwt-private-key-000000000000
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:8000
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-publishable-key-000000000
+      MEDIA_STORAGE_URL: http://127.0.0.1:8000
+      MEDIA_BUCKET: media
+      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+      WEB_URL: http://localhost:3000
 
     steps:
       - uses: actions/checkout@v4.4.0
