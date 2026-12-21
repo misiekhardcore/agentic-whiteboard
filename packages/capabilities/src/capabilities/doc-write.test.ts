@@ -83,7 +83,7 @@ async function blocksOf(rooms: RoomOwnerPort): Promise<DocProjection["blocks"]> 
 const template = { kind: "paragraph" as const, level: null, text: "Inserted from template" };
 const replacement = { kind: "heading" as const, level: 2, text: "Replaced from template" };
 
-describe("doc.append", () => {
+describe("doc_append", () => {
   it("appends a block and records the person who wrote it", async () => {
     const rooms = roomOwner();
 
@@ -259,7 +259,7 @@ describe("doc.append", () => {
   });
 });
 
-describe("doc.replace", () => {
+describe("doc_replace", () => {
   it("replaces a block in place without changing its identity", async () => {
     const rooms = roomOwner();
 

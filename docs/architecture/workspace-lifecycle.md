@@ -2,7 +2,7 @@
 
 Status: accepted
 Date: 2026-11-13
-Revised: 2026-12-08 — v2 restores `workspace.update` as a capability: it stays
+Revised: 2026-12-08 — v2 restores `workspace_update` as a capability: it stays
 ungated for the agent, every field is optional, and each changed field writes
 its own activity row.
 

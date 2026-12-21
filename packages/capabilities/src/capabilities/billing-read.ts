@@ -15,7 +15,7 @@ export const billingRead = defineCapability<
   { view: BillingView },
   BillingContext | typeof AGENT_CALL
 >({
-  name: "billing.read",
+  name: "billing_read",
   description: "Read the organization plan, seats, period end, credits and invoices.",
   input: z.object({}),
   authorize: async (context) => {
@@ -26,7 +26,7 @@ export const billingRead = defineCapability<
     return context.billing.context({ memberId: person.memberId });
   },
   run: async (context, _input, billing) => {
-    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing.read"]);
+    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing_read"]);
 
     const resource = {
       ownerType: billing.owner.ownerType,
@@ -34,7 +34,7 @@ export const billingRead = defineCapability<
       role: billing.role,
     };
 
-    if (!can(context.actor, "billing.read", resource)) {
+    if (!can(context.actor, "billing_read", resource)) {
       return refusal("forbidden", "You do not have access to this organization's billing.");
     }
 
@@ -42,7 +42,7 @@ export const billingRead = defineCapability<
       owner: billing.owner,
       memberId: billing.memberId,
     });
-    const canManage = can(context.actor, "billing.manage", resource);
+    const canManage = can(context.actor, "billing_manage", resource);
     const plan = planInEffect(records.entitlement);
     const used = await context.workspaces.countActive(billing.owner.ownerId);
     const plans = plansFor(billing.owner.ownerType).map((candidate) => ({

@@ -38,7 +38,7 @@ open board applying the agent's actions.
 ## Who applies an action
 
 ```
-agent calls canvas.create
+agent calls canvas_create
   → capability authorizes, sends one verb to the canvas service
   → service: boards === 0 → apply records, bump revision   → { mode: "server" }
              boards  > 0 → return records unapplied         → { mode: "client", action }

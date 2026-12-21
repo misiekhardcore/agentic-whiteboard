@@ -5,7 +5,7 @@ import { ChatGenerationChunk, type ChatResult } from "@langchain/core/outputs";
 import { MemorySaver } from "@langchain/langgraph";
 import { describe, expect, it } from "vitest";
 
-import { ScriptedChatModel } from "../test-support/scripted-model";
+import { ScriptedChatModel, updatePlanReply } from "../test-support/scripted-model";
 
 import { rateLimitDelayMs, runAgentTurn, streamAgentTurn } from "./graph";
 import type { AgentGraphDependencies } from "./graph";
@@ -145,13 +145,16 @@ class BrokenModel extends ScriptedChatModel {
 
 describe("a model at its rate limit", () => {
   it("waits out the window and finishes the turn", async () => {
-    const model = new PacedModel([13], [new AIMessage("Drawn.")]);
+    const model = new PacedModel(
+      [13],
+      [updatePlanReply("Draw plan", ["Draw the card"]), new AIMessage("Drawn.")],
+    );
     const recorder = waitRecorder();
 
     const outcome = await runAgentTurn(dependencies(model, { pause: recorder.pause }), "Draw.");
 
     expect(outcome).toEqual({ status: "idle" });
-    expect(model.calls).toHaveLength(2);
+    expect(model.calls).toHaveLength(3);
     expect(recorder.waits).toEqual([13_000]);
   });
 

@@ -57,7 +57,7 @@ function context(
   };
 }
 
-describe("workspace.move", () => {
+describe("workspace_move", () => {
   it("asks the model for the workspace, the stage and the neighbours", () => {
     expect(Object.keys(moveWorkspace.modelSchema.shape)).toEqual([
       "workspaceId",

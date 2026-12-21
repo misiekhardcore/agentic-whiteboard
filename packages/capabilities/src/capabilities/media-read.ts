@@ -11,7 +11,7 @@ export const mediaRead = defineCapability<
   { contentType: string; body: ReadableStream<Uint8Array> },
   MediaRow
 >({
-  name: "media.read",
+  name: "media_read",
   description: "Read one stored image as bytes, if the actor's organization holds it.",
   input: z.object({ id: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -20,7 +20,7 @@ export const mediaRead = defineCapability<
     const row = await context.mediaRows.findById(input.id);
     if (row === null) return null;
 
-    return can(context.actor, "media.read", row) ? row : null;
+    return can(context.actor, "media_read", row) ? row : null;
   },
   run: async (context, _input, row) => {
     if (context.media === undefined) {

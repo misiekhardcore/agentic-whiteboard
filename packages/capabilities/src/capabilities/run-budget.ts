@@ -15,7 +15,7 @@ export const runBudgetRead = defineCapability<
   { budget: RunBudget },
   BillingContext | typeof AGENT_CALL
 >({
-  name: "run.budget",
+  name: "run_budget",
   description: "Read the credits a run may use, and whether one can start now.",
   input: z.object({}),
   authorize: async (context) => {
@@ -26,7 +26,7 @@ export const runBudgetRead = defineCapability<
     return context.billing.context({ memberId: person.memberId });
   },
   run: async (context, _input, billing) => {
-    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["run.budget"]);
+    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["run_budget"]);
 
     const resource = {
       ownerType: billing.owner.ownerType,
@@ -34,7 +34,7 @@ export const runBudgetRead = defineCapability<
       role: billing.role,
     };
 
-    if (!can(context.actor, "billing.read", resource)) {
+    if (!can(context.actor, "billing_read", resource)) {
       return refusal("forbidden", "You do not have access to this organization's credits.");
     }
 

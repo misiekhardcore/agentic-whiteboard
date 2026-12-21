@@ -45,7 +45,7 @@ export function canvasHandoverOf(part: UIMessage["parts"][number]): CanvasHandov
   const view = part as PartView;
   const toolName = toolNameOf(view);
 
-  if (toolName === null || !toolName.startsWith("canvas.")) return null;
+  if (toolName === null || !toolName.startsWith("canvas_")) return null;
   if (view.state !== "output-available") return null;
   if (typeof view.toolCallId !== "string") return null;
 

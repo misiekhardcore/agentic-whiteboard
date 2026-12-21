@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { createAgentServer } from "../server";
 import { aRun, memoryAgentStore } from "../test-support/memory-agent-store";
-import { ScriptedChatModel } from "../test-support/scripted-model";
+import { ScriptedChatModel, updatePlanReply } from "../test-support/scripted-model";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
 
@@ -40,6 +40,7 @@ describe("the help search in the agent service", () => {
     const memory = memoryAgentStore();
     memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
     const model = new ScriptedChatModel([
+      updatePlanReply("Help plan", ["Search the help pages"]),
       new AIMessage({
         content: "",
         tool_calls: [{ id: "call-1", name: "help_search", args: { query: "What is a credit?" } }],
@@ -77,8 +78,10 @@ describe("the help search in the agent service", () => {
     await response.text();
 
     expect(queries).toEqual(["What is a credit?"]);
-    expect(model.calls).toHaveLength(2);
-    const toolMessage = model.calls[1]?.messages.find((message) => message.getType() === "tool");
+    expect(model.calls).toHaveLength(3);
+    const toolMessages =
+      model.calls[2]?.messages.filter((message) => message.getType() === "tool") ?? [];
+    const toolMessage = toolMessages.at(-1);
     expect(JSON.stringify(toolMessage?.content)).toContain("/help/credits#what-a-credit-is");
     expect(JSON.stringify(toolMessage?.content)).toContain("A credit is a thousand tokens");
   });

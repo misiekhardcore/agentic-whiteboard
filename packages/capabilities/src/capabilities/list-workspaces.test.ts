@@ -42,7 +42,7 @@ function context(actor: Actor, workspaces: Partial<WorkspaceReader> = {}): Capab
   };
 }
 
-describe("workspace.list", () => {
+describe("workspace_list", () => {
   it("reads the actor's organization and puts the newest activity first", async () => {
     const list = vi.fn(() =>
       Promise.resolve([

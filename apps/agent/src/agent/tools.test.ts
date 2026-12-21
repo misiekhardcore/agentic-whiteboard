@@ -164,11 +164,11 @@ describe("the agent's tool catalog", () => {
     expectTypeOf<ToolResult>().toEqualTypeOf<Outcome<{ output: unknown }, { output: unknown }>>();
   });
 
-  it("has exactly one definition per capability in the registry, and no other", () => {
+  it("has exactly one definition per capability in the registry, plus update_plan", () => {
     const definitions = catalogFor().catalog.definitions();
 
     expect(definitions.map((definition) => definition.function.name).sort()).toEqual(
-      capabilities.map((capability) => capability.name.replaceAll(".", "_")).sort(),
+      [...capabilities.map((capability) => capability.name), "update_plan"].sort(),
     );
     expect(new Set(definitions.map((definition) => definition.function.name)).size).toBe(
       definitions.length,
@@ -179,7 +179,7 @@ describe("the agent's tool catalog", () => {
     const { catalog } = catalogFor();
     const prepared = preparedOf(
       await catalog.prepare(
-        { id: "call-1", name: "billing.checkout", args: { planId: "pro" } },
+        { id: "call-1", name: "billing_checkout", args: { planId: "pro" } },
         run,
       ),
     );
@@ -194,7 +194,7 @@ describe("the agent's tool catalog", () => {
     const { catalog, creations } = catalogFor();
     const prepared = preparedOf(
       await catalog.prepare(
-        { id: "call-1", name: "workspace.create", args: { name: "Billing revamp" } },
+        { id: "call-1", name: "workspace_create", args: { name: "Billing revamp" } },
         run,
       ),
     );
@@ -222,7 +222,7 @@ describe("the agent's tool catalog", () => {
     const { catalog, creations } = catalogFor({ billing: billingFor("pro"), active: 3 });
     const prepared = preparedOf(
       await catalog.prepare(
-        { id: "call-1", name: "workspace.create", args: { name: "Fourth" } },
+        { id: "call-1", name: "workspace_create", args: { name: "Fourth" } },
         run,
       ),
     );
@@ -237,7 +237,7 @@ describe("the agent's tool catalog", () => {
     const { catalog, creations } = catalogFor({ billing: billingFor("free"), active: 3 });
     const prepared = preparedOf(
       await catalog.prepare(
-        { id: "call-1", name: "workspace.create", args: { name: "Fourth" } },
+        { id: "call-1", name: "workspace_create", args: { name: "Fourth" } },
         run,
       ),
     );
@@ -249,7 +249,7 @@ describe("the agent's tool catalog", () => {
     expect(creations[0]?.limit).toBe(3);
   });
 
-  it("takes the provider-safe name it offered and answers with the capability's", async () => {
+  it("keeps the capability name as the tool name it offers", async () => {
     const { catalog, creations } = catalogFor();
     const prepared = preparedOf(
       await catalog.prepare(
@@ -258,7 +258,7 @@ describe("the agent's tool catalog", () => {
       ),
     );
 
-    expect(prepared.name).toBe("workspace.create");
+    expect(prepared.name).toBe("workspace_create");
     expect(await catalog.execute(prepared, run)).toMatchObject({ ok: true, output: { ok: true } });
     expect(creations).toEqual([
       {
@@ -301,7 +301,7 @@ describe("the agent's tool catalog", () => {
       await catalog.prepare(
         {
           id: "call-1",
-          name: "workspace.update",
+          name: "workspace_update",
           args: { workspaceId: "ws-run", name: "Demo workspace v2" },
         },
         run,
@@ -376,7 +376,7 @@ describe("the agent's tool catalog", () => {
       await catalog.prepare(
         {
           id: "call-1",
-          name: "chat.thread.rename",
+          name: "chat_thread_rename",
           args: { threadId: "thread-1", title: "Invoicing" },
         },
         run,
@@ -425,7 +425,7 @@ describe("the agent's tool catalog", () => {
       await catalog.prepare(
         {
           id: "call-1",
-          name: "workspace.update",
+          name: "workspace_update",
           args: { workspaceId: "ws-run", name: "Renamed" },
         },
         run,
@@ -456,7 +456,7 @@ describe("the agent's tool catalog", () => {
     });
     const prepared = preparedOf(
       await catalog.prepare(
-        { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-run" } },
+        { id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-run" } },
         run,
       ),
     );
@@ -514,7 +514,7 @@ describe("the agent's tool catalog", () => {
       await catalog.prepare(
         {
           id: "call-1",
-          name: "canvas.create",
+          name: "canvas_create",
           args: { workspaceId: "ws-run", shapes: [{ type: "note", id: "card-1" }] },
         },
         run,
@@ -538,7 +538,7 @@ describe("the agent's tool catalog", () => {
         await catalog.prepare(
           {
             id: "call-1",
-            name: "doc.read",
+            name: "doc_read",
             args: { workspaceId: "ws-run", view: { kind: "outline" } },
           },
           run,
@@ -554,7 +554,7 @@ describe("the agent's tool catalog", () => {
     const { catalog } = catalogFor();
     const call = {
       id: "call-1",
-      name: "doc.append",
+      name: "doc_append",
       args: { workspaceId: "ws-run", block: { kind: "paragraph", level: null, text: "Risks" } },
     };
 
@@ -574,7 +574,7 @@ describe("the agent's tool catalog", () => {
     const { catalog } = catalogFor();
 
     const outcome = await catalog.prepare(
-      { id: "call-1", name: "workspace.archive", args: {} },
+      { id: "call-1", name: "workspace_archive", args: {} },
       run,
     );
 
@@ -588,7 +588,7 @@ describe("the agent's tool catalog", () => {
 
     const prepared = preparedOf(
       await catalog.prepare(
-        { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-run" } },
+        { id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-run" } },
         run,
       ),
     );
@@ -608,7 +608,7 @@ describe("the agent's tool catalog", () => {
     const { catalog, archived, archivals } = catalogFor();
     const prepared = preparedOf(
       await catalog.prepare(
-        { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-run" } },
+        { id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-run" } },
         run,
       ),
     );
@@ -624,7 +624,7 @@ describe("the agent's tool catalog", () => {
     const { catalog, archived } = catalogFor();
     const prepared = preparedOf(
       await catalog.prepare(
-        { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-run" } },
+        { id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-run" } },
         run,
       ),
     );

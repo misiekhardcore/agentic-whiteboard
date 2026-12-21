@@ -45,17 +45,17 @@ export const createChatThread = defineCapability<
   { thread: ChatThreadSummaryRecord },
   { memberId: string } | typeof AGENT_CALL
 >({
-  name: "chat.thread.create",
+  name: "chat_thread_create",
   description: "Create a chat thread, started about a workspace or with no context.",
   input: z.object({ workspaceId: z.string().min(1).nullable().optional() }),
   authorize: (context) => {
     if (context.actor.type === "agent") return AGENT_CALL;
 
     const owner = ownerOf(context.actor);
-    return can(context.actor, "thread.write", owner) ? owner : null;
+    return can(context.actor, "thread_write", owner) ? owner : null;
   },
   run: async (context, input, owner) => {
-    if (owner === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.create"]);
+    if (owner === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_thread_create"]);
 
     const thread = await context.threads.create({
       memberId: owner.memberId,
@@ -72,7 +72,7 @@ export const branchChatThread = defineCapability<
   { thread: ChatThreadSummaryRecord },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.thread.branch",
+  name: "chat_thread_branch",
   description: "Start a new chat that begins with a copy of this one through a chosen message.",
   input: z.object({
     threadId: z.string().min(1),
@@ -85,10 +85,10 @@ export const branchChatThread = defineCapability<
     const thread = await context.threads.findById(input.threadId);
     if (thread === null) return null;
 
-    return can(context.actor, "thread.write", thread) ? thread : null;
+    return can(context.actor, "thread_write", thread) ? thread : null;
   },
   run: async (context, input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.branch"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_thread_branch"]);
 
     const newThreadId = crypto.randomUUID();
 
@@ -140,7 +140,7 @@ export const listChatThreads = defineCapability<
   { threads: ChatThreadSummaryRecord[]; nextCursor: string | null; total: number },
   { memberId: string } | typeof AGENT_CALL
 >({
-  name: "chat.thread.list",
+  name: "chat_thread_list",
   description: "List the person's chats, newest first: one page with nextCursor and total.",
   input: z.object({
     includeArchived: z.boolean().optional(),
@@ -151,10 +151,10 @@ export const listChatThreads = defineCapability<
     if (context.actor.type === "agent") return AGENT_CALL;
 
     const owner = ownerOf(context.actor);
-    return can(context.actor, "thread.read", owner) ? owner : null;
+    return can(context.actor, "thread_read", owner) ? owner : null;
   },
   run: async (context, input, scope) => {
-    if (scope === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.list"]);
+    if (scope === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_thread_list"]);
 
     const page = await context.threads.list({
       memberId: scope.memberId,
@@ -176,7 +176,7 @@ export const readChatThread = defineCapability<
   { thread: ChatThreadSummaryRecord },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.thread.read",
+  name: "chat_thread_read",
   description: "Read one of the person's chats with its context and last activity.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -185,10 +185,10 @@ export const readChatThread = defineCapability<
     const thread = await context.threads.findById(input.threadId);
     if (thread === null) return null;
 
-    return can(context.actor, "thread.read", thread) ? thread : null;
+    return can(context.actor, "thread_read", thread) ? thread : null;
   },
   run: (_context, _input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.read"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_thread_read"]);
 
     return success({ thread: summaryOf(thread) });
   },
@@ -199,7 +199,7 @@ export const renameChatThread = defineCapability<
   { thread: ChatThreadSummaryRecord },
   ChatThreadRecord
 >({
-  name: "chat.thread.rename",
+  name: "chat_thread_rename",
   description: "Rename one of the person's chats; nothing else changes.",
   input: z.object({
     threadId: z.string().min(1),
@@ -209,7 +209,7 @@ export const renameChatThread = defineCapability<
     const thread = await context.threads.findById(input.threadId);
     if (thread === null) return null;
 
-    return can(context.actor, "thread.write", thread) ? thread : null;
+    return can(context.actor, "thread_write", thread) ? thread : null;
   },
   run: async (context, input, thread) => {
     const renamed = await context.threads.rename({ id: thread.id, title: input.title });
@@ -223,7 +223,7 @@ export const archiveChatThread = defineCapability<
   { thread: ChatThreadSummaryRecord },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.thread.archive",
+  name: "chat_thread_archive",
   description: "Archive one of the person's chats; it stays readable for thirty days.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -232,10 +232,10 @@ export const archiveChatThread = defineCapability<
     const thread = await context.threads.findById(input.threadId);
     if (thread === null) return null;
 
-    return can(context.actor, "thread.write", thread) ? thread : null;
+    return can(context.actor, "thread_write", thread) ? thread : null;
   },
   run: async (context, _input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.archive"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_thread_archive"]);
 
     const deletedAt = new Date(
       Date.now() + ARCHIVED_THREAD_LIFETIME_DAYS * 24 * 60 * 60 * 1_000,
@@ -257,7 +257,7 @@ export const restoreChatThread = defineCapability<
   { thread: ChatThreadSummaryRecord },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.thread.restore",
+  name: "chat_thread_restore",
   description: "Restore an archived chat before its thirty days end.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -266,10 +266,10 @@ export const restoreChatThread = defineCapability<
     const thread = await context.threads.findById(input.threadId);
     if (thread === null) return null;
 
-    return can(context.actor, "thread.write", thread) ? thread : null;
+    return can(context.actor, "thread_write", thread) ? thread : null;
   },
   run: async (context, _input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.restore"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_thread_restore"]);
 
     const restored = await context.threads.setArchived({
       id: thread.id,
@@ -287,7 +287,7 @@ export const deleteChatThread = defineCapability<
   { threadId: string; deleted: true },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.thread.delete",
+  name: "chat_thread_delete",
   description: "Delete one of the person's chats and its transcript together.",
   input: z.object({ threadId: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -296,10 +296,10 @@ export const deleteChatThread = defineCapability<
     const thread = await context.threads.findById(input.threadId);
     if (thread === null) return null;
 
-    return can(context.actor, "thread.write", thread) ? thread : null;
+    return can(context.actor, "thread_write", thread) ? thread : null;
   },
   run: async (context, _input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.thread.delete"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_thread_delete"]);
 
     try {
       await context.threads.remove(thread.id);

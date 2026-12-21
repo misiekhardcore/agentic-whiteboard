@@ -49,7 +49,7 @@ Two behaviours stay, because neither shapes the app's own record:
   honestly. Waiting is what a client of a rate-limited API does; the turn keeps
   its own messages and its own tools.
 - Reads stay paged. A page with `nextCursor` is the capability's interface, not
-  the agent's view of it: `doc.read` and `canvas.read` return a bounded answer
+  the agent's view of it: `doc_read` and `canvas_read` return a bounded answer
   and say what they left out.
 
 ## Consequences

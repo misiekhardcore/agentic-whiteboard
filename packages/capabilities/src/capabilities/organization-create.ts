@@ -17,7 +17,7 @@ export const organizationCreate = defineCapability<
   { slug: string },
   OrganizationFacts | typeof AGENT_CALL
 >({
-  name: "organization.create",
+  name: "organization_create",
   description: "Create an organization owned by the signed-in person, with a generated slug.",
   input: z.object({
     name: z.string().max(ORGANIZATION_NAME_MAX, `Use at most ${ORGANIZATION_NAME_MAX} characters.`),
@@ -27,7 +27,7 @@ export const organizationCreate = defineCapability<
     return context.organizations.facts(context.actor.userId);
   },
   run: async (context, input, facts) => {
-    if (facts === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["organization.create"]);
+    if (facts === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["organization_create"]);
 
     const person = personOf(context.actor);
 

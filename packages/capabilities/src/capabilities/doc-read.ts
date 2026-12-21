@@ -43,7 +43,7 @@ export const docRead = defineDocCapability<
   { revision: string; blocks: DocBlock[]; nextCursor: string | null; total: number },
   WorkspaceRecord
 >({
-  name: "doc.read",
+  name: "doc_read",
   description: "Read a document: outline, id range or search; one page, nextCursor, total.",
   input: z.object({
     workspaceId: z.string().min(1),
@@ -54,7 +54,7 @@ export const docRead = defineDocCapability<
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
-    return can(context.actor, "workspace.read", workspace) ? workspace : null;
+    return can(context.actor, "workspace_read", workspace) ? workspace : null;
   },
   run: async (context, input, workspace) => {
     let snapshot: Snapshot;

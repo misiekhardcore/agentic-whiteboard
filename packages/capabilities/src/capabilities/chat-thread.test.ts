@@ -174,7 +174,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("chat.thread.create", () => {
+describe("chat_thread_create", () => {
   it("writes one thread for the person, with the workspace as its context", async () => {
     const { threads, records } = port([]);
 
@@ -200,7 +200,7 @@ describe("chat.thread.create", () => {
   });
 });
 
-describe("chat.thread.branch", () => {
+describe("chat_thread_branch", () => {
   it("copies through the message into a thread that records where it came from", async () => {
     const { threads, records, forked } = port();
     const queued = queues();
@@ -287,7 +287,7 @@ describe("chat.thread.branch", () => {
   });
 });
 
-describe("chat.thread.list", () => {
+describe("chat_thread_list", () => {
   it("lists the person's active threads and hides the archived ones", async () => {
     const { threads } = port([
       thread,
@@ -336,7 +336,7 @@ describe("chat.thread.list", () => {
   });
 });
 
-describe("chat.thread.read", () => {
+describe("chat_thread_read", () => {
   it("reads the owner's thread with its context", async () => {
     const { threads } = port();
 
@@ -359,7 +359,7 @@ describe("chat.thread.read", () => {
   });
 });
 
-describe("chat.thread.rename", () => {
+describe("chat_thread_rename", () => {
   it("changes the title and nothing else", async () => {
     const { threads, records } = port();
 
@@ -438,7 +438,7 @@ describe("chat.thread.rename", () => {
   });
 });
 
-describe("chat.thread.archive and restore", () => {
+describe("chat_thread_archive and restore", () => {
   it("archives with the thirty-day deletion date and hides it from the active list", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-09T12:00:00.000Z"));
@@ -471,7 +471,7 @@ describe("chat.thread.archive and restore", () => {
   });
 });
 
-describe("chat.thread.delete", () => {
+describe("chat_thread_delete", () => {
   it("removes the owner's thread once", async () => {
     const { threads, removed } = port();
 

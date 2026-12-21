@@ -16,7 +16,7 @@ import { createAgentServer } from "./server";
 import type { AgentServerOptions } from "./server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 import { KEK, KEK_BASE64, aSecret, memorySecrets } from "./test-support/memory-secrets";
-import { ScriptedChatModel } from "./test-support/scripted-model";
+import { ScriptedChatModel, updatePlanReply } from "./test-support/scripted-model";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
 
@@ -192,7 +192,10 @@ describe("the agent service's turn surface", () => {
   it("streams the AI SDK UI message stream and closes the run idle", async () => {
     const memory = memoryAgentStore();
     memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
-    const { model, checkpointer } = scripted([new AIMessage("Hello from the document.")]);
+    const { model, checkpointer } = scripted([
+      updatePlanReply("Answer plan", ["Answer the question"]),
+      new AIMessage("Hello from the document."),
+    ]);
 
     const result = await withServer(
       { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
@@ -261,7 +264,10 @@ describe("the agent service's turn surface", () => {
       },
     };
 
-    const { model, checkpointer } = scripted([new AIMessage("Read it.")]);
+    const { model, checkpointer } = scripted([
+      updatePlanReply("Read plan", ["Read the document"]),
+      new AIMessage("Read it."),
+    ]);
 
     const result = await withServer(
       { store, model, checkpointer, heartbeatIntervalMs: 60_000 },
@@ -312,9 +318,10 @@ describe("the agent service's turn surface", () => {
       rooms: createInMemoryRoomOwner({ rooms: [] }),
     });
     const { model, checkpointer } = scripted([
+      updatePlanReply("Archive plan", ["Archive the workspace"]),
       new AIMessage({
         content: "",
-        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
+        tool_calls: [{ id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-1" } }],
       }),
       new AIMessage("Archived."),
     ]);
@@ -364,7 +371,7 @@ describe("the agent service's turn surface", () => {
     expect(result.parked).toBe("awaiting_approval");
     expect(result.thread.messages.at(-1)?.parts).toContainEqual(
       expect.objectContaining({
-        type: "tool-workspace.archive",
+        type: "tool-workspace_archive",
         toolCallId: "call-1",
         state: "approval-requested",
         input: { workspaceId: "ws-1" },
@@ -418,9 +425,10 @@ describe("the agent service's turn surface", () => {
       rooms: createInMemoryRoomOwner({ rooms: [] }),
     });
     const { model, checkpointer } = scripted([
+      updatePlanReply("Archive plan", ["Archive the workspace"]),
       new AIMessage({
         content: "",
-        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
+        tool_calls: [{ id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-1" } }],
       }),
       new AIMessage("Archived."),
     ]);
@@ -474,7 +482,10 @@ describe("the agent service's turn surface", () => {
   it("has no second copy of the transcript: a new process reads the checkpoint", async () => {
     const memory = memoryAgentStore();
     memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
-    const { model, checkpointer } = scripted([new AIMessage("Remembered.")]);
+    const { model, checkpointer } = scripted([
+      updatePlanReply("Remember plan", ["Remember this"]),
+      new AIMessage("Remembered."),
+    ]);
     const shared = { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 };
 
     await withServer(shared, async (url) => {
@@ -504,7 +515,10 @@ describe("the agent service's turn surface", () => {
   it("answers a resend of a finished run with its terminal state", async () => {
     const memory = memoryAgentStore();
     memory.addRun(aRun({ conversationId: "conversation-1", messageId: "message-1" }));
-    const { model, checkpointer } = scripted([new AIMessage("Done.")]);
+    const { model, checkpointer } = scripted([
+      updatePlanReply("Done plan", ["Answer the question"]),
+      new AIMessage("Done."),
+    ]);
 
     const status = await withServer(
       { store: memory.store, model, checkpointer, heartbeatIntervalMs: 60_000 },
@@ -633,9 +647,10 @@ describe("the agent service's turn surface", () => {
       rooms: createInMemoryRoomOwner({ rooms: [] }),
     });
     const { model, checkpointer } = scripted([
+      updatePlanReply("Archive plan", ["Archive the workspace"]),
       new AIMessage({
         content: "",
-        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
+        tool_calls: [{ id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-1" } }],
       }),
     ]);
 
@@ -708,9 +723,10 @@ describe("the agent service's turn surface", () => {
       rooms: createInMemoryRoomOwner({ rooms: [] }),
     });
     const { model, checkpointer } = scripted([
+      updatePlanReply("Archive plan", ["Archive the workspace"]),
       new AIMessage({
         content: "",
-        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
+        tool_calls: [{ id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-1" } }],
       }),
       new AIMessage("Archived."),
     ]);
@@ -881,12 +897,13 @@ describe("the agent service's turn surface", () => {
       aRun({ conversationId: "conversation-1", messageId: "message-1", inputTokens: 20_000 }),
     );
     const { model, checkpointer } = scripted([
+      updatePlanReply("Read plan", ["Read the document"]),
       new AIMessage({
         content: "",
         tool_calls: [
           {
             id: "call-1",
-            name: "doc.read",
+            name: "doc_read",
             args: { workspaceId: "ws-1", view: { kind: "outline" } },
           },
         ],

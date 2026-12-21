@@ -21,7 +21,7 @@ export const docAppend = defineDocCapability<
   { revision: string; applied: number; blockId: string },
   WorkspaceRecord
 >({
-  name: "doc.append",
+  name: "doc_append",
   description: "Append one block; a heading level defaults to 1.",
   ownerRecordsChange: true,
   input: z.object({

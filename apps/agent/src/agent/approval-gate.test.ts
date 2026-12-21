@@ -6,13 +6,14 @@ import type { DocProjection } from "@v2/contracts";
 import { createInMemoryRoomOwner } from "@v2/contracts/testing";
 import { describe, expect, it } from "vitest";
 
-import { ScriptedChatModel } from "../test-support/scripted-model";
+import { ScriptedChatModel, updatePlanReply } from "../test-support/scripted-model";
 
 import { declineMessage } from "./approvals";
 import type { AgentGraphDependencies } from "./graph";
 import {
   pendingApprovals,
   readCheckpoint,
+  readPlanState,
   resumeAgentTurn,
   runAgentTurn,
   streamAgentTurn,
@@ -76,8 +77,12 @@ function workspaces() {
 function archiveCall(id = "call-1") {
   return new AIMessage({
     content: "",
-    tool_calls: [{ id, name: "workspace.archive", args: { workspaceId: "ws-1" } }],
+    tool_calls: [{ id, name: "workspace_archive", args: { workspaceId: "ws-1" } }],
   });
+}
+
+function archiveTurn(id = "call-1") {
+  return [updatePlanReply("Archive plan", ["Archive the workspace"]), archiveCall(id)];
 }
 
 function gate(checkpointer = new MemorySaver()) {
@@ -110,11 +115,11 @@ function toolResults(messages: { content: unknown }[]): string[] {
 describe("the approval policy", () => {
   it("is the registry: every capability that declares an approval, and only those", () => {
     expect(approvalGatedCapabilities.map((capability) => capability.name)).toEqual([
-      "workspace.archive",
-      "workspace.delete",
+      "workspace_archive",
+      "workspace_delete",
     ]);
     expect(
-      approvalGatedCapabilities.some((capability) => capability.name === "workspace.restore"),
+      approvalGatedCapabilities.some((capability) => capability.name === "workspace_restore"),
     ).toBe(false);
   });
 });
@@ -147,7 +152,7 @@ describe("what the model reads after a decline", () => {
 describe("a parked call", () => {
   it("parks before anything changes, with the call held by the checkpoint alone", async () => {
     const scrub = gate();
-    const first = new ScriptedChatModel([archiveCall()]);
+    const first = new ScriptedChatModel(archiveTurn());
     const dependencies = scrub.dependencies(first);
 
     const parked = await runAgentTurn(dependencies, "Archive this workspace");
@@ -159,7 +164,7 @@ describe("a parked call", () => {
     const [parkedCall] = await pendingApprovals(dependencies);
     expect(parkedCall).toMatchObject({
       toolCallId: "call-1",
-      capability: "workspace.archive",
+      capability: "workspace_archive",
       args: { workspaceId: "ws-1" },
     });
     expect(parkedCall?.description).toContain("Archive a workspace");
@@ -167,7 +172,7 @@ describe("a parked call", () => {
 
   it("streams up to the interrupt without an approval request payload", async () => {
     const scrub = gate();
-    const dependencies = scrub.dependencies(new ScriptedChatModel([archiveCall()]));
+    const dependencies = scrub.dependencies(new ScriptedChatModel(archiveTurn()));
 
     const turn = await streamAgentTurn(dependencies, "Archive this workspace");
     const reader = turn.stream.getReader();
@@ -182,7 +187,11 @@ describe("a parked call", () => {
     expect(await turn.result).toEqual({ ok: true, outcome: { status: "awaiting_approval" } });
     expect(chunks.some((chunk) => (chunk as { type?: unknown }).type === "error")).toBe(false);
     expect(
-      chunks.some((chunk) => (chunk as { type?: unknown }).type === "tool-output-available"),
+      chunks.some(
+        (chunk) =>
+          (chunk as { type?: unknown; toolCallId?: unknown }).type === "tool-output-available" &&
+          (chunk as { toolCallId?: unknown }).toolCallId === "call-1",
+      ),
     ).toBe(false);
     expect(JSON.stringify(chunks)).not.toContain("tool_approval");
     expect(JSON.stringify(chunks)).not.toContain("actionRequests");
@@ -190,7 +199,7 @@ describe("a parked call", () => {
 
   it("commits once when the person approves", async () => {
     const scrub = gate();
-    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    await runAgentTurn(scrub.dependencies(new ScriptedChatModel(archiveTurn())), "Archive it");
 
     const second = new ScriptedChatModel([new AIMessage("Archived.")]);
     const resumed = await resumeAgentTurn(scrub.dependencies(second), {
@@ -215,12 +224,12 @@ describe("a parked call", () => {
     ]);
 
     const results = toolResults(await readCheckpoint(scrub.dependencies(second)));
-    expect(JSON.parse(results[0] ?? "{}")).toMatchObject({ ok: true, archived: true });
+    expect(JSON.parse(results[1] ?? "{}")).toMatchObject({ ok: true, archived: true });
   });
 
   it("writes nothing when the person declines, and hands the model the note", async () => {
     const scrub = gate();
-    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    await runAgentTurn(scrub.dependencies(new ScriptedChatModel(archiveTurn())), "Archive it");
 
     const resumed = await resumeAgentTurn(
       scrub.dependencies(new ScriptedChatModel([new AIMessage("I did not archive it.")])),
@@ -233,12 +242,12 @@ describe("a parked call", () => {
     const results = toolResults(
       await readCheckpoint(scrub.dependencies(new ScriptedChatModel([]))),
     );
-    expect(results[0]).toContain("Add a Risks heading instead.");
+    expect(results[1]).toContain("Add a Risks heading instead.");
   });
 
   it("runs a read in a resumed turn, which is not the call that was approved", async () => {
     const scrub = gate();
-    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    await runAgentTurn(scrub.dependencies(new ScriptedChatModel(archiveTurn())), "Archive it");
 
     const model = new ScriptedChatModel([
       new AIMessage({
@@ -246,7 +255,7 @@ describe("a parked call", () => {
         tool_calls: [
           {
             id: "call-2",
-            name: "doc.read",
+            name: "doc_read",
             args: { workspaceId: "ws-1", view: { kind: "outline" } },
           },
         ],
@@ -263,21 +272,21 @@ describe("a parked call", () => {
     const results = toolResults(
       await readCheckpoint(scrub.dependencies(new ScriptedChatModel([]))),
     );
-    expect(results[1]).not.toContain("needs a person's approval");
-    expect(JSON.parse(results[1] ?? "{}")).toMatchObject({ ok: true });
+    expect(results[2]).not.toContain("needs a person's approval");
+    expect(JSON.parse(results[2] ?? "{}")).toMatchObject({ ok: true });
   });
 
   it("parks two gated calls separately, so each is answered on its own", async () => {
     const scrub = gate();
     const model = new ScriptedChatModel([
+      updatePlanReply("Archive plan", ["Archive both workspaces"]),
       new AIMessage({
         content: "",
         tool_calls: [
-          { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } },
-          { id: "call-2", name: "workspace.archive", args: { workspaceId: "ws-1" } },
+          { id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-1" } },
+          { id: "call-2", name: "workspace_archive", args: { workspaceId: "ws-1" } },
         ],
       }),
-      new AIMessage("Archived the first."),
     ]);
     const dependencies = scrub.dependencies(model);
 
@@ -306,7 +315,11 @@ describe("a parked call", () => {
 
   it("parks the next proposal after a revise", async () => {
     const scrub = gate();
-    const model = new ScriptedChatModel([archiveCall("call-1"), archiveCall("call-2")]);
+    const model = new ScriptedChatModel([
+      updatePlanReply("Archive plan", ["Archive the workspace"]),
+      archiveCall("call-1"),
+      archiveCall("call-2"),
+    ]);
     const composed = scrub.dependencies(model);
 
     await runAgentTurn(composed, "Archive this workspace");
@@ -327,7 +340,7 @@ describe("a parked call", () => {
 
   it("answers a second resume with nothing, so one card commits once", async () => {
     const scrub = gate();
-    await runAgentTurn(scrub.dependencies(new ScriptedChatModel([archiveCall()])), "Archive it");
+    await runAgentTurn(scrub.dependencies(new ScriptedChatModel(archiveTurn())), "Archive it");
 
     const answer = {
       toolCallId: "call-1",
@@ -346,10 +359,11 @@ describe("a parked call", () => {
   it("does not park a capability that declares no approval", async () => {
     const scrub = gate();
     const model = new ScriptedChatModel([
+      updatePlanReply("Restore plan", ["Restore ws-1"]),
       new AIMessage({
         content: "",
         tool_calls: [
-          { id: "call-restore", name: "workspace.restore", args: { workspaceId: "ws-1" } },
+          { id: "call-restore", name: "workspace_restore", args: { workspaceId: "ws-1" } },
         ],
       }),
       new AIMessage("Restored."),
@@ -360,5 +374,41 @@ describe("a parked call", () => {
     expect(outcome).toEqual({ status: "idle" });
     await expect(pendingApprovals(scrub.dependencies(model))).resolves.toEqual([]);
     expect(scrub.workspacesPort.archivals).toHaveLength(1);
+  });
+
+  it("pauses mid-step and resumes the same step without planning again", async () => {
+    const scrub = gate();
+    const plan = [
+      { title: "Archive the workspace", status: "running" as const },
+      { title: "Write a summary", status: "pending" as const },
+    ];
+    const first = new ScriptedChatModel([
+      updatePlanReply("Archive plan", plan),
+      archiveCall("call-1"),
+    ]);
+    const deps = scrub.dependencies(first);
+
+    const parked = await runAgentTurn(deps, "Archive this workspace and summarize it");
+
+    expect(parked).toEqual({ status: "awaiting_approval" });
+    expect(first.calls).toHaveLength(2);
+    expect(await readPlanState(deps)).toEqual({
+      title: "Archive plan",
+      steps: plan,
+    });
+
+    const second = new ScriptedChatModel([new AIMessage("Archived the workspace.")]);
+    const resumed = await resumeAgentTurn(scrub.dependencies(second), {
+      toolCallId: "call-1",
+      decision: "approve",
+    });
+
+    expect(resumed).toEqual({ status: "idle" });
+    expect(second.calls).toHaveLength(1);
+    expect(JSON.stringify(second.calls[0]?.messages)).toContain("Archive the workspace");
+    expect(await readPlanState(scrub.dependencies(second))).toEqual({
+      title: "Archive plan",
+      steps: plan,
+    });
   });
 });

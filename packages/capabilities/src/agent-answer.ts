@@ -1,7 +1,7 @@
 export const AGENT_CALL: unique symbol = Symbol("agent-call");
 
 export const AGENT_ANSWERS = {
-  "billing.read": `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the organization's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
+  billing_read: `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the organization's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
 
 What you can do:
 
@@ -10,7 +10,7 @@ What you can do:
 
 Open [Billing](/dashboard/billing).`,
 
-  "billing.checkout": `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the organization's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
+  billing_checkout: `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the organization's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
 
 What you can do:
 
@@ -19,7 +19,7 @@ What you can do:
 
 Open [Billing](/dashboard/billing).`,
 
-  "billing.portal": `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the organization's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
+  billing_portal: `I cannot do this for you. The agent acts for one person. It cannot take custody of a payment method or sign a contract on the organization's behalf, and an approval cannot lend that authority: an owner who approves may still not be spending their own money, and a wrong charge is not a diff a later revert can undo.
 
 What you can do:
 
@@ -28,7 +28,7 @@ What you can do:
 
 Open [Billing](/dashboard/billing).`,
 
-  "organization.read": `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
+  organization_read: `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
 
 What you can do:
 
@@ -37,7 +37,7 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "organization.create": `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
+  organization_create: `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
 
 What you can do:
 
@@ -46,7 +46,7 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "member.invite": `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
+  member_invite: `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
 
 What you can do:
 
@@ -55,7 +55,7 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "member.remove": `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
+  member_remove: `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
 
 What you can do:
 
@@ -64,7 +64,7 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "member.changeRole": `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
+  member_changeRole: `I cannot do this for you. These actions change who holds authority over the organization, not what is in a workspace. The approver is not the person the action is about, and an ownership transfer or organization deletion is not something a diff card can show or a later revert can restore.
 
 What you can do:
 
@@ -73,7 +73,7 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "profile.read": `I cannot do this for you. The profile belongs to the person themselves, and I act as a tool inside their turn rather than as them.
+  profile_read: `I cannot do this for you. The profile belongs to the person themselves, and I act as a tool inside their turn rather than as them.
 
 What you can do:
 
@@ -82,7 +82,7 @@ What you can do:
 
 Open [Settings](/dashboard/settings).`,
 
-  "profile.update": `I cannot do this for you. Your name and picture are yours, and I do not edit the person I am acting for.
+  profile_update: `I cannot do this for you. Your name and picture are yours, and I do not edit the person I am acting for.
 
 What you can do:
 
@@ -91,7 +91,7 @@ What you can do:
 
 Open [Settings](/dashboard/settings).`,
 
-  "preferences.update": `I cannot do this for you. A preference belongs to the person and follows them to every device, so I do not set it from inside a conversation.
+  preferences_update: `I cannot do this for you. A preference belongs to the person and follows them to every device, so I do not set it from inside a conversation.
 
 What you can do:
 
@@ -101,7 +101,7 @@ What you can do:
 
 Open [Settings](/dashboard/settings).`,
 
-  "password.change": `I cannot do this for you. A password is a secret the person types, and I never see or choose one.
+  password_change: `I cannot do this for you. A password is a secret the person types, and I never see or choose one.
 
 What you can do:
 
@@ -110,7 +110,7 @@ What you can do:
 
 Open [Settings](/dashboard/settings).`,
 
-  "session.revokeAll": `I cannot do this for you. Ending sessions signs the person out everywhere, including the browser this conversation runs in.
+  session_revokeAll: `I cannot do this for you. Ending sessions signs the person out everywhere, including the browser this conversation runs in.
 
 What you can do:
 
@@ -119,7 +119,7 @@ What you can do:
 
 Open [Settings](/dashboard/settings).`,
 
-  "organization.list": `I cannot do this for you. Choosing which organization to act in is the person's own decision, and I act in exactly one organization per run.
+  organization_list: `I cannot do this for you. Choosing which organization to act in is the person's own decision, and I act in exactly one organization per run.
 
 What you can do:
 
@@ -128,7 +128,7 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "organization.update": `I cannot do this for you. The organization's name and picture describe who holds authority over it, not what is in a workspace, and only its owner or an admin may change them.
+  organization_update: `I cannot do this for you. The organization's name and picture describe who holds authority over it, not what is in a workspace, and only its owner or an admin may change them.
 
 What you can do:
 
@@ -137,7 +137,7 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "organization.secret.read": `I cannot do this for you. The organization's secrets name the chat and title providers and hold their masked API keys, and I act inside a turn rather than as its owner or admin.
+  organization_secret_read: `I cannot do this for you. The organization's secrets name the chat and title providers and hold their masked API keys, and I act inside a turn rather than as its owner or admin.
 
 What you can do:
 
@@ -146,7 +146,7 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "organization.secret.write": `I cannot do this for you. The organization's secrets carry its provider API keys, and only an owner or admin may save them.
+  organization_secret_write: `I cannot do this for you. The organization's secrets carry its provider API keys, and only an owner or admin may save them.
 
 What you can do:
 
@@ -155,7 +155,7 @@ What you can do:
 
 Open [Organization](/dashboard/organization).`,
 
-  "chat.thread.branch": `I cannot do this for you. I answer inside a conversation, so I cannot copy the chat I am running in into another one. A branch is the person's own thread, and only they choose where it starts.
+  chat_thread_branch: `I cannot do this for you. I answer inside a conversation, so I cannot copy the chat I am running in into another one. A branch is the person's own thread, and only they choose where it starts.
 
 What you can do:
 
@@ -164,7 +164,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.thread.create": `I cannot do this for you. I answer inside a conversation, so I cannot create the chat I am running in. A thread is the container this turn happens in, and only the person it belongs to creates one.
+  chat_thread_create: `I cannot do this for you. I answer inside a conversation, so I cannot create the chat I am running in. A thread is the container this turn happens in, and only the person it belongs to creates one.
 
 What you can do:
 
@@ -173,7 +173,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.thread.list": `I cannot do this for you. I answer inside a conversation, so I cannot list the chats around the one I am running in. The history belongs to the person, and only they read it.
+  chat_thread_list: `I cannot do this for you. I answer inside a conversation, so I cannot list the chats around the one I am running in. The history belongs to the person, and only they read it.
 
 What you can do:
 
@@ -182,7 +182,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.thread.read": `I cannot do this for you. I answer inside a conversation, so I cannot open a different chat for you. A transcript belongs to the person whose chat it is.
+  chat_thread_read: `I cannot do this for you. I answer inside a conversation, so I cannot open a different chat for you. A transcript belongs to the person whose chat it is.
 
 What you can do:
 
@@ -191,7 +191,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.thread.archive": `I cannot do this for you. I answer inside a conversation, so I cannot archive the chat I am running in. Archiving hides a thread and schedules its deletion thirty days later.
+  chat_thread_archive: `I cannot do this for you. I answer inside a conversation, so I cannot archive the chat I am running in. Archiving hides a thread and schedules its deletion thirty days later.
 
 What you can do:
 
@@ -200,7 +200,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.thread.restore": `I cannot do this for you. I answer inside a conversation, so I cannot restore the chat I am running in. Restoring clears the archive and the deletion date it scheduled.
+  chat_thread_restore: `I cannot do this for you. I answer inside a conversation, so I cannot restore the chat I am running in. Restoring clears the archive and the deletion date it scheduled.
 
 What you can do:
 
@@ -209,7 +209,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.thread.delete": `I cannot do this for you. I answer inside a conversation, so I cannot delete the chat I am running in. Deleting removes the thread and its transcript together, with no undo.
+  chat_thread_delete: `I cannot do this for you. I answer inside a conversation, so I cannot delete the chat I am running in. Deleting removes the thread and its transcript together, with no undo.
 
 What you can do:
 
@@ -218,7 +218,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.queue.list": `I cannot do this for you. I answer inside a conversation, so I cannot read the prompts waiting around the turn I am running in. The queue belongs to the person's chat and only they see it.
+  chat_queue_list: `I cannot do this for you. I answer inside a conversation, so I cannot read the prompts waiting around the turn I am running in. The queue belongs to the person's chat and only they see it.
 
 What you can do:
 
@@ -227,7 +227,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.queue.add": `I cannot do this for you. I answer inside a conversation, so I cannot queue prompts for the person. Only they choose what the chat sends next.
+  chat_queue_add: `I cannot do this for you. I answer inside a conversation, so I cannot queue prompts for the person. Only they choose what the chat sends next.
 
 What you can do:
 
@@ -236,7 +236,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.queue.edit": `I cannot do this for you. The prompts waiting in the **prompt queue** belong to the person, and I do not rewrite what they ask next.
+  chat_queue_edit: `I cannot do this for you. The prompts waiting in the **prompt queue** belong to the person, and I do not rewrite what they ask next.
 
 What you can do:
 
@@ -245,7 +245,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.queue.remove": `I cannot do this for you. The prompts waiting in the **prompt queue** belong to the person, and only they remove one.
+  chat_queue_remove: `I cannot do this for you. The prompts waiting in the **prompt queue** belong to the person, and only they remove one.
 
 What you can do:
 
@@ -254,7 +254,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.queue.reorder": `I cannot do this for you. The order of the **prompt queue** is the person's choice of what to ask next.
+  chat_queue_reorder: `I cannot do this for you. The order of the **prompt queue** is the person's choice of what to ask next.
 
 What you can do:
 
@@ -263,7 +263,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.queue.sendNow": `I cannot do this for you. Choosing which queued prompt runs next is the person's decision.
+  chat_queue_sendNow: `I cannot do this for you. Choosing which queued prompt runs next is the person's decision.
 
 What you can do:
 
@@ -272,7 +272,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.queue.resume": `I cannot do this for you. Starting a paused **prompt queue** is the person's decision, so I do not resume it on my own.
+  chat_queue_resume: `I cannot do this for you. Starting a paused **prompt queue** is the person's decision, so I do not resume it on my own.
 
 What you can do:
 
@@ -281,7 +281,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "chat.queue.pause": `I cannot do this for you. Pausing the **prompt queue** is the person's decision.
+  chat_queue_pause: `I cannot do this for you. Pausing the **prompt queue** is the person's decision.
 
 What you can do:
 
@@ -290,7 +290,7 @@ What you can do:
 
 Open [Dashboard](/dashboard).`,
 
-  "run.budget": `I cannot do this for you. A run's credit budget belongs to the person who starts it, and the agent never charges an organization's credits.
+  run_budget: `I cannot do this for you. A run's credit budget belongs to the person who starts it, and the agent never charges an organization's credits.
 
 What you can do:
 
@@ -299,7 +299,7 @@ What you can do:
 
 Open [Billing](/dashboard/billing).`,
 
-  "run.reserve": `I cannot do this for you. The agent reports the tokens it used; it never reserves or charges credits. The app that starts the run holds its reservation.
+  run_reserve: `I cannot do this for you. The agent reports the tokens it used; it never reserves or charges credits. The app that starts the run holds its reservation.
 
 What you can do:
 
@@ -308,7 +308,7 @@ What you can do:
 
 Open [Billing](/dashboard/billing).`,
 
-  "run.settle": `I cannot do this for you. Settling a reservation charges the organization, and the agent service reports usage without charging anyone.
+  run_settle: `I cannot do this for you. Settling a reservation charges the organization, and the agent service reports usage without charging anyone.
 
 What you can do:
 
@@ -317,8 +317,8 @@ What you can do:
 
 Open [Billing](/dashboard/billing).`,
 
-  "doc.connection":
+  doc_connection:
     "Opening a document socket is the browser's handshake with the room owner. The agent reads and writes the document through the capabilities, never by holding a socket of its own.",
-  "doc.save":
-    "Saving now is the editor's own affordance (Ctrl+S). The agent's writes go through doc.append and doc.replace, which the room persists without asking the person to save.",
+  doc_save:
+    "Saving now is the editor's own affordance (Ctrl+S). The agent's writes go through doc_append and doc_replace, which the room persists without asking the person to save.",
 } as const;

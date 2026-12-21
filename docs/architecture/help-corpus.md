@@ -52,7 +52,7 @@ The splitter runs in `apps/agent/src/help/corpus.ts`.
 
 ## The index
 
-`help.search` needs two tables in the product database, created by
+`help_search` needs two tables in the product database, created by
 `packages/db/drizzle/0021_help_corpus.sql`:
 
 - `help_chunk` — one row per passage: `id` (uuid, the key the indexer assigns),
@@ -107,7 +107,7 @@ not call the embedding provider or write these rows.
 
 ## Retrieval and the agent
 
-The `help.search` capability is a read: it declares no `changes` and no
+The `help_search` capability is a read: it declares no `changes` and no
 `approval`. Its input is `{ query }`; its output is
 `{ passages: [{ id, title, excerpt, url, score }] }`. It asks the help port for
 at most five rows whose cosine similarity is at or above the similarity floor

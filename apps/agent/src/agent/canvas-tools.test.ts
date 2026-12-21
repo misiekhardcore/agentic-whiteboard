@@ -247,7 +247,7 @@ describe("the canvas tools the model sees", () => {
 
     const prepared = preparedOf(
       await catalog.prepare(
-        { id: "call-1", name: "canvas.read", args: { workspaceId: "ws-run" } },
+        { id: "call-1", name: "canvas_read", args: { workspaceId: "ws-run" } },
         run,
       ),
     );
@@ -276,7 +276,7 @@ describe("the canvas tools the model sees", () => {
       await catalog.prepare(
         {
           id: "call-1",
-          name: "canvas.create",
+          name: "canvas_create",
           args: {
             workspaceId: "ws-run",
             shapes: [{ type: "note", id: "note-1", text: "we still owe the migration" }],
@@ -292,7 +292,7 @@ describe("the canvas tools the model sees", () => {
 
     const read = preparedOf(
       await catalog.prepare(
-        { id: "call-2", name: "canvas.read", args: { workspaceId: "ws-run" } },
+        { id: "call-2", name: "canvas_read", args: { workspaceId: "ws-run" } },
         run,
       ),
     );
@@ -310,7 +310,7 @@ describe("the canvas tools the model sees", () => {
 
     const prepared = preparedOf(
       await catalog.prepare(
-        { id: "call-1", name: "canvas.read", args: { workspaceId: "ws-run" } },
+        { id: "call-1", name: "canvas_read", args: { workspaceId: "ws-run" } },
         run,
       ),
     );
@@ -332,7 +332,7 @@ describe("the canvas tools the model sees", () => {
       await catalog.prepare(
         {
           id: "call-1",
-          name: "canvas.create",
+          name: "canvas_create",
           args: { workspaceId: "ws-run", shapes: [{ type: "note", id: "note-1" }] },
         },
         run,

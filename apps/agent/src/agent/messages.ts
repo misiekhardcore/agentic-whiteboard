@@ -4,7 +4,6 @@ import { isToolUIPart } from "ai";
 import type { UIDataTypes, UIMessage, UIMessagePart, UITools } from "ai";
 
 import { reasoningTextOf } from "./reasoning";
-import { capabilityNameOf } from "./wire";
 
 type UiPart = UIMessagePart<UIDataTypes, UITools>;
 
@@ -102,8 +101,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
 
     for (const call of message.tool_calls ?? []) {
       const callId = call.id ?? "";
-      const callName = capabilityNameOf(call.name);
-      parts.push(toolPart(callId, callName, call.args, results.get(callId)));
+      parts.push(toolPart(callId, call.name, call.args, results.get(callId)));
     }
 
     const text = message.text;

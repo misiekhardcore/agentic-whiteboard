@@ -80,7 +80,7 @@ function context(actor: Actor, organizations: OrganizationGateway): CapabilityCo
 
 const png = (): ArrayBuffer => new Uint8Array(8).buffer;
 
-describe("organization.update", () => {
+describe("organization_update", () => {
   it("lets the owner rename the organization", async () => {
     const rename = vi.fn(() => Promise.resolve());
 
@@ -186,7 +186,7 @@ describe("organization.update", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
-    expect(result.error).toBe(AGENT_ANSWERS["organization.update"]);
+    expect(result.error).toBe(AGENT_ANSWERS["organization_update"]);
     expect(rename).not.toHaveBeenCalled();
   });
 

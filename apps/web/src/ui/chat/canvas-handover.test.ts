@@ -30,7 +30,7 @@ describe("canvasHandoverOf", () => {
     const handover = canvasHandoverOf(
       part({
         type: "dynamic-tool",
-        toolName: "canvas.create",
+        toolName: "canvas_create",
         toolCallId: "call_abc",
         state: "output-available",
         output,
@@ -43,7 +43,7 @@ describe("canvasHandoverOf", () => {
   it("publishes the records of a static canvas tool part", () => {
     const handover = canvasHandoverOf(
       part({
-        type: "tool-canvas.create",
+        type: "tool-canvas_create",
         toolCallId: "call_abc",
         state: "output-available",
         output,
@@ -58,7 +58,7 @@ describe("canvasHandoverOf", () => {
       canvasHandoverOf(
         part({
           type: "dynamic-tool",
-          toolName: "doc.read",
+          toolName: "doc_read",
           toolCallId: "call-1",
           state: "output-available",
           output,
@@ -70,7 +70,7 @@ describe("canvasHandoverOf", () => {
       canvasHandoverOf(
         part({
           type: "dynamic-tool",
-          toolName: "canvas.update",
+          toolName: "canvas_update",
           toolCallId: "call-1",
           state: "output-available",
           output: { ...output, mode: "server" },
@@ -87,7 +87,7 @@ describe("canvasHandoverOf", () => {
         parts: [
           part({
             type: "dynamic-tool",
-            toolName: "canvas.create",
+            toolName: "canvas_create",
             toolCallId: "call_abc",
             state: "output-available",
             output,
@@ -99,7 +99,7 @@ describe("canvasHandoverOf", () => {
         role: "assistant",
         parts: [
           part({
-            type: "tool-canvas.update",
+            type: "tool-canvas_update",
             toolCallId: "call_def",
             state: "output-available",
             output: {
@@ -123,7 +123,7 @@ describe("canvasHandoverOf", () => {
       canvasHandoverOf(
         part({
           type: "dynamic-tool",
-          toolName: "canvas.create",
+          toolName: "canvas_create",
           toolCallId: "call_abc",
           state: "output-available",
           output: { ...output, actionId: undefined },
@@ -137,7 +137,7 @@ describe("canvasHandoverOf", () => {
       canvasHandoverOf(
         part({
           type: "dynamic-tool",
-          toolName: "canvas.create",
+          toolName: "canvas_create",
           toolCallId: "call-1",
           state: "input-available",
           input: {},
@@ -149,7 +149,7 @@ describe("canvasHandoverOf", () => {
       canvasHandoverOf(
         part({
           type: "dynamic-tool",
-          toolName: "canvas.create",
+          toolName: "canvas_create",
           toolCallId: "call-1",
           state: "output-available",
           output: { mode: "client", actionId: "call-1" },

@@ -12,7 +12,7 @@ export const mediaCreate = defineCapability<
   { id: string },
   WorkspaceRecord | typeof AGENT_CALL
 >({
-  name: "media.create",
+  name: "media_create",
   description: "Store one image for a workspace when its declared type is on the list.",
   input: z.object({
     workspaceId: z.string().min(1),
@@ -25,7 +25,7 @@ export const mediaCreate = defineCapability<
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
 
-    return can(context.actor, "workspace.write", workspace) ? workspace : null;
+    return can(context.actor, "workspace_write", workspace) ? workspace : null;
   },
   run: async (context, input, workspace) => {
     if (workspace === AGENT_CALL || context.actor.type !== "user") {

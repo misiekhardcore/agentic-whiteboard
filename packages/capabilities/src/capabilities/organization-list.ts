@@ -12,7 +12,7 @@ export const organizationList = defineCapability<
   { organizations: OrganizationOption[] },
   PersonProfile | typeof AGENT_CALL
 >({
-  name: "organization.list",
+  name: "organization_list",
   description: "List the organizations the person belongs to, with their role and the active one.",
   input: z.object({}),
   authorize: async (context) => {
@@ -22,7 +22,7 @@ export const organizationList = defineCapability<
   },
   run: async (context, _input, profile) => {
     if (profile === AGENT_CALL) {
-      return refusal("forbidden", AGENT_ANSWERS["organization.list"]);
+      return refusal("forbidden", AGENT_ANSWERS["organization_list"]);
     }
 
     const people = context.people;

@@ -17,7 +17,7 @@ export const createWorkspace = defineCapability<
   { workspace: Pick<NewWorkspaceRecord, "id" | "name" | "status"> },
   { organizationId: string }
 >({
-  name: "workspace.create",
+  name: "workspace_create",
   description:
     "Create a blank workspace in the organization, named or default. The organization's plan limits how many it holds.",
   ownerRecordsChange: true,
@@ -27,7 +27,7 @@ export const createWorkspace = defineCapability<
   }),
   authorize: (context) => {
     const resource = { organizationId: context.actor.organizationId, archived: false };
-    return can(context.actor, "workspace.write", resource)
+    return can(context.actor, "workspace_write", resource)
       ? { organizationId: resource.organizationId }
       : null;
   },

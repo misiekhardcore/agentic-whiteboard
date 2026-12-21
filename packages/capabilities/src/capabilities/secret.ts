@@ -68,7 +68,7 @@ export const organizationSecretRead = defineCapability<
   { view: OrganizationSecretsView },
   MembershipRecord | typeof AGENT_CALL
 >({
-  name: "organization.secret.read",
+  name: "organization_secret_read",
   description:
     "Read the organization's chat and title model secrets: provider, base URL, model name, masked key and last failure.",
   input: z.object({}),
@@ -83,7 +83,7 @@ export const organizationSecretRead = defineCapability<
   },
   run: async (context, _input, membership) => {
     if (membership === AGENT_CALL) {
-      return refusal("forbidden", AGENT_ANSWERS["organization.secret.read"]);
+      return refusal("forbidden", AGENT_ANSWERS["organization_secret_read"]);
     }
 
     const records = await context.organizations.secrets(membership.organizationId);
@@ -102,7 +102,7 @@ export const organizationSecretWrite = defineCapability<
   { mask: string },
   MembershipRecord | typeof AGENT_CALL
 >({
-  name: "organization.secret.write",
+  name: "organization_secret_write",
   description:
     "Save one of the organization's chat or title model secrets: provider, base URL, model name and API key.",
   input: z.object({
@@ -123,11 +123,11 @@ export const organizationSecretWrite = defineCapability<
   },
   run: async (context, input, membership) => {
     if (membership === AGENT_CALL) {
-      return refusal("forbidden", AGENT_ANSWERS["organization.secret.write"]);
+      return refusal("forbidden", AGENT_ANSWERS["organization_secret_write"]);
     }
 
     const resource = { organizationId: membership.organizationId, role: membership.role };
-    if (!can(context.actor, "organization.secret.write", resource)) {
+    if (!can(context.actor, "organization_secret_write", resource)) {
       return refusal("forbidden", "Only an owner or admin can change the organization's secrets.");
     }
 

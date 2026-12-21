@@ -29,7 +29,7 @@ export function PersonalOrganizationSection({
   const atCap = view.facts.ownedOrganizations >= 1;
   const canEdit =
     session !== null &&
-    can(session.actor, "organization.secret.write", {
+    can(session.actor, "organization_secret_write", {
       organizationId: view.organization.id,
       role: view.role,
     });

@@ -15,7 +15,7 @@ export const memberInvite = defineCapability<
   { invited: true },
   MembershipRecord | typeof AGENT_CALL
 >({
-  name: "member.invite",
+  name: "member_invite",
   description: "Invite an email address to the active organization with a role.",
   input: z.object({
     email: z.string().trim().min(3).max(320),
@@ -31,11 +31,11 @@ export const memberInvite = defineCapability<
     });
   },
   run: async (context, input, membership) => {
-    if (membership === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member.invite"]);
+    if (membership === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member_invite"]);
 
     if (membership.personal) return refusal("forbidden", PERSONAL_ORGANIZATION_MEMBERS);
 
-    const allowed = can(context.actor, "member.invite", {
+    const allowed = can(context.actor, "member_invite", {
       organizationId: membership.organizationId,
       role: membership.role,
       assignedRole: input.role,

@@ -164,7 +164,7 @@ const queued: ChatQueueItemRecord[] = [
   },
 ];
 
-describe("chat.queue.list", () => {
+describe("chat_queue_list", () => {
   it("reads the person's queue in order with its paused flag", async () => {
     const { store } = queuePort(queued, true);
 
@@ -189,7 +189,7 @@ describe("chat.queue.list", () => {
   });
 });
 
-describe("chat.queue.add", () => {
+describe("chat_queue_add", () => {
   it("adds a trimmed prompt and names the queue change key", async () => {
     const { store, items } = queuePort();
     const published: string[][] = [];

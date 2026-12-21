@@ -23,7 +23,7 @@ const itemInput = threadIdInput.extend({ itemId: z.string().min(1) });
 function authorizePerson(
   context: ReadyContext,
   threadId: string,
-  action: "thread.read" | "thread.write",
+  action: "thread_read" | "thread_write",
 ): Promise<ChatThreadRecord | typeof AGENT_CALL | null> {
   if (context.actor.type === "agent") return Promise.resolve(AGENT_CALL);
 
@@ -38,13 +38,13 @@ export const listChatQueue = defineCapability<
   ChatQueueRecord,
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.queue.list",
+  name: "chat_queue_list",
   description:
     "Read a chat's queued prompts in the order they will be sent and whether the queue runs.",
   input: threadIdInput,
-  authorize: (context, input) => authorizePerson(context, input.threadId, "thread.read"),
+  authorize: (context, input) => authorizePerson(context, input.threadId, "thread_read"),
   run: async (context, input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.list"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_queue_list"]);
 
     const queue = await context.queues.read(input.threadId);
     return success(queue ?? { paused: false, items: [] });
@@ -56,12 +56,12 @@ export const addChatQueueItem = defineCapability<
   { item: ChatQueueItemRecord },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.queue.add",
+  name: "chat_queue_add",
   description: "Add a text prompt to a chat's queue, at most ten per chat.",
   input: threadIdInput.extend({ text: queueText }),
-  authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
+  authorize: (context, input) => authorizePerson(context, input.threadId, "thread_write"),
   run: async (context, input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.add"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_queue_add"]);
 
     const added = await context.queues.add({
       threadId: input.threadId,
@@ -90,12 +90,12 @@ export const editChatQueueItem = defineCapability<
   { item: ChatQueueItemRecord },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.queue.edit",
+  name: "chat_queue_edit",
   description: "Change the text of one queued prompt in a chat without moving it.",
   input: itemInput.extend({ text: queueText }),
-  authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
+  authorize: (context, input) => authorizePerson(context, input.threadId, "thread_write"),
   run: async (context, input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.edit"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_queue_edit"]);
 
     const edited = await context.queues.edit({
       threadId: input.threadId,
@@ -117,12 +117,12 @@ export const removeChatQueueItem = defineCapability<
   { itemId: string },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.queue.remove",
+  name: "chat_queue_remove",
   description: "Remove one queued prompt from a chat.",
   input: itemInput,
-  authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
+  authorize: (context, input) => authorizePerson(context, input.threadId, "thread_write"),
   run: async (context, input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.remove"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_queue_remove"]);
 
     const removed = await context.queues.remove({
       threadId: input.threadId,
@@ -143,15 +143,15 @@ export const reorderChatQueue = defineCapability<
   { items: ChatQueueItemRecord[] },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.queue.reorder",
+  name: "chat_queue_reorder",
   description: "Put a chat's queued prompts in the order named, when every prompt is named once.",
   input: z.object({
     threadId: z.string().min(1),
     ids: z.array(z.string().min(1)).min(1).max(QUEUE_MAX_ITEMS),
   }),
-  authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
+  authorize: (context, input) => authorizePerson(context, input.threadId, "thread_write"),
   run: async (context, input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.reorder"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_queue_reorder"]);
 
     const items = await context.queues.reorder({
       threadId: input.threadId,
@@ -172,12 +172,12 @@ export const sendChatQueueItemNow = defineCapability<
   { item: ChatQueueItemRecord },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.queue.sendNow",
+  name: "chat_queue_sendNow",
   description: "Move one queued prompt to the front so it is sent next.",
   input: itemInput,
-  authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
+  authorize: (context, input) => authorizePerson(context, input.threadId, "thread_write"),
   run: async (context, input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.sendNow"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_queue_sendNow"]);
 
     const item = await context.queues.sendNow({ threadId: input.threadId, itemId: input.itemId });
 
@@ -195,12 +195,12 @@ export const resumeChatQueue = defineCapability<
   { paused: false },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.queue.resume",
+  name: "chat_queue_resume",
   description: "Start a paused chat queue so its next prompt is sent when the turn ends.",
   input: threadIdInput,
-  authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
+  authorize: (context, input) => authorizePerson(context, input.threadId, "thread_write"),
   run: async (context, input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.resume"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_queue_resume"]);
 
     await context.queues.setPaused({ threadId: input.threadId, paused: false });
     return success({ paused: false as const });
@@ -213,12 +213,12 @@ export const pauseChatQueue = defineCapability<
   { paused: true },
   ChatThreadRecord | typeof AGENT_CALL
 >({
-  name: "chat.queue.pause",
+  name: "chat_queue_pause",
   description: "Pause a chat queue so it stops sending after the current turn.",
   input: threadIdInput,
-  authorize: (context, input) => authorizePerson(context, input.threadId, "thread.write"),
+  authorize: (context, input) => authorizePerson(context, input.threadId, "thread_write"),
   run: async (context, input, thread) => {
-    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat.queue.pause"]);
+    if (thread === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["chat_queue_pause"]);
 
     await context.queues.setPaused({ threadId: input.threadId, paused: true });
     return success({ paused: true as const });

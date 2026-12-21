@@ -66,22 +66,22 @@ function context(options: { record?: WorkspaceRecord } = {}): {
         findById: (id) => Promise.resolve(id === record.id ? record : null),
         list: () => Promise.resolve([]),
         countActive: () => Promise.resolve(0),
-        createWithinLimit: () => Promise.reject(new Error("workspace.create was not expected")),
-        restoreWithinLimit: () => Promise.reject(new Error("workspace.restore was not expected")),
+        createWithinLimit: () => Promise.reject(new Error("workspace_create was not expected")),
+        restoreWithinLimit: () => Promise.reject(new Error("workspace_restore was not expected")),
         remove: (input) => {
           removals.push(input);
           return Promise.resolve();
         },
-        setArchived: () => Promise.reject(new Error("workspace.archive was not expected")),
-        move: () => Promise.reject(new Error("workspace.move was not expected")),
-        update: () => Promise.reject(new Error("workspace.update was not expected")),
+        setArchived: () => Promise.reject(new Error("workspace_archive was not expected")),
+        move: () => Promise.reject(new Error("workspace_move was not expected")),
+        update: () => Promise.reject(new Error("workspace_update was not expected")),
       },
       rooms,
     },
   };
 }
 
-describe("workspace.delete", () => {
+describe("workspace_delete", () => {
   it("declares an `always` approval and asks the model only for the workspace", () => {
     expect(deleteWorkspace.approval).toBe("always");
     expect(Object.keys(deleteWorkspace.modelSchema.shape)).toEqual(["workspaceId"]);

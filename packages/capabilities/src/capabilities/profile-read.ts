@@ -10,7 +10,7 @@ export const profileRead = defineCapability<
   { profile: PersonProfile },
   PersonProfile | typeof AGENT_CALL
 >({
-  name: "profile.read",
+  name: "profile_read",
   description:
     "Read the person's name, email, picture, theme, time zone, read aloud settings and whether the person has a password.",
   input: z.object({}),
@@ -21,6 +21,6 @@ export const profileRead = defineCapability<
   },
   run: (_context, _input, profile) =>
     profile === AGENT_CALL
-      ? refusal("forbidden", AGENT_ANSWERS["profile.read"])
+      ? refusal("forbidden", AGENT_ANSWERS["profile_read"])
       : success({ profile }),
 });

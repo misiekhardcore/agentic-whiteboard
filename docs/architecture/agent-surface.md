@@ -45,9 +45,9 @@ which the model relays to the person. There is no card, no second surface and no
 hint field to keep in sync.
 
 Eleven capabilities answer this way today: the eight organization-owned operations
-(`billing.read`, `billing.checkout`, `billing.portal`, `organization.read`,
-`organization.create`, member invite/remove/changeRole) and three the agent
-cannot stand in for (`workspace.create`, `doc.connection`, `doc.save`).
+(`billing_read`, `billing_checkout`, `billing_portal`, `organization_read`,
+`organization_create`, member invite/remove/changeRole) and three the agent
+cannot stand in for (`workspace_create`, `doc_connection`, `doc_save`).
 
 ### The words live beside the capabilities
 
@@ -74,7 +74,7 @@ diff a later revert can undo.
 kernel publishes the datasets a successful call named, and an `approval` parks an
 agent's call before it runs. A capability that declares none is a read. The last
 exception — a capability that wrote but published nothing, so it needed an
-`effect` to say so — is `doc.save`, which now answers the agent instead of
+`effect` to say so — is `doc_save`, which now answers the agent instead of
 performing, so the declaration has no remaining job.
 
 `registry.test.ts` holds the consequence: a capability that declares an

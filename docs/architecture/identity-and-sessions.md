@@ -199,8 +199,8 @@ file.
 ## Member management
 
 An organization is managed through capabilities, not through a second policy
-path: `organization.create`, `organization.read`, `member.invite`,
-`member.remove` and `member.changeRole`. Their rules are cells in the one
+path: `organization_create`, `organization_read`, `member_invite`,
+`member_remove` and `member_changeRole`. Their rules are cells in the one
 `can(actor, action, resource)` table (`packages/capabilities/src/can.ts`), next
 to the workspace actions, so a new organization operation with no rule does not
 typecheck.

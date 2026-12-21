@@ -15,7 +15,7 @@ export const moveWorkspace = defineCapability<
   { workspaceId: string; status: WorkspaceStatus; position: number },
   WorkspaceRecord
 >({
-  name: "workspace.move",
+  name: "workspace_move",
   description:
     "Move a workspace to a stage, placed between the two cards named; a drop inside one column only reorders it.",
   input: z.object({

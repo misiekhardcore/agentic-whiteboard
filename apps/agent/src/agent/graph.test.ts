@@ -8,7 +8,7 @@ import type { Outcome } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-import { ScriptedChatModel } from "../test-support/scripted-model";
+import { ScriptedChatModel, updatePlanReply } from "../test-support/scripted-model";
 
 import { readCheckpoint, runAgentTurn, streamAgentTurn } from "./graph";
 import type {
@@ -17,7 +17,9 @@ import type {
   AgentTurnSettled,
   AuthorityVerdict,
 } from "./graph";
+import { updatePlanTool } from "./plan";
 import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools";
+import { toolDefinitionOf } from "./wire";
 
 const run: AgentRunContext = {
   runId: "run-1",
@@ -37,11 +39,12 @@ function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1", b
       {
         type: "function" as const,
         function: {
-          name: "doc.read",
+          name: "doc_read",
           description: "Read the document.",
           parameters: { type: "object", properties: { view: { type: "object" } } },
         },
       },
+      toolDefinitionOf(updatePlanTool),
     ],
     prepare: (call) =>
       Promise.resolve({
@@ -173,12 +176,13 @@ describe("the agent graph", () => {
 
   it("answers from the document, with the read shown as a tool call", async () => {
     const model = new ScriptedChatModel([
+      updatePlanReply("Read plan", ["Read the document"]),
       new AIMessage({
         content: "",
         tool_calls: [
           {
             id: "call-1",
-            name: "doc.read",
+            name: "doc_read",
             args: { workspaceId: "ws-1", view: { kind: "outline" } },
           },
         ],
@@ -197,16 +201,19 @@ describe("the agent graph", () => {
     const { chunks, outcome } = await uiTurn(deps, "What does the document say?");
 
     expect(outcome).toEqual({ status: "idle" });
-    expect(model.calls).toHaveLength(2);
-    expect(model.boundTools[0]!.map((tool) => tool.function.name)).toEqual(["doc.read"]);
-    expect(model.boundTools[0]![0]).toMatchObject({
-      function: { name: "doc.read", description: "Read the document." },
+    expect(model.calls).toHaveLength(3);
+    expect(model.boundTools[1]!.map((tool) => tool.function.name)).toEqual([
+      "doc_read",
+      "update_plan",
+    ]);
+    expect(model.boundTools[1]![0]).toMatchObject({
+      function: { name: "doc_read", description: "Read the document." },
     });
     expect(executed).toEqual([
       {
         call: {
           id: "call-1",
-          name: "doc.read",
+          name: "doc_read",
           args: { workspaceId: "ws-1", view: { kind: "outline" } },
         },
         run,
@@ -216,7 +223,7 @@ describe("the agent graph", () => {
     expect(chunks).toContainEqual({
       type: "tool-input-available",
       toolCallId: "call-1",
-      toolName: "doc.read",
+      toolName: "doc_read",
       input: { workspaceId: "ws-1", view: { kind: "outline" } },
       dynamic: true,
     });
@@ -235,17 +242,25 @@ describe("the agent graph", () => {
     );
 
     const transcript = await readCheckpoint(deps);
-    expect(transcript.map((message) => message.getType())).toEqual(["human", "ai", "tool", "ai"]);
+    expect(transcript.map((message) => message.getType())).toEqual([
+      "human",
+      "ai",
+      "tool",
+      "ai",
+      "tool",
+      "ai",
+    ]);
   });
 
   it("streams a failed tool with its human error text", async () => {
     const model = new ScriptedChatModel([
+      updatePlanReply("Read plan", ["Read the document"]),
       new AIMessage({
         content: "",
         tool_calls: [
           {
             id: "call-1",
-            name: "doc.read",
+            name: "doc_read",
             args: { workspaceId: "ws-1", view: { kind: "outline" } },
           },
         ],
@@ -272,9 +287,10 @@ describe("the agent graph", () => {
 
   it("keeps the board's records out of the model's transcript", async () => {
     const model = new ScriptedChatModel([
+      updatePlanReply("Draw plan", ["Add a card"]),
       new AIMessage({
         content: "",
-        tool_calls: [{ id: "call-1", name: "canvas.create", args: { shapes: [] } }],
+        tool_calls: [{ id: "call-1", name: "canvas_create", args: { shapes: [] } }],
       }),
       new AIMessage("Drawn."),
     ]);
@@ -297,7 +313,9 @@ describe("the agent graph", () => {
 
     const { chunks } = await uiTurn(deps, "Add a card.");
 
-    const toolMessage = model.calls[1]!.messages.find((message) => message.getType() === "tool");
+    const toolMessage = model.calls[2]!.messages.filter(isToolMessage).find(
+      (message) => message.tool_call_id === "call-1",
+    );
     expect(toolMessage?.content).toContain("shape:card-1");
     expect(toolMessage?.content).not.toContain("records");
 
@@ -307,6 +325,7 @@ describe("the agent graph", () => {
 
   it("streams the model's thinking before the answer it produces", async () => {
     const model = new ScriptedChatModel([
+      updatePlanReply("Answer plan", ["Answer the question"]),
       new AIMessage({
         content: "The document says hello.",
         additional_kwargs: { reasoning_content: "I should read the document." },
@@ -341,7 +360,7 @@ describe("the agent graph", () => {
 
     class StreamingModel extends ScriptedChatModel {
       constructor() {
-        super([]);
+        super([updatePlanReply("Answer plan", ["Answer the question"])]);
       }
 
       override async *_streamResponseChunks(
@@ -349,6 +368,10 @@ describe("the agent graph", () => {
         options?: { signal?: AbortSignal },
         runManager?: CallbackManagerForLLMRun,
       ): AsyncGenerator<ChatGenerationChunk> {
+        if (this.calls.length !== 1) {
+          yield* super._streamResponseChunks(messages, options, runManager);
+          return;
+        }
         this.calls.push({ messages, signal: options?.signal });
 
         const first = new ChatGenerationChunk({
@@ -408,9 +431,10 @@ describe("the agent graph", () => {
       (chunk): chunk is Extract<UIMessageChunk, { type: "text-delta" }> =>
         chunk.type === "text-delta",
     );
-    expect(deltas.map((chunk) => chunk.delta)).toEqual(["The doc", " says hi."]);
-    expect(new Set(deltas.map((chunk) => chunk.id)).size).toBe(1);
+    expect(deltas.slice(0, 2).map((chunk) => chunk.delta)).toEqual(["The doc", " says hi."]);
+    expect(new Set(deltas.slice(0, 2).map((chunk) => chunk.id)).size).toBe(1);
     expect(deltas[0]?.id.length).toBeGreaterThan(0);
+    expect(deltas.map((chunk) => chunk.delta).join("")).toBe("The doc says hi.");
   });
 
   it("closes an open text part when the model stream fails mid-answer", async () => {
@@ -421,7 +445,7 @@ describe("the agent graph", () => {
 
     class FailingModel extends ScriptedChatModel {
       constructor() {
-        super([]);
+        super([updatePlanReply("Answer plan", ["Answer the question"])]);
       }
 
       override async *_streamResponseChunks(
@@ -429,6 +453,10 @@ describe("the agent graph", () => {
         options?: { signal?: AbortSignal },
         runManager?: CallbackManagerForLLMRun,
       ): AsyncGenerator<ChatGenerationChunk> {
+        if (this.calls.length !== 1) {
+          yield* super._streamResponseChunks(messages, options, runManager);
+          return;
+        }
         this.calls.push({ messages, signal: options?.signal });
 
         const first = new ChatGenerationChunk({
@@ -476,7 +504,12 @@ describe("the agent graph", () => {
   });
 
   it("sends no reasoning parts for a model that sends none", async () => {
-    const deps = dependencies(new ScriptedChatModel([new AIMessage("Hello.")]));
+    const deps = dependencies(
+      new ScriptedChatModel([
+        updatePlanReply("Answer plan", ["Answer the question"]),
+        new AIMessage("Hello."),
+      ]),
+    );
 
     const { chunks } = await uiTurn(deps, "Hi.");
 
@@ -484,7 +517,12 @@ describe("the agent graph", () => {
   });
 
   it("keeps the stream's own start and finish out and leaves step parts to the adapter", async () => {
-    const deps = dependencies(new ScriptedChatModel([new AIMessage("Hello.")]));
+    const deps = dependencies(
+      new ScriptedChatModel([
+        updatePlanReply("Answer plan", ["Answer the question"]),
+        new AIMessage("Hello."),
+      ]),
+    );
 
     const { chunks } = await uiTurn(deps, "Hi.");
     const types = chunks.map((chunk) => chunk.type);
@@ -496,6 +534,7 @@ describe("the agent graph", () => {
 
   it("records the token usage of every model call", async () => {
     const model = new ScriptedChatModel([
+      updatePlanReply("Answer plan", ["Answer the question"]),
       new AIMessage({
         content: "Hello.",
         usage_metadata: { input_tokens: 12, output_tokens: 5, total_tokens: 17 },
@@ -526,6 +565,7 @@ describe("the agent graph", () => {
     ],
   ])("records the usage a streamed response reports as %s", async (_name, metadata, expected) => {
     const model = new ScriptedChatModel([
+      updatePlanReply("Answer plan", ["Answer the question"]),
       new AIMessage({ content: "Hello.", response_metadata: metadata }),
     ]);
     const usages: { inputTokens: number; outputTokens: number }[] = [];
@@ -537,6 +577,7 @@ describe("the agent graph", () => {
 
   it("ignores malformed provider usage metadata", async () => {
     const model = new ScriptedChatModel([
+      updatePlanReply("Answer plan", ["Answer the question"]),
       new AIMessage({
         content: "Hello.",
         response_metadata: { usage: { input_tokens: "many", output_tokens: 7 } },
@@ -551,13 +592,20 @@ describe("the agent graph", () => {
 
   it("carries the thread's history from the checkpoint into the next turn", async () => {
     const checkpointer = new MemorySaver();
-    const first = dependencies(new ScriptedChatModel([new AIMessage("A product brief.")]), {
-      checkpointer,
-    });
+    const first = dependencies(
+      new ScriptedChatModel([
+        updatePlanReply("First plan", ["Answer the question"]),
+        new AIMessage("A product brief."),
+      ]),
+      { checkpointer },
+    );
 
     await runAgentTurn(first, "What is this?");
 
-    const second = new ScriptedChatModel([new AIMessage("It is still a product brief.")]);
+    const second = new ScriptedChatModel([
+      updatePlanReply("Second plan", ["Answer the question"]),
+      new AIMessage("It is still a product brief."),
+    ]);
     await runAgentTurn(
       dependencies(second, { checkpointer, run: { ...run, messageId: "message-2" } }),
       "And now?",
@@ -566,6 +614,8 @@ describe("the agent graph", () => {
     expect(second.calls[0]?.messages.map((message) => message.getType())).toEqual([
       "system",
       "human",
+      "ai",
+      "tool",
       "ai",
       "human",
     ]);
@@ -587,19 +637,7 @@ describe("the agent graph", () => {
   });
 
   it("aborts a read-only tool under the same check, before it runs", async () => {
-    const model = new ScriptedChatModel([
-      new AIMessage({
-        content: "",
-        tool_calls: [
-          {
-            id: "call-1",
-            name: "doc.read",
-            args: { workspaceId: "ws-1", view: { kind: "outline" } },
-          },
-        ],
-      }),
-      new AIMessage("Unused."),
-    ]);
+    const model = new ScriptedChatModel([updatePlanReply("Read plan", ["Read the document"])]);
     const { port, executed } = catalog();
     const authority = scriptedAuthority();
     let checks = 0;
@@ -607,7 +645,7 @@ describe("the agent graph", () => {
       check: () => {
         checks += 1;
         return Promise.resolve<AuthorityVerdict>(
-          checks === 1
+          checks <= 2
             ? { ok: true }
             : { ok: false, status: "aborted", reason: "membership-removed" },
         );
@@ -648,7 +686,7 @@ describe("the agent graph", () => {
           tool_calls: [
             {
               id: "call-orphan",
-              name: "doc.read",
+              name: "doc_read",
               args: { workspaceId: "ws-1", view: { kind: "outline" } },
             },
           ],
@@ -693,11 +731,20 @@ describe("the agent graph", () => {
   it("sends the transcript as it stands, however long it grew", async () => {
     const checkpointer = new MemorySaver();
     const long = "x".repeat(20_000);
-    const first = dependencies(new ScriptedChatModel([new AIMessage(long)]), { checkpointer });
+    const first = dependencies(
+      new ScriptedChatModel([
+        updatePlanReply("First plan", ["Answer the question"]),
+        new AIMessage(long),
+      ]),
+      { checkpointer },
+    );
 
     await runAgentTurn(first, "First.");
 
-    const second = new ScriptedChatModel([new AIMessage("Third.")]);
+    const second = new ScriptedChatModel([
+      updatePlanReply("Second plan", ["Answer the question"]),
+      new AIMessage("Third."),
+    ]);
     await runAgentTurn(dependencies(second, { checkpointer }), "Third.");
 
     const shown = second.calls[0]?.messages ?? [];
@@ -714,6 +761,7 @@ describe("the agent graph's step limit", () => {
   it("keeps going past the runtime's default limit", async () => {
     const rounds = 30;
     const model = new ScriptedChatModel([
+      updatePlanReply("Read plan", ["Read it until you are sure"]),
       ...Array.from(
         { length: rounds },
         (_, index) =>
@@ -722,7 +770,7 @@ describe("the agent graph's step limit", () => {
             tool_calls: [
               {
                 id: `call-${index}`,
-                name: "doc.read",
+                name: "doc_read",
                 args: { workspaceId: "ws-1", view: { kind: "outline" } },
               },
             ],
@@ -735,6 +783,6 @@ describe("the agent graph's step limit", () => {
     const outcome = await runAgentTurn(deps, "Read it until you are sure.");
 
     expect(outcome).toEqual({ status: "idle" });
-    expect(model.calls).toHaveLength(rounds + 1);
+    expect(model.calls).toHaveLength(rounds + 2);
   });
 });

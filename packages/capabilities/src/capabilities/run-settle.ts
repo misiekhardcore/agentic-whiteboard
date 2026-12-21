@@ -14,7 +14,7 @@ export const runSettle = defineCapability<
   { charged: number },
   BillingContext | typeof AGENT_CALL
 >({
-  name: "run.settle",
+  name: "run_settle",
   description: "Settle a finished run's reservation and charge the tokens it used.",
   input: z.object({
     runId: z.string().min(1),
@@ -30,7 +30,7 @@ export const runSettle = defineCapability<
   },
   changes: () => [{ key: CHANGE_KEYS.credits, scope: "person" }],
   run: async (context, input, billing) => {
-    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["run.settle"]);
+    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["run_settle"]);
 
     const resource = {
       ownerType: billing.owner.ownerType,
@@ -38,7 +38,7 @@ export const runSettle = defineCapability<
       role: billing.role,
     };
 
-    if (!can(context.actor, "billing.read", resource)) {
+    if (!can(context.actor, "billing_read", resource)) {
       return refusal("forbidden", "You do not have access to this organization's credits.");
     }
 

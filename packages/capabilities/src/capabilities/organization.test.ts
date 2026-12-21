@@ -85,7 +85,7 @@ describe("the organization writes declare their dataset", () => {
   });
 });
 
-describe("organization.create", () => {
+describe("organization_create", () => {
   it("creates with a trimmed name and a UUID slug for the signed-in person", async () => {
     const create = vi.fn(() => Promise.resolve());
 
@@ -171,7 +171,7 @@ describe("organization.create", () => {
   });
 });
 
-describe("organization.read", () => {
+describe("organization_read", () => {
   it("answers the personal organization's facts without a membership", async () => {
     const view = {
       organization: { id: "user-1", name: "Ada", slug: "user-1", logo: null, personal: true },
@@ -234,7 +234,7 @@ describe("organization.read", () => {
   });
 });
 
-describe("member.invite", () => {
+describe("member_invite", () => {
   it("lets an owner invite an admin", async () => {
     const invite = vi.fn(() => Promise.resolve());
 
@@ -313,7 +313,7 @@ describe("member.invite", () => {
   });
 });
 
-describe("member.remove", () => {
+describe("member_remove", () => {
   function resourceContext(
     role: "owner" | "admin" | "member",
     targetRole: "owner" | "admin" | "member",
@@ -383,7 +383,7 @@ describe("member.remove", () => {
   });
 });
 
-describe("member.changeRole", () => {
+describe("member_changeRole", () => {
   function contextFor(
     role: "owner" | "admin" | "member",
     targetRole: "owner" | "admin" | "member",

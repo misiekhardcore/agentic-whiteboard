@@ -52,10 +52,10 @@ function billingFor(records: BillingRecords): BillingGateway {
   return {
     context: () => Promise.resolve(billingContext),
     records: () => Promise.resolve(records),
-    checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
-    portal: () => Promise.reject(new Error("billing.portal was not expected")),
-    reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
-    settleRun: () => Promise.reject(new Error("run.settle was not expected")),
+    checkout: () => Promise.reject(new Error("billing_checkout was not expected")),
+    portal: () => Promise.reject(new Error("billing_portal was not expected")),
+    reserveCredits: () => Promise.reject(new Error("run_reserve was not expected")),
+    settleRun: () => Promise.reject(new Error("run_settle was not expected")),
   };
 }
 
@@ -79,7 +79,7 @@ function limitReached(count: number) {
   return vi.fn(() => Promise.resolve({ state: "limit-reached" as const, count }));
 }
 
-describe("workspace.create", () => {
+describe("workspace_create", () => {
   it("creates a blank workspace in the actor's organization under the plan's limit", async () => {
     const createWithinLimit = vi.fn(() =>
       Promise.resolve({ state: "created" as const, workspace: created }),
@@ -224,7 +224,7 @@ describe("workspace.create", () => {
     const reads = vi.fn((input: Parameters<BillingGateway["records"]>[0]) =>
       billing.records(input),
     );
-    const writes = vi.fn(() => Promise.reject(new Error("billing.checkout was not expected")));
+    const writes = vi.fn(() => Promise.reject(new Error("billing_checkout was not expected")));
 
     await invoke(
       createWorkspace,

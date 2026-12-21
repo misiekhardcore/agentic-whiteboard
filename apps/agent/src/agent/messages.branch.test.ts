@@ -15,9 +15,9 @@ function conversation() {
     new AIMessage({
       id: "a1",
       content: "I will read the workspace.",
-      tool_calls: [{ id: "call-1", name: "workspace.read", args: { workspaceId: "ws-1" } }],
+      tool_calls: [{ id: "call-1", name: "workspace_read", args: { workspaceId: "ws-1" } }],
     }),
-    new ToolMessage({ tool_call_id: "call-1", content: '{"ok":true}', name: "workspace.read" }),
+    new ToolMessage({ tool_call_id: "call-1", content: '{"ok":true}', name: "workspace_read" }),
     new AIMessage({ id: "a2", content: "Here is the plan." }),
     new HumanMessage({ id: "m2", content: "Now the cache" }),
     new AIMessage({ id: "a3", content: "Here is the cache plan." }),

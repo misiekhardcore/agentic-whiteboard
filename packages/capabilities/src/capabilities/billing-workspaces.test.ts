@@ -46,7 +46,7 @@ function context(records: BillingRecords, active: number): CapabilityContext {
   };
 }
 
-describe("billing.read and the workspace count", () => {
+describe("billing_read and the workspace count", () => {
   it("states the organization's active workspaces against the plan's limit", async () => {
     const result = await invoke(billingRead, context(recordsFor("free"), 2), {});
 

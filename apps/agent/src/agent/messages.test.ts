@@ -10,11 +10,11 @@ describe("the checkpoint-to-UI converter", () => {
       new AIMessage({
         id: "m-2",
         content: "",
-        tool_calls: [{ id: "call-1", name: "doc.read", args: { workspaceId: "ws-1" } }],
+        tool_calls: [{ id: "call-1", name: "doc_read", args: { workspaceId: "ws-1" } }],
       }),
       new ToolMessage({
         tool_call_id: "call-1",
-        name: "doc.read",
+        name: "doc_read",
         content: JSON.stringify({ revision: "rev-1", blocks: [] }),
       }),
       new AIMessage({ id: "m-3", content: "It says hello." }),
@@ -31,9 +31,9 @@ describe("the checkpoint-to-UI converter", () => {
         role: "assistant",
         parts: [
           {
-            type: "tool-doc.read",
+            type: "tool-doc_read",
             toolCallId: "call-1",
-            toolName: "doc.read",
+            toolName: "doc_read",
             state: "output-available",
             input: { workspaceId: "ws-1" },
             output: { revision: "rev-1", blocks: [] },
@@ -44,7 +44,7 @@ describe("the checkpoint-to-UI converter", () => {
     ]);
   });
 
-  it("shows the capability's name for the wire name the provider was offered", () => {
+  it("shows the capability's name on the tool part", () => {
     const messages = [
       new AIMessage({
         id: "m-1",
@@ -61,7 +61,7 @@ describe("the checkpoint-to-UI converter", () => {
     const [rendered] = toUiMessages(messages);
     if (rendered === undefined) throw new Error("the converter rendered no message");
 
-    expect(rendered.parts[0]).toMatchObject({ type: "tool-doc.read", toolName: "doc.read" });
+    expect(rendered.parts[0]).toMatchObject({ type: "tool-doc_read", toolName: "doc_read" });
   });
 
   it("keeps the model's thinking ahead of its answer", () => {
@@ -96,11 +96,11 @@ describe("the checkpoint-to-UI converter", () => {
       new AIMessage({
         id: "m-1",
         content: "",
-        tool_calls: [{ id: "call-1", name: "canvas.create", args: { shapes: [] } }],
+        tool_calls: [{ id: "call-1", name: "canvas_create", args: { shapes: [] } }],
       }),
       new ToolMessage({
         tool_call_id: "call-1",
-        name: "canvas.create",
+        name: "canvas_create",
         content: JSON.stringify({ ok: true, shapeIds: ["shape:card-1"] }),
         artifact: {
           ok: true,
@@ -123,13 +123,13 @@ describe("the checkpoint-to-UI converter", () => {
       new AIMessage({
         id: "m-1",
         content: "",
-        tool_calls: [{ id: "call-1", name: "doc.read", args: {} }],
+        tool_calls: [{ id: "call-1", name: "doc_read", args: {} }],
       }),
     ];
 
     expect(toUiMessages(messages).at(0)?.parts.at(0)).toMatchObject({
       state: "input-available",
-      type: "tool-doc.read",
+      type: "tool-doc_read",
     });
   });
 
@@ -139,8 +139,8 @@ describe("the checkpoint-to-UI converter", () => {
         id: "m-1",
         content: "",
         tool_calls: [
-          { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } },
-          { id: "call-2", name: "doc.read", args: {} },
+          { id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-1" } },
+          { id: "call-2", name: "doc_read", args: {} },
         ],
       }),
     ];
@@ -154,7 +154,7 @@ describe("the checkpoint-to-UI converter", () => {
     ]);
 
     expect(rendered.at(0)?.parts.at(0)).toMatchObject({
-      type: "tool-workspace.archive",
+      type: "tool-workspace_archive",
       toolCallId: "call-1",
       state: "approval-requested",
       approval: {
@@ -173,7 +173,7 @@ describe("the checkpoint-to-UI converter", () => {
       new AIMessage({
         id: "m-1",
         content: "",
-        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
+        tool_calls: [{ id: "call-1", name: "workspace_archive", args: { workspaceId: "ws-1" } }],
       }),
     ];
 
@@ -199,11 +199,11 @@ describe("the checkpoint-to-UI converter", () => {
       new AIMessage({
         id: "m-1",
         content: "",
-        tool_calls: [{ id: "call-1", name: "doc.read", args: { workspaceId: "ws-1" } }],
+        tool_calls: [{ id: "call-1", name: "doc_read", args: { workspaceId: "ws-1" } }],
       }),
       new ToolMessage({
         tool_call_id: "call-1",
-        name: "doc.read",
+        name: "doc_read",
         content: JSON.stringify({
           ok: false,
           code: "unavailable",
@@ -221,7 +221,7 @@ describe("the checkpoint-to-UI converter", () => {
     const part = toUiMessages(messages).at(0)?.parts.at(0);
     expect(part).toMatchObject({
       state: "output-error",
-      type: "tool-doc.read",
+      type: "tool-doc_read",
       errorText: "The document service is not answering.",
     });
     expect(part).not.toHaveProperty("output");
@@ -232,11 +232,11 @@ describe("the checkpoint-to-UI converter", () => {
       new AIMessage({
         id: "m-1",
         content: "",
-        tool_calls: [{ id: "call-1", name: "doc.read", args: {} }],
+        tool_calls: [{ id: "call-1", name: "doc_read", args: {} }],
       }),
       new ToolMessage({
         tool_call_id: "call-1",
-        name: "doc.read",
+        name: "doc_read",
         content: JSON.stringify({
           ok: false,
           code: "cancelled",
@@ -259,8 +259,8 @@ describe("the dangling-call repair", () => {
       new AIMessage({
         content: "",
         tool_calls: [
-          { id: "call-answered", name: "doc.read", args: {} },
-          { id: "call-orphan", name: "doc.read", args: {} },
+          { id: "call-answered", name: "doc_read", args: {} },
+          { id: "call-orphan", name: "doc_read", args: {} },
         ],
       }),
       new ToolMessage({ tool_call_id: "call-answered", content: "{}" }),
@@ -276,7 +276,7 @@ describe("the dangling-call repair", () => {
     const messages = [
       new AIMessage({
         content: "",
-        tool_calls: [{ id: "call-1", name: "doc.read", args: {} }],
+        tool_calls: [{ id: "call-1", name: "doc_read", args: {} }],
       }),
       new ToolMessage({ tool_call_id: "call-1", content: "{}" }),
     ];

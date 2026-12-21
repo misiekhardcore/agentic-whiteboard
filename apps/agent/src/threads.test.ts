@@ -4,7 +4,7 @@ import { MemorySaver } from "@langchain/langgraph";
 import type { ThreadRecord, ThreadStores } from "@v2/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createAgentGraph, readCheckpoint } from "./agent/graph";
+import { createAgentGraph, readCheckpoint, readPlanState } from "./agent/graph";
 import type { AgentGraphDependencies } from "./agent/graph";
 import type { ToolCatalog } from "./agent/tools";
 import { createAgentServer } from "./server";
@@ -74,9 +74,9 @@ function memoryThreads(initial: ThreadRecord[], events: string[] = []) {
   const store: ThreadStores = {
     findById: (id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
     listForMember: () => Promise.resolve({ threads: [], nextCursor: null, total: 0 }),
-    create: () => Promise.reject(new Error("chat.thread.create is not the agent's")),
-    rename: () => Promise.reject(new Error("chat.thread.rename is not the agent's")),
-    setArchived: () => Promise.reject(new Error("chat.thread.archive is not the agent's")),
+    create: () => Promise.reject(new Error("chat_thread_create is not the agent's")),
+    rename: () => Promise.reject(new Error("chat_thread_rename is not the agent's")),
+    setArchived: () => Promise.reject(new Error("chat_thread_archive is not the agent's")),
     touch: () => Promise.resolve(),
     nameFromFirstMessage: () => Promise.resolve(),
     remove: (id) => {
@@ -217,12 +217,21 @@ async function seedCheckpoint(
   checkpointer: MemorySaver,
   conversationId: string,
   messages: BaseMessage[],
+  plan?: { title: string; steps: { title: string; status: "done" | "running" | "pending" }[] },
 ) {
   await createAgentGraph(graphDeps(checkpointer, conversationId)).updateState(
     { configurable: { thread_id: conversationId } },
-    { messages, outcome: null },
+    { messages, outcome: null, plan },
   );
 }
+
+const seededPlan = {
+  title: "Cached plan",
+  steps: [
+    { title: "Done step", status: "done" as const },
+    { title: "Next step", status: "running" as const },
+  ],
+};
 
 describe("branching and editing a thread's checkpoint", () => {
   it("copies the transcript through a reply and marks the copied prompts as history", async () => {
@@ -370,5 +379,95 @@ describe("branching and editing a thread's checkpoint", () => {
     );
 
     expect(response.status).toBe(404);
+  });
+
+  it("copies the plan when a branch starts at the head of the thread", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(
+      checkpointer,
+      "thread-1",
+      [
+        new HumanMessage({ id: "m1", content: "Plan the schema" }),
+        new AIMessage({ id: "a1", content: "Here is the plan." }),
+      ],
+      seededPlan,
+    );
+
+    const response = await withServer(
+      { store: memoryStubs().store, model: null, checkpointer },
+      (url) =>
+        call(`${url}/threads/branch-1/fork`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
+        }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await readPlanState(graphDeps(checkpointer, "branch-1"))).toEqual(seededPlan);
+  });
+
+  it("rebuilds the plan when a branch starts before the head of the thread", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(
+      checkpointer,
+      "thread-1",
+      [
+        new HumanMessage({ id: "m1", content: "Plan the schema" }),
+        new AIMessage({ id: "a1", content: "Here is the plan." }),
+      ],
+      seededPlan,
+    );
+
+    const response = await withServer(
+      { store: memoryStubs().store, model: null, checkpointer },
+      (url) =>
+        call(`${url}/threads/branch-1/fork`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "m1" }),
+        }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await readPlanState(graphDeps(checkpointer, "branch-1"))).toBeNull();
+  });
+
+  it("rebuilds the plan when a prompt is edited after mid-execution messages", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(
+      checkpointer,
+      "thread-1",
+      [
+        new HumanMessage({ id: "m1", content: "Plan the schema" }),
+        new AIMessage({
+          id: "a1",
+          content: "",
+          tool_calls: [
+            {
+              id: "call-1",
+              name: "doc_read",
+              args: { workspaceId: "ws-1", view: { kind: "outline" } },
+            },
+          ],
+        }),
+        new AIMessage({ id: "a2", content: "Mid-execution result." }),
+        new HumanMessage({ id: "m2", content: "Now the cache" }),
+      ],
+      seededPlan,
+    );
+
+    const response = await withServer(
+      { store: memoryStubs().store, model: null, checkpointer },
+      (url) =>
+        call(`${url}/threads/thread-1/rewind`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ messageId: "m2" }),
+        }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await readPlanState(graphDeps(checkpointer, "thread-1"))).toBeNull();
   });
 });

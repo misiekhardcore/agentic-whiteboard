@@ -16,7 +16,7 @@ export const listWorkspaces = defineCapability<
   { workspaces: WorkspaceSummaryRecord[]; nextCursor: string | null; total: number },
   { organizationId: string }
 >({
-  name: "workspace.list",
+  name: "workspace_list",
   description: "List workspaces, newest first: one page with nextCursor and total.",
   input: z.object({
     includeArchived: z.boolean().optional(),
@@ -25,7 +25,7 @@ export const listWorkspaces = defineCapability<
   }),
   authorize: (context) => {
     const resource = { organizationId: context.actor.organizationId, archived: false };
-    return can(context.actor, "workspace.read", resource)
+    return can(context.actor, "workspace_read", resource)
       ? { organizationId: resource.organizationId }
       : null;
   },

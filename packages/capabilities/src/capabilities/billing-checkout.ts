@@ -16,7 +16,7 @@ export const billingCheckout = defineCapability<
   { clientSecret: string },
   BillingContext | typeof AGENT_CALL
 >({
-  name: "billing.checkout",
+  name: "billing_checkout",
   description: "Start an embedded checkout for a paid plan and the organization seat count.",
   input: z.object({
     planId: z.enum(PLAN_IDS),
@@ -30,7 +30,7 @@ export const billingCheckout = defineCapability<
     return context.billing.context({ memberId: person.memberId });
   },
   run: async (context, input, billing) => {
-    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing.checkout"]);
+    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing_checkout"]);
 
     const resource = {
       ownerType: billing.owner.ownerType,
@@ -38,7 +38,7 @@ export const billingCheckout = defineCapability<
       role: billing.role,
     };
 
-    if (!can(context.actor, "billing.manage", resource)) {
+    if (!can(context.actor, "billing_manage", resource)) {
       return refusal("forbidden", "Only an owner or admin can change the plan.");
     }
 

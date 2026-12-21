@@ -12,7 +12,7 @@ export const deleteWorkspace = defineCapability<
   { workspaceId: string; deleted: true },
   WorkspaceRecord
 >({
-  name: "workspace.delete",
+  name: "workspace_delete",
   description:
     "Delete a workspace with its document and canvas; its activity rows stay. This cannot be undone, and archiving keeps the work instead.",
   approval: "always",
@@ -21,7 +21,7 @@ export const deleteWorkspace = defineCapability<
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
-    return can(context.actor, "workspace.write", workspace) ? workspace : null;
+    return can(context.actor, "workspace_write", workspace) ? workspace : null;
   },
   run: async (context, input, workspace) => {
     const actorUserId =

@@ -73,7 +73,7 @@ the log is what says what it was.
 
 ## Consequences
 
-- `workspace.update` and its peers pass an audit subject, so every caller that
+- `workspace_update` and its peers pass an audit subject, so every caller that
   writes a workspace names the actor once; the store writes the row in the same
   transaction as the field change.
 - A document or canvas capability declares its surface once, through

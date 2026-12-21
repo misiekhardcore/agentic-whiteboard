@@ -14,7 +14,7 @@ export const restoreWorkspace = defineCapability<
   { workspaceId: string; archived: false },
   WorkspaceRecord
 >({
-  name: "workspace.restore",
+  name: "workspace_restore",
   description:
     "Restore an archived workspace so its document accepts writes again; it takes a workspace slot back.",
   ownerRecordsChange: true,
@@ -22,7 +22,7 @@ export const restoreWorkspace = defineCapability<
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
-    return can(context.actor, "workspace.write", workspace) ? workspace : null;
+    return can(context.actor, "workspace_write", workspace) ? workspace : null;
   },
   run: async (context, _input, workspace) => {
     const actorUserId =

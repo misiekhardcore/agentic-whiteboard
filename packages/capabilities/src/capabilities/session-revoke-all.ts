@@ -11,7 +11,7 @@ export const sessionRevokeAll = defineCapability<
   { signedOut: true },
   PersonProfile | typeof AGENT_CALL
 >({
-  name: "session.revokeAll",
+  name: "session_revokeAll",
   description: "End every session of the person.",
   input: z.object({}),
   authorize: async (context) => {
@@ -21,7 +21,7 @@ export const sessionRevokeAll = defineCapability<
   },
   run: async (context, _input, profile) => {
     if (profile === AGENT_CALL) {
-      return refusal("forbidden", AGENT_ANSWERS["session.revokeAll"]);
+      return refusal("forbidden", AGENT_ANSWERS["session_revokeAll"]);
     }
 
     const people = context.people;
@@ -29,7 +29,7 @@ export const sessionRevokeAll = defineCapability<
       return refusal("unavailable", "The profile is not available here.");
     }
 
-    if (!can(context.actor, "session.revokeAll", { userId: profile.userId })) {
+    if (!can(context.actor, "session_revokeAll", { userId: profile.userId })) {
       return refusal("forbidden", "You can only end your own sessions.");
     }
 

@@ -53,10 +53,10 @@ function gateway(overrides: Partial<BillingGateway> = {}): BillingGateway {
   return {
     context: () => Promise.resolve(personalBilling),
     records: () => Promise.resolve(emptyRecords()),
-    checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
-    portal: () => Promise.reject(new Error("billing.portal was not expected")),
-    reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
-    settleRun: () => Promise.reject(new Error("run.settle was not expected")),
+    checkout: () => Promise.reject(new Error("billing_checkout was not expected")),
+    portal: () => Promise.reject(new Error("billing_portal was not expected")),
+    reserveCredits: () => Promise.reject(new Error("run_reserve was not expected")),
+    settleRun: () => Promise.reject(new Error("run_settle was not expected")),
     ...overrides,
   };
 }
@@ -69,7 +69,7 @@ function context(actor: Actor, billing: BillingGateway): CapabilityContext {
   };
 }
 
-describe("billing.read", () => {
+describe("billing_read", () => {
   it("puts a brand-new personal organization on the free plan with the catalog credits", async () => {
     const result = await invoke(billingRead, context(person, gateway()), {});
 

@@ -41,7 +41,7 @@ export const preferencesUpdate = defineCapability<
   Preferences,
   PersonProfile | typeof AGENT_CALL
 >({
-  name: "preferences.update",
+  name: "preferences_update",
   description: "Change the person's theme, time zone, read aloud switch and voice.",
   input: preferencesInput,
   authorize: async (context) => {
@@ -51,7 +51,7 @@ export const preferencesUpdate = defineCapability<
   },
   run: async (context, input, profile) => {
     if (profile === AGENT_CALL) {
-      return refusal("forbidden", AGENT_ANSWERS["preferences.update"]);
+      return refusal("forbidden", AGENT_ANSWERS["preferences_update"]);
     }
 
     const people = context.people;
@@ -59,7 +59,7 @@ export const preferencesUpdate = defineCapability<
       return refusal("unavailable", "The profile is not available here.");
     }
 
-    if (!can(context.actor, "preferences.update", { userId: profile.userId })) {
+    if (!can(context.actor, "preferences_update", { userId: profile.userId })) {
       return refusal("forbidden", "You can only change your own preferences.");
     }
 

@@ -12,7 +12,7 @@ export const mediaDelete = defineCapability<
   { id: string; deleted: true },
   MediaRow | typeof AGENT_CALL
 >({
-  name: "media.delete",
+  name: "media_delete",
   description: "Remove one of the actor's own uploaded images, its bytes and its row together.",
   input: z.object({ id: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -22,7 +22,7 @@ export const mediaDelete = defineCapability<
     const row = await context.mediaRows.findById(input.id);
     if (row === null) return null;
 
-    return can(context.actor, "media.delete", row) ? row : null;
+    return can(context.actor, "media_delete", row) ? row : null;
   },
   run: async (context, _input, row) => {
     if (row === AGENT_CALL) {

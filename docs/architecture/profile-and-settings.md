@@ -4,8 +4,8 @@ Status: accepted
 Date: 2026-12-13
 
 The person and the organization are editable, and each edit is a capability whose
-`can()` rule holds the answer. `profile.update` and `preferences.update` change
-the person behind the call; `organization.update` changes the shared organization,
+`can()` rule holds the answer. `profile_update` and `preferences_update` change
+the person behind the call; `organization_update` changes the shared organization,
 where the owner renames it and an owner or admin changes its picture. The
 organization address stays a UUID minted at creation, and a request that names it is
 refused rather than ignored.
@@ -23,8 +23,8 @@ count cannot see whether the prompt still fits.
 
 ## A picture is an uploaded image
 
-`media` stores one image for a workspace and its rule needs `workspace.write`, so
-a picture is not a workspace file. `profile.update` and `organization.update`
+`media` stores one image for a workspace and its rule needs `workspace_write`, so
+a picture is not a workspace file. `profile_update` and `organization_update`
 put the bytes in the same media storage through `storeImage` and keep the address
 it answers, `/api/media/<id>`, on `user.image` or `organization.logo`. The types
 are the media allow-list and the cap is 512 KB. `/api/media/[id]` reads the row
@@ -44,7 +44,7 @@ paints in the person's choice. `next-themes` runs its own inline script, so
 `localStorage` wins over the default. The preferences form holds the theme, time zone,
 read-aloud switch and voice in one form with one Save preferences button; they
 are one `Preferences` value on the profile and save together through one
-`preferences.update` capability and one `updatePreferences` writer. The theme
+`preferences_update` capability and one `updatePreferences` writer. The theme
 select is a plain form field; the save writes the value to the settings row and
 the form calls `setTheme` when the saved value changes, so the page switches
 without a reload. The other areas mount the same provider without a
@@ -52,7 +52,7 @@ stored theme, and the app keeps no `theme` cookie.
 
 ## The organization menu holds the organizations, settings and sign out
 
-`organization.list` returns every organization the person belongs to with their role and
+`organization_list` returns every organization the person belongs to with their role and
 marks the active one. The header has one menu, opened from the avatar and the
 person's name: it shows the person, then that list, then Settings and Sign out.
 Switching writes the session's active organization so the next navigation
@@ -67,7 +67,7 @@ password lives on a `credential` row. A person who joined with Google or GitHub 
 so `person.changePassword` has nothing to compare the current password with.
 `ProfileStore.hasPassword` answers that question, the gateway turns a missing
 credential row into `"no-password"`, and the capability refuses with `conflict`
-when a caller asks anyway. `profile.read` returns `hasPassword` as part of the
+when a caller asks anyway. `profile_read` returns `hasPassword` as part of the
 profile, so the settings page shows the change form only to the person who has
 one. Everyone else reads a sentence that sends them to Forgot password, which
 mints the credential row, and keeps the Sign out everywhere button beside it.
