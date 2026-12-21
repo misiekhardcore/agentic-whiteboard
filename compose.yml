@@ -1,0 +1,159 @@
+name: agentic-whiteboard
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-app-security: &app-security
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  logging: *logging
+
+services:
+  migrate:
+    image: agentic-whiteboard:${TAG}
+    pull_policy: never
+    restart: "no"
+    command: ["node", "packages/db/dist/migrate.js"]
+    mem_limit: 256m
+    env_file: .env
+    environment:
+      NODE_ENV: production
+    networks:
+      default:
+      supabase:
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging: *logging
+
+  web:
+    <<: *app-security
+    image: agentic-whiteboard:${TAG}
+    pull_policy: never
+    restart: unless-stopped
+    command: ["node", "apps/web/server.js"]
+    mem_limit: 512m
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      WEB_URL: https://${APP_HOSTNAME:?APP_HOSTNAME is required}
+      NEXT_PUBLIC_SITE_URL: https://${APP_HOSTNAME:?APP_HOSTNAME is required}
+      AGENT_URL: http://agent:3002
+      DOC_SERVICE_URL: wss://${APP_HOSTNAME:?APP_HOSTNAME is required}/doc
+      DOC_SERVICE_INTERNAL_URL: http://collab:3003
+      CANVAS_SERVICE_URL: wss://${APP_HOSTNAME:?APP_HOSTNAME is required}/canvas
+      CANVAS_SERVICE_INTERNAL_URL: http://collab:3004
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/sign-in').then((response) => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1));",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      default:
+      supabase:
+      proxy:
+        aliases: [web]
+
+  agent:
+    <<: *app-security
+    image: agentic-whiteboard:${TAG}
+    pull_policy: never
+    restart: unless-stopped
+    command: ["node", "apps/agent/dist/index.js"]
+    mem_limit: 768m
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      AGENT_PORT: "3002"
+      DOC_SERVICE_URL: wss://${APP_HOSTNAME:?APP_HOSTNAME is required}/doc
+      DOC_SERVICE_INTERNAL_URL: http://collab:3003
+      CANVAS_SERVICE_URL: wss://${APP_HOSTNAME:?APP_HOSTNAME is required}/canvas
+      CANVAS_SERVICE_INTERNAL_URL: http://collab:3004
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3002/health').then((response) => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1));",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      default:
+      supabase:
+      proxy:
+        aliases: [agent]
+
+  collab:
+    <<: *app-security
+    image: agentic-whiteboard:${TAG}
+    pull_policy: never
+    restart: unless-stopped
+    command: ["node", "apps/collab/dist/index.js"]
+    mem_limit: 512m
+    stop_grace_period: 60s
+    deploy:
+      replicas: 1
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DOC_PORT: "3003"
+      CANVAS_PORT: "3004"
+      CANVAS_SYNC_DATA_DIR: /app/data/canvas
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    volumes:
+      - canvas-data:/app/data/canvas
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "Promise.all([fetch('http://127.0.0.1:3003/health'), fetch('http://127.0.0.1:3004/health')]).then((responses) => { if (responses.some((response) => !response.ok)) process.exit(1); }).catch(() => process.exit(1));",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      default:
+      supabase:
+      proxy:
+        aliases: [collab]
+
+volumes:
+  canvas-data:
+
+networks:
+  proxy:
+    external: true
+  supabase:
+    external: true
+    name: supabase_default

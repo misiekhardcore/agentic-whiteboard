@@ -26,6 +26,7 @@
     "start:agent": "pnpm --filter @v2/agent start",
     "start:collab": "pnpm --filter @v2/collab start",
     "build:web": "pnpm --filter @v2/web build",
+    "build:db": "pnpm --filter @v2/db build",
     "build:agent": "pnpm --filter @v2/agent build",
     "build:collab": "pnpm --filter @v2/collab build",
     "test:web": "pnpm --filter @v2/web test",

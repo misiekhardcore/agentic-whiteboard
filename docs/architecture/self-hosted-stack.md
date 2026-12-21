@@ -23,7 +23,7 @@ only database.
 
 | Concern    | Decision                                                                                                              |
 | ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| Compose    | One file, `supabase/docker-compose.yml`: studio, api-gw, rest, realtime, minio, storage, imgproxy, meta, db and the mail catcher. The repository has no other compose file. |
+| Compose    | Two files: `supabase/docker-compose.yml` starts the stack (studio, api-gw, rest, realtime, minio, storage, imgproxy, meta, db and the mail catcher) and is the only one that starts a database; root `compose.yml` starts the app services (`web`, `agent`, `collab`, one-shot `migrate`) and reaches the stack over the external `supabase_default` network. See [deployment](deployment.md). |
 | Entry      | The Envoy gateway on `:8000` is the only public entry point. Clients hold the opaque `sb_` keys; the gateway matches them and rewrites the request with a pre-signed ES256 token, and every service verifies against the one EC public key in `JWT_JWKS`. There is no legacy key generation and no shared secret a client could hold. |
 | Database   | One database, `agentic_whiteboard_v2`, on `127.0.0.1:54322`. `pnpm db:up` writes the app's single connection string into the workspace `.env`. |
 | Mail       | The stack's mail catcher: SMTP on `:2500`, Inbucket at `:9002`. There is no second mail catcher.                    |
@@ -45,10 +45,8 @@ table-driven membership question Realtime asks, so it cannot drift from `can()`.
   change to them is invisible on a cluster created earlier. `pnpm db:reset` is
   the one-command recreation, and `supabase/README.md` says so next to
   the instruction.
-- The stack is nine containers. CI keeps format, lint, typecheck, unit tests and
-  the build on the cheap path, and gives the stack its own job for the suites
-  that need a real Postgres.
-- Hosting, proxying, backups and health endpoints remain the L8 epic.
+- The stack is nine containers. CI keeps format, lint, typecheck, unit tests and the build on the cheap path, and gives the stack its own job for the suites that need a real Postgres.
+- The app adds one Compose file on the home server; hosting and delivery are recorded in [deployment](deployment.md), while backups and the rest of the L8 epic remain open.
 
 ## Revision 2026-12-14: every image is pinned by digest
 
