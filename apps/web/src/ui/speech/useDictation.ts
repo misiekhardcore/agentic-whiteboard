@@ -35,7 +35,7 @@ export type Dictation = {
 };
 
 function browserSupportsSpeech(): boolean {
-  return Boolean(window.SpeechRecognition ?? window.webkitSpeechRecognition);
+  return !!window.SpeechRecognition || !!window.webkitSpeechRecognition;
 }
 
 export function useDictation({ onDraftChange, textareaRef }: DictationField): Dictation {

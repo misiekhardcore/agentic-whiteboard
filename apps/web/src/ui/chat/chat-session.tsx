@@ -235,7 +235,7 @@ function useChatSessionValue({
 
   const send = useCallback(
     async (
-      submission: { text: string; files: readonly File[] },
+      submission: { text: string; files: FileList },
       context: ChatSurfaceContext | null,
     ): Promise<void> => {
       if (submission.files.length > 0) {

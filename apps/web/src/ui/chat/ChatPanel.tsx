@@ -437,10 +437,7 @@ export function ChatPanel({
                 onValueChange={setDraft}
                 onSubmit={(submission) => {
                   if (dictation.isListening) dictation.commit();
-                  void session.send(
-                    { text: submission.text, files: Array.from(submission.files) },
-                    context,
-                  );
+                  void session.send(submission, context);
                 }}
                 onStop={speech.stopPrompt}
                 status={status}

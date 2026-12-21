@@ -83,7 +83,7 @@ export function OrganizationMenu({
                         <span className="truncate">{organization.name}</span>
                         <span className="text-muted-foreground text-xs">{roleLabel(option)}</span>
                       </span>
-                      {Boolean(option.active) && <Check aria-hidden className="ms-auto" />}
+                      {!!option.active && <Check aria-hidden className="ms-auto" />}
                     </button>
                   </form>
                 </DropdownMenuItem>

@@ -24,7 +24,7 @@ const mediaBucket = process.env.MEDIA_BUCKET ?? "media";
 const mediaServiceKey =
   process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "e2e-service-key";
 const chromiumExecutable = process.env.E2E_CHROMIUM_EXECUTABLE;
-const skipWebServer = Boolean(process.env.E2E_SKIP_WEB_SERVER);
+const skipWebServer = !!process.env.E2E_SKIP_WEB_SERVER;
 
 process.env.CANVAS_SERVICE_INTERNAL_URL = `http://127.0.0.1:${canvasPort}`;
 process.env.CANVAS_SERVICE_SECRET = canvasSecret;
