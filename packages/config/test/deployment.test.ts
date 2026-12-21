@@ -43,7 +43,7 @@ const serviceImages = [
     name: "agent",
     dockerfile: "apps/agent/Dockerfile",
     build: "pnpm --filter @v2/agent build",
-    copies: ["apps/agent/dist/index.js"],
+    copies: ["apps/agent/dist/index.js", "apps/agent/dist/help-cli.js", "docs/help"],
   },
   {
     name: "collab",
@@ -366,5 +366,7 @@ describe("the web build output", () => {
     };
 
     expect(agent.scripts.build).toContain("createRequire");
+    expect(agent.scripts.build).toContain("src/help/cli-main.ts");
+    expect(agent.scripts.build).toContain("dist/help-cli.js");
   });
 });

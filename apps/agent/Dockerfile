@@ -27,6 +27,8 @@ ENV NODE_ENV=production \
     HOME=/home/app
 
 COPY --from=builder --chown=app:nodejs /app/apps/agent/dist/index.js ./apps/agent/dist/index.js
+COPY --from=builder --chown=app:nodejs /app/apps/agent/dist/help-cli.js ./apps/agent/dist/help-cli.js
+COPY --from=builder --chown=app:nodejs /app/docs/help ./docs/help
 
 RUN install -d -o app -g nodejs /home/app
 
