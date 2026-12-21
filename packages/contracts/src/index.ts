@@ -26,7 +26,7 @@ export type {
 export { readApplyRequest } from "./apply-request";
 export type { ApplyRequest } from "./apply-request";
 export { AGENT_RUN_STATUSES, isAgentRunStatus, isApprovalDecision, readAgentThread } from "./agent";
-export type { AgentApprovalView, AgentRunStatus, AgentThread, ApprovalDecision } from "./agent";
+export type { AgentRunStatus, AgentThread, ApprovalDecision } from "./agent";
 export type { Actor, AgentActor, UserActor } from "./actor";
 export { APPROVAL_KINDS } from "./capability";
 export type {

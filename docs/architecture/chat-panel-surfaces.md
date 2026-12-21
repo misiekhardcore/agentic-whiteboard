@@ -85,7 +85,7 @@ examples below the composer.
 The session state moved out of `chat-session.tsx` into
 `chat-run-state.ts`, a reducer in the pattern `chat-threads-state.ts` already
 uses. The hook keeps the effects and the calls; the reducer owns the run, the
-approvals, the draft and the notices, and `chat-run-state.test.ts` fixes what
+decision state, the draft and the notices, and `chat-run-state.test.ts` fixes what
 survives a thread load and a clear.
 
 ## Revision 2026-12-15: the session reconciles when the stream ends
@@ -154,7 +154,7 @@ or message actions.
 | Package | `apps/web` depends on `@konopskidev/ui` `^0.20.0` and `streamdown` 2.8.3; `globals.css` imports `@konopskidev/ui/streamdown.css` and adds `@source "../node_modules/streamdown/dist/*.js";` itself, because Streamdown's stylesheet carries only its keyframes. | 0.20.0 supplies the AI Elements family, and `Response` and `Chat` need Streamdown's opt-in stylesheet. |
 | Message | `ChatMessage` composes `Message` and `MessageContent` from `ai/message`, with `Reasoning`, `Response`, `Tool`, `MessageActions`, `Sources` and `Checkpoint`; the user prompt sits in the message bubble, and the fork marker is a `Checkpoint`. | The transcript follows the AI Elements composition, so the library owns the parts' look and the app owns message actions and branch markers. |
 | Sources | `sourceItemsOf(message)` collects the `source-url` parts and the message renders `Sources` under its parts. | The library owns the source parsing and the collapsible list, so the app does not carry a second copy. |
-| Approvals | A parked call is marked `approval-requested` in the agent's thread read and the `Tool` row renders its approval; `ApprovalCard` is removed. `ChatMessage` passes `approvalUnavailable` for a read-only call and keeps the Reject and revision-note labels. | AI Elements puts the approval inside the tool call that parked, and the read model carries the descriptor the card needs. |
+| Approvals | Approvals follow the AI SDK shape: the approval lives on the parked tool part, `state: "approval-requested"` with `approval: { id, descriptor, unavailableReason? }`, and `AgentThread` has no separate approvals list. The `Tool` row renders it; `ChatMessage` reads the unavailable reason from the part and keeps the Reject and revision-note labels; `onDecide` takes the tool call id and the session sends the current run id. `ApprovalCard` is removed. | One source for a pending decision: the message part the person sees. The app-owned `unavailableReason` rides in the approval object next to the AI SDK's `descriptor`. |
 | Suggestions | `ChatPanel` renders the library `Suggestion` for example prompts, disabled while dictation listens; the local `ExampleChips` is removed. | The library already ships the suggestion control over the same draft callback. |
 | Empty state | `ChatEmptyState` wraps the empty sentence in the library `Empty` primitives. | The empty surface uses the same house primitive as the other empty states. |
 

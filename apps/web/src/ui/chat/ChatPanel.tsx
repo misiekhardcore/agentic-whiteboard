@@ -116,7 +116,6 @@ export function ChatPanel({
   const publish = canvasActions?.publish;
   const {
     messages,
-    approvals,
     decide,
     decisionError,
     draft,
@@ -364,7 +363,6 @@ export function ChatPanel({
                             onRetry={retryReply}
                             onStop={speech.cancel}
                             speaking={speech.speakingId === message.id}
-                            approvals={approvals}
                             onDecide={decide}
                           />
                         </MessageScrollerItem>

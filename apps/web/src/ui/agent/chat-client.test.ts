@@ -7,7 +7,6 @@ const thread = {
   messages: [],
   status: "idle",
   abortReason: null,
-  approvals: [],
 };
 
 function answers(body: unknown, status = 200): void {
@@ -32,9 +31,9 @@ describe("fetchThread", () => {
     await expect(fetchThread("thread-1")).resolves.toEqual(thread);
   });
 
-  it("shows a message instead of repairing a payload with no approvals list", async () => {
-    const { approvals, ...unlisted } = thread;
-    void approvals;
+  it("shows a message instead of repairing a payload with no messages list", async () => {
+    const { messages, ...unlisted } = thread;
+    void messages;
     answers(unlisted);
 
     await expect(fetchThread("thread-1")).resolves.toEqual({

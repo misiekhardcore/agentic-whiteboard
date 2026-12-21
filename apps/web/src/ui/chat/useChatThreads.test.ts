@@ -88,7 +88,6 @@ function agentThread(id: string): AgentThread {
     runId: null,
     status: "idle",
     abortReason: null,
-    approvals: [],
     messages: [],
   };
 }

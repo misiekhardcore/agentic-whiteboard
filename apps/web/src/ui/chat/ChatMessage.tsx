@@ -9,7 +9,7 @@ import { Sources, sourceItemsOf } from "@konopskidev/ui/components/ai/sources";
 import { Tool } from "@konopskidev/ui/components/ai/tool";
 import { MessageGroup } from "@konopskidev/ui/components/message";
 import { CHAT_BRANCH_MARKER } from "@v2/contracts";
-import type { AgentApprovalView, ApprovalDecision } from "@v2/contracts";
+import type { ApprovalDecision } from "@v2/contracts";
 import { isToolUIPart } from "ai";
 import type { UIMessage } from "ai";
 
@@ -17,6 +17,14 @@ import { actionTextOf } from "./agent-transcript";
 
 async function copyMessage(value: string): Promise<void> {
   await navigator.clipboard.writeText(value);
+}
+
+function approvalUnavailableOf(part: { approval?: unknown }): string | undefined {
+  const approval = part.approval;
+  if (typeof approval !== "object" || approval === null) return undefined;
+
+  const reason = (approval as { unavailableReason?: unknown }).unavailableReason;
+  return typeof reason === "string" && reason.length > 0 ? reason : undefined;
 }
 
 export function ChatMessage({
@@ -31,7 +39,6 @@ export function ChatMessage({
   onRetry,
   onStop,
   speaking = false,
-  approvals,
   onDecide,
 }: {
   message: UIMessage;
@@ -45,8 +52,7 @@ export function ChatMessage({
   onRetry?: () => void;
   onStop?: () => void;
   speaking?: boolean;
-  approvals?: readonly AgentApprovalView[];
-  onDecide?: (approval: AgentApprovalView, decision: ApprovalDecision) => void | Promise<void>;
+  onDecide?: (toolCallId: string, decision: ApprovalDecision) => void | Promise<void>;
 }) {
   const mine = message.role === "user";
   const sources = sourceItemsOf(message);
@@ -77,21 +83,18 @@ export function ChatMessage({
             }
 
             if (isToolUIPart(part)) {
-              const approval = approvals?.find(
-                (candidate) => candidate.toolCallId === part.toolCallId,
-              );
-              if (approval === undefined) return <Tool key={index} part={part} />;
+              if (part.state !== "approval-requested") return <Tool key={index} part={part} />;
 
               return (
                 <Tool
                   key={index}
                   part={part}
-                  approvalUnavailable={approval.unavailableReason ?? undefined}
-                  onApprove={() => onDecide?.(approval, { decision: "approve" })}
-                  onDeny={({ reason }) => {
+                  approvalUnavailable={approvalUnavailableOf(part)}
+                  onApprove={({ id }) => onDecide?.(id, { decision: "approve" })}
+                  onDeny={({ id, reason }) => {
                     const note = reason?.trim() ?? "";
                     return onDecide?.(
-                      approval,
+                      id,
                       note.length === 0 ? { decision: "reject" } : { decision: "revise", note },
                     );
                   }}

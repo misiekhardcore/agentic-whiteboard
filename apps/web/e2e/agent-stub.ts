@@ -252,7 +252,6 @@ const server = createServer((request, response) => {
       messages: transcripts.get(conversationId) ?? [],
       status: "idle",
       abortReason: null,
-      approvals: [],
     };
     sendJson(response, 200, thread);
     return;

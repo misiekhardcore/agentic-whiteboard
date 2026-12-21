@@ -32,37 +32,28 @@ function markup(): string {
   return renderToStaticMarkup(<ChatMessage message={assistant as never} />);
 }
 
-const approval = {
-  runId: "run-1",
-  toolCallId: "call_approval",
-  capability: "workspace.archive",
-  input: { workspaceId: "ws-1" },
-  description: "Archive a workspace; its document becomes read-only.",
-  unavailableReason: null,
-};
-
-const pendingApproval = {
-  id: "assistant-approval",
-  role: "assistant",
-  parts: [
-    {
-      type: "tool-workspace.archive",
-      toolCallId: "call_approval",
-      state: "approval-requested",
-      input: { workspaceId: "ws-1" },
-      approval: { id: "call_approval", descriptor: approval.description },
-    },
-  ],
-};
+const description = "Archive a workspace; its document becomes read-only.";
 
 function approvalMarkup(unavailableReason: string | null): string {
-  return renderToStaticMarkup(
-    <ChatMessage
-      message={pendingApproval as never}
-      approvals={[{ ...approval, unavailableReason }]}
-      onDecide={() => {}}
-    />,
-  );
+  const message = {
+    id: "assistant-approval",
+    role: "assistant",
+    parts: [
+      {
+        type: "tool-workspace.archive",
+        toolCallId: "call_approval",
+        state: "approval-requested",
+        input: { workspaceId: "ws-1" },
+        approval: {
+          id: "call_approval",
+          descriptor: description,
+          ...(unavailableReason === null ? {} : { unavailableReason }),
+        },
+      },
+    ],
+  };
+
+  return renderToStaticMarkup(<ChatMessage message={message as never} onDecide={() => {}} />);
 }
 
 describe("a chat message rendered with the AI Elements components", () => {

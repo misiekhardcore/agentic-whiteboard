@@ -1,6 +1,5 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
-import type { AgentApprovalView } from "@v2/contracts";
 import { isToolUIPart } from "ai";
 import type { UIDataTypes, UIMessage, UIMessagePart, UITools } from "ai";
 
@@ -123,11 +122,17 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   return rendered;
 }
 
+export type PendingApproval = {
+  toolCallId: string;
+  description: string;
+  unavailableReason: string | null;
+};
+
 export function withPendingApprovals(
   messages: readonly UIMessage[],
-  approvals: readonly AgentApprovalView[],
+  pending: readonly PendingApproval[],
 ): UIMessage[] {
-  const byCall = new Map(approvals.map((approval) => [approval.toolCallId, approval]));
+  const byCall = new Map(pending.map((approval) => [approval.toolCallId, approval]));
 
   return messages.map((message) => ({
     ...message,
@@ -140,7 +145,13 @@ export function withPendingApprovals(
       return {
         ...part,
         state: "approval-requested",
-        approval: { id: approval.toolCallId, descriptor: approval.description },
+        approval: {
+          id: approval.toolCallId,
+          descriptor: approval.description,
+          ...(approval.unavailableReason === null
+            ? {}
+            : { unavailableReason: approval.unavailableReason }),
+        },
       };
     }),
   }));

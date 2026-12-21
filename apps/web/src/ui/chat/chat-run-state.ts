@@ -1,4 +1,4 @@
-import type { AgentApprovalView, AgentThread } from "@v2/contracts";
+import type { AgentThread } from "@v2/contracts";
 
 export type ChatRun = Pick<AgentThread, "runId" | "status" | "abortReason">;
 
@@ -6,7 +6,6 @@ export const IDLE_RUN: ChatRun = { runId: null, status: "idle", abortReason: nul
 
 export type ChatRunState = {
   run: ChatRun;
-  approvals: AgentApprovalView[];
   deciding: string | null;
   decisionError: string | null;
   composerNotice: string | null;
@@ -16,7 +15,6 @@ export type ChatRunState = {
 
 export const initialChatRunState: ChatRunState = {
   run: IDLE_RUN,
-  approvals: [],
   deciding: null,
   decisionError: null,
   composerNotice: null,
@@ -25,7 +23,7 @@ export const initialChatRunState: ChatRunState = {
 };
 
 export type ChatRunAction =
-  | { type: "thread-shown"; run: ChatRun; approvals: AgentApprovalView[] }
+  | { type: "thread-shown"; run: ChatRun }
   | { type: "thread-cleared" }
   | { type: "deciding"; toolCallId: string | null }
   | { type: "decision-failed"; message: string }
@@ -37,9 +35,9 @@ export type ChatRunAction =
 export function chatRunReducer(state: ChatRunState, action: ChatRunAction): ChatRunState {
   switch (action.type) {
     case "thread-shown":
-      return { ...state, run: action.run, approvals: action.approvals, editingMessageId: null };
+      return { ...state, run: action.run, editingMessageId: null };
     case "thread-cleared":
-      return { ...state, run: IDLE_RUN, approvals: [], editingMessageId: null };
+      return { ...state, run: IDLE_RUN, editingMessageId: null };
     case "deciding":
       return {
         ...state,

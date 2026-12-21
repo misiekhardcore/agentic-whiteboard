@@ -22,7 +22,7 @@ import {
   isApprovalDecision,
   threadTitleFromMessage,
 } from "@v2/contracts";
-import type { AgentApprovalView, AgentRunStatus, AgentThread, AuditRecorder } from "@v2/contracts";
+import type { AgentRunStatus, AgentThread, AuditRecorder } from "@v2/contracts";
 import {
   createAgentStore,
   createBillingStore,
@@ -59,6 +59,7 @@ import {
   streamAgentTurn,
 } from "./agent/graph";
 import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
+import type { PendingApproval } from "./agent/messages";
 import {
   branchPrefix,
   lastHumanText,
@@ -920,16 +921,9 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       args: Record<string, unknown>;
       description: string;
     },
-  ): Promise<AgentApprovalView> {
-    const view = (
-      input: unknown,
-      description: string,
-      unavailableReason: string | null,
-    ): AgentApprovalView => ({
-      runId: run.id,
+  ): Promise<PendingApproval> {
+    const view = (description: string, unavailableReason: string | null): PendingApproval => ({
       toolCallId: call.toolCallId,
-      capability: call.capability,
-      input,
       description,
       unavailableReason,
     });
@@ -943,7 +937,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     } catch (error) {
       const reason =
         error instanceof Error ? error.message : "This change cannot be prepared right now.";
-      return view(call.args, reason, reason);
+      return view(reason, reason);
     }
 
     if (prepared.kind === "refused") {
@@ -952,12 +946,12 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
         typeof output.error === "string"
           ? output.error
           : "This change cannot be prepared right now.";
-      return view(call.args, reason, reason);
+      return view(reason, reason);
     }
 
     const member = await deps.store.actorStillValid(run.memberId);
     if (!member) {
-      return view(prepared.prepared.args, prepared.prepared.description, MEMBERSHIP_LOST);
+      return view(prepared.prepared.description, MEMBERSHIP_LOST);
     }
 
     const eligibility = await deps.catalog.availability({
@@ -966,11 +960,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       run: contextOf(run),
     });
 
-    return view(
-      prepared.prepared.args,
-      prepared.prepared.description,
-      eligibility.available ? null : eligibility.reason,
-    );
+    return view(prepared.prepared.description, eligibility.available ? null : eligibility.reason);
   }
 
   async function readThread(response: ServerResponse, conversationId: string): Promise<void> {
@@ -979,7 +969,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const status: AgentRunStatus = run?.status ?? "idle";
 
     let messages: AgentThread["messages"] = [];
-    let approvals: AgentApprovalView[] = [];
 
     if (deps.checkpointer !== null) {
       const graph = graphForThread(deps, conversationId);
@@ -987,8 +976,8 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
       if (run !== null && run.status === "awaiting_approval") {
         const parked = await pendingApprovals(graph);
-        approvals = await Promise.all(parked.map((call) => pendingView(deps, run, call)));
-        messages = withPendingApprovals(messages, approvals);
+        const pending = await Promise.all(parked.map((call) => pendingView(deps, run, call)));
+        messages = withPendingApprovals(messages, pending);
       }
     }
 
@@ -997,7 +986,6 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       messages,
       status,
       abortReason: run?.abortReason ?? null,
-      approvals,
     } satisfies AgentThread);
   }
 

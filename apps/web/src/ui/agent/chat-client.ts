@@ -1,7 +1,6 @@
 import type { RunBudget } from "@v2/capabilities";
 import {
   readAgentThread,
-  type AgentApprovalView,
   type AgentThread,
   type ApprovalDecision,
   type ChatThreadSummary,
@@ -189,18 +188,15 @@ export async function removeThread(id: string): Promise<{ deleted: true } | { er
 }
 
 export async function answerApproval(
-  approval: AgentApprovalView,
+  runId: string,
+  toolCallId: string,
   decision: ApprovalDecision,
 ): Promise<{ answered: true } | { error: string }> {
   try {
     const response = await fetch("/api/agent/approvals/decision", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        ...decision,
-        runId: approval.runId,
-        toolCallId: approval.toolCallId,
-      }),
+      body: JSON.stringify({ ...decision, runId, toolCallId }),
       cache: "no-store",
     });
 

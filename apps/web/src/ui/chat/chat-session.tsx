@@ -2,7 +2,7 @@
 
 import { useChat } from "@ai-sdk/react";
 import { CHANGE_KEYS } from "@v2/contracts";
-import type { AgentApprovalView, AgentThread, ApprovalDecision } from "@v2/contracts";
+import type { AgentThread, ApprovalDecision } from "@v2/contracts";
 import { DefaultChatTransport } from "ai";
 import type { UIMessage } from "ai";
 import {
@@ -101,8 +101,7 @@ function useChatSessionValue({
   });
 
   const [state, dispatch] = useReducer(chatRunReducer, initialChatRunState);
-  const { run, approvals, deciding, decisionError, composerNotice, draft, editingMessageId } =
-    state;
+  const { run, deciding, decisionError, composerNotice, draft, editingMessageId } = state;
   const [branching, setBranching] = useState<string | null>(null);
   const [readAloudChoice, setReadAloudChoice] = useState<{
     from: boolean;
@@ -180,7 +179,6 @@ function useChatSessionValue({
       dispatch({
         type: "thread-shown",
         run: { runId: thread.runId, status: thread.status, abortReason: thread.abortReason },
-        approvals: thread.approvals,
       });
     },
     [setMessages],
@@ -407,13 +405,14 @@ function useChatSessionValue({
     }, [reloadThreads]),
   );
 
-  async function decide(approval: AgentApprovalView, decision: ApprovalDecision): Promise<void> {
-    if (deciding !== null) return;
+  async function decide(toolCallId: string, decision: ApprovalDecision): Promise<void> {
+    const runId = run.runId;
+    if (deciding !== null || runId === null) return;
 
-    dispatch({ type: "deciding", toolCallId: approval.toolCallId });
+    dispatch({ type: "deciding", toolCallId });
 
     try {
-      const answer = await answerApproval(approval, decision);
+      const answer = await answerApproval(runId, toolCallId, decision);
 
       if ("error" in answer) {
         dispatch({ type: "decision-failed", message: answer.error });
@@ -453,7 +452,6 @@ function useChatSessionValue({
     error,
     stop,
     run,
-    approvals,
     deciding,
     decisionError,
     composerNotice,

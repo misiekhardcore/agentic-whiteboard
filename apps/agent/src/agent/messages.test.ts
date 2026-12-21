@@ -147,10 +147,7 @@ describe("the checkpoint-to-UI converter", () => {
 
     const rendered = withPendingApprovals(toUiMessages(messages), [
       {
-        runId: "run-1",
         toolCallId: "call-1",
-        capability: "workspace.archive",
-        input: { workspaceId: "ws-1" },
         description: "Archive a workspace; its document becomes read-only.",
         unavailableReason: null,
       },
@@ -168,6 +165,32 @@ describe("the checkpoint-to-UI converter", () => {
     expect(rendered.at(0)?.parts.at(1)).toMatchObject({
       toolCallId: "call-2",
       state: "input-available",
+    });
+  });
+
+  it("keeps the reason a parked call cannot be answered on the approval", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
+      }),
+    ];
+
+    const rendered = withPendingApprovals(toUiMessages(messages), [
+      {
+        toolCallId: "call-1",
+        description: "Archive a workspace; its document becomes read-only.",
+        unavailableReason: "You no longer have access to this workspace.",
+      },
+    ]);
+
+    expect(rendered.at(0)?.parts.at(0)).toMatchObject({
+      state: "approval-requested",
+      approval: {
+        id: "call-1",
+        unavailableReason: "You no longer have access to this workspace.",
+      },
     });
   });
 
