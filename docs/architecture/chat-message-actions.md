@@ -65,3 +65,11 @@ all.
 - Restoring the superseded turns a rewind discarded.
 - Branching into a different organization or person.
 - Re-running an older reply; editing its prompt is the way to do that.
+
+## Revision 2026-12-21: the actions and fork marker come from the kit
+
+The message row now renders the library `MessageActions` for copy, read aloud,
+retry, edit and branch, and the branch fork point renders the library
+`Checkpoint`. The rules above do not change: a prompt offers Edit, the newest
+failed reply offers Retry, every message offers Branch, and the app still owns
+the callbacks and the copied-history rules.

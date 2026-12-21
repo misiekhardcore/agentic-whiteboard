@@ -3,9 +3,8 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { EXAMPLE_PROMPTS } from "./chat-context";
 import { ChatHistoryList } from "./ChatHistoryList";
-import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+import { BranchOriginLink, ChatContextLine, ChatEmptyState } from "./ChatPromptParts";
 
 function thread(
   id: string,
@@ -99,24 +98,5 @@ describe("the chat panel parts", () => {
 
     expect(markup).toContain("<button");
     expect(markup).toContain("Branched from this message");
-  });
-
-  it("renders the dashboard example prompts as buttons", () => {
-    const markup = renderToStaticMarkup(
-      <ExampleChips prompts={EXAMPLE_PROMPTS} onPick={() => undefined} />,
-    );
-
-    for (const prompt of EXAMPLE_PROMPTS) {
-      expect(markup).toContain(prompt);
-    }
-    expect((markup.match(/<button/g) ?? []).length).toBe(EXAMPLE_PROMPTS.length);
-  });
-
-  it("disables example prompts while dictation is listening", () => {
-    const markup = renderToStaticMarkup(
-      <ExampleChips prompts={EXAMPLE_PROMPTS} disabled onPick={() => undefined} />,
-    );
-
-    expect((markup.match(/disabled=""/g) ?? []).length).toBe(EXAMPLE_PROMPTS.length);
   });
 });

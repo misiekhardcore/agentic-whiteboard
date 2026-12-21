@@ -3,6 +3,7 @@
 import { ChatError } from "@konopskidev/ui/components/ai/chat-error";
 import { PromptInput } from "@konopskidev/ui/components/ai/prompt-input";
 import { PromptQueue } from "@konopskidev/ui/components/ai/prompt-queue";
+import { Suggestion } from "@konopskidev/ui/components/ai/suggestion";
 import { TypingIndicator } from "@konopskidev/ui/components/ai/typing-indicator";
 import { Button } from "@konopskidev/ui/components/button";
 import {
@@ -32,14 +33,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { answerShowsContent } from "./agent-transcript";
-import { ApprovalCard } from "./ApprovalCard";
 import { useOptionalCanvasActions } from "./CanvasActions";
 import { runWorkspaceIdOf } from "./chat-context";
 import type { ChatSurfaceContext } from "./chat-context";
 import { useChatSession } from "./chat-session";
 import { ChatHistoryList } from "./ChatHistoryList";
 import { ChatMessage } from "./ChatMessage";
-import { BranchOriginLink, ChatContextLine, ChatEmptyState, ExampleChips } from "./ChatPromptParts";
+import { BranchOriginLink, ChatContextLine, ChatEmptyState } from "./ChatPromptParts";
 import { composerHint } from "./composer-hint";
 import { threadActions } from "./thread-actions";
 
@@ -364,22 +364,12 @@ export function ChatPanel({
                             onRetry={retryReply}
                             onStop={speech.cancel}
                             speaking={speech.speakingId === message.id}
+                            approvals={approvals}
+                            onDecide={decide}
                           />
                         </MessageScrollerItem>
                       );
                     })}
-
-                    {approvals.map((approval) => (
-                      <MessageScrollerItem
-                        key={approval.toolCallId}
-                        messageId={`approval-${approval.toolCallId}`}
-                      >
-                        <ApprovalCard
-                          approval={approval}
-                          onDecide={(decision) => void decide(approval, decision)}
-                        />
-                      </MessageScrollerItem>
-                    ))}
 
                     {decisionError !== null && <ChatError error={decisionError} />}
 
@@ -483,10 +473,11 @@ export function ChatPanel({
             {dictation.error !== null && <ChatError error={dictation.error} />}
             {readAloudError !== null && <ChatError error={readAloudError} />}
             {examples !== undefined && (
-              <ExampleChips
+              <Suggestion
+                suggestions={examples}
                 disabled={dictation.isListening}
-                prompts={examples}
-                onPick={(prompt) => setDraft(prompt)}
+                onSelect={(prompt) => setDraft(prompt)}
+                labels={{ suggestions: "Example prompts" }}
               />
             )}
           </div>

@@ -40,6 +40,14 @@ Two type-aware rules are configured rather than left at their defaults:
   keys, optional payment-form fields) and skips checkout with an explicit
   reason when the keys are absent.
 
+### JSX attribute expressions
+
+`react/jsx-no-leaked-render` is wrapped by the local `v2-react` rule in
+`@v2/config` so it checks JSX children only and skips JSX attribute values. The
+upstream autofix can add coercion around an attribute expression and corrupt the
+markup, while an attribute value is already handled by prop typing and the
+component contract.
+
 ### Two gates for the module boundaries
 
 Lint zones and `lib/architecture.test.ts` enforce the same dependency direction

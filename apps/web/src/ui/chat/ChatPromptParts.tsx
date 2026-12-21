@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@konopskidev/ui/components/button";
+import { Empty, EmptyDescription, EmptyHeader } from "@konopskidev/ui/components/empty";
 import { CHAT_BRANCH_ORIGIN } from "@v2/contracts";
 
 import { composerContextSentence, emptyChatSentence } from "./chat-context";
@@ -16,9 +17,11 @@ export function ChatContextLine({ context }: { context: ChatSurfaceContext | nul
 
 export function ChatEmptyState({ context }: { context: ChatSurfaceContext | null }) {
   return (
-    <p data-testid="chat-empty" className="text-sm text-muted-foreground">
-      {emptyChatSentence(context)}
-    </p>
+    <Empty data-testid="chat-empty" className="min-h-48 flex-1">
+      <EmptyHeader>
+        <EmptyDescription>{emptyChatSentence(context)}</EmptyDescription>
+      </EmptyHeader>
+    </Empty>
   );
 }
 
@@ -34,32 +37,5 @@ export function BranchOriginLink({ onOpen }: { onOpen: () => void }) {
     >
       {CHAT_BRANCH_ORIGIN}
     </Button>
-  );
-}
-
-export function ExampleChips({
-  prompts,
-  disabled = false,
-  onPick,
-}: {
-  prompts: readonly string[];
-  disabled?: boolean;
-  onPick: (prompt: string) => void;
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {prompts.map((prompt) => (
-        <Button
-          key={prompt}
-          type="button"
-          variant="outline"
-          size="xs"
-          disabled={disabled}
-          onClick={() => onPick(prompt)}
-        >
-          {prompt}
-        </Button>
-      ))}
-    </div>
   );
 }

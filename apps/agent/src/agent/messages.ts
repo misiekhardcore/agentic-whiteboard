@@ -1,5 +1,6 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
+import type { AgentApprovalView } from "@v2/contracts";
 import type { UIDataTypes, UIMessage, UIMessagePart, UITools } from "ai";
 
 import { reasoningTextOf } from "./reasoning";
@@ -119,6 +120,30 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   }
 
   return rendered;
+}
+
+export function withPendingApprovals(
+  messages: readonly UIMessage[],
+  approvals: readonly AgentApprovalView[],
+): UIMessage[] {
+  const byCall = new Map(approvals.map((approval) => [approval.toolCallId, approval]));
+
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) => {
+      if (!("toolCallId" in part) || typeof part.toolCallId !== "string") return part;
+      if (part.state !== "input-available") return part;
+
+      const approval = byCall.get(part.toolCallId);
+      if (approval === undefined) return part;
+
+      return {
+        ...part,
+        state: "approval-requested",
+        approval: { id: approval.toolCallId, descriptor: approval.description },
+      };
+    }),
+  }));
 }
 
 export type MessageSpan = {

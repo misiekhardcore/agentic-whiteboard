@@ -59,7 +59,13 @@ import {
   streamAgentTurn,
 } from "./agent/graph";
 import type { AgentGraphDependencies, AgentOutcome, AuthorityCheck, Usage } from "./agent/graph";
-import { branchPrefix, lastHumanText, messageTarget, toUiMessages } from "./agent/messages";
+import {
+  branchPrefix,
+  lastHumanText,
+  messageTarget,
+  toUiMessages,
+  withPendingApprovals,
+} from "./agent/messages";
 import {
   ModelBaseUrlMissingError,
   ModelKeyUnreadableError,
@@ -982,6 +988,7 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       if (run !== null && run.status === "awaiting_approval") {
         const parked = await pendingApprovals(graph);
         approvals = await Promise.all(parked.map((call) => pendingView(deps, run, call)));
+        messages = withPendingApprovals(messages, approvals);
       }
     }
 

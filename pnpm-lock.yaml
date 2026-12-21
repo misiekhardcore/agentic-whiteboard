@@ -361,8 +361,8 @@ importers:
         specifier: ^4.9.0
         version: 4.9.0(y-protocols@1.0.7(yjs@13.6.33))(yjs@13.6.33)
       '@konopskidev/ui':
-        specifier: file:/tmp/konopskidev-ui-0.18.0.tgz
-        version: file:../../../../tmp/konopskidev-ui-0.18.0.tgz(@shadcn/react@0.3.1(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.0.184(zod@4.6.7))(lucide-react@1.81.0(@types/react@19.3.3)(react@19.3.1))(next-themes@0.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(streamdown@2.8.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(tailwindcss@4.3.5)
+        specifier: ^0.20.0
+        version: 0.20.0(@shadcn/react@0.3.1(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.0.184(zod@4.6.7))(lucide-react@1.81.0(@types/react@19.3.3)(react@19.3.1))(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(streamdown@2.8.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(tailwindcss@4.3.5)
       '@shadcn/react':
         specifier: ^0.3.1
         version: 0.3.1(@types/react@19.3.3)(react@19.3.1)
@@ -426,6 +426,9 @@ importers:
       next:
         specifier: 16.4.6
         version: 16.4.6(@babel/core@7.29.13)(@playwright/test@1.65.1)(@types/node@26.6.10)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next-themes:
+        specifier: 0.4.6
+        version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       nodemailer:
         specifier: ^10.6.1
         version: 10.6.1
@@ -1765,9 +1768,8 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@konopskidev/ui@file:../../../../tmp/konopskidev-ui-0.18.0.tgz':
-    resolution: {integrity: sha512-l/+YEdBDuMubskURRlT3CLjiX0BjyxiSK8muthKy3gHqBKkB/aNUvbshn2VdSpk/DXWeiIYQXi1ZVl7Ubrdc0Q==, tarball: file:../../../../tmp/konopskidev-ui-0.18.0.tgz}
-    version: 0.18.0
+  '@konopskidev/ui@0.20.0':
+    resolution: {integrity: sha512-KD4ERhalPzc8dqRQAvv3NwhSAjhuIfwa5v1Xb96IXZkH3Ey67PKlKhcfMJbtkBCcDWPyB7aUAj/Fopqb35ZdIw==}
     engines: {node: '>=22.12'}
     peerDependencies:
       '@base-ui/react': 1.9.0
@@ -5633,8 +5635,8 @@ packages:
   natural-compare@1.4.0:
     resolution: {integrity: sha512-OWND8ei3VtNC9h7V60qff3SVobHr996CTwgxubgyQYEpg290h9J0buyECNNJexkFm5sOajh5G116RYA1c8ZMSw==}
 
-  next-themes@0.4.0:
-    resolution: {integrity: sha512-JLI74on4X0+S1+aYWhUsGJVwNyQQmzkd8F/GqVMdMT1KFXprtqUGZcI/f2OzQB5xYXz6Nrv9cc0OVbrbPIkpsQ==}
+  next-themes@0.4.6:
+    resolution: {integrity: sha512-pZvgD5L0IEvX5/9GWyHMf3m8BKiVQwsCMHfoFosXtXBMnaS0ZnIJ9ST4b4NqLVKDEm8QBxoNNGNaBv2JNF6XNA==}
     peerDependencies:
       react: ^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc
       react-dom: ^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc
@@ -7379,11 +7381,11 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@konopskidev/ui@file:../../../../tmp/konopskidev-ui-0.18.0.tgz(@shadcn/react@0.3.1(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.0.184(zod@4.6.7))(lucide-react@1.81.0(@types/react@19.3.3)(react@19.3.1))(next-themes@0.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(streamdown@2.8.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(tailwindcss@4.3.5)':
+  '@konopskidev/ui@0.20.0(@shadcn/react@0.3.1(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(ai@7.0.184(zod@4.6.7))(lucide-react@1.81.0(@types/react@19.3.3)(react@19.3.1))(next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(streamdown@2.8.3(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(tailwindcss@4.3.5)':
     dependencies:
       class-variance-authority: 0.7.1
       cn: 0.5.2
-      next-themes: 0.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      next-themes: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       radix-ui: 1.9.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
@@ -11581,7 +11583,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next-themes@0.4.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next-themes@0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)

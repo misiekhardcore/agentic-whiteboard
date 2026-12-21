@@ -370,6 +370,16 @@ describe("the agent service's turn surface", () => {
       input: { workspaceId: "ws-1" },
       description: "Archive a workspace; its document becomes read-only.",
     });
+    expect(result.thread.messages.at(-1)?.parts).toContainEqual(
+      expect.objectContaining({
+        toolCallId: "call-1",
+        state: "approval-requested",
+        approval: {
+          id: "call-1",
+          descriptor: "Archive a workspace; its document becomes read-only.",
+        },
+      }),
+    );
 
     expect(archived).toEqual([
       {

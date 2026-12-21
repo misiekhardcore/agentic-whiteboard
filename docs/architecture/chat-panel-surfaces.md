@@ -141,4 +141,21 @@ second device.
 | UI | `PromptQueue` sits above the composer: count and expand/collapse in the header, Resume when paused, the next two items collapsed and five with scrolling expanded, a drag handle, a `...` menu with Edit, Remove and Send now, and inline Save/Cancel. `PromptInput` in queue mode keeps Stop beside Send while busy, with Send labelled "Queue prompt" and enabled only for non-space text. The hint reads "Shift + Enter for a new line · Enter queues this prompt for the next turn"; dictation and read-aloud errors render in `ChatError`. | It matches v1's look and makes the queue visible before it runs. |
 | UI library | `@konopskidev/ui` 0.17.0 ships `PromptQueue` and `PromptInput` queue mode, so `ChatPanel` uses both instead of the earlier local list and stop overlay. In the same release `SidebarProvider` no longer owns open state; each `Sidebar` does, so `DashboardSidebar` names its sidebar `dashboard` and sets `shortcut="b"` to keep the former provider shortcut. | The ticket requires the release that ships both features; the local stand-ins existed only until that release. |
 
+## Revision 2026-12-21: the chat uses the library's AI Elements components
+
+The app moves from `@konopskidev/ui` 0.17.0 to 0.20.0 and uses its AI
+Elements components for the transcript, approvals, sources, fork marker and
+example suggestions. The chat shell stays in `ChatPanel`, because the library's
+`Chat` is a small shell with no slots for history, rename, queue, speech, errors
+or message actions.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Package | `apps/web` depends on `@konopskidev/ui` `^0.20.0` and `streamdown` 2.8.3; `globals.css` imports `@konopskidev/ui/streamdown.css` and scans `streamdown/dist/*.js` through the library's Streamdown stylesheet. | 0.20.0 supplies the AI Elements family, and `Response` and `Chat` need Streamdown's opt-in stylesheet. |
+| Message | `ChatMessage` composes `Message` and `MessageContent` from `ai/message`, with `Reasoning`, `Response`, `Tool`, `MessageActions`, `Sources` and `Checkpoint`; the user prompt sits in the message bubble, and the fork marker is a `Checkpoint`. | The transcript follows the AI Elements composition, so the library owns the parts' look and the app owns message actions and branch markers. |
+| Sources | `sourceItemsOf(message)` collects the `source-url` parts and the message renders `Sources` under its parts. | The library owns the source parsing and the collapsible list, so the app does not carry a second copy. |
+| Approvals | A parked call is marked `approval-requested` in the agent's thread read and the `Tool` row renders its approval; `ApprovalCard` is removed. `ChatMessage` passes `approvalUnavailable` for a read-only call and keeps the Reject and revision-note labels. | AI Elements puts the approval inside the tool call that parked, and the read model carries the descriptor the card needs. |
+| Suggestions | `ChatPanel` renders the library `Suggestion` for example prompts, disabled while dictation listens; the local `ExampleChips` is removed. | The library already ships the suggestion control over the same draft callback. |
+| Empty state | `ChatEmptyState` wraps the empty sentence in the library `Empty` primitives. | The empty surface uses the same house primitive as the other empty states. |
+
 
