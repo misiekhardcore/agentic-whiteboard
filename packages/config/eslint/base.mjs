@@ -13,33 +13,6 @@ import noReExports from "./rules/no-reexports.mjs";
 
 const TYPESCRIPT_FILES = ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"];
 
-const JSX_BOUNDARY_TYPES = new Set(["JSXElement", "JSXFragment"]);
-
-function isJSXAttributeValue(node) {
-  let parent = node.parent;
-  while (parent && !JSX_BOUNDARY_TYPES.has(parent.type)) {
-    if (parent.type === "JSXAttribute") return true;
-    parent = parent.parent;
-  }
-  return false;
-}
-
-const baseJsxNoLeakedRender = react.rules["jsx-no-leaked-render"];
-const jsxNoLeakedRender = {
-  meta: baseJsxNoLeakedRender.meta,
-  create(context) {
-    const visitors = baseJsxNoLeakedRender.create(context);
-    return Object.fromEntries(
-      Object.entries(visitors).map(([selector, handler]) => [
-        selector,
-        (node) => {
-          if (!isJSXAttributeValue(node)) handler(node);
-        },
-      ]),
-    );
-  },
-};
-
 const IGNORED = [
   "**/node_modules/**",
   "**/.next/**",
@@ -72,14 +45,9 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
       files: ["**/*.tsx"],
       ...react.configs.flat.recommended,
       settings: { react: { version: "19.3" } },
-      plugins: {
-        ...react.configs.flat.recommended.plugins,
-        "v2-react": { rules: { "jsx-no-leaked-render": jsxNoLeakedRender } },
-      },
       rules: {
         ...react.configs.flat.recommended.rules,
-        "react/jsx-no-leaked-render": "off",
-        "v2-react/jsx-no-leaked-render": ["error", { validStrategies: ["coerce"] }],
+        "react/jsx-no-leaked-render": ["error", { validStrategies: ["coerce"] }],
         "react/prop-types": "off",
         "react/react-in-jsx-scope": "off",
       },

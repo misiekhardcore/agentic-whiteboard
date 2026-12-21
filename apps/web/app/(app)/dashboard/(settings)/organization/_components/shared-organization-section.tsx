@@ -54,8 +54,12 @@ export function SharedOrganizationSection({
             name={view.organization.name}
             logo={view.organization.logo}
             address={view.organization.slug}
-            canRename={session !== null && can(session.actor, "organization.rename", resource)}
-            canEditLogo={session !== null && can(session.actor, "organization.update", resource)}
+            canRename={Boolean(
+              session !== null && can(session.actor, "organization.rename", resource),
+            )}
+            canEditLogo={Boolean(
+              session !== null && can(session.actor, "organization.update", resource),
+            )}
           />
         </CardContent>
       </Card>

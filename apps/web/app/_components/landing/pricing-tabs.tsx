@@ -41,7 +41,7 @@ export function PricingTabs() {
                 <PlanCard
                   key={plan.id}
                   plan={plan}
-                  featured={plan.id === featuredId && audience === "person"}
+                  featured={Boolean(plan.id === featuredId && audience === "person")}
                 />
               ))}
             </div>
