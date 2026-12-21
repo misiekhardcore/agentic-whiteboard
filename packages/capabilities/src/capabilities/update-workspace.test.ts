@@ -70,7 +70,7 @@ function context(
   };
 }
 
-describe("workspace.update", () => {
+describe("workspace_update", () => {
   it("renames the workspace for the asking person and answers the merged row", async () => {
     const { context: capabilityContext, updates } = context(person);
 

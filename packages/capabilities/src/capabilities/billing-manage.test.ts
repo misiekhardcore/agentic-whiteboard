@@ -56,7 +56,7 @@ function context(actor: Actor, billing: BillingGateway): CapabilityContext {
 
 const ownerActor: Actor = { ...person, organizationId: "org-1" };
 
-describe("billing.checkout", () => {
+describe("billing_checkout", () => {
   it("opens checkout with the selected price and the organization's seat count", async () => {
     const checkout = vi.fn<BillingGateway["checkout"]>(() =>
       Promise.resolve({ clientSecret: "cs_1_secret_1" }),
@@ -199,7 +199,7 @@ describe("billing.checkout", () => {
   });
 });
 
-describe("billing.portal", () => {
+describe("billing_portal", () => {
   const subscribed = records({
     subscription: {
       provider: "stripe",

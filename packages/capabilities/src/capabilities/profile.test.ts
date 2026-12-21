@@ -106,7 +106,7 @@ function context(actor: Actor, gateway: PersonGateway): CapabilityContext {
 
 const png = (bytes = 8): ArrayBuffer => new Uint8Array(bytes).buffer;
 
-describe("profile.read", () => {
+describe("profile_read", () => {
   it("returns the person's own profile row", async () => {
     const result = await invoke(profileRead, context(person, people()), {});
 
@@ -132,11 +132,11 @@ describe("profile.read", () => {
     expect(isPreparedCall(authorization) && authorization.row).toBe(AGENT_CALL);
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
-    expect(result.error).toBe(AGENT_ANSWERS["profile.read"]);
+    expect(result.error).toBe(AGENT_ANSWERS["profile_read"]);
   });
 });
 
-describe("profile.update", () => {
+describe("profile_update", () => {
   it("stores the trimmed name and the uploaded picture in the media storage", async () => {
     const updateProfile = vi.fn<
       (input: { userId: string; name?: string; image?: string | null }) => Promise<void>
@@ -217,7 +217,7 @@ describe("profile.update", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
-    expect(result.error).toBe(AGENT_ANSWERS["profile.update"]);
+    expect(result.error).toBe(AGENT_ANSWERS["profile_update"]);
     expect(updateProfile).not.toHaveBeenCalled();
   });
 
@@ -228,7 +228,7 @@ describe("profile.update", () => {
   });
 });
 
-describe("preferences.update", () => {
+describe("preferences_update", () => {
   it("refuses an empty change and writes nothing", async () => {
     const updatePreferences = vi.fn(() => Promise.resolve());
 
@@ -369,12 +369,12 @@ describe("preferences.update", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
-    expect(result.error).toBe(AGENT_ANSWERS["preferences.update"]);
+    expect(result.error).toBe(AGENT_ANSWERS["preferences_update"]);
     expect(updatePreferences).not.toHaveBeenCalled();
   });
 });
 
-describe("password.change", () => {
+describe("password_change", () => {
   it("changes the password and ends every other session", async () => {
     const changePassword = vi.fn(() => Promise.resolve("changed" as const));
 
@@ -427,12 +427,12 @@ describe("password.change", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
-    expect(result.error).toBe(AGENT_ANSWERS["password.change"]);
+    expect(result.error).toBe(AGENT_ANSWERS["password_change"]);
     expect(changePassword).not.toHaveBeenCalled();
   });
 });
 
-describe("session.revokeAll", () => {
+describe("session_revokeAll", () => {
   it("revokes every session of the person", async () => {
     const revokeSessions = vi.fn(() => Promise.resolve());
 
@@ -449,12 +449,12 @@ describe("session.revokeAll", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
-    expect(result.error).toBe(AGENT_ANSWERS["session.revokeAll"]);
+    expect(result.error).toBe(AGENT_ANSWERS["session_revokeAll"]);
     expect(revokeSessions).not.toHaveBeenCalled();
   });
 });
 
-describe("organization.list", () => {
+describe("organization_list", () => {
   it("lists every organization the person belongs to with their role and marks the active one", async () => {
     const result = await invoke(organizationList, context(person, people()), {});
 
@@ -480,6 +480,6 @@ describe("organization.list", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
-    expect(result.error).toBe(AGENT_ANSWERS["organization.list"]);
+    expect(result.error).toBe(AGENT_ANSWERS["organization_list"]);
   });
 });

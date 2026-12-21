@@ -4,7 +4,7 @@ Status: accepted
 Date: 2026-11-22
 Revised: 2026-12-13 — a drop whose nearest target is the dragged card's own preview
 still settles and writes the move. The position column and the canvas room id are written at
-creation, the move is `workspace.move` with its own audit row, an archive
+creation, the move is `workspace_move` with its own audit row, an archive
 revokes both room owners and a restore lifts that revoke. The move also locks
 the neighbour rows and derives the position from the nearest row after the
 previous one, so two drops into one gap cannot tie.
@@ -37,8 +37,8 @@ the old position behind could tie with a neighbour or silently reverse columns.
 | Changes         | A move publishes `workspaces` and `workspace:<id>` on the organization scope                                                            | Every open board of the organization re-reads, and a workspace page showing its stage re-reads with it, through the existing keys.                            |
 | Activity        | A stage change records `STAGE_MOVED` with its `from`, its `to` and the validated `previousId` and `nextId` in the move's own transaction | The history is #27's table; the move reuses its `stageMoveActivity` rule, so a reorder within one column records no stage change rather than a fake one. |
 | Creation        | `createWithinLimit` writes the row, its `position`, its `docRoomId`, its `canvasRoomId` and the `CREATED` activity in one transaction | A workspace has both surfaces from the moment it exists, so the board never reads a workspace that still waits for a canvas. |
-| Archive         | `workspace.archive` revokes the document and canvas rooms after the stamp, and `workspace.restore` lifts it | A live document and canvas turn read-only at once, and the restore makes them writable again instead of leaving the room revoked forever. |
-| Agent tool      | `workspace.move` is a tool with no approval, and its result names the stage and the new position | The agent changes the board through the same capability the browser does; the person's archive stays the reversible act. |
+| Archive         | `workspace_archive` revokes the document and canvas rooms after the stamp, and `workspace_restore` lifts it | A live document and canvas turn read-only at once, and the restore makes them writable again instead of leaving the room revoked forever. |
+| Agent tool      | `workspace_move` is a tool with no approval, and its result names the stage and the new position | The agent changes the board through the same capability the browser does; the person's archive stays the reversible act. |
 
 ## Consequences
 

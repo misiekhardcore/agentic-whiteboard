@@ -45,8 +45,8 @@ function gateway(overrides: Partial<BillingGateway> = {}): BillingGateway {
   return {
     context: () => Promise.resolve(billingContext),
     records: () => Promise.resolve(records(0)),
-    checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
-    portal: () => Promise.reject(new Error("billing.portal was not expected")),
+    checkout: () => Promise.reject(new Error("billing_checkout was not expected")),
+    portal: () => Promise.reject(new Error("billing_portal was not expected")),
     reserveCredits: () => Promise.resolve({ state: "reserved" }),
     settleRun: () => Promise.resolve(),
     ...overrides,
@@ -57,7 +57,7 @@ function context(actor: Actor, billing: BillingGateway): CapabilityContext {
   return { actor, billing };
 }
 
-describe("run.budget", () => {
+describe("run_budget", () => {
   it("allows a run on an organization with credits left", async () => {
     const result = await invoke(runBudgetRead, context(person, gateway()), {});
 
@@ -108,7 +108,7 @@ describe("the credits changes", () => {
   });
 });
 
-describe("run.reserve", () => {
+describe("run_reserve", () => {
   it("reserves the actor's grant with their organization as the payer", async () => {
     const reserveCredits = vi.fn<BillingGateway["reserveCredits"]>(() =>
       Promise.resolve({ state: "reserved" }),
@@ -163,7 +163,7 @@ describe("run.reserve", () => {
   });
 });
 
-describe("run.settle", () => {
+describe("run_settle", () => {
   it("charges the credits the reported tokens come to", async () => {
     const settleRun = vi.fn<BillingGateway["settleRun"]>(() => Promise.resolve());
 

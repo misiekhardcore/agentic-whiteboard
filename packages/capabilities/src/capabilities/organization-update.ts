@@ -21,7 +21,7 @@ export const organizationUpdate = defineCapability<
   { name?: string; logo?: string | null },
   MembershipRecord | typeof AGENT_CALL
 >({
-  name: "organization.update",
+  name: "organization_update",
   description: "Change the organization's name and picture.",
   input: z.object({
     name: z.string().optional(),
@@ -39,7 +39,7 @@ export const organizationUpdate = defineCapability<
   },
   run: async (context, input, membership) => {
     if (membership === AGENT_CALL) {
-      return refusal("forbidden", AGENT_ANSWERS["organization.update"]);
+      return refusal("forbidden", AGENT_ANSWERS["organization_update"]);
     }
 
     const person = personOf(context.actor);
@@ -73,12 +73,12 @@ export const organizationUpdate = defineCapability<
         });
       }
 
-      if (!can(context.actor, "organization.rename", resource)) {
+      if (!can(context.actor, "organization_rename", resource)) {
         return refusal("forbidden", "Only the organization's owner can rename it.");
       }
     }
 
-    if (branding && !can(context.actor, "organization.update", resource)) {
+    if (branding && !can(context.actor, "organization_update", resource)) {
       return refusal("forbidden", "Only an owner or admin can change the organization's picture.");
     }
 

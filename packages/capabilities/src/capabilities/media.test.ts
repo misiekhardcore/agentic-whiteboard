@@ -87,12 +87,12 @@ function context(actor: Actor, driven: Harness = harness()): CapabilityContext &
       },
       list: () => Promise.resolve([]),
       countActive: () => Promise.resolve(0),
-      createWithinLimit: () => Promise.reject(new Error("workspace.create was not expected")),
-      restoreWithinLimit: () => Promise.reject(new Error("workspace.restore was not expected")),
-      remove: () => Promise.reject(new Error("workspace.delete was not expected")),
+      createWithinLimit: () => Promise.reject(new Error("workspace_create was not expected")),
+      restoreWithinLimit: () => Promise.reject(new Error("workspace_restore was not expected")),
+      remove: () => Promise.reject(new Error("workspace_delete was not expected")),
       setArchived: () => Promise.reject(new Error("workspace.setArchived was not expected")),
-      move: () => Promise.reject(new Error("workspace.move was not expected")),
-      update: () => Promise.reject(new Error("workspace.update was not expected")),
+      move: () => Promise.reject(new Error("workspace_move was not expected")),
+      update: () => Promise.reject(new Error("workspace_update was not expected")),
     },
     rooms: {
       snapshot: () => Promise.reject(new Error("rooms.snapshot was not expected")),
@@ -108,7 +108,7 @@ function context(actor: Actor, driven: Harness = harness()): CapabilityContext &
 
 const upload = { workspaceId: workspace.id, contentType: "image/png", bytes: pngBytes() };
 
-describe("media.create", () => {
+describe("media_create", () => {
   it("stores the object and the row for the organization, and answers the id", async () => {
     const driven = harness();
     const result = await invoke(mediaCreate, context(person, driven), upload);
@@ -216,7 +216,7 @@ describe("media.create", () => {
   });
 });
 
-describe("media.read", () => {
+describe("media_read", () => {
   async function uploaded(): Promise<{ id: string; driven: Harness }> {
     const driven = harness();
     const result = await invoke(mediaCreate, context(person, driven), upload);
@@ -280,7 +280,7 @@ describe("media.read", () => {
   });
 });
 
-describe("media.delete", () => {
+describe("media_delete", () => {
   async function uploaded(): Promise<{ id: string; driven: Harness }> {
     const driven = harness();
     const result = await invoke(mediaCreate, context(person, driven), upload);

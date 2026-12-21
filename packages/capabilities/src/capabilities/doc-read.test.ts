@@ -99,7 +99,7 @@ function withProjection(content: DocProjection): CapabilityContext {
   };
 }
 
-describe("doc.read", () => {
+describe("doc_read", () => {
   it("returns the outline with the room's revision", async () => {
     const result = await invoke(docRead, context(person), {
       workspaceId: "ws-1",

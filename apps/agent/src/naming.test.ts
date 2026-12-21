@@ -16,7 +16,7 @@ import { createAgentServer } from "./server";
 import type { AgentServerOptions } from "./server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 import { KEK, KEK_BASE64, aSecret, memorySecrets } from "./test-support/memory-secrets";
-import { ScriptedChatModel } from "./test-support/scripted-model";
+import { ScriptedChatModel, updatePlanReply } from "./test-support/scripted-model";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
 
@@ -129,14 +129,14 @@ function memoryThreads(initial: ThreadRecord[]) {
   const store: ThreadStores = {
     findById: (id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
     listForMember: () => Promise.resolve({ threads: [], nextCursor: null, total: 0 }),
-    create: () => Promise.reject(new Error("chat.thread.create is not the agent's")),
+    create: () => Promise.reject(new Error("chat_thread_create is not the agent's")),
     rename: (id, title) => {
       const row = rows.find((one) => one.id === id);
       if (row === undefined) return Promise.reject(new Error("missing"));
       row.title = title;
       return Promise.resolve(row);
     },
-    setArchived: () => Promise.reject(new Error("chat.thread.archive is not the agent's")),
+    setArchived: () => Promise.reject(new Error("chat_thread_archive is not the agent's")),
     touch: () => Promise.resolve(),
     nameFromFirstMessage: () => Promise.resolve(),
     remove: () => Promise.resolve(),
@@ -200,7 +200,10 @@ describe("naming a thread after its first turn", () => {
     const result = await withServer(
       {
         store: memory.store,
-        model: new ScriptedChatModel([new AIMessage("Here is the plan.")]),
+        model: new ScriptedChatModel([
+          updatePlanReply("Plan", ["Answer the question"]),
+          new AIMessage("Here is the plan."),
+        ]),
         checkpointer,
         threads: threads.store,
         titleModel,
@@ -234,7 +237,10 @@ describe("naming a thread after its first turn", () => {
     const body = await withServer(
       {
         store: memory.store,
-        model: new ScriptedChatModel([new AIMessage("Here is the plan.")]),
+        model: new ScriptedChatModel([
+          updatePlanReply("Plan", ["Answer the question"]),
+          new AIMessage("Here is the plan."),
+        ]),
         checkpointer,
         threads: threads.store,
         titleModel: new PendingTitleModel({}),
@@ -266,7 +272,10 @@ describe("naming a thread after its first turn", () => {
     await withServer(
       {
         store: memory.store,
-        model: new ScriptedChatModel([new AIMessage("Here is the cache plan.")]),
+        model: new ScriptedChatModel([
+          updatePlanReply("Plan", ["Answer the question"]),
+          new AIMessage("Here is the cache plan."),
+        ]),
         checkpointer,
         threads: threads.store,
         titleModel,
@@ -311,7 +320,10 @@ describe("naming a thread after its first turn", () => {
     await withServer(
       {
         store: memory.store,
-        model: new ScriptedChatModel([new AIMessage("Here is the plan.")]),
+        model: new ScriptedChatModel([
+          updatePlanReply("Plan", ["Answer the question"]),
+          new AIMessage("Here is the plan."),
+        ]),
         checkpointer,
         threads: threads.store,
         secrets: secrets.store,
@@ -348,7 +360,10 @@ describe("naming a thread after its first turn", () => {
     await withServer(
       {
         store: memory.store,
-        model: new ScriptedChatModel([new AIMessage("Here is the plan.")]),
+        model: new ScriptedChatModel([
+          updatePlanReply("Plan", ["Answer the question"]),
+          new AIMessage("Here is the plan."),
+        ]),
         checkpointer,
         threads: threads.store,
         titleModel,
@@ -378,7 +393,10 @@ describe("naming a thread after its first turn", () => {
     await withServer(
       {
         store: memory.store,
-        model: new ScriptedChatModel([new AIMessage("Here is the plan.")]),
+        model: new ScriptedChatModel([
+          updatePlanReply("Plan", ["Answer the question"]),
+          new AIMessage("Here is the plan."),
+        ]),
         checkpointer,
         threads: threads.store,
         titleModel: new ScriptedChatModel([]),

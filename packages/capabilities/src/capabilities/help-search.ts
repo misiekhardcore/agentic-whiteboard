@@ -30,7 +30,7 @@ export const helpSearch = defineCapability<
   { passages: HelpPassage[] },
   undefined
 >({
-  name: "help.search",
+  name: "help_search",
   description:
     "Search the product's help pages for how WorkspAIce works. Use it for product questions and cite the pages you read in a From: line. A tool that already returns a fixed answer keeps that answer.",
   input: z.object({ query: z.string().trim().min(1).max(MAX_QUERY_LENGTH) }),

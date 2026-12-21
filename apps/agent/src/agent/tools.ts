@@ -22,7 +22,7 @@ import type {
   UserActor,
 } from "@v2/contracts";
 
-import { capabilityNameOf, toolDefinitionOf } from "./wire";
+import { toolDefinitions } from "./wire";
 
 export type AgentRunContext = {
   runId: string;
@@ -132,10 +132,10 @@ const noBillingContext: BillingGateway = {
       paymentFailure: null,
       invoices: [],
     }),
-  checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
-  portal: () => Promise.reject(new Error("billing.portal was not expected")),
-  reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
-  settleRun: () => Promise.reject(new Error("run.settle was not expected")),
+  checkout: () => Promise.reject(new Error("billing_checkout was not expected")),
+  portal: () => Promise.reject(new Error("billing_portal was not expected")),
+  reserveCredits: () => Promise.reject(new Error("run_reserve was not expected")),
+  settleRun: () => Promise.reject(new Error("run_settle was not expected")),
 };
 
 export function createToolCatalog(ports: {
@@ -171,8 +171,7 @@ export function createToolCatalog(ports: {
   });
 
   function capabilityNamed(name: string): ToolCapability | undefined {
-    const capabilityName = capabilityNameOf(name);
-    return capabilities.find((candidate) => candidate.name === capabilityName);
+    return capabilities.find((candidate) => candidate.name === name);
   }
 
   const execute = async (prepared: PreparedCall, run: AgentRunContext): Promise<ToolResult> => {
@@ -189,7 +188,7 @@ export function createToolCatalog(ports: {
 
   return {
     definitions(): ToolDefinition[] {
-      return capabilities.map(toolDefinitionOf);
+      return toolDefinitions();
     },
 
     async prepare(call, run): Promise<PrepareOutcome> {

@@ -46,7 +46,7 @@ describe("the text a message's actions work on", () => {
           { type: "reasoning", text: "Find the codename.", state: "done" },
           {
             type: "dynamic-tool",
-            toolName: "doc.read",
+            toolName: "doc_read",
             toolCallId: "call-1",
             state: "output-available",
             input: {},

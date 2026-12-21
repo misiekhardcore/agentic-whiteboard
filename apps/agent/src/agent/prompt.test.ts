@@ -28,6 +28,12 @@ describe("the agent's prompts", () => {
     expect(SYSTEM_PROMPT).toMatch(/cannot approve|never authoriz|no authority/i);
   });
 
+  it("tells the model to plan multi-step work with update_plan", () => {
+    expect(SYSTEM_PROMPT).toContain("update_plan");
+    expect(SYSTEM_PROMPT).toMatch(/more than one step/i);
+    expect(DASHBOARD_PROMPT).toContain("update_plan");
+  });
+
   it("keep the dashboard's scope: no open workspace, and no document to describe", () => {
     expect(DASHBOARD_PROMPT).toContain("no workspace is open");
     expect(DASHBOARD_PROMPT).toContain("Never describe a document's contents");

@@ -15,7 +15,7 @@ export const runReserve = defineCapability<
   { creditGrant: number },
   BillingContext | typeof AGENT_CALL
 >({
-  name: "run.reserve",
+  name: "run_reserve",
   description: "Reserve the credits a run needs before it starts.",
   input: z.object({ runId: z.string().min(1) }),
   authorize: async (context) => {
@@ -27,7 +27,7 @@ export const runReserve = defineCapability<
   },
   changes: () => [{ key: CHANGE_KEYS.credits, scope: "person" }],
   run: async (context, input, billing) => {
-    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["run.reserve"]);
+    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["run_reserve"]);
 
     const resource = {
       ownerType: billing.owner.ownerType,
@@ -35,7 +35,7 @@ export const runReserve = defineCapability<
       role: billing.role,
     };
 
-    if (!can(context.actor, "billing.read", resource)) {
+    if (!can(context.actor, "billing_read", resource)) {
       return refusal("forbidden", "You do not have access to this organization's credits.");
     }
 

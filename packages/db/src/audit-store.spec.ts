@@ -13,7 +13,7 @@ async function database() {
 function change(overrides: Partial<AuditChange> = {}): AuditChange {
   return {
     surface: "WORKSPACE",
-    kind: "workspace.create",
+    kind: "workspace_create",
     organizationId: "org-1",
     workspaceId: "ws-1",
     targetSurfaceId: null,

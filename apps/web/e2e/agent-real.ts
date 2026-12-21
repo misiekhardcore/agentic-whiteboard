@@ -26,7 +26,32 @@ function readBody(request: IncomingMessage): Promise<string> {
   });
 }
 
-function sendCompletion(response: ServerResponse, model: string, stream: boolean): void {
+type ToolCall = {
+  id: string;
+  type: "function";
+  function: { name: string; arguments: string };
+};
+
+const planArgs = {
+  title: "Usage e2e plan",
+  steps: [{ title: "Answer the question", status: "running" }],
+};
+
+function planCall(usesTools: boolean, hasToolResult: boolean): ToolCall | null {
+  if (!usesTools || hasToolResult) return null;
+  return {
+    id: "call_update_plan",
+    type: "function" as const,
+    function: { name: "update_plan", arguments: JSON.stringify(planArgs) },
+  };
+}
+
+function sendCompletion(
+  response: ServerResponse,
+  model: string,
+  stream: boolean,
+  toolCall: ToolCall | null,
+): void {
   const title = model === REAL_AGENT_TITLE_MODEL;
   const tokens = title ? REAL_AGENT_TITLE_TOKENS : REAL_AGENT_CHAT_TOKENS;
   const reply = title ? REAL_AGENT_TITLE_REPLY : REAL_AGENT_CHAT_REPLY;
@@ -45,14 +70,42 @@ function sendCompletion(response: ServerResponse, model: string, stream: boolean
       object: "chat.completion.chunk",
       created,
       model,
-      choices: [{ index: 0, delta: { role: "assistant", content: reply }, finish_reason: null }],
+      choices: [
+        {
+          index: 0,
+          delta:
+            toolCall === null
+              ? { role: "assistant", content: reply }
+              : {
+                  role: "assistant",
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: toolCall.id,
+                      type: "function",
+                      function: {
+                        name: toolCall.function.name,
+                        arguments: toolCall.function.arguments,
+                      },
+                    },
+                  ],
+                },
+          finish_reason: null,
+        },
+      ],
     };
     const last = {
       id,
       object: "chat.completion.chunk",
       created,
       model,
-      choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+      choices: [
+        {
+          index: 0,
+          delta: {},
+          finish_reason: toolCall === null ? "stop" : "tool_calls",
+        },
+      ],
       usage,
     };
 
@@ -71,7 +124,14 @@ function sendCompletion(response: ServerResponse, model: string, stream: boolean
       created,
       model,
       choices: [
-        { index: 0, message: { role: "assistant", content: reply }, finish_reason: "stop" },
+        {
+          index: 0,
+          message:
+            toolCall === null
+              ? { role: "assistant", content: reply }
+              : { role: "assistant", content: null, tool_calls: [toolCall] },
+          finish_reason: toolCall === null ? "stop" : "tool_calls",
+        },
       ],
       usage,
     }),
@@ -82,9 +142,19 @@ const modelServer = createServer((request, response) => {
   void readBody(request)
     .then((raw) => {
       const body =
-        raw.length === 0 ? {} : (JSON.parse(raw) as { model?: unknown; stream?: unknown });
+        raw.length === 0
+          ? {}
+          : (JSON.parse(raw) as {
+              model?: unknown;
+              stream?: unknown;
+              messages?: { role?: unknown }[];
+              tools?: { function?: { name?: unknown } }[];
+            });
       const model = typeof body.model === "string" ? body.model : REAL_AGENT_CHAT_MODEL;
-      sendCompletion(response, model, body.stream === true);
+      const tools = Array.isArray(body.tools) ? body.tools : [];
+      const usesTools = tools.some((tool) => tool.function?.name === "update_plan");
+      const hasToolResult = (body.messages ?? []).some((message) => message.role === "tool");
+      sendCompletion(response, model, body.stream === true, planCall(usesTools, hasToolResult));
     })
     .catch((error: unknown) => {
       response.writeHead(500, { "content-type": "application/json" });

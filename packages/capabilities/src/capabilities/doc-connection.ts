@@ -11,7 +11,7 @@ export const docConnection = defineDocCapability<
   { documentName: string; readOnly: boolean },
   WorkspaceRecord | typeof AGENT_CALL
 >({
-  name: "doc.connection",
+  name: "doc_connection",
   description: "Authorize one connection attempt to a workspace's document room.",
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -19,11 +19,11 @@ export const docConnection = defineDocCapability<
 
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
-    return can(context.actor, "workspace.read", workspace) ? workspace : null;
+    return can(context.actor, "workspace_read", workspace) ? workspace : null;
   },
   run: (_context, _input, workspace) =>
     workspace === AGENT_CALL
-      ? refusal("forbidden", AGENT_ANSWERS["doc.connection"])
+      ? refusal("forbidden", AGENT_ANSWERS["doc_connection"])
       : success({
           documentName: workspace.docRoomId,
           readOnly: workspaceReadOnly(workspace),

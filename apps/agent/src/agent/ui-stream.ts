@@ -3,16 +3,12 @@ import type { ToUIMessageStreamOptions } from "@ai-sdk/langchain";
 import type { UIMessageChunk } from "ai";
 
 import { parseToolOutput, toolErrorText } from "./messages";
-import { capabilityNameOf } from "./wire";
 
 export function normalizeUiChunk(
   chunk: UIMessageChunk,
   toolOutputs: ReadonlyMap<string, unknown> = new Map(),
 ): UIMessageChunk {
   switch (chunk.type) {
-    case "tool-input-start":
-    case "tool-input-available":
-      return { ...chunk, toolName: capabilityNameOf(chunk.toolName) };
     case "tool-output-available":
       return {
         ...chunk,

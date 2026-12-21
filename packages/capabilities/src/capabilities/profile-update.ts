@@ -19,7 +19,7 @@ export const profileUpdate = defineCapability<
   { name: string; image: string | null },
   PersonProfile | typeof AGENT_CALL
 >({
-  name: "profile.update",
+  name: "profile_update",
   description: "Change the person's name and picture.",
   input: z.object({
     name: z.string().max(PROFILE_NAME_MAX).optional(),
@@ -32,7 +32,7 @@ export const profileUpdate = defineCapability<
   },
   run: async (context, input, profile) => {
     if (profile === AGENT_CALL) {
-      return refusal("forbidden", AGENT_ANSWERS["profile.update"]);
+      return refusal("forbidden", AGENT_ANSWERS["profile_update"]);
     }
 
     const people = context.people;
@@ -40,7 +40,7 @@ export const profileUpdate = defineCapability<
       return refusal("unavailable", "The profile is not available here.");
     }
 
-    if (!can(context.actor, "profile.update", { userId: profile.userId })) {
+    if (!can(context.actor, "profile_update", { userId: profile.userId })) {
       return refusal("forbidden", "You can only change your own profile.");
     }
 

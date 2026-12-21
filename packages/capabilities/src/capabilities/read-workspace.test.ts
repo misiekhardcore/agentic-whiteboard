@@ -47,7 +47,7 @@ const context = (actor: Actor, rooms?: RoomOwnerPort): CapabilityContext => ({
     }),
 });
 
-describe("workspace.read", () => {
+describe("workspace_read", () => {
   it("returns the workspace name and the revision the room owner reports", async () => {
     const result = await invoke(readWorkspace, context(person), { workspaceId: "ws-1" });
 

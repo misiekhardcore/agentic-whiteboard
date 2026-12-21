@@ -63,7 +63,7 @@ function context(
   };
 }
 
-describe("doc.save", () => {
+describe("doc_save", () => {
   it("saves the room and returns the revision it holds", async () => {
     const rooms = roomOwner();
 

@@ -20,7 +20,7 @@ export const memberChangeRole = defineCapability<
   { role: "owner" | "admin" | "member" },
   ChangeRoleResource | typeof AGENT_CALL
 >({
-  name: "member.changeRole",
+  name: "member_changeRole",
   description: "Change a member's role in the active organization.",
   input: z.object({
     memberId: z.string().min(1),
@@ -46,13 +46,13 @@ export const memberChangeRole = defineCapability<
     return { membership, target };
   },
   run: async (context, input, resource) => {
-    if (resource === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member.changeRole"]);
+    if (resource === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member_changeRole"]);
 
     const { membership, target } = resource;
 
     if (membership.personal) return refusal("forbidden", PERSONAL_ORGANIZATION_MEMBERS);
 
-    const allowed = can(context.actor, "member.changeRole", {
+    const allowed = can(context.actor, "member_changeRole", {
       organizationId: membership.organizationId,
       role: membership.role,
       targetUserId: target.userId,

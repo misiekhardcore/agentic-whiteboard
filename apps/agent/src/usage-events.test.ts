@@ -11,7 +11,7 @@ import type { AgentServerOptions } from "./server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 import { KEK, KEK_BASE64, aSecret, memorySecrets } from "./test-support/memory-secrets";
 import { memoryUsage } from "./test-support/memory-usage";
-import { ScriptedChatModel } from "./test-support/scripted-model";
+import { ScriptedChatModel, updatePlanReply } from "./test-support/scripted-model";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
 
@@ -171,6 +171,7 @@ describe("recording LLM usage events", () => {
     memory.addRun(aRun());
     const usage = memoryUsage();
     const model = new ScriptedChatModel([
+      updatePlanReply("Answer plan", ["Answer the question"]),
       new AIMessage({
         content: "Hello.",
         usage_metadata: {
@@ -193,11 +194,12 @@ describe("recording LLM usage events", () => {
       },
       async (url) => {
         await (await turn(url)).text();
-        await until(() => usage.events.length === 1);
+        await until(() => usage.events.length === 2);
       },
     );
 
-    expect(usage.events[0]).toMatchObject({
+    const event = usage.events.find((one) => one.inputTokens === 12);
+    expect(event).toMatchObject({
       organizationId: "org-1",
       memberId: "member-1",
       conversationId: "conversation-1",
@@ -213,7 +215,7 @@ describe("recording LLM usage events", () => {
       status: "success",
       errorReason: null,
     });
-    expect(usage.events[0]?.latencyMs).toBeGreaterThanOrEqual(0);
+    expect(event?.latencyMs).toBeGreaterThanOrEqual(0);
   });
 
   it("writes one row per model call when one run calls the model more than once", async () => {
@@ -225,8 +227,22 @@ describe("recording LLM usage events", () => {
         content: "",
         tool_calls: [
           {
+            id: "plan-1",
+            name: "update_plan",
+            args: {
+              title: "Plan",
+              steps: [{ title: "Read it", status: "running" }],
+            },
+          },
+        ],
+        usage_metadata: { input_tokens: 5, output_tokens: 1, total_tokens: 6 },
+      }),
+      new AIMessage({
+        content: "",
+        tool_calls: [
+          {
             id: "call-1",
-            name: "doc.read",
+            name: "doc_read",
             args: { workspaceId: "ws-1", view: { kind: "outline" } },
           },
         ],
@@ -248,12 +264,14 @@ describe("recording LLM usage events", () => {
       },
       async (url) => {
         await (await turn(url)).text();
-        await until(() => usage.events.length === 2);
+        await until(() => usage.events.length === 3);
       },
     );
 
-    expect(usage.events).toHaveLength(2);
-    expect(usage.events.map((event) => event.inputTokens).sort((a, b) => a - b)).toEqual([10, 20]);
+    expect(usage.events).toHaveLength(3);
+    expect(usage.events.map((event) => event.inputTokens).sort((a, b) => a - b)).toEqual([
+      5, 10, 20,
+    ]);
     expect(usage.events.every((event) => event.runId === "run-1")).toBe(true);
   });
 
@@ -276,7 +294,10 @@ describe("recording LLM usage events", () => {
     await withServer(
       {
         store: memory.store,
-        model: new ScriptedChatModel([new AIMessage("Here is the plan.")]),
+        model: new ScriptedChatModel([
+          updatePlanReply("Plan", ["Answer the question"]),
+          new AIMessage("Here is the plan."),
+        ]),
         checkpointer: new MemorySaver(),
         threads: threads.store,
         titleModel,
@@ -525,7 +546,10 @@ describe("recording LLM usage events", () => {
     await withServer(
       {
         store: memory.store,
-        model: new ScriptedChatModel([new AIMessage("Here is the plan.")]),
+        model: new ScriptedChatModel([
+          updatePlanReply("Plan", ["Answer the question"]),
+          new AIMessage("Here is the plan."),
+        ]),
         checkpointer: new MemorySaver(),
         threads: threads.store,
         secrets: secrets.store,

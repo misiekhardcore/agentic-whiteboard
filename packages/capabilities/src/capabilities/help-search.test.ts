@@ -50,7 +50,7 @@ function context(
   };
 }
 
-describe("the help.search capability", () => {
+describe("the help_search capability", () => {
   it("is a read that admits both a person and an agent", async () => {
     for (const actor of [person, agent]) {
       const ctx = context(actor, [passage("a", 0.9)]);

@@ -117,7 +117,7 @@ afterEach(() => {
   else process.env.MODEL_KEY_KEK = previousKek;
 });
 
-describe("organization.secret.read", () => {
+describe("organization_secret_read", () => {
   it("returns unconfigured views when the organization has no secrets", async () => {
     const result = await invoke(organizationSecretRead, context(owner, gateway("owner")), {});
 
@@ -185,7 +185,7 @@ describe("organization.secret.read", () => {
   });
 });
 
-describe("organization.secret.write", () => {
+describe("organization_secret_write", () => {
   it("seals a chat key, stores the last four characters and records who saved it", async () => {
     const organizations = gateway("owner");
 
@@ -355,7 +355,7 @@ describe("organization.secret.write", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected the agent to be answered");
-    expect(result.error).toBe(AGENT_ANSWERS["organization.secret.write"]);
+    expect(result.error).toBe(AGENT_ANSWERS["organization_secret_write"]);
     expect(organizations.saved).toEqual([]);
   });
 

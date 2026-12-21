@@ -77,28 +77,31 @@ test("a chat turn with the real agent records one chat row and one title row", a
     .poll(async () => (await usageEvents(userId)).map((row) => row.use_case).sort(), {
       timeout: 120_000,
     })
-    .toEqual(["chat", "title"]);
+    .toEqual(["chat", "chat", "title"]);
 
   const events = await usageEvents(userId);
-  const chat = events.find((row) => row.use_case === "chat");
+  const chats = events.filter((row) => row.use_case === "chat");
   const title = events.find((row) => row.use_case === "title");
 
-  expect(chat).toMatchObject({
-    organization_id: userId,
-    member_id: memberId,
-    use_case: "chat",
-    provider: "openai",
-    model: REAL_AGENT_CHAT_MODEL,
-    model_source: "deployment",
-    input_tokens: REAL_AGENT_CHAT_TOKENS.input,
-    output_tokens: REAL_AGENT_CHAT_TOKENS.output,
-    cached_tokens: REAL_AGENT_CHAT_TOKENS.cached,
-    status: "success",
-    error_reason: null,
-  });
-  expect(chat?.conversation_id.length).toBeGreaterThan(0);
-  expect(chat?.run_id).not.toBeNull();
-  expect(chat?.message_id).not.toBeNull();
+  expect(chats).toHaveLength(2);
+  for (const chat of chats) {
+    expect(chat).toMatchObject({
+      organization_id: userId,
+      member_id: memberId,
+      use_case: "chat",
+      provider: "openai",
+      model: REAL_AGENT_CHAT_MODEL,
+      model_source: "deployment",
+      input_tokens: REAL_AGENT_CHAT_TOKENS.input,
+      output_tokens: REAL_AGENT_CHAT_TOKENS.output,
+      cached_tokens: REAL_AGENT_CHAT_TOKENS.cached,
+      status: "success",
+      error_reason: null,
+    });
+    expect(chat.conversation_id.length).toBeGreaterThan(0);
+    expect(chat.run_id).not.toBeNull();
+    expect(chat.message_id).not.toBeNull();
+  }
 
   expect(title).toMatchObject({
     organization_id: userId,

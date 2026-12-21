@@ -11,7 +11,7 @@ export const organizationRead = defineCapability<
   { view: OrganizationView },
   OrganizationView | typeof AGENT_CALL
 >({
-  name: "organization.read",
+  name: "organization_read",
   description: "Read the Organization section: role, members, invitations.",
   input: z.object({}),
   authorize: async (context) => {
@@ -26,7 +26,7 @@ export const organizationRead = defineCapability<
 
     if (view.organization.personal) return view;
 
-    return can(context.actor, "member.read", {
+    return can(context.actor, "member_read", {
       organizationId: view.organization.id,
       role: view.role,
     })
@@ -35,6 +35,6 @@ export const organizationRead = defineCapability<
   },
   run: (_context, _input, view) =>
     view === AGENT_CALL
-      ? refusal("forbidden", AGENT_ANSWERS["organization.read"])
+      ? refusal("forbidden", AGENT_ANSWERS["organization_read"])
       : success({ view }),
 });

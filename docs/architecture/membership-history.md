@@ -96,8 +96,8 @@ personal membership exists.
    provider upgrade that renames it fails the suite instead of the invite.
 
 6. **The credit kernel.** `BillingContext` gains `memberId` (the live
-   membership the organization resolves to, personal included). `run.reserve`,
-   `run.settle`, `run.budget` and `billing.read` pass it in place of
+   membership the organization resolves to, personal included). `run_reserve`,
+   `run_settle`, `run_budget` and `billing_read` pass it in place of
    `userId`; `credits-store` keys every read and write on `member_id`; the
    reservation records `member_id` and `settle` credits that row.
 

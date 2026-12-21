@@ -20,7 +20,7 @@ The document has its own room owner, `apps/collab`: one Hocuspocus room per
 document, a Postgres lease that keeps a second instance from holding the same
 room, and a service-authenticated door the app calls to revoke live sessions
 when a workspace is archived. The app mints a one-minute token after the
-`doc.connection` capability authorizes the actor and answers read-only from the
+`doc_connection` capability authorizes the actor and answers read-only from the
 workspace's lifecycle; the room verifies the claims and sets `readOnly` itself.
 See [docs/architecture/doc-room-owner.md](docs/architecture/doc-room-owner.md).
 
@@ -30,7 +30,7 @@ both. The seeded `ws_demo_archived` workspace is there to try it from the demo
 page.
 
 A server can write into that document too. The "Insert from template" control
-beside the editor calls `doc.append` through the app; the block appears in every
+beside the editor calls `doc_append` through the app; the block appears in every
 open editor without a reload, and activating it twice with the same request key
 leaves one block. The room owner's authenticated apply door validates the whole
 batch, records the key inside the document in the same transaction as the
@@ -40,7 +40,7 @@ current revision with zero operations applied.
 Typing advances the document's revision once the room has been quiet for a
 moment, and the badge in the editor bar follows it over the same socket, so no
 reload and no second delivery channel are needed. `Ctrl+S` (or `Cmd+S`) saves
-immediately through the `doc.save` capability: the room counts the pending burst
+immediately through the `doc_save` capability: the room counts the pending burst
 and writes the snapshot before it answers, so the revision it returns is the one
 already stored. The revision is part of the Yjs state, so the `doc_room`
 snapshot is the only place it is persisted.
@@ -55,7 +55,7 @@ organization, optional workspace context and archive state live in Postgres, and
 LangGraph checkpoint's `thread_id`. The header carries New chat and a menu with
 Rename, Archive and Delete; History lists the person's chats, and Archived keeps
 a removed one readable for thirty days. A turn is one posted message keyed by its
-identity; the agent runs a LangGraph `reason`/`tools` graph with `doc.read` as
+identity; the agent runs a LangGraph `reason`/`tools` graph with `doc_read` as
 its one tool. The panel renders the AI SDK UI message stream with `useChat`, so a
 reload, a restarted agent process and a fresh browser all read the same thread
 from the checkpoint. The agent is refused on every thread capability and names
@@ -74,7 +74,7 @@ model has a default. Without a chat model the panel says so instead of spinning.
 | Path                    | Owns                                                                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/contracts`    | The actor, capability, change and room token types, `RoomOwnerPort`, and the port's conformance suite.                                            |
-| `packages/capabilities` | `define`, `invoke`, the registry, `can()`, and the `workspace.read`, document and canvas capabilities.                                            |
+| `packages/capabilities` | `define`, `invoke`, the registry, `can()`, and the `workspace_read`, document and canvas capabilities.                                            |
 | `packages/http`         | The JSON answer and body, the room route patterns and the room-owner refusal every service door shares.                                           |
 | `packages/room-client`  | The app's and the agent's `RoomOwnerPort`: the room's kind chooses the document or the canvas service, one set of doors and error codes for both. |
 | `packages/db`           | Drizzle schema, the Postgres client, the migrations, the document snapshot and room lease stores.                                                 |
@@ -217,7 +217,7 @@ provider: `pnpm --filter @v2/web test:e2e:usage`. CI starts the stack in its own
 
 - The demo actor and the seeded demo workspaces stand in for sessions and
   organizations, which arrive in a later slice.
-- The agent writes the document through `doc.append` and `doc.replace`, and
-  `workspace.archive` parks for a person's approval; the card is the only way
+- The agent writes the document through `doc_append` and `doc_replace`, and
+  `workspace_archive` parks for a person's approval; the card is the only way
   a gated change lands.
 - The page is the document slice's surface, not the final workspace interface.

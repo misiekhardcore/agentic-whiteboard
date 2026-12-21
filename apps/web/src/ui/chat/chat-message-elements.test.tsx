@@ -40,7 +40,7 @@ function approvalMarkup(unavailableReason: string | null): string {
     role: "assistant",
     parts: [
       {
-        type: "tool-workspace.archive",
+        type: "tool-workspace_archive",
         toolCallId: "call_approval",
         state: "approval-requested",
         input: { workspaceId: "ws-1" },

@@ -30,7 +30,7 @@ describe("the capability registry's tool projection", () => {
   });
 
   it("asks the model for the workspace a tool acts on, and never for the replay key", () => {
-    const docRead = capabilities.find((capability) => capability.name === "doc.read");
+    const docRead = capabilities.find((capability) => capability.name === "doc_read");
     expect(docRead?.modelSchema.shape).toHaveProperty("workspaceId");
 
     for (const capability of capabilities) {
@@ -40,7 +40,7 @@ describe("the capability registry's tool projection", () => {
   });
 
   it("sends one shape object per kind, not a six-branch union", () => {
-    const parameters = schemaOf("canvas.create") as {
+    const parameters = schemaOf("canvas_create") as {
       properties?: { shapes?: { items?: Record<string, unknown> } };
     };
     const items = parameters.properties?.shapes?.items ?? {};
@@ -66,14 +66,14 @@ describe("the capability registry's tool projection", () => {
   });
 
   it("says which shape field is drawn and which is hidden", () => {
-    const shape = shapePropertiesOf("canvas.create");
+    const shape = shapePropertiesOf("canvas_create");
 
     expect(shape?.text?.description).toBe("the text drawn on the shape");
     expect(shape?.note?.description).toBe("a hidden annotation, never drawn");
   });
 
   it("keeps a field's limits in the schema the capability validates", () => {
-    const create = JSON.stringify(schemaOf("canvas.create"));
+    const create = JSON.stringify(schemaOf("canvas_create"));
 
     expect(create).toContain('"maxLength":10000');
     expect(create).toContain('"maxItems":50');
@@ -82,7 +82,7 @@ describe("the capability registry's tool projection", () => {
 
   it("describes a shape's opaque props without a recursive union", () => {
     const projected = capabilities
-      .filter((candidate) => candidate.name.startsWith("canvas."))
+      .filter((candidate) => candidate.name.startsWith("canvas_"))
       .map((candidate) => JSON.stringify(schemaOf(candidate.name)));
 
     for (const schema of projected) {
@@ -90,7 +90,7 @@ describe("the capability registry's tool projection", () => {
       expect(schema).not.toContain('"$ref"');
     }
 
-    const parameters = schemaOf("canvas.update") as {
+    const parameters = schemaOf("canvas_update") as {
       properties?: { shapes?: { items?: { properties?: Record<string, unknown> } } };
     };
     const props = parameters.properties?.shapes?.items?.properties?.props;
@@ -103,8 +103,8 @@ describe("the capability registry's tool projection", () => {
   });
 
   it("still enforces the limits its schema advertises", () => {
-    const create = capabilities.find((candidate) => candidate.name === "canvas.create");
-    if (create === undefined) throw new Error("canvas.create is not registered");
+    const create = capabilities.find((candidate) => candidate.name === "canvas_create");
+    if (create === undefined) throw new Error("canvas_create is not registered");
 
     const input = create.input;
     const base = { workspaceId: "ws_demo", idempotencyKey: "run-1-call-1" };
@@ -123,8 +123,8 @@ describe("the capability registry's tool projection", () => {
 describe("approval declarations", () => {
   it("gates every capability that declares an approval, and only those", () => {
     expect(approvalGatedCapabilities.map((capability) => capability.name)).toEqual([
-      "workspace.archive",
-      "workspace.delete",
+      "workspace_archive",
+      "workspace_delete",
     ]);
 
     for (const capability of approvalGatedCapabilities) {

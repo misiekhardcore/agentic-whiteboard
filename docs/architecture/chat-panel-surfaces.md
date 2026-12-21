@@ -52,7 +52,7 @@ a panel nobody was reading.
 | --- | --- | --- |
 | Placement | `AgentSidePanel` wraps the page on `/workspaces`, `/workspaces/archive` and `/workspaces/[id]`; `/dashboard` keeps the panel on the page | It is v1's layout: the dashboard talks to the agent, every other signed-in page works beside it. |
 | Collapse | A control in the panel header folds it to a 3rem rail and back. The folded panel is hidden, not unmounted | Hiding keeps the transcript and the draft, and an arriving reply does not restart. |
-| Action | `workspace.create` takes an optional description | The create dialog asks for the name and the description in one step, so a person never lands in a workspace called "Untitled workspace" and renames it. |
+| Action | `workspace_create` takes an optional description | The create dialog asks for the name and the description in one step, so a person never lands in a workspace called "Untitled workspace" and renames it. |
 | State | The panel stays inside `ChatSessionProvider` in the `(app)` layout | The provider outlives routes, so folding, navigating and reopening keeps the same conversation. |
 
 ## What this does not add
@@ -132,7 +132,7 @@ second device.
 | Area | Decision | Why |
 | --- | --- | --- |
 | Storage | `chat_queue_item` holds `(id, thread_id, position, text, created_at)` with a foreign key to `chat_thread` that cascades on delete; `chat_thread.queue_paused` holds whether the queue runs. Deleting the last item clears the flag. | One owner per fact: the queue is metadata that must be queryable and survive reloads, and a chat owns its queue. |
-| Capabilities | `chat.queue.list|add|edit|remove|reorder|sendNow|resume|pause` authorize through `can(actor, "thread.read"|"thread.write", thread)` after loading the thread; agents are answered with `AGENT_CALL` and a markdown answer. Writes publish the person-scoped `queue` change key. | One invocation path and one authorization function; a second tab refreshes through the existing change channel. |
+| Capabilities | `chat_queue_list|add|edit|remove|reorder|sendNow|resume|pause` authorize through `can(actor, "thread_read"|"thread_write", thread)` after loading the thread; agents are answered with `AGENT_CALL` and a markdown answer. Writes publish the person-scoped `queue` change key. | One invocation path and one authorization function; a second tab refreshes through the existing change channel. |
 | Limits | At most 10 items per chat and 1–32,000 characters after trim, the same limit as a turn. The store enforces the count under a row lock. | The queue holds prompts, not documents; a bounded queue keeps the composer honest and the contract explicit. |
 | Opening and draining | Only the open chat drains its queue. A queue loaded from the server opens paused; a new chat's queue starts running. When a turn ends normally and the queue is running, the session removes the first item and sends it through the ordinary turn path. A normal prompt sent while the queue is paused runs first and does not resume it. | A chat that is not open must not run turns in the background, and a saved queue must not surprise a person on reload. |
 | Pause | Stop, an error or an interrupted turn pauses a non-empty queue; only Resume starts it again. Resume sends the first item at once when the chat is idle. | Every stop leaves the queue in a state the person chose, and only an explicit Resume restarts it. |

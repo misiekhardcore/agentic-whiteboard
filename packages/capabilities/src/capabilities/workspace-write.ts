@@ -8,5 +8,5 @@ export async function authorizeWorkspaceWrite(
 ): Promise<WorkspaceRecord | null> {
   const workspace = await context.workspaces.findById(workspaceId);
   if (workspace === null) return null;
-  return can(context.actor, "workspace.write", workspace) ? workspace : null;
+  return can(context.actor, "workspace_write", workspace) ? workspace : null;
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeUiChunk } from "./ui-stream";
 
 describe("the UI stream normalizer", () => {
-  it("maps a wire tool name back to its capability name on every tool chunk", () => {
+  it("passes the tool name through on every tool chunk", () => {
     expect(
       normalizeUiChunk({
         type: "tool-input-start",
@@ -14,7 +14,7 @@ describe("the UI stream normalizer", () => {
     ).toEqual({
       type: "tool-input-start",
       toolCallId: "call-1",
-      toolName: "workspace.archive",
+      toolName: "workspace_archive",
     });
 
     expect(
@@ -40,7 +40,7 @@ describe("the UI stream normalizer", () => {
     ).toEqual({
       type: "tool-input-available",
       toolCallId: "call-1",
-      toolName: "workspace.archive",
+      toolName: "workspace_archive",
       input: { workspaceId: "ws-1" },
       dynamic: true,
     });

@@ -62,10 +62,10 @@ function billingFor(records: BillingRecords): BillingGateway {
   return {
     context: () => Promise.resolve(billingContext),
     records: () => Promise.resolve(records),
-    checkout: () => Promise.reject(new Error("billing.checkout was not expected")),
-    portal: () => Promise.reject(new Error("billing.portal was not expected")),
-    reserveCredits: () => Promise.reject(new Error("run.reserve was not expected")),
-    settleRun: () => Promise.reject(new Error("run.settle was not expected")),
+    checkout: () => Promise.reject(new Error("billing_checkout was not expected")),
+    portal: () => Promise.reject(new Error("billing_portal was not expected")),
+    reserveCredits: () => Promise.reject(new Error("run_reserve was not expected")),
+    settleRun: () => Promise.reject(new Error("run_settle was not expected")),
   };
 }
 
@@ -97,7 +97,7 @@ function context(
         findById: (id) => Promise.resolve(id === record.id ? record : null),
         list: () => Promise.resolve([]),
         countActive: () => Promise.resolve(0),
-        createWithinLimit: () => Promise.reject(new Error("workspace.create was not expected")),
+        createWithinLimit: () => Promise.reject(new Error("workspace_create was not expected")),
         restoreWithinLimit: (input) => {
           restorations.push(input);
           if (restoredLimit !== null) {
@@ -106,14 +106,14 @@ function context(
           record = { ...record, archived: false };
           return Promise.resolve({ state: "restored" as const });
         },
-        remove: () => Promise.reject(new Error("workspace.delete was not expected")),
+        remove: () => Promise.reject(new Error("workspace_delete was not expected")),
         setArchived: (input) => {
           archivals.push(input);
           record = { ...record, archived: input.archived };
           return Promise.resolve();
         },
-        move: () => Promise.reject(new Error("workspace.move was not expected")),
-        update: () => Promise.reject(new Error("workspace.update was not expected")),
+        move: () => Promise.reject(new Error("workspace_move was not expected")),
+        update: () => Promise.reject(new Error("workspace_update was not expected")),
       },
       rooms,
       billing: billingFor(options.records ?? recordsFor("free")),
@@ -121,7 +121,7 @@ function context(
   };
 }
 
-describe("workspace.archive", () => {
+describe("workspace_archive", () => {
   it("declares an `always` approval and asks the model for the workspace", () => {
     expect(archiveWorkspace.approval).toBe("always");
     expect(Object.keys(archiveWorkspace.modelSchema.shape)).toEqual(["workspaceId"]);
@@ -165,7 +165,7 @@ describe("workspace.archive", () => {
   });
 });
 
-describe("workspace.restore", () => {
+describe("workspace_restore", () => {
   it("declares no approval: a restore is the undo of an archive", () => {
     expect(restoreWorkspace.approval).toBeUndefined();
   });

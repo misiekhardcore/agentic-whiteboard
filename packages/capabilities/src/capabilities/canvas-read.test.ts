@@ -78,7 +78,7 @@ function arrowShape(): { shape: CanvasShape; bindings: CanvasBinding[] } {
   };
 }
 
-describe("canvas.read", () => {
+describe("canvas_read", () => {
   it("tells the model in one line what the canvas holds", async () => {
     const link = arrowShape();
 

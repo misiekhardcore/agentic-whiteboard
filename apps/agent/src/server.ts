@@ -55,6 +55,7 @@ import {
   createAgentGraph,
   pendingApprovals,
   readCheckpoint,
+  readThreadState,
   resumeAgentTurn,
   streamAgentTurn,
 } from "./agent/graph";
@@ -159,7 +160,7 @@ function agentThreadReader(port: ThreadStores): ChatThreadReader {
     },
     list: (input) => port.listForMember(input),
     create: async (input) => recordOf(await port.create(input)),
-    fork: () => Promise.reject(new Error("chat.thread.branch is answered by the web app")),
+    fork: () => Promise.reject(new Error("chat_thread_branch is answered by the web app")),
     rename: async (input) => recordOf(await port.rename(input.id, input.title)),
     setArchived: async (input) =>
       recordOf(
@@ -267,18 +268,18 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
       if (databaseHandle === undefined) {
         return agentWorkspaces({
-          findById: () => Promise.reject(new Error("workspace.read needs the database store")),
-          list: () => Promise.reject(new Error("workspace.list needs the database store")),
+          findById: () => Promise.reject(new Error("workspace_read needs the database store")),
+          list: () => Promise.reject(new Error("workspace_list needs the database store")),
           countActive: () => Promise.resolve(0),
           createWithinLimit: () =>
-            Promise.reject(new Error("workspace.create needs the database store")),
+            Promise.reject(new Error("workspace_create needs the database store")),
           restoreWithinLimit: () =>
-            Promise.reject(new Error("workspace.restore needs the database store")),
-          remove: () => Promise.reject(new Error("workspace.delete needs the database store")),
+            Promise.reject(new Error("workspace_restore needs the database store")),
+          remove: () => Promise.reject(new Error("workspace_delete needs the database store")),
           setArchived: () =>
             Promise.reject(new Error("workspace.setArchived was not expected in this test")),
-          move: () => Promise.reject(new Error("workspace.move needs the database store")),
-          update: () => Promise.reject(new Error("workspace.update needs the database store")),
+          move: () => Promise.reject(new Error("workspace_move needs the database store")),
+          update: () => Promise.reject(new Error("workspace_update needs the database store")),
         });
       }
 
@@ -562,7 +563,8 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
       return;
     }
 
-    const messages = await threadMessages(deps, body.sourceThreadId);
+    const source = await readThreadState(graphForThread(deps, body.sourceThreadId));
+    const messages = source.messages;
     const target = messageTarget(messages, body.messageId);
     const prefix = branchPrefix(messages, body.messageId);
 
@@ -588,7 +590,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
     const destination = graphForThread(deps, newThreadId);
     await createAgentGraph(destination).updateState(
       { configurable: { thread_id: newThreadId } },
-      { messages: new Overwrite(prefix), outcome: null },
+      {
+        messages: new Overwrite(prefix),
+        outcome: null,
+        plan: prefix.length === messages.length ? source.plan : null,
+      },
     );
 
     sendJson(response, 200, { title: threadTitleFromMessage(lastHumanText(prefix)) });
@@ -639,7 +645,11 @@ export function createAgentServer(options: AgentServerOptions = {}): Server {
 
     await graph.updateState(
       { configurable: { thread_id: threadId } },
-      { messages: new Overwrite(kept), outcome: null },
+      {
+        messages: new Overwrite(kept),
+        outcome: null,
+        plan: null,
+      },
     );
 
     sendJson(response, 200, { ok: true });

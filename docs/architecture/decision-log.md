@@ -82,6 +82,7 @@ it rather than repeating its argument.
 | A decline note is a revise: the agent re-plans with the person's words. | The label and the behaviour have to agree. |
 | The model is configuration, not code: an OpenAI-compatible endpoint or Groq, resolved inside the agent service. | No module outside the service names a provider. |
 | Provider thinking arrives through three different channels and is read into one accessor; an absent channel is an empty string. | Provider-specific shapes must not reach the app. |
+| Capability and tool names use underscores (`doc_read`), never dots. | A provider's function-name grammar accepts only `[A-Za-z0-9_-]`, so one name works in the kernel, on the wire, in audit kinds and in policy actions with no translation table. |
 
 ## Documents and canvas
 
@@ -101,7 +102,7 @@ it rather than repeating its argument.
 | Applies to one room are serialized. | Two applies must not read the same revision and overwrite each other. |
 | An agent's canvas action is applied to the open board's own store; otherwise the server applies it. | The edit is immediate, propagates through tldraw sync, and stays undoable by the person. |
 | An archived or read-only board drops an agent action rather than writing it. | The room reports that the board never applied it. |
-| Canvas tools are named with a dot (`canvas.create`), so a handover matches the tool name, never a `tool-canvas-` prefix. | The registry names tools; a prefix is a coincidence of one provider's wire shape. |
+| Canvas tools are named like every capability (`canvas_create`), so a handover matches the tool name, never a `tool-canvas-` prefix. | The registry names tools; a prefix is a coincidence of one provider's wire shape. |
 | Content is tldraw's own store and bookkeeping lives in the room file; one verb is one `updateStore` transaction. | A board receives the whole diff or nothing. |
 | A shape colour must be a tldraw palette name. | A live run sent hex and lost the whole action. |
 

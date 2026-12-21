@@ -29,59 +29,59 @@ const answering = capabilities.filter(
 );
 
 const organizationOwned = capabilities.filter((capability) =>
-  /^(billing|organization|member)\./.test(capability.name),
+  /^(billing|organization|member)_/.test(capability.name),
 );
 
 const context = (actor: Actor): CapabilityContext => ({ actor, ...absentPorts });
 
 const argsFor: Record<string, unknown> = {
-  "billing.read": {},
-  "billing.checkout": { planId: "pro" },
-  "billing.portal": {},
-  "run.budget": {},
-  "run.reserve": { runId: "run-1" },
-  "run.settle": { runId: "run-1", inputTokens: 1, outputTokens: 1 },
-  "organization.read": {},
-  "organization.create": { name: "Orbit" },
-  "member.invite": { email: "grace@example.com", role: "member" },
-  "member.remove": { memberId: "member-2" },
-  "member.changeRole": { memberId: "member-2", role: "admin" },
-  "organization.update": { name: "Orbit" },
-  "organization.secret.read": {},
-  "organization.secret.write": {
+  billing_read: {},
+  billing_checkout: { planId: "pro" },
+  billing_portal: {},
+  run_budget: {},
+  run_reserve: { runId: "run-1" },
+  run_settle: { runId: "run-1", inputTokens: 1, outputTokens: 1 },
+  organization_read: {},
+  organization_create: { name: "Orbit" },
+  member_invite: { email: "grace@example.com", role: "member" },
+  member_remove: { memberId: "member-2" },
+  member_changeRole: { memberId: "member-2", role: "admin" },
+  organization_update: { name: "Orbit" },
+  organization_secret_read: {},
+  organization_secret_write: {
     useCase: "chat",
     provider: "openai",
     baseUrl: null,
     modelName: "gpt-4.1-mini",
     key: "sk-live-0000",
   },
-  "profile.read": {},
-  "profile.update": { name: "Dana" },
-  "preferences.update": { theme: "dark" },
-  "password.change": { currentPassword: "old-password", newPassword: "new-password" },
-  "session.revokeAll": {},
-  "organization.list": {},
-  "doc.connection": { workspaceId: "ws-1" },
-  "doc.save": { workspaceId: "ws-1" },
-  "chat.thread.create": { workspaceId: "ws-1" },
-  "chat.thread.list": {},
-  "chat.thread.read": { threadId: "thread-1" },
-  "chat.thread.branch": { threadId: "thread-1", messageId: "message-1" },
-  "chat.thread.archive": { threadId: "thread-1" },
-  "chat.thread.restore": { threadId: "thread-1" },
-  "chat.thread.delete": { threadId: "thread-1" },
-  "chat.queue.list": { threadId: "thread-1" },
-  "chat.queue.add": { threadId: "thread-1", text: "Next" },
-  "chat.queue.edit": { threadId: "thread-1", itemId: "q-1", text: "Next" },
-  "chat.queue.remove": { threadId: "thread-1", itemId: "q-1" },
-  "chat.queue.reorder": { threadId: "thread-1", ids: ["q-1"] },
-  "chat.queue.sendNow": { threadId: "thread-1", itemId: "q-1" },
-  "chat.queue.resume": { threadId: "thread-1" },
-  "chat.queue.pause": { threadId: "thread-1" },
+  profile_read: {},
+  profile_update: { name: "Dana" },
+  preferences_update: { theme: "dark" },
+  password_change: { currentPassword: "old-password", newPassword: "new-password" },
+  session_revokeAll: {},
+  organization_list: {},
+  doc_connection: { workspaceId: "ws-1" },
+  doc_save: { workspaceId: "ws-1" },
+  chat_thread_create: { workspaceId: "ws-1" },
+  chat_thread_list: {},
+  chat_thread_read: { threadId: "thread-1" },
+  chat_thread_branch: { threadId: "thread-1", messageId: "message-1" },
+  chat_thread_archive: { threadId: "thread-1" },
+  chat_thread_restore: { threadId: "thread-1" },
+  chat_thread_delete: { threadId: "thread-1" },
+  chat_queue_list: { threadId: "thread-1" },
+  chat_queue_add: { threadId: "thread-1", text: "Next" },
+  chat_queue_edit: { threadId: "thread-1", itemId: "q-1", text: "Next" },
+  chat_queue_remove: { threadId: "thread-1", itemId: "q-1" },
+  chat_queue_reorder: { threadId: "thread-1", ids: ["q-1"] },
+  chat_queue_sendNow: { threadId: "thread-1", itemId: "q-1" },
+  chat_queue_resume: { threadId: "thread-1" },
+  chat_queue_pause: { threadId: "thread-1" },
 };
 
 const chatThreadCapabilities = capabilities.filter((capability) =>
-  capability.name.startsWith("chat.thread."),
+  capability.name.startsWith("chat_thread_"),
 );
 
 describe("how the agent is answered instead of acting", () => {
@@ -113,7 +113,7 @@ describe("how the agent is answered instead of acting", () => {
   });
 
   it("answers a person's call with the operation, never the agent's text", async () => {
-    const docSave = capabilities.find((candidate) => candidate.name === "doc.save")!;
+    const docSave = capabilities.find((candidate) => candidate.name === "doc_save")!;
     const result = await docSave.call.invoke(
       {
         ...context(person),
@@ -127,7 +127,7 @@ describe("how the agent is answered instead of acting", () => {
 
     expect(result).toMatchObject({ ok: false, code: "not-found" });
     if (result.ok) throw new Error("expected the save to find nothing");
-    expect(result.error).not.toBe(AGENT_ANSWERS["doc.save"]);
+    expect(result.error).not.toBe(AGENT_ANSWERS["doc_save"]);
   });
 
   it("answers every chat thread capability with the chat actions but the rename", () => {
@@ -136,7 +136,7 @@ describe("how the agent is answered instead of acting", () => {
     const answered = chatThreadCapabilities.filter(
       (capability) => capability.name in AGENT_ANSWERS,
     );
-    expect(answered.map((capability) => capability.name)).not.toContain("chat.thread.rename");
+    expect(answered.map((capability) => capability.name)).not.toContain("chat_thread_rename");
     expect(answered).toHaveLength(7);
 
     for (const capability of answered) {

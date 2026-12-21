@@ -36,7 +36,7 @@ function context(actor: Actor, record: WorkspaceRecord = workspace): CapabilityC
   };
 }
 
-describe("doc.connection", () => {
+describe("doc_connection", () => {
   it("names the document room and allows a write on an active workspace", async () => {
     const result = await invoke(docConnection, context(person), { workspaceId: "ws-1" });
 

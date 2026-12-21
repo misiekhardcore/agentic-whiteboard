@@ -188,7 +188,7 @@ async function writeTurn(
     send({
       type: "tool-input-available",
       toolCallId,
-      toolName: "canvas.create",
+      toolName: "canvas_create",
       input: { shapes: [{ type: "geo", text: "e2e" }] },
     });
 

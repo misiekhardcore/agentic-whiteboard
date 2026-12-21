@@ -2,7 +2,7 @@ import type { Actor, Role } from "@v2/contracts";
 
 type Caller = Actor["type"];
 
-export const WORKSPACE_ACTIONS = ["workspace.read", "workspace.write"] as const;
+export const WORKSPACE_ACTIONS = ["workspace_read", "workspace_write"] as const;
 
 export type WorkspaceAction = (typeof WORKSPACE_ACTIONS)[number];
 
@@ -12,23 +12,23 @@ export type WorkspaceResource = {
 };
 
 export const ORGANIZATION_ACTIONS = [
-  "member.read",
-  "member.invite",
-  "member.remove",
-  "member.changeRole",
-  "organization.rename",
-  "organization.update",
-  "organization.secret.read",
-  "organization.secret.write",
+  "member_read",
+  "member_invite",
+  "member_remove",
+  "member_changeRole",
+  "organization_rename",
+  "organization_update",
+  "organization_secret_read",
+  "organization_secret_write",
 ] as const;
 
 export type OrganizationAction = (typeof ORGANIZATION_ACTIONS)[number];
 
 export const PERSON_ACTIONS = [
-  "profile.update",
-  "preferences.update",
-  "password.change",
-  "session.revokeAll",
+  "profile_update",
+  "preferences_update",
+  "password_change",
+  "session_revokeAll",
 ] as const;
 
 export type PersonAction = (typeof PERSON_ACTIONS)[number];
@@ -37,11 +37,11 @@ export type PersonResource = {
   userId: string;
 };
 
-export const BILLING_ACTIONS = ["billing.read", "billing.manage"] as const;
+export const BILLING_ACTIONS = ["billing_read", "billing_manage"] as const;
 
 export type BillingAction = (typeof BILLING_ACTIONS)[number];
 
-export const THREAD_ACTIONS = ["thread.read", "thread.write"] as const;
+export const THREAD_ACTIONS = ["thread_read", "thread_write"] as const;
 
 export type ThreadAction = (typeof THREAD_ACTIONS)[number];
 
@@ -49,7 +49,7 @@ export type ThreadResource = {
   memberId: string;
 };
 
-export const MEDIA_ACTIONS = ["media.read", "media.delete"] as const;
+export const MEDIA_ACTIONS = ["media_read", "media_delete"] as const;
 
 export type MediaAction = (typeof MEDIA_ACTIONS)[number];
 
@@ -80,11 +80,11 @@ type ThreadPolicy = (actor: Actor, resource: ThreadResource) => boolean;
 type MediaPolicy = (actor: Actor, resource: MediaResource) => boolean;
 
 const POLICY: Record<WorkspaceAction, Record<Caller, Policy>> = {
-  "workspace.read": {
+  workspace_read: {
     user: (actor, resource) => actor.organizationId === resource.organizationId,
     agent: (actor, resource) => actor.organizationId === resource.organizationId,
   },
-  "workspace.write": {
+  workspace_write: {
     user: (actor, resource) => actor.organizationId === resource.organizationId,
     agent: (actor, resource) => actor.organizationId === resource.organizationId,
   },
@@ -95,18 +95,18 @@ function manager(role: Role): boolean {
 }
 
 const ORGANIZATION_POLICY: Record<OrganizationAction, Record<Caller, OrganizationPolicy>> = {
-  "member.read": {
+  member_read: {
     user: (actor, resource) => actor.type === "user" && manager(resource.role),
     agent: () => false,
   },
-  "member.invite": {
+  member_invite: {
     user: (actor, resource) =>
       actor.type === "user" &&
       manager(resource.role) &&
       (resource.assignedRole !== "owner" || resource.role === "owner"),
     agent: () => false,
   },
-  "member.remove": {
+  member_remove: {
     user: (actor, resource) =>
       actor.type === "user" &&
       manager(resource.role) &&
@@ -114,7 +114,7 @@ const ORGANIZATION_POLICY: Record<OrganizationAction, Record<Caller, Organizatio
       !(resource.targetRole === "owner" && resource.role !== "owner"),
     agent: () => false,
   },
-  "member.changeRole": {
+  member_changeRole: {
     user: (actor, resource) =>
       actor.type === "user" &&
       manager(resource.role) &&
@@ -123,52 +123,52 @@ const ORGANIZATION_POLICY: Record<OrganizationAction, Record<Caller, Organizatio
       (resource.assignedRole !== "owner" || resource.role === "owner"),
     agent: () => false,
   },
-  "organization.rename": {
+  organization_rename: {
     user: (_actor, resource) => resource.role === "owner",
     agent: () => false,
   },
-  "organization.update": {
+  organization_update: {
     user: (actor, resource) => actor.type === "user" && manager(resource.role),
     agent: () => false,
   },
-  "organization.secret.read": {
+  organization_secret_read: {
     user: (actor, resource) => actor.type === "user" && manager(resource.role),
     agent: () => false,
   },
-  "organization.secret.write": {
+  organization_secret_write: {
     user: (actor, resource) => actor.type === "user" && manager(resource.role),
     agent: () => false,
   },
 };
 
 const PERSON_POLICY: Record<PersonAction, Record<Caller, PersonPolicy>> = {
-  "profile.update": {
+  profile_update: {
     user: (actor, resource) => actor.type === "user" && actor.userId === resource.userId,
     agent: () => false,
   },
-  "preferences.update": {
+  preferences_update: {
     user: (actor, resource) => actor.type === "user" && actor.userId === resource.userId,
     agent: () => false,
   },
-  "password.change": {
+  password_change: {
     user: (actor, resource) => actor.type === "user" && actor.userId === resource.userId,
     agent: () => false,
   },
-  "session.revokeAll": {
+  session_revokeAll: {
     user: (actor, resource) => actor.type === "user" && actor.userId === resource.userId,
     agent: () => false,
   },
 };
 
 const BILLING_POLICY: Record<BillingAction, Record<Caller, BillingPolicy>> = {
-  "billing.read": {
+  billing_read: {
     user: (actor, resource) =>
       resource.ownerType === "person"
         ? actor.type === "user" && actor.userId === resource.ownerId
         : resource.role !== null,
     agent: () => false,
   },
-  "billing.manage": {
+  billing_manage: {
     user: (actor, resource) =>
       resource.ownerType === "person"
         ? actor.type === "user" && actor.userId === resource.ownerId
@@ -178,24 +178,24 @@ const BILLING_POLICY: Record<BillingAction, Record<Caller, BillingPolicy>> = {
 };
 
 const THREAD_POLICY: Record<ThreadAction, Record<Caller, ThreadPolicy>> = {
-  "thread.read": {
+  thread_read: {
     user: (actor, resource) => actor.type === "user" && actor.memberId === resource.memberId,
     agent: () => false,
   },
-  "thread.write": {
+  thread_write: {
     user: (actor, resource) => actor.type === "user" && actor.memberId === resource.memberId,
     agent: (actor, resource) => actor.type === "agent" && actor.memberId === resource.memberId,
   },
 };
 
 const MEDIA_POLICY: Record<MediaAction, Record<Caller, MediaPolicy>> = {
-  "media.read": {
+  media_read: {
     user: (actor, resource) =>
       actor.organizationId === resource.organizationId ||
       (actor.type === "user" && actor.userId === resource.uploadedByUserId),
     agent: (actor, resource) => actor.organizationId === resource.organizationId,
   },
-  "media.delete": {
+  media_delete: {
     user: (actor, resource) => actor.type === "user" && actor.userId === resource.uploadedByUserId,
     agent: () => false,
   },

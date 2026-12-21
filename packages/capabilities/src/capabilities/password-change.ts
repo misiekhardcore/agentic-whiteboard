@@ -13,7 +13,7 @@ export const passwordChange = defineCapability<
   { changed: true },
   PersonProfile | typeof AGENT_CALL
 >({
-  name: "password.change",
+  name: "password_change",
   description: "Change the person's password from the current one.",
   input: z.object({
     currentPassword: z.string().min(1),
@@ -28,7 +28,7 @@ export const passwordChange = defineCapability<
   },
   run: async (context, input, profile) => {
     if (profile === AGENT_CALL) {
-      return refusal("forbidden", AGENT_ANSWERS["password.change"]);
+      return refusal("forbidden", AGENT_ANSWERS["password_change"]);
     }
 
     const people = context.people;
@@ -36,7 +36,7 @@ export const passwordChange = defineCapability<
       return refusal("unavailable", "The profile is not available here.");
     }
 
-    if (!can(context.actor, "password.change", { userId: profile.userId })) {
+    if (!can(context.actor, "password_change", { userId: profile.userId })) {
       return refusal("forbidden", "You can only change your own password.");
     }
 

@@ -20,7 +20,7 @@ export const memberRemove = defineCapability<
   { removed: true },
   MemberActionResource | typeof AGENT_CALL
 >({
-  name: "member.remove",
+  name: "member_remove",
   description: "Remove a member from the active organization.",
   input: z.object({ memberId: z.string().min(1) }),
   authorize: async (context, input) => {
@@ -43,13 +43,13 @@ export const memberRemove = defineCapability<
     return { membership, target };
   },
   run: async (context, _input, resource) => {
-    if (resource === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member.remove"]);
+    if (resource === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["member_remove"]);
 
     const { membership, target } = resource;
 
     if (membership.personal) return refusal("forbidden", PERSONAL_ORGANIZATION_MEMBERS);
 
-    const allowed = can(context.actor, "member.remove", {
+    const allowed = can(context.actor, "member_remove", {
       organizationId: membership.organizationId,
       role: membership.role,
       targetUserId: target.userId,

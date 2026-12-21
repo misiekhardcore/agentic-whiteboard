@@ -14,7 +14,7 @@ export const billingPortal = defineCapability<
   { url: string },
   BillingContext | typeof AGENT_CALL
 >({
-  name: "billing.portal",
+  name: "billing_portal",
   description: "Open the billing portal for the organization subscription.",
   input: z.object({}),
   authorize: async (context) => {
@@ -25,10 +25,10 @@ export const billingPortal = defineCapability<
     return context.billing.context({ memberId: person.memberId });
   },
   run: async (context, _input, billing) => {
-    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing.portal"]);
+    if (billing === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["billing_portal"]);
 
     if (
-      !can(context.actor, "billing.manage", {
+      !can(context.actor, "billing_manage", {
         ownerType: billing.owner.ownerType,
         ownerId: billing.owner.ownerId,
         role: billing.role,

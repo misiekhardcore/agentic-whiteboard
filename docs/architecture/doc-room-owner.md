@@ -40,7 +40,7 @@ surface copies its token and read-only rule rather than inventing a second one.
 | Late identity | A block that reaches the room before its id is skipped by the audit and by the snapshot, and the apply door assigns an id before it projects the document | The editor sends its state as a stream of updates, so an id can arrive one update after the block it names. Refusing that update would fail a Yjs observer, lose the audit row and leave the tracker stale; skipping the unnamed block for a moment names it once and keeps every door answering. |
 | Idempotency  | The request key is stored in the document's `appliedOps` map in the same transaction as the operations                                                | Yjs operations are not idempotent; a retried append would duplicate without a key recorded beside the content.                                                                                              |
 | Revision     | The document's `meta.revision` is the only revision: it advances once per quiet period of content changes and immediately on a save, and travels with the Yjs state | One number covers whatever changed the content, a person's typing or an apply. Counting a debounce window instead of a keystroke keeps it meaningful, and no second counter can drift from the state it describes. Only the block fragment counts: writing `meta`, or a client syncing state the room already holds, is not an edit. |
-| Save         | `POST /save/:roomId` counts a pending burst now and writes the snapshot before it answers; Ctrl+S invokes it through the `doc.save` capability | A person expects their keystrokes on disk when they ask, not when the next debounce fires, and the revision the door returns is already durable.                                                              |
+| Save         | `POST /save/:roomId` counts a pending burst now and writes the snapshot before it answers; Ctrl+S invokes it through the `doc_save` capability | A person expects their keystrokes on disk when they ask, not when the next debounce fires, and the revision the door returns is already durable.                                                              |
 | Revocation   | `revoke` records a durable `meta.revoked` flag before it closes live sessions                                                                          | The conformance suite's revoked room must keep refusing writes across an unload and a restart, not only for the sockets that were open.                                                                      |
 
 ## Shape
@@ -89,7 +89,7 @@ The apply door is authenticated with the same service secret the app uses for
 snapshot and revoke. A browser never sees that secret, and a request from a
 browser origin without it is refused before the body is read.
 
-The temporary "insert from template" control calls the same `doc.append`
+The temporary "insert from template" control calls the same `doc_append`
 capability an agent will call. Its request key is stable for the editor session,
 so activating it twice leaves one block. The proposal slice replaces the control
 and deletes it.
@@ -121,7 +121,7 @@ and deletes it.
   and states the reason, and the room independently refuses the write.
 - A deployment without the service still renders the workspace, its name, and
   the agent status; the document area says it is unavailable.
-- The revision in `workspace.read` is `null` when the service is unreachable,
+- The revision in `workspace_read` is `null` when the service is unreachable,
   which is a degraded read rather than a failed page.
 - A server-side append appears in every open editor without a reload, and the
   saved Yjs state means it is still there in a fresh browser session.
@@ -146,7 +146,7 @@ and deletes it.
   slice only archives, so revocation is permanent for the room today.
 - The archive capability that calls `revoke`: the door, the durable flag and the
   conformance case exist, but the workspace lifecycle slice is the first caller.
-- A ranged or paginated snapshot: `doc.read` slices the full projection the
+- A ranged or paginated snapshot: `doc_read` slices the full projection the
   snapshot door returns, so a range or a search transfers the whole document.
 - Presence polish and agent cursors.
 - Snapshot compaction and multi-region room owners.

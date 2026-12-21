@@ -17,13 +17,13 @@ export const readWorkspace = defineCapability<
   { title: string; revision: string | null; readOnly: boolean },
   WorkspaceRecord
 >({
-  name: "workspace.read",
+  name: "workspace_read",
   description: "Read a workspace's name, document revision and read-only state.",
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: async (context, input) => {
     const workspace = await context.workspaces.findById(input.workspaceId);
     if (workspace === null) return null;
-    return can(context.actor, "workspace.read", workspace) ? workspace : null;
+    return can(context.actor, "workspace_read", workspace) ? workspace : null;
   },
   run: async (context, _input, workspace) => {
     let revision: string | null;

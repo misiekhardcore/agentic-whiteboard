@@ -34,7 +34,7 @@ export function SharedOrganizationSection({
   const isOwner = view.role === "owner";
   const resource = { organizationId: view.organization.id, role: view.role };
   const canEditSecrets =
-    session !== null && can(session.actor, "organization.secret.write", resource);
+    session !== null && can(session.actor, "organization_secret_write", resource);
 
   return (
     <>
@@ -54,8 +54,8 @@ export function SharedOrganizationSection({
             name={view.organization.name}
             logo={view.organization.logo}
             address={view.organization.slug}
-            canRename={session !== null && can(session.actor, "organization.rename", resource)}
-            canEditLogo={session !== null && can(session.actor, "organization.update", resource)}
+            canRename={session !== null && can(session.actor, "organization_rename", resource)}
+            canEditLogo={session !== null && can(session.actor, "organization_update", resource)}
           />
         </CardContent>
       </Card>

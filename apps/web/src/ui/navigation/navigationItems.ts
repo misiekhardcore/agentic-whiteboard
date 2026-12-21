@@ -36,7 +36,7 @@ export function navigationFor({
 
   if (role === null) {
     settings.push({ href: routes.dashboardOrganization, label: "Organization" });
-  } else if (can(actor, "member.read", { organizationId, role })) {
+  } else if (can(actor, "member_read", { organizationId, role })) {
     settings.push({ href: routes.dashboardOrganization, label: "Members" });
   }
 
