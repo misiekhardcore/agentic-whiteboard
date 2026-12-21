@@ -42,10 +42,22 @@ function servicesOf(compose: string): string[] {
 }
 
 const stackCompose = readFileSync(join(repositoryRoot, "supabase", "docker-compose.yml"), "utf8");
+const productionStackCompose = readFileSync(
+  join(repositoryRoot, "supabase", "docker-compose.prod.yml"),
+  "utf8",
+);
 
 describe("the repository's compose files", () => {
-  it("is the stack's file and nothing else, so no other file starts a database", () => {
-    expect(composeFiles(repositoryRoot)).toEqual(["supabase/docker-compose.yml"]);
+  it("carries the stack and the app's file, so only the stack file starts a database", () => {
+    expect(composeFiles(repositoryRoot).sort()).toEqual([
+      "compose.yml",
+      "supabase/docker-compose.prod.yml",
+      "supabase/docker-compose.yml",
+    ]);
+    const appCompose = readFileSync(join(repositoryRoot, "compose.yml"), "utf8");
+    expect(appCompose).not.toMatch(
+      /^\s+image:\s*(?:postgres|redis|minio|supabase\/postgres|supabase\/minio)/m,
+    );
   });
 
   it("starts every service the ticket names from that one file", () => {
@@ -75,6 +87,14 @@ describe("the repository's compose files", () => {
   it("runs one database, on the port the app's connection string names", () => {
     expect(stackCompose.match(/^ {4}image: supabase\/postgres:/gm)).toHaveLength(1);
     expect(stackCompose).toContain("127.0.0.1:${POSTGRES_EXPOSED_PORT:-54322}:5432/tcp");
+  });
+
+  it("keeps the gateway off the public interfaces and reaches it through the proxy network", () => {
+    expect(stackCompose).toContain("127.0.0.1:${API_GW_HTTP_PORT:-8000}:8000/tcp");
+    expect(productionStackCompose).toMatch(
+      /api-gw:[\s\S]*proxy:[\s\S]*aliases:[\s\S]*- supabase-gateway/,
+    );
+    expect(productionStackCompose).toMatch(/networks:[\s\S]*proxy:[\s\S]*external: true/);
   });
 
   it("wires only the new key generation, in compose and in the gateway", () => {
