@@ -8,6 +8,12 @@ SERVER="${DEPLOY_SERVER:-${SERVER:-}}"
 REMOTE_DIR="${DEPLOY_REMOTE_DIR:-/opt/agentic-whiteboard}"
 REMOTE_SUPABASE_DIR="$REMOTE_DIR/supabase"
 IMAGE="${DEPLOY_IMAGE:-agentic-whiteboard}"
+LATEST_TAG="latest"
+KEEP_RELEASES="${DEPLOY_KEEP_RELEASES:-3}"
+REMOTE_BACKUP_DIR="backups"
+REMOTE_SCRIPT_DIR="scripts"
+BACKUP_PREFIX="pre-"
+BACKUP_SUFFIX=".sql.gz"
 COMPOSE_FILE="${DEPLOY_COMPOSE_FILE:-compose.yml}"
 ENV_FILE="${DEPLOY_ENV_FILE:-.env.production}"
 SUPABASE_ENV_FILE="${DEPLOY_SUPABASE_ENV_FILE:-supabase/.env.production}"
@@ -28,6 +34,11 @@ POLICY_FILES=(
 	"supabase/utils/app-db-grants.sql:supabase_admin"
 	"supabase/utils/better-auth-rls.sql:postgres"
 	"supabase/utils/realtime-rls.sql:supabase_admin"
+)
+REMOTE_SCRIPTS=(
+	scripts/backup.sh
+	scripts/restore.sh
+	scripts/lib.sh
 )
 
 SSH_OPTS=(
@@ -130,8 +141,11 @@ preflight() {
 	[[ -f "$SUPABASE_PROD_COMPOSE_FILE" ]] || die "$SUPABASE_PROD_COMPOSE_FILE is missing"
 	[[ -f "$SUPABASE_ENV_FILE" ]] || die "$SUPABASE_ENV_FILE is missing"
 
+	[[ "$KEEP_RELEASES" =~ ^[1-9][0-9]*$ ]] ||
+		die "DEPLOY_KEEP_RELEASES must be a positive integer (got '$KEEP_RELEASES')"
+
 	local tool
-	for tool in git docker ssh gzip curl tar; do
+	for tool in git docker ssh scp gzip curl tar; do
 		command -v "$tool" >/dev/null 2>&1 || die "$tool not found in PATH"
 	done
 	docker info >/dev/null 2>&1 || die "the Docker daemon is not reachable"
@@ -144,6 +158,11 @@ preflight() {
 	local policy
 	for policy in "${POLICY_FILES[@]}"; do
 		[[ -f "${policy%%:*}" ]] || die "${policy%%:*} is missing"
+	done
+
+	local script
+	for script in "${REMOTE_SCRIPTS[@]}"; do
+		[[ -f "$script" ]] || die "$script is missing"
 	done
 
 	APP_HOSTNAME="$(env_get APP_HOSTNAME)"
@@ -161,7 +180,7 @@ preflight() {
 		TAG="${TAG}-dirty"
 	fi
 
-	info "commit tag: $TAG"
+	info "commit tag: $TAG (also tagged $LATEST_TAG)"
 	for service in "${SERVICES[@]}"; do
 		info "image: $(image_name "$service")"
 	done
@@ -171,10 +190,13 @@ preflight() {
 
 sync_config() {
 	info "syncing $COMPOSE_FILE and the production env to $SERVER:$REMOTE_DIR"
-	remote "mkdir -p '$REMOTE_DIR' '$REMOTE_SUPABASE_DIR'"
+	remote "mkdir -p '$REMOTE_DIR' '$REMOTE_DIR/$REMOTE_BACKUP_DIR' '$REMOTE_DIR/$REMOTE_SCRIPT_DIR' '$REMOTE_SUPABASE_DIR'"
+	remote "chmod 700 '$REMOTE_DIR/$REMOTE_BACKUP_DIR'"
 	scp "${SSH_OPTS[@]}" "$COMPOSE_FILE" "$SERVER:$REMOTE_DIR/compose.yml"
 	scp "${SSH_OPTS[@]}" "$ENV_FILE" "$SERVER:$REMOTE_DIR/$REMOTE_ENV_FILE"
 	remote "chmod 600 '$REMOTE_DIR/$REMOTE_ENV_FILE' && test -s '$REMOTE_DIR/$REMOTE_ENV_FILE'"
+	scp "${SSH_OPTS[@]}" "${REMOTE_SCRIPTS[@]}" "$SERVER:$REMOTE_DIR/$REMOTE_SCRIPT_DIR/"
+	remote "chmod 755 '$REMOTE_DIR/$REMOTE_SCRIPT_DIR'/*.sh"
 
 	info "syncing the Supabase stack and its production env to $SERVER:$REMOTE_SUPABASE_DIR"
 	scp "${SSH_OPTS[@]}" "$SUPABASE_COMPOSE_FILE" "$SERVER:$REMOTE_SUPABASE_DIR/docker-compose.yml"
@@ -198,32 +220,37 @@ remember_previous_image() {
 }
 
 build_images() {
-	local service image
+	local service image repository
 	for service in "${SERVICES[@]}"; do
 		image="$(image_name "$service")"
+		repository="$IMAGE-$service"
 		info "building $image on the laptop"
 		if [[ "$service" == "web" ]]; then
 			docker build \
 				--build-arg "NEXT_PUBLIC_SITE_URL=$SITE_URL" \
 				--file "$(dockerfile_for "$service")" \
-				--tag "$image" \
+				--tag "$repository:$TAG" \
+				--tag "$repository:$LATEST_TAG" \
 				.
 		else
 			docker build \
 				--file "$(dockerfile_for "$service")" \
-				--tag "$image" \
+				--tag "$repository:$TAG" \
+				--tag "$repository:$LATEST_TAG" \
 				.
 		fi
 	done
 }
 
 transfer_images() {
-	local service image
+	local service image repository
 	for service in "${SERVICES[@]}"; do
 		image="$(image_name "$service")"
+		repository="$IMAGE-$service"
 		info "streaming $image to $SERVER"
-		docker save "$image" | gzip -1 | ssh "${SSH_OPTS[@]}" "$SERVER" "gzip -dc | docker load"
-		remote "docker image inspect '$image' >/dev/null"
+		docker save "$repository:$TAG" "$repository:$LATEST_TAG" | gzip -1 |
+			ssh "${SSH_OPTS[@]}" "$SERVER" "gzip -dc | docker load"
+		remote "docker image inspect '$repository:$TAG' '$repository:$LATEST_TAG' >/dev/null"
 	done
 }
 
@@ -251,6 +278,32 @@ start_supabase() {
 		remote_supabase "logs --tail=200" || true
 		die "the Supabase stack failed to start"
 	fi
+}
+
+backup_database() {
+	info "backing up the production database"
+	remote "cd '$REMOTE_DIR' && TAG='$TAG' DIR='$REMOTE_BACKUP_DIR' PREFIX='$BACKUP_PREFIX' SUFFIX='$BACKUP_SUFFIX' bash -s" <<'REMOTE'
+set -Eeuo pipefail
+
+mkdir -p "$DIR"
+chmod 700 "$DIR"
+
+backup="$DIR/${PREFIX}${TAG}${SUFFIX}"
+partial="$backup.partial"
+trap 'rm -f "$partial"' EXIT
+
+docker compose -f supabase/docker-compose.yml -f supabase/docker-compose.prod.yml \
+  exec -T db sh -c 'pg_dump -U postgres -d "$POSTGRES_DB" --no-owner --no-acl' \
+  < /dev/null | gzip -9 > "$partial"
+
+gzip -t "$partial"
+test -s "$partial"
+mv "$partial" "$backup"
+trap - EXIT
+
+echo "wrote $backup"
+REMOTE
+	info "pre-deploy backup written"
 }
 
 start_stack() {
@@ -324,6 +377,65 @@ verify_deployment() {
 	info "smoke test passed"
 }
 
+cleanup_releases() {
+	info "removing old releases and pre-deploy backups (keeping $KEEP_RELEASES)"
+	remote "cd '$REMOTE_DIR' && IMAGE='$IMAGE' KEEP='$KEEP_RELEASES' DIR='$REMOTE_BACKUP_DIR' PREFIX='$BACKUP_PREFIX' SUFFIX='$BACKUP_SUFFIX' SERVICES='${SERVICES[*]}' bash -s" <<'REMOTE'
+set -Eeuo pipefail
+
+if [[ ! "$KEEP" =~ ^[0-9]+$ ]] || ((KEEP < 1)); then
+  echo "invalid keep count '$KEEP', skipping release pruning" >&2
+  exit 0
+fi
+
+for service in $SERVICES; do
+  repository="$IMAGE-$service"
+  mapfile -t releases < <(
+    docker image ls "$repository" --format '{{.CreatedAt}}\t{{.Tag}}' |
+      sort -r |
+      cut -f2 |
+      grep -Ev '^(<none>|latest)$' ||
+      true
+  )
+
+  if ((${#releases[@]} > KEEP)); then
+    for old_tag in "${releases[@]:KEEP}"; do
+      if docker image rm "$repository:$old_tag" >/dev/null 2>&1; then
+        echo "removed image $repository:$old_tag"
+      else
+        echo "kept image $repository:$old_tag (in use)"
+      fi
+    done
+  fi
+done
+
+mapfile -t backups < <(
+  find "$DIR" -maxdepth 1 -type f -name "${PREFIX}*${SUFFIX}" -printf '%T@ %p\n' |
+    sort -nr |
+    cut -d' ' -f2-
+)
+
+if ((${#backups[@]} > KEEP)); then
+  for old_backup in "${backups[@]:KEEP}"; do
+    rm -f -- "$old_backup"
+    echo "removed backup $old_backup"
+  done
+fi
+
+docker builder prune --force >/dev/null 2>&1 || true
+REMOTE
+
+	local service tag
+	for service in "${SERVICES[@]}"; do
+		for tag in "$TAG" "$LATEST_TAG"; do
+			if docker image rm "$IMAGE-$service:$tag" >/dev/null 2>&1; then
+				info "removed local image $IMAGE-$service:$tag"
+			else
+				info "kept local image $IMAGE-$service:$tag (still in use or already gone)"
+			fi
+		done
+	done
+}
+
 main() {
 	parse_args "$@"
 	preflight
@@ -338,14 +450,16 @@ main() {
 	build_images
 	transfer_images
 	start_supabase
+	backup_database
 	start_stack
 	apply_policies
 	if ! ensure_media_bucket; then
 		rollback "creating the media bucket failed"
 	fi
 	verify_deployment
+	cleanup_releases
 
-	printf 'Deployment complete: tag %s at %s\n' "$TAG" "$SITE_URL"
+	printf 'Deployment complete: tag %s (also %s) at %s\n' "$TAG" "$LATEST_TAG" "$SITE_URL"
 }
 
 main "$@"

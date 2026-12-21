@@ -266,6 +266,75 @@ describe("the deploy script", () => {
     expect(script).not.toMatch(/ssh[^\n]*pnpm build/);
     expect(script).not.toContain("Caddyfile");
   });
+
+  it("tags every image latest and transfers both tags", () => {
+    expect(script).toContain('LATEST_TAG="latest"');
+    expect(script).toMatch(/--tag "\$repository:\$LATEST_TAG"/);
+    expect(script).toMatch(/docker save "\$repository:\$TAG" "\$repository:\$LATEST_TAG"/);
+  });
+
+  it("dumps the production database before the new stack starts", () => {
+    const backupIndex = script.indexOf("\tbackup_database\n");
+    const startIndex = script.indexOf("\tstart_stack\n");
+
+    expect(backupIndex).toBeGreaterThan(-1);
+    expect(startIndex).toBeGreaterThan(backupIndex);
+    expect(script).toContain("pg_dump");
+    expect(script).toContain("pre-");
+    expect(script).toContain("gzip -t");
+  });
+
+  it("installs the backup, restore and helper scripts on the server", () => {
+    expect(script).toContain("scripts/backup.sh");
+    expect(script).toContain("scripts/restore.sh");
+    expect(script).toContain("scripts/lib.sh");
+    expect(script).toContain("backups");
+  });
+
+  it("keeps the newest releases and backups and removes the rest", () => {
+    expect(script).toContain("DEPLOY_KEEP_RELEASES");
+    expect(script).toContain("cleanup_releases");
+    expect(script).toMatch(/grep -Ev '\^\(<none>\|latest\)\$'/);
+    expect(script).toMatch(/docker image rm/);
+    expect(script).toMatch(/rm -f -- "\$old_backup"/);
+    expect(script).toContain("docker builder prune");
+  });
+});
+
+describe("the backup scripts", () => {
+  it("ships nightly backup, restore, shared helpers and documentation", () => {
+    for (const path of [
+      "scripts/backup.sh",
+      "scripts/restore.sh",
+      "scripts/lib.sh",
+      "docs/backup-and-restore.md",
+    ]) {
+      expect(existsSync(join(repositoryRoot, path)), path).toBe(true);
+    }
+    expect(statSync(join(repositoryRoot, "scripts/backup.sh")).mode & 0o111).not.toBe(0);
+    expect(statSync(join(repositoryRoot, "scripts/restore.sh")).mode & 0o111).not.toBe(0);
+  });
+
+  it("dumps the Supabase database, mirrors the media bucket and keeps 14 dumps", () => {
+    const backup = read("scripts/backup.sh");
+
+    expect(backup).toContain("pg_dump");
+    expect(backup).toContain("mc mirror");
+    expect(backup).toContain("DEFAULT_KEEP=14");
+    expect(backup).toContain("/opt/backups/agentic-whiteboard");
+    expect(backup).toContain("docker-compose.prod.yml");
+    expect(backup).toContain("--docker-compose");
+    expect(backup).toContain("gzip -t");
+  });
+
+  it("restores a dump in one transaction and requires --force over existing tables", () => {
+    const restore = read("scripts/restore.sh");
+
+    expect(restore).toContain("--single-transaction");
+    expect(restore).toContain("--force");
+    expect(restore).toContain("psql");
+    expect(restore).toContain("docker-compose.prod.yml");
+  });
 });
 
 describe("the server Caddy configuration", () => {
