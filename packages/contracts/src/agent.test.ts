@@ -7,7 +7,6 @@ const thread = {
   messages: [],
   status: "idle",
   abortReason: null,
-  approvals: [],
 };
 
 describe("readAgentThread", () => {
@@ -15,9 +14,9 @@ describe("readAgentThread", () => {
     expect(readAgentThread(thread)).toEqual(thread);
   });
 
-  it("refuses a payload with no approvals list instead of repairing it", () => {
-    const { approvals, ...unlisted } = thread;
-    void approvals;
+  it("refuses a payload with no messages list instead of repairing it", () => {
+    const { messages, ...unlisted } = thread;
+    void messages;
 
     expect(readAgentThread(unlisted)).toBeNull();
   });

@@ -18,7 +18,6 @@ describe("the chat run state", () => {
     const shown = chatRunReducer(noticed, {
       type: "thread-shown",
       run: running,
-      approvals: [],
     });
 
     expect(shown.draft).toBe("half a thought");
@@ -30,14 +29,12 @@ describe("the chat run state", () => {
     const shown = chatRunReducer(initialChatRunState, {
       type: "thread-shown",
       run: running,
-      approvals: [],
     });
     const drafted = chatRunReducer(shown, { type: "drafted", text: "keep me" });
 
     const cleared = chatRunReducer(drafted, { type: "thread-cleared" });
 
     expect(cleared.run).toEqual({ runId: null, status: "idle", abortReason: null });
-    expect(cleared.approvals).toEqual([]);
     expect(cleared.draft).toBe("keep me");
   });
 

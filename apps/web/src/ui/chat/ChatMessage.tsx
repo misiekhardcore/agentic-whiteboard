@@ -1,36 +1,30 @@
 "use client";
 
+import { Checkpoint } from "@konopskidev/ui/components/ai/checkpoint";
+import { Message, MessageContent } from "@konopskidev/ui/components/ai/message";
 import { MessageActions } from "@konopskidev/ui/components/ai/message-actions";
 import { Reasoning } from "@konopskidev/ui/components/ai/reasoning";
 import { Response } from "@konopskidev/ui/components/ai/response";
+import { Sources, sourceItemsOf } from "@konopskidev/ui/components/ai/sources";
 import { Tool } from "@konopskidev/ui/components/ai/tool";
-import type { ToolPart } from "@konopskidev/ui/components/ai/tool";
-import { Bubble, BubbleContent } from "@konopskidev/ui/components/bubble";
-import { Button } from "@konopskidev/ui/components/button";
-import {
-  Message,
-  MessageContent,
-  MessageFooter,
-  MessageGroup,
-} from "@konopskidev/ui/components/message";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@konopskidev/ui/components/tooltip";
+import { MessageGroup } from "@konopskidev/ui/components/message";
 import { CHAT_BRANCH_MARKER } from "@v2/contracts";
+import type { ApprovalDecision } from "@v2/contracts";
+import { isToolUIPart } from "ai";
 import type { UIMessage } from "ai";
-import { GitBranch } from "lucide-react";
 
 import { actionTextOf } from "./agent-transcript";
 
-function isToolPart(part: UIMessage["parts"][number]): part is ToolPart {
-  return part.type === "dynamic-tool" || part.type.startsWith("tool-");
-}
-
 async function copyMessage(value: string): Promise<void> {
   await navigator.clipboard.writeText(value);
+}
+
+function approvalUnavailableOf(part: { approval?: unknown }): string | undefined {
+  const approval = part.approval;
+  if (typeof approval !== "object" || approval === null) return undefined;
+
+  const reason = (approval as { unavailableReason?: unknown }).unavailableReason;
+  return typeof reason === "string" && reason.length > 0 ? reason : undefined;
 }
 
 export function ChatMessage({
@@ -45,6 +39,7 @@ export function ChatMessage({
   onRetry,
   onStop,
   speaking = false,
+  onDecide,
 }: {
   message: UIMessage;
   copied?: boolean;
@@ -57,8 +52,10 @@ export function ChatMessage({
   onRetry?: () => void;
   onStop?: () => void;
   speaking?: boolean;
+  onDecide?: (toolCallId: string, decision: ApprovalDecision) => void | Promise<void>;
 }) {
   const mine = message.role === "user";
+  const sources = sourceItemsOf(message);
   const actionText = actionTextOf(message);
   const canEdit = mine && !copied && !branching;
   const onCopy = actionText.length > 0 ? copyMessage : undefined;
@@ -68,73 +65,69 @@ export function ChatMessage({
       : undefined;
   const onRegenerate = !(onRetry === undefined || copied) ? onRetry : undefined;
   const editMessage = onEdit === undefined || !canEdit ? undefined : () => onEdit(message);
+  const onBranchMessage = onBranch === undefined ? undefined : () => onBranch(message);
 
   return (
     <MessageGroup className="w-full">
-      <Message align={mine ? "end" : "start"}>
+      <Message from={message.role}>
         <MessageContent>
-          {!!forkPoint && (
-            <p className="text-xs text-muted-foreground" data-testid="branch-marker">
-              {CHAT_BRANCH_MARKER}
-            </p>
-          )}
+          {!!forkPoint && <Checkpoint label={CHAT_BRANCH_MARKER} data-testid="branch-marker" />}
 
           {message.parts.map((part, index) => {
             if (part.type === "text") {
-              return mine ? (
-                <Bubble key={index} align="end">
-                  <BubbleContent>{part.text}</BubbleContent>
-                </Bubble>
-              ) : (
-                <Response key={index} part={part} />
-              );
+              return mine ? part.text : <Response key={index} part={part} />;
             }
 
             if (part.type === "reasoning") {
               return <Reasoning key={index} part={part} />;
             }
 
-            if (isToolPart(part)) {
-              return <Tool key={index} part={part} />;
+            if (isToolUIPart(part)) {
+              if (part.state !== "approval-requested") return <Tool key={index} part={part} />;
+
+              return (
+                <Tool
+                  key={index}
+                  part={part}
+                  approvalUnavailable={approvalUnavailableOf(part)}
+                  onApprove={({ id }) => onDecide?.(id, { decision: "approve" })}
+                  onDeny={({ id, reason }) => {
+                    const note = reason?.trim() ?? "";
+                    return onDecide?.(
+                      id,
+                      note.length === 0 ? { decision: "reject" } : { decision: "revise", note },
+                    );
+                  }}
+                  labels={{
+                    decline: "Reject",
+                    reason: "What should the agent change? (optional)",
+                    reasonPlaceholder: "A note asks the agent to propose a different change",
+                  }}
+                />
+              );
             }
 
             return null;
           })}
 
-          {actionText.length > 0 &&
-            (onRetry !== undefined || onBranch !== undefined || onReadAloud !== undefined) && (
-              <MessageFooter>
-                <MessageActions
-                  copyValue={actionText}
-                  isReading={speaking}
-                  onCopy={onCopy}
-                  onReadAloud={onReadAloud}
-                  onRegenerate={onRegenerate}
-                  onEdit={editMessage}
-                  aria-pressed={editing}
-                />
+          {sources.length > 0 && <Sources sources={sources} />}
 
-                {onBranch !== undefined && (
-                  <TooltipProvider>
-                    <Tooltip>
-                      <TooltipContent>Branch this conversation into a new chat</TooltipContent>
-                      <TooltipTrigger asChild>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-muted-foreground"
-                          aria-label="Branch this conversation into a new chat"
-                          disabled={branching}
-                          onClick={() => onBranch(message)}
-                        >
-                          <GitBranch aria-hidden />
-                        </Button>
-                      </TooltipTrigger>
-                    </Tooltip>
-                  </TooltipProvider>
-                )}
-              </MessageFooter>
+          {actionText.length > 0 &&
+            (onRetry !== undefined ||
+              onBranch !== undefined ||
+              onReadAloud !== undefined ||
+              editMessage !== undefined) && (
+              <MessageActions
+                copyValue={actionText}
+                isReading={speaking}
+                onCopy={onCopy}
+                onReadAloud={onReadAloud}
+                onRegenerate={onRegenerate}
+                onBranch={onBranchMessage}
+                branching={branching}
+                onEdit={editMessage}
+                aria-pressed={editing}
+              />
             )}
         </MessageContent>
       </Message>

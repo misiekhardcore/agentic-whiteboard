@@ -21,7 +21,6 @@ export type AgentThread = {
   messages: UIMessage[];
   status: AgentRunStatus;
   abortReason: string | null;
-  approvals: AgentApprovalView[];
 };
 
 export function readAgentThread(value: unknown): AgentThread | null {
@@ -32,20 +31,10 @@ export function readAgentThread(value: unknown): AgentThread | null {
     (thread.runId === null || typeof thread.runId === "string") &&
     Array.isArray(thread.messages) &&
     isAgentRunStatus(thread.status) &&
-    (thread.abortReason === null || typeof thread.abortReason === "string") &&
-    Array.isArray(thread.approvals);
+    (thread.abortReason === null || typeof thread.abortReason === "string");
 
   return read ? (thread as AgentThread) : null;
 }
-
-export type AgentApprovalView = {
-  runId: string;
-  toolCallId: string;
-  capability: string;
-  input: unknown;
-  description: string;
-  unavailableReason: string | null;
-};
 
 export const APPROVAL_DECISIONS = ["approve", "reject", "revise"] as const;
 

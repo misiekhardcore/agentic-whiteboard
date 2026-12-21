@@ -1,5 +1,6 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
+import { isToolUIPart } from "ai";
 import type { UIDataTypes, UIMessage, UIMessagePart, UITools } from "ai";
 
 import { reasoningTextOf } from "./reasoning";
@@ -119,6 +120,41 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   }
 
   return rendered;
+}
+
+export type PendingApproval = {
+  toolCallId: string;
+  description: string;
+  unavailableReason: string | null;
+};
+
+export function withPendingApprovals(
+  messages: readonly UIMessage[],
+  pending: readonly PendingApproval[],
+): UIMessage[] {
+  const byCall = new Map(pending.map((approval) => [approval.toolCallId, approval]));
+
+  return messages.map((message) => ({
+    ...message,
+    parts: message.parts.map((part) => {
+      if (!isToolUIPart(part) || part.state !== "input-available") return part;
+
+      const approval = byCall.get(part.toolCallId);
+      if (approval === undefined) return part;
+
+      return {
+        ...part,
+        state: "approval-requested",
+        approval: {
+          id: approval.toolCallId,
+          descriptor: approval.description,
+          ...(approval.unavailableReason === null
+            ? {}
+            : { unavailableReason: approval.unavailableReason }),
+        },
+      };
+    }),
+  }));
 }
 
 export type MessageSpan = {

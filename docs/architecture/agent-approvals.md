@@ -25,7 +25,7 @@ consults.
 | --- | --- | --- |
 | Declaration | `approval: "destructive" \| "always"` on the capability. The declaration is the only source of approval. | A prompt, a model message or a tool argument cannot promote an ordinary write into a gate or demote a gated one. |
 | What can be gated | Only a capability the agent may perform. A capability the agent answers instead declares no approval; it performs nothing to approve. | Parking an answer that never runs would promise an action the agent cannot take. |
-| Card | The panel draws the parked call with the kit's `ToolApproval`, using the capability's own description and the call's arguments. | One card component for every tool call, and the words on it are the words the model reads. |
+| Card | The panel draws the parked call with the kit's `Tool` approval inside the tool call's row, using the capability's own description and the call's arguments. | One card component for every tool call, and the words on it are the words the model reads. |
 | Ordinary writes | A write that declares neither value runs in the `tools` node. | "Add a risks section" should appear in the document, not behind a card. |
 | Parking | The graph's `tools` node calls `interrupt` for a call whose prepared declaration names an approval, so the gate is the capability's and the loop keeps its own shape. | The policy cannot drift from the capabilities, and a capability added with an approval cannot ship ungated. |
 | What parks | The checkpoint alone. The suspended graph step holds the call's id, its name, the model's arguments and the capability's description; nothing is projected into a second table. | The checkpoint is already the record of a suspended step, and a projection is a second copy that can disagree with it. |

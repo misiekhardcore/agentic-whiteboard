@@ -1,7 +1,7 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import { describe, expect, it } from "vitest";
 
-import { cancelledToolResults, toUiMessages } from "./messages";
+import { cancelledToolResults, toUiMessages, withPendingApprovals } from "./messages";
 
 describe("the checkpoint-to-UI converter", () => {
   it("renders a tool call and its result as parts of one assistant message", () => {
@@ -130,6 +130,67 @@ describe("the checkpoint-to-UI converter", () => {
     expect(toUiMessages(messages).at(0)?.parts.at(0)).toMatchObject({
       state: "input-available",
       type: "tool-doc.read",
+    });
+  });
+
+  it("marks a parked call as awaiting approval in the transcript", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [
+          { id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } },
+          { id: "call-2", name: "doc.read", args: {} },
+        ],
+      }),
+    ];
+
+    const rendered = withPendingApprovals(toUiMessages(messages), [
+      {
+        toolCallId: "call-1",
+        description: "Archive a workspace; its document becomes read-only.",
+        unavailableReason: null,
+      },
+    ]);
+
+    expect(rendered.at(0)?.parts.at(0)).toMatchObject({
+      type: "tool-workspace.archive",
+      toolCallId: "call-1",
+      state: "approval-requested",
+      approval: {
+        id: "call-1",
+        descriptor: "Archive a workspace; its document becomes read-only.",
+      },
+    });
+    expect(rendered.at(0)?.parts.at(1)).toMatchObject({
+      toolCallId: "call-2",
+      state: "input-available",
+    });
+  });
+
+  it("keeps the reason a parked call cannot be answered on the approval", () => {
+    const messages = [
+      new AIMessage({
+        id: "m-1",
+        content: "",
+        tool_calls: [{ id: "call-1", name: "workspace.archive", args: { workspaceId: "ws-1" } }],
+      }),
+    ];
+
+    const rendered = withPendingApprovals(toUiMessages(messages), [
+      {
+        toolCallId: "call-1",
+        description: "Archive a workspace; its document becomes read-only.",
+        unavailableReason: "You no longer have access to this workspace.",
+      },
+    ]);
+
+    expect(rendered.at(0)?.parts.at(0)).toMatchObject({
+      state: "approval-requested",
+      approval: {
+        id: "call-1",
+        unavailableReason: "You no longer have access to this workspace.",
+      },
     });
   });
 

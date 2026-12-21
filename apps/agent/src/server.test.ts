@@ -339,7 +339,7 @@ describe("the agent service's turn surface", () => {
         const thread = (await call(`${url}/threads/conversation-1`).then((response) =>
           response.json(),
         )) as AgentThread;
-        const toolCallId = thread.approvals[0]?.toolCallId ?? "missing";
+        const toolCallId = "call-1";
 
         const answer = await call(`${url}/approvals/decision`, {
           method: "POST",
@@ -362,14 +362,18 @@ describe("the agent service's turn surface", () => {
     );
 
     expect(result.parked).toBe("awaiting_approval");
-    expect(result.thread.approvals).toHaveLength(1);
-    expect(result.thread.approvals[0]).toMatchObject({
-      runId: "run-1",
-      toolCallId: "call-1",
-      capability: "workspace.archive",
-      input: { workspaceId: "ws-1" },
-      description: "Archive a workspace; its document becomes read-only.",
-    });
+    expect(result.thread.messages.at(-1)?.parts).toContainEqual(
+      expect.objectContaining({
+        type: "tool-workspace.archive",
+        toolCallId: "call-1",
+        state: "approval-requested",
+        input: { workspaceId: "ws-1" },
+        approval: {
+          id: "call-1",
+          descriptor: "Archive a workspace; its document becomes read-only.",
+        },
+      }),
+    );
 
     expect(archived).toEqual([
       {
@@ -635,7 +639,7 @@ describe("the agent service's turn surface", () => {
       }),
     ]);
 
-    const approval = await withServer(
+    const part = await withServer(
       {
         store: memory.store,
         model,
@@ -657,12 +661,20 @@ describe("the agent service's turn surface", () => {
           response.json(),
         )) as AgentThread;
 
-        return thread.approvals[0];
+        return thread.messages
+          .flatMap((message) => message.parts)
+          .find((candidate) => "toolCallId" in candidate && candidate.toolCallId === "call-1");
       },
     );
 
-    expect(approval?.toolCallId).toBe("call-1");
-    expect(approval?.unavailableReason).toMatch(/no longer have access/i);
+    expect(part).toMatchObject({ state: "approval-requested", approval: { id: "call-1" } });
+
+    const approval = part !== undefined && "approval" in part ? part.approval : undefined;
+    const unavailableReason =
+      typeof approval === "object" && approval !== null && "unavailableReason" in approval
+        ? approval.unavailableReason
+        : undefined;
+    expect(String(unavailableReason)).toMatch(/no longer have access/i);
   });
 
   it("stops a resumed approval when the requester lost their membership before commit", async () => {
@@ -746,7 +758,9 @@ describe("the agent service's turn surface", () => {
       abortReason: "membership-removed",
     });
     expect(archived).toEqual([]);
-    expect(result.thread.approvals).toEqual([]);
+    expect(result.thread.messages.flatMap((message) => message.parts)).not.toContainEqual(
+      expect.objectContaining({ state: "approval-requested" }),
+    );
   });
 
   it("fails the run readably when no model is configured", async () => {

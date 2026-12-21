@@ -39,7 +39,7 @@ function get(threadId?: string): Promise<Response> {
   return GET(new Request(url));
 }
 
-const thread = { runId: null, messages: [], status: "idle", abortReason: null, approvals: [] };
+const thread = { runId: null, messages: [], status: "idle", abortReason: null };
 
 beforeEach(() => {
   state.session = ada;
