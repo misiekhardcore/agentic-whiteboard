@@ -129,6 +129,27 @@ for (const name of COPIED_KEYS) {
 
 if (!extra.some(([name]) => name === "SMTP_HOST")) extra.push(["IDENTITY_MAIL_MODE", "log"]);
 
+const stripeSecretKey = extra.find(([name]) => name === "STRIPE_SECRET_KEY")?.[1];
+const stripePublishableKey = extra.find(
+  ([name]) => name === "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY",
+)?.[1];
+if (stripeSecretKey !== undefined && !stripeSecretKey.startsWith("sk_test_")) {
+  fail("production billing uses Stripe test mode; STRIPE_SECRET_KEY must start with sk_test_");
+}
+if (stripePublishableKey !== undefined && !stripePublishableKey.startsWith("pk_test_")) {
+  fail(
+    "production billing uses Stripe test mode; NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY must start with pk_test_",
+  );
+}
+
+if (!extra.some(([name]) => name === "STRIPE_WEBHOOK_SECRET") && appExists) {
+  const previous = parseEnv(readFileSync(appEnvPath, "utf8"));
+  const webhookSecret = previous.STRIPE_WEBHOOK_SECRET;
+  if (webhookSecret !== undefined && webhookSecret.length > 0) {
+    extra.push(["STRIPE_WEBHOOK_SECRET", webhookSecret]);
+  }
+}
+
 const appEntries = productionAppEnvironment({
   hostname,
   stack,

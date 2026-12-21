@@ -252,6 +252,15 @@ describe("the deploy script", () => {
     expect(read("supabase/.gitignore")).toContain(".env.production");
   });
 
+  it("keeps production billing in Stripe test mode and preserves the webhook secret", () => {
+    const generator = read("scripts/production-env.ts");
+
+    expect(generator).toContain("STRIPE_WEBHOOK_SECRET");
+    expect(generator).toContain("sk_test_");
+    expect(generator).toContain("pk_test_");
+    expect(read("docs/architecture/billing-and-plans.md")).toMatch(/Stripe test mode/i);
+  });
+
   it("starts the stack, smoke-tests the public HTTPS URL and rolls back on failure", () => {
     expect(script).toMatch(/compose .*up -d --wait/);
     expect(script).toContain("curl -fsS");

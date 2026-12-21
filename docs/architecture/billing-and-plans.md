@@ -111,3 +111,15 @@ catalog rather than deciding what a plan allows.
 | The full list | A plan's limits are credits, seats, workspace count, share links, PDF export and voice input. A new limit joins the catalog before a page or a capability reads it. | One module states every limit, so no surface invents a gate or misses one. |
 | Downgrade | A downgrade keeps every workspace usable and only blocks creating one (or restoring an archived one back into the organization). | The limit decides what may be added, never what already exists; a plan change must not take work away. |
 | The refusal | A gated surface refuses with the plan by name and the route that changes it, as a value from the capability. | The page and the agent show the same answer, and neither re-implements the rule. |
+
+## Revision 2026-12-21: Stripe test mode in production
+
+Production billing intentionally runs Stripe test mode. The portfolio deployment
+needs the checkout and plan-change flows, not real payments. The production env
+copies the development test keys (`sk_test_`, `pk_test_`) and test price ids,
+and Stripe delivers webhooks to the test-mode endpoint
+`https://workspaice.konopski.dev/api/billing/webhook` in the same test account.
+`scripts/production-env.ts` refuses a live key and, on regeneration, keeps the
+existing `STRIPE_WEBHOOK_SECRET` so the endpoint keeps signing with the same
+secret. Switching to real payments needs a live key, live prices and a live
+webhook endpoint together.
