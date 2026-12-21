@@ -22,7 +22,7 @@ function outcomeOfRefusal(code: string): AuditOutcome {
   return "REFUSED";
 }
 
-async function recordCall<Input, Output extends object, Resource>(
+async function recordCall<Input, Output extends Record<string, unknown>, Resource>(
   capability: Capability<ReadyContext, Input, Output, Resource>,
   context: CapabilityContext,
   audit: CallAudit,
@@ -52,7 +52,7 @@ async function recordCall<Input, Output extends object, Resource>(
   }
 }
 
-export async function invoke<Input, Output extends object, Resource>(
+export async function invoke<Input, Output extends Record<string, unknown>, Resource>(
   capability: Capability<ReadyContext, Input, Output, Resource>,
   context: CapabilityContext,
   input: unknown,

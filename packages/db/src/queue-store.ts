@@ -8,7 +8,7 @@ import { resolveDatabase } from "./database";
 import { chatQueueItem, chatThread } from "./schema";
 import type { ChatQueueItemRow } from "./schema";
 
-export type QueueDatabase = NodePgDatabase<Record<string, never>>;
+export type QueueDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export type QueueItem = {
   id: string;

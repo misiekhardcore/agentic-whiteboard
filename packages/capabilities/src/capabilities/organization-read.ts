@@ -7,7 +7,7 @@ import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
 export const organizationRead = defineCapability<
-  Record<string, never>,
+  Record<string, unknown>,
   { view: OrganizationView },
   OrganizationView | typeof AGENT_CALL
 >({

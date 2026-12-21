@@ -7,7 +7,7 @@ import { resolveDatabase } from "./database";
 import { agentRun, member, user } from "./schema";
 import type { AgentRunRow } from "./schema";
 
-export type AgentDatabase = NodePgDatabase<Record<string, never>>;
+export type AgentDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export type AgentRun = {
   id: string;

@@ -5,7 +5,7 @@ import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
 import { helpChunk, helpIndexRecord } from "./schema";
 
-export type HelpDatabase = NodePgDatabase<Record<string, never>>;
+export type HelpDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export type HelpRecordUpdate = {
   groupIds?: (string | null)[];

@@ -32,7 +32,7 @@ export type AuthFrame = {
 export type HeartbeatFrame = {
   topic: "phoenix";
   event: "heartbeat";
-  payload: Record<string, never>;
+  payload: Record<string, unknown>;
   ref: string;
 };
 

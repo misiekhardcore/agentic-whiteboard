@@ -7,7 +7,7 @@ import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
 export const sessionRevokeAll = defineCapability<
-  Record<string, never>,
+  Record<string, unknown>,
   { signedOut: true },
   PersonProfile | typeof AGENT_CALL
 >({

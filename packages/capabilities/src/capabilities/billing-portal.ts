@@ -10,7 +10,7 @@ import { organizationRefusal } from "../organization-error";
 import { refusal, success } from "../result";
 
 export const billingPortal = defineCapability<
-  Record<string, never>,
+  Record<string, unknown>,
   { url: string },
   BillingContext | typeof AGENT_CALL
 >({

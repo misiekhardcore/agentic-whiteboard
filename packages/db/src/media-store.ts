@@ -6,7 +6,7 @@ import type { DatabaseSource } from "./database";
 import { media } from "./schema";
 import type { MediaRow } from "./schema";
 
-export type MediaDatabase = NodePgDatabase<Record<string, never>>;
+export type MediaDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export type NewMediaRow = {
   id: string;

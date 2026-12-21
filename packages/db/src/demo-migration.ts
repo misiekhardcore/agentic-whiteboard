@@ -15,7 +15,7 @@ import {
   workspaceActivity,
 } from "./schema";
 
-export type DemoMigrationDatabase = NodePgDatabase<Record<string, never>>;
+export type DemoMigrationDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export async function migrateLegacyDemoOrganization(
   database: DemoMigrationDatabase,

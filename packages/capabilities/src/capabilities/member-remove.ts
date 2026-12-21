@@ -72,7 +72,7 @@ export const memberRemove = defineCapability<
       return organizationRefusal(error);
     }
 
-    return success({ removed: true });
+    return success<{ removed: true }>({ removed: true });
   },
   changes: () => [{ key: CHANGE_KEYS.organization, scope: "organization" }],
 });

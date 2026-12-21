@@ -60,12 +60,12 @@ describe("the document room lease", () => {
       },
     );
 
-    expect(await leases.renew({ roomId: "doc-1", holder: "instance-a", ttlSeconds: 30 })).toBe(
-      true,
-    );
-    expect(await leases.renew({ roomId: "doc-1", holder: "instance-b", ttlSeconds: 30 })).toBe(
-      false,
-    );
+    expect(await leases.renew({ roomId: "doc-1", holder: "instance-a", ttlSeconds: 30 })).toEqual({
+      ok: true,
+    });
+    expect(await leases.renew({ roomId: "doc-1", holder: "instance-b", ttlSeconds: 30 })).toEqual({
+      ok: false,
+    });
 
     await leases.release({ roomId: "doc-1", holder: "instance-a" });
 

@@ -8,7 +8,7 @@ import { refusal, success } from "../result";
 export type OrganizationOption = OrganizationChoice & { active: boolean };
 
 export const organizationList = defineCapability<
-  Record<string, never>,
+  Record<string, unknown>,
   { organizations: OrganizationOption[] },
   PersonProfile | typeof AGENT_CALL
 >({

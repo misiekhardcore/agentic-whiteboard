@@ -13,7 +13,7 @@ import { ensureDocRoom } from "./doc-room";
 import { docRoom, docRoomLease, user, workspace, workspaceActivity } from "./schema";
 import type { WorkspaceRow } from "./schema";
 
-export type WorkspaceDatabase = NodePgDatabase<Record<string, never>>;
+export type WorkspaceDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export type WorkspaceAudit = {
   actorType: "PERSON" | "AGENT";

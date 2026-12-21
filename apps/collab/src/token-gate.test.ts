@@ -1,7 +1,9 @@
 import { mintRoomToken, ROOM_TOKEN_TTL_SECONDS } from "@v2/contracts";
-import { describe, expect, it } from "vitest";
+import type { Outcome, RoomTokenClaims } from "@v2/contracts";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { authorizeDocConnection, connectionIsReadOnly } from "./token-gate";
+import type { DocConnectionDecision } from "./token-gate";
 
 const secret = "doc-secret";
 const mintedAt = Date.UTC(2026, 10, 26, 12, 0, 0);
@@ -21,6 +23,12 @@ function token(overrides: Partial<Parameters<typeof mintRoomToken>[0]> = {}): st
 }
 
 describe("the document connection gate", () => {
+  it("spells its decision as an outcome", () => {
+    expectTypeOf<DocConnectionDecision>().toEqualTypeOf<
+      Outcome<{ claims: RoomTokenClaims }, { reason: string }>
+    >();
+  });
+
   it("accepts a token minted for this document", () => {
     const decision = authorizeDocConnection({
       token: token(),

@@ -6,6 +6,7 @@ import type {
   ChatThreadContext,
   MediaStoragePort,
   ModelProvider,
+  Outcome,
   Role,
   SecretUseCase,
   RoomOwnerPort,
@@ -327,7 +328,7 @@ export type ChatThreadReader = {
     newThreadId: string;
     threadId: string;
     messageId: string;
-  }): Promise<{ ok: true; title: string } | { ok: false; reason: "missing" | "unfinished" }>;
+  }): Promise<Outcome<{ title: string }, { reason: "missing" | "unfinished" }>>;
   rename(input: { id: string; title: string }): Promise<ChatThreadRecord>;
   setArchived(input: {
     id: string;

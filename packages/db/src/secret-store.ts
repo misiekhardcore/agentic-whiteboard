@@ -7,7 +7,7 @@ import type { DatabaseSource } from "./database";
 import { organizationSecret } from "./schema";
 import type { OrganizationSecretRow } from "./schema";
 
-export type SecretDatabase = NodePgDatabase<Record<string, never>>;
+export type SecretDatabase = NodePgDatabase<Record<string, unknown>>;
 
 export type OrganizationSecretRecord = {
   organizationId: string;

@@ -15,6 +15,7 @@ import type {
 import type {
   AgentActor,
   ApprovalKind,
+  Outcome,
   Refusal,
   Result,
   RoomOwnerPort,
@@ -35,7 +36,7 @@ export type AgentRunContext = {
 
 export type ToolCall = { id: string; name: string; args: unknown };
 
-export type ToolResult = { ok: boolean; output: unknown };
+export type ToolResult = Outcome<{ output: unknown }, { output: unknown }>;
 
 export function idempotencyKeyFor(runId: string, callId: string): string {
   return `${runId}-${callId}`.replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 80);
@@ -118,7 +119,7 @@ function refusalOutput(error: string, code: Refusal["code"] = "forbidden") {
       code === "forbidden"
         ? "Tell the person what you tried and let them decide; do not retry it."
         : undefined,
-  } satisfies Result<object>;
+  } satisfies Result;
 }
 
 const noBillingContext: BillingGateway = {
@@ -203,7 +204,7 @@ export function createToolCatalog(ports: {
               ok: false,
               code: "not-found",
               error: `There is no tool called ${call.name}.`,
-            } satisfies Result<object>,
+            } satisfies Result,
           },
         };
       }

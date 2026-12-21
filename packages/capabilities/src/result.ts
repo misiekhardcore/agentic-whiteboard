@@ -1,7 +1,7 @@
 import { RoomOwnerError } from "@v2/contracts";
 import type { Refusal, RefusalCode, Success } from "@v2/contracts";
 
-export function success<Output extends object>(payload: Output): Success<Output> {
+export function success<Output extends Record<string, unknown>>(payload: Output): Success<Output> {
   return { ok: true, ...payload };
 }
 
