@@ -16,10 +16,9 @@ x-app-security: &app-security
 
 services:
   migrate:
-    image: agentic-whiteboard:${TAG}
+    image: agentic-whiteboard-migrate:${TAG}
     pull_policy: never
     restart: "no"
-    command: ["node", "packages/db/dist/migrate.js"]
     mem_limit: 256m
     env_file: .env
     environment:
@@ -35,10 +34,9 @@ services:
 
   web:
     <<: *app-security
-    image: agentic-whiteboard:${TAG}
+    image: agentic-whiteboard-web:${TAG}
     pull_policy: never
     restart: unless-stopped
-    command: ["node", "apps/web/server.js"]
     mem_limit: 512m
     env_file: .env
     environment:
@@ -75,10 +73,9 @@ services:
 
   agent:
     <<: *app-security
-    image: agentic-whiteboard:${TAG}
+    image: agentic-whiteboard-agent:${TAG}
     pull_policy: never
     restart: unless-stopped
-    command: ["node", "apps/agent/dist/index.js"]
     mem_limit: 768m
     env_file: .env
     environment:
@@ -97,7 +94,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:3002/health').then((response) => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1));",
+          "fetch('http://127.0.0.1:3002/health', { headers: { authorization: 'Bearer ' + process.env.AGENT_SERVICE_SECRET } }).then((response) => { if (!response.ok) process.exit(1); }).catch(() => process.exit(1));",
         ]
       interval: 10s
       timeout: 5s
@@ -111,10 +108,9 @@ services:
 
   collab:
     <<: *app-security
-    image: agentic-whiteboard:${TAG}
+    image: agentic-whiteboard-collab:${TAG}
     pull_policy: never
     restart: unless-stopped
-    command: ["node", "apps/collab/dist/index.js"]
     mem_limit: 512m
     stop_grace_period: 60s
     deploy:

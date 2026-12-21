@@ -32,40 +32,79 @@ function serviceBlock(compose: string, name: string): string {
   return [lines[start], ...(end === -1 ? rest : rest.slice(0, end))].join("\n");
 }
 
-describe("the application image", () => {
-  it("builds one multi-stage Node 22 image and runs it as a non-root user", () => {
-    const dockerfile = read("Dockerfile");
+const serviceImages = [
+  {
+    name: "web",
+    dockerfile: "apps/web/Dockerfile",
+    build: "pnpm --filter @v2/web build",
+    copies: [".next/standalone", "apps/web/public"],
+  },
+  {
+    name: "agent",
+    dockerfile: "apps/agent/Dockerfile",
+    build: "pnpm --filter @v2/agent build",
+    copies: ["apps/agent/dist/index.js"],
+  },
+  {
+    name: "collab",
+    dockerfile: "apps/collab/Dockerfile",
+    build: "pnpm --filter @v2/collab build",
+    copies: ["apps/collab/dist/index.js"],
+  },
+  {
+    name: "migrate",
+    dockerfile: "packages/db/Dockerfile",
+    build: "pnpm --filter @v2/db build",
+    copies: ["packages/db/dist/migrate.js", "packages/db/drizzle"],
+  },
+] as const;
 
-    expect(dockerfile).toMatch(/^FROM node:22/m);
-    expect((dockerfile.match(/^FROM /gm) ?? []).length).toBeGreaterThanOrEqual(3);
-    const user = /^USER\s+(\S+)\s*$/m.exec(dockerfile)?.[1];
-
-    expect(user).toBeDefined();
-    expect(user).not.toBe("root");
-    expect(user).not.toBe("0");
+describe("the service images", () => {
+  it("has one Dockerfile per service and no shared application image", () => {
+    expect(existsSync(join(repositoryRoot, "Dockerfile"))).toBe(false);
+    for (const image of serviceImages) {
+      expect(existsSync(join(repositoryRoot, image.dockerfile)), image.dockerfile).toBe(true);
+    }
   });
 
-  it("ships the web standalone build and the agent, collab and migrate bundles", () => {
-    const dockerfile = read("Dockerfile");
+  it("builds each image on Node 22 and runs it as a non-root user", () => {
+    for (const image of serviceImages) {
+      const dockerfile = read(image.dockerfile);
 
-    expect(dockerfile).toContain(".next/standalone");
-    expect(dockerfile).toContain("apps/agent/dist/index.js");
-    expect(dockerfile).toContain("apps/collab/dist/index.js");
-    expect(dockerfile).toContain("packages/db/dist/migrate.js");
-    expect(dockerfile).toContain("packages/db/drizzle");
+      expect(dockerfile, image.name).toMatch(/^FROM node:22/m);
+      expect((dockerfile.match(/^FROM /gm) ?? []).length, image.name).toBeGreaterThanOrEqual(3);
+      const user = /^USER\s+(\S+)\s*$/m.exec(dockerfile)?.[1];
+
+      expect(user, image.name).toBeDefined();
+      expect(user, image.name).not.toBe("root");
+      expect(user, image.name).not.toBe("0");
+    }
+  });
+
+  it("builds only its own service and ships only its runtime files", () => {
+    for (const image of serviceImages) {
+      const dockerfile = read(image.dockerfile);
+
+      expect(dockerfile, image.name).toContain(image.build);
+      for (const copy of image.copies) {
+        expect(dockerfile, `${image.name}: ${copy}`).toContain(copy);
+      }
+    }
   });
 
   it("never copies a secret or takes one as a build argument", () => {
-    const dockerfile = read("Dockerfile");
-    const declarations = dockerfile
-      .split("\n")
-      .filter((line) => /^\s*(?:ARG|ENV)\s+/.test(line))
-      .join("\n");
+    for (const image of serviceImages) {
+      const dockerfile = read(image.dockerfile);
+      const declarations = dockerfile
+        .split("\n")
+        .filter((line) => /^\s*(?:ARG|ENV)\s+/.test(line))
+        .join("\n");
 
-    expect(declarations).not.toMatch(
-      /(SECRET|PASSWORD|PRIVATE_KEY|DATABASE_URL|SUPABASE_SECRET_KEY|BETTER_AUTH)/,
-    );
-    expect(dockerfile).not.toContain("COPY .env");
+      expect(declarations, image.name).not.toMatch(
+        /(SECRET|PASSWORD|PRIVATE_KEY|DATABASE_URL|SUPABASE_SECRET_KEY|BETTER_AUTH)/,
+      );
+      expect(dockerfile, image.name).not.toContain("COPY .env");
+    }
   });
 
   it("leaves secrets, local env files, dependencies and build output out of the context", () => {
@@ -97,13 +136,15 @@ describe("the application compose file", () => {
     expect(servicesOf(compose).sort()).toEqual(["agent", "collab", "migrate", "web"]);
   });
 
-  it("runs the prebuilt image with the commit tag and never builds on the server", () => {
-    for (const name of ["agent", "collab", "migrate", "web"]) {
+  it("runs one prebuilt image per service with the commit tag and never builds on the server", () => {
+    expect(compose).not.toMatch(/^\s+build:/m);
+    for (const { name } of serviceImages) {
       const block = serviceBlock(compose, name);
-      expect(block, name).toContain("image: agentic-whiteboard:${TAG");
+      expect(block, name).toContain(`image: agentic-whiteboard-${name}:\${TAG}`);
       expect(block, name).toContain("pull_policy: never");
       expect(block, name).toMatch(/^ {4}mem_limit: \S+/m);
       expect(block, name).toContain("env_file:");
+      expect(block, name).not.toContain("command:");
     }
   });
 
@@ -153,20 +194,31 @@ describe("the application compose file", () => {
       expect(serviceBlock(compose, name), name).toContain("healthcheck:");
     }
   });
+
+  it("sends the service secret on the agent healthcheck", () => {
+    const agent = serviceBlock(compose, "agent");
+
+    expect(agent).toMatch(/healthcheck:[\s\S]*AGENT_SERVICE_SECRET/);
+    expect(agent).toMatch(/healthcheck:[\s\S]*authorization/);
+  });
 });
 
 describe("the deploy script", () => {
   const path = join(repositoryRoot, "scripts/deploy.sh");
   const script = read("scripts/deploy.sh");
 
-  it("is executable and builds the image on the laptop", () => {
+  it("is executable and builds every image on the laptop", () => {
     expect(existsSync(path)).toBe(true);
     expect(statSync(path).mode & 0o111).not.toBe(0);
     expect(script).toContain("docker build");
     expect(script).toContain("rev-parse --short");
+    for (const image of serviceImages) {
+      expect(script, image.name).toContain(image.dockerfile);
+    }
+    expect(script).toContain("NEXT_PUBLIC_SITE_URL");
   });
 
-  it("streams the image and syncs the compose file and env to the server", () => {
+  it("streams every image and syncs the compose file and env to the server", () => {
     expect(script).toMatch(/docker save/);
     expect(script).toMatch(/gzip/);
     expect(script).toMatch(/ssh/);
@@ -185,26 +237,17 @@ describe("the deploy script", () => {
     expect(script).toContain("TAG=");
   });
 
-  it("never runs git or builds on the server", () => {
+  it("never runs git, builds or syncs a Caddyfile on the server", () => {
     expect(script).not.toMatch(/ssh[^\n]*git /);
     expect(script).not.toMatch(/ssh[^\n]*docker build/);
     expect(script).not.toMatch(/ssh[^\n]*pnpm build/);
+    expect(script).not.toContain("Caddyfile");
   });
 });
 
-describe("the server Caddy site", () => {
-  const caddyfile = read("deploy/Caddyfile");
-
-  it("serves the app hostname over HTTP behind the Cloudflare tunnel", () => {
-    expect(caddyfile).toContain("http://{$APP_HOSTNAME}");
-    expect(caddyfile).not.toContain("auto_https on");
-  });
-
-  it("routes documents and canvases to collab, agent to agent and the rest to web", () => {
-    expect(caddyfile).toMatch(/handle_path \/doc\/\*[\s\S]*?reverse_proxy collab:3003/);
-    expect(caddyfile).toMatch(/handle_path \/canvas\/\*[\s\S]*?reverse_proxy collab:3004/);
-    expect(caddyfile).toMatch(/handle_path \/agent\/\*[\s\S]*?reverse_proxy agent:3002/);
-    expect(caddyfile).toMatch(/handle \{[\s\S]*?reverse_proxy web:3000/);
+describe("the server Caddy configuration", () => {
+  it("is not stored in the repository", () => {
+    expect(existsSync(join(repositoryRoot, "deploy/Caddyfile"))).toBe(false);
   });
 });
 

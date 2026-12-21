@@ -18,6 +18,7 @@ ALLOW_DIRTY=0
 DRY_RUN=0
 TAG=""
 PREVIOUS_TAG=""
+SERVICES=(web agent collab migrate)
 
 SSH_OPTS=(
 	-o ConnectTimeout=10
@@ -79,6 +80,19 @@ env_get() {
 	done <"$ENV_FILE"
 }
 
+image_name() {
+	printf '%s-%s:%s' "$IMAGE" "$1" "$TAG"
+}
+
+dockerfile_for() {
+	case "$1" in
+		web) printf 'apps/web/Dockerfile' ;;
+		agent) printf 'apps/agent/Dockerfile' ;;
+		collab) printf 'apps/collab/Dockerfile' ;;
+		migrate) printf 'packages/db/Dockerfile' ;;
+	esac
+}
+
 remote() {
 	ssh "${SSH_OPTS[@]}" "$SERVER" "$@"
 }
@@ -101,6 +115,11 @@ preflight() {
 	done
 	docker info >/dev/null 2>&1 || die "the Docker daemon is not reachable"
 
+	local service
+	for service in "${SERVICES[@]}"; do
+		[[ -f "$(dockerfile_for "$service")" ]] || die "$(dockerfile_for "$service") is missing"
+	done
+
 	APP_HOSTNAME="$(env_get APP_HOSTNAME)"
 	[[ -n "$APP_HOSTNAME" ]] || die "APP_HOSTNAME is missing from $ENV_FILE"
 	[[ -n "$SITE_URL" ]] || SITE_URL="https://$APP_HOSTNAME"
@@ -112,7 +131,9 @@ preflight() {
 	fi
 
 	info "commit tag: $TAG"
-	info "image: $IMAGE:$TAG"
+	for service in "${SERVICES[@]}"; do
+		info "image: $(image_name "$service")"
+	done
 	info "server: $SERVER ($REMOTE_DIR)"
 	info "site: $SITE_URL"
 }
@@ -129,27 +150,43 @@ remember_previous_image() {
 	PREVIOUS_TAG="$(remote "cd '$REMOTE_DIR' && TAG='$TAG' docker compose ps -q web 2>/dev/null | head -n 1" | tr -d '\r')"
 	if [[ -n "$PREVIOUS_TAG" ]]; then
 		PREVIOUS_TAG="$(remote "docker inspect --format '{{.Config.Image}}' '$PREVIOUS_TAG' 2>/dev/null" | tr -d '\r')"
-		PREVIOUS_TAG="${PREVIOUS_TAG#"$IMAGE:"}"
+		PREVIOUS_TAG="${PREVIOUS_TAG#"$IMAGE-web:"}"
 	fi
 	if [[ -n "$PREVIOUS_TAG" ]]; then
-		info "previous image: $IMAGE:$PREVIOUS_TAG"
+		info "previous image tag: $PREVIOUS_TAG"
 	else
-		info "previous image: none"
+		info "previous image tag: none"
 	fi
 }
 
-build_image() {
-	info "building $IMAGE:$TAG on the laptop"
-	docker build \
-		--build-arg "NEXT_PUBLIC_SITE_URL=$SITE_URL" \
-		--tag "$IMAGE:$TAG" \
-		.
+build_images() {
+	local service image
+	for service in "${SERVICES[@]}"; do
+		image="$(image_name "$service")"
+		info "building $image on the laptop"
+		if [[ "$service" == "web" ]]; then
+			docker build \
+				--build-arg "NEXT_PUBLIC_SITE_URL=$SITE_URL" \
+				--file "$(dockerfile_for "$service")" \
+				--tag "$image" \
+				.
+		else
+			docker build \
+				--file "$(dockerfile_for "$service")" \
+				--tag "$image" \
+				.
+		fi
+	done
 }
 
-transfer_image() {
-	info "streaming $IMAGE:$TAG to $SERVER"
-	docker save "$IMAGE:$TAG" | gzip -1 | ssh "${SSH_OPTS[@]}" "$SERVER" "gzip -dc | docker load"
-	remote "docker image inspect '$IMAGE:$TAG' >/dev/null"
+transfer_images() {
+	local service image
+	for service in "${SERVICES[@]}"; do
+		image="$(image_name "$service")"
+		info "streaming $image to $SERVER"
+		docker save "$image" | gzip -1 | ssh "${SSH_OPTS[@]}" "$SERVER" "gzip -dc | docker load"
+		remote "docker image inspect '$image' >/dev/null"
+	done
 }
 
 rollback() {
@@ -162,9 +199,9 @@ rollback() {
 	fi
 
 	if remote_compose "$PREVIOUS_TAG" "up -d --wait --wait-timeout $COMPOSE_WAIT_TIMEOUT web agent collab"; then
-		info "rolled back to $IMAGE:$PREVIOUS_TAG"
+		info "rolled back to tag $PREVIOUS_TAG"
 	else
-		printf 'WARNING: rollback to $IMAGE:$PREVIOUS_TAG failed\n' >&2
+		printf 'WARNING: rollback to tag %s failed\n' "$PREVIOUS_TAG" >&2
 	fi
 
 	exit 1
@@ -202,12 +239,12 @@ main() {
 
 	sync_config
 	remember_previous_image
-	build_image
-	transfer_image
+	build_images
+	transfer_images
 	start_stack
 	verify_deployment
 
-	printf 'Deployment complete: %s:%s at %s\n' "$IMAGE" "$TAG" "$SITE_URL"
+	printf 'Deployment complete: tag %s at %s\n' "$TAG" "$SITE_URL"
 }
 
 main "$@"
