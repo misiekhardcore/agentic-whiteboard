@@ -293,7 +293,7 @@ partial="$backup.partial"
 trap 'rm -f "$partial"' EXIT
 
 docker compose -f supabase/docker-compose.yml -f supabase/docker-compose.prod.yml \
-  exec -T db sh -c 'pg_dump -U postgres -d "$POSTGRES_DB" --no-owner --no-acl' \
+  exec -T db sh -c 'pg_dump -U supabase_admin -d "$POSTGRES_DB"' \
   < /dev/null | gzip -9 > "$partial"
 
 gzip -t "$partial"

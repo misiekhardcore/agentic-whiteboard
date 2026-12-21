@@ -169,12 +169,12 @@ bash scripts/restore.sh "$DUMP" --docker-compose --database agentic_whiteboard_d
 
 # 2. sanity-check the result
 docker compose -f supabase/docker-compose.yml -f supabase/docker-compose.prod.yml \
-  exec -T db psql -U postgres -d agentic_whiteboard_drill -tAc \
+  exec -T db psql -U supabase_admin -d agentic_whiteboard_drill -tAc \
   "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"
 
 # 3. drop the scratch database
 docker compose -f supabase/docker-compose.yml -f supabase/docker-compose.prod.yml \
-  exec -T db dropdb -U postgres --force agentic_whiteboard_drill
+  exec -T db dropdb -U supabase_admin --force agentic_whiteboard_drill
 ```
 
 ### Restoring production in place

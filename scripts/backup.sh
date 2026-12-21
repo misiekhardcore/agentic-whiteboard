@@ -184,10 +184,10 @@ else
   mkdir -p "$BACKUP_DIR"
 fi
 
-DUMP_DISPLAY="docker compose -f $COMPOSE_FILE -f $PROD_COMPOSE_FILE exec -T $DB_SERVICE sh -c 'pg_dump -U postgres -d \"\$POSTGRES_DB\" --no-owner --no-acl'"
+DUMP_DISPLAY="docker compose -f $COMPOSE_FILE -f $PROD_COMPOSE_FILE exec -T $DB_SERVICE sh -c 'pg_dump -U supabase_admin -d \"\$POSTGRES_DB\"'"
 run_dump() {
   # shellcheck disable=SC2016
-  compose exec -T "$DB_SERVICE" sh -c 'pg_dump -U postgres -d "$POSTGRES_DB" --no-owner --no-acl' </dev/null
+  compose exec -T "$DB_SERVICE" sh -c 'pg_dump -U supabase_admin -d "$POSTGRES_DB"' </dev/null
 }
 
 if [[ "$DRY_RUN" -ne 1 ]]; then

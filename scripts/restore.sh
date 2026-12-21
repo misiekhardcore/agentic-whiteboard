@@ -16,7 +16,7 @@ set -Eeuo pipefail
 # Environment:
 #   SUPABASE_DIR       directory holding the Supabase compose files
 #                      (default: supabase)
-#   POSTGRES_USER      role inside the compose Postgres (default: postgres)
+#   POSTGRES_USER      role inside the compose Postgres (default: supabase_admin)
 #   COMPOSE_FILE       override the base compose path
 #
 # Exit codes: 2 usage errors, 1 operational failures, 128+sig when interrupted.
@@ -47,7 +47,7 @@ SUPABASE_DIR="${SUPABASE_DIR:-supabase}"
 COMPOSE_FILE="${COMPOSE_FILE:-$SUPABASE_DIR/docker-compose.yml}"
 PROD_COMPOSE_FILE="${PROD_COMPOSE_FILE:-$SUPABASE_DIR/docker-compose.prod.yml}"
 DB_SERVICE="${DB_SERVICE:-db}"
-PGUSER="${POSTGRES_USER:-postgres}"
+PGUSER="${POSTGRES_USER:-supabase_admin}"
 
 usage() {
   local text=''
