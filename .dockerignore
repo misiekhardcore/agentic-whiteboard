@@ -33,6 +33,7 @@ apps/collab/.canvas-e2e
 !.env.example
 !.env.production.example
 supabase/.env
+supabase/.env.*
 *.pem
 
 *.log

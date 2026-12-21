@@ -6,9 +6,13 @@ ROOT_DIR="$(dirname -- "$SCRIPT_DIR")"
 
 SERVER="${DEPLOY_SERVER:-${SERVER:-}}"
 REMOTE_DIR="${DEPLOY_REMOTE_DIR:-/opt/agentic-whiteboard}"
+REMOTE_SUPABASE_DIR="$REMOTE_DIR/supabase"
 IMAGE="${DEPLOY_IMAGE:-agentic-whiteboard}"
 COMPOSE_FILE="${DEPLOY_COMPOSE_FILE:-compose.yml}"
 ENV_FILE="${DEPLOY_ENV_FILE:-.env.production}"
+SUPABASE_ENV_FILE="${DEPLOY_SUPABASE_ENV_FILE:-supabase/.env.production}"
+SUPABASE_COMPOSE_FILE="supabase/docker-compose.yml"
+SUPABASE_PROD_COMPOSE_FILE="supabase/docker-compose.prod.yml"
 REMOTE_ENV_FILE=".env"
 SITE_URL="${DEPLOY_SITE_URL:-}"
 SMOKE_PATH="${DEPLOY_SMOKE_PATH:-/sign-in}"
@@ -19,6 +23,12 @@ DRY_RUN=0
 TAG=""
 PREVIOUS_TAG=""
 SERVICES=(web agent collab migrate)
+SUPABASE_SERVICES=(api-gw db imgproxy meta minio redis rest realtime storage studio)
+POLICY_FILES=(
+	"supabase/utils/app-db-grants.sql:supabase_admin"
+	"supabase/utils/better-auth-rls.sql:postgres"
+	"supabase/utils/realtime-rls.sql:supabase_admin"
+)
 
 SSH_OPTS=(
 	-o ConnectTimeout=10
@@ -40,7 +50,7 @@ usage() {
 	printf 'usage: %s [--allow-dirty] [--dry-run]\n' "${0##*/}"
 	printf '\n'
 	printf 'Required environment: DEPLOY_SERVER (user@host)\n'
-	printf 'Reads compose.yml and %s from the workspace root.\n' "$ENV_FILE"
+	printf 'Reads %s, %s and %s from the workspace root.\n' "$COMPOSE_FILE" "$ENV_FILE" "$SUPABASE_ENV_FILE"
 }
 
 parse_args() {
@@ -61,8 +71,8 @@ parse_args() {
 	done
 }
 
-env_get() {
-	local key="$1" line value
+env_get_file() {
+	local file="$1" key="$2" line value
 	while IFS= read -r line || [[ -n "$line" ]]; do
 		line="${line%$'\r'}"
 		[[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
@@ -77,7 +87,11 @@ env_get() {
 			printf '%s' "$value"
 			return 0
 		fi
-	done <"$ENV_FILE"
+	done <"$file"
+}
+
+env_get() {
+	env_get_file "$ENV_FILE" "$1"
 }
 
 image_name() {
@@ -102,15 +116,22 @@ remote_compose() {
 	remote "cd '$REMOTE_DIR' && TAG='$tag' docker compose $command"
 }
 
+remote_supabase() {
+	remote "cd '$REMOTE_SUPABASE_DIR' && docker compose -f docker-compose.yml -f docker-compose.prod.yml $1"
+}
+
 preflight() {
 	cd -- "$ROOT_DIR"
 
 	[[ -n "$SERVER" ]] || die "DEPLOY_SERVER is required (user@host)"
 	[[ -f "$COMPOSE_FILE" ]] || die "$COMPOSE_FILE is missing"
 	[[ -f "$ENV_FILE" ]] || die "$ENV_FILE is missing"
+	[[ -f "$SUPABASE_COMPOSE_FILE" ]] || die "$SUPABASE_COMPOSE_FILE is missing"
+	[[ -f "$SUPABASE_PROD_COMPOSE_FILE" ]] || die "$SUPABASE_PROD_COMPOSE_FILE is missing"
+	[[ -f "$SUPABASE_ENV_FILE" ]] || die "$SUPABASE_ENV_FILE is missing"
 
 	local tool
-	for tool in git docker ssh gzip curl; do
+	for tool in git docker ssh gzip curl tar; do
 		command -v "$tool" >/dev/null 2>&1 || die "$tool not found in PATH"
 	done
 	docker info >/dev/null 2>&1 || die "the Docker daemon is not reachable"
@@ -120,9 +141,19 @@ preflight() {
 		[[ -f "$(dockerfile_for "$service")" ]] || die "$(dockerfile_for "$service") is missing"
 	done
 
+	local policy
+	for policy in "${POLICY_FILES[@]}"; do
+		[[ -f "${policy%%:*}" ]] || die "${policy%%:*} is missing"
+	done
+
 	APP_HOSTNAME="$(env_get APP_HOSTNAME)"
 	[[ -n "$APP_HOSTNAME" ]] || die "APP_HOSTNAME is missing from $ENV_FILE"
 	[[ -n "$SITE_URL" ]] || SITE_URL="https://$APP_HOSTNAME"
+
+	local supabase_public_url
+	supabase_public_url="$(env_get_file "$SUPABASE_ENV_FILE" SUPABASE_PUBLIC_URL)"
+	[[ "$supabase_public_url" == "https://$APP_HOSTNAME" ]] ||
+		die "SUPABASE_PUBLIC_URL in $SUPABASE_ENV_FILE must be https://$APP_HOSTNAME"
 
 	TAG="$(git rev-parse --short="$SHA_LENGTH" HEAD)"
 	if [[ -n "$(git status --porcelain)" ]]; then
@@ -140,10 +171,17 @@ preflight() {
 
 sync_config() {
 	info "syncing $COMPOSE_FILE and the production env to $SERVER:$REMOTE_DIR"
-	remote "mkdir -p '$REMOTE_DIR'"
+	remote "mkdir -p '$REMOTE_DIR' '$REMOTE_SUPABASE_DIR'"
 	scp "${SSH_OPTS[@]}" "$COMPOSE_FILE" "$SERVER:$REMOTE_DIR/compose.yml"
 	scp "${SSH_OPTS[@]}" "$ENV_FILE" "$SERVER:$REMOTE_DIR/$REMOTE_ENV_FILE"
 	remote "chmod 600 '$REMOTE_DIR/$REMOTE_ENV_FILE' && test -s '$REMOTE_DIR/$REMOTE_ENV_FILE'"
+
+	info "syncing the Supabase stack and its production env to $SERVER:$REMOTE_SUPABASE_DIR"
+	scp "${SSH_OPTS[@]}" "$SUPABASE_COMPOSE_FILE" "$SERVER:$REMOTE_SUPABASE_DIR/docker-compose.yml"
+	scp "${SSH_OPTS[@]}" "$SUPABASE_PROD_COMPOSE_FILE" "$SERVER:$REMOTE_SUPABASE_DIR/docker-compose.prod.yml"
+	scp "${SSH_OPTS[@]}" "$SUPABASE_ENV_FILE" "$SERVER:$REMOTE_SUPABASE_DIR/$REMOTE_ENV_FILE"
+	tar -C supabase -cf - volumes utils | remote "tar -C '$REMOTE_SUPABASE_DIR' -xf -"
+	remote "chmod 600 '$REMOTE_SUPABASE_DIR/$REMOTE_ENV_FILE' && test -s '$REMOTE_SUPABASE_DIR/$REMOTE_ENV_FILE'"
 }
 
 remember_previous_image() {
@@ -207,12 +245,70 @@ rollback() {
 	exit 1
 }
 
+start_supabase() {
+	info "starting the Supabase stack on $SERVER"
+	if ! remote "cd '$REMOTE_SUPABASE_DIR' && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --wait --wait-timeout $COMPOSE_WAIT_TIMEOUT ${SUPABASE_SERVICES[*]}"; then
+		remote_supabase "logs --tail=200" || true
+		die "the Supabase stack failed to start"
+	fi
+}
+
 start_stack() {
 	info "starting the stack on $SERVER"
 	if ! remote_compose "$TAG" "up -d --wait --wait-timeout $COMPOSE_WAIT_TIMEOUT"; then
 		remote_compose "$TAG" "logs --tail=200 web agent collab migrate" || true
 		rollback "the stack failed to start on $TAG"
 	fi
+}
+
+apply_sql() {
+	local file="$1" role="$2"
+	ssh "${SSH_OPTS[@]}" "$SERVER" \
+		"cd '$REMOTE_SUPABASE_DIR' && docker compose -f docker-compose.yml -f docker-compose.prod.yml exec -T db psql -v ON_ERROR_STOP=1 -U '$role' -d agentic_whiteboard_v2" <"$file"
+}
+
+apply_policies() {
+	info "applying database grants and policies"
+	local policy file role
+	for policy in "${POLICY_FILES[@]}"; do
+		file="${policy%%:*}"
+		role="${policy##*:}"
+		if ! apply_sql "$file" "$role"; then
+			rollback "applying $file failed"
+		fi
+	done
+}
+
+ensure_media_bucket() {
+	local key output status body
+	key="$(env_get SUPABASE_SECRET_KEY)"
+	if [[ -z "$key" ]]; then
+		printf 'ERROR: SUPABASE_SECRET_KEY is missing from %s\n' "$ENV_FILE" >&2
+		return 1
+	fi
+
+	info "ensuring the private media bucket exists"
+	if ! output="$(curl -sS \
+		--max-time 30 \
+		-w $'\n%{http_code}' \
+		-X POST "$SITE_URL/storage/v1/bucket" \
+		-H "apikey: $key" \
+		-H "authorization: Bearer $key" \
+		-H 'content-type: application/json' \
+		--data '{"id":"media","name":"media","public":false}')"; then
+		printf 'ERROR: could not reach %s/storage/v1/bucket\n' "$SITE_URL" >&2
+		return 1
+	fi
+
+	status="${output##*$'\n'}"
+	body="${output%$'\n'*}"
+	if [[ "$status" == 2* ]] || [[ "$body" == *"already exists"* ]]; then
+		info "media bucket ready"
+		return 0
+	fi
+
+	printf 'ERROR: creating the media bucket failed with HTTP %s: %s\n' "$status" "$body" >&2
+	return 1
 }
 
 verify_deployment() {
@@ -241,7 +337,12 @@ main() {
 	remember_previous_image
 	build_images
 	transfer_images
+	start_supabase
 	start_stack
+	apply_policies
+	if ! ensure_media_bucket; then
+		rollback "creating the media bucket failed"
+	fi
 	verify_deployment
 
 	printf 'Deployment complete: tag %s at %s\n' "$TAG" "$SITE_URL"

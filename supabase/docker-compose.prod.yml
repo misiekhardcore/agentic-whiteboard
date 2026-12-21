@@ -1,0 +1,11 @@
+services:
+  api-gw:
+    networks:
+      default:
+      proxy:
+        aliases:
+          - supabase-gateway
+
+networks:
+  proxy:
+    external: true

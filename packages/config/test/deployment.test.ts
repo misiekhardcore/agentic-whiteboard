@@ -120,6 +120,7 @@ describe("the service images", () => {
       ".env",
       ".env.*",
       "supabase/.env",
+      "supabase/.env.*",
       "*.tsbuildinfo",
     ]) {
       expect(dockerignore, entry).toMatch(
@@ -227,6 +228,28 @@ describe("the deploy script", () => {
     expect(script).toContain("compose.yml");
     expect(script).toContain(".env");
     expect(script).toContain("chmod 600");
+  });
+
+  it("syncs and starts the separate Supabase stack, applies the policies and creates the bucket", () => {
+    expect(script).toContain("supabase/docker-compose.yml");
+    expect(script).toContain("supabase/docker-compose.prod.yml");
+    expect(script).toContain("supabase/.env.production");
+    expect(script).toMatch(
+      /compose -f docker-compose\.yml -f docker-compose\.prod\.yml up -d --wait/,
+    );
+    expect(script).toContain("supabase/utils/app-db-grants.sql");
+    expect(script).toContain("supabase/utils/better-auth-rls.sql");
+    expect(script).toContain("supabase/utils/realtime-rls.sql");
+    expect(script).toContain("/storage/v1/bucket");
+    expect(script).not.toMatch(
+      /compose -f docker-compose\.yml -f docker-compose\.prod\.yml up -d --wait[^\n]*\bmail\b/,
+    );
+  });
+
+  it("generates fresh production env values and keeps the files out of git", () => {
+    expect(existsSync(join(repositoryRoot, "scripts/production-env.ts"))).toBe(true);
+    expect(read(".gitignore")).toMatch(/^\.env\.\*$/m);
+    expect(read("supabase/.gitignore")).toContain(".env.production");
   });
 
   it("starts the stack, smoke-tests the public HTTPS URL and rolls back on failure", () => {

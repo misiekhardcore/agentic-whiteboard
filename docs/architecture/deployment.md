@@ -21,14 +21,16 @@ git and never builds. The deployment is one Compose stack for the app.
 | Build inputs  | No secret is an image layer or a build argument. `.dockerignore` keeps local env files, secrets, dependencies and build output out of the context. Only the public site URL is passed to the web build. |
 | App Compose   | Root `compose.yml` starts `migrate` once, then `web`, `agent` and `collab`. Each service uses its own `agentic-whiteboard-<service>:${TAG}` image with `pull_policy: never`, a `mem_limit` per service, one collab replica and `stop_grace_period: 60s`. No service publishes a port. |
 | Networks      | `web`, `agent` and `collab` join the external `proxy` network with aliases `web`, `agent` and `collab`. They reach the Supabase stack over the external `supabase_default` network. |
-| Delivery      | `scripts/deploy.sh` builds all four images on the laptop, streams each one with `docker save | gzip | ssh ... docker load`, syncs `compose.yml` and the production env file to `/opt/agentic-whiteboard`, starts the stack, smoke-tests the public HTTPS URL and rolls back the app services to the previous tag when startup or the smoke test fails. |
-| Caddy         | The existing `~/caddy` stack serves `http://<hostname>` behind the Cloudflare tunnel. The site block lives only on the server in `~/caddy/Caddyfile`, not in this repository: `handle_path` sends `/doc/*` to `collab:3003`, `/canvas/*` to `collab:3004`, `/agent/*` to `agent:3002`, and the rest to `web:3000`. Caddy proxies WebSocket upgrades. |
+| Delivery      | `scripts/deploy.sh` builds all four images on the laptop, streams each one with `docker save | gzip | ssh ... docker load`, syncs `compose.yml`, `supabase/` and both production env files to `/opt/agentic-whiteboard`, starts the Supabase stack and then the app stack, applies the database grants and policies, creates the private media bucket, smoke-tests the public HTTPS URL and rolls back the app services to the previous tag when startup or the smoke test fails. |
+| Env           | `scripts/production-env.ts --hostname <hostname>` creates fresh `.env.production` and `supabase/.env.production` files from the local env file: new stack keys, database password and app secrets, copied provider credentials and internal `db`, `redis` and `api-gw` addresses. Both files are gitignored and mounted only through `env_file`. |
+| Caddy         | The existing `~/caddy` stack serves `http://<hostname>` behind the Cloudflare tunnel. The site block lives only on the server in `~/caddy/Caddyfile`, not in this repository: `handle_path` sends `/doc/*` to `collab:3003`, `/canvas/*` to `collab:3004`, `/agent/*` to `agent:3002`; `/realtime/*`, `/rest/*` and `/storage/*` go unchanged to `supabase-gateway:8000`; and the rest goes to `web:3000`. Caddy proxies WebSocket upgrades. |
 | Canvas rooms  | Collab keeps per-room SQLite files in the named volume `canvas-data` mounted at `CANVAS_SYNC_DATA_DIR` (`/app/data/canvas`). |
-| Supabase      | The Supabase stack remains in `supabase/docker-compose.yml` and is the only Compose file that starts a database. `DATABASE_URL`, `SUPABASE_URL` and the media URL name its services over the shared Docker network. |
+| Supabase      | The Supabase stack remains its own Compose project in `supabase/docker-compose.yml`, with `supabase/docker-compose.prod.yml` adding the gateway to the external `proxy` network as `supabase-gateway`. It is the only Compose file that starts a database. The app reaches `db`, `redis` and `api-gw` over the shared `supabase_default` network; the browser reaches `https://<hostname>/realtime/v1/websocket` through Caddy and the gateway. `scripts/deploy.sh` syncs the stack, its volumes and utils, starts every service except the local mail catcher, and applies the three SQL files in `supabase/utils/`. |
 
 The hostname is a deployment value: it appears in the server Caddyfile, the
-Cloudflare tunnel public hostname and the server `.env` as `APP_HOSTNAME`, which
-Compose and the deploy script read.
+Cloudflare tunnel public hostname, the server `.env` as `APP_HOSTNAME` and
+`SUPABASE_PUBLIC_URL` in `supabase/.env`. The deploy script refuses a pair that
+disagrees.
 
 ## Consequences
 

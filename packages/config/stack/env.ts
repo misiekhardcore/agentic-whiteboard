@@ -52,6 +52,22 @@ export type StackEnvironmentOptions = {
   redisPort: string;
   gatewayPort: string;
   secrets: StackSecrets;
+  publicUrl?: string;
+};
+
+export type ProductionAppSecrets = {
+  betterAuthSecret: string;
+  agentServiceSecret: string;
+  docServiceSecret: string;
+  canvasServiceSecret: string;
+  modelKeyKek: string;
+};
+
+export type ProductionAppEnvironmentOptions = {
+  hostname: string;
+  stack: Record<string, string>;
+  secrets: ProductionAppSecrets;
+  extra?: EnvironmentEntry[];
 };
 
 const FAR_FUTURE = 4_102_444_800;
@@ -203,6 +219,7 @@ export function stackEnvironment({
   redisPort,
   gatewayPort,
   secrets,
+  publicUrl,
 }: StackEnvironmentOptions): EnvironmentEntry[] {
   return [
     ["POSTGRES_HOST", "db"],
@@ -215,7 +232,7 @@ export function stackEnvironment({
     ["JWT_JWKS", verificationJwks(secrets.signingKey)],
     ["JWT_PRIVATE_KEY", JSON.stringify(secrets.signingKey.privateJwk)],
     ["API_GW_HTTP_PORT", gatewayPort],
-    ["SUPABASE_PUBLIC_URL", `http://localhost:${gatewayPort}`],
+    ["SUPABASE_PUBLIC_URL", publicUrl ?? `http://localhost:${gatewayPort}`],
     ["DASHBOARD_USERNAME", "supabase"],
     ["DASHBOARD_PASSWORD", secrets.dashboardPassword],
     ["SUPABASE_PUBLISHABLE_KEY", secrets.publishableKey],
@@ -269,6 +286,40 @@ export function appEnvironment(stack: Record<string, string>): EnvironmentEntry[
     ["SMTP_HOST", "127.0.0.1"],
     ["SMTP_PORT", "2500"],
     ["SMTP_FROM", "WorkspAIce <no-reply@localhost>"],
+  ];
+}
+
+export function productionAppEnvironment({
+  hostname,
+  stack,
+  secrets,
+  extra = [],
+}: ProductionAppEnvironmentOptions): EnvironmentEntry[] {
+  const origin = `https://${hostname}`;
+  const gateway = "http://api-gw:8000";
+
+  return [
+    ["APP_HOSTNAME", hostname],
+    ["WEB_URL", origin],
+    ["BETTER_AUTH_URL", origin],
+    ["BETTER_AUTH_SECRET", secrets.betterAuthSecret],
+    [
+      "DATABASE_URL",
+      `postgresql://postgres:${stack.POSTGRES_PASSWORD as string}@db:5432/${stack.POSTGRES_DB as string}`,
+    ],
+    ["REDIS_URL", "redis://redis:6379"],
+    ["SUPABASE_URL", gateway],
+    ["SUPABASE_SECRET_KEY", stack.SUPABASE_SECRET_KEY as string],
+    ["SUPABASE_JWT_PRIVATE_KEY", stack.JWT_PRIVATE_KEY as string],
+    ["NEXT_PUBLIC_SUPABASE_URL", origin],
+    ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", stack.SUPABASE_PUBLISHABLE_KEY as string],
+    ["MEDIA_STORAGE_URL", gateway],
+    ["MEDIA_BUCKET", "media"],
+    ["AGENT_SERVICE_SECRET", secrets.agentServiceSecret],
+    ["DOC_SERVICE_SECRET", secrets.docServiceSecret],
+    ["CANVAS_SERVICE_SECRET", secrets.canvasServiceSecret],
+    ["MODEL_KEY_KEK", secrets.modelKeyKek],
+    ...extra,
   ];
 }
 

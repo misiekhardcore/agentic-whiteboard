@@ -2,4 +2,5 @@ volumes/db/data
 volumes/snippets
 backups
 .env
+.env.production
 docker-compose.override.yml

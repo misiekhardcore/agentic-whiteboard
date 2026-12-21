@@ -9,6 +9,7 @@ import {
   es256Key,
   keyPair,
   mergeEnvironmentText,
+  productionAppEnvironment,
   stackEnvironment,
   stackSecrets,
   type Jwk,
@@ -272,6 +273,22 @@ describe("stackEnvironment", () => {
         .digest("base64url"),
     ).toBe(signature);
   });
+
+  it("accepts the public origin a deployment serves the stack behind", () => {
+    const deployed = Object.fromEntries(
+      stackEnvironment({
+        database: "agentic_whiteboard_v2",
+        password: "secret",
+        exposedPort: "54322",
+        redisPort: "63790",
+        gatewayPort: "8000",
+        secrets,
+        publicUrl: "https://workspaice.konopski.dev",
+      }),
+    );
+
+    expect(deployed.SUPABASE_PUBLIC_URL).toBe("https://workspaice.konopski.dev");
+  });
 });
 
 describe("appEnvFile", () => {
@@ -329,5 +346,59 @@ describe("appEnvironment", () => {
       "NEXT_PUBLIC_SUPABASE_URL",
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
     ]);
+  });
+});
+
+describe("productionAppEnvironment", () => {
+  const secretSeeds = stackSecrets();
+  const deployedStack = Object.fromEntries(
+    stackEnvironment({
+      database: "agentic_whiteboard_v2",
+      password: "a-production-password",
+      exposedPort: "54322",
+      redisPort: "63790",
+      gatewayPort: "8000",
+      secrets: secretSeeds,
+      publicUrl: "https://workspaice.konopski.dev",
+    }),
+  );
+  const app = Object.fromEntries(
+    productionAppEnvironment({
+      hostname: "workspaice.konopski.dev",
+      stack: deployedStack,
+      secrets: {
+        betterAuthSecret: "better-auth-secret",
+        agentServiceSecret: "agent-secret",
+        docServiceSecret: "doc-secret",
+        canvasServiceSecret: "canvas-secret",
+        modelKeyKek: "model-key-kek",
+      },
+      extra: [["OPENROUTER_API_KEY", "provider-key"]],
+    }),
+  );
+
+  it("points the browser at the public origin and the containers at the stack network", () => {
+    expect(app.APP_HOSTNAME).toBe("workspaice.konopski.dev");
+    expect(app.WEB_URL).toBe("https://workspaice.konopski.dev");
+    expect(app.NEXT_PUBLIC_SUPABASE_URL).toBe("https://workspaice.konopski.dev");
+    expect(app.SUPABASE_URL).toBe("http://api-gw:8000");
+    expect(app.MEDIA_STORAGE_URL).toBe("http://api-gw:8000");
+    expect(app.MEDIA_BUCKET).toBe("media");
+    expect(app.DATABASE_URL).toBe(
+      "postgresql://postgres:a-production-password@db:5432/agentic_whiteboard_v2",
+    );
+    expect(app.REDIS_URL).toBe("redis://redis:6379");
+  });
+
+  it("takes the stack keys and the fresh app secrets from its caller", () => {
+    expect(app.SUPABASE_SECRET_KEY).toBe(secretSeeds.secretKey);
+    expect(app.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY).toBe(secretSeeds.publishableKey);
+    expect(app.SUPABASE_JWT_PRIVATE_KEY).toBe(deployedStack.JWT_PRIVATE_KEY);
+    expect(app.BETTER_AUTH_SECRET).toBe("better-auth-secret");
+    expect(app.AGENT_SERVICE_SECRET).toBe("agent-secret");
+    expect(app.DOC_SERVICE_SECRET).toBe("doc-secret");
+    expect(app.CANVAS_SERVICE_SECRET).toBe("canvas-secret");
+    expect(app.MODEL_KEY_KEK).toBe("model-key-kek");
+    expect(app.OPENROUTER_API_KEY).toBe("provider-key");
   });
 });
