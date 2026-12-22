@@ -211,7 +211,7 @@ describe("the agent's tool catalog", () => {
         limit: null,
         audit: auditMatching({
           actorType: "AGENT",
-          requestedByUserId: "user-1",
+          actorUserId: "user-1",
           runId: "run-1",
         }),
       },
@@ -318,7 +318,7 @@ describe("the agent's tool catalog", () => {
         actorUserId: "user-1",
         audit: auditMatching({
           actorType: "AGENT",
-          requestedByUserId: "user-1",
+          actorUserId: "user-1",
           runId: "run-1",
         }),
       },

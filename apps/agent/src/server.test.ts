@@ -349,7 +349,7 @@ describe("the agent service's turn surface", () => {
         actorUserId: "user-ada",
         audit: auditMatching({
           actorType: "AGENT",
-          requestedByUserId: "user-ada",
+          actorUserId: "user-ada",
           runId: "run-1",
           approvedByUserId: "user-ada",
         }),
