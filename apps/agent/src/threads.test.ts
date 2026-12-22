@@ -8,7 +8,7 @@ import { createAgentGraph, readCheckpoint, readPlanState } from "./agent/graph";
 import type { AgentGraphDependencies } from "./agent/graph";
 import type { ToolCatalog } from "./agent/tools";
 import { createAgentServer } from "./server";
-import type { AgentServerOptions } from "./server";
+import type { AgentServerOptions } from "./service/context";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 
 const servers: { close: (callback: (error?: Error) => void) => void }[] = [];

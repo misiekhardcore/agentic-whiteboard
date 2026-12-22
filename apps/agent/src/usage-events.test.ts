@@ -7,7 +7,7 @@ import { seal } from "@v2/secrets";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createAgentServer } from "./server";
-import type { AgentServerOptions } from "./server";
+import type { AgentServerOptions } from "./service/context";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 import { KEK, KEK_BASE64, aSecret, memorySecrets } from "./test-support/memory-secrets";
 import { memoryUsage } from "./test-support/memory-usage";

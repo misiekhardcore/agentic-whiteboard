@@ -14,3 +14,4 @@ minimumReleaseAgeExclude:
   - "@ai-sdk/provider@4.0.41"
   - "@langchain/google-genai@2.3.10"
   - ai@7.1.7
+  - hono@5.0.5

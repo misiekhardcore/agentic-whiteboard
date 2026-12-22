@@ -13,7 +13,7 @@ import { createAgentGraph } from "./agent/graph";
 import type { AgentGraphDependencies } from "./agent/graph";
 import type { ToolCatalog } from "./agent/tools";
 import { createAgentServer } from "./server";
-import type { AgentServerOptions } from "./server";
+import type { AgentServerOptions } from "./service/context";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 import { KEK, KEK_BASE64, aSecret, memorySecrets } from "./test-support/memory-secrets";
 import { ScriptedChatModel, updatePlanReply } from "./test-support/scripted-model";
