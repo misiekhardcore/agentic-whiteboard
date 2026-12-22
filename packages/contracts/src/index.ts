@@ -69,7 +69,7 @@ export type {
   ChatThreadPage,
   ChatThreadSummary,
 } from "./chat";
-export type { Change, ChangeBatch } from "./changes";
+export type { Change, ChangeAnnouncement, ChangeBatch } from "./changes";
 export {
   ORGANIZATION_TOPIC_PREFIX,
   CHANGE_KEYS,

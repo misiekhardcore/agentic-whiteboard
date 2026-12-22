@@ -1,8 +1,15 @@
+import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { Server } from "@hocuspocus/server";
-import { auditSummary, readApplyRequest, RoomOwnerError } from "@v2/contracts";
-import type { Actor, AuditChange, AuditSummary } from "@v2/contracts";
+import {
+  auditSummary,
+  CHANGE_KEYS,
+  readApplyRequest,
+  RoomOwnerError,
+  topicForChange,
+} from "@v2/contracts";
+import type { Actor, AuditChange, AuditSummary, ChangeAnnouncement } from "@v2/contracts";
 import type { DocSnapshotStore, RoomLeaseStore } from "@v2/db/doc-room";
 import { readJson, ROOM_ROUTES, sendJson, sendRoomOwnerError } from "@v2/http";
 import * as Y from "yjs";
@@ -58,6 +65,7 @@ export function createDocService({
   secret,
   instanceId,
   log,
+  dispatcher,
   debounceMs = 5_000,
   maxDebounceMs = 30_000,
   leaseSeconds = 30,
@@ -69,6 +77,7 @@ export function createDocService({
   secret: string;
   instanceId: string;
   log: (message: string) => void;
+  dispatcher?: { kick(): void };
   debounceMs?: number;
   maxDebounceMs?: number;
   leaseSeconds?: number;
@@ -101,6 +110,7 @@ export function createDocService({
           snapshots,
           secret,
           log,
+          dispatcher,
           revisions,
           changes,
         }).then(
@@ -168,6 +178,7 @@ export function createDocService({
         roomId: documentName,
         state: Y.encodeStateAsUpdate(document),
         pending: personChanges(changes.flush(documentName, "DOC_EDITED")),
+        dispatcher,
       });
       log(`stored ${documentName} at revision ${revisionOf(document)}`);
     },
@@ -270,11 +281,31 @@ function actorChange(input: {
   };
 }
 
+function pendingActor(entry: PendingDocChange, organizationId: string): Actor {
+  if (entry.actorType === "AGENT") {
+    return {
+      type: "agent",
+      memberId: "",
+      runId: entry.runId ?? "",
+      organizationId,
+      requestedByUserId: entry.requestedByUserId ?? organizationId,
+    };
+  }
+
+  return {
+    type: "user",
+    memberId: "",
+    userId: entry.actorUserId ?? organizationId,
+    organizationId,
+  };
+}
+
 async function saveDocument(input: {
   snapshots: DocSnapshotStore;
   roomId: string;
   state: Uint8Array;
   pending: readonly PendingDocChange[];
+  dispatcher?: { kick(): void };
 }): Promise<void> {
   if (input.pending.length === 0) {
     await input.snapshots.save(input.roomId, input.state);
@@ -282,6 +313,8 @@ async function saveDocument(input: {
   }
 
   const target = await input.snapshots.workspaceOf(input.roomId);
+  const commitId =
+    input.pending.find((entry) => entry.transactionId !== null)?.transactionId ?? randomUUID();
   const rows: AuditChange[] = input.pending.map((entry) => ({
     surface: "DOC",
     kind: entry.kind,
@@ -299,10 +332,26 @@ async function saveDocument(input: {
     summary: entry.summary,
     details: null,
     reverts: null,
-    transactionId: entry.transactionId,
+    transactionId: entry.transactionId ?? commitId,
   }));
 
-  await input.snapshots.saveWithChanges(input.roomId, input.state, rows);
+  const first = input.pending[0];
+  let announcement: ChangeAnnouncement | undefined;
+  if (target !== null && first !== undefined) {
+    const key = CHANGE_KEYS.workspace(target.workspaceId);
+    announcement = {
+      surface: "DOC",
+      transactionId: commitId,
+      topic: topicForChange(
+        { key, scope: "organization" },
+        pendingActor(first, target.organizationId),
+      ),
+      keys: [key],
+    };
+  }
+
+  await input.snapshots.saveWithChanges(input.roomId, input.state, rows, announcement);
+  if (announcement !== undefined) input.dispatcher?.kick();
 }
 
 async function handleRequest({
@@ -312,6 +361,7 @@ async function handleRequest({
   snapshots,
   secret,
   log,
+  dispatcher,
   revisions,
   changes,
 }: {
@@ -321,6 +371,7 @@ async function handleRequest({
   snapshots: DocSnapshotStore;
   secret: string;
   log: (message: string) => void;
+  dispatcher?: { kick(): void };
   revisions: RevisionTracker;
   changes: DocChangeTracker;
 }): Promise<void> {
@@ -409,32 +460,35 @@ async function handleRequest({
       const outcome = box.outcome;
       if (outcome === undefined) throw new Error("The apply transaction did not produce a result.");
 
-      if (outcome.applied > 0) revisions.markClean(applyRoomId);
+      if (outcome.applied > 0) {
+        revisions.markClean(applyRoomId);
 
-      const summary = auditSummary({
-        added: outcome.added.length,
-        modified: outcome.modified.length,
-        ids: [...outcome.added, ...outcome.modified],
-      });
+        const summary = auditSummary({
+          added: outcome.added.length,
+          modified: outcome.modified.length,
+          ids: [...outcome.added, ...outcome.modified],
+        });
 
-      await saveDocument({
-        snapshots,
-        roomId: applyRoomId,
-        state: Y.encodeStateAsUpdate(room.document),
-        pending:
-          summary === null
-            ? []
-            : [
-                actorChange({
-                  actor: body.actor,
-                  kind: "DOC_EDITED",
-                  summary,
-                  transactionId: body.idempotencyKey,
-                  proposalId: body.proposalId,
-                  approvedByUserId: body.approvedByUserId,
-                }),
-              ],
-      });
+        await saveDocument({
+          snapshots,
+          roomId: applyRoomId,
+          state: Y.encodeStateAsUpdate(room.document),
+          pending:
+            summary === null
+              ? []
+              : [
+                  actorChange({
+                    actor: body.actor,
+                    kind: "DOC_EDITED",
+                    summary,
+                    transactionId: body.idempotencyKey,
+                    proposalId: body.proposalId,
+                    approvedByUserId: body.approvedByUserId,
+                  }),
+                ],
+          dispatcher,
+        });
+      }
       log(`applied ${outcome.applied} operation(s) to ${applyRoomId}`);
       sendJson(response, 200, outcome);
     });
@@ -465,6 +519,7 @@ async function handleRequest({
         roomId: saveRoomId,
         state: Y.encodeStateAsUpdate(room.document),
         pending: personChanges(changes.flush(saveRoomId, "DOC_SAVED")),
+        dispatcher,
       });
       log(`saved ${saveRoomId} at revision ${revision}`);
       sendJson(response, 200, { revision });

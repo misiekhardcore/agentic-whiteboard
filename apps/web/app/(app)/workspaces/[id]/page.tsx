@@ -4,6 +4,7 @@ import { Button } from "@konopskidev/ui/components/button";
 import { Card } from "@konopskidev/ui/components/card";
 import { Input } from "@konopskidev/ui/components/input";
 import { WORKSPACE_NAME_MAX } from "@v2/capabilities";
+import { CHANGE_KEYS } from "@v2/contracts";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -21,6 +22,7 @@ import { probeDocService, resolveDocService } from "@/src/server/doc-service";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
 import type { WorkspaceView } from "@/src/server/workspace-view";
+import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { AgentSidePanel } from "@/src/ui/chat/AgentSidePanel";
 import { CanvasActions } from "@/src/ui/chat/CanvasActions";
 
@@ -57,6 +59,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
 
   return (
     <CanvasActions workspaceId={id}>
+      <RefreshOnChanges keys={[CHANGE_KEYS.workspace(id)]} />
       <AgentSidePanel context={agentContext}>
         <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12">
           {view.state === "ready" && (
@@ -82,6 +85,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                     className="flex items-center gap-2"
                   >
                     <Input
+                      key={view.title}
                       name="name"
                       defaultValue={view.title}
                       aria-label="Workspace name"

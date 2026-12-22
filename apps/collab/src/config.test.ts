@@ -31,6 +31,28 @@ describe("the document room owner's configuration", () => {
     expect(() => resolveDocServiceConfig({ ...complete, DOC_PORT: "0" })).toThrow(/DOC_PORT/);
     expect(() => resolveDocServiceConfig({ ...complete, DOC_PORT: "3003.5" })).toThrow(/DOC_PORT/);
   });
+
+  it("reads the realtime broadcast target and leaves it absent when unconfigured", () => {
+    expect(resolveDocServiceConfig(complete).realtime).toBeNull();
+    expect(
+      resolveDocServiceConfig({ ...complete, SUPABASE_URL: "https://realtime.example" }).realtime,
+    ).toBeNull();
+    expect(
+      resolveDocServiceConfig({
+        ...complete,
+        SUPABASE_URL: "https://supabase.example",
+        REALTIME_BROADCAST_URL: "https://realtime.example",
+        SUPABASE_SECRET_KEY: "sb_secret_key",
+      }).realtime,
+    ).toEqual({ url: "https://realtime.example", key: "sb_secret_key" });
+    expect(
+      resolveDocServiceConfig({
+        ...complete,
+        SUPABASE_URL: "https://supabase.example",
+        SUPABASE_SECRET_KEY: "sb_secret_key",
+      }).realtime,
+    ).toEqual({ url: "https://supabase.example", key: "sb_secret_key" });
+  });
 });
 
 describe("the canvas room owner's configuration", () => {

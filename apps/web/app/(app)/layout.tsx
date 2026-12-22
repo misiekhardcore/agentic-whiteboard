@@ -42,14 +42,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         initialReadAloud={profile?.preferences?.readAloud}
         initialReadAloudVoice={profile?.preferences?.readAloudVoice}
       >
-        <ChangesSurface>
+        <ChangesSurface enabled>
           <AppShell
             session={session}
             banner={failure === null ? undefined : <PaymentBanner failure={failure} />}
             usage={usage}
             organizations={organizations}
           >
-            <RefreshOnChanges keys={[CHANGE_KEYS.credits]} />
+            <RefreshOnChanges
+              keys={[CHANGE_KEYS.credits, CHANGE_KEYS.profile, CHANGE_KEYS.organization]}
+            />
             {children}
           </AppShell>
         </ChangesSurface>

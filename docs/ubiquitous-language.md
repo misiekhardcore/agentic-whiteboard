@@ -195,6 +195,8 @@ is a defect.
 | change scope   | Who may be told: `person` for the caller, `organization` for everyone in the active organization, which is the caller alone when the organization is personal.                                        | `lib/shared`       |
 | change topic   | The Realtime channel a change travels on: `app:user:<id>` or `app:org:<id>`. A browser may read only the topics its session owns.                                                      | `lib/shared`       |
 | broadcast      | The at-most-once delivery of a change over a private Realtime channel. A hint to re-read, so a lost message costs freshness and never truth.                                           | `lib/capabilities` |
+| change outbox  | One row written in the same transaction as a document commit: the surface, transaction id, topic and change keys. Unique per `(surface, transaction_id)` and never content.         | `packages/db`      |
+| dispatcher     | The `apps/collab` loop that delivers pending change outbox rows to Realtime and acknowledges them, retrying failures until acknowledged.                                              | `apps/collab`      |
 | realtime token | The short-lived JWT the browser shows Realtime, minted from the session and signed with the stack's secret. It carries the person as `sub`, and RLS decides what that person may read. | `lib/identity`     |
 
 ## Audit
@@ -207,7 +209,7 @@ is a defect.
 | input hash       | A SHA-256 of the input, stored instead of the input. Two equal inputs hash the same; the log cannot be replayed from it. | `packages/db` |
 | change summary   | The counts a content row carries (`added`, `modified`, `removed`), at most 50 block or shape ids and the full total. | `packages/contracts` |
 | records its own change | A capability declaration that its successful write is recorded by the store or the room owner, not by the kernel. A refusal is still the kernel's row. | `packages/capabilities` |
-| content commit   | Writing a document or canvas snapshot together with its audit row in one transaction. A commit lands 5 seconds after the last update, 30 seconds into continuous editing, or on an explicit save. | `apps/collab` |
+| content commit   | Writing a document or canvas snapshot together with its audit row in one transaction; a document commit also writes its outbox row. A commit lands 5 seconds after the last update, 30 seconds into continuous editing, or on an explicit save. | `apps/collab` |
 
 ## Testing
 

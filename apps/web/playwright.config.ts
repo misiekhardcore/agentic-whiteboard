@@ -52,6 +52,8 @@ const serviceEnv = {
   STRIPE_PRICE_ENTERPRISE: E2E_PRICE_IDS.enterprise,
   MEDIA_STORAGE_URL: mediaStorageUrl,
   MEDIA_BUCKET: mediaBucket,
+  SUPABASE_URL: process.env.SUPABASE_URL ?? "",
+  REALTIME_BROADCAST_URL: process.env.REALTIME_BROADCAST_URL ?? process.env.SUPABASE_URL ?? "",
   SUPABASE_SECRET_KEY: mediaServiceKey,
 };
 

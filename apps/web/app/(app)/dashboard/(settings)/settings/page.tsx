@@ -5,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@konopskidev/ui/components/card";
+import { CHANGE_KEYS } from "@v2/contracts";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -16,6 +17,7 @@ import { SecurityForm } from "./_components/security-form";
 import { routes, signInPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadProfile } from "@/src/server/settings";
+import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 
 export const metadata: Metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
@@ -29,6 +31,7 @@ export default async function SettingsPage() {
 
   return (
     <>
+      <RefreshOnChanges keys={[CHANGE_KEYS.profile]} />
       <header className="stack-tight">
         <h1 className="font-display text-h2 font-semibold">Profile</h1>
         <p className="text-muted-foreground text-sm">
@@ -42,7 +45,7 @@ export default async function SettingsPage() {
           <CardDescription>How you appear across the product.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ProfileForm profile={profile} />
+          <ProfileForm key={`${profile.name}|${profile.image ?? ""}`} profile={profile} />
         </CardContent>
       </Card>
 
@@ -52,7 +55,10 @@ export default async function SettingsPage() {
           <CardDescription>The settings you use across the product.</CardDescription>
         </CardHeader>
         <CardContent>
-          <PreferencesForm preferences={profile.preferences} />
+          <PreferencesForm
+            key={JSON.stringify(profile.preferences)}
+            preferences={profile.preferences}
+          />
         </CardContent>
       </Card>
 

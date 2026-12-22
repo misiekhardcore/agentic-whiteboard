@@ -10,6 +10,13 @@ export type ChangeBatch = {
   keys: string[];
 };
 
+export type ChangeAnnouncement = {
+  surface: string;
+  transactionId: string;
+  topic: string;
+  keys: string[];
+};
+
 export const CHANGE_KEYS = {
   profile: "profile",
   workspaces: "workspaces",

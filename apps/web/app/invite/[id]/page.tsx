@@ -19,6 +19,7 @@ import { AcceptInvitationForm } from "./accept-form";
 import { routes, signInPath, signUpPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadInvitation } from "@/src/server/identity/invitations";
+import { ChangesSurface } from "@/src/ui/changes/ChangesSurface";
 
 export const metadata: Metadata = {
   title: "Team invitation",
@@ -84,22 +85,24 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[id]
 
   return (
     <Providers>
-      <main className="flex min-h-svh items-center justify-center bg-muted px-4 py-16">
-        <div className="w-full max-w-sm">
-          <Card>
-            <CardHeader>
-              <CardTitle>Join {invitation.organizationName}</CardTitle>
-              <CardDescription>
-                {invitation.inviterName} invited{" "}
-                <span className="text-foreground">{invitation.email}</span> to join as{" "}
-                {invitation.role}.
-              </CardDescription>
-            </CardHeader>
+      <ChangesSurface enabled={session !== null}>
+        <main className="flex min-h-svh items-center justify-center bg-muted px-4 py-16">
+          <div className="w-full max-w-sm">
+            <Card>
+              <CardHeader>
+                <CardTitle>Join {invitation.organizationName}</CardTitle>
+                <CardDescription>
+                  {invitation.inviterName} invited{" "}
+                  <span className="text-foreground">{invitation.email}</span> to join as{" "}
+                  {invitation.role}.
+                </CardDescription>
+              </CardHeader>
 
-            <CardContent className="stack">{content}</CardContent>
-          </Card>
-        </div>
-      </main>
+              <CardContent className="stack">{content}</CardContent>
+            </Card>
+          </div>
+        </main>
+      </ChangesSurface>
     </Providers>
   );
 }

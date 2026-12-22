@@ -1,18 +1,31 @@
-import type { AuditChange, Outcome } from "@v2/contracts";
+import type { AuditChange, ChangeAnnouncement, Outcome } from "@v2/contracts";
 import type {
+  ChangeOutboxStore,
   DocSnapshotStore,
   DocWorkspaceTarget,
   LeaseClaim,
   RoomLeaseStore,
 } from "@v2/db/doc-room";
 
+export type MemoryOutboxRow = {
+  id: string;
+  surface: string;
+  transactionId: string;
+  topic: string;
+  keys: string[];
+  at: string;
+  deliveredAt: string | null;
+};
+
 export type MemoryStores = {
   snapshots: DocSnapshotStore;
   leaseStore: RoomLeaseStore;
+  outboxStore: ChangeOutboxStore;
   state: Map<string, Uint8Array>;
   rooms: Set<string>;
   holders: Map<string, string>;
   changes: AuditChange[];
+  outbox: MemoryOutboxRow[];
   targets: Map<string, DocWorkspaceTarget>;
 };
 
@@ -21,6 +34,7 @@ export function memoryStores(): MemoryStores {
   const rooms = new Set<string>();
   const holders = new Map<string, string>();
   const changes: AuditChange[] = [];
+  const outbox: MemoryOutboxRow[] = [];
   const targets = new Map<string, DocWorkspaceTarget>();
 
   return {
@@ -28,7 +42,34 @@ export function memoryStores(): MemoryStores {
     rooms,
     holders,
     changes,
+    outbox,
     targets,
+
+    outboxStore: {
+      pending(limit) {
+        return Promise.resolve(
+          outbox
+            .filter((row) => row.deliveredAt === null)
+            .slice(0, limit)
+            .map((row) => ({
+              id: row.id,
+              surface: row.surface,
+              transactionId: row.transactionId,
+              topic: row.topic,
+              keys: [...row.keys],
+              at: row.at,
+            })),
+        );
+      },
+
+      acknowledge(id) {
+        const row = outbox.find((candidate) => candidate.id === id);
+        if (row !== undefined && row.deliveredAt === null) {
+          row.deliveredAt = new Date().toISOString();
+        }
+        return Promise.resolve();
+      },
+    },
 
     snapshots: {
       load(roomId) {
@@ -53,10 +94,28 @@ export function memoryStores(): MemoryStores {
         return Promise.resolve();
       },
 
-      saveWithChanges(roomId, update, rows) {
+      saveWithChanges(roomId, update, rows, announcement?: ChangeAnnouncement) {
         rooms.add(roomId);
         state.set(roomId, Uint8Array.from(update));
         changes.push(...rows);
+        if (
+          announcement !== undefined &&
+          !outbox.some(
+            (row) =>
+              row.surface === announcement.surface &&
+              row.transactionId === announcement.transactionId,
+          )
+        ) {
+          outbox.push({
+            id: `outbox-${outbox.length + 1}`,
+            surface: announcement.surface,
+            transactionId: announcement.transactionId,
+            topic: announcement.topic,
+            keys: [...announcement.keys],
+            at: new Date().toISOString(),
+            deliveredAt: null,
+          });
+        }
         return Promise.resolve();
       },
 

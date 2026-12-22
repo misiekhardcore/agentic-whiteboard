@@ -1,11 +1,10 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import type { ReactNode } from "react";
 
 import { useChangesDispatch } from "./ChangesProvider";
-import { followsLiveChanges } from "./followsLiveChanges";
 import { useChangeChannels } from "./useChangeChannels";
 
 function LiveChanges({ enabled }: { enabled: boolean }) {
@@ -26,12 +25,10 @@ function LiveChanges({ enabled }: { enabled: boolean }) {
   return null;
 }
 
-export function ChangesSurface({ children }: { children: ReactNode }) {
-  const pathname = usePathname();
-
+export function ChangesSurface({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   return (
     <>
-      <LiveChanges enabled={followsLiveChanges(pathname)} />
+      <LiveChanges enabled={enabled} />
       {children}
     </>
   );
