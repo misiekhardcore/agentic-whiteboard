@@ -18,7 +18,6 @@ export type WorkspaceDatabase = NodePgDatabase<Record<string, unknown>>;
 export type WorkspaceAudit = {
   actorType: "PERSON" | "AGENT";
   actorUserId: string | null;
-  requestedByUserId: string | null;
   approvedByUserId: string | null;
   runId: string | null;
   proposalId: string | null;
@@ -117,7 +116,6 @@ function subjectOf(audit: WorkspaceAudit | undefined, actorUserId: string | null
     audit ?? {
       actorType: "PERSON",
       actorUserId,
-      requestedByUserId: null,
       approvedByUserId: null,
       runId: null,
       proposalId: null,
@@ -142,7 +140,6 @@ function auditRow(input: {
     targetSurfaceId: null,
     actorType: input.audit.actorType,
     actorUserId: input.audit.actorUserId,
-    requestedByUserId: input.audit.requestedByUserId,
     approvedByUserId: input.audit.approvedByUserId,
     outcome: "SUCCEEDED" as const,
     durationMs: Math.max(0, Date.now() - input.audit.startedAt),
@@ -424,10 +421,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           actorName: user.name,
         })
         .from(workspaceActivity)
-        .leftJoin(
-          user,
-          sql`${user.id} = coalesce(${workspaceActivity.actorUserId}, ${workspaceActivity.requestedByUserId})`,
-        )
+        .leftJoin(user, sql`${user.id} = ${workspaceActivity.actorUserId}`)
         .where(
           inArray(
             workspaceActivity.workspaceId,
@@ -448,10 +442,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           actorName: user.name,
         })
         .from(workspaceActivity)
-        .leftJoin(
-          user,
-          sql`${user.id} = coalesce(${workspaceActivity.actorUserId}, ${workspaceActivity.requestedByUserId})`,
-        )
+        .leftJoin(user, sql`${user.id} = ${workspaceActivity.actorUserId}`)
         .where(
           and(
             inArray(

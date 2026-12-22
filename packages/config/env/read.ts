@@ -18,12 +18,20 @@ export function firstOf(env: Environment, names: readonly string[]): string | un
   return undefined;
 }
 
-export function required(env: Environment, name: string, reason: string): string {
-  const found = envValue(env, name);
+export function required(
+  env: Environment,
+  name: string | readonly string[],
+  reason: string,
+): string {
+  const names: string[] =
+    typeof name === "string" ? [name] : Array.from(name);
 
-  if (found === undefined) throw new Error(`${name} is required: ${reason}`);
+  for (const candidate of names) {
+    const found = envValue(env, candidate);
+    if (found !== undefined) return found;
+  }
 
-  return found;
+  throw new Error(`${names[0]} is required: ${reason}`);
 }
 
 export type MissingMessage = (missing: readonly string[]) => string;

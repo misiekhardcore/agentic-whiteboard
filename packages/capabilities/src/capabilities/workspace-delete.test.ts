@@ -131,8 +131,7 @@ describe("workspace_delete", () => {
         actorUserId: "user-1",
         audit: auditMatching({
           actorType: "AGENT",
-          actorUserId: null,
-          requestedByUserId: "user-1",
+          actorUserId: "user-1",
           runId: "run-1",
         }),
       },

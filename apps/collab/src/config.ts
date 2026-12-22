@@ -1,7 +1,7 @@
 import { hostname } from "node:os";
 import { join } from "node:path";
 
-import { type Environment, firstOf, integer, optional, required } from "@v2/config/env/read";
+import { type Environment, integer, optional, required } from "@v2/config/env/read";
 
 export type DocServiceConfig = {
   port: number;
@@ -33,15 +33,12 @@ export function resolveDocServiceConfig(env: Environment = process.env): DocServ
     "it signs connection tokens and authenticates the app's calls.",
   );
 
-  const realtimeUrl = firstOf(env, ["REALTIME_BROADCAST_URL", "SUPABASE_URL"]);
-  const realtimeKey = optional(env, "SUPABASE_SECRET_KEY", "");
-
-  if (realtimeUrl === undefined) {
-    throw new Error("REALTIME_BROADCAST_URL is required: it broadcasts document changes.");
-  }
-  if (realtimeKey === "") {
-    throw new Error("SUPABASE_SECRET_KEY is required: it authenticates the broadcast.");
-  }
+  const realtimeUrl = required(
+    env,
+    ["REALTIME_BROADCAST_URL", "SUPABASE_URL"],
+    "it broadcasts document changes.",
+  );
+  const realtimeKey = required(env, "SUPABASE_SECRET_KEY", "it authenticates the broadcast.");
 
   return {
     port: integer(env, "DOC_PORT", DEFAULT_PORT, { min: 1, max: MAX_PORT }),

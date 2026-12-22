@@ -8,9 +8,13 @@ import { ChangesSurface } from "@/src/ui/changes/ChangesSurface";
 export default async function HelpLayout({ children }: { children: ReactNode }) {
   const session = await requireActor();
 
-  return (
-    <Providers>
-      <ChangesSurface enabled={session !== null}>{children}</ChangesSurface>
-    </Providers>
-  );
+  if (session !== null) {
+    return (
+      <Providers>
+        <ChangesSurface>{children}</ChangesSurface>
+      </Providers>
+    );
+  }
+
+  return <Providers>{children}</Providers>;
 }

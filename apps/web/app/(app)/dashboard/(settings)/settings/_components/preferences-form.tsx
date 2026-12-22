@@ -15,7 +15,7 @@ import {
 import { Switch } from "@konopskidev/ui/components/switch";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import type { Preferences, Theme } from "@v2/capabilities";
-import { useEffect, useMemo, useRef, useState, useActionState } from "react";
+import { useEffect, useMemo, useRef, useActionState } from "react";
 
 import { updatePreferencesAction } from "../actions";
 
@@ -25,6 +25,7 @@ import {
   speechVoiceChoices,
 } from "@/src/ui/speech/read-aloud";
 import { useSpeechVoices } from "@/src/ui/speech/useSpeechVoices";
+import { useSyncedState } from "@/src/ui/useSyncedState";
 
 const THEME_OPTIONS: readonly { value: Theme; label: string }[] = [
   { value: "system", label: "System" },
@@ -39,20 +40,8 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     values: preferences,
   });
   const voices = useSpeechVoices();
-  const [values, setValues] = useState(preferences);
-  const [trackedPreferences, setTrackedPreferences] = useState(JSON.stringify(preferences));
-  const [trackedStateValues, setTrackedStateValues] = useState(JSON.stringify(state.values));
+  const [values, setValues] = useSyncedState(preferences, state.values);
   const appliedTheme = useRef(preferences.theme);
-
-  const preferencesSignature = JSON.stringify(preferences);
-  const stateValuesSignature = JSON.stringify(state.values);
-  if (preferencesSignature !== trackedPreferences) {
-    setTrackedPreferences(preferencesSignature);
-    setValues(preferences);
-  } else if (stateValuesSignature !== trackedStateValues) {
-    setTrackedStateValues(stateValuesSignature);
-    setValues(state.values);
-  }
 
   useEffect(() => {
     if (preferences.theme === appliedTheme.current) return;

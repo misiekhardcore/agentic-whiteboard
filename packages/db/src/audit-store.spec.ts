@@ -19,7 +19,6 @@ function change(overrides: Partial<AuditChange> = {}): AuditChange {
     targetSurfaceId: null,
     actorType: "PERSON",
     actorUserId: null,
-    requestedByUserId: null,
     approvedByUserId: null,
     outcome: "SUCCEEDED",
     durationMs: 12,

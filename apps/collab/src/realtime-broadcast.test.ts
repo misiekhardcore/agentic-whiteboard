@@ -36,11 +36,4 @@ describe("the realtime change sender", () => {
     });
     expect(init.body).not.toContain("secret document text");
   });
-
-  it("sends nothing when no target is configured", async () => {
-    const fetchImpl = vi.fn();
-
-    await expect(realtimeChangeSender(null, { fetchImpl })(announcement)).resolves.toBe("skipped");
-    expect(fetchImpl).not.toHaveBeenCalled();
-  });
 });

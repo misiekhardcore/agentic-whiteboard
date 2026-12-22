@@ -83,26 +83,32 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[id]
     content = <AcceptInvitationForm invitationId={invitation.id} />;
   }
 
-  return (
-    <Providers>
-      <ChangesSurface enabled={session !== null}>
-        <main className="flex min-h-svh items-center justify-center bg-muted px-4 py-16">
-          <div className="w-full max-w-sm">
-            <Card>
-              <CardHeader>
-                <CardTitle>Join {invitation.organizationName}</CardTitle>
-                <CardDescription>
-                  {invitation.inviterName} invited{" "}
-                  <span className="text-foreground">{invitation.email}</span> to join as{" "}
-                  {invitation.role}.
-                </CardDescription>
-              </CardHeader>
+  const body = (
+    <main className="flex min-h-svh items-center justify-center bg-muted px-4 py-16">
+      <div className="w-full max-w-sm">
+        <Card>
+          <CardHeader>
+            <CardTitle>Join {invitation.organizationName}</CardTitle>
+            <CardDescription>
+              {invitation.inviterName} invited{" "}
+              <span className="text-foreground">{invitation.email}</span> to join as{" "}
+              {invitation.role}.
+            </CardDescription>
+          </CardHeader>
 
-              <CardContent className="stack">{content}</CardContent>
-            </Card>
-          </div>
-        </main>
-      </ChangesSurface>
-    </Providers>
+          <CardContent className="stack">{content}</CardContent>
+        </Card>
+      </div>
+    </main>
   );
+
+  if (session !== null) {
+    return (
+      <Providers>
+        <ChangesSurface>{body}</ChangesSurface>
+      </Providers>
+    );
+  }
+
+  return <Providers>{body}</Providers>;
 }

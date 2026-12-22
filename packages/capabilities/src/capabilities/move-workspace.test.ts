@@ -122,7 +122,7 @@ describe("workspace_move", () => {
 
     expect(moves[0]).toMatchObject({
       actorUserId: "user-1",
-      audit: auditMatching({ actorType: "AGENT", requestedByUserId: "user-1", runId: "run-1" }),
+      audit: auditMatching({ actorType: "AGENT", actorUserId: "user-1", runId: "run-1" }),
     });
   });
 

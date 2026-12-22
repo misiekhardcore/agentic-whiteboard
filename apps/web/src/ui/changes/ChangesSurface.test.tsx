@@ -23,23 +23,12 @@ beforeEach(() => {
 describe("ChangesSurface", () => {
   it("opens the socket for a signed-in page, whatever its path", () => {
     const markup = renderToStaticMarkup(
-      <ChangesSurface enabled>
+      <ChangesSurface>
         <p>Signed in</p>
       </ChangesSurface>,
     );
 
     expect(markup).toContain("Signed in");
     expect(seen.enabled).toEqual([true]);
-  });
-
-  it("opens no socket for a signed-out page, whatever its path", () => {
-    const markup = renderToStaticMarkup(
-      <ChangesSurface enabled={false}>
-        <p>Signed out</p>
-      </ChangesSurface>,
-    );
-
-    expect(markup).toContain("Signed out");
-    expect(seen.enabled).toEqual([false]);
   });
 });

@@ -7,34 +7,26 @@ import type { ReactNode } from "react";
 import { useChangesDispatch } from "./ChangesProvider";
 import { useChangeChannels } from "./useChangeChannels";
 
-function LiveChanges({ enabled }: { enabled: boolean }) {
+function LiveChanges() {
   const dispatch = useChangesDispatch();
   const router = useRouter();
   const refresh = useCallback(() => router.refresh(), [router]);
 
-  useChangeChannels({ enabled, onKeys: dispatch, onSubscribed: refresh });
+  useChangeChannels({ enabled: true, onKeys: dispatch, onSubscribed: refresh });
 
   useEffect(() => {
-    if (!enabled) return;
-
     const onFocus = (): void => router.refresh();
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [enabled, router]);
+  }, [router]);
 
   return null;
 }
 
-export function ChangesSurface({
-  enabled = true,
-  children,
-}: {
-  enabled?: boolean;
-  children: ReactNode;
-}) {
+export function ChangesSurface({ children }: { children: ReactNode }) {
   return (
     <>
-      <LiveChanges enabled={enabled} />
+      <LiveChanges />
       {children}
     </>
   );

@@ -558,7 +558,6 @@ describe("the document room owner", () => {
       kind: "DOC_EDITED",
       actorType: "AGENT",
       actorUserId: "user-1",
-      requestedByUserId: null,
       runId: "run-1",
       workspaceId: "ws-1",
       transactionId: "op-agent",
@@ -644,7 +643,6 @@ describe("the document room owner", () => {
       proposalId: "proposal-1",
       approvedByUserId: "user-2",
       actorUserId: "user-1",
-      requestedByUserId: null,
       runId: "run-1",
     });
   });

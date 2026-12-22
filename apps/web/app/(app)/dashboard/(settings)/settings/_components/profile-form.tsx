@@ -8,24 +8,20 @@ import { Input } from "@konopskidev/ui/components/input";
 import { AVATAR_SIZE_LIMIT_LABEL, PROFILE_NAME_MAX } from "@v2/capabilities";
 import type { PersonProfile } from "@v2/capabilities";
 import { MEDIA_TYPE_LIST_LABEL } from "@v2/contracts";
-import { useState, useActionState } from "react";
+import { useActionState } from "react";
 
 import { updateProfileAction } from "../actions";
 import { EMPTY_UPDATE_PROFILE_FORM_STATE } from "../formState";
 
 import { initialsOf } from "@/src/ui/initials";
+import { useSyncedState } from "@/src/ui/useSyncedState";
 
 export function ProfileForm({ profile }: { profile: PersonProfile }) {
   const [state, formAction, pending] = useActionState(
     updateProfileAction,
     EMPTY_UPDATE_PROFILE_FORM_STATE,
   );
-  const [name, setName] = useState(profile.name);
-  const [previousName, setPreviousName] = useState(profile.name);
-  if (profile.name !== previousName) {
-    setPreviousName(profile.name);
-    setName(profile.name);
-  }
+  const [name, setName] = useSyncedState(profile.name, undefined);
 
   return (
     <form action={formAction} className="stack">

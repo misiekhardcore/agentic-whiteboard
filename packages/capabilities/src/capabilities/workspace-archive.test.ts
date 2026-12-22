@@ -190,8 +190,7 @@ describe("workspace_restore", () => {
         limit: 3,
         audit: auditMatching({
           actorType: "AGENT",
-          actorUserId: null,
-          requestedByUserId: "user-1",
+          actorUserId: "user-1",
           runId: "run-1",
         }),
       },

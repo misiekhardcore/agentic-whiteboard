@@ -196,9 +196,6 @@ export const workspaceActivity = pgTable(
     kind: text("kind").notNull(),
     actorType: text("actor_type").notNull().default("PERSON"),
     actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }),
-    requestedByUserId: text("requested_by_user_id").references(() => user.id, {
-      onDelete: "set null",
-    }),
     approvedByUserId: text("approved_by_user_id").references(() => user.id, {
       onDelete: "set null",
     }),

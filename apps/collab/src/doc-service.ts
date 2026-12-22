@@ -301,7 +301,6 @@ async function saveDocument(input: {
     targetSurfaceId: input.roomId,
     actorType: entry.actorType,
     actorUserId: entry.actorUserId,
-    requestedByUserId: null,
     approvedByUserId: entry.approvedByUserId,
     outcome: "SUCCEEDED",
     durationMs: null,

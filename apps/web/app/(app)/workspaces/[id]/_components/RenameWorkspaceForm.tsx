@@ -3,9 +3,11 @@
 import { Button } from "@konopskidev/ui/components/button";
 import { Input } from "@konopskidev/ui/components/input";
 import { WORKSPACE_NAME_MAX } from "@v2/capabilities";
-import { useActionState, useState } from "react";
+import { useActionState } from "react";
 
 import { updateWorkspaceAction } from "../actions";
+
+import { useSyncedState } from "@/src/ui/useSyncedState";
 
 export function RenameWorkspaceForm({
   workspaceId,
@@ -16,9 +18,6 @@ export function RenameWorkspaceForm({
   initialName: string;
   readOnly: boolean;
 }) {
-  const [name, setName] = useState(initialName);
-  const [trackedInitialName, setTrackedInitialName] = useState(initialName);
-  const [trackedStateName, setTrackedStateName] = useState(initialName);
   const [state, formAction, pending] = useActionState(
     async (_previous: { name: string }, formData: FormData) => {
       await updateWorkspaceAction(workspaceId, formData);
@@ -29,14 +28,7 @@ export function RenameWorkspaceForm({
     },
     { name: initialName },
   );
-
-  if (initialName !== trackedInitialName) {
-    setTrackedInitialName(initialName);
-    setName(initialName);
-  } else if (state.name !== trackedStateName) {
-    setTrackedStateName(state.name);
-    setName(state.name);
-  }
+  const [name, setName] = useSyncedState(initialName, state.name);
 
   return (
     <form action={formAction} className="flex items-center gap-2">

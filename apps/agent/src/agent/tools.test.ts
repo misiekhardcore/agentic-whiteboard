@@ -267,7 +267,7 @@ describe("the agent's tool catalog", () => {
         description: null,
         createdBy: "user-1",
         limit: null,
-        audit: auditMatching({ actorType: "AGENT", requestedByUserId: "user-1" }),
+        audit: auditMatching({ actorType: "AGENT", actorUserId: "user-1" }),
       },
     ]);
   });
