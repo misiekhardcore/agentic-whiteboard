@@ -8,7 +8,7 @@ import { Input } from "@konopskidev/ui/components/input";
 import { AVATAR_SIZE_LIMIT_LABEL, PROFILE_NAME_MAX } from "@v2/capabilities";
 import type { PersonProfile } from "@v2/capabilities";
 import { MEDIA_TYPE_LIST_LABEL } from "@v2/contracts";
-import { useActionState } from "react";
+import { useState, useActionState } from "react";
 
 import { updateProfileAction } from "../actions";
 import { EMPTY_UPDATE_PROFILE_FORM_STATE } from "../formState";
@@ -20,6 +20,12 @@ export function ProfileForm({ profile }: { profile: PersonProfile }) {
     updateProfileAction,
     EMPTY_UPDATE_PROFILE_FORM_STATE,
   );
+  const [name, setName] = useState(profile.name);
+  const [previousName, setPreviousName] = useState(profile.name);
+  if (profile.name !== previousName) {
+    setPreviousName(profile.name);
+    setName(profile.name);
+  }
 
   return (
     <form action={formAction} className="stack">
@@ -42,7 +48,8 @@ export function ProfileForm({ profile }: { profile: PersonProfile }) {
             id="profile-name"
             name="name"
             autoComplete="name"
-            defaultValue={profile.name}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
             maxLength={PROFILE_NAME_MAX}
             required
           />

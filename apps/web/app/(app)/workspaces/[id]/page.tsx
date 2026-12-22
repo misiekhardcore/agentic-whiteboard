@@ -2,8 +2,6 @@ import { Alert, AlertDescription, AlertTitle } from "@konopskidev/ui/components/
 import { Badge } from "@konopskidev/ui/components/badge";
 import { Button } from "@konopskidev/ui/components/button";
 import { Card } from "@konopskidev/ui/components/card";
-import { Input } from "@konopskidev/ui/components/input";
-import { WORKSPACE_NAME_MAX } from "@v2/capabilities";
 import { CHANGE_KEYS } from "@v2/contracts";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -13,7 +11,8 @@ import { CanvasBoard } from "./_components/CanvasBoardMount";
 import { DeleteWorkspaceForm } from "./_components/DeleteWorkspaceForm";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
-import { setArchivedAction, updateWorkspaceAction } from "./actions";
+import { RenameWorkspaceForm } from "./_components/RenameWorkspaceForm";
+import { setArchivedAction } from "./actions";
 
 import { routes, signInPath } from "@/src/routes";
 import { readAgentHealth } from "@/src/server/agent-health";
@@ -80,24 +79,11 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                     <Badge variant="destructive">Document service unavailable</Badge>
                   )}
 
-                  <form
-                    action={updateWorkspaceAction.bind(null, id)}
-                    className="flex items-center gap-2"
-                  >
-                    <Input
-                      key={view.title}
-                      name="name"
-                      defaultValue={view.title}
-                      aria-label="Workspace name"
-                      maxLength={WORKSPACE_NAME_MAX}
-                      required
-                      disabled={view.readOnly}
-                      className="h-8 w-44"
-                    />
-                    <Button type="submit" variant="outline" size="sm" disabled={view.readOnly}>
-                      Rename
-                    </Button>
-                  </form>
+                  <RenameWorkspaceForm
+                    workspaceId={id}
+                    initialName={view.title}
+                    readOnly={view.readOnly}
+                  />
 
                   <form action={setArchivedAction.bind(null, id, !view.readOnly)}>
                     <Button
