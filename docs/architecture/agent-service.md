@@ -313,6 +313,25 @@ personal membership), and the agent service carries that id in
 `memberId`, so `chat_thread_rename` authorizes against the thread's owning
 membership instead of `requestedByUserId` and `organizationId`.
 
+## Revision 2026-12-22: the HTTP surface is one Hono app
+
+The agent service's HTTP surface is one Hono app built by `createAgentApp()`, with
+one small Hono app per area (`health`, `turns`, `threads`, `runs`, `approvals`)
+joined in one chain with `app.route(...)`. Service authentication, the JSON
+error shape and the 404 answer live once at the root, and malformed input is
+validated with Zod schemas. Chat turns return a `Response` whose body is the AI
+SDK UI message stream.
+
+`apps/agent/src/app-type.ts` exports `AgentAppType = typeof app` with a type-only
+import through the `@v2/agent/app-type` package subpath, so the web app can read
+the route types without loading agent code. Both packages pin the same Hono
+version and enable TypeScript `strict`, as Hono's typed client requires.
+
+Until #257 lands the shared `createApp()` and `zValidator` wrapper in
+`@v2/http/app`, the root uses a plain Hono app and a local `zValidator` over
+`@hono/zod-validator`. The route apps, schemas and `AgentAppType` stay the same
+when the root moves to `createApp()`.
+
 ## Revision 2026-12-14: the thread is read in the shape the contract declares
 
 `GET /threads/:conversationId` answers an `AgentThread`, and `readAgentThread`

@@ -1,6 +1,7 @@
 {
   "extends": "@v2/config/tsconfig.base.json",
   "compilerOptions": {
+    "strict": true,
     "types": ["node"]
   },
   "include": ["src", "test", "vitest.config.mts"]

@@ -2,54 +2,13 @@ import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import type { ThreadRecord, ThreadStores } from "@v2/db";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createAgentGraph, readCheckpoint, readPlanState } from "./agent/graph";
 import type { AgentGraphDependencies } from "./agent/graph";
 import type { ToolCatalog } from "./agent/tools";
-import { createAgentServer } from "./server";
-import type { AgentServerOptions } from "./server";
+import { call, withServer } from "./test-support/agent-server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
-
-const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
-
-const CHANNEL_SECRET = "test-agent-channel-secret";
-
-function call(url: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(url, {
-    ...init,
-    headers: { authorization: `Bearer ${CHANNEL_SECRET}`, ...(init.headers ?? {}) },
-  });
-}
-
-afterEach(async () => {
-  await Promise.all(
-    servers.splice(0).map(
-      (server) =>
-        new Promise<void>((resolve) => {
-          server.close(() => resolve());
-        }),
-    ),
-  );
-});
-
-async function withServer<T>(
-  options: AgentServerOptions,
-  run: (url: string) => Promise<T>,
-): Promise<T> {
-  const server = createAgentServer({ secret: CHANNEL_SECRET, ...options });
-  servers.push(server);
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
-
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("The test server did not bind a TCP port");
-  }
-
-  return run(`http://127.0.0.1:${address.port}`);
-}
 
 function aThread(overrides: Partial<ThreadRecord> = {}): ThreadRecord {
   return {
