@@ -2,10 +2,17 @@ import type { AuditChange } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
 import { docRoomStores } from "./doc-room";
+import { user } from "./schema";
 import { testDatabase } from "./test-support/database";
 
 async function stores() {
   const database = await testDatabase();
+  await database.insert(user).values({
+    id: "user-1",
+    name: "Test User",
+    email: "user-1@example.com",
+    emailVerified: true,
+  });
   return docRoomStores(database);
 }
 

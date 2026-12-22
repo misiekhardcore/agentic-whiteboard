@@ -166,4 +166,50 @@ describe("the change dispatcher", () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(outbox.acknowledged).toEqual(["row-1"]);
   });
+
+  it("logs an outbox failure through the default logger", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const outbox = fakeOutbox([]);
+      const store: ChangeOutboxStore = {
+        ...outbox.store,
+        pending: () => Promise.reject(new Error("db down")),
+      };
+      const dispatcher = createChangeDispatcher({ outbox: store, send: vi.fn() });
+
+      await dispatcher.flush();
+
+      expect(warn).toHaveBeenCalledWith("the change outbox failed: db down");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("drains on a timer until stopped", async () => {
+    const rows = [announcement("row-1")];
+    const outbox = fakeOutbox(rows);
+    const send = vi.fn().mockResolvedValue("sent");
+    const dispatcher = createChangeDispatcher({
+      outbox: outbox.store,
+      send,
+      intervalMs: 10,
+      log: () => {},
+    });
+
+    dispatcher.start();
+    dispatcher.start();
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalledTimes(1);
+    });
+    rows.push(announcement("row-2"));
+    await vi.waitFor(() => {
+      expect(outbox.acknowledged).toEqual(["row-1", "row-2"]);
+    });
+    dispatcher.stop();
+    dispatcher.stop();
+
+    rows.push(announcement("row-3"));
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(send).toHaveBeenCalledTimes(2);
+  });
 });
