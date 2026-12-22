@@ -1,3 +1,5 @@
+import { refusalHttp } from "@v2/http/app";
+
 import { forwardTurn, openTurn } from "@/src/server/agent-runs";
 import { requireActor } from "@/src/server/identity/actor";
 
@@ -62,10 +64,8 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   if (opened.state === "refused") {
-    return Response.json(
-      { code: opened.code, error: opened.message },
-      { status: opened.code === "not-found" ? 404 : 403 },
-    );
+    const reply = refusalHttp({ code: opened.code, error: opened.message });
+    return Response.json(reply.body, { status: reply.status });
   }
 
   if (opened.state === "exhausted") {

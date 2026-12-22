@@ -327,10 +327,9 @@ import through the `@v2/agent/app-type` package subpath, so the web app can read
 the route types without loading agent code. Both packages pin the same Hono
 version and enable TypeScript `strict`, as Hono's typed client requires.
 
-Until #257 lands the shared `createApp()` and `zValidator` wrapper in
-`@v2/http/app`, the root uses a plain Hono app and a local `zValidator` over
-`@hono/zod-validator`. The route apps, schemas and `AgentAppType` stay the same
-when the root moves to `createApp()`.
+The root now uses the shared `createApp()`, `serviceAuth` middleware and
+`zValidator` wrapper from `@v2/http/app` ([http-surface](http-surface.md)).
+The route apps, schemas and `AgentAppType` stay the same.
 
 ## Revision 2026-12-14: the thread is read in the shape the contract declares
 

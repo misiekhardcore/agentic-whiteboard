@@ -1,4 +1,5 @@
 import { IDEMPOTENCY_KEY_PATTERN } from "@v2/contracts";
+import { refusalHttp } from "@v2/http/app";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
 import { requireActor } from "@/src/server/identity/actor";
@@ -37,10 +38,8 @@ export async function POST(
 
   const view = await loadWorkspaceView(workspaceId, session, request.headers);
   if (view.state === "refused") {
-    return Response.json(
-      { error: view.message },
-      { status: view.code === "not-found" ? 404 : 403 },
-    );
+    const reply = refusalHttp({ code: view.code, error: view.message });
+    return Response.json(reply.body, { status: reply.status });
   }
 
   const upstream = await fetch(`${canvas.httpUrl}/ack/${encodeURIComponent(workspaceId)}`, {

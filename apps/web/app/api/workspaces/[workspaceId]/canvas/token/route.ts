@@ -1,4 +1,5 @@
 import { mintRoomToken } from "@v2/contracts";
+import { refusalHttp } from "@v2/http/app";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
 import { requireActor } from "@/src/server/identity/actor";
@@ -22,8 +23,8 @@ export async function GET(
 
   const view = await loadWorkspaceView(workspaceId, session, request.headers);
   if (view.state === "refused") {
-    const status = view.code === "not-found" ? 404 : 403;
-    return Response.json({ error: view.message }, { status });
+    const reply = refusalHttp({ code: view.code, error: view.message });
+    return Response.json(reply.body, { status: reply.status });
   }
 
   const token = mintRoomToken({

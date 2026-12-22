@@ -38,7 +38,7 @@ type Outcome<Output = Record<string, unknown>, Detail = Record<string, unknown>>
 
 ## What stays different
 
-- **HTTP responses.** `@v2/http` and the service routes keep the HTTP status code and the `{ error, code }` body. The status is the discriminant, a `204` has no body, and clients already read that wire shape. Wrapping every response body in `{ ok: true }` would change every route for no gain on the server.
+- **HTTP responses.** `@v2/http` and the service routes keep the HTTP status code and the `{ error, code }` body. The status is the discriminant, a `204` has no body, and clients already read that wire shape. Wrapping every response body in `{ ok: true }` would change every route for no gain on the server. The browser-safe client's `parseHttpError` turns that wire shape into an `Outcome` refusal branch ([http-surface](http-surface.md)).
 - **Room owner failures.** `RoomOwnerError` stays an exception because it crosses the `RoomOwnerPort` boundary and is mapped to an outcome refusal or an HTTP status at the edge.
 - **Agent prepare and approval checks.** `PrepareOutcome` (`kind: "ready" | "refused"`) and `ApprovalAvailability` (`available: true | false`) in `apps/agent/src/agent/tools.ts` are local control-flow answers, not ok/refused results. They keep their own discriminants.
 - **Web action form results.** `apps/web` server action results carry form-facing notices and field errors. They are outside this change and keep their existing shape.

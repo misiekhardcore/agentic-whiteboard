@@ -1,3 +1,5 @@
+import { refusalHttp } from "@v2/http/app";
+
 import {
   archiveThread,
   deleteThread,
@@ -5,7 +7,6 @@ import {
   restoreThread,
 } from "@/src/server/chat-threads";
 import { requireActor } from "@/src/server/identity/actor";
-import { statusOf } from "@/src/server/refusal-status";
 
 const NO_STORE = { "cache-control": "no-store" };
 
@@ -31,10 +32,8 @@ export async function PATCH(
 
     const outcome = await renameThread(session, id, title);
     if (outcome.state === "refused") {
-      return Response.json(
-        { code: outcome.code, error: outcome.message },
-        { status: statusOf(outcome.code), headers: NO_STORE },
-      );
+      const reply = refusalHttp({ code: outcome.code, error: outcome.message });
+      return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
     }
 
     return Response.json(outcome.value, { headers: NO_STORE });
@@ -45,10 +44,8 @@ export async function PATCH(
       action === "archive" ? await archiveThread(session, id) : await restoreThread(session, id);
 
     if (outcome.state === "refused") {
-      return Response.json(
-        { code: outcome.code, error: outcome.message },
-        { status: statusOf(outcome.code), headers: NO_STORE },
-      );
+      const reply = refusalHttp({ code: outcome.code, error: outcome.message });
+      return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
     }
 
     return Response.json(outcome.value, { headers: NO_STORE });
@@ -70,10 +67,8 @@ export async function DELETE(
   const outcome = await deleteThread(session, id);
 
   if (outcome.state === "refused") {
-    return Response.json(
-      { code: outcome.code, error: outcome.message },
-      { status: statusOf(outcome.code), headers: NO_STORE },
-    );
+    const reply = refusalHttp({ code: outcome.code, error: outcome.message });
+    return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
   }
 
   return Response.json(outcome.value, { headers: NO_STORE });

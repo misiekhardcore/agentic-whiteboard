@@ -8,6 +8,7 @@ import {
   threadTitleFromMessage,
 } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
+import { zValidator } from "@v2/http/app";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -29,7 +30,6 @@ import type { AgentService } from "../service/context";
 import { graphForThread, threadMessages } from "../service/runs";
 
 import { NO_STORE } from "./respond";
-import { zValidator } from "./validation";
 
 const FORK_INVALID = "A branch needs the chat and the message it starts at.";
 const REWIND_INVALID = "An edit needs the message it replaces.";

@@ -1,9 +1,9 @@
 import { invoke, mediaCreate } from "@v2/capabilities";
 import { MAX_MEDIA_BYTES } from "@v2/contracts";
+import { refusalHttp } from "@v2/http/app";
 
 import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
-import { statusOf } from "@/src/server/refusal-status";
 
 const NO_STORE = { "cache-control": "no-store" };
 
@@ -47,10 +47,8 @@ export async function POST(request: Request): Promise<Response> {
   });
 
   if (!result.ok) {
-    return Response.json(
-      { error: result.error, code: result.code },
-      { status: statusOf(result.code), headers: NO_STORE },
-    );
+    const reply = refusalHttp(result);
+    return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
   }
 
   return Response.json({ id: result.id }, { status: 201, headers: NO_STORE });

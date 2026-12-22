@@ -1,3 +1,4 @@
+import { zValidator } from "@v2/http/app";
 import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -13,7 +14,6 @@ import { nameThreadAfterTurn } from "../service/naming";
 import { advance, closeRun } from "../service/runs";
 
 import { NO_STORE } from "./respond";
-import { zValidator } from "./validation";
 
 const INVALID = "A turn needs a run id and its message text.";
 const LENGTH = "The message must be between 1 and 32000 characters.";
