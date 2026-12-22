@@ -45,7 +45,7 @@ export default async function SettingsPage() {
           <CardDescription>How you appear across the product.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ProfileForm key={`${profile.name}|${profile.image ?? ""}`} profile={profile} />
+          <ProfileForm profile={profile} />
         </CardContent>
       </Card>
 
@@ -55,10 +55,7 @@ export default async function SettingsPage() {
           <CardDescription>The settings you use across the product.</CardDescription>
         </CardHeader>
         <CardContent>
-          <PreferencesForm
-            key={JSON.stringify(profile.preferences)}
-            preferences={profile.preferences}
-          />
+          <PreferencesForm preferences={profile.preferences} />
         </CardContent>
       </Card>
 
