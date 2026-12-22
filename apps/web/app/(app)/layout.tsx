@@ -42,7 +42,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         initialReadAloud={profile?.preferences?.readAloud}
         initialReadAloudVoice={profile?.preferences?.readAloudVoice}
       >
-        <ChangesSurface enabled>
+        <ChangesSurface>
           <AppShell
             session={session}
             banner={failure === null ? undefined : <PaymentBanner failure={failure} />}

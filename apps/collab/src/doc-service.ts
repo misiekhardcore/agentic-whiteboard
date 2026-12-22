@@ -235,8 +235,7 @@ type PendingDocChange = {
   kind: "DOC_EDITED" | "DOC_SAVED";
   organizationId: string;
   actorType: "PERSON" | "AGENT";
-  actorUserId: string | null;
-  requestedByUserId: string | null;
+  actorUserId: string;
   approvedByUserId: string | null;
   runId: string | null;
   proposalId: string | null;
@@ -250,7 +249,6 @@ function personChanges(changes: readonly DocChange[]): PendingDocChange[] {
     organizationId: change.organizationId,
     actorType: "PERSON",
     actorUserId: change.actorUserId,
-    requestedByUserId: null,
     approvedByUserId: null,
     runId: null,
     proposalId: null,
@@ -271,8 +269,7 @@ function actorChange(input: {
     kind: input.kind,
     organizationId: input.actor.organizationId,
     actorType: input.actor.type === "user" ? "PERSON" : "AGENT",
-    actorUserId: input.actor.type === "user" ? input.actor.userId : null,
-    requestedByUserId: input.actor.type === "agent" ? input.actor.requestedByUserId : null,
+    actorUserId: input.actor.type === "user" ? input.actor.userId : input.actor.requestedByUserId,
     approvedByUserId: input.actor.type === "agent" ? input.approvedByUserId : null,
     runId: input.actor.type === "agent" ? input.actor.runId : null,
     proposalId: input.proposalId,
@@ -304,7 +301,7 @@ async function saveDocument(input: {
     targetSurfaceId: input.roomId,
     actorType: entry.actorType,
     actorUserId: entry.actorUserId,
-    requestedByUserId: entry.requestedByUserId,
+    requestedByUserId: null,
     approvedByUserId: entry.approvedByUserId,
     outcome: "SUCCEEDED",
     durationMs: null,
@@ -320,11 +317,10 @@ async function saveDocument(input: {
   let announcement: ChangeAnnouncement | undefined;
   if (target !== null && first !== undefined) {
     const key = CHANGE_KEYS.workspace(target.workspaceId);
-    const actorId = first.actorType === "AGENT" ? first.requestedByUserId : first.actorUserId;
     announcement = {
       surface: "DOC",
       transactionId: commitId,
-      topic: topicForOrganization(target.organizationId, actorId ?? target.organizationId),
+      topic: topicForOrganization(target.organizationId, first.actorUserId),
       keys: [key],
     };
   }

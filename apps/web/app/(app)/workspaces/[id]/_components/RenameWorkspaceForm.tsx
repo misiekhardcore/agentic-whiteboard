@@ -48,7 +48,7 @@ export function RenameWorkspaceForm({
         maxLength={WORKSPACE_NAME_MAX}
         required
         disabled={readOnly || pending}
-        className="h-8 w-44"
+        className="h-8"
       />
       <Button type="submit" variant="outline" size="sm" disabled={readOnly || pending}>
         Rename

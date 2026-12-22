@@ -25,7 +25,13 @@ function LiveChanges({ enabled }: { enabled: boolean }) {
   return null;
 }
 
-export function ChangesSurface({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+export function ChangesSurface({
+  enabled = true,
+  children,
+}: {
+  enabled?: boolean;
+  children: ReactNode;
+}) {
   return (
     <>
       <LiveChanges enabled={enabled} />

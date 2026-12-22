@@ -1,7 +1,7 @@
 import { hostname } from "node:os";
 import { join } from "node:path";
 
-import { type Environment, integer, optional, required } from "@v2/config/env/read";
+import { type Environment, firstOf, integer, optional, required } from "@v2/config/env/read";
 
 export type DocServiceConfig = {
   port: number;
@@ -9,7 +9,7 @@ export type DocServiceConfig = {
   secret: string;
   instanceId: string;
   leaseSeconds: number;
-  realtime: { url: string; key: string } | null;
+  realtime: { url: string; key: string };
 };
 
 export type CanvasServiceConfig = {
@@ -33,8 +33,15 @@ export function resolveDocServiceConfig(env: Environment = process.env): DocServ
     "it signs connection tokens and authenticates the app's calls.",
   );
 
-  const realtimeUrl = optional(env, "REALTIME_BROADCAST_URL", optional(env, "SUPABASE_URL", ""));
+  const realtimeUrl = firstOf(env, ["REALTIME_BROADCAST_URL", "SUPABASE_URL"]);
   const realtimeKey = optional(env, "SUPABASE_SECRET_KEY", "");
+
+  if (realtimeUrl === undefined) {
+    throw new Error("REALTIME_BROADCAST_URL is required: it broadcasts document changes.");
+  }
+  if (realtimeKey === "") {
+    throw new Error("SUPABASE_SECRET_KEY is required: it authenticates the broadcast.");
+  }
 
   return {
     port: integer(env, "DOC_PORT", DEFAULT_PORT, { min: 1, max: MAX_PORT }),
@@ -42,8 +49,7 @@ export function resolveDocServiceConfig(env: Environment = process.env): DocServ
     secret,
     instanceId: optional(env, "DOC_INSTANCE_ID", `${hostname()}:${process.pid}`),
     leaseSeconds: integer(env, "DOC_LEASE_SECONDS", DEFAULT_LEASE_SECONDS, { min: 1 }),
-    realtime:
-      realtimeUrl === "" || realtimeKey === "" ? null : { url: realtimeUrl, key: realtimeKey },
+    realtime: { url: realtimeUrl, key: realtimeKey },
   };
 }
 

@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import { resolveCanvasServiceConfig, resolveDocServiceConfig } from "./config";
 
 describe("the document room owner's configuration", () => {
-  const complete = { DATABASE_URL: "postgresql://localhost/doc", DOC_SERVICE_SECRET: "secret" };
+  const complete = {
+    DATABASE_URL: "postgresql://localhost/doc",
+    DOC_SERVICE_SECRET: "secret",
+    SUPABASE_URL: "https://supabase.example",
+    SUPABASE_SECRET_KEY: "sb_secret_key",
+  };
 
   it("refuses to start without the database or the secret", () => {
     expect(() => resolveDocServiceConfig({ DOC_SERVICE_SECRET: "secret" })).toThrow(/DATABASE_URL/);
@@ -32,11 +37,12 @@ describe("the document room owner's configuration", () => {
     expect(() => resolveDocServiceConfig({ ...complete, DOC_PORT: "3003.5" })).toThrow(/DOC_PORT/);
   });
 
-  it("reads the realtime broadcast target and leaves it absent when unconfigured", () => {
-    expect(resolveDocServiceConfig(complete).realtime).toBeNull();
-    expect(
-      resolveDocServiceConfig({ ...complete, SUPABASE_URL: "https://realtime.example" }).realtime,
-    ).toBeNull();
+  it("requires the realtime broadcast target", () => {
+    const base = { DATABASE_URL: "postgresql://localhost/doc", DOC_SERVICE_SECRET: "secret" };
+    expect(() => resolveDocServiceConfig(base)).toThrow(/REALTIME_BROADCAST_URL/);
+    expect(() =>
+      resolveDocServiceConfig({ ...base, SUPABASE_URL: "https://realtime.example" }),
+    ).toThrow(/SUPABASE_SECRET_KEY/);
     expect(
       resolveDocServiceConfig({
         ...complete,
