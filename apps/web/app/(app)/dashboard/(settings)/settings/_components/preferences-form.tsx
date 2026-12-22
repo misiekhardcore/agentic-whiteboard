@@ -55,10 +55,10 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   }
 
   useEffect(() => {
-    if (values.theme === appliedTheme.current) return;
-    appliedTheme.current = values.theme;
-    setTheme(values.theme);
-  }, [values.theme, setTheme]);
+    if (preferences.theme === appliedTheme.current) return;
+    appliedTheme.current = preferences.theme;
+    setTheme(preferences.theme);
+  }, [preferences.theme, setTheme]);
 
   const choices = useMemo(() => speechVoiceChoices(voices, READ_ALOUD_LANGUAGE), [voices]);
   const storedMissing =
