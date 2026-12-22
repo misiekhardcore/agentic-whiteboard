@@ -1,36 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import { createAgentServer } from "./server";
-
-const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
-
-const CHANNEL_SECRET = "test-agent-channel-secret";
-
-afterEach(async () => {
-  await Promise.all(
-    servers.splice(0).map(
-      (server) =>
-        new Promise<void>((resolve) => {
-          server.close(() => resolve());
-        }),
-    ),
-  );
-});
-
-async function withServer<T>(run: (url: string) => Promise<T>): Promise<T> {
-  const server = createAgentServer({ secret: CHANNEL_SECRET });
-  servers.push(server);
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
-
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("The test server did not bind a TCP port");
-  }
-
-  return run(`http://127.0.0.1:${address.port}`);
-}
+import { CHANNEL_SECRET, withServer } from "./test-support/agent-server";
 
 function post(url: string, path: string, body: unknown): Promise<Response> {
   return fetch(`${url}${path}`, {

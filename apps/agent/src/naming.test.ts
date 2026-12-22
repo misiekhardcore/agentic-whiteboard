@@ -12,52 +12,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAgentGraph } from "./agent/graph";
 import type { AgentGraphDependencies } from "./agent/graph";
 import type { ToolCatalog } from "./agent/tools";
-import { createAgentServer } from "./server";
-import type { AgentServerOptions } from "./service/context";
+import { call, trackServer, withServer } from "./test-support/agent-server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
 import { KEK, KEK_BASE64, aSecret, memorySecrets } from "./test-support/memory-secrets";
 import { ScriptedChatModel, updatePlanReply } from "./test-support/scripted-model";
 
-const servers: { close: (callback: (error?: Error) => void) => void }[] = [];
-
-const CHANNEL_SECRET = "test-agent-channel-secret";
-
-function call(url: string, init: RequestInit = {}): Promise<Response> {
-  return fetch(url, {
-    ...init,
-    headers: { authorization: `Bearer ${CHANNEL_SECRET}`, ...(init.headers ?? {}) },
-  });
-}
-
-afterEach(async () => {
+afterEach(() => {
   vi.restoreAllMocks();
-  await Promise.all(
-    servers.splice(0).map(
-      (server) =>
-        new Promise<void>((resolve) => {
-          server.close(() => resolve());
-        }),
-    ),
-  );
 });
-
-async function withServer<T>(
-  options: AgentServerOptions,
-  run: (url: string) => Promise<T>,
-): Promise<T> {
-  const server = createAgentServer({ secret: CHANNEL_SECRET, ...options });
-  servers.push(server);
-  await new Promise<void>((resolve) => {
-    server.listen(0, "127.0.0.1", resolve);
-  });
-
-  const address = server.address();
-  if (address === null || typeof address === "string") {
-    throw new Error("The test server did not bind a TCP port");
-  }
-
-  return run(`http://127.0.0.1:${address.port}`);
-}
 
 async function until(check: () => boolean, timeoutMs = 2_000): Promise<void> {
   const started = Date.now();
@@ -93,7 +55,7 @@ async function completionEndpoint(content: string) {
       );
     });
   });
-  servers.push(server);
+  trackServer(server);
   await new Promise<void>((resolve) => {
     server.listen(0, "127.0.0.1", resolve);
   });

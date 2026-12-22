@@ -1,10 +1,16 @@
-import { createUIMessageStreamResponse } from "ai";
+import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { streamAgentTurn } from "../agent/graph";
+import type { ResolvedModel } from "../agent/model";
+import { sanitizeErrorReason } from "../agent/model-usage";
+import { REAP_GRACE_SECONDS } from "../service/context";
 import type { AgentService } from "../service/context";
 import { failureCopy } from "../service/failure-copy";
-import { startTurn } from "../service/turns";
+import { MODEL_NOT_CONFIGURED, chatModelFor, modelFailureCode } from "../service/models";
+import { nameThreadAfterTurn } from "../service/naming";
+import { advance, closeRun } from "../service/runs";
 
 import { NO_STORE } from "./respond";
 import { zValidator } from "./validation";
@@ -27,32 +33,79 @@ const turnBody = z.object(
 export function turnsApp(service: AgentService) {
   return new Hono({ strict: true }).post("/", zValidator("json", turnBody, INVALID), async (c) => {
     const body = c.req.valid("json");
-    const result = await startTurn(service, {
-      runId: body.runId,
-      text: body.text,
-      retry: body.retry === true,
+    const deps = service.dependencies();
+    await deps.store.reapExpired(deps.now(), REAP_GRACE_SECONDS);
+
+    const run = await deps.store.getRun(body.runId);
+    if (run === null) return c.json({ error: "That run could not be found." }, 404, NO_STORE);
+
+    if (run.status !== "running") return c.json({ status: run.status }, 409, NO_STORE);
+
+    let chatModel: ResolvedModel | null;
+    try {
+      chatModel = await chatModelFor(deps, run.organizationId);
+    } catch (error) {
+      const code = modelFailureCode(error);
+      if (code === null) throw error;
+
+      await deps.store.finishRun({
+        runId: run.id,
+        status: "failed",
+        reason: code,
+        now: deps.now(),
+      });
+      return c.json({ error: failureCopy(code) }, 503, NO_STORE);
+    }
+
+    if (chatModel === null || deps.checkpointer === null) {
+      await deps.store.finishRun({
+        runId: run.id,
+        status: "failed",
+        reason: "model-not-configured",
+        now: deps.now(),
+      });
+      return c.json({ error: MODEL_NOT_CONFIGURED }, 503, NO_STORE);
+    }
+
+    const model = chatModel;
+    const retry = body.retry === true;
+    const stream = createUIMessageStream({
+      execute: async ({ writer }) => {
+        try {
+          const outcome = await advance(deps, run, model, async (graph) => {
+            const turn = await streamAgentTurn(graph, body.text, { retry });
+            writer.merge(turn.stream);
+
+            const settled = await turn.result;
+            if (!settled.ok) throw settled.error;
+            return settled.outcome;
+          });
+          await closeRun(deps, run, outcome);
+
+          if (outcome.status === "failed") {
+            writer.write({ type: "error", errorText: failureCopy(outcome.reason) });
+          }
+
+          void nameThreadAfterTurn(deps, run).catch(() => undefined);
+        } catch (error) {
+          const current = await deps.store.getRun(run.id);
+
+          if (error instanceof Error && error.message === "busy") {
+            writer.write({ type: "error", errorText: "This run is already being answered." });
+            return;
+          }
+
+          if (current !== null && current.status !== "running") {
+            return;
+          }
+
+          console.error("[agent] turn failed", sanitizeErrorReason(error, model.redactions));
+          await closeRun(deps, run, { status: "failed", reason: "service-error" });
+          writer.write({ type: "error", errorText: failureCopy("service-error") });
+        }
+      },
     });
 
-    if (result.kind === "missing-run") {
-      return c.json({ error: "That run could not be found." }, 404, NO_STORE);
-    }
-
-    if (result.kind === "not-running") {
-      return c.json({ status: result.status }, 409, NO_STORE);
-    }
-
-    if (result.kind === "model-failure") {
-      return c.json({ error: failureCopy(result.code) }, 503, NO_STORE);
-    }
-
-    if (result.kind === "no-model") {
-      return c.json(
-        { error: "The agent's model is not configured for this deployment." },
-        503,
-        NO_STORE,
-      );
-    }
-
-    return createUIMessageStreamResponse({ stream: result.stream });
+    return createUIMessageStreamResponse({ stream });
   });
 }

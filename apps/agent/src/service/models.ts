@@ -2,13 +2,25 @@ import type { BaseChatModel } from "@langchain/core/language_models/chat_models"
 import type { Environment } from "@v2/config/env/read";
 import type { AgentRun } from "@v2/db";
 
-import { resolveChatModelForOrganization } from "../agent/model";
+import {
+  ModelBaseUrlMissingError,
+  ModelKeyUnreadableError,
+  resolveChatModelForOrganization,
+} from "../agent/model";
 import type { ResolvedModel } from "../agent/model";
 import { type ModelCallResult, sanitizeErrorReason } from "../agent/model-usage";
 import { chatSelectionFromEnvironment } from "../agent/providers";
 import { resolveTitleModelForOrganization } from "../agent/title";
 
 import type { Resolved } from "./context";
+
+export const MODEL_NOT_CONFIGURED = "The agent's model is not configured for this deployment.";
+
+export function modelFailureCode(error: unknown): string | null {
+  return error instanceof ModelKeyUnreadableError || error instanceof ModelBaseUrlMissingError
+    ? error.code
+    : null;
+}
 
 function environmentSelection(env: Environment, useCase: "CHAT" | "TITLE") {
   try {
