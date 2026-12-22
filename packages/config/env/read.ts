@@ -23,8 +23,7 @@ export function required(
   name: string | readonly string[],
   reason: string,
 ): string {
-  const names: string[] =
-    typeof name === "string" ? [name] : Array.from(name);
+  const names: string[] = typeof name === "string" ? [name] : Array.from(name);
 
   for (const candidate of names) {
     const found = envValue(env, candidate);
