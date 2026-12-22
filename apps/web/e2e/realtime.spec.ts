@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { signEs256, type Jwk } from "@v2/config/stack";
 
 import { joinFrame, socketUrl } from "../src/ui/changes/realtime-protocol";
@@ -60,10 +61,7 @@ test.describe("live changes over a real stack", () => {
     page,
   }) => {
     await signUp(page);
-    await page.goto("/dashboard/organization");
-    await page.getByLabel("Organization name").fill("Realtime Studio");
-    await page.getByRole("button", { name: "Create organization" }).click();
-    await expect(page.getByRole("heading", { name: "Realtime Studio" })).toBeVisible();
+    await createOrganization(page, "Realtime Studio");
 
     const second = await page.context().newPage();
     await second.goto("/dashboard/organization");
@@ -84,13 +82,7 @@ test.describe("live changes over a real stack", () => {
     browser,
   }) => {
     await signUp(page);
-
-    const tokenRequests: string[] = [];
-    page.on("request", (request) => {
-      if (new URL(request.url()).pathname === "/api/realtime/token") {
-        tokenRequests.push(request.url());
-      }
-    });
+    const tokenRequests = recordTokenRequests(page);
 
     for (const path of [
       "/dashboard",
@@ -107,12 +99,7 @@ test.describe("live changes over a real stack", () => {
     const visitorContext = await browser.newContext();
     try {
       const visitor = await visitorContext.newPage();
-      const visitorTokens: string[] = [];
-      visitor.on("request", (request) => {
-        if (new URL(request.url()).pathname === "/api/realtime/token") {
-          visitorTokens.push(request.url());
-        }
-      });
+      const visitorTokens = recordTokenRequests(visitor);
 
       for (const path of ["/", "/sign-in", "/sign-up", "/help"]) {
         await visitor.goto(path);
@@ -130,12 +117,7 @@ test.describe("live changes over a real stack", () => {
     browser,
   }) => {
     await signUp(page);
-    await page.goto("/dashboard/organization");
-
-    const organizationName = `Invite Org ${randomUUID().slice(0, 8)}`;
-    await page.getByLabel("Organization name").fill(organizationName);
-    await page.getByRole("button", { name: "Create organization" }).click();
-    await expect(page.getByRole("heading", { name: organizationName })).toBeVisible();
+    await createOrganization(page, `Invite Org ${randomUUID().slice(0, 8)}`);
 
     const invitee = `invite-${randomUUID()}@example.com`;
     await page.getByLabel("Email").fill(invitee);
@@ -149,24 +131,14 @@ test.describe("live changes over a real stack", () => {
     const invitationId = invitations[0]?.id;
     if (invitationId === undefined) throw new Error("The invitation row was not written.");
 
-    const signedInTokens: string[] = [];
-    page.on("request", (request) => {
-      if (new URL(request.url()).pathname === "/api/realtime/token") {
-        signedInTokens.push(request.url());
-      }
-    });
+    const signedInTokens = recordTokenRequests(page);
     await page.goto(`/invite/${invitationId}`);
     await expect.poll(() => signedInTokens.length, { timeout: 20_000 }).toBeGreaterThan(0);
 
     const visitorContext = await browser.newContext();
     try {
       const visitor = await visitorContext.newPage();
-      const visitorTokens: string[] = [];
-      visitor.on("request", (request) => {
-        if (new URL(request.url()).pathname === "/api/realtime/token") {
-          visitorTokens.push(request.url());
-        }
-      });
+      const visitorTokens = recordTokenRequests(visitor);
 
       await visitor.goto(`/invite/${invitationId}`);
       await expect(visitor.getByRole("link", { name: "Sign in to accept" })).toBeVisible();
@@ -193,10 +165,7 @@ test.describe("live changes over a real stack", () => {
     await billing.goto("/dashboard/billing");
     await expect(billing.locator("dd").filter({ hasText: "0 of 3" })).toBeVisible();
 
-    await page.getByRole("button", { name: "New workspace", exact: true }).click();
-    await page.getByLabel("Workspace name").fill("Live dashboard");
-    await page.getByRole("button", { name: "Create workspace" }).click();
-    await page.waitForURL(/\/workspaces\/[^/]+$/);
+    await createWorkspace(page, "Live dashboard");
 
     await expect(
       dashboard.getByTestId("recent-workspaces").getByText("Live dashboard"),
@@ -211,11 +180,7 @@ test.describe("live changes over a real stack", () => {
   }) => {
     await signUp(page);
     await page.goto("/workspaces");
-    await page.getByRole("button", { name: "New workspace", exact: true }).click();
-    await page.getByLabel("Workspace name").fill("Realtime room");
-    await page.getByRole("button", { name: "Create workspace" }).click();
-    await page.waitForURL(/\/workspaces\/[^/]+$/);
-    await expect(page.getByRole("heading", { name: "Realtime room" })).toBeVisible();
+    await createWorkspace(page, "Realtime room");
 
     const second = await page.context().newPage();
     await second.goto(page.url());
@@ -258,10 +223,7 @@ test.describe("live changes over a real stack", () => {
     await signUp(page);
 
     const original = `Header Org ${randomUUID().slice(0, 8)}`;
-    await page.goto("/dashboard/organization");
-    await page.getByLabel("Organization name").fill(original);
-    await page.getByRole("button", { name: "Create organization" }).click();
-    await expect(page.getByRole("heading", { name: original })).toBeVisible();
+    await createOrganization(page, original);
 
     const second = await page.context().newPage();
     await second.goto("/workspaces");
@@ -311,6 +273,29 @@ test.describe("live changes over a real stack", () => {
     }
   });
 });
+
+function recordTokenRequests(page: Page): string[] {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/realtime/token") requests.push(request.url());
+  });
+  return requests;
+}
+
+async function createOrganization(page: Page, name: string): Promise<void> {
+  await page.goto("/dashboard/organization");
+  await page.getByLabel("Organization name").fill(name);
+  await page.getByRole("button", { name: "Create organization" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+}
+
+async function createWorkspace(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "New workspace", exact: true }).click();
+  await page.getByLabel("Workspace name").fill(name);
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await page.waitForURL(/\/workspaces\/[^/]+$/);
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+}
 
 function token(privateJwk: Jwk, userId: string, ttlSeconds: number): string {
   return signEs256(

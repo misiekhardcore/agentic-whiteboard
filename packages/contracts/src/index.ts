@@ -76,6 +76,7 @@ export {
   changesByTopic,
   PERSON_TOPIC_PREFIX,
   topicForChange,
+  topicForOrganization,
 } from "./changes";
 export {
   CANVAS_AGENT_ACTION_FIELD,

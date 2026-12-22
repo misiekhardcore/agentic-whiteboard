@@ -1,8 +1,8 @@
 import type { ChangeBatch } from "@v2/contracts";
 
 export const BROADCAST_TIMEOUT_MS = 2_000;
-
 export const BROADCAST_EVENT = "changes";
+const BROADCAST_PATH = "/realtime/v1/api/broadcast";
 
 export type BroadcastTarget = {
   url: string;
@@ -25,7 +25,7 @@ export async function broadcastChanges(
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => new Date());
-  const url = `${target.url.replace(/\/+$/, "")}/realtime/v1/api/broadcast`;
+  const url = `${target.url.replace(/\/+$/, "")}${BROADCAST_PATH}`;
 
   const outcomes = await Promise.all(
     batches.map(async (batch): Promise<BroadcastOutcome> => {

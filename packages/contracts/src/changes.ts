@@ -34,13 +34,17 @@ function personIdOf(actor: Actor): string {
   return actor.type === "user" ? actor.userId : actor.requestedByUserId;
 }
 
-export function topicForChange(change: Change, actor: Actor): string {
-  const personTopic = `${PERSON_TOPIC_PREFIX}${personIdOf(actor)}`;
-  if (change.scope === "person") return personTopic;
+export function topicForOrganization(organizationId: string, personId: string): string {
+  return organizationId === personId
+    ? `${PERSON_TOPIC_PREFIX}${personId}`
+    : `${ORGANIZATION_TOPIC_PREFIX}${organizationId}`;
+}
 
-  return actor.organizationId === personIdOf(actor)
-    ? personTopic
-    : `${ORGANIZATION_TOPIC_PREFIX}${actor.organizationId}`;
+export function topicForChange(change: Change, actor: Actor): string {
+  const personId = personIdOf(actor);
+  if (change.scope === "person") return `${PERSON_TOPIC_PREFIX}${personId}`;
+
+  return topicForOrganization(actor.organizationId, personId);
 }
 
 export function changesByTopic(changes: readonly Change[], actor: Actor): ChangeBatch[] {

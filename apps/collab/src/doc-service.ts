@@ -7,7 +7,7 @@ import {
   CHANGE_KEYS,
   readApplyRequest,
   RoomOwnerError,
-  topicForChange,
+  topicForOrganization,
 } from "@v2/contracts";
 import type { Actor, AuditChange, AuditSummary, ChangeAnnouncement } from "@v2/contracts";
 import type { DocSnapshotStore, RoomLeaseStore } from "@v2/db/doc-room";
@@ -281,25 +281,6 @@ function actorChange(input: {
   };
 }
 
-function pendingActor(entry: PendingDocChange, organizationId: string): Actor {
-  if (entry.actorType === "AGENT") {
-    return {
-      type: "agent",
-      memberId: "",
-      runId: entry.runId ?? "",
-      organizationId,
-      requestedByUserId: entry.requestedByUserId ?? organizationId,
-    };
-  }
-
-  return {
-    type: "user",
-    memberId: "",
-    userId: entry.actorUserId ?? organizationId,
-    organizationId,
-  };
-}
-
 async function saveDocument(input: {
   snapshots: DocSnapshotStore;
   roomId: string;
@@ -339,13 +320,11 @@ async function saveDocument(input: {
   let announcement: ChangeAnnouncement | undefined;
   if (target !== null && first !== undefined) {
     const key = CHANGE_KEYS.workspace(target.workspaceId);
+    const actorId = first.actorType === "AGENT" ? first.requestedByUserId : first.actorUserId;
     announcement = {
       surface: "DOC",
       transactionId: commitId,
-      topic: topicForChange(
-        { key, scope: "organization" },
-        pendingActor(first, target.organizationId),
-      ),
+      topic: topicForOrganization(target.organizationId, actorId ?? target.organizationId),
       keys: [key],
     };
   }

@@ -1,31 +1,19 @@
 import type { AuditChange, ChangeAnnouncement, Outcome } from "@v2/contracts";
 import type {
-  ChangeOutboxStore,
   DocSnapshotStore,
   DocWorkspaceTarget,
   LeaseClaim,
   RoomLeaseStore,
 } from "@v2/db/doc-room";
 
-export type MemoryOutboxRow = {
-  id: string;
-  surface: string;
-  transactionId: string;
-  topic: string;
-  keys: string[];
-  at: string;
-  deliveredAt: string | null;
-};
-
 export type MemoryStores = {
   snapshots: DocSnapshotStore;
   leaseStore: RoomLeaseStore;
-  outboxStore: ChangeOutboxStore;
   state: Map<string, Uint8Array>;
   rooms: Set<string>;
   holders: Map<string, string>;
   changes: AuditChange[];
-  outbox: MemoryOutboxRow[];
+  outbox: ChangeAnnouncement[];
   targets: Map<string, DocWorkspaceTarget>;
 };
 
@@ -34,7 +22,7 @@ export function memoryStores(): MemoryStores {
   const rooms = new Set<string>();
   const holders = new Map<string, string>();
   const changes: AuditChange[] = [];
-  const outbox: MemoryOutboxRow[] = [];
+  const outbox: ChangeAnnouncement[] = [];
   const targets = new Map<string, DocWorkspaceTarget>();
 
   return {
@@ -44,32 +32,6 @@ export function memoryStores(): MemoryStores {
     changes,
     outbox,
     targets,
-
-    outboxStore: {
-      pending(limit) {
-        return Promise.resolve(
-          outbox
-            .filter((row) => row.deliveredAt === null)
-            .slice(0, limit)
-            .map((row) => ({
-              id: row.id,
-              surface: row.surface,
-              transactionId: row.transactionId,
-              topic: row.topic,
-              keys: [...row.keys],
-              at: row.at,
-            })),
-        );
-      },
-
-      acknowledge(id) {
-        const row = outbox.find((candidate) => candidate.id === id);
-        if (row !== undefined && row.deliveredAt === null) {
-          row.deliveredAt = new Date().toISOString();
-        }
-        return Promise.resolve();
-      },
-    },
 
     snapshots: {
       load(roomId) {
@@ -106,15 +68,7 @@ export function memoryStores(): MemoryStores {
               row.transactionId === announcement.transactionId,
           )
         ) {
-          outbox.push({
-            id: `outbox-${outbox.length + 1}`,
-            surface: announcement.surface,
-            transactionId: announcement.transactionId,
-            topic: announcement.topic,
-            keys: [...announcement.keys],
-            at: new Date().toISOString(),
-            deliveredAt: null,
-          });
+          outbox.push({ ...announcement, keys: [...announcement.keys] });
         }
         return Promise.resolve();
       },

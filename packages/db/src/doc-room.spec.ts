@@ -9,6 +9,29 @@ async function stores() {
   return docRoomStores(database);
 }
 
+function auditChange(overrides: Partial<AuditChange> = {}): AuditChange {
+  return {
+    surface: "DOC",
+    kind: "DOC_EDITED",
+    organizationId: "org-1",
+    workspaceId: "ws-1",
+    targetSurfaceId: "doc-1",
+    actorType: "PERSON",
+    actorUserId: "user-1",
+    requestedByUserId: null,
+    approvedByUserId: null,
+    outcome: "SUCCEEDED",
+    durationMs: null,
+    runId: null,
+    proposalId: null,
+    summary: { added: 1, modified: 0, removed: 0, ids: ["block-1"], totalIds: 1 },
+    details: null,
+    reverts: null,
+    transactionId: "tx-1",
+    ...overrides,
+  };
+}
+
 describe("the document room store", () => {
   it("starts missing, then empty once the room is provisioned", async () => {
     const { snapshots } = await stores();
@@ -53,25 +76,7 @@ describe("the document room store", () => {
       topic: "app:org:org-1",
       keys: ["workspace:ws-1"],
     };
-    const audit: AuditChange = {
-      surface: "DOC",
-      kind: "DOC_EDITED",
-      organizationId: "org-1",
-      workspaceId: "ws-1",
-      targetSurfaceId: "doc-1",
-      actorType: "PERSON",
-      actorUserId: "user-1",
-      requestedByUserId: null,
-      approvedByUserId: null,
-      outcome: "SUCCEEDED",
-      durationMs: null,
-      runId: null,
-      proposalId: null,
-      summary: { added: 1, modified: 0, removed: 0, ids: ["block-1"], totalIds: 1 },
-      details: null,
-      reverts: null,
-      transactionId: "tx-1",
-    };
+    const audit = auditChange();
 
     await snapshots.saveWithChanges("doc-1", Uint8Array.from([1]), [audit], announcement);
     await snapshots.saveWithChanges("doc-1", Uint8Array.from([2]), [audit], announcement);
@@ -90,43 +95,18 @@ describe("the document room store", () => {
     expect(await outbox.pending(10)).toEqual([]);
   });
 
-  it("rolls the snapshot and audit rows back when writing the announcement fails", async () => {
+  it("rolls the snapshot back when an audit row in the commit is invalid", async () => {
     const { snapshots, outbox } = await stores();
     await snapshots.ensure("doc-1");
     await snapshots.save("doc-1", Uint8Array.from([7]));
 
     await expect(
-      snapshots.saveWithChanges(
-        "doc-1",
-        Uint8Array.from([8]),
-        [
-          {
-            surface: "NOPE",
-            kind: "DOC_EDITED",
-            organizationId: "org-1",
-            workspaceId: "ws-1",
-            targetSurfaceId: "doc-1",
-            actorType: "PERSON",
-            actorUserId: "user-1",
-            requestedByUserId: null,
-            approvedByUserId: null,
-            outcome: "SUCCEEDED",
-            durationMs: null,
-            runId: null,
-            proposalId: null,
-            summary: null,
-            details: null,
-            reverts: null,
-            transactionId: "tx-rollback",
-          } as never,
-        ],
-        {
-          surface: "DOC",
-          transactionId: "tx-rollback",
-          topic: "app:org:org-1",
-          keys: ["workspace:ws-1"],
-        },
-      ),
+      snapshots.saveWithChanges("doc-1", Uint8Array.from([8]), [auditChange({ kind: "" })], {
+        surface: "DOC",
+        transactionId: "tx-rollback",
+        topic: "app:org:org-1",
+        keys: ["workspace:ws-1"],
+      }),
     ).rejects.toThrow();
 
     expect(Array.from((await snapshots.load("doc-1")).state ?? [])).toEqual([7]);

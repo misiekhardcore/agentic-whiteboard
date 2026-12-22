@@ -418,9 +418,12 @@ describe("the document room owner", () => {
     expect(stores.outbox).toEqual([]);
   });
 
-  it("records one content row per actor beside the stored snapshot", async () => {
+  it("records one content row per actor beside the stored snapshot and kicks the dispatcher", async () => {
     const stores = memoryStores();
-    const service = serviceWith(stores, "instance-a");
+    const kicked: number[] = [];
+    const service = serviceWith(stores, "instance-a", {
+      dispatcher: { kick: () => kicked.push(stores.outbox.length) },
+    });
     const port = await service.listen(0);
 
     const client = connect(port, "doc-1");
@@ -456,35 +459,7 @@ describe("the document room owner", () => {
     });
     expect(stores.outbox[0]?.transactionId).toBeTruthy();
     expect(JSON.stringify(stores.outbox[0])).not.toContain("Typed");
-  });
-
-  it("kicks the dispatcher after the outbox row commits and publishes no content", async () => {
-    const stores = memoryStores();
-    const seen: number[] = [];
-    const service = serviceWith(stores, "instance-a", {
-      dispatcher: {
-        kick: () => {
-          seen.push(stores.outbox.length);
-        },
-      },
-    });
-    const port = await service.listen(0);
-
-    const client = connect(port, "doc-1");
-    await until(() => client.provider.synced);
-
-    client.document
-      .getXmlFragment(DOC_BLOCKS_FIELD)
-      .push([
-        createBlockElement(
-          { id: "block-announce", kind: "paragraph", level: null, text: "Private text" },
-          null,
-        ),
-      ]);
-
-    await until(() => seen.length === 1);
-    expect(seen).toEqual([1]);
-    expect(JSON.stringify(stores.outbox)).not.toContain("Private text");
+    expect(kicked).toEqual([1]);
   });
 
   it("writes and announces nothing for a block inserted and removed before the debounce", async () => {
@@ -548,7 +523,7 @@ describe("the document room owner", () => {
     });
   });
 
-  it("records an agent's applied change with its run and the asking person", async () => {
+  it("records an agent apply once per request key and announces nothing on replay", async () => {
     const stores = memoryStores();
     await stores.snapshots.ensure("doc-1");
     const service = serviceWith(stores, "instance-a");
@@ -573,6 +548,9 @@ describe("the document room owner", () => {
 
     const response = await fetch(`${base}/apply/doc-1`, { method: "POST", headers, body });
     expect(response.status).toBe(200);
+    const replay = await fetch(`${base}/apply/doc-1`, { method: "POST", headers, body });
+    expect(replay.status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 150));
 
     expect(stores.changes).toHaveLength(1);
     expect(stores.changes[0]).toMatchObject({
@@ -586,45 +564,13 @@ describe("the document room owner", () => {
       transactionId: "op-agent",
     });
     expect(stores.changes[0]?.summary?.ids).toEqual(["block-agent"]);
-  });
-
-  it("records an agent apply once per request key and announces nothing on replay", async () => {
-    const stores = memoryStores();
-    await stores.snapshots.ensure("doc-1");
-    const service = serviceWith(stores, "instance-a");
-    const port = await service.listen(0);
-    const base = `http://127.0.0.1:${port}`;
-    const headers = {
-      authorization: `Bearer ${secret}`,
-      "content-type": "application/json",
-    };
-    const body = JSON.stringify({
-      actor: {
-        memberId: "member-1",
-        type: "agent",
-        runId: "run-1",
-        organizationId: "org-1",
-        requestedByUserId: "user-1",
-      },
-      idempotencyKey: "op-once",
-      ops: [appendBlock("block-once", "Once")],
-    });
-
-    const first = await fetch(`${base}/apply/doc-1`, { method: "POST", headers, body });
-    expect(first.status).toBe(200);
     expect(stores.outbox).toHaveLength(1);
     expect(stores.outbox[0]).toMatchObject({
       surface: "DOC",
-      transactionId: "op-once",
+      transactionId: "op-agent",
       topic: "app:org:org-1",
       keys: ["workspace:ws-1"],
     });
-
-    const replay = await fetch(`${base}/apply/doc-1`, { method: "POST", headers, body });
-    expect(replay.status).toBe(200);
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(stores.changes).toHaveLength(1);
-    expect(stores.outbox).toHaveLength(1);
   });
 
   it("announces a personal workspace change on the person's topic", async () => {
