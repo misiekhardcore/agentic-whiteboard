@@ -7,18 +7,13 @@ import type { HttpFailure, HttpFailureDetail } from "@v2/http/client";
 import { agentBaseUrl, agentServiceSecret } from "./agent-url";
 
 type ClientOptions = {
-  baseUrl?: string;
   timeoutMs?: number;
-  fetch?: typeof fetch;
 };
 
 function agentClient(options: ClientOptions = {}) {
-  const baseUrl = (options.baseUrl ?? agentBaseUrl()).replace(/\/+$/, "");
-
-  return createClient<AgentAppType>(baseUrl, {
+  return createClient<AgentAppType>(agentBaseUrl(), {
     bearer: agentServiceSecret,
-    ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
-    ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+    timeoutMs: options.timeoutMs,
   });
 }
 
@@ -95,12 +90,10 @@ export function streamAgentTurn(input: {
   text: string;
   retry?: boolean;
 }): Promise<Response> {
-  const body =
-    input.retry === true
-      ? { runId: input.runId, text: input.text, retry: true }
-      : { runId: input.runId, text: input.text };
-
-  return agentClient().turns.$post({ json: body }, { init: { cache: "no-store" } });
+  return agentClient().turns.$post(
+    { json: { runId: input.runId, text: input.text, retry: input.retry } },
+    { init: { cache: "no-store" } },
+  );
 }
 
 export async function forkThread(input: {
@@ -134,28 +127,22 @@ export async function deleteAgentThread(threadId: string): Promise<AgentDone> {
 }
 
 export async function readAgentServiceHealth(options: {
-  baseUrl?: string;
+  baseUrl: string;
   fetch: typeof fetch;
 }): Promise<{ status: "up"; service: string } | { status: "down"; detail: string }> {
+  const baseUrl = options.baseUrl.replace(/\/+$/, "");
+
   try {
-    const response = await agentClient({
-      ...(options.baseUrl === undefined ? {} : { baseUrl: options.baseUrl }),
+    const response = await createClient<AgentAppType>(baseUrl, {
+      bearer: agentServiceSecret,
       fetch: options.fetch,
       timeoutMs: 1_000,
     }).health.$get(undefined, { init: { cache: "no-store" } });
 
     if (!response.ok) return { status: "down", detail: `HTTP ${response.status}` };
 
-    const body: unknown = await response.json();
-    const service =
-      typeof body === "object" &&
-      body !== null &&
-      "service" in body &&
-      typeof body.service === "string"
-        ? body.service
-        : "agent";
-
-    return { status: "up", service };
+    const body = await response.json();
+    return { status: "up", service: body.service };
   } catch {
     return { status: "down", detail: "unreachable" };
   }

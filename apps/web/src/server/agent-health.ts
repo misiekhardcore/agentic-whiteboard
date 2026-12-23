@@ -1,4 +1,5 @@
 import { readAgentServiceHealth } from "./agent-client";
+import { agentBaseUrl } from "./agent-url";
 
 export type AgentHealth = { status: "up"; service: string } | { status: "down"; detail: string };
 
@@ -19,7 +20,7 @@ export async function readAgentHealth(options: Options = {}): Promise<AgentHealt
   const fetchImpl = options.fetchImpl ?? fetch;
 
   return readAgentServiceHealth({
-    ...(options.url === undefined ? {} : { baseUrl: options.url }),
+    baseUrl: options.url ?? agentBaseUrl(),
     fetch: (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
       fetchImpl(urlOf(input), init ?? {}),
   });
