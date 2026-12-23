@@ -23,7 +23,5 @@ export async function parseHttpError(response: {
   const error = typeof record.error === "string" ? record.error : FAILED;
   const code = typeof record.code === "string" ? record.code : undefined;
 
-  return code === undefined
-    ? { ok: false, status: response.status, error }
-    : { ok: false, status: response.status, code, error };
+  return { ok: false, status: response.status, code, error };
 }
