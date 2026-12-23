@@ -50,16 +50,19 @@ export async function POST(
   });
 
   const ackClient = client as unknown as {
-    ack: Record<
-      string,
-      { $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response> }
-    >;
+    ack: {
+      ":roomId": {
+        $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response>;
+      };
+    };
   };
 
-  const upstream = await ackClient.ack[":roomId"]!.$post({
-    param: { roomId: workspaceId },
-    json: { actionId: body.actionId, revision: body.revision },
-  }).catch(() => null);
+  const upstream = await ackClient.ack[":roomId"]
+    .$post({
+      param: { roomId: workspaceId },
+      json: { actionId: body.actionId, revision: body.revision },
+    })
+    .catch(() => null);
 
   if (upstream === null) {
     return Response.json({ error: "The canvas service is not answering." }, { status: 502 });

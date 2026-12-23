@@ -13,7 +13,6 @@ import type { Actor, AuditChange, AuditSummary, ChangeAnnouncement } from "@v2/c
 import type { DocSnapshotStore, RoomLeaseStore } from "@v2/db/doc-room";
 import { statusForRoomOwnerError } from "@v2/http";
 import { createApp, serviceAuth } from "@v2/http/app";
-import { Hono } from "hono";
 import * as Y from "yjs";
 
 import {
@@ -77,7 +76,7 @@ export function createDocService({
     holder: instanceId,
     ttlSeconds: leaseSeconds,
     log,
-    onLost: (roomId) => ctx.server!.hocuspocus.closeConnections(roomId),
+    onLost: (roomId) => (ctx.server as Server<DocContext>).hocuspocus.closeConnections(roomId),
   });
   const revisions = createRevisionTracker({ debounceMs: revisionDebounceMs });
   const changes = createDocChangeTracker();
@@ -96,7 +95,7 @@ export function createDocService({
       }
 
       return new Promise<void>((resolve, reject) => {
-        const listener = getRequestListener(ctx.app!.fetch);
+        const listener = getRequestListener((ctx.app as ReturnType<typeof createApp>).fetch);
         void listener(request, response);
         response.once("finish", () => {
           // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
@@ -195,7 +194,7 @@ export function createDocService({
     .use("/restore/*", serviceAuth({ secret: () => secret }))
     .route(
       "/snapshot",
-      new Hono({ strict: true }).get("/:roomId", async (c) => {
+      createApp().get("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         const stored = await snapshots.load(roomId);
         if (!stored.exists) {
@@ -247,7 +246,7 @@ export function createDocService({
     )
     .route(
       "/apply",
-      new Hono({ strict: true }).post("/:roomId", async (c) => {
+      createApp().post("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         let raw: unknown;
         try {
@@ -355,7 +354,7 @@ export function createDocService({
     )
     .route(
       "/save",
-      new Hono({ strict: true }).post("/:roomId", async (c) => {
+      createApp().post("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         const stored = await snapshots.load(roomId);
         if (!stored.exists) {
@@ -408,7 +407,7 @@ export function createDocService({
     )
     .route(
       "/revoke",
-      new Hono({ strict: true }).post("/:roomId", async (c) => {
+      createApp().post("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         const stored = await snapshots.load(roomId);
         if (!stored.exists) {
@@ -459,7 +458,7 @@ export function createDocService({
     )
     .route(
       "/restore",
-      new Hono({ strict: true }).post("/:roomId", async (c) => {
+      createApp().post("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         const stored = await snapshots.load(roomId);
         if (!stored.exists) {

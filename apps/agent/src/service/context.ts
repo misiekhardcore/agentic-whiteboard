@@ -172,7 +172,8 @@ export function createAgentService(options: AgentServerOptions = {}): AgentServi
 
     const databaseHandle =
       options.store === undefined ? createDatabase(databaseUrl as string) : undefined;
-    const store = options.store ?? createAgentStore(databaseHandle!);
+    const store =
+      options.store ?? createAgentStore(databaseHandle as NonNullable<typeof databaseHandle>);
     let audit: AuditRecorder | undefined;
 
     function workspaces(): WorkspaceReader {
@@ -223,7 +224,7 @@ export function createAgentService(options: AgentServerOptions = {}): AgentServi
     const newId = options.newId ?? (() => crypto.randomUUID());
     const checkpointer =
       options.checkpointer ??
-      (options.store === undefined ? createPostgresCheckpointer(databaseUrl!) : null);
+      (options.store === undefined ? createPostgresCheckpointer(databaseUrl as string) : null);
     const threads =
       options.threads ?? (databaseHandle === undefined ? null : createThreadStore(databaseHandle));
     const env = options.env ?? process.env;

@@ -74,6 +74,7 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
       },
       rules: {
         "v2/no-comments": "error",
+        "@typescript-eslint/no-non-null-assertion": "error",
         "v2/no-never-record": "error",
         "v2/no-object-type": "error",
         "v2/no-reexports": "error",

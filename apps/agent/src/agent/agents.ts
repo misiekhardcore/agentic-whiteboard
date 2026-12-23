@@ -77,7 +77,9 @@ export function createAgentNodes(runtime: AgentNodeRuntime) {
       return { outcome: { status: verdict.status, reason: verdict.reason } satisfies AgentOutcome };
     }
 
-    const bound: ModelInvoker = model.bindTools!(definitions);
+    const bound: ModelInvoker = (model.bindTools as NonNullable<typeof model.bindTools>)(
+      definitions,
+    );
     const response = await runtime.ask(bound, scope, state.messages);
 
     return { messages: [response] };

@@ -101,7 +101,9 @@ describe("the help chunk table", () => {
 
     const above = await store.searchChunks({ embedding: embeddingOf(1, 0), limit: 5, floor: 0.5 });
     expect(above.map((row) => row.id)).toEqual([CHUNK_A, CHUNK_B]);
-    expect(above[0]!.score).toBeGreaterThan(above[1]!.score);
+    expect((above[0] as (typeof above)[number]).score).toBeGreaterThan(
+      (above[1] as (typeof above)[number]).score,
+    );
 
     const limited = await store.searchChunks({ embedding: embeddingOf(1, 0), limit: 1, floor: 0 });
     expect(limited.map((row) => row.id)).toEqual([CHUNK_A]);

@@ -16,9 +16,8 @@ import type { ApplyMode } from "@v2/contracts";
 import { createSqliteCanvasRoomStateStore } from "@v2/db/canvas-room-state";
 import { createSqliteRoomLeaseStore } from "@v2/db/room-lease";
 import { statusForRoomOwnerError } from "@v2/http";
+import type { Context } from "@v2/http/app";
 import { createApp, serviceAuth } from "@v2/http/app";
-import { Hono } from "hono";
-import type { Context } from "hono";
 import { WebSocketServer } from "ws";
 
 import { createCanvasRoom } from "./canvas-owner";
@@ -150,7 +149,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     return next;
   }
 
-  const applyApp = new Hono({ strict: true }).post("/:roomId", async (c) => {
+  const applyApp = createApp().post("/:roomId", async (c) => {
     const roomId = c.req.param("roomId");
     let raw: unknown;
     try {
@@ -191,7 +190,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     return c.json(result.value);
   });
 
-  const ackApp = new Hono({ strict: true }).post("/:roomId", async (c) => {
+  const ackApp = createApp().post("/:roomId", async (c) => {
     const roomId = c.req.param("roomId");
     let raw: unknown;
     try {
@@ -218,7 +217,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     return c.json(result.value);
   });
 
-  const saveApp = new Hono({ strict: true }).post("/:roomId", async (c) => {
+  const saveApp = createApp().post("/:roomId", async (c) => {
     const roomId = c.req.param("roomId");
     const result = await withRoom(roomId, "", async (entry) => {
       const saved = await entry.owner.save(entry.owner.reference);
@@ -230,7 +229,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     return c.json(result.value);
   });
 
-  const revokeApp = new Hono({ strict: true }).post("/:roomId", async (c) => {
+  const revokeApp = createApp().post("/:roomId", async (c) => {
     const roomId = c.req.param("roomId");
     const result = await withRoom(roomId, "", async (entry) => {
       await entry.owner.revoke(entry.owner.reference);
@@ -242,7 +241,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     return c.body(null, 204);
   });
 
-  const restoreApp = new Hono({ strict: true }).post("/:roomId", async (c) => {
+  const restoreApp = createApp().post("/:roomId", async (c) => {
     const roomId = c.req.param("roomId");
     const result = await withRoom(roomId, "", async (entry) => {
       await entry.owner.restore(entry.owner.reference);
@@ -265,13 +264,11 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     .use("/restore/*", serviceAuth({ secret: () => secret }))
     .route(
       "/presence",
-      new Hono({ strict: true }).get("/:roomId", (c) =>
-        c.json({ boards: boardsIn(c.req.param("roomId")) }),
-      ),
+      createApp().get("/:roomId", (c) => c.json({ boards: boardsIn(c.req.param("roomId")) })),
     )
     .route(
       "/snapshot",
-      new Hono({ strict: true }).get("/:roomId", async (c) => {
+      createApp().get("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         const result = await withRoom(roomId, "", async (entry) => {
           const snapshot = await entry.owner.snapshot(entry.owner.reference);

@@ -14,7 +14,8 @@ import { createClient } from "@v2/http/client";
 
 import type { FetchLike, RoomService } from "./service";
 
-export type RoomClient = RoomOwnerPort & Required<Pick<RoomOwnerPort, "presence" | "ack">>;
+export type RoomClient = RoomOwnerPort &
+  Required<Pick<RoomOwnerPort, "presence" | "ack" | "restore">>;
 
 export type RoomClientOptions = {
   doc: RoomService | null;
@@ -32,19 +33,21 @@ type ApplyBody = {
 
 type CollabClient = {
   health: { $get: (args?: unknown) => Promise<Response> };
-  snapshot: Record<string, { $get: (args: { param: { roomId: string } }) => Promise<Response> }>;
-  apply: Record<
-    string,
-    { $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response> }
-  >;
-  save: Record<string, { $post: (args: { param: { roomId: string } }) => Promise<Response> }>;
-  revoke: Record<string, { $post: (args: { param: { roomId: string } }) => Promise<Response> }>;
-  restore: Record<string, { $post: (args: { param: { roomId: string } }) => Promise<Response> }>;
-  presence?: Record<string, { $get: (args: { param: { roomId: string } }) => Promise<Response> }>;
-  ack?: Record<
-    string,
-    { $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response> }
-  >;
+  snapshot: { ":roomId": { $get: (args: { param: { roomId: string } }) => Promise<Response> } };
+  apply: {
+    ":roomId": {
+      $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response>;
+    };
+  };
+  save: { ":roomId": { $post: (args: { param: { roomId: string } }) => Promise<Response> } };
+  revoke: { ":roomId": { $post: (args: { param: { roomId: string } }) => Promise<Response> } };
+  restore: { ":roomId": { $post: (args: { param: { roomId: string } }) => Promise<Response> } };
+  presence: { ":roomId": { $get: (args: { param: { roomId: string } }) => Promise<Response> } };
+  ack: {
+    ":roomId": {
+      $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response>;
+    };
+  };
 };
 
 const SERVICE_NAMES = { doc: "document", canvas: "canvas" } as const;
@@ -143,7 +146,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     async snapshot(room: RoomRef): Promise<Snapshot> {
       const { client, name } = clientFor(room);
       serviceFor(room);
-      const response = await client.snapshot[":roomId"]!.$get({
+      const response = await client.snapshot[":roomId"].$get({
         param: { roomId: room.id },
       });
 
@@ -162,7 +165,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     async apply(input: ApplyInput): Promise<ApplyResult> {
       const { client, name } = clientFor(input.room);
       serviceFor(input.room);
-      const response = await client.apply[":roomId"]!.$post({
+      const response = await client.apply[":roomId"].$post({
         param: { roomId: input.room.id },
         json: {
           actor: input.actor,
@@ -199,7 +202,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     async save(room: RoomRef): Promise<SaveResult> {
       const { client, name } = clientFor(room);
       serviceFor(room);
-      const response = await client.save[":roomId"]!.$post({
+      const response = await client.save[":roomId"].$post({
         param: { roomId: room.id },
       });
 
@@ -217,7 +220,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
       if (options[room.kind] === null) return;
 
       const { client, name } = clientFor(room);
-      const response = await client.revoke[":roomId"]!.$post({
+      const response = await client.revoke[":roomId"].$post({
         param: { roomId: room.id },
       });
 
@@ -228,7 +231,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
       if (options[room.kind] === null) return;
 
       const { client, name } = clientFor(room);
-      const response = await client.restore[":roomId"]!.$post({
+      const response = await client.restore[":roomId"].$post({
         param: { roomId: room.id },
       });
 
@@ -240,7 +243,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
 
       const { client, name } = clientFor(room);
       serviceFor(room);
-      const response = await client.presence![":roomId"]!.$get({
+      const response = await client.presence[":roomId"].$get({
         param: { roomId: room.id },
       });
 
@@ -253,7 +256,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
 
     async ack(room: RoomRef, input: { actionId: string; revision: number }): Promise<AckResult> {
       const { client, name } = clientFor(room);
-      const response = await client.ack![":roomId"]!.$post({
+      const response = await client.ack[":roomId"].$post({
         param: { roomId: room.id },
         json: input,
       });

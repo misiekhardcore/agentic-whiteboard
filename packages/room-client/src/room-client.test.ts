@@ -299,13 +299,13 @@ describe("createRoomClient edge cases", () => {
   it("restores a room through its service", async () => {
     stubFetch(() => new Response(null, { status: 204 }));
 
-    await expect(client().restore!(canvasRoom)).resolves.toBeUndefined();
+    await expect(client().restore(canvasRoom)).resolves.toBeUndefined();
   });
 
   it("does nothing when restoring an unconfigured room", async () => {
     const unconfigured = client({ canvas: false });
 
-    await expect(unconfigured.restore!(canvasRoom)).resolves.toBeUndefined();
+    await expect(unconfigured.restore(canvasRoom)).resolves.toBeUndefined();
   });
 });
 

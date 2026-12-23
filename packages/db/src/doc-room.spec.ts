@@ -97,7 +97,7 @@ describe("the document room store", () => {
       keys: ["workspace:ws-1"],
     });
 
-    await outbox.acknowledge(pending[0]!.id);
+    await outbox.acknowledge((pending[0] as (typeof pending)[number]).id);
     expect(await outbox.pending(10)).toEqual([]);
   });
 

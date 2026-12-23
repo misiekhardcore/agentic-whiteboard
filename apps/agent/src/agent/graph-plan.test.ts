@@ -187,7 +187,7 @@ describe("the plan tool", () => {
     await runAgentTurn(dependencies(model), "Read it.");
 
     expect(model.calls).toHaveLength(2);
-    const history = model.calls[1]!.messages;
+    const history = (model.calls[1] as (typeof model.calls)[number]).messages;
     const result = history.find(isToolMessage);
     expect(result?.name).toBe("update_plan");
     expect(result?.content).toContain("Billing plan");

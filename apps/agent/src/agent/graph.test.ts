@@ -202,11 +202,10 @@ describe("the agent graph", () => {
 
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(3);
-    expect(model.boundTools[1]!.map((tool) => tool.function.name)).toEqual([
-      "doc_read",
-      "update_plan",
-    ]);
-    expect(model.boundTools[1]![0]).toMatchObject({
+    expect(
+      (model.boundTools[1] as (typeof model.boundTools)[number]).map((tool) => tool.function.name),
+    ).toEqual(["doc_read", "update_plan"]);
+    expect((model.boundTools[1] as (typeof model.boundTools)[number])[0]).toMatchObject({
       function: { name: "doc_read", description: "Read the document." },
     });
     expect(executed).toEqual([
@@ -313,9 +312,9 @@ describe("the agent graph", () => {
 
     const { chunks } = await uiTurn(deps, "Add a card.");
 
-    const toolMessage = model.calls[2]!.messages.filter(isToolMessage).find(
-      (message) => message.tool_call_id === "call-1",
-    );
+    const toolMessage = (model.calls[2] as (typeof model.calls)[number]).messages
+      .filter(isToolMessage)
+      .find((message) => message.tool_call_id === "call-1");
     expect(toolMessage?.content).toContain("shape:card-1");
     expect(toolMessage?.content).not.toContain("records");
 

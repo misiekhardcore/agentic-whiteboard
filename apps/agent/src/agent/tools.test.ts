@@ -275,7 +275,11 @@ describe("the agent's tool catalog", () => {
   it("asks the model for the workspace it acts on, and keeps only the request key for the run", () => {
     const definitions = catalogFor().catalog.definitions();
     const shapeOfDefinition = (name: string) =>
-      fieldsOf(definitions.find((definition) => definition.function.name === name)!);
+      fieldsOf(
+        definitions.find(
+          (definition) => definition.function.name === name,
+        ) as (typeof definitions)[number],
+      );
 
     expect(shapeOfDefinition("doc_read")).toEqual(["workspaceId", "view", "limit", "cursor"]);
     expect(shapeOfDefinition("doc_append")).toEqual(["workspaceId", "block"]);
@@ -508,6 +512,7 @@ describe("the agent's tool catalog", () => {
       .definitions()
       .find((candidate) => candidate.function.name === "canvas_create");
     expect(definition).toBeDefined();
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
     expect(fieldsOf(definition!)).not.toContain("idempotencyKey");
 
     const prepared = preparedOf(

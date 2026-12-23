@@ -442,7 +442,7 @@ export function buildCanvasAction(
         ...base,
         shapes: payload.shapes.map((update) => {
           const [shape] = selectShapes(content, [update.id]);
-          return updatedRecord(shape!, update, meta);
+          return updatedRecord(shape as CanvasShape, update, meta);
         }),
       };
     case "delete":
