@@ -16,15 +16,11 @@ function urlOf(input: Parameters<typeof fetch>[0]): string {
 }
 
 export async function readAgentHealth(options: Options = {}): Promise<AgentHealth> {
-  const fetchImpl = options.fetchImpl;
+  const fetchImpl = options.fetchImpl ?? fetch;
 
   return readAgentServiceHealth({
     ...(options.url === undefined ? {} : { baseUrl: options.url }),
-    ...(fetchImpl === undefined
-      ? {}
-      : {
-          fetch: (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
-            fetchImpl(urlOf(input), init ?? {}),
-        }),
+    fetch: (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+      fetchImpl(urlOf(input), init ?? {}),
   });
 }

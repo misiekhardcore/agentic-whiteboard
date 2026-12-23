@@ -133,13 +133,14 @@ export async function deleteAgentThread(threadId: string): Promise<AgentDone> {
   return { ok: true };
 }
 
-export async function readAgentServiceHealth(
-  options: { baseUrl?: string; fetch?: typeof fetch } = {},
-): Promise<{ status: "up"; service: string } | { status: "down"; detail: string }> {
+export async function readAgentServiceHealth(options: {
+  baseUrl?: string;
+  fetch: typeof fetch;
+}): Promise<{ status: "up"; service: string } | { status: "down"; detail: string }> {
   try {
     const response = await agentClient({
       ...(options.baseUrl === undefined ? {} : { baseUrl: options.baseUrl }),
-      ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+      fetch: options.fetch,
       timeoutMs: 1_000,
     }).health.$get(undefined, { init: { cache: "no-store" } });
 
