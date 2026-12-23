@@ -86,9 +86,7 @@ describe("createRoomClient", () => {
     expect(snapshot.revision).toBe("rev-4");
     expect(snapshot.content).toMatchObject({ blocks: [{ id: "block-1" }] });
     expect(calls[0]?.url).toBe("http://doc:3003/snapshot/doc-1");
-    expect((calls[0]?.init?.headers as Record<string, string>).authorization).toBe(
-      "Bearer doc-secret",
-    );
+    expect(new Headers(calls[0]?.init?.headers).get("authorization")).toBe("Bearer doc-secret");
   });
 
   it("reads a canvas snapshot from the canvas service and keeps its shapes", async () => {
@@ -101,9 +99,7 @@ describe("createRoomClient", () => {
     expect(snapshot.revision).toBe("rev-2");
     expect(snapshot.content).toEqual({ shapes: [shape], bindings: [] });
     expect(calls[0]?.url).toBe("http://canvas:3004/snapshot/workspace-1");
-    expect((calls[0]?.init?.headers as Record<string, string>).authorization).toBe(
-      "Bearer canvas-secret",
-    );
+    expect(new Headers(calls[0]?.init?.headers).get("authorization")).toBe("Bearer canvas-secret");
   });
 
   it("does not read a canvas body as document content, or the reverse", async () => {

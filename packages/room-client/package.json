@@ -13,7 +13,9 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@v2/contracts": "workspace:*"
+    "@v2/contracts": "workspace:*",
+    "@v2/collab": "workspace:*",
+    "@v2/http": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

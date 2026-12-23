@@ -1,27 +1,30 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:http";
-import type { IncomingMessage, ServerResponse } from "node:http";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { getRequestListener } from "@hono/node-server";
 import {
   readApplyRequest,
   revisionNumber,
+  RoomOwnerError,
   verifyRoomToken,
   mintRoomToken as mintRoomTokenOriginal,
 } from "@v2/contracts";
 import type { ApplyMode } from "@v2/contracts";
 import { createSqliteCanvasRoomStateStore } from "@v2/db/canvas-room-state";
 import { createSqliteRoomLeaseStore } from "@v2/db/room-lease";
-import { readJson, ROOM_ROUTES, sendJson, sendRoomOwnerError } from "@v2/http";
+import { statusForRoomOwnerError } from "@v2/http";
+import { createApp, serviceAuth } from "@v2/http/app";
+import { Hono } from "hono";
+import type { Context } from "hono";
 import { WebSocketServer } from "ws";
 
 import { createCanvasRoom } from "./canvas-owner";
 import type { CanvasRoom } from "./canvas-owner";
 import { createRoomLeases } from "./lease";
 import type { RoomLeases } from "./lease";
-import { authorizeServiceRequest } from "./service-secret";
 
 export type CanvasServiceOptions = {
   dataDir?: string;
@@ -117,28 +120,23 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     return entry;
   }
 
-  async function withRoom(
+  async function withRoom<T>(
     roomId: string,
     organizationId: string,
-    response: ServerResponse,
-    run: (entry: RoomEntry) => Promise<void> | void,
-  ): Promise<void> {
+    run: (entry: RoomEntry) => Promise<T> | T,
+  ): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
     let entry: RoomEntry;
     try {
       entry = await getRoom(roomId, organizationId);
     } catch (error) {
-      sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
-      return;
+      return { ok: false, error };
     }
 
     try {
-      await serialize(roomId, async () => {
-        await run(entry);
-      });
+      const value = await serialize(roomId, async () => run(entry));
+      return { ok: true, value };
     } catch (error) {
-      if (!response.writableEnded) {
-        sendRoomOwnerError(response, error, "The canvas room is held elsewhere.");
-      }
+      return { ok: false, error };
     }
   }
 
@@ -152,158 +150,160 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     return next;
   }
 
-  const server = createServer((req, res) => {
-    void handleRequest({ request: req, response: res, secret }).catch((error: unknown) => {
-      if (!res.writableEnded)
-        sendJson(res, 500, { error: "The canvas service failed the request." });
-      console.error("[canvas] request failed", error);
+  const applyApp = new Hono({ strict: true }).post("/:roomId", async (c) => {
+    const roomId = c.req.param("roomId");
+    let raw: unknown;
+    try {
+      raw = await c.req.json();
+    } catch {
+      return c.json({ error: "Expected a JSON apply request.", code: "invalid-input" }, 400);
+    }
+
+    const input = readApplyRequest(raw);
+    if (input === null) {
+      return c.json({ error: "That apply request is malformed.", code: "invalid-input" }, 400);
+    }
+
+    const mode = effectiveMode(input.mode, input.actor.type, boardsIn(roomId));
+
+    const result = await withRoom(roomId, input.actor.organizationId, async (entry) => {
+      const applied = await entry.owner.apply({
+        room: entry.owner.reference,
+        actor: input.actor,
+        idempotencyKey: input.idempotencyKey,
+        ops: input.ops,
+        mode,
+      });
+      return {
+        revision: revisionNumber(applied.revision),
+        applied: applied.applied,
+        mode: applied.mode,
+        ...(applied.action === undefined ? {} : { action: applied.action }),
+        ...(applied.expectedRevision === undefined
+          ? {}
+          : { expectedRevision: applied.expectedRevision }),
+      };
     });
+
+    if (!result.ok) {
+      return roomErrorResponse(c, result.error);
+    }
+    return c.json(result.value);
   });
 
-  async function handleRequest({
-    request,
-    response,
-    secret,
-  }: {
-    request: IncomingMessage;
-    response: ServerResponse;
-    secret: string;
-  }): Promise<void> {
-    const path = request.url ?? "/";
-
-    if (request.method === "GET" && path === "/health") {
-      sendJson(response, 200, { ok: true, service: "canvas" });
-      return;
+  const ackApp = new Hono({ strict: true }).post("/:roomId", async (c) => {
+    const roomId = c.req.param("roomId");
+    let raw: unknown;
+    try {
+      raw = await c.req.json();
+    } catch {
+      return c.json({ error: "Expected a JSON ack.", code: "invalid-input" }, 400);
     }
 
-    if (
-      !authorizeServiceRequest({ authorization: request.headers.authorization ?? null, secret })
-    ) {
-      sendJson(response, 401, { error: "Not the canvas app." });
-      return;
+    if (!isRecord(raw) || typeof raw.actionId !== "string" || typeof raw.revision !== "number") {
+      return c.json({ error: "That ack is malformed.", code: "invalid-input" }, 400);
     }
 
-    const presenceMatch = request.method === "GET" ? ROOM_ROUTES.presence.exec(path) : null;
-    if (presenceMatch?.[1] !== undefined) {
-      sendJson(response, 200, { boards: boardsIn(presenceMatch[1]) });
-      return;
-    }
+    const actionId = raw.actionId;
+    const revision = raw.revision;
 
-    const snapshotMatch = request.method === "GET" ? ROOM_ROUTES.snapshot.exec(path) : null;
-    if (snapshotMatch?.[1] !== undefined) {
-      const roomId = snapshotMatch[1];
-      await withRoom(roomId, "", response, async (entry) => {
-        const snapshot = await entry.owner.snapshot(entry.owner.reference);
-        sendJson(response, 200, {
-          revision: revisionNumber(snapshot.revision),
-          content: snapshot.content,
+    const result = await withRoom(roomId, "", async (entry) => {
+      const acked = await entry.owner.ack(entry.owner.reference, { actionId, revision });
+      return { ok: true, ...acked };
+    });
+
+    if (!result.ok) {
+      return roomErrorResponse(c, result.error);
+    }
+    return c.json(result.value);
+  });
+
+  const saveApp = new Hono({ strict: true }).post("/:roomId", async (c) => {
+    const roomId = c.req.param("roomId");
+    const result = await withRoom(roomId, "", async (entry) => {
+      const saved = await entry.owner.save(entry.owner.reference);
+      return { revision: revisionNumber(saved.revision) };
+    });
+    if (!result.ok) {
+      return roomErrorResponse(c, result.error);
+    }
+    return c.json(result.value);
+  });
+
+  const revokeApp = new Hono({ strict: true }).post("/:roomId", async (c) => {
+    const roomId = c.req.param("roomId");
+    const result = await withRoom(roomId, "", async (entry) => {
+      await entry.owner.revoke(entry.owner.reference);
+      return null;
+    });
+    if (!result.ok) {
+      return roomErrorResponse(c, result.error);
+    }
+    return c.body(null, 204);
+  });
+
+  const restoreApp = new Hono({ strict: true }).post("/:roomId", async (c) => {
+    const roomId = c.req.param("roomId");
+    const result = await withRoom(roomId, "", async (entry) => {
+      await entry.owner.restore(entry.owner.reference);
+      return null;
+    });
+    if (!result.ok) {
+      return roomErrorResponse(c, result.error);
+    }
+    return c.body(null, 204);
+  });
+
+  const finalApp = createApp()
+    .get("/health", (c) => c.json({ ok: true, service: "canvas" }, 200))
+    .use("/presence/*", serviceAuth({ secret: () => secret }))
+    .use("/snapshot/*", serviceAuth({ secret: () => secret }))
+    .use("/apply/*", serviceAuth({ secret: () => secret }))
+    .use("/ack/*", serviceAuth({ secret: () => secret }))
+    .use("/save/*", serviceAuth({ secret: () => secret }))
+    .use("/revoke/*", serviceAuth({ secret: () => secret }))
+    .use("/restore/*", serviceAuth({ secret: () => secret }))
+    .route(
+      "/presence",
+      new Hono({ strict: true }).get("/:roomId", (c) =>
+        c.json({ boards: boardsIn(c.req.param("roomId")) }),
+      ),
+    )
+    .route(
+      "/snapshot",
+      new Hono({ strict: true }).get("/:roomId", async (c) => {
+        const roomId = c.req.param("roomId");
+        const result = await withRoom(roomId, "", async (entry) => {
+          const snapshot = await entry.owner.snapshot(entry.owner.reference);
+          return { revision: revisionNumber(snapshot.revision), content: snapshot.content };
         });
-      });
-      return;
+        if (!result.ok) {
+          return roomErrorResponse(c, result.error);
+        }
+        const value = result.value as { revision: number; content: unknown };
+        return c.json({ revision: value.revision, content: value.content });
+      }),
+    )
+    .route("/apply", applyApp)
+    .route("/ack", ackApp)
+    .route("/save", saveApp)
+    .route("/revoke", revokeApp)
+    .route("/restore", restoreApp);
+
+  function roomErrorResponse(c: Context, error: unknown): Response {
+    if (error instanceof RoomOwnerError) {
+      return c.json(
+        { error: error.message, code: error.code },
+        statusForRoomOwnerError(error.code) as never,
+      );
     }
-
-    const applyMatch = request.method === "POST" ? ROOM_ROUTES.apply.exec(path) : null;
-    if (applyMatch?.[1] !== undefined) {
-      const roomId = applyMatch[1];
-      let raw: unknown;
-      try {
-        raw = await readJson(request);
-      } catch {
-        sendJson(response, 400, { error: "Expected a JSON apply request.", code: "invalid-input" });
-        return;
-      }
-
-      const input = readApplyRequest(raw);
-      if (input === null) {
-        sendJson(response, 400, {
-          error: "That apply request is malformed.",
-          code: "invalid-input",
-        });
-        return;
-      }
-
-      const mode = effectiveMode(input.mode, input.actor.type, boardsIn(roomId));
-
-      await withRoom(roomId, input.actor.organizationId, response, async (entry) => {
-        const result = await entry.owner.apply({
-          room: entry.owner.reference,
-          actor: input.actor,
-          idempotencyKey: input.idempotencyKey,
-          ops: input.ops,
-          mode,
-        });
-        sendJson(response, 200, {
-          revision: revisionNumber(result.revision),
-          applied: result.applied,
-          mode: result.mode,
-          ...(result.action === undefined ? {} : { action: result.action }),
-          ...(result.expectedRevision === undefined
-            ? {}
-            : { expectedRevision: result.expectedRevision }),
-        });
-      });
-      return;
-    }
-
-    const ackMatch = request.method === "POST" ? ROOM_ROUTES.ack.exec(path) : null;
-    if (ackMatch?.[1] !== undefined) {
-      const ackRoomId = ackMatch[1];
-      let raw: unknown;
-      try {
-        raw = await readJson(request);
-      } catch {
-        sendJson(response, 400, { error: "Expected a JSON ack.", code: "invalid-input" });
-        return;
-      }
-
-      if (!isRecord(raw) || typeof raw.actionId !== "string" || typeof raw.revision !== "number") {
-        sendJson(response, 400, { error: "That ack is malformed.", code: "invalid-input" });
-        return;
-      }
-
-      const actionId = raw.actionId;
-      const revision = raw.revision;
-      await withRoom(ackRoomId, "", response, async (entry) => {
-        const acked = await entry.owner.ack(entry.owner.reference, { actionId, revision });
-        sendJson(response, 200, { ok: true, ...acked });
-      });
-      return;
-    }
-
-    const saveMatch = request.method === "POST" ? ROOM_ROUTES.save.exec(path) : null;
-    if (saveMatch?.[1] !== undefined) {
-      const saveRoomId = saveMatch[1];
-      await withRoom(saveRoomId, "", response, async (entry) => {
-        const saved = await entry.owner.save(entry.owner.reference);
-        sendJson(response, 200, { revision: revisionNumber(saved.revision) });
-      });
-      return;
-    }
-
-    const revokeMatch = request.method === "POST" ? ROOM_ROUTES.revoke.exec(path) : null;
-    if (revokeMatch?.[1] !== undefined) {
-      const revokeRoomId = revokeMatch[1];
-      await withRoom(revokeRoomId, "", response, async (entry) => {
-        await entry.owner.revoke(entry.owner.reference);
-        sendJson(response, 204, null);
-      });
-      return;
-    }
-
-    const restoreMatch = request.method === "POST" ? ROOM_ROUTES.restore.exec(path) : null;
-    if (restoreMatch?.[1] !== undefined) {
-      const restoreRoomId = restoreMatch[1];
-      await withRoom(restoreRoomId, "", response, async (entry) => {
-        await entry.owner.restore(entry.owner.reference);
-        sendJson(response, 204, null);
-      });
-      return;
-    }
-
-    sendJson(response, 404, { error: "Not found." });
+    return c.json({ error: "The canvas room is held elsewhere.", code: "unavailable" }, 409);
   }
 
   const wss = new WebSocketServer({ noServer: true });
+  const server = createServer((req, res) => {
+    void getRequestListener(finalApp.fetch)(req, res);
+  });
   server.on("upgrade", (req, socket, head) => {
     wss.handleUpgrade(req, socket, head, (ws) => {
       wss.emit("connection", ws, req);
@@ -313,7 +313,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
   wss.on("connection", (ws, req) => {
     void (async () => {
       const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
-      const roomId = url.pathname.replace(/^\/connect\//, "").replace(/^\//, "");
+      const roomId = url.pathname.replace(/^\/connect\//, "").replace(/^\/+/, "");
       const token = url.searchParams.get("token") ?? "";
 
       const claims = verifyRoomToken({ token, audience: "canvas", secret });
@@ -396,6 +396,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     listen,
     destroy,
     mintRoomToken,
+    app: finalApp,
   };
 }
 
