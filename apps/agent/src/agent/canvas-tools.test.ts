@@ -127,7 +127,14 @@ function shapeOfFocused(focused: Record<string, unknown>): CanvasShape {
 function canvasService(state: CanvasState) {
   const calls: RoomCall[] = [];
 
-  const fetchImpl: FetchLike = (url, init) => {
+  function urlOf(input: string | URL | Request): string {
+    if (typeof input === "string") return input;
+    if (input instanceof URL) return input.toString();
+    return input.url;
+  }
+
+  const fetchImpl: FetchLike = (input, init) => {
+    const url = urlOf(input);
     calls.push({ url, init });
 
     if (state.down) return Promise.resolve(Response.json({ code: "unavailable" }, { status: 503 }));

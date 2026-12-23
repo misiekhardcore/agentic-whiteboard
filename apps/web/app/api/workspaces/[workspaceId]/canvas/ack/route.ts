@@ -1,5 +1,7 @@
+import type { CanvasAppType } from "@v2/collab/app-type";
 import { IDEMPOTENCY_KEY_PATTERN } from "@v2/contracts";
 import { refusalHttp } from "@v2/http/app";
+import { createClient } from "@v2/http/client";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
 import { requireActor } from "@/src/server/identity/actor";
@@ -42,14 +44,21 @@ export async function POST(
     return Response.json(reply.body, { status: reply.status });
   }
 
-  const upstream = await fetch(`${canvas.httpUrl}/ack/${encodeURIComponent(workspaceId)}`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${canvas.secret}`,
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({ actionId: body.actionId, revision: body.revision }),
-    cache: "no-store",
+  const client = createClient<CanvasAppType>(canvas.httpUrl, {
+    bearer: canvas.secret,
+    fetch,
+  });
+
+  const ackClient = client as unknown as {
+    ack: Record<
+      string,
+      { $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response> }
+    >;
+  };
+
+  const upstream = await ackClient.ack[":roomId"]!.$post({
+    param: { roomId: workspaceId },
+    json: { actionId: body.actionId, revision: body.revision },
   }).catch(() => null);
 
   if (upstream === null) {

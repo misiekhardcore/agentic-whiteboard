@@ -1,10 +1,11 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
-
 import { Server } from "@hocuspocus/server";
+import { getRequestListener } from "@hono/node-server";
 import { auditSummary, readApplyRequest, RoomOwnerError } from "@v2/contracts";
 import type { Actor, AuditChange, AuditSummary } from "@v2/contracts";
 import type { DocSnapshotStore, RoomLeaseStore } from "@v2/db/doc-room";
-import { readJson, ROOM_ROUTES, sendJson, sendRoomOwnerError } from "@v2/http";
+import { statusForRoomOwnerError } from "@v2/http";
+import { createApp, serviceAuth } from "@v2/http/app";
+import { Hono } from "hono";
 import * as Y from "yjs";
 
 import {
@@ -16,12 +17,9 @@ import {
   revokeDoc,
 } from "./doc-blocks";
 import { createDocChangeTracker } from "./doc-changes";
-import type { DocChange, DocChangeTracker } from "./doc-changes";
+import type { DocChange } from "./doc-changes";
 import { createRoomLeases } from "./lease";
-import type { RoomLeases } from "./lease";
 import { createRevisionTracker, DEFAULT_REVISION_DEBOUNCE_MS } from "./revision";
-import type { RevisionTracker } from "./revision";
-import { authorizeServiceRequest } from "./service-secret";
 import { authorizeDocConnection, connectionIsReadOnly } from "./token-gate";
 
 export type DocContext = {
@@ -30,14 +28,6 @@ export type DocContext = {
   readOnly: boolean;
 };
 
-export type DocService = {
-  server: Server<DocContext>;
-  leases: RoomLeases;
-  listen(port?: number): Promise<number>;
-  destroy(): Promise<void>;
-};
-
-const HEALTH_PATH = "/health";
 const DEFAULT_RENEW_MS = 10_000;
 const SERVICE_ACTOR: DocContext = { userId: "service", organizationId: null, readOnly: false };
 
@@ -45,11 +35,6 @@ type OpenedRoom = {
   document: Y.Doc | null;
   transact(callback: (document: Y.Doc) => void): Promise<void>;
   disconnect(): Promise<void>;
-};
-
-type RoomInstance = {
-  closeConnections(documentName?: string): void;
-  openDirectConnection(documentName: string, context?: DocContext): Promise<OpenedRoom>;
 };
 
 export function createDocService({
@@ -74,13 +59,15 @@ export function createDocService({
   leaseSeconds?: number;
   renewMs?: number;
   revisionDebounceMs?: number;
-}): DocService {
+}) {
+  const ctx: { server?: Server<DocContext>; app?: ReturnType<typeof createApp> } = {};
+
   const leases = createRoomLeases({
     store: leaseStore,
     holder: instanceId,
     ttlSeconds: leaseSeconds,
     log,
-    onLost: (roomId) => server.hocuspocus.closeConnections(roomId),
+    onLost: (roomId) => ctx.server!.hocuspocus.closeConnections(roomId),
   });
   const revisions = createRevisionTracker({ debounceMs: revisionDebounceMs });
   const changes = createDocChangeTracker();
@@ -92,29 +79,23 @@ export function createDocService({
     debounce: debounceMs,
     maxDebounce: maxDebounceMs,
 
-    onRequest({ request, response, instance }) {
+    onRequest({ request, response }) {
+      const isUpgrade = (request.headers.upgrade ?? "").toLowerCase() === "websocket";
+      if (isUpgrade) {
+        return Promise.resolve();
+      }
+
       return new Promise<void>((resolve, reject) => {
-        void handleRequest({
-          request,
-          response,
-          instance,
-          snapshots,
-          secret,
-          log,
-          revisions,
-          changes,
-        }).then(
+        const listener = getRequestListener(ctx.app!.fetch);
+        void listener(request, response);
+        response.once("finish", () => {
           // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-          () => reject(),
-          (error: unknown) => {
-            log(`request failed: ${error instanceof Error ? error.message : "unknown error"}`);
-            if (!response.writableEnded) {
-              sendJson(response, 500, { error: "The document service failed the request." });
-            }
-            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
-            reject();
-          },
-        );
+          reject();
+        });
+        response.once("close", () => {
+          // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+          reject();
+        });
       });
     },
 
@@ -191,11 +172,334 @@ export function createDocService({
     },
   });
 
+  ctx.server = server;
+  const instance = server.hocuspocus;
+
+  const app = createApp()
+    .get("/health", (c) => c.json({ ok: true, service: "doc" }, 200))
+    .use("/snapshot/*", serviceAuth({ secret: () => secret }))
+    .use("/apply/*", serviceAuth({ secret: () => secret }))
+    .use("/save/*", serviceAuth({ secret: () => secret }))
+    .use("/revoke/*", serviceAuth({ secret: () => secret }))
+    .use("/restore/*", serviceAuth({ secret: () => secret }))
+    .route(
+      "/snapshot",
+      new Hono({ strict: true }).get("/:roomId", async (c) => {
+        const roomId = c.req.param("roomId");
+        const stored = await snapshots.load(roomId);
+        if (!stored.exists) {
+          return c.json({ error: "That document room does not exist.", code: "not-found" }, 404);
+        }
+
+        let opened: OpenedRoom;
+        try {
+          opened = await instance.openDirectConnection(roomId, SERVICE_ACTOR);
+        } catch (error) {
+          return c.json(
+            {
+              error:
+                error instanceof Error ? error.message : "That document room is held elsewhere.",
+              code: "unavailable",
+            },
+            409,
+          );
+        }
+
+        if (opened.document === null) {
+          await opened.disconnect();
+          return c.json(
+            { error: "That document room is no longer available.", code: "unavailable" },
+            409,
+          );
+        }
+
+        const room: {
+          document: Y.Doc;
+          transact(callback: (document: Y.Doc) => void): Promise<void>;
+          disconnect(): Promise<void>;
+        } = {
+          document: opened.document,
+          transact: (callback) => opened.transact(callback),
+          disconnect: () => opened.disconnect(),
+        };
+
+        try {
+          return c.json({
+            roomId,
+            revision: revisionOf(room.document),
+            content: projectIdentifiedContent(room.document),
+          });
+        } finally {
+          await room.disconnect();
+        }
+      }),
+    )
+    .route(
+      "/apply",
+      new Hono({ strict: true }).post("/:roomId", async (c) => {
+        const roomId = c.req.param("roomId");
+        let raw: unknown;
+        try {
+          raw = await c.req.json();
+        } catch {
+          return c.json({ error: "Expected a JSON apply request.", code: "invalid-input" }, 400);
+        }
+
+        const body = readApplyRequest(raw);
+        if (body === null) {
+          return c.json({ error: "That apply request is malformed.", code: "invalid-input" }, 400);
+        }
+
+        const stored = await snapshots.load(roomId);
+        if (!stored.exists) {
+          return c.json({ error: "That document room does not exist.", code: "not-found" }, 404);
+        }
+
+        let opened: OpenedRoom;
+        try {
+          opened = await instance.openDirectConnection(roomId, SERVICE_ACTOR);
+        } catch (error) {
+          return c.json(
+            {
+              error:
+                error instanceof Error ? error.message : "That document room is held elsewhere.",
+              code: "unavailable",
+            },
+            409,
+          );
+        }
+
+        if (opened.document === null) {
+          await opened.disconnect();
+          return c.json(
+            { error: "That document room is no longer available.", code: "unavailable" },
+            409,
+          );
+        }
+
+        const room = {
+          document: opened.document,
+          transact: (callback: (document: Y.Doc) => void) => opened.transact(callback),
+          disconnect: () => opened.disconnect(),
+        };
+
+        try {
+          const box: {
+            outcome?: { revision: number; applied: number; added: string[]; modified: string[] };
+          } = {};
+
+          try {
+            await room.transact((document) => {
+              box.outcome = applyDocOps(document, body);
+            });
+          } catch (error) {
+            if (error instanceof RoomOwnerError) {
+              return c.json(
+                { error: error.message, code: error.code },
+                statusForRoomOwnerError(error.code) as never,
+              );
+            }
+            throw error;
+          }
+
+          const outcome = box.outcome;
+          if (outcome === undefined)
+            throw new Error("The apply transaction did not produce a result.");
+
+          if (outcome.applied > 0) revisions.markClean(roomId);
+
+          const summary = auditSummary({
+            added: outcome.added.length,
+            modified: outcome.modified.length,
+            ids: [...outcome.added, ...outcome.modified],
+          });
+
+          await saveDocument({
+            snapshots,
+            roomId,
+            state: Y.encodeStateAsUpdate(room.document),
+            pending:
+              summary === null
+                ? []
+                : [
+                    actorChange({
+                      actor: body.actor,
+                      kind: "DOC_EDITED",
+                      summary,
+                      transactionId: body.idempotencyKey,
+                      proposalId: body.proposalId,
+                      approvedByUserId: body.approvedByUserId,
+                    }),
+                  ],
+          });
+          log(`applied ${outcome.applied} operation(s) to ${roomId}`);
+          return c.json(outcome);
+        } finally {
+          await room.disconnect();
+        }
+      }),
+    )
+    .route(
+      "/save",
+      new Hono({ strict: true }).post("/:roomId", async (c) => {
+        const roomId = c.req.param("roomId");
+        const stored = await snapshots.load(roomId);
+        if (!stored.exists) {
+          return c.json({ error: "That document room does not exist.", code: "not-found" }, 404);
+        }
+
+        let opened: OpenedRoom;
+        try {
+          opened = await instance.openDirectConnection(roomId, SERVICE_ACTOR);
+        } catch (error) {
+          return c.json(
+            {
+              error:
+                error instanceof Error ? error.message : "That document room is held elsewhere.",
+              code: "unavailable",
+            },
+            409,
+          );
+        }
+
+        if (opened.document === null) {
+          await opened.disconnect();
+          return c.json(
+            { error: "That document room is no longer available.", code: "unavailable" },
+            409,
+          );
+        }
+
+        const room = {
+          document: opened.document,
+          transact: (callback: (document: Y.Doc) => void) => opened.transact(callback),
+          disconnect: () => opened.disconnect(),
+        };
+
+        try {
+          const revision = revisions.flush(roomId, room.document);
+          await saveDocument({
+            snapshots,
+            roomId,
+            state: Y.encodeStateAsUpdate(room.document),
+            pending: personChanges(changes.flush(roomId, "DOC_SAVED")),
+          });
+          log(`saved ${roomId} at revision ${revision}`);
+          return c.json({ revision });
+        } finally {
+          await room.disconnect();
+        }
+      }),
+    )
+    .route(
+      "/revoke",
+      new Hono({ strict: true }).post("/:roomId", async (c) => {
+        const roomId = c.req.param("roomId");
+        const stored = await snapshots.load(roomId);
+        if (!stored.exists) {
+          return c.json({ error: "That document room does not exist.", code: "not-found" }, 404);
+        }
+
+        let opened: OpenedRoom;
+        try {
+          opened = await instance.openDirectConnection(roomId, SERVICE_ACTOR);
+        } catch (error) {
+          return c.json(
+            {
+              error:
+                error instanceof Error ? error.message : "That document room is held elsewhere.",
+              code: "unavailable",
+            },
+            409,
+          );
+        }
+
+        if (opened.document === null) {
+          await opened.disconnect();
+          return c.json(
+            { error: "That document room is no longer available.", code: "unavailable" },
+            409,
+          );
+        }
+
+        const room = {
+          document: opened.document,
+          transact: (callback: (document: Y.Doc) => void) => opened.transact(callback),
+          disconnect: () => opened.disconnect(),
+        };
+
+        try {
+          await room.transact((document) => {
+            revokeDoc(document);
+          });
+          await snapshots.save(roomId, Y.encodeStateAsUpdate(room.document));
+
+          instance.closeConnections(roomId);
+          log(`revoked live sessions for ${roomId}`);
+          return c.body(null, 204);
+        } finally {
+          await room.disconnect();
+        }
+      }),
+    )
+    .route(
+      "/restore",
+      new Hono({ strict: true }).post("/:roomId", async (c) => {
+        const roomId = c.req.param("roomId");
+        const stored = await snapshots.load(roomId);
+        if (!stored.exists) {
+          return c.json({ error: "That document room does not exist.", code: "not-found" }, 404);
+        }
+
+        let opened: OpenedRoom;
+        try {
+          opened = await instance.openDirectConnection(roomId, SERVICE_ACTOR);
+        } catch (error) {
+          return c.json(
+            {
+              error:
+                error instanceof Error ? error.message : "That document room is held elsewhere.",
+              code: "unavailable",
+            },
+            409,
+          );
+        }
+
+        if (opened.document === null) {
+          await opened.disconnect();
+          return c.json(
+            { error: "That document room is no longer available.", code: "unavailable" },
+            409,
+          );
+        }
+
+        const room = {
+          document: opened.document,
+          transact: (callback: (document: Y.Doc) => void) => opened.transact(callback),
+          disconnect: () => opened.disconnect(),
+        };
+
+        try {
+          await room.transact((document) => {
+            restoreDoc(document);
+          });
+          await snapshots.save(roomId, Y.encodeStateAsUpdate(room.document));
+          log(`restored writes for ${roomId}`);
+          return c.body(null, 204);
+        } finally {
+          await room.disconnect();
+        }
+      }),
+    );
+
+  ctx.app = app;
+
   let renewal: NodeJS.Timeout | null = null;
 
   return {
     server,
     leases,
+    app,
 
     async listen(port = 0) {
       await server.listen(port);
@@ -305,280 +609,4 @@ async function saveDocument(input: {
   await input.snapshots.saveWithChanges(input.roomId, input.state, rows);
 }
 
-async function handleRequest({
-  request,
-  response,
-  instance,
-  snapshots,
-  secret,
-  log,
-  revisions,
-  changes,
-}: {
-  request: IncomingMessage;
-  response: ServerResponse;
-  instance: RoomInstance;
-  snapshots: DocSnapshotStore;
-  secret: string;
-  log: (message: string) => void;
-  revisions: RevisionTracker;
-  changes: DocChangeTracker;
-}): Promise<void> {
-  const path = request.url ?? "/";
-
-  if (request.method === "GET" && path === HEALTH_PATH) {
-    sendJson(response, 200, { ok: true, service: "doc" });
-    return;
-  }
-
-  const snapshotMatch = request.method === "GET" ? ROOM_ROUTES.snapshot.exec(path) : null;
-  const snapshotRoomId = snapshotMatch?.[1];
-  if (snapshotRoomId !== undefined) {
-    if (!isServiceRequest(request, secret)) {
-      sendJson(response, 401, { error: "Not the document app." });
-      return;
-    }
-
-    const stored = await snapshots.load(snapshotRoomId);
-    if (!stored.exists) {
-      sendJson(response, 404, {
-        error: "That document room does not exist.",
-        code: "not-found",
-      });
-      return;
-    }
-
-    await withRoom(instance, snapshotRoomId, response, (room) => {
-      sendJson(response, 200, {
-        roomId: snapshotRoomId,
-        revision: revisionOf(room.document),
-        content: projectIdentifiedContent(room.document),
-      });
-    });
-    return;
-  }
-
-  const applyMatch = request.method === "POST" ? ROOM_ROUTES.apply.exec(path) : null;
-  const applyRoomId = applyMatch?.[1];
-  if (applyRoomId !== undefined) {
-    if (!isServiceRequest(request, secret)) {
-      sendJson(response, 401, { error: "Not the document app." });
-      return;
-    }
-
-    let raw: unknown;
-    try {
-      raw = await readJson(request);
-    } catch {
-      sendJson(response, 400, { error: "Expected a JSON apply request.", code: "invalid-input" });
-      return;
-    }
-
-    const body = readApplyRequest(raw);
-    if (body === null) {
-      sendJson(response, 400, { error: "That apply request is malformed.", code: "invalid-input" });
-      return;
-    }
-
-    const stored = await snapshots.load(applyRoomId);
-    if (!stored.exists) {
-      sendJson(response, 404, {
-        error: "That document room does not exist.",
-        code: "not-found",
-      });
-      return;
-    }
-
-    await withRoom(instance, applyRoomId, response, async (room) => {
-      const box: {
-        outcome?: { revision: number; applied: number; added: string[]; modified: string[] };
-      } = {};
-
-      try {
-        await room.transact((document) => {
-          box.outcome = applyDocOps(document, body);
-        });
-      } catch (error) {
-        if (error instanceof RoomOwnerError) {
-          sendRoomOwnerError(response, error);
-          return;
-        }
-        throw error;
-      }
-
-      const outcome = box.outcome;
-      if (outcome === undefined) throw new Error("The apply transaction did not produce a result.");
-
-      if (outcome.applied > 0) revisions.markClean(applyRoomId);
-
-      const summary = auditSummary({
-        added: outcome.added.length,
-        modified: outcome.modified.length,
-        ids: [...outcome.added, ...outcome.modified],
-      });
-
-      await saveDocument({
-        snapshots,
-        roomId: applyRoomId,
-        state: Y.encodeStateAsUpdate(room.document),
-        pending:
-          summary === null
-            ? []
-            : [
-                actorChange({
-                  actor: body.actor,
-                  kind: "DOC_EDITED",
-                  summary,
-                  transactionId: body.idempotencyKey,
-                  proposalId: body.proposalId,
-                  approvedByUserId: body.approvedByUserId,
-                }),
-              ],
-      });
-      log(`applied ${outcome.applied} operation(s) to ${applyRoomId}`);
-      sendJson(response, 200, outcome);
-    });
-    return;
-  }
-
-  const saveMatch = request.method === "POST" ? ROOM_ROUTES.save.exec(path) : null;
-  const saveRoomId = saveMatch?.[1];
-  if (saveRoomId !== undefined) {
-    if (!isServiceRequest(request, secret)) {
-      sendJson(response, 401, { error: "Not the document app." });
-      return;
-    }
-
-    const stored = await snapshots.load(saveRoomId);
-    if (!stored.exists) {
-      sendJson(response, 404, {
-        error: "That document room does not exist.",
-        code: "not-found",
-      });
-      return;
-    }
-
-    await withRoom(instance, saveRoomId, response, async (room) => {
-      const revision = revisions.flush(saveRoomId, room.document);
-      await saveDocument({
-        snapshots,
-        roomId: saveRoomId,
-        state: Y.encodeStateAsUpdate(room.document),
-        pending: personChanges(changes.flush(saveRoomId, "DOC_SAVED")),
-      });
-      log(`saved ${saveRoomId} at revision ${revision}`);
-      sendJson(response, 200, { revision });
-    });
-    return;
-  }
-
-  const revokeMatch = request.method === "POST" ? ROOM_ROUTES.revoke.exec(path) : null;
-  const revokedRoomId = revokeMatch?.[1];
-  if (revokedRoomId !== undefined) {
-    if (!isServiceRequest(request, secret)) {
-      sendJson(response, 401, { error: "Not the document app." });
-      return;
-    }
-
-    const stored = await snapshots.load(revokedRoomId);
-    if (!stored.exists) {
-      sendJson(response, 404, {
-        error: "That document room does not exist.",
-        code: "not-found",
-      });
-      return;
-    }
-
-    await withRoom(instance, revokedRoomId, response, async (room) => {
-      await room.transact((document) => {
-        revokeDoc(document);
-      });
-      await snapshots.save(revokedRoomId, Y.encodeStateAsUpdate(room.document));
-
-      instance.closeConnections(revokedRoomId);
-      log(`revoked live sessions for ${revokedRoomId}`);
-      sendJson(response, 204, null);
-    });
-    return;
-  }
-
-  const restoreMatch = request.method === "POST" ? ROOM_ROUTES.restore.exec(path) : null;
-  const restoredRoomId = restoreMatch?.[1];
-  if (restoredRoomId !== undefined) {
-    if (!isServiceRequest(request, secret)) {
-      sendJson(response, 401, { error: "Not the document app." });
-      return;
-    }
-
-    const stored = await snapshots.load(restoredRoomId);
-    if (!stored.exists) {
-      sendJson(response, 404, {
-        error: "That document room does not exist.",
-        code: "not-found",
-      });
-      return;
-    }
-
-    await withRoom(instance, restoredRoomId, response, async (room) => {
-      await room.transact((document) => {
-        restoreDoc(document);
-      });
-      await snapshots.save(restoredRoomId, Y.encodeStateAsUpdate(room.document));
-      log(`restored writes for ${restoredRoomId}`);
-      sendJson(response, 204, null);
-    });
-    return;
-  }
-
-  sendJson(response, 404, { error: "Not found." });
-}
-
-function isServiceRequest(request: IncomingMessage, secret: string): boolean {
-  return authorizeServiceRequest({ authorization: request.headers.authorization ?? null, secret });
-}
-
-type RoomConnection = {
-  document: Y.Doc;
-  transact(callback: (document: Y.Doc) => void): Promise<void>;
-  disconnect(): Promise<void>;
-};
-
-async function withRoom(
-  instance: RoomInstance,
-  roomId: string,
-  response: ServerResponse,
-  run: (room: RoomConnection) => Promise<void> | void,
-): Promise<void> {
-  let opened: OpenedRoom;
-
-  try {
-    opened = await instance.openDirectConnection(roomId, SERVICE_ACTOR);
-  } catch (error) {
-    sendJson(response, 409, {
-      error: error instanceof Error ? error.message : "That document room is held elsewhere.",
-      code: "unavailable",
-    });
-    return;
-  }
-
-  if (opened.document === null) {
-    await opened.disconnect();
-    sendJson(response, 409, {
-      error: "That document room is no longer available.",
-      code: "unavailable",
-    });
-    return;
-  }
-
-  const room: RoomConnection = {
-    document: opened.document,
-    transact: (callback) => opened.transact(callback),
-    disconnect: () => opened.disconnect(),
-  };
-
-  try {
-    await run(room);
-  } finally {
-    await room.disconnect();
-  }
-}
+export type DocService = ReturnType<typeof createDocService>;
