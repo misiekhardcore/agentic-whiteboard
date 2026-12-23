@@ -1,6 +1,7 @@
+import { refusalHttp } from "@v2/http/app";
+
 import { loadThread } from "@/src/server/agent-runs";
 import { requireActor } from "@/src/server/identity/actor";
-import { statusOf } from "@/src/server/refusal-status";
 
 export async function GET(request: Request): Promise<Response> {
   const session = await requireActor();
@@ -16,10 +17,8 @@ export async function GET(request: Request): Promise<Response> {
   const outcome = await loadThread(session, threadId);
 
   if (outcome.state === "refused") {
-    return Response.json(
-      { code: outcome.code, error: outcome.message },
-      { status: statusOf(outcome.code) },
-    );
+    const reply = refusalHttp({ code: outcome.code, error: outcome.message });
+    return Response.json(reply.body, { status: reply.status });
   }
 
   if (outcome.state === "unavailable") {

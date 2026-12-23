@@ -1,8 +1,8 @@
 import { docSave, invoke } from "@v2/capabilities";
+import { refusalHttp } from "@v2/http/app";
 
 import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
-import { statusOf } from "@/src/server/refusal-status";
 
 const NO_STORE = { "cache-control": "no-store" };
 
@@ -22,10 +22,8 @@ export async function POST(
   });
 
   if (!result.ok) {
-    return Response.json(
-      { error: result.error, code: result.code },
-      { status: statusOf(result.code), headers: NO_STORE },
-    );
+    const reply = refusalHttp(result);
+    return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
   }
 
   return Response.json({ ok: true, revision: result.revision }, { headers: NO_STORE });

@@ -1,4 +1,5 @@
 import { exhaustionMessage, invoke, runBudgetRead } from "@v2/capabilities";
+import { refusalHttp } from "@v2/http/app";
 
 import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
@@ -12,10 +13,8 @@ export async function GET(request: Request): Promise<Response> {
   const result = await invoke(runBudgetRead, capabilityContext(session, request.headers), {});
 
   if (!result.ok) {
-    return Response.json(
-      { error: result.error },
-      { status: result.code === "not-found" ? 404 : 403 },
-    );
+    const reply = refusalHttp(result);
+    return Response.json(reply.body, { status: reply.status });
   }
 
   return Response.json(

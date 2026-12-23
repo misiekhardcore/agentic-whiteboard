@@ -1,8 +1,8 @@
 import { invoke, mediaDelete, mediaRead } from "@v2/capabilities";
+import { refusalHttp } from "@v2/http/app";
 
 import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
-import { statusOf } from "@/src/server/refusal-status";
 
 const NO_STORE = { "cache-control": "no-store" };
 
@@ -21,7 +21,10 @@ export async function GET(
 
   const result = await invoke(mediaRead, capabilityContext(session, request.headers), { id });
 
-  if (!result.ok) return refusal(result.error, statusOf(result.code));
+  if (!result.ok) {
+    const reply = refusalHttp(result);
+    return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
+  }
 
   return new Response(result.body, {
     headers: {
@@ -45,7 +48,10 @@ export async function DELETE(
 
   const result = await invoke(mediaDelete, capabilityContext(session, request.headers), { id });
 
-  if (!result.ok) return refusal(result.error, statusOf(result.code));
+  if (!result.ok) {
+    const reply = refusalHttp(result);
+    return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
+  }
 
   return new Response(null, { status: 204 });
 }

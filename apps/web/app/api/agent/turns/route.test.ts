@@ -189,6 +189,26 @@ describe("the turn route", () => {
     expect(state.forwarded).toEqual([]);
   });
 
+  it("maps a refusal through the shared status table", async () => {
+    state.opened = {
+      state: "refused",
+      code: "unavailable",
+      message: "The credits could not be reserved.",
+    };
+
+    const response = await post({
+      threadId: "thread-1",
+      messageId: "m-1",
+      text: "Plan a launch.",
+    });
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      code: "unavailable",
+      error: "The credits could not be reserved.",
+    });
+  });
+
   it("answers a spent allowance with the figures, the reset date and the upgrade path", async () => {
     state.opened = {
       state: "exhausted",

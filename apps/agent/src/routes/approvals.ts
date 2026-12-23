@@ -1,4 +1,5 @@
 import { APPROVAL_DECISIONS } from "@v2/contracts";
+import { zValidator } from "@v2/http/app";
 import { Hono } from "hono";
 import { z } from "zod";
 
@@ -12,7 +13,6 @@ import { MODEL_NOT_CONFIGURED, chatModelFor, modelFailureCode } from "../service
 import { advance, closeRun, graphFor } from "../service/runs";
 
 import { NO_STORE } from "./respond";
-import { zValidator } from "./validation";
 
 const INVALID =
   "An answer needs the run and call it answers, and a decision — approve, reject or revise, with a note to revise.";

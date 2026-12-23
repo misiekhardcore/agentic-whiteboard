@@ -7,6 +7,7 @@ import {
   restoreWorkspace,
   updateWorkspace,
 } from "@v2/capabilities";
+import { refusalError } from "@v2/http/app";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -25,7 +26,7 @@ export async function setArchivedAction(workspaceId: string, archived: boolean):
     : await invoke(restoreWorkspace, context, { workspaceId });
 
   if (!result.ok) {
-    throw new Error(`[workspace] the lifecycle change was refused: ${result.error}`);
+    throw refusalError(result);
   }
 
   revalidatePath(routes.workspace(workspaceId));
@@ -41,7 +42,7 @@ export async function deleteWorkspaceAction(workspaceId: string): Promise<void> 
   });
 
   if (!result.ok) {
-    throw new Error(`[workspace] the delete was refused: ${result.error}`);
+    throw refusalError(result);
   }
 
   revalidatePath(routes.workspaces);
@@ -63,7 +64,7 @@ export async function updateWorkspaceAction(
   });
 
   if (!result.ok) {
-    throw new Error(`[workspace] the rename was refused: ${result.error}`);
+    throw refusalError(result);
   }
 
   revalidatePath(routes.workspace(workspaceId));

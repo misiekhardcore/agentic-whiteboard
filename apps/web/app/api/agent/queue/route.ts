@@ -1,3 +1,5 @@
+import { refusalHttp } from "@v2/http/app";
+
 import {
   addQueueItem,
   editQueueItem,
@@ -10,7 +12,6 @@ import {
 } from "@/src/server/chat-queue";
 import type { QueueOutcome } from "@/src/server/chat-queue";
 import { requireActor } from "@/src/server/identity/actor";
-import { statusOf } from "@/src/server/refusal-status";
 
 const NO_STORE = { "cache-control": "no-store" };
 
@@ -20,10 +21,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function respond<Value>(outcome: QueueOutcome<Value>): Response {
   if (outcome.state === "refused") {
-    return Response.json(
-      { code: outcome.code, error: outcome.message },
-      { status: statusOf(outcome.code), headers: NO_STORE },
-    );
+    const reply = refusalHttp({ code: outcome.code, error: outcome.message });
+    return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
   }
 
   return Response.json(outcome.value, { headers: NO_STORE });

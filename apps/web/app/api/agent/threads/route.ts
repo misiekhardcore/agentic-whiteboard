@@ -1,6 +1,7 @@
+import { refusalHttp } from "@v2/http/app";
+
 import { branchThread, createThread, listThreads } from "@/src/server/chat-threads";
 import { requireActor } from "@/src/server/identity/actor";
-import { statusOf } from "@/src/server/refusal-status";
 
 const NO_STORE = { "cache-control": "no-store" };
 
@@ -26,10 +27,8 @@ export async function GET(request: Request): Promise<Response> {
   });
 
   if (outcome.state === "refused") {
-    return Response.json(
-      { code: outcome.code, error: outcome.message },
-      { status: statusOf(outcome.code), headers: NO_STORE },
-    );
+    const reply = refusalHttp({ code: outcome.code, error: outcome.message });
+    return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
   }
 
   return Response.json(outcome.value, { headers: NO_STORE });
@@ -65,10 +64,8 @@ export async function POST(request: Request): Promise<Response> {
     });
 
     if (branched.state === "refused") {
-      return Response.json(
-        { code: branched.code, error: branched.message },
-        { status: statusOf(branched.code), headers: NO_STORE },
-      );
+      const reply = refusalHttp({ code: branched.code, error: branched.message });
+      return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
     }
 
     return Response.json(branched.value, { headers: NO_STORE });
@@ -77,10 +74,8 @@ export async function POST(request: Request): Promise<Response> {
   const outcome = await createThread(session, workspaceId);
 
   if (outcome.state === "refused") {
-    return Response.json(
-      { code: outcome.code, error: outcome.message },
-      { status: statusOf(outcome.code), headers: NO_STORE },
-    );
+    const reply = refusalHttp({ code: outcome.code, error: outcome.message });
+    return Response.json(reply.body, { status: reply.status, headers: NO_STORE });
   }
 
   return Response.json(outcome.value, { headers: NO_STORE });
