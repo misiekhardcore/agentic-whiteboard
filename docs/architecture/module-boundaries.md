@@ -43,7 +43,7 @@ which this app has. The question was which parts are worth adopting.
 | Settings ownership   | Person settings in `identity`, organization settings in `organizations`; the meaning of a value stays with the context that consumes it                | A setting is an attribute of the person or the team that owns the row, not of the feature that happens to read it; one owner per row is what stops a `settings/` grab bag    |
 | Client safety        | Presentation, form state, DTOs and status vocabulary import no server module                                                                           | The thread is a client component; a presenter that reaches for `db` pulls `pg` into the browser bundle — the reason presentation was separated in the first place            |
 | Enforcement          | Lint zones plus `lib/architecture.test.ts` and a presenter-map drift test                                                                              | A dependency rule nobody can fail is a convention; these gates fail a build                                                                                                  |
-| Deferred layers      | No container, command bus, repository interfaces, event bus/outbox, `workers/` or `platform/` split                                                    | Nothing dispatches them today; the composition root is per request (`action(capability)`, `createWorkspaceTools(actor)`), and Hocuspocus will be its own service             |
+| Deferred layers      | No container, command bus, repository interfaces, general event bus, `workers/` or `platform/` split                                                    | The change outbox is the one narrow queue, only for realtime freshness. The composition root is per request (`action(capability)`, `createWorkspaceTools(actor)`), and Hocuspocus is its own service |
 
 ### Why capabilities, not commands and queries
 
@@ -150,8 +150,9 @@ lib/capabilities (kernel)        other contexts' published functions
 - Media objects outlive their rows only by accident: a file is reachable through
   its row and nothing sweeps the bucket, so removing a row leaves its object
   ([media-store](media-store.md)).
-- An event bus or outbox. The first genuine cross-context side effect beyond a
-  direct call gets its own record.
+- A general event bus. The change outbox carries only realtime dataset keys;
+  the first genuine cross-context side effect beyond a direct call gets its own
+  record.
 - Per-workspace RBAC. `workspace/access.ts` is the one place it will narrow.
 - Share links as a capability the agent answers instead of acting, and a
   narrower token.

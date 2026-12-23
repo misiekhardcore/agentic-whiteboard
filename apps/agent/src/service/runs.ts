@@ -57,7 +57,7 @@ export function graphForThread(
       workspaceId,
       organizationId: "",
       memberId: "",
-      requestedByUserId: "",
+      userId: "",
     },
   };
 }

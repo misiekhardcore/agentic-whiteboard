@@ -1,11 +1,41 @@
+import type { AuditChange } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
 import { docRoomStores } from "./doc-room";
+import { user } from "./schema";
 import { testDatabase } from "./test-support/database";
 
 async function stores() {
   const database = await testDatabase();
+  await database.insert(user).values({
+    id: "user-1",
+    name: "Test User",
+    email: "user-1@example.com",
+    emailVerified: true,
+  });
   return docRoomStores(database);
+}
+
+function auditChange(overrides: Partial<AuditChange> = {}): AuditChange {
+  return {
+    surface: "DOC",
+    kind: "DOC_EDITED",
+    organizationId: "org-1",
+    workspaceId: "ws-1",
+    targetSurfaceId: "doc-1",
+    actorType: "PERSON",
+    actorUserId: "user-1",
+    approvedByUserId: null,
+    outcome: "SUCCEEDED",
+    durationMs: null,
+    runId: null,
+    proposalId: null,
+    summary: { added: 1, modified: 0, removed: 0, ids: ["block-1"], totalIds: 1 },
+    details: null,
+    reverts: null,
+    transactionId: "tx-1",
+    ...overrides,
+  };
 }
 
 describe("the document room store", () => {
@@ -40,6 +70,53 @@ describe("the document room store", () => {
     await snapshots.save("doc-1", Uint8Array.from([1]));
 
     expect(await snapshots.load("doc-2")).toEqual({ exists: false, state: null });
+  });
+
+  it("records an outbox announcement beside the snapshot and the audit rows, once per commit", async () => {
+    const { snapshots, outbox } = await stores();
+    await snapshots.ensure("doc-1");
+
+    const announcement = {
+      surface: "DOC",
+      transactionId: "tx-1",
+      topic: "app:org:org-1",
+      keys: ["workspace:ws-1"],
+    };
+    const audit = auditChange();
+
+    await snapshots.saveWithChanges("doc-1", Uint8Array.from([1]), [audit], announcement);
+    await snapshots.saveWithChanges("doc-1", Uint8Array.from([2]), [audit], announcement);
+
+    expect(Array.from((await snapshots.load("doc-1")).state ?? [])).toEqual([2]);
+    const pending = await outbox.pending(10);
+    expect(pending).toHaveLength(1);
+    expect(pending[0]).toMatchObject({
+      surface: "DOC",
+      transactionId: "tx-1",
+      topic: "app:org:org-1",
+      keys: ["workspace:ws-1"],
+    });
+
+    await outbox.acknowledge(pending[0]!.id);
+    expect(await outbox.pending(10)).toEqual([]);
+  });
+
+  it("rolls the snapshot back when an audit row in the commit is invalid", async () => {
+    const { snapshots, outbox } = await stores();
+    await snapshots.ensure("doc-1");
+    await snapshots.save("doc-1", Uint8Array.from([7]));
+
+    await expect(
+      snapshots.saveWithChanges("doc-1", Uint8Array.from([8]), [auditChange({ kind: "" })], {
+        surface: "DOC",
+        transactionId: "tx-rollback",
+        topic: "app:org:org-1",
+        keys: ["workspace:ws-1"],
+      }),
+    ).rejects.toThrow();
+
+    expect(Array.from((await snapshots.load("doc-1")).state ?? [])).toEqual([7]);
+    expect(await outbox.pending(10)).toEqual([]);
   });
 });
 

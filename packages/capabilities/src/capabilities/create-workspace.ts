@@ -36,8 +36,7 @@ export const createWorkspace = defineCapability<
       input.name === undefined || input.name === "" ? DEFAULT_WORKSPACE_NAME : input.name;
     const description =
       input.description === undefined || input.description === "" ? null : input.description;
-    const createdBy =
-      context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId;
+    const createdBy = context.actor.userId;
 
     const limit = await workspaceLimitFor(context, { memberId: context.actor.memberId });
 

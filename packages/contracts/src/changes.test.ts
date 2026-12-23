@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Actor } from "./actor";
-import { CHANGE_KEYS, changesByTopic } from "./changes";
+import { CHANGE_KEYS, changesByTopic, topicForOrganization } from "./changes";
 
 const personInOrganization: Actor = {
   memberId: "member-1",
@@ -20,7 +20,7 @@ const agent: Actor = {
   type: "agent",
   runId: "run-1",
   organizationId: "org-9",
-  requestedByUserId: "user-1",
+  userId: "user-1",
 };
 
 describe("changesByTopic", () => {
@@ -75,6 +75,13 @@ describe("changesByTopic", () => {
 
   it("publishes nothing for a call that changed nothing", () => {
     expect(changesByTopic([], personInOrganization)).toEqual([]);
+  });
+});
+
+describe("topicForOrganization", () => {
+  it("uses the organization topic for a shared organization and the person topic for a personal one", () => {
+    expect(topicForOrganization("org-9", "user-1")).toBe("app:org:org-9");
+    expect(topicForOrganization("user-1", "user-1")).toBe("app:user:user-1");
   });
 });
 

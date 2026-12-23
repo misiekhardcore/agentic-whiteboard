@@ -24,8 +24,7 @@ export const deleteWorkspace = defineCapability<
     return can(context.actor, "workspace_write", workspace) ? workspace : null;
   },
   run: async (context, input, workspace) => {
-    const actorUserId =
-      context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId;
+    const actorUserId = context.actor.userId;
 
     await context.workspaces.remove({
       id: workspace.id,

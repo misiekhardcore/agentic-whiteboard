@@ -23,7 +23,7 @@ const agent: Actor = {
   type: "agent",
   runId: "run-1",
   organizationId: "org-1",
-  requestedByUserId: "user-1",
+  userId: "user-1",
 };
 
 const workspace: WorkspaceRecord = {
@@ -131,8 +131,7 @@ describe("workspace_delete", () => {
         actorUserId: "user-1",
         audit: auditMatching({
           actorType: "AGENT",
-          actorUserId: null,
-          requestedByUserId: "user-1",
+          actorUserId: "user-1",
           runId: "run-1",
         }),
       },

@@ -25,7 +25,7 @@ const run: AgentRunContext = {
   workspaceId: "ws-1",
   organizationId: "org-1",
   memberId: "member-1",
-  requestedByUserId: "user-ada",
+  userId: "user-ada",
 };
 
 function catalog(result: ToolResult = { ok: true, output: { revision: "rev-1" } }) {

@@ -34,7 +34,7 @@ workspace, and who let it" is a query and not an investigation.
 | Content change | A person's typing is debounced to 5 seconds after the last update (30 seconds of continuous editing) and the room owner writes one row per actor in that window; an explicit save writes `DOC_SAVED`; a server apply writes one row from its request key | A burst is one change, two people are two changes, and a replay applies and records nothing. |
 | Net-zero | A block inserted and removed again in one window writes no row | Nothing changed, so the log says nothing. |
 | Attribution | A person's row names the user in the room connection's context; an agent's row names the run and the requester from the apply request | The room owner is the only writer that sees both the content and who changed it. |
-| No outbox yet | The document room owner and the audit recorder share Postgres, so the snapshot and its rows commit in one transaction | The outbox in the ticket is only needed when the recorder runs in another process; this deployment does not need a dispatcher, and one transaction is stronger. |
+| Change outbox | The room owner writes a `change_outbox` row in the same transaction as the snapshot and its audit rows; the dispatcher delivers it to Realtime and acknowledges it | A content commit must announce its change keys without passing through `invoke`. The unique `(surface, transaction_id)` row lets a replay publish nothing new, and a crash leaves a row to deliver instead of a lost event. |
 | Same permission rule | A content commit is authorized by the room token; recording does not re-check permission | The log is a shadow, not a gate. A revert is a new write and is authorized. |
 
 ## What is deferred
@@ -43,9 +43,6 @@ workspace, and who let it" is a query and not an investigation.
   history page and `revertChange` can read them. The pages and the Keep/Revert
   actions are #80, #170 and #186; this slice does not add a UI. The rule they
   follow is the revision below.
-- **Publishing a content commit.** A capability's declared changes already
-  publish after `invoke`. A content commit does not pass through `invoke`, so
-  its announcement is #104's, which publishes what these rows record.
 - **Stage neighbours.** v2 has stages but no ordered column: the board's
   `moveWorkspace` and its `position` are not implemented yet. A `STAGE_MOVED` row
   carries `from` and `to`; when the move lands, it writes `previousId` and
@@ -54,8 +51,6 @@ workspace, and who let it" is a query and not an investigation.
   the canvas surface and their target. A person's tldraw commits and the
   per-shape summary belong to #49, where a canvas save moves the workspace's
   last activity.
-- **An outbox and dispatcher.** Adopt them when the recorder stops sharing the
-  content writer's Postgres.
 
 ## Revision 2026-12-13: undoing a change is a revert
 

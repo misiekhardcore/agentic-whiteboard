@@ -23,7 +23,7 @@ const agent: Actor = {
   type: "agent",
   runId: "run-1",
   organizationId: "org-1",
-  requestedByUserId: "user-1",
+  userId: "user-1",
 };
 
 const workspace = {
@@ -129,7 +129,7 @@ describe("workspace_update", () => {
     expect(updates[0]?.actorUserId).toBe("user-1");
     expect(updates[0]?.audit).toMatchObject({
       actorType: "AGENT",
-      requestedByUserId: "user-1",
+      actorUserId: "user-1",
       runId: "run-1",
     });
   });

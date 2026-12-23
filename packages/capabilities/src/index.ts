@@ -210,7 +210,7 @@ export type { AppCapability, CapabilityCall, ModelSchema, RunSuppliedField } fro
 export { isPreparedCall, preparedCall } from "./authorize";
 export type { Authorization, PreparedCall } from "./authorize";
 export { approvalGatedCapabilities } from "./registry";
-export { auditSubjectOf, personOf, requestedByOf, runOf } from "./audit";
+export { auditSubjectOf, personOf, runOf } from "./audit";
 export { AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
 export { invoke } from "./invoke";
 export { capabilities } from "./registry";

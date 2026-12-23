@@ -26,8 +26,7 @@ export const archiveWorkspace = defineCapability<
     await context.workspaces.setArchived({
       id: workspace.id,
       archived: true,
-      actorUserId:
-        context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId,
+      actorUserId: context.actor.userId,
       audit: auditSubjectOf(context, _input),
     });
 

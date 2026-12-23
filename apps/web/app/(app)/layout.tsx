@@ -49,7 +49,9 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
             usage={usage}
             organizations={organizations}
           >
-            <RefreshOnChanges keys={[CHANGE_KEYS.credits]} />
+            <RefreshOnChanges
+              keys={[CHANGE_KEYS.credits, CHANGE_KEYS.profile, CHANGE_KEYS.organization]}
+            />
             {children}
           </AppShell>
         </ChangesSurface>

@@ -34,9 +34,11 @@ site map, and made every new page a change to the capabilities it reads.
 | Transport   | Supabase Realtime private broadcast on `app:user:<id>` and `app:org:<id>`                                                                                                               | The stack is already here, the topics are per-person and per-organization, and the payload is a hint rather than data.                                                           |
 | Payload     | The keys that changed and a timestamp, never rows                                                                                                                                       | The browser re-renders the route, which reads the database again. A broadcast can therefore never disagree with the truth, only be late.                                         |
 | Delivery    | At most once, best effort, 2 s timeout, logged and swallowed                                                                                                                            | Freshness is the only thing at stake. A failed broadcast must never fail the write that already committed.                                                                       |
+| Document commits | The room owner writes the snapshot, the audit rows and an outbox row in one transaction; a commit that changes nothing, or is refused, writes none | A document commit does not pass through `invoke`, so the room owner owns the announcement. The outbox is unique on `(surface, transaction_id)`, which makes a replay publish nothing new. |
+| Dispatcher  | `apps/collab` polls pending outbox rows and posts the private broadcast; a failed delivery stays pending and is retried, a sent or skipped row is acknowledged                                         | A crash after commit leaves a pending row instead of a lost announcement. Without a Realtime target the dispatcher acknowledges the row and logs once, so the queue cannot grow forever. |
 | Same tab    | `action()` calls `refresh()` from `next/cache` after a successful call that declared changes; the prompt route announces its keys in `x-data-change-keys` and the composer applies them | The browser that acted already has a request in flight, so it does not wait for a socket. `refresh()` needs no path, which is what keeps the kernel from knowing the site map.   |
 | Client      | `ChangesProvider` routes keys to the components that named them (`RefreshOnChanges`, `useDataChanges`); `useChangeChannels` owns the socket                                             | One component per job: the registry is page knowledge, the socket is transport. The default reaction is `router.refresh()`, so there is no second client-side copy of the data.  |
-| Route gate  | `followsLiveChanges(pathname)` decides whether the page asks at all: `/workspaces`, `/workspaces/:id` and `/dashboard/organization` do, and `/dashboard` joins when that page exists | The marketing page, the auth utilities and an invitation can render for a visitor with no session, so asking there could only answer 401 - a console error on every public page. |
+| Sign-in gate | The socket follows whether a session exists, not the pathname. `(app)/layout.tsx` mounts `ChangesSurface enabled`; pages outside it, such as `/invite/[id]`, enable it only when `session !== null` | Every signed-in page receives changes, including the dashboard and settings. A signed-out page opens no socket, so it never asks the token route for a 401. |
 | Lifecycle   | The token is renewed every 25 minutes, a failed join is retried three times, and each channel tracks its own first join                                                                 | A token and a membership both expire while a socket stays open, and one topic recovering must not refresh for the other topic's initial subscription.                            |
 | Fallback    | `window.focus`, a confirmed join and a re-subscribe all refresh the route                                                                                                                | A socket reconnects, a laptop sleeps, a tab is backgrounded, and a write can commit between the server render and the subscribe. Re-reading on those edges is what makes a missed event cost freshness instead of correctness. |
 | Security    | Private channels, `realtime.messages` RLS, a token minted per session                                                                                                                   | Realtime verifies the token and asks Postgres which topics the socket may read. The browser is told the topics; it never chooses them.                                           |
@@ -79,10 +81,12 @@ reaction re-reads through the app's own authorization.
 
 ### Why an unconfigured stack is not an error
 
-A deployment without Realtime publishes nothing and warns once. Every page still
-renders from the database on navigation, and focus still refreshes it: the app
-is honest without a socket, rather than a stream of failed requests. That is also
-why the main e2e suite runs without the stack.
+A deployment without Realtime publishes nothing and warns once. The capability
+publisher skips the broadcast; the document dispatcher acknowledges its outbox
+rows as skipped, so the queue stays bounded. Every page still renders from the
+database on navigation, and focus still refreshes it: the app is honest without
+a socket, rather than a stream of failed requests. That is also why the main e2e
+suite runs without the stack.
 
 There is no stand-in sink. The one end-to-end suite runs against the real
 gateway and the real policies, because a sink cannot prove delivery and a
@@ -119,6 +123,17 @@ the write has already committed before the gateway is asked; a context built
 outside a request (a seed, a migration, a test harness) has no scheduler, logs
 once and still succeeds. A read declares no change, so a page render publishes
 nothing.
+
+A document commit takes the outbox path instead. `saveWithChanges` stores the
+snapshot, the audit rows and a `change_outbox` row in one transaction. The row
+names the surface (`DOC`), the commit's `transaction_id`, one topic from
+`topicForChange` (`workspace:<id>` on the organization scope) and the change
+keys; it never stores content. A person's debounced or explicit commit gets a
+new transaction id, and an apply uses its idempotency key, so a replay inserts
+nothing. The dispatcher in `apps/collab` drains pending rows after each commit
+and on a timer, posts the same `{ keys, at }` private message as the capability
+publisher, and acknowledges each row after the gateway accepts it. A failed
+delivery stays pending for the next poll.
 
 The port's contract: it returns instead of throwing. `invoke` does not trust that,
 because a second implementation would otherwise fail silently — a publisher that

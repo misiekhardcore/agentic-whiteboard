@@ -371,7 +371,7 @@ async function openRun(input: {
       messageId: input.messageId,
       workspaceId: input.workspaceId,
       memberId: input.session.actor.memberId,
-      requestedByUserId: input.session.actor.userId,
+      userId: input.session.actor.userId,
     },
     new Date(),
   );
