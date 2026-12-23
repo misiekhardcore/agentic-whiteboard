@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@konopskidev/ui/components/card";
+import { CHANGE_KEYS } from "@v2/contracts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,6 +26,7 @@ import {
   formatDay,
   formatPrice,
 } from "@/src/ui/billing/formatPlan";
+import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 
 export const metadata: Metadata = { title: "Billing" };
 export const dynamic = "force-dynamic";
@@ -53,6 +55,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/dashboar
 
   return (
     <>
+      <RefreshOnChanges keys={[CHANGE_KEYS.workspaces]} />
       <header className="stack-tight">
         <h1 className="font-display text-h2 font-semibold">Billing</h1>
         <p className="text-sm text-muted-foreground">

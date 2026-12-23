@@ -18,7 +18,7 @@ const dashboardRun: AgentRunContext = {
   workspaceId: null,
   organizationId: "org-1",
   memberId: "member-1",
-  requestedByUserId: "user-ada",
+  userId: "user-ada",
 };
 
 const catalogue = ["billing_read", "doc_append", "doc_read", "workspace_create", "workspace_list"];

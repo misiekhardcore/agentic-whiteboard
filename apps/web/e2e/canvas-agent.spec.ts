@@ -69,7 +69,7 @@ async function apply(
         type: "agent",
         runId: `run-${key}`,
         organizationId: "org_demo",
-        requestedByUserId: "user-e2e",
+        userId: "user-e2e",
         memberId: "member-e2e",
       },
       idempotencyKey: key,

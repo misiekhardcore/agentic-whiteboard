@@ -57,7 +57,6 @@ export type AuditChange = {
   targetSurfaceId: string | null;
   actorType: AuditActorType;
   actorUserId: string | null;
-  requestedByUserId: string | null;
   approvedByUserId: string | null;
   outcome: AuditOutcome;
   durationMs: number | null;

@@ -1,4 +1,4 @@
-import type { AuditChange, Outcome } from "@v2/contracts";
+import type { AuditChange, ChangeAnnouncement, Outcome } from "@v2/contracts";
 import type {
   DocSnapshotStore,
   DocWorkspaceTarget,
@@ -13,6 +13,7 @@ export type MemoryStores = {
   rooms: Set<string>;
   holders: Map<string, string>;
   changes: AuditChange[];
+  outbox: ChangeAnnouncement[];
   targets: Map<string, DocWorkspaceTarget>;
 };
 
@@ -21,6 +22,7 @@ export function memoryStores(): MemoryStores {
   const rooms = new Set<string>();
   const holders = new Map<string, string>();
   const changes: AuditChange[] = [];
+  const outbox: ChangeAnnouncement[] = [];
   const targets = new Map<string, DocWorkspaceTarget>();
 
   return {
@@ -28,6 +30,7 @@ export function memoryStores(): MemoryStores {
     rooms,
     holders,
     changes,
+    outbox,
     targets,
 
     snapshots: {
@@ -53,10 +56,20 @@ export function memoryStores(): MemoryStores {
         return Promise.resolve();
       },
 
-      saveWithChanges(roomId, update, rows) {
+      saveWithChanges(roomId, update, rows, announcement?: ChangeAnnouncement) {
         rooms.add(roomId);
         state.set(roomId, Uint8Array.from(update));
         changes.push(...rows);
+        if (
+          announcement !== undefined &&
+          !outbox.some(
+            (row) =>
+              row.surface === announcement.surface &&
+              row.transactionId === announcement.transactionId,
+          )
+        ) {
+          outbox.push({ ...announcement, keys: [...announcement.keys] });
+        }
         return Promise.resolve();
       },
 

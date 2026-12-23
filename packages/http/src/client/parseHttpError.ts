@@ -14,13 +14,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export async function parseHttpError(response: {
-  status: number;
-  json(): Promise<unknown>;
-}): Promise<HttpFailure> {
+export async function parseHttpError(
+  response: {
+    status: number;
+    json(): Promise<unknown>;
+  },
+  fallback: string = FAILED,
+): Promise<HttpFailure> {
   const body: unknown = await response.json().catch(() => null);
   const record = isRecord(body) ? body : {};
-  const error = typeof record.error === "string" ? record.error : FAILED;
+  const error = typeof record.error === "string" ? record.error : fallback;
   const code = typeof record.code === "string" ? record.code : undefined;
 
   return { ok: false, status: response.status, code, error };

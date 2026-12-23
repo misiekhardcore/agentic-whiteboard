@@ -30,6 +30,19 @@ describe("the shared HTTP error parser", () => {
     });
   });
 
+  it("uses the caller's fallback when the body has no sentence", async () => {
+    expect(
+      await parseHttpError(
+        jsonResponse(409, { status: "already-answered" }),
+        "This approval could not be answered.",
+      ),
+    ).toEqual({
+      ok: false,
+      status: 409,
+      error: "This approval could not be answered.",
+    });
+  });
+
   it("falls back when the body is not a JSON object", async () => {
     expect(await parseHttpError(new Response("gateway down", { status: 502 }))).toEqual({
       ok: false,

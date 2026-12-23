@@ -167,7 +167,7 @@ function graphDeps(checkpointer: MemorySaver, conversationId: string): AgentGrap
       workspaceId: null,
       organizationId: "org-1",
       memberId: "member-1",
-      requestedByUserId: "user-ada",
+      userId: "user-ada",
     },
   };
 }

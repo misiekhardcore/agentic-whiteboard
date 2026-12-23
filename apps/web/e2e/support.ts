@@ -148,6 +148,8 @@ export async function setActiveOrganization(page: Page, organizationId: string):
   if (!response.ok()) {
     throw new Error(`set-active failed with ${response.status()}: ${await response.text()}`);
   }
+
+  await page.reload();
 }
 
 export async function setActiveDemoOrganization(page: Page): Promise<void> {

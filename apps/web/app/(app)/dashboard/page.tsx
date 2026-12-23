@@ -1,4 +1,5 @@
 import { Button } from "@konopskidev/ui/components/button";
+import { CHANGE_KEYS } from "@v2/contracts";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -8,6 +9,7 @@ import { CreateWorkspaceDialog } from "../_components/create-workspace-dialog";
 import { routes, signInPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceIndex } from "@/src/server/workspace-index";
+import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { EXAMPLE_PROMPTS } from "@/src/ui/chat/chat-context";
 import { ChatPanel } from "@/src/ui/chat/ChatPanel";
 import { toWorkspaceCard } from "@/src/ui/workspaces/toWorkspaceCard";
@@ -26,6 +28,7 @@ export default async function DashboardPage() {
 
   return (
     <>
+      <RefreshOnChanges keys={[CHANGE_KEYS.workspaces]} />
       <section className="topo-bg">
         <div className="container-page max-w-6xl stack py-10">
           <div className="stack items-center">

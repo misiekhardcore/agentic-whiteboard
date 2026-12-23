@@ -1,13 +1,16 @@
-import type { AuditChange } from "@v2/contracts";
+import type { AuditChange, ChangeAnnouncement } from "@v2/contracts";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { recordChange } from "./audit-store";
+import { createChangeOutbox, recordAnnouncement } from "./change-outbox";
+import type { ChangeOutboxStore } from "./change-outbox";
 import { createDatabase } from "./database";
 import { createPostgresRoomLeaseStore } from "./room-lease";
 import type { RoomLeaseStore } from "./room-lease";
 import { docRoom } from "./schema";
 
+export type { ChangeOutboxStore, PendingAnnouncement } from "./change-outbox";
 export type { LeaseClaim, RoomLeaseStore } from "./room-lease";
 
 export type DocRoomDatabase = NodePgDatabase<Record<string, unknown>>;
@@ -30,6 +33,7 @@ export type DocSnapshotStore = {
     roomId: string,
     state: Uint8Array,
     changes: readonly AuditChange[],
+    announcement?: ChangeAnnouncement,
   ): Promise<void>;
   workspaceOf(roomId: string): Promise<DocWorkspaceTarget | null>;
 };
@@ -37,6 +41,7 @@ export type DocSnapshotStore = {
 export type DocRoomStores = {
   snapshots: DocSnapshotStore;
   leases: RoomLeaseStore;
+  outbox: ChangeOutboxStore;
 };
 
 export async function ensureDocRoom(
@@ -92,10 +97,11 @@ function createSnapshotStore(database: DocRoomDatabase): DocSnapshotStore {
       await saveSnapshot(database, roomId, state);
     },
 
-    async saveWithChanges(roomId, state, changes) {
+    async saveWithChanges(roomId, state, changes, announcement) {
       await database.transaction(async (tx) => {
         await saveSnapshot(tx, roomId, state);
         for (const change of changes) await recordChange(tx, change);
+        if (announcement !== undefined) await recordAnnouncement(tx, announcement);
       });
     },
 
@@ -119,6 +125,7 @@ export function docRoomStores(database: DocRoomDatabase): DocRoomStores {
   return {
     snapshots: createSnapshotStore(database),
     leases: createPostgresRoomLeaseStore({ db: database }),
+    outbox: createChangeOutbox(database),
   };
 }
 

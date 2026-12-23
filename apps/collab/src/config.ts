@@ -9,6 +9,7 @@ export type DocServiceConfig = {
   secret: string;
   instanceId: string;
   leaseSeconds: number;
+  realtime: { url: string; key: string };
 };
 
 export type CanvasServiceConfig = {
@@ -32,12 +33,20 @@ export function resolveDocServiceConfig(env: Environment = process.env): DocServ
     "it signs connection tokens and authenticates the app's calls.",
   );
 
+  const realtimeUrl = required(
+    env,
+    ["REALTIME_BROADCAST_URL", "SUPABASE_URL"],
+    "it broadcasts document changes.",
+  );
+  const realtimeKey = required(env, "SUPABASE_SECRET_KEY", "it authenticates the broadcast.");
+
   return {
     port: integer(env, "DOC_PORT", DEFAULT_PORT, { min: 1, max: MAX_PORT }),
     databaseUrl,
     secret,
     instanceId: optional(env, "DOC_INSTANCE_ID", `${hostname()}:${process.pid}`),
     leaseSeconds: integer(env, "DOC_LEASE_SECONDS", DEFAULT_LEASE_SECONDS, { min: 1 }),
+    realtime: { url: realtimeUrl, key: realtimeKey },
   };
 }
 

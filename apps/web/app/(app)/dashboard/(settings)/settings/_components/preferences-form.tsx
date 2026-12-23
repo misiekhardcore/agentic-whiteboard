@@ -15,7 +15,7 @@ import {
 import { Switch } from "@konopskidev/ui/components/switch";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import type { Preferences, Theme } from "@v2/capabilities";
-import { useActionState, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useActionState } from "react";
 
 import { updatePreferencesAction } from "../actions";
 
@@ -25,6 +25,7 @@ import {
   speechVoiceChoices,
 } from "@/src/ui/speech/read-aloud";
 import { useSpeechVoices } from "@/src/ui/speech/useSpeechVoices";
+import { useSyncedState } from "@/src/ui/useSyncedState";
 
 const THEME_OPTIONS: readonly { value: Theme; label: string }[] = [
   { value: "system", label: "System" },
@@ -39,6 +40,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
     values: preferences,
   });
   const voices = useSpeechVoices();
+  const [values, setValues] = useSyncedState(preferences, state.values);
   const appliedTheme = useRef(preferences.theme);
 
   useEffect(() => {
@@ -48,21 +50,24 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   }, [preferences.theme, setTheme]);
 
   const choices = useMemo(() => speechVoiceChoices(voices, READ_ALOUD_LANGUAGE), [voices]);
-  const values = state.values;
   const storedMissing =
     values.readAloudVoice.length > 0 &&
     !choices.some((choice) => choice.name === values.readAloudVoice);
   const voiceValue = values.readAloudVoice === "" ? BROWSER_DEFAULT_VOICE : values.readAloudVoice;
-  const savedValues = [values.theme, values.timeZone, values.readAloud, values.readAloudVoice].join(
-    "|",
-  );
 
   return (
-    <form key={savedValues} action={formAction} className="stack">
+    <form action={formAction} className="stack">
       <FieldGroup>
         <Field>
           <FieldLabel htmlFor="preferences-theme">Theme</FieldLabel>
-          <Select name="theme" defaultValue={values.theme} disabled={pending}>
+          <Select
+            name="theme"
+            value={values.theme}
+            onValueChange={(value) =>
+              setValues((current) => ({ ...current, theme: value as Theme }))
+            }
+            disabled={pending}
+          >
             <SelectTrigger id="preferences-theme" className="w-40">
               <SelectValue />
             </SelectTrigger>
@@ -84,7 +89,10 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
           <Input
             id="preferences-time-zone"
             name="timeZone"
-            defaultValue={values.timeZone}
+            value={values.timeZone}
+            onChange={(event) =>
+              setValues((current) => ({ ...current, timeZone: event.target.value }))
+            }
             placeholder="Europe/Warsaw"
             disabled={pending}
           />
@@ -105,7 +113,10 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
             id="read-aloud"
             name="readAloud"
             value="true"
-            defaultChecked={values.readAloud}
+            checked={values.readAloud}
+            onCheckedChange={(checked) =>
+              setValues((current) => ({ ...current, readAloud: checked === true }))
+            }
             disabled={pending}
             aria-describedby="read-aloud-description"
           />
@@ -113,7 +124,17 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
 
         <div className="stack-tight">
           <Label htmlFor="read-aloud-voice">Voice</Label>
-          <Select name="readAloudVoice" defaultValue={voiceValue} disabled={pending}>
+          <Select
+            name="readAloudVoice"
+            value={voiceValue}
+            onValueChange={(value) =>
+              setValues((current) => ({
+                ...current,
+                readAloudVoice: value === BROWSER_DEFAULT_VOICE ? "" : value,
+              }))
+            }
+            disabled={pending}
+          >
             <SelectTrigger
               id="read-aloud-voice"
               aria-describedby="read-aloud-voice-description"

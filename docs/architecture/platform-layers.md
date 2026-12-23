@@ -172,7 +172,7 @@ Two additions beyond v1:
   verifies it and re-checks membership at apply. Reuse it for docs and for the
   agent's run credential rather than inventing a second scheme.
 - **The agent never gets a person's session.** A run gets its own token: `runId`,
-  organization id, `requestedByUserId`, the granted action set, and a TTL. `can()`
+  organization id, `userId`, the granted action set, and a TTL. `can()`
   intersects the requesting person's role with that set, so a run can do _less_
   than its requester, never more.
 

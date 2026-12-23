@@ -17,7 +17,7 @@ const run = {
   messageId: "message-1",
   workspaceId: "ws-1",
   memberId: "member-1",
-  requestedByUserId: "user-ada",
+  userId: "user-ada",
 };
 
 beforeEach(async () => {

@@ -1,4 +1,5 @@
-import { agentBaseUrl, agentHeaders } from "./agent-url";
+import { readAgentServiceHealth } from "./agent-client";
+import { agentBaseUrl } from "./agent-url";
 
 export type AgentHealth = { status: "up"; service: string } | { status: "down"; detail: string };
 
@@ -9,33 +10,18 @@ type Options = {
   fetchImpl?: FetchLike;
 };
 
+function urlOf(input: Parameters<typeof fetch>[0]): string {
+  if (typeof input === "string") return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
+}
+
 export async function readAgentHealth(options: Options = {}): Promise<AgentHealth> {
-  const url = (options.url ?? agentBaseUrl()).replace(/\/+$/, "");
   const fetchImpl = options.fetchImpl ?? fetch;
-  const headers = agentHeaders();
 
-  try {
-    const response = await fetchImpl(`${url}/health`, {
-      headers,
-      cache: "no-store",
-      signal: AbortSignal.timeout(1000),
-    });
-
-    if (!response.ok) {
-      return { status: "down", detail: `HTTP ${response.status}` };
-    }
-
-    const body: unknown = await response.json();
-    const service =
-      typeof body === "object" &&
-      body !== null &&
-      "service" in body &&
-      typeof body.service === "string"
-        ? body.service
-        : "agent";
-
-    return { status: "up", service };
-  } catch {
-    return { status: "down", detail: "unreachable" };
-  }
+  return readAgentServiceHealth({
+    baseUrl: options.url ?? agentBaseUrl(),
+    fetch: (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+      fetchImpl(urlOf(input), init ?? {}),
+  });
 }

@@ -126,7 +126,7 @@ export function aRun(overrides: Partial<AgentRun> = {}): AgentRun {
     workspaceId: "ws-1",
     organizationId: "org-1",
     memberId: "member-1",
-    requestedByUserId: "user-ada",
+    userId: "user-ada",
     status: "running",
     abortReason: null,
     leaseHolder: null,

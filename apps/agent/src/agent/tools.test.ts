@@ -16,7 +16,7 @@ const run: AgentRunContext = {
   workspaceId: "ws-run",
   organizationId: "org-1",
   memberId: "member-1",
-  requestedByUserId: "user-1",
+  userId: "user-1",
 };
 
 const brief: DocProjection = {
@@ -211,7 +211,7 @@ describe("the agent's tool catalog", () => {
         limit: null,
         audit: auditMatching({
           actorType: "AGENT",
-          requestedByUserId: "user-1",
+          actorUserId: "user-1",
           runId: "run-1",
         }),
       },
@@ -267,7 +267,7 @@ describe("the agent's tool catalog", () => {
         description: null,
         createdBy: "user-1",
         limit: null,
-        audit: auditMatching({ actorType: "AGENT", requestedByUserId: "user-1" }),
+        audit: auditMatching({ actorType: "AGENT", actorUserId: "user-1" }),
       },
     ]);
   });
@@ -318,7 +318,7 @@ describe("the agent's tool catalog", () => {
         actorUserId: "user-1",
         audit: auditMatching({
           actorType: "AGENT",
-          requestedByUserId: "user-1",
+          actorUserId: "user-1",
           runId: "run-1",
         }),
       },

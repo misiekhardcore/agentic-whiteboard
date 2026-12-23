@@ -20,7 +20,11 @@ afterEach(async () => {
 function serviceWith(
   stores: ReturnType<typeof memoryStores>,
   instanceId: string,
-  options: { revisionDebounceMs?: number; debounceMs?: number } = {},
+  options: {
+    revisionDebounceMs?: number;
+    debounceMs?: number;
+    dispatcher?: { kick: () => void };
+  } = {},
 ): DocService {
   const service = createDocService({
     snapshots: stores.snapshots,
@@ -31,6 +35,7 @@ function serviceWith(
     maxDebounceMs: options.debounceMs ?? 200,
     revisionDebounceMs: options.revisionDebounceMs ?? 25,
     renewMs: 60_000,
+    dispatcher: options.dispatcher,
     log: () => undefined,
   });
   services.push(service);
@@ -409,11 +414,16 @@ describe("the document room owner", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 300));
     expect(xmlOf(client.document)).not.toContain("Must not land");
+    expect(stores.changes).toEqual([]);
+    expect(stores.outbox).toEqual([]);
   });
 
-  it("records one content row per actor beside the stored snapshot", async () => {
+  it("records one content row per actor beside the stored snapshot and kicks the dispatcher", async () => {
     const stores = memoryStores();
-    const service = serviceWith(stores, "instance-a");
+    const kicked: number[] = [];
+    const service = serviceWith(stores, "instance-a", {
+      dispatcher: { kick: () => kicked.push(stores.outbox.length) },
+    });
     const port = await service.listen(0);
 
     const client = connect(port, "doc-1");
@@ -439,6 +449,39 @@ describe("the document room owner", () => {
       summary: { added: 1, modified: 0, removed: 0 },
     });
     expect(row?.summary?.ids).toContain("block-a");
+
+    expect(stores.outbox).toHaveLength(1);
+    expect(stores.outbox[0]).toMatchObject({
+      surface: "DOC",
+      topic: "app:org:org-1",
+      keys: ["workspace:ws-1"],
+      transactionId: row?.transactionId,
+    });
+    expect(stores.outbox[0]?.transactionId).toBeTruthy();
+    expect(JSON.stringify(stores.outbox[0])).not.toContain("Typed");
+    expect(kicked).toEqual([1]);
+  });
+
+  it("writes and announces nothing for a block inserted and removed before the debounce", async () => {
+    const stores = memoryStores();
+    const service = serviceWith(stores, "instance-a", { debounceMs: 100 });
+    const port = await service.listen(0);
+
+    const client = connect(port, "doc-1");
+    await until(() => client.provider.synced);
+
+    const fragment = client.document.getXmlFragment(DOC_BLOCKS_FIELD);
+    fragment.push([
+      createBlockElement(
+        { id: "block-gone", kind: "paragraph", level: null, text: "Temporary" },
+        null,
+      ),
+    ]);
+    fragment.delete(0, 1);
+
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(stores.changes).toEqual([]);
+    expect(stores.outbox).toEqual([]);
   });
 
   it("records an explicit save as its own kind before the debounce lands", async () => {
@@ -471,9 +514,16 @@ describe("the document room owner", () => {
     const row = stores.changes.find((change) => change.kind === "DOC_SAVED");
     expect(row).toMatchObject({ actorUserId: "user-1", targetSurfaceId: "doc-saved" });
     expect(row?.summary?.ids).toContain("block-save");
+    expect(stores.outbox).toHaveLength(1);
+    expect(stores.outbox[0]).toMatchObject({
+      surface: "DOC",
+      topic: "app:org:org-1",
+      keys: ["workspace:ws-1"],
+      transactionId: row?.transactionId,
+    });
   });
 
-  it("records an agent's applied change with its run and the asking person", async () => {
+  it("records an agent apply once per request key and announces nothing on replay", async () => {
     const stores = memoryStores();
     await stores.snapshots.ensure("doc-1");
     const service = serviceWith(stores, "instance-a");
@@ -490,7 +540,7 @@ describe("the document room owner", () => {
         type: "agent",
         runId: "run-1",
         organizationId: "org-1",
-        requestedByUserId: "user-1",
+        userId: "user-1",
       },
       idempotencyKey: "op-agent",
       ops: [appendBlock("block-agent", "From the run")],
@@ -498,19 +548,62 @@ describe("the document room owner", () => {
 
     const response = await fetch(`${base}/apply/doc-1`, { method: "POST", headers, body });
     expect(response.status).toBe(200);
+    const replay = await fetch(`${base}/apply/doc-1`, { method: "POST", headers, body });
+    expect(replay.status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 150));
 
     expect(stores.changes).toHaveLength(1);
     expect(stores.changes[0]).toMatchObject({
       surface: "DOC",
       kind: "DOC_EDITED",
       actorType: "AGENT",
-      actorUserId: null,
-      requestedByUserId: "user-1",
+      actorUserId: "user-1",
       runId: "run-1",
       workspaceId: "ws-1",
       transactionId: "op-agent",
     });
     expect(stores.changes[0]?.summary?.ids).toEqual(["block-agent"]);
+    expect(stores.outbox).toHaveLength(1);
+    expect(stores.outbox[0]).toMatchObject({
+      surface: "DOC",
+      transactionId: "op-agent",
+      topic: "app:org:org-1",
+      keys: ["workspace:ws-1"],
+    });
+  });
+
+  it("announces a personal workspace change on the person's topic", async () => {
+    const stores = memoryStores();
+    stores.targets.set("doc-personal", {
+      workspaceId: "ws-personal",
+      organizationId: "user-1",
+    });
+    await stores.snapshots.ensure("doc-personal");
+    const service = serviceWith(stores, "instance-a");
+    const port = await service.listen(0);
+    const headers = {
+      authorization: `Bearer ${secret}`,
+      "content-type": "application/json",
+    };
+    const body = JSON.stringify({
+      actor: { memberId: "member-1", type: "user", userId: "user-1", organizationId: "user-1" },
+      idempotencyKey: "op-personal",
+      ops: [appendBlock("block-personal", "Personal")],
+    });
+
+    const response = await fetch(`http://127.0.0.1:${port}/apply/doc-personal`, {
+      method: "POST",
+      headers,
+      body,
+    });
+    expect(response.status).toBe(200);
+
+    expect(stores.outbox).toHaveLength(1);
+    expect(stores.outbox[0]).toMatchObject({
+      topic: "app:user:user-1",
+      keys: ["workspace:ws-personal"],
+      transactionId: "op-personal",
+    });
   });
 
   it("records the proposal and the approving person of an applied change", async () => {
@@ -529,7 +622,7 @@ describe("the document room owner", () => {
         type: "agent",
         runId: "run-1",
         organizationId: "org-1",
-        requestedByUserId: "user-1",
+        userId: "user-1",
       },
       idempotencyKey: "op-approved",
       proposalId: "proposal-1",
@@ -549,7 +642,7 @@ describe("the document room owner", () => {
       kind: "DOC_EDITED",
       proposalId: "proposal-1",
       approvedByUserId: "user-2",
-      requestedByUserId: "user-1",
+      actorUserId: "user-1",
       runId: "run-1",
     });
   });

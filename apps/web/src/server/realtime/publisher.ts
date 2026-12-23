@@ -1,9 +1,9 @@
 import type { ChangesPublisher } from "@v2/capabilities";
+import { broadcastChanges } from "@v2/http";
 import { after } from "next/server";
 
 import { readAppConfig } from "../config/appConfig";
 
-import { broadcastChanges } from "./broadcast";
 import { createChangesPublisher } from "./changes-publisher";
 
 let publisher: ChangesPublisher | null = null;

@@ -8,7 +8,7 @@ const agent = {
   type: "agent",
   runId: "run-1",
   organizationId: "org-1",
-  requestedByUserId: "user-1",
+  userId: "user-1",
 };
 
 describe("reading an apply request", () => {
@@ -92,7 +92,7 @@ describe("reading an apply request", () => {
           type: "agent",
           runId: "run-1",
           organizationId: "org-1",
-          requestedByUserId: "user-1",
+          userId: "user-1",
         },
         idempotencyKey: "op-1",
         ops: [],

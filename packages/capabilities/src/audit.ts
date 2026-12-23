@@ -5,8 +5,7 @@ import type { AuditSubject, CapabilityContext } from "./context";
 export function auditSubjectOf(context: CapabilityContext, input: unknown): AuditSubject {
   return {
     actorType: context.actor.type === "agent" ? "AGENT" : "PERSON",
-    actorUserId: context.actor.type === "user" ? context.actor.userId : null,
-    requestedByUserId: context.actor.type === "agent" ? context.actor.requestedByUserId : null,
+    actorUserId: context.actor.userId,
     approvedByUserId: context.actor.type === "agent" ? (context.approvedByUserId ?? null) : null,
     runId: context.actor.type === "agent" ? context.actor.runId : null,
     proposalId: context.proposalId ?? null,
@@ -16,11 +15,7 @@ export function auditSubjectOf(context: CapabilityContext, input: unknown): Audi
 }
 
 export function personOf(actor: Actor): string | null {
-  return actor.type === "user" ? actor.userId : null;
-}
-
-export function requestedByOf(actor: Actor): string | null {
-  return actor.type === "agent" ? actor.requestedByUserId : null;
+  return actor.userId;
 }
 
 export function runOf(actor: Actor): string | null {
@@ -48,7 +43,6 @@ export function auditChangeOf(input: {
     targetSurfaceId: input.targetSurfaceId,
     actorType: input.actor.type === "user" ? "PERSON" : "AGENT",
     actorUserId: personOf(input.actor),
-    requestedByUserId: requestedByOf(input.actor),
     approvedByUserId: input.actor.type === "agent" ? input.approvedByUserId : null,
     outcome: input.outcome,
     durationMs: input.durationMs,

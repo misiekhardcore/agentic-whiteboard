@@ -38,8 +38,7 @@ export const moveWorkspace = defineCapability<
       status: input.status,
       previousId: input.previousId ?? null,
       nextId: input.nextId ?? null,
-      actorUserId:
-        context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId,
+      actorUserId: context.actor.userId,
       audit: auditSubjectOf(context, input),
     });
 
