@@ -9,7 +9,7 @@ export type AgentActor = {
   type: "agent";
   runId: string;
   organizationId: string;
-  requestedByUserId: string;
+  userId: string;
   memberId: string;
 };
 
@@ -41,7 +41,7 @@ export function isActor(value: unknown): value is Actor {
     return (
       isNonEmptyString(value.runId) &&
       isNonEmptyString(value.organizationId) &&
-      isNonEmptyString(value.requestedByUserId) &&
+      isNonEmptyString(value.userId) &&
       isNonEmptyString(value.memberId)
     );
   }

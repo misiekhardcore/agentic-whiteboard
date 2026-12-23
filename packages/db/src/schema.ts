@@ -477,7 +477,7 @@ export const agentRun = pgTable(
     memberId: text("member_id")
       .notNull()
       .references(() => member.id, { onDelete: "cascade" }),
-    requestedByUserId: text("requested_by_user_id").notNull(),
+    userId: text("requested_by_user_id").notNull(),
     status: text("status").notNull().default("running"),
     abortReason: text("abort_reason"),
     leaseHolder: text("lease_holder"),

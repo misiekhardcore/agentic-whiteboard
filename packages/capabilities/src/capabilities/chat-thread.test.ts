@@ -260,7 +260,7 @@ describe("chat_thread_branch", () => {
       type: "agent",
       runId: "run-1",
       organizationId: "org-1",
-      requestedByUserId: "user-ada",
+      userId: "user-ada",
       memberId: "member-ada-org1",
     };
 
@@ -382,7 +382,7 @@ describe("chat_thread_rename", () => {
       type: "agent",
       runId: "run-1",
       organizationId: "org-1",
-      requestedByUserId: "user-ada",
+      userId: "user-ada",
       memberId: "member-ada-org1",
     };
 
@@ -401,7 +401,7 @@ describe("chat_thread_rename", () => {
       type: "agent",
       runId: "run-1",
       organizationId: "org-1",
-      requestedByUserId: "user-grace",
+      userId: "user-grace",
       memberId: "member-grace-org1",
     };
 

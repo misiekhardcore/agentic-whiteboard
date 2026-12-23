@@ -386,7 +386,7 @@ export function createAgentGraph(
         };
       }
 
-      const approverUserId = dependencies.approverUserId ?? run.requestedByUserId;
+      const approverUserId = dependencies.approverUserId ?? run.userId;
       return finish(
         target,
         await attempt(() => catalog.commit({ prepared: pc, approverUserId, run })),
@@ -598,7 +598,7 @@ export async function resumeAgentTurn(
 ): Promise<AgentOutcome> {
   const graph = createAgentGraph({
     ...dependencies,
-    approverUserId: dependencies.run.requestedByUserId,
+    approverUserId: dependencies.run.userId,
   });
   const config = configOf(dependencies);
   const snapshot = await graph.getState(config);

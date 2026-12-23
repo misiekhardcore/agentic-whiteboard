@@ -31,7 +31,7 @@ export const PERSON_TOPIC_PREFIX = "app:user:";
 export const ORGANIZATION_TOPIC_PREFIX = "app:org:";
 
 function personIdOf(actor: Actor): string {
-  return actor.type === "user" ? actor.userId : actor.requestedByUserId;
+  return actor.userId;
 }
 
 export function topicForOrganization(organizationId: string, personId: string): string {

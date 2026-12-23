@@ -20,7 +20,7 @@ const agent: Actor = {
   type: "agent",
   runId: "run-1",
   organizationId: "org-9",
-  requestedByUserId: "user-1",
+  userId: "user-1",
 };
 
 describe("changesByTopic", () => {

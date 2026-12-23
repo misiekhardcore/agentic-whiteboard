@@ -82,5 +82,5 @@ export async function loadDocSession({
 }
 
 function userIdOf(actor: Actor): string {
-  return actor.type === "user" ? actor.userId : actor.requestedByUserId;
+  return actor.userId;
 }

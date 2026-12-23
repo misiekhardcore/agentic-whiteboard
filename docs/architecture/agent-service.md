@@ -311,7 +311,7 @@ maps existing runs through the requester's member row (falling back to their
 personal membership), and the agent service carries that id in
 `AgentRunContext`. The agent actor and the approval actor now include
 `memberId`, so `chat_thread_rename` authorizes against the thread's owning
-membership instead of `requestedByUserId` and `organizationId`.
+membership instead of `userId` and `organizationId`.
 
 ## Revision 2026-12-22: the HTTP surface is one Hono app
 

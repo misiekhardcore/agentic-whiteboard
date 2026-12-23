@@ -24,7 +24,7 @@ const agent: Actor = {
   type: "agent",
   runId: "run-1",
   organizationId: "org-1",
-  requestedByUserId: "user-1",
+  userId: "user-1",
 };
 
 function gateway(overrides: Partial<OrganizationGateway> = {}): OrganizationGateway {

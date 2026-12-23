@@ -50,7 +50,7 @@ export async function pendingView(
 
   const eligibility = await deps.catalog.availability({
     prepared: prepared.prepared,
-    approverUserId: run.requestedByUserId,
+    approverUserId: run.userId,
     run: contextOf(run),
   });
 

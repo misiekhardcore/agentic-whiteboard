@@ -40,8 +40,7 @@ export const updateWorkspace = defineCapability<
       name: input.name,
       description: input.description === "" ? null : input.description,
       status: input.status,
-      actorUserId:
-        context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId,
+      actorUserId: context.actor.userId,
       audit: auditSubjectOf(context, input),
     });
 

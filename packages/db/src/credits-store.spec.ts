@@ -46,7 +46,7 @@ async function insertRun(id: string, status: string, inputTokens = 0, outputToke
     conversationId: "thread-1",
     messageId: `m-${id}`,
     memberId: "member-ada",
-    requestedByUserId: "user-ada",
+    userId: "user-ada",
     status,
     inputTokens,
     outputTokens,

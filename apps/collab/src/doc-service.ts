@@ -269,7 +269,7 @@ function actorChange(input: {
     kind: input.kind,
     organizationId: input.actor.organizationId,
     actorType: input.actor.type === "user" ? "PERSON" : "AGENT",
-    actorUserId: input.actor.type === "user" ? input.actor.userId : input.actor.requestedByUserId,
+    actorUserId: input.actor.userId,
     approvedByUserId: input.actor.type === "agent" ? input.approvedByUserId : null,
     runId: input.actor.type === "agent" ? input.actor.runId : null,
     proposalId: input.proposalId,

@@ -19,7 +19,7 @@ const run: AgentRunContext = {
   workspaceId: "ws-1",
   organizationId: "org-1",
   memberId: "member-1",
-  requestedByUserId: "user-ada",
+  userId: "user-ada",
 };
 
 const catalog: ToolCatalog = {

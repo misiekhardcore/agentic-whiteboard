@@ -16,7 +16,7 @@ const run: AgentRunContext = {
   workspaceId: "ws-run",
   organizationId: "org-1",
   memberId: "member-1",
-  requestedByUserId: "user-1",
+  userId: "user-1",
 };
 
 const brief: DocProjection = {

@@ -135,7 +135,7 @@ The dashboard flow that uses this model is recorded in
    an active prompt, the request is queued or rejected with `409`.
 3. The server resolves the provider/model, loads a snapshot + recent messages,
    and builds tools bound to:
-   `{ type: "agent", promptId, requestedByUserId }`.
+   `{ type: "agent", promptId, userId }`.
 4. Each tool calls `gateway.mutate(...)` with an idempotency key of
    `promptId:toolCallId`. The gateway applies the batch in one Yjs transaction,
    persists it, and Hocuspocus broadcasts it to every editor.
