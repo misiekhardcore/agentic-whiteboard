@@ -69,19 +69,20 @@ export function createDocService({
   renewMs?: number;
   revisionDebounceMs?: number;
 }) {
-  const ctx: { server?: Server<DocContext>; app?: ReturnType<typeof createApp> } = {};
+  let server!: Server<DocContext>;
+  let appRef!: ReturnType<typeof createApp>;
 
   const leases = createRoomLeases({
     store: leaseStore,
     holder: instanceId,
     ttlSeconds: leaseSeconds,
     log,
-    onLost: (roomId) => (ctx.server as Server<DocContext>).hocuspocus.closeConnections(roomId),
+    onLost: (roomId) => server.hocuspocus.closeConnections(roomId),
   });
   const revisions = createRevisionTracker({ debounceMs: revisionDebounceMs });
   const changes = createDocChangeTracker();
 
-  const server = new Server<DocContext>({
+  server = new Server<DocContext>({
     port: 0,
     stopOnSignals: false,
     quiet: true,
@@ -95,7 +96,7 @@ export function createDocService({
       }
 
       return new Promise<void>((resolve, reject) => {
-        const listener = getRequestListener((ctx.app as ReturnType<typeof createApp>).fetch);
+        const listener = getRequestListener(appRef.fetch);
         void listener(request, response);
         response.once("finish", () => {
           // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
@@ -182,7 +183,6 @@ export function createDocService({
     },
   });
 
-  ctx.server = server;
   const instance = server.hocuspocus;
 
   const app = createApp()
@@ -506,7 +506,7 @@ export function createDocService({
       }),
     );
 
-  ctx.app = app;
+  appRef = app;
 
   let renewal: NodeJS.Timeout | null = null;
 

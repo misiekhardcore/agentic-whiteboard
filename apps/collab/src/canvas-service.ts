@@ -275,7 +275,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
         if (!result.ok) {
           return roomErrorResponse(c, result.error);
         }
-        const value = result.value as { revision: number; content: unknown };
+        const value = result.value;
         return c.json({ revision: value.revision, content: value.content });
       }),
     )
@@ -289,7 +289,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
     if (error instanceof RoomOwnerError) {
       return c.json(
         { error: error.message, code: error.code },
-        statusForRoomOwnerError(error.code) as never,
+        statusForRoomOwnerError(error.code),
       );
     }
     return c.json({ error: "The canvas room is held elsewhere.", code: "unavailable" }, 409);

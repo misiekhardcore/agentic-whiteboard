@@ -170,10 +170,19 @@ export function createAgentService(options: AgentServerOptions = {}): AgentServi
       );
     }
 
-    const databaseHandle =
-      options.store === undefined ? createDatabase(databaseUrl as string) : undefined;
-    const store =
-      options.store ?? createAgentStore(databaseHandle as NonNullable<typeof databaseHandle>);
+    let databaseHandle: ReturnType<typeof createDatabase> | undefined;
+    let store: AgentStores;
+    let checkpointer: BaseCheckpointSaver | null | undefined = options.checkpointer;
+    if (options.store === undefined) {
+      databaseUrl = required(process.env, "DATABASE_URL", "it holds the agent's runs, threads and checkpoints.");
+      databaseHandle = createDatabase(databaseUrl);
+      store = createAgentStore(databaseHandle);
+      if (checkpointer === undefined) {
+        checkpointer = createPostgresCheckpointer(databaseUrl);
+      }
+    } else {
+      store = options.store;
+    }
     let audit: AuditRecorder | undefined;
 
     function workspaces(): WorkspaceReader {
@@ -222,9 +231,7 @@ export function createAgentService(options: AgentServerOptions = {}): AgentServi
 
     const now = options.now ?? (() => new Date());
     const newId = options.newId ?? (() => crypto.randomUUID());
-    const checkpointer =
-      options.checkpointer ??
-      (options.store === undefined ? createPostgresCheckpointer(databaseUrl as string) : null);
+    const resolvedCheckpointer = checkpointer === undefined ? null : checkpointer;
     const threads =
       options.threads ?? (databaseHandle === undefined ? null : createThreadStore(databaseHandle));
     const env = options.env ?? process.env;
@@ -265,7 +272,7 @@ export function createAgentService(options: AgentServerOptions = {}): AgentServi
       usage,
       env,
       catalog,
-      checkpointer,
+      checkpointer: resolvedCheckpointer,
       threads,
       now,
       newId,

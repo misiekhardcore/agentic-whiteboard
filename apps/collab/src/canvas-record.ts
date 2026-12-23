@@ -324,6 +324,14 @@ function selectShapes(content: CanvasContent, ids: readonly string[]): CanvasSha
   return selected;
 }
 
+function selectShape(content: CanvasContent, id: string): CanvasShape {
+  const [shape] = selectShapes(content, [id]);
+  if (shape === undefined) {
+    throw new RoomOwnerError("invalid-input", `Shape ${id} does not exist`);
+  }
+  return shape;
+}
+
 function withPositions(
   shapes: readonly CanvasShape[],
   positions: readonly { id: string; x: number; y: number }[],
@@ -441,8 +449,8 @@ export function buildCanvasAction(
       return {
         ...base,
         shapes: payload.shapes.map((update) => {
-          const [shape] = selectShapes(content, [update.id]);
-          return updatedRecord(shape as CanvasShape, update, meta);
+          const shape = selectShape(content, update.id);
+          return updatedRecord(shape, update, meta);
         }),
       };
     case "delete":
