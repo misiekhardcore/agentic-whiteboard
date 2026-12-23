@@ -177,10 +177,8 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
         revision: revisionNumber(applied.revision),
         applied: applied.applied,
         mode: applied.mode,
-        ...(applied.action === undefined ? {} : { action: applied.action }),
-        ...(applied.expectedRevision === undefined
-          ? {}
-          : { expectedRevision: applied.expectedRevision }),
+        action: applied.action,
+        expectedRevision: applied.expectedRevision,
       };
     });
 
