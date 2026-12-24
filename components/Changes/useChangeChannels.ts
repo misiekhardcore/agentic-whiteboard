@@ -8,7 +8,7 @@ import {
 import { useEffect } from "react";
 
 import { CHANGE_EVENT, type ChangeEvent } from "@/lib/shared/changes";
-import { routes } from "@/lib/shared/routes";
+import { client } from "@/src/api/client";
 
 type SessionChannels = {
   url: string;
@@ -31,7 +31,7 @@ function delay(ms: number): Promise<void> {
  * visitor (401) and a deployment without Realtime (204) both have none.
  */
 async function readSession(): Promise<SessionChannels | null> {
-  const response = await fetch(routes.realtimeTokenApi);
+  const response = await client.api.realtime.token.$get(undefined, { init: { cache: "no-store" } });
   if (response.status === 401 || response.status === 204) return null;
   if (!response.ok) throw new Error(`The token endpoint answered ${response.status}.`);
 

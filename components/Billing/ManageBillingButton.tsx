@@ -3,6 +3,8 @@
 import { Button } from "@konopskidev/ui/components/button";
 import { useState } from "react";
 
+import { client, parseHttpError } from "@/src/api/client";
+
 /** Opens the Stripe billing portal for a payment method, invoices and receipts. */
 export function ManageBillingButton({
   organizationId,
@@ -19,18 +21,18 @@ export function ManageBillingButton({
     setError(null);
 
     try {
-      const response = await fetch("/api/billing/portal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(organizationId ? { organizationId } : {}),
+      const response = await client.api.billing.portal.$post({
+        json: organizationId ? { organizationId } : {},
       });
-      const data = (await response.json()) as {
-        url?: string;
-        error?: string;
-      };
+      if (!response.ok) {
+        const failure = await parseHttpError(response);
+        setError(failure.error ?? "Could not open the billing portal.");
+        return;
+      }
+      const data = (await response.json()) as { url?: string };
 
-      if (!response.ok || !data.url) {
-        setError(data.error ?? "Could not open the billing portal.");
+      if (!data.url) {
+        setError("Could not open the billing portal.");
         return;
       }
 

@@ -1,5 +1,7 @@
 import type { TLAssetStore } from "tldraw";
 
+import { client, parseHttpError } from "@/src/api/client";
+
 /**
  * Where a board's images live: the app's media route, uploaded on behalf of the
  * board's workspace, which names the account that will scope the file. The
@@ -19,12 +21,14 @@ export function createCanvasAssetStore(workspaceId: string): CanvasAssetStore {
       form.set("workspaceId", workspaceId);
       form.set("file", file);
 
-      const response = await fetch("/api/media", { method: "POST", body: form, signal });
+      const response = await client.api.media.$post(undefined, {
+        init: { body: form, signal },
+      });
       if (!response.ok) {
-        const body = (await response.json().catch(() => null)) as { error?: unknown } | null;
+        const failure = await parseHttpError(response).catch(() => null);
         throw new Error(
-          typeof body?.error === "string"
-            ? body.error
+          failure && typeof failure.error === "string"
+            ? failure.error
             : `the image could not be stored (${response.status})`,
         );
       }

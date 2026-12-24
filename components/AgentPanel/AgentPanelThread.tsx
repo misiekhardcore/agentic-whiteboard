@@ -13,6 +13,7 @@ import type { AgentPanelViewPayload, ConversationSetPayload } from "@/lib/ai/thr
 import type { DashboardConversation } from "@/lib/ai/thread/rules";
 import { CHANGE_KEYS } from "@/lib/shared/changes";
 import { routes } from "@/lib/shared/routes";
+import { client } from "@/src/api/client";
 
 type PanelView = {
   conversationId: string;
@@ -48,10 +49,10 @@ async function requestView(
   conversationId: string | null,
   signal?: AbortSignal,
 ): Promise<AgentPanelViewPayload> {
-  const url = new URL(routes.agentConversationViewApi, window.location.origin);
-  if (conversationId) url.searchParams.set("conversation", conversationId);
-
-  const response = await fetch(url, { signal });
+  const response = await client.api.agent.conversations.view.$get(
+    conversationId ? { query: { conversation: conversationId } } : undefined,
+    { init: { signal } },
+  );
   const body = (await response.json()) as AgentPanelViewPayload & { error?: string };
 
   if (!response.ok) {

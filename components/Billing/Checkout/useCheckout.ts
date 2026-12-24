@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { type Plan, planServesAudience } from "@/lib/billing/plans";
 import type { TeamOption } from "@/lib/organizations/contracts";
+import { client, parseHttpError } from "@/src/api/client";
 
 export type CheckoutMode = "checkout" | "change";
 
@@ -73,28 +74,26 @@ export function useCheckout({
 
     setLoading(true);
     try {
-      const response = await fetch("/api/billing/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const response = await client.api.billing.checkout.$post({
+        json: {
           planId: plan.id,
           seats: plan.perSeat ? seatCount : 1,
           organizationId: isTeamPlan && hasTeams ? organizationId : undefined,
           organizationName: isTeamPlan && !hasTeams ? organizationName.trim() : undefined,
-        }),
+        },
       });
+
+      if (!response.ok) {
+        const failure = await parseHttpError(response);
+        setError(failure.error ?? "Could not start checkout. Try again.");
+        return;
+      }
 
       const data = (await response.json()) as {
         clientSecret?: string;
         sessionId?: string;
         changed?: boolean;
-        error?: string;
       };
-
-      if (!response.ok) {
-        setError(data.error ?? "Could not start checkout. Try again.");
-        return;
-      }
 
       // The account already had a subscription and Stripe repriced it; there is
       // no payment form to show. Refresh so the server sees the new plan before
@@ -134,10 +133,8 @@ export function useCheckout({
 
     for (let attempt = 0; attempt < 4; attempt += 1) {
       try {
-        const response = await fetch("/api/billing/checkout/complete", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ sessionId }),
+        const response = await client.api.billing.checkout.complete.$post({
+          json: { sessionId },
         });
 
         if (response.ok) {

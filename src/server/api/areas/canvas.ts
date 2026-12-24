@@ -15,96 +15,6 @@ import { getSessionAccount } from "@/lib/identity/account";
 import { getWorkspaceForUser, workspaceWriteDecision } from "@/lib/workspace/access";
 import { readCanvasSnapshot, saveCanvasSnapshot } from "@/lib/workspace/surfaces";
 
-const canvas = new Hono();
-
-canvas.get("/:workspaceId/token", async (c) => {
-  const workspaceId = c.req.param("workspaceId");
-
-  const account = await getSessionAccount();
-  if (!account) {
-    return c.json({ error: "Sign in to open this canvas." }, 401);
-  }
-
-  const access = await getWorkspaceForUser(workspaceId, account.session.user.id);
-  if (!access) {
-    return c.json({ error: "That workspace could not be found." }, 404);
-  }
-
-  const config = resolveCanvasConfig();
-  if (!config || !(await probeCanvasService({ httpOrigin: config.httpOrigin }))) {
-    return c.json({ error: "The canvas service is not running for this deployment." }, 503);
-  }
-
-  const { permission, readOnly } = workspaceWriteDecision(access);
-
-  const token = mintCanvasToken({
-    userId: account.session.user.id,
-    workspaceId: access.workspace.id,
-    permission,
-    readOnly,
-    secret: config.serviceSecret,
-  });
-
-  return c.json(
-    {
-      uri: canvasConnectionUri({
-        serviceUrl: config.serviceUrl,
-        workspaceId: access.workspace.id,
-        token,
-      }),
-    },
-    200,
-    { "cache-control": "no-store" },
-  );
-});
-
-canvas.get("/:workspaceId/snapshot", async (c) => {
-  const workspaceId = c.req.param("workspaceId");
-
-  const unauthorized = authorizeService(c.req.raw);
-  if (unauthorized) return unauthorized;
-
-  const stored = await readCanvasSnapshot(workspaceId);
-  if (!stored) {
-    return c.json({ error: "That workspace has no canvas." }, 404);
-  }
-
-  const body: CanvasSnapshotLoad = stored;
-
-  return c.json(body, 200, { "cache-control": "no-store" });
-});
-
-canvas.put("/:workspaceId/snapshot", async (c) => {
-  const workspaceId = c.req.param("workspaceId");
-
-  const unauthorized = authorizeService(c.req.raw);
-  if (unauthorized) return unauthorized;
-
-  const payload: unknown = await c.req.json().catch(() => null);
-  const parsed = canvasSnapshotWriteSchema.safeParse(payload);
-  if (!parsed.success) {
-    return c.json({ error: "That is not a canvas snapshot." }, 400);
-  }
-
-  const result = await saveCanvasSnapshot({
-    workspaceId,
-    expectedRevision: parsed.data.revision,
-    snapshot: parsed.data.snapshot,
-  });
-
-  if (result.ok) {
-    const saved: CanvasSnapshotSaved = { revision: result.revision };
-    return c.json(saved, 200, { "cache-control": "no-store" });
-  }
-
-  if (result.currentRevision === null) {
-    return c.json({ error: "That workspace has no canvas." }, 404);
-  }
-
-  const refused: CanvasSnapshotRefused = { currentRevision: result.currentRevision };
-  return c.json(refused, 409, { "cache-control": "no-store" });
-});
-
 function authorizeService(request: Request): Response | null {
   const config = resolveCanvasConfig();
   if (!config) {
@@ -125,5 +35,92 @@ function authorizeService(request: Request): Response | null {
 
   return null;
 }
+
+const canvas = new Hono()
+  .get("/:workspaceId/token", async (c) => {
+    const workspaceId = c.req.param("workspaceId");
+
+    const account = await getSessionAccount();
+    if (!account) {
+      return c.json({ error: "Sign in to open this canvas." }, 401);
+    }
+
+    const access = await getWorkspaceForUser(workspaceId, account.session.user.id);
+    if (!access) {
+      return c.json({ error: "That workspace could not be found." }, 404);
+    }
+
+    const config = resolveCanvasConfig();
+    if (!config || !(await probeCanvasService({ httpOrigin: config.httpOrigin }))) {
+      return c.json({ error: "The canvas service is not running for this deployment." }, 503);
+    }
+
+    const { permission, readOnly } = workspaceWriteDecision(access);
+
+    const token = mintCanvasToken({
+      userId: account.session.user.id,
+      workspaceId: access.workspace.id,
+      permission,
+      readOnly,
+      secret: config.serviceSecret,
+    });
+
+    return c.json(
+      {
+        uri: canvasConnectionUri({
+          serviceUrl: config.serviceUrl,
+          workspaceId: access.workspace.id,
+          token,
+        }),
+      },
+      200,
+      { "cache-control": "no-store" },
+    );
+  })
+  .get("/:workspaceId/snapshot", async (c) => {
+    const workspaceId = c.req.param("workspaceId");
+
+    const unauthorized = authorizeService(c.req.raw);
+    if (unauthorized) return unauthorized;
+
+    const stored = await readCanvasSnapshot(workspaceId);
+    if (!stored) {
+      return c.json({ error: "That workspace has no canvas." }, 404);
+    }
+
+    const body: CanvasSnapshotLoad = stored;
+
+    return c.json(body, 200, { "cache-control": "no-store" });
+  })
+  .put("/:workspaceId/snapshot", async (c) => {
+    const workspaceId = c.req.param("workspaceId");
+
+    const unauthorized = authorizeService(c.req.raw);
+    if (unauthorized) return unauthorized;
+
+    const payload: unknown = await c.req.json().catch(() => null);
+    const parsed = canvasSnapshotWriteSchema.safeParse(payload);
+    if (!parsed.success) {
+      return c.json({ error: "That is not a canvas snapshot." }, 400);
+    }
+
+    const result = await saveCanvasSnapshot({
+      workspaceId,
+      expectedRevision: parsed.data.revision,
+      snapshot: parsed.data.snapshot,
+    });
+
+    if (result.ok) {
+      const saved: CanvasSnapshotSaved = { revision: result.revision };
+      return c.json(saved, 200, { "cache-control": "no-store" });
+    }
+
+    if (result.currentRevision === null) {
+      return c.json({ error: "That workspace has no canvas." }, 404);
+    }
+
+    const refused: CanvasSnapshotRefused = { currentRevision: result.currentRevision };
+    return c.json(refused, 409, { "cache-control": "no-store" });
+  });
 
 export { canvas };

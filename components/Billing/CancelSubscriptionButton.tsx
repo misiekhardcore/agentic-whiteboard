@@ -4,6 +4,8 @@ import { Button } from "@konopskidev/ui/components/button";
 import { Loader2 } from "lucide-react";
 import { useState } from "react";
 
+import { client, parseHttpError } from "@/src/api/client";
+
 /**
  * Cancelling happens in the Stripe billing portal, the only cancellation path
  * the app offers: it confirms the change and keeps the period already paid for.
@@ -25,18 +27,18 @@ export function CancelSubscriptionButton({
     setLoading(true);
 
     try {
-      const response = await fetch("/api/billing/portal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(organizationId ? { organizationId } : {}),
+      const response = await client.api.billing.portal.$post({
+        json: organizationId ? { organizationId } : {},
       });
-      const data = (await response.json()) as {
-        url?: string;
-        error?: string;
-      };
+      if (!response.ok) {
+        const failure = await parseHttpError(response);
+        setError(failure.error ?? "Could not open the billing portal.");
+        return;
+      }
+      const data = (await response.json()) as { url?: string };
 
-      if (!response.ok || !data.url) {
-        setError(data.error ?? "Could not open the billing portal.");
+      if (!data.url) {
+        setError("Could not open the billing portal.");
         return;
       }
 

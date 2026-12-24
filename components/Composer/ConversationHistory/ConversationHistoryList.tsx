@@ -9,6 +9,7 @@ import { Loading } from "@/components/Loading/Loading";
 import { CONVERSATION_HISTORY_LIMIT, type ConversationHistoryEntry } from "@/lib/ai/thread/rules";
 import { formatDay } from "@/lib/shared/format-date";
 import { routes } from "@/lib/shared/routes";
+import { client } from "@/src/api/client";
 
 export function ConversationHistoryList({
   currentId,
@@ -32,8 +33,8 @@ export function ConversationHistoryList({
 
     void (async () => {
       try {
-        const response = await fetch(routes.agentConversationsApi, {
-          signal: controller.signal,
+        const response = await client.api.agent.conversations.$get(undefined, {
+          init: { signal: controller.signal },
         });
         const body = (await response.json()) as {
           conversations?: ConversationHistoryEntry[];
