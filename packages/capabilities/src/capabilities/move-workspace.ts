@@ -11,7 +11,12 @@ import { refusal, success } from "../result";
 import { authorizeWorkspaceWrite } from "./workspace-write";
 
 export const moveWorkspace = defineCapability<
-  { workspaceId: string; status: WorkspaceStatus; previousId?: string; nextId?: string },
+  {
+    workspaceId: string;
+    status: WorkspaceStatus;
+    previousId?: string | null;
+    nextId?: string | null;
+  },
   { workspaceId: string; status: WorkspaceStatus; position: number },
   WorkspaceRecord
 >({
@@ -21,8 +26,8 @@ export const moveWorkspace = defineCapability<
   input: z.object({
     workspaceId: z.string().min(1),
     status: z.enum(WORKSPACE_STATUSES),
-    previousId: z.string().min(1).optional(),
-    nextId: z.string().min(1).optional(),
+    previousId: z.string().min(1).nullable().optional(),
+    nextId: z.string().min(1).nullable().optional(),
   }),
   authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
   run: async (context, input, workspace) => {

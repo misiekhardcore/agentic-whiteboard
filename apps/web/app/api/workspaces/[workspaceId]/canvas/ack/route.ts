@@ -49,8 +49,8 @@ export async function POST(
     .$post(
       { param: { roomId: workspaceId } },
       {
+        headers: { "content-type": "application/json" },
         init: {
-          headers: { "content-type": "application/json" },
           body: JSON.stringify({ actionId: body.actionId, revision: body.revision }),
         },
       },
