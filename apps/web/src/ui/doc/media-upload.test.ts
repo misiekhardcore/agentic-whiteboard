@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { mediaUrl, uploadImage } from "./media-upload";
 
-const png = (): Uint8Array => Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const png = (): Uint8Array<ArrayBuffer> =>
+  new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function file(): File {
-  return new File([png().buffer as ArrayBuffer], "screenshot.png", { type: "image/png" });
+  return new File([png()], "screenshot.png", { type: "image/png" });
 }
 
 function urlOf(input: string | URL | Request): string {
@@ -29,7 +30,8 @@ describe("uploading an image from the editor", () => {
     const form = await calls[0]?.formData();
     expect(calls[0]?.method).toBe("POST");
     expect(form?.get("workspaceId")).toBe("ws-1");
-    expect((form?.get("file") as File).name).toBe("screenshot.png");
+    const uploaded = form?.get("file");
+    expect(uploaded instanceof File ? uploaded.name : null).toBe("screenshot.png");
   });
 
   it("keeps the server's sentence when the upload is refused", async () => {

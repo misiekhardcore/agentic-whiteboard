@@ -1,3 +1,5 @@
+import { isRecord } from "@v2/contracts";
+
 import { plansFor } from "./plans";
 import type { Plan, PlanAudience, PlanId } from "./plans";
 
@@ -23,6 +25,26 @@ export type RunBudget = CreditBudget & {
   planId: PlanId;
   upgrade: UpgradePath | null;
 };
+
+function isUpgradePath(value: unknown): value is UpgradePath {
+  return isRecord(value) && typeof value.planId === "string" && typeof value.name === "string";
+}
+
+export function isRunBudget(value: unknown): value is RunBudget {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.limit === "number" &&
+    typeof value.used === "number" &&
+    typeof value.reserved === "number" &&
+    typeof value.remaining === "number" &&
+    typeof value.grant === "number" &&
+    typeof value.allowed === "boolean" &&
+    (value.periodEnd === null || typeof value.periodEnd === "string") &&
+    typeof value.planId === "string" &&
+    (value.upgrade === null || isUpgradePath(value.upgrade))
+  );
+}
 
 export function creditsForTokens(tokens: number): number {
   return Math.ceil(Math.max(0, tokens) / TOKENS_PER_CREDIT);

@@ -8,6 +8,7 @@ import {
   type SubscriptionStatus,
 } from "@v2/capabilities";
 import { type Environment, envValue } from "@v2/config/env/read";
+import { isRecord } from "@v2/contracts";
 import Stripe from "stripe";
 
 import { routes } from "@/src/routes";
@@ -102,10 +103,6 @@ function statusOf(value: string): SubscriptionStatus {
 
 function iso(seconds: number): string {
   return new Date(seconds * 1_000).toISOString();
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function textOf(record: Record<string, unknown>, key: string): string | null {

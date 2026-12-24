@@ -37,7 +37,10 @@ export function SwitchOrganizationForm({
 }
 
 export function ResendVerificationForm() {
-  const [state, formAction, pending] = useActionState(resendVerificationAction, initialFormState());
+  const [state, formAction, pending] = useActionState(
+    resendVerificationAction,
+    initialFormState({}),
+  );
 
   return (
     <form action={formAction} className="stack">

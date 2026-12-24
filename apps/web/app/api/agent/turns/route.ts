@@ -1,11 +1,8 @@
-import { refusalHttp } from "@v2/http/app";
+import { isRecord } from "@v2/contracts";
+import { readJsonBody, refusalHttp } from "@v2/http/app";
 
 import { forwardTurn, openTurn } from "@/src/server/agent-runs";
 import { requireActor } from "@/src/server/identity/actor";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export async function POST(request: Request): Promise<Response> {
   const session = await requireActor();
@@ -13,7 +10,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "Sign in to talk to the agent." }, { status: 401 });
   }
 
-  const body: unknown = await request.json().catch(() => null);
+  const body = await readJsonBody(request);
   if (
     !isRecord(body) ||
     typeof body.threadId !== "string" ||

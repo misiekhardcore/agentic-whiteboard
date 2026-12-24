@@ -1,15 +1,11 @@
 import type { CanvasAppType } from "@v2/collab/app-type";
-import { IDEMPOTENCY_KEY_PATTERN } from "@v2/contracts";
+import { IDEMPOTENCY_KEY_PATTERN, isRecord } from "@v2/contracts";
 import { refusalHttp } from "@v2/http/app";
 import { createClient } from "@v2/http/client";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
 import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export async function POST(
   request: Request,
@@ -49,20 +45,16 @@ export async function POST(
     fetch,
   });
 
-  const ackUnknown: unknown = client;
-  const ackClient = ackUnknown as {
-    ack: {
-      ":roomId": {
-        $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response>;
-      };
-    };
-  };
-
-  const upstream = await ackClient.ack[":roomId"]
-    .$post({
-      param: { roomId: workspaceId },
-      json: { actionId: body.actionId, revision: body.revision },
-    })
+  const upstream = await client.ack[":roomId"]
+    .$post(
+      { param: { roomId: workspaceId } },
+      {
+        init: {
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ actionId: body.actionId, revision: body.revision }),
+        },
+      },
+    )
     .catch(() => null);
 
   if (upstream === null) {

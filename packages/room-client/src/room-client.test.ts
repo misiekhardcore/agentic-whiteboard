@@ -44,6 +44,12 @@ function urlOf(input: string | URL | Request): string {
   return input instanceof URL ? input.href : input.url;
 }
 
+function bodyOf(call: { init?: RequestInit } | undefined): unknown {
+  const body = call?.init?.body;
+  if (typeof body !== "string") throw new Error("The room client sent no JSON body.");
+  return JSON.parse(body);
+}
+
 function stubFetch(respond: () => Response): { calls: { url: string; init?: RequestInit }[] } {
   const calls: { url: string; init?: RequestInit }[] = [];
 
@@ -124,7 +130,7 @@ describe("createRoomClient", () => {
 
     expect(result).toEqual({ revision: "rev-5", applied: 1, mode: "server" });
     expect(calls[0]?.url).toBe("http://doc:3003/apply/doc-1");
-    expect(JSON.parse(calls[0]?.init?.body as string)).toMatchObject({
+    expect(bodyOf(calls[0])).toMatchObject({
       idempotencyKey: "op-1",
       ops: [appendOp],
       mode: "auto",
@@ -150,7 +156,7 @@ describe("createRoomClient", () => {
       "http://canvas:3004/presence/workspace-1",
       "http://canvas:3004/ack/workspace-1",
     ]);
-    expect(JSON.parse(calls[1]?.init?.body as string)).toEqual({
+    expect(bodyOf(calls[1])).toEqual({
       actionId: "op-1",
       revision: 3,
     });

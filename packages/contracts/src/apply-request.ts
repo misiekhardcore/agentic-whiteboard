@@ -1,6 +1,7 @@
 import type { Actor } from "./actor";
 import { isActor } from "./actor";
 import { IDEMPOTENCY_KEY_PATTERN } from "./doc-content";
+import { isRecord } from "./guards";
 import { isJsonValue } from "./json";
 import type { ApplyMode, ContentOp } from "./room-owner";
 
@@ -12,10 +13,6 @@ export type ApplyRequest = {
   proposalId: string | null;
   approvedByUserId: string | null;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isApplyMode(value: unknown): value is ApplyMode {
   return value === "auto" || value === "server" || value === "client";

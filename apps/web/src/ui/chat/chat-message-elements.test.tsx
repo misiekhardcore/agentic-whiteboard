@@ -1,3 +1,4 @@
+import type { UIMessage } from "ai";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -26,10 +27,10 @@ const assistant = {
       output: { temperatureC: 21, summary: "Clear" },
     },
   ],
-};
+} satisfies UIMessage;
 
 function markup(): string {
-  return renderToStaticMarkup(<ChatMessage message={assistant as never} />);
+  return renderToStaticMarkup(<ChatMessage message={assistant} />);
 }
 
 const description = "Archive a workspace; its document becomes read-only.";
@@ -51,9 +52,9 @@ function approvalMarkup(unavailableReason: string | null): string {
         },
       },
     ],
-  };
+  } satisfies UIMessage;
 
-  return renderToStaticMarkup(<ChatMessage message={message as never} onDecide={() => {}} />);
+  return renderToStaticMarkup(<ChatMessage message={message} onDecide={() => {}} />);
 }
 
 describe("a chat message rendered with the AI Elements components", () => {
@@ -104,8 +105,8 @@ describe("a chat message rendered with the AI Elements components", () => {
           title: "Forecast",
         },
       ],
-    };
-    const html = renderToStaticMarkup(<ChatMessage message={withSources as never} />);
+    } satisfies UIMessage;
+    const html = renderToStaticMarkup(<ChatMessage message={withSources} />);
 
     expect(html).toContain('data-slot="sources"');
     expect(html).toContain("Used 1 sources");
@@ -113,7 +114,7 @@ describe("a chat message rendered with the AI Elements components", () => {
   });
 
   it("marks the fork point with a checkpoint", () => {
-    const html = renderToStaticMarkup(<ChatMessage message={assistant as never} forkPoint />);
+    const html = renderToStaticMarkup(<ChatMessage message={assistant} forkPoint />);
 
     expect(html).toContain('data-slot="checkpoint"');
     expect(html).toContain("This is where the chat branched.");

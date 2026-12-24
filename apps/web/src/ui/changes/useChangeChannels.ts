@@ -1,5 +1,6 @@
 "use client";
 
+import { isRecord } from "@v2/contracts";
 import { useEffect } from "react";
 
 import {
@@ -23,6 +24,17 @@ type TokenResponse = {
   token: string;
   topics: string[];
 };
+
+function isTokenResponse(value: unknown): value is TokenResponse {
+  return (
+    isRecord(value) &&
+    typeof value.url === "string" &&
+    typeof value.key === "string" &&
+    typeof value.token === "string" &&
+    Array.isArray(value.topics) &&
+    value.topics.every((topic) => typeof topic === "string")
+  );
+}
 
 export function useChangeChannels({
   enabled,
@@ -87,7 +99,12 @@ export function useChangeChannels({
           return;
         }
 
-        const next = (await response.json()) as TokenResponse;
+        const next: unknown = await response.json();
+        if (!isTokenResponse(next)) {
+          stop();
+          return;
+        }
+
         token = next.token;
         send(renewAuthFrame(token, ++reference));
         renewal = setTimeout(() => void renew(), TOKEN_RENEW_MS);
@@ -101,7 +118,9 @@ export function useChangeChannels({
         const response = await fetch(REALTIME_TOKEN_PATH, { cache: "no-store" });
         if (stopped || response.status !== 200) return;
 
-        const config = (await response.json()) as TokenResponse;
+        const config: unknown = await response.json();
+        if (!isTokenResponse(config)) return;
+
         token = config.token;
         topics = config.topics;
         retries.clear();

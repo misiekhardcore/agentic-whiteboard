@@ -76,6 +76,37 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isKeyOp(value: unknown): value is "sign" | "verify" {
+  return value === "sign" || value === "verify";
+}
+
+export function readJwk(value: unknown, name = "JWT_PRIVATE_KEY"): Jwk {
+  if (!isRecord(value)) throw new Error(`${name} is not a JWK`);
+
+  const { kty, crv, x, y, d, kid, alg, use, key_ops: keyOps } = value;
+  if (
+    kty !== "EC" ||
+    typeof crv !== "string" ||
+    typeof x !== "string" ||
+    typeof y !== "string" ||
+    typeof d !== "string" ||
+    typeof kid !== "string" ||
+    alg !== "ES256" ||
+    use !== "sig" ||
+    !Array.isArray(keyOps)
+  ) {
+    throw new Error(`${name} is not an ES256 signing JWK`);
+  }
+
+  const ops: Array<"sign" | "verify"> = [];
+  for (const op of keyOps) {
+    if (!isKeyOp(op)) throw new Error(`${name} has an unknown key op`);
+    ops.push(op);
+  }
+
+  return { kty, crv, x, y, d, kid, alg, use, key_ops: ops };
+}
+
 function quote(value: string): string {
   if (value.includes("'")) return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
   if (/["\\]/.test(value)) return `'${value}'`;

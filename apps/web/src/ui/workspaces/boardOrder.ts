@@ -1,6 +1,6 @@
 import type { UniqueIdentifier } from "@dnd-kit/core";
 import type { WorkspaceStatus } from "@v2/contracts";
-import { WORKSPACE_STATUSES } from "@v2/contracts";
+import { isWorkspaceStatus, WORKSPACE_STATUSES } from "@v2/contracts";
 
 import { groupWorkspacesByStatus } from "./groupWorkspacesByStatus";
 import { WORKSPACE_STATUS_LABELS } from "./statusLabels";
@@ -28,13 +28,9 @@ export function columnsOf(workspaces: readonly WorkspaceCardWorkspace[]): Worksp
   };
 }
 
-export function isStatus(value: unknown): value is WorkspaceStatus {
-  return typeof value === "string" && WORKSPACE_STATUSES.some((status) => status === value);
-}
-
 export function columnOf(columns: WorkspaceColumns, id: UniqueIdentifier): WorkspaceStatus | null {
   const needle = String(id);
-  if (isStatus(needle)) return needle;
+  if (isWorkspaceStatus(needle)) return needle;
 
   return (
     WORKSPACE_STATUSES.find((status) =>
@@ -90,7 +86,7 @@ export type WorkspacePlacement = {
 };
 
 export function placementOf(columns: WorkspaceColumns, id: string): WorkspacePlacement | null {
-  if (isStatus(id)) return null;
+  if (isWorkspaceStatus(id)) return null;
 
   const status = columnOf(columns, id);
   if (status === null) return null;

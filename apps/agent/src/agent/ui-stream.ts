@@ -4,6 +4,8 @@ import type { UIMessageChunk } from "ai";
 
 import { parseToolOutput, toolErrorText } from "./messages";
 
+type UiStreamSource = Parameters<typeof toUIMessageStream>[0];
+
 export function normalizeUiChunk(
   chunk: UIMessageChunk,
   toolOutputs: ReadonlyMap<string, unknown> = new Map(),
@@ -27,13 +29,13 @@ export function normalizeUiChunk(
 }
 
 export function toAgentUiStream<TState = unknown>(
-  events: AsyncIterable<unknown>,
+  events: AsyncIterable<unknown> | ReadableStream,
   options: ToUIMessageStreamOptions<TState> & {
     toolOutputs?: ReadonlyMap<string, unknown>;
   } = {},
 ): ReadableStream<UIMessageChunk> {
   const { toolOutputs = new Map(), ...callbacks } = options;
-  const upstream = toUIMessageStream(events as never, {
+  const upstream = toUIMessageStream(events as UiStreamSource, {
     ...callbacks,
     sendStart: false,
     sendFinish: false,

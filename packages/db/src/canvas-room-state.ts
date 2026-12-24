@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
+import { isRecord } from "@v2/contracts";
+
 export type CanvasRoomState = {
   revision: number;
   applied: Record<string, number>;
@@ -29,10 +31,6 @@ export function ensureCanvasRoomStateTable(db: DatabaseSync): void {
       revoked_json TEXT NOT NULL
     );
   `);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function readApplied(value: unknown): Record<string, number> {

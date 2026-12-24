@@ -24,15 +24,20 @@ const dependencies: AppDependencies = {
   audit: { record: () => Promise.resolve() },
 };
 
-const shared = vi.hoisted(() => ({
-  organizations: { facts: () => Promise.resolve({ emailVerified: true, ownedOrganizations: 0 }) },
-  people: { organizations: () => Promise.resolve([]) },
-  published: [] as ChangeBatch[][],
-  sentHeaders: [] as (Headers | undefined)[],
-  publish: (batches: readonly ChangeBatch[]) => {
-    shared.published.push([...batches]);
-  },
-}));
+const shared = vi.hoisted(() => {
+  const published: ChangeBatch[][] = [];
+  const sentHeaders: (Headers | undefined)[] = [];
+
+  return {
+    organizations: { facts: () => Promise.resolve({ emailVerified: true, ownedOrganizations: 0 }) },
+    people: { organizations: () => Promise.resolve([]) },
+    published,
+    sentHeaders,
+    publish: (batches: readonly ChangeBatch[]) => {
+      published.push([...batches]);
+    },
+  };
+});
 
 vi.mock("@/src/server/dependencies", () => ({
   getDependencies: () => dependencies,

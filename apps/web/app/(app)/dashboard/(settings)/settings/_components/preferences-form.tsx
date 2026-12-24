@@ -63,9 +63,11 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
           <Select
             name="theme"
             value={values.theme}
-            onValueChange={(value) =>
-              setValues((current) => ({ ...current, theme: value as Theme }))
-            }
+            onValueChange={(value) => {
+              const theme = THEME_OPTIONS.find((option) => option.value === value)?.value;
+              if (theme === undefined) return;
+              setValues((current) => ({ ...current, theme }));
+            }}
             disabled={pending}
           >
             <SelectTrigger id="preferences-theme" className="w-40">

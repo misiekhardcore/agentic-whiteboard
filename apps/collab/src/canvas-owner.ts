@@ -9,6 +9,7 @@ import {
   canvasShapeName,
   isCanvasBinding,
   isJsonValue,
+  isRecord,
   revisionString,
   RoomOwnerError,
   sortCanvasBindings,
@@ -46,10 +47,6 @@ export type TldrawCanvasRoomOptions = {
   roomId: string;
   organizationId: string;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function jsonObjectOf(value: unknown): Record<string, JsonValue> {
   if (!isRecord(value)) return {};

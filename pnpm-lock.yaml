@@ -181,6 +181,9 @@ importers:
       '@v2/config':
         specifier: workspace:*
         version: link:packages/config
+      '@v2/contracts':
+        specifier: workspace:*
+        version: link:packages/contracts
       eslint:
         specifier: ^10.15.0
         version: 10.15.0(jiti@2.7.0)

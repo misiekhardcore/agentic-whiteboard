@@ -1,9 +1,11 @@
+import { isOneOf } from "./guards";
+
 export const WORKSPACE_STATUSES = ["PLANNING", "IN_PROGRESS", "IN_REVIEW", "DONE"] as const;
 
 export type WorkspaceStatus = (typeof WORKSPACE_STATUSES)[number];
 
 export function isWorkspaceStatus(value: unknown): value is WorkspaceStatus {
-  return typeof value === "string" && WORKSPACE_STATUSES.some((status) => status === value);
+  return isOneOf(value, WORKSPACE_STATUSES);
 }
 
 export const WORKSPACE_SURFACES = ["doc", "canvas"] as const;

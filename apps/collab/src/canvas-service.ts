@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { getRequestListener } from "@hono/node-server";
 import {
+  isRecord,
   readApplyRequest,
   revisionNumber,
   RoomOwnerError,
@@ -42,10 +43,6 @@ type RoomEntry = CanvasRoom & {
   organizationId: string;
   leases: RoomLeases;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function createCanvasService(options: CanvasServiceOptions = {}) {
   const dataDir = options.dataDir ?? DEFAULT_DATA_DIR;

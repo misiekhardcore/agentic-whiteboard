@@ -1,3 +1,4 @@
+import { isOneOf, isRecord } from "./guards";
 import type { JsonValue } from "./json";
 
 export const CANVAS_WRITTEN_BY_FIELD = "canvasWrittenBy";
@@ -29,7 +30,7 @@ export const CANVAS_GEO_TYPES = [
 export type CanvasGeo = (typeof CANVAS_GEO_TYPES)[number];
 
 export function isCanvasGeo(value: unknown): value is CanvasGeo {
-  return typeof value === "string" && CANVAS_GEO_TYPES.some((type) => type === value);
+  return isOneOf(value, CANVAS_GEO_TYPES);
 }
 
 export const CANVAS_BINDING_TERMINALS = ["start", "end"] as const;
@@ -71,6 +72,20 @@ export type CanvasAction = {
   remove: string[];
 };
 
+export function isCanvasAction(value: unknown): value is CanvasAction {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.actionId === "string" &&
+    Array.isArray(value.shapes) &&
+    value.shapes.every((shape) => isCanvasShape(shape)) &&
+    Array.isArray(value.bindings) &&
+    value.bindings.every((binding) => isCanvasBinding(binding)) &&
+    Array.isArray(value.remove) &&
+    value.remove.every((id) => typeof id === "string")
+  );
+}
+
 export function sortCanvasShapes(shapes: readonly CanvasShape[]): CanvasShape[] {
   return [...shapes].sort((left, right) =>
     left.index === right.index
@@ -103,10 +118,6 @@ export function canvasBindingId(fromId: string, terminal: CanvasBindingTerminal)
   return `${CANVAS_BINDING_ID_PREFIX}${canvasShapeName(fromId)}-${terminal}`;
 }
 
-function isRecord(value: unknown): value is Record<string, JsonValue> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function isShapeId(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -115,7 +126,7 @@ function isShapeId(value: unknown): value is string {
   );
 }
 
-function terminalOf(props: Record<string, JsonValue>): CanvasBindingTerminal | null {
+function terminalOf(props: Record<string, unknown>): CanvasBindingTerminal | null {
   const terminal = props.terminal;
   return CANVAS_BINDING_TERMINALS.find((known) => known === terminal) ?? null;
 }
@@ -156,12 +167,11 @@ export function isCanvasBinding(value: unknown): value is CanvasBinding {
   return (
     isBindingId(value.id) &&
     value.typeName === "binding" &&
-    CANVAS_BINDING_TYPES.some((type) => type === value.type) &&
+    isOneOf(value.type, CANVAS_BINDING_TYPES) &&
     isShapeId(value.fromId) &&
     isShapeId(value.toId) &&
     value.fromId !== value.toId &&
     isRecord(value.meta) &&
-    isRecord(value.props) &&
     isRecord(value.props) &&
     terminalOf(value.props) !== null
   );

@@ -1,13 +1,10 @@
-import { refusalHttp } from "@v2/http/app";
+import { isRecord } from "@v2/contracts";
+import { readJsonBody, refusalHttp } from "@v2/http/app";
 
 import { branchThread, createThread, listThreads } from "@/src/server/chat-threads";
 import { requireActor } from "@/src/server/identity/actor";
 
 const NO_STORE = { "cache-control": "no-store" };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export async function GET(request: Request): Promise<Response> {
   const session = await requireActor();
@@ -40,7 +37,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: "Sign in to start a chat." }, { status: 401 });
   }
 
-  const body: unknown = await request.json().catch(() => null);
+  const body = await readJsonBody(request);
   const workspaceId =
     isRecord(body) && typeof body.workspaceId === "string" ? body.workspaceId : null;
 

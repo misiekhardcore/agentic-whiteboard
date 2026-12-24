@@ -1,5 +1,7 @@
 import type { UIMessage } from "ai";
 
+import { isOneOf, isRecord } from "./guards";
+
 export const AGENT_RUN_STATUSES = [
   "running",
   "awaiting_approval",
@@ -13,7 +15,7 @@ export const AGENT_RUN_STATUSES = [
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 
 export function isAgentRunStatus(value: unknown): value is AgentRunStatus {
-  return AGENT_RUN_STATUSES.some((status) => status === value);
+  return isOneOf(value, AGENT_RUN_STATUSES);
 }
 
 export type AgentThread = {
@@ -22,10 +24,6 @@ export type AgentThread = {
   status: AgentRunStatus;
   abortReason: string | null;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isUiMessage(value: unknown): value is UIMessage {
   if (!isRecord(value)) return false;
@@ -59,8 +57,5 @@ export function isApprovalDecision(value: unknown): value is ApprovalDecision {
   if (!isRecord(value)) return false;
 
   const { decision, note } = value;
-  return (
-    APPROVAL_DECISIONS.some((kind) => kind === decision) &&
-    (note === undefined || typeof note === "string")
-  );
+  return isOneOf(decision, APPROVAL_DECISIONS) && (note === undefined || typeof note === "string");
 }

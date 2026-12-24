@@ -7,6 +7,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 import noComments from "./rules/no-comments.mjs";
+import noNeverAs from "./rules/no-never-as.mjs";
 import noNeverRecord from "./rules/no-never-record.mjs";
 import noObjectType from "./rules/no-object-type.mjs";
 import noReExports from "./rules/no-reexports.mjs";
@@ -67,6 +68,7 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
         v2: {
           rules: {
             "no-comments": noComments,
+            "no-never-as": noNeverAs,
             "no-never-record": noNeverRecord,
             "no-object-type": noObjectType,
             "no-reexports": noReExports,
@@ -77,6 +79,7 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
       rules: {
         "v2/no-comments": "error",
         "@typescript-eslint/no-non-null-assertion": "error",
+        "v2/no-never-as": "error",
         "v2/no-never-record": "error",
         "v2/no-object-type": "error",
         "v2/no-reexports": "error",
@@ -91,6 +94,10 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
           },
         ],
       },
+    },
+    {
+      files: ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts"],
+      rules: { "v2/no-never-as": "off" },
     },
     ...extra,
     eslintConfigPrettier,

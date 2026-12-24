@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { canvasHandoversOf, canvasHandoverOf } from "./canvas-handover";
 
 const records = {
-  shapes: [{ id: "shape:card-1", type: "geo" }],
+  shapes: [{ id: "shape:card-1", typeName: "shape", type: "geo" }],
   bindings: [],
   remove: [],
 };

@@ -20,7 +20,12 @@ export function speakWithBrowser(input: {
 }): void {
   const utterance = new window.SpeechSynthesisUtterance(input.text);
   utterance.lang = input.lang;
-  if (input.voice !== null) utterance.voice = input.voice as SpeechSynthesisVoice;
+  if (input.voice !== null) {
+    const match = window.speechSynthesis
+      .getVoices()
+      .find((voice) => voice.name === input.voice?.name);
+    if (match !== undefined) utterance.voice = match;
+  }
   utterance.onstart = input.handlers.onStart;
   utterance.onend = input.handlers.onEnd;
   utterance.onerror = (event) => input.handlers.onError(event.error);

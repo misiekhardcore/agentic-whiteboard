@@ -5,14 +5,7 @@ import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
 import { canvasBindingName, canvasShapeName } from "@v2/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Tldraw,
-  createBindingId,
-  createShapeId,
-  type Editor,
-  type TLAssetStore,
-  type TLRecord,
-} from "tldraw";
+import { Tldraw, createBindingId, createShapeId, type Editor, type TLAssetStore } from "tldraw";
 import "tldraw/tldraw.css";
 
 import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
@@ -87,7 +80,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
         editor.run(() => {
           editor.deleteBindings(removedBindings);
           editor.deleteShapes(removedShapes);
-          editor.store.put([...action.records.shapes, ...action.records.bindings] as TLRecord[]);
+          editor.store.put([...action.records.shapes, ...action.records.bindings]);
         });
 
         const shapeIds = action.records.shapes.flatMap((shape) =>

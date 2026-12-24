@@ -1,3 +1,4 @@
+import { isRecord } from "@v2/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionActor } from "@/src/server/identity/types";
@@ -233,11 +234,14 @@ describe("the turn route", () => {
     });
 
     expect(response.status).toBe(402);
-    const body = (await response.json()) as { code: string; error: string; budget: unknown };
+    const body: unknown = await response.json();
     expect(body).toMatchObject({
       code: "out-of-credits",
       budget: { remaining: 2, periodEnd: "2027-01-01T00:00:00.000Z" },
     });
+    if (!isRecord(body) || typeof body.error !== "string") {
+      throw new Error("The refusal did not name the exhausted credits.");
+    }
     expect(body.error).toContain("2 of 60 credits left");
     expect(state.forwarded).toEqual([]);
   });

@@ -1,7 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const seen = vi.hoisted(() => ({ enabled: [] as boolean[] }));
+const seen = vi.hoisted(() => {
+  const enabled: boolean[] = [];
+  return { enabled };
+});
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/sign-in",

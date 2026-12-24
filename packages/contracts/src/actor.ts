@@ -1,3 +1,5 @@
+import { isNonEmptyString, isRecord } from "./guards";
+
 export type UserActor = {
   type: "user";
   userId: string;
@@ -17,14 +19,6 @@ export type Actor = UserActor | AgentActor;
 
 export function actorReference(actor: Actor): string {
   return actor.type === "user" ? `user:${actor.userId}` : `agent:${actor.runId}`;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0;
 }
 
 export function isActor(value: unknown): value is Actor {

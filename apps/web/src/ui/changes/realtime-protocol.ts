@@ -1,3 +1,5 @@
+import { isRecord } from "@v2/contracts";
+
 export const CHANGE_EVENT = "changes";
 
 export const TOKEN_RENEW_MS = 25 * 60 * 1_000;
@@ -73,10 +75,6 @@ export function renewAuthFrame(token: string, sequence: number): AuthFrame {
 
 export function heartbeatFrame(sequence: number): HeartbeatFrame {
   return { topic: "phoenix", event: "heartbeat", payload: {}, ref: `${sequence}` };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
 }
 
 function joinReplyTopic(frame: unknown, status: "ok" | "error"): string | null {

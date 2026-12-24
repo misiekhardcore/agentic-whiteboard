@@ -1,6 +1,9 @@
+import { isRecord } from "@v2/contracts";
+import type { TLRecord } from "tldraw";
+
 export type CanvasHandoverRecords = {
-  shapes: unknown[];
-  bindings: unknown[];
+  shapes: TLRecord[];
+  bindings: TLRecord[];
   remove: string[];
 };
 
@@ -23,10 +26,6 @@ export type ToolPartMessage = {
   parts: readonly ToolPart[];
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function toolNameOf(part: ToolPart): string | null {
   if (part.type === "dynamic-tool") {
     return typeof part.toolName === "string" ? part.toolName : null;
@@ -35,11 +34,16 @@ function toolNameOf(part: ToolPart): string | null {
   return part.type.startsWith("tool-") ? part.type.slice("tool-".length) : null;
 }
 
+function isTLRecord(value: unknown): value is TLRecord {
+  return isRecord(value) && typeof value.id === "string" && typeof value.typeName === "string";
+}
+
 function recordsOf(value: unknown): CanvasHandoverRecords | null {
   if (!isRecord(value)) return null;
   const { shapes, bindings, remove } = value;
   if (!Array.isArray(shapes) || !Array.isArray(bindings) || !Array.isArray(remove)) return null;
   if (!remove.every((id) => typeof id === "string")) return null;
+  if (!shapes.every(isTLRecord) || !bindings.every(isTLRecord)) return null;
 
   return { shapes, bindings, remove };
 }

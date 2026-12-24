@@ -1,34 +1,51 @@
 import type { AgentThread, ChatThreadSummary } from "@v2/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+type ReducerSlot = {
+  state: unknown;
+  reducer: (state: unknown, action: unknown) => unknown;
+  dispatch: (action: unknown) => void;
+};
+
+type RefSlot = { current: unknown };
+
 const hooks = vi.hoisted(() => {
-  let slots: unknown[] = [];
+  let reducers: ReducerSlot[] = [];
+  let refs: RefSlot[] = [];
   let cursor = 0;
 
   return {
     reset() {
-      slots = [];
+      reducers = [];
+      refs = [];
       cursor = 0;
     },
     begin() {
       cursor = 0;
     },
-    slot<T>(create: () => T): T {
+    reducer(create: () => ReducerSlot): ReducerSlot {
       const index = cursor;
       cursor += 1;
-      if (index >= slots.length) slots.push(create());
-      return slots[index] as T;
+      const existing = reducers[index];
+      if (existing !== undefined) return existing;
+      const created = create();
+      reducers[index] = created;
+      return created;
+    },
+    ref(create: () => RefSlot): RefSlot {
+      const index = cursor;
+      cursor += 1;
+      const existing = refs[index];
+      if (existing !== undefined) return existing;
+      const created = create();
+      refs[index] = created;
+      return created;
     },
   };
 });
 
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react")>();
-  type ReducerSlot = {
-    state: unknown;
-    reducer: (state: unknown, action: unknown) => unknown;
-    dispatch: (action: unknown) => void;
-  };
 
   return {
     ...actual,
@@ -39,7 +56,7 @@ vi.mock("react", async (importOriginal) => {
       return undefined;
     },
     useReducer(reducer: (state: unknown, action: unknown) => unknown, initial: unknown) {
-      const slot = hooks.slot<ReducerSlot>(() => {
+      const slot = hooks.reducer(() => {
         const created: ReducerSlot = {
           state: initial,
           reducer,
@@ -53,7 +70,7 @@ vi.mock("react", async (importOriginal) => {
       return [slot.state, slot.dispatch];
     },
     useRef(initial: unknown) {
-      return hooks.slot(() => ({ current: initial }));
+      return hooks.ref(() => ({ current: initial }));
     },
   };
 });

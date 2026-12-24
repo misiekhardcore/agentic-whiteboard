@@ -4,8 +4,6 @@ export type FormState<T> = {
   values: T;
 };
 
-export function initialFormState<T extends Record<string, unknown>>(
-  values: T = {} as T,
-): FormState<T> {
+export function initialFormState<T extends Record<string, unknown>>(values: T): FormState<T> {
   return { error: null, values, notice: null };
 }

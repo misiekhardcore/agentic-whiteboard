@@ -10,6 +10,7 @@ import {
   canvasShapeId,
   canvasShapeName,
   distributeShapes,
+  isRecord,
   moveShapes,
   placeShapes,
   RoomOwnerError,
@@ -107,10 +108,6 @@ const BINDING_DEFAULTS: Record<string, JsonValue> = {
 };
 
 type BuildMeta = { actionId: string; writtenBy: string };
-
-function isRecord(value: unknown): value is Record<string, JsonValue> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function richTextOf(text: string | undefined): JsonValue {
   return {

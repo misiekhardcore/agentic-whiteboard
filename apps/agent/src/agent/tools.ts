@@ -12,6 +12,7 @@ import type {
   RunSuppliedField,
   WorkspaceReader,
 } from "@v2/capabilities";
+import { isRecord } from "@v2/contracts";
 import type {
   AgentActor,
   ApprovalKind,
@@ -35,10 +36,6 @@ export type AgentRunContext = {
 };
 
 export type ToolCall = { id: string; name: string; args: unknown };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export type ToolResult = Outcome<{ output: unknown }, { output: unknown }>;
 

@@ -1,5 +1,13 @@
 import type { DocAppType, CanvasAppType } from "@v2/collab/app-type";
-import { isCanvasContent, isDocProjection, revisionString, RoomOwnerError } from "@v2/contracts";
+import {
+  isCanvasAction,
+  isCanvasContent,
+  isDocProjection,
+  isOneOf,
+  isRecord,
+  revisionString,
+  RoomOwnerError,
+} from "@v2/contracts";
 import type {
   AckResult,
   ApplyInput,
@@ -10,7 +18,7 @@ import type {
   SaveResult,
   Snapshot,
 } from "@v2/contracts";
-import { createClient } from "@v2/http/client";
+import { createClient, readFailureBody } from "@v2/http/client";
 
 import type { FetchLike, RoomService } from "./service";
 
@@ -21,33 +29,6 @@ export type RoomClientOptions = {
   doc: RoomService | null;
   canvas: RoomService | null;
   fetchImpl?: FetchLike;
-};
-
-type ApplyBody = {
-  revision?: unknown;
-  applied?: unknown;
-  mode?: unknown;
-  action?: unknown;
-  expectedRevision?: unknown;
-};
-
-type CollabClient = {
-  health: { $get: (args?: unknown) => Promise<Response> };
-  snapshot: { ":roomId": { $get: (args: { param: { roomId: string } }) => Promise<Response> } };
-  apply: {
-    ":roomId": {
-      $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response>;
-    };
-  };
-  save: { ":roomId": { $post: (args: { param: { roomId: string } }) => Promise<Response> } };
-  revoke: { ":roomId": { $post: (args: { param: { roomId: string } }) => Promise<Response> } };
-  restore: { ":roomId": { $post: (args: { param: { roomId: string } }) => Promise<Response> } };
-  presence: { ":roomId": { $get: (args: { param: { roomId: string } }) => Promise<Response> } };
-  ack: {
-    ":roomId": {
-      $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response>;
-    };
-  };
 };
 
 const SERVICE_NAMES = { doc: "document", canvas: "canvas" } as const;
@@ -61,20 +42,21 @@ const ROOM_OWNER_ERROR_CODES: readonly RoomOwnerErrorCode[] = [
 ];
 
 function isRoomOwnerErrorCode(value: unknown): value is RoomOwnerErrorCode {
-  return ROOM_OWNER_ERROR_CODES.some((code) => code === value);
+  return isOneOf(value, ROOM_OWNER_ERROR_CODES);
 }
 
-async function readErrorCode(response: Response): Promise<unknown> {
-  try {
-    const body = (await response.json()) as { code?: unknown };
-    return body.code;
-  } catch {
-    return null;
-  }
+type RoomResponse = {
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+};
+
+async function readErrorCode(response: RoomResponse): Promise<unknown> {
+  return (await readFailureBody(response)).code;
 }
 
 async function errorFrom(
-  response: Response,
+  response: RoomResponse,
   fallback: RoomOwnerErrorCode,
   service: string,
 ): Promise<RoomOwnerError> {
@@ -96,23 +78,21 @@ function readContent(room: RoomRef, value: unknown): Snapshot["content"] {
 export function createRoomClient(options: RoomClientOptions): RoomClient {
   const fetchImpl = options.fetchImpl ?? fetch;
 
-  const docUnknown: unknown =
+  const docClient =
     options.doc === null
       ? null
       : createClient<DocAppType>(options.doc.httpUrl, {
           bearer: options.doc.secret,
           fetch: fetchImpl,
         });
-  const docClient = docUnknown === null ? null : (docUnknown as CollabClient);
 
-  const canvasUnknown: unknown =
+  const canvasClient =
     options.canvas === null
       ? null
       : createClient<CanvasAppType>(options.canvas.httpUrl, {
           bearer: options.canvas.secret,
           fetch: fetchImpl,
         });
-  const canvasClient = canvasUnknown === null ? null : (canvasUnknown as CollabClient);
 
   function serviceFor(room: RoomRef): RoomService {
     if (room.kind !== "doc" && room.kind !== "canvas") {
@@ -130,7 +110,7 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     return service;
   }
 
-  function clientFor(room: RoomRef): { client: CollabClient; name: string } {
+  function clientFor(room: RoomRef) {
     if (room.kind === "doc") {
       if (docClient === null) {
         throw new RoomOwnerError("not-found", "The document service is not configured.");
@@ -154,7 +134,8 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
 
       if (!response.ok) throw await errorFrom(response, "not-found", name);
 
-      const body = (await response.json()) as { revision?: unknown; content?: unknown };
+      const body: unknown = await response.json();
+      if (!isRecord(body)) throw new Error("The room service returned no snapshot.");
 
       const revision = readNumber(body.revision);
       if (revision === null) throw new Error("The room service returned no revision.");
@@ -167,21 +148,27 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     async apply(input: ApplyInput): Promise<ApplyResult> {
       const { client, name } = clientFor(input.room);
       serviceFor(input.room);
-      const response = await client.apply[":roomId"].$post({
-        param: { roomId: input.room.id },
-        json: {
-          actor: input.actor,
-          idempotencyKey: input.idempotencyKey,
-          ops: input.ops,
-          mode: input.mode ?? "auto",
-          proposalId: input.proposalId ?? null,
-          approvedByUserId: input.approvedByUserId ?? null,
+      const response = await client.apply[":roomId"].$post(
+        { param: { roomId: input.room.id } },
+        {
+          init: {
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              actor: input.actor,
+              idempotencyKey: input.idempotencyKey,
+              ops: input.ops,
+              mode: input.mode ?? "auto",
+              proposalId: input.proposalId ?? null,
+              approvedByUserId: input.approvedByUserId ?? null,
+            }),
+          },
         },
-      });
+      );
 
       if (!response.ok) throw await errorFrom(response, "unavailable", name);
 
-      const body = (await response.json()) as ApplyBody;
+      const body: unknown = await response.json();
+      if (!isRecord(body)) throw new Error("The room service returned no apply result.");
 
       const revision = readNumber(body.revision);
       const applied = readNumber(body.applied);
@@ -192,13 +179,11 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
       const mode = body.mode === "client" ? "client" : "server";
       const expectedRevision = readNumber(body.expectedRevision);
 
-      return {
-        revision: revisionString(revision),
-        applied,
-        mode,
-        ...(body.action === undefined ? {} : { action: body.action as ApplyResult["action"] }),
-        ...(expectedRevision === null ? {} : { expectedRevision }),
-      };
+      const result: ApplyResult = { revision: revisionString(revision), applied, mode };
+      if (isCanvasAction(body.action)) result.action = body.action;
+      if (expectedRevision !== null) result.expectedRevision = expectedRevision;
+
+      return result;
     },
 
     async save(room: RoomRef): Promise<SaveResult> {
@@ -210,7 +195,8 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
 
       if (!response.ok) throw await errorFrom(response, "unavailable", name);
 
-      const body = (await response.json()) as { revision?: unknown };
+      const body: unknown = await response.json();
+      if (!isRecord(body)) throw new Error("The room service returned no revision.");
 
       const revision = readNumber(body.revision);
       if (revision === null) throw new Error("The room service returned no revision.");
@@ -243,29 +229,41 @@ export function createRoomClient(options: RoomClientOptions): RoomClient {
     async presence(room: RoomRef): Promise<{ boards: number }> {
       if (room.kind === "doc") return { boards: 0 };
 
-      const { client, name } = clientFor(room);
       serviceFor(room);
-      const response = await client.presence[":roomId"].$get({
+      if (canvasClient === null) {
+        throw new RoomOwnerError("not-found", "The canvas service is not configured.");
+      }
+
+      const response = await canvasClient.presence[":roomId"].$get({
         param: { roomId: room.id },
       });
 
-      if (!response.ok) throw await errorFrom(response, "not-found", name);
+      if (!response.ok) throw await errorFrom(response, "not-found", SERVICE_NAMES.canvas);
 
-      const body = (await response.json()) as { boards?: unknown };
+      const body: unknown = await response.json();
 
-      return { boards: readNumber(body.boards) ?? 0 };
+      return { boards: isRecord(body) ? (readNumber(body.boards) ?? 0) : 0 };
     },
 
     async ack(room: RoomRef, input: { actionId: string; revision: number }): Promise<AckResult> {
-      const { client, name } = clientFor(room);
-      const response = await client.ack[":roomId"].$post({
-        param: { roomId: room.id },
-        json: input,
-      });
+      if (canvasClient === null) {
+        throw new RoomOwnerError("not-found", "The canvas service is not configured.");
+      }
 
-      if (!response.ok) throw await errorFrom(response, "conflict", name);
+      const response = await canvasClient.ack[":roomId"].$post(
+        { param: { roomId: room.id } },
+        {
+          init: {
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(input),
+          },
+        },
+      );
 
-      const body = (await response.json()) as { applied?: unknown; revision?: unknown };
+      if (!response.ok) throw await errorFrom(response, "conflict", SERVICE_NAMES.canvas);
+
+      const body: unknown = await response.json();
+      if (!isRecord(body)) return { applied: false, revision: 0 };
 
       return { applied: body.applied === true, revision: readNumber(body.revision) ?? 0 };
     },

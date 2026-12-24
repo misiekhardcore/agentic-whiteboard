@@ -1,3 +1,4 @@
+import { isRecord } from "@v2/contracts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { homeMetadata } from "./metadata/homeMetadata";
@@ -11,20 +12,20 @@ describe("the landing page metadata", () => {
   it("gives a link preview a real title, description, type and card", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://workspaice.app");
 
-    const title = siteMetadata.title as { default?: unknown } | null;
-    const openGraph = siteMetadata.openGraph as Record<string, unknown> | null;
-    const twitter = siteMetadata.twitter as Record<string, unknown> | null;
+    const title: unknown = siteMetadata.title;
+    const openGraph: unknown = siteMetadata.openGraph;
+    const twitter: unknown = siteMetadata.twitter;
 
-    expect(String(title?.default)).toContain("WorkspAIce");
+    expect(String(isRecord(title) ? title.default : null)).toContain("WorkspAIce");
     expect(typeof siteMetadata.description).toBe("string");
-    expect(openGraph?.type).toBe("website");
-    expect(openGraph?.siteName).toBe("WorkspAIce");
-    expect(typeof openGraph?.title).toBe("string");
-    expect(typeof openGraph?.description).toBe("string");
-    expect(openGraph?.url).toBe("/");
-    expect(twitter?.card).toBe("summary_large_image");
-    expect(typeof twitter?.title).toBe("string");
-    expect(typeof twitter?.description).toBe("string");
+    expect(isRecord(openGraph) ? openGraph.type : undefined).toBe("website");
+    expect(isRecord(openGraph) ? openGraph.siteName : undefined).toBe("WorkspAIce");
+    expect(typeof (isRecord(openGraph) ? openGraph.title : undefined)).toBe("string");
+    expect(typeof (isRecord(openGraph) ? openGraph.description : undefined)).toBe("string");
+    expect(isRecord(openGraph) ? openGraph.url : undefined).toBe("/");
+    expect(isRecord(twitter) ? twitter.card : undefined).toBe("summary_large_image");
+    expect(typeof (isRecord(twitter) ? twitter.title : undefined)).toBe("string");
+    expect(typeof (isRecord(twitter) ? twitter.description : undefined)).toBe("string");
     expect(siteMetadata.metadataBase).toBeInstanceOf(URL);
   });
 
