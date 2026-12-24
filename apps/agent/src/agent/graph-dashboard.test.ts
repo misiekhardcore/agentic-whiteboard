@@ -88,9 +88,7 @@ function dependencies(
 }
 
 function offeredNames(model: ScriptedChatModel, call = 0): string[] {
-  return (model.boundTools[call] as (typeof model.boundTools)[number])
-    .map((bound) => bound.function.name)
-    .sort();
+  return (model.boundTools[call] ?? []).map((bound) => bound.function.name).sort();
 }
 
 function promptOf(model: ScriptedChatModel, call = 0): string {

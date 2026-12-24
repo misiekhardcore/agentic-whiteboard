@@ -55,6 +55,12 @@ function source(database: TestDatabase): DatabaseSource {
   return { database: database as never, pool: { end: () => Promise.resolve() } as never };
 }
 
+function firstPerson() {
+  const person = people[0];
+  if (person === undefined) throw new Error("The test people list is empty.");
+  return person;
+}
+
 async function plansOf(database: TestDatabase, ownerId: string): Promise<string[]> {
   const rows = await database.select().from(entitlement).where(eq(entitlement.ownerId, ownerId));
   return rows.map((row) => `${row.ownerType}:${row.planId}`).sort();
@@ -64,7 +70,7 @@ describe("a personal organization", () => {
   it("creates the organization and its owner membership with the person", async () => {
     const { database } = await open();
 
-    await database.insert(user).values(people[0] as (typeof people)[number]);
+    await database.insert(user).values(firstPerson());
 
     expect(
       await database.select().from(organization).where(eq(organization.id, "user-ada")),
@@ -92,7 +98,7 @@ describe("a personal organization", () => {
   it("leaves a shared organization on its own plan", async () => {
     const { database } = await open();
 
-    await database.insert(user).values(people[0] as (typeof people)[number]);
+    await database.insert(user).values(firstPerson());
     await database.insert(organization).values({ id: "org-1", name: "Demo", slug: "demo" });
 
     expect(await plansOf(database, "org-1")).toEqual(["organization:free"]);
@@ -131,7 +137,7 @@ describe("a personal organization", () => {
 describe("the billing owner of a personal organization", () => {
   it("reads the personal organization as the person's own plan", async () => {
     const { database } = await open();
-    await database.insert(user).values(people[0] as (typeof people)[number]);
+    await database.insert(user).values(firstPerson());
 
     const store = createBillingStore(source(database));
     expect(await store.context({ memberId: "member_personal_user-ada" })).toEqual({
@@ -148,7 +154,7 @@ describe("the billing owner of a personal organization", () => {
 
   it("finds no billing context for a missing membership", async () => {
     const { database } = await open();
-    await database.insert(user).values(people[0] as (typeof people)[number]);
+    await database.insert(user).values(firstPerson());
     await database.insert(organization).values({ id: "org-1", name: "Demo", slug: "demo" });
 
     const store = createBillingStore(source(database));

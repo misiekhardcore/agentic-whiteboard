@@ -101,9 +101,13 @@ describe("the help chunk table", () => {
 
     const above = await store.searchChunks({ embedding: embeddingOf(1, 0), limit: 5, floor: 0.5 });
     expect(above.map((row) => row.id)).toEqual([CHUNK_A, CHUNK_B]);
-    expect((above[0] as (typeof above)[number]).score).toBeGreaterThan(
-      (above[1] as (typeof above)[number]).score,
-    );
+
+    const [closest, next] = above;
+    if (closest === undefined || next === undefined) {
+      throw new Error("The search returned fewer rows than the test needs.");
+    }
+
+    expect(closest.score).toBeGreaterThan(next.score);
 
     const limited = await store.searchChunks({ embedding: embeddingOf(1, 0), limit: 1, floor: 0 });
     expect(limited.map((row) => row.id)).toEqual([CHUNK_A]);

@@ -274,12 +274,12 @@ describe("the agent's tool catalog", () => {
 
   it("asks the model for the workspace it acts on, and keeps only the request key for the run", () => {
     const definitions = catalogFor().catalog.definitions();
-    const shapeOfDefinition = (name: string) =>
-      fieldsOf(
-        definitions.find(
-          (definition) => definition.function.name === name,
-        ) as (typeof definitions)[number],
-      );
+    const shapeOfDefinition = (name: string) => {
+      const definition = definitions.find((candidate) => candidate.function.name === name);
+      if (definition === undefined) throw new Error(`The catalog has no tool named ${name}.`);
+
+      return fieldsOf(definition);
+    };
 
     expect(shapeOfDefinition("doc_read")).toEqual(["workspaceId", "view", "limit", "cursor"]);
     expect(shapeOfDefinition("doc_append")).toEqual(["workspaceId", "block"]);

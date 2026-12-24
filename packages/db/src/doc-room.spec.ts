@@ -97,7 +97,10 @@ describe("the document room store", () => {
       keys: ["workspace:ws-1"],
     });
 
-    await outbox.acknowledge((pending[0] as (typeof pending)[number]).id);
+    const [first] = pending;
+    if (first === undefined) throw new Error("The commit queued no outbox row.");
+
+    await outbox.acknowledge(first.id);
     expect(await outbox.pending(10)).toEqual([]);
   });
 

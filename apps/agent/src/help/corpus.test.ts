@@ -74,13 +74,19 @@ describe("the help corpus", () => {
 
     expect(chunks.length).toBeGreaterThan(1);
     expect(new Set(chunks.map((chunk) => chunk.anchor)).size).toBe(chunks.length);
-    expect((chunks[0] as (typeof chunks)[number]).anchor).toBe("a-long-section");
+
+    const [firstChunk, secondChunk] = chunks;
+    if (firstChunk === undefined || secondChunk === undefined) {
+      throw new Error("The page chunked into fewer pieces than the test needs.");
+    }
+
+    expect(firstChunk.anchor).toBe("a-long-section");
     for (const [index, chunk] of chunks.entries()) {
       expect(chunk.url).toBe(`/help/wrapping#${chunk.anchor}`);
       expect(chunk.anchor).toMatch(index === 0 ? /^a-long-section$/ : /^a-long-section-\d+$/);
     }
-    const firstLastParagraph = (chunks[0] as (typeof chunks)[number]).content.split("\n\n").at(-1);
-    expect((chunks[1] as (typeof chunks)[number]).content).toContain(firstLastParagraph as string);
+    const firstLastParagraph = firstChunk.content.split("\n\n").at(-1) ?? "";
+    expect(secondChunk.content).toContain(firstLastParagraph);
   });
 
   it("gives a chunk without a url nowhere to go", async () => {
