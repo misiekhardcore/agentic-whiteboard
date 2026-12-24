@@ -31,7 +31,7 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
-vi.mock("@/lib/db/schema", () => ({ stripeEvents: { id: "id" } }));
+vi.mock("@/lib/db/schema", () => ({ stripeEvents: { id: "id" }, user: {} }));
 
 import { POST } from "./route";
 
