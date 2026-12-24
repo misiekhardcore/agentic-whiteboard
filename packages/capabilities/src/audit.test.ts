@@ -70,7 +70,6 @@ describe("invoke records one audit row per call", () => {
       organizationId: "org-1",
       actorType: "PERSON",
       actorUserId: "user-1",
-      requestedByUserId: null,
       approvedByUserId: null,
       outcome: "SUCCEEDED",
       runId: null,
@@ -116,7 +115,7 @@ describe("invoke records one audit row per call", () => {
       type: "agent",
       runId: "run-1",
       organizationId: "org-1",
-      requestedByUserId: "user-1",
+      userId: "user-1",
     };
     const { context: ctx, rows } = context(agent, { approvedByUserId: "user-2" });
 
@@ -124,8 +123,7 @@ describe("invoke records one audit row per call", () => {
 
     expect(rows[0]).toMatchObject({
       actorType: "AGENT",
-      actorUserId: null,
-      requestedByUserId: "user-1",
+      actorUserId: "user-1",
       approvedByUserId: "user-2",
       runId: "run-1",
     });

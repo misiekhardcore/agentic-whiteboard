@@ -25,8 +25,7 @@ export const restoreWorkspace = defineCapability<
     return can(context.actor, "workspace_write", workspace) ? workspace : null;
   },
   run: async (context, _input, workspace) => {
-    const actorUserId =
-      context.actor.type === "user" ? context.actor.userId : context.actor.requestedByUserId;
+    const actorUserId = context.actor.userId;
 
     const limit = await workspaceLimitFor(context, { memberId: context.actor.memberId });
 

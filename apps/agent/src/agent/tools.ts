@@ -31,7 +31,7 @@ export type AgentRunContext = {
   workspaceId: string | null;
   organizationId: string;
   memberId: string;
-  requestedByUserId: string;
+  userId: string;
 };
 
 export type ToolCall = { id: string; name: string; args: unknown };
@@ -101,7 +101,7 @@ function actorFor(run: AgentRunContext): AgentActor {
     type: "agent",
     runId: run.runId,
     organizationId: run.organizationId,
-    requestedByUserId: run.requestedByUserId,
+    userId: run.userId,
     memberId: run.memberId,
   };
 }

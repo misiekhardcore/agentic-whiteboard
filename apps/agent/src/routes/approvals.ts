@@ -47,9 +47,9 @@ export function approvalsApp(service: AgentService) {
       const decidedByUserId =
         body.decidedByUserId !== undefined && body.decidedByUserId.length > 0
           ? body.decidedByUserId
-          : run.requestedByUserId;
+          : run.userId;
 
-      if (run.requestedByUserId !== decidedByUserId) {
+      if (run.userId !== decidedByUserId) {
         return c.json(
           { error: "Only the person this card was shown to can answer it." },
           403,

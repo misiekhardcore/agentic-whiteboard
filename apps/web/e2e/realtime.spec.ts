@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { signEs256, type Jwk } from "@v2/config/stack";
 
 import { joinFrame, socketUrl } from "../src/ui/changes/realtime-protocol";
@@ -60,10 +61,7 @@ test.describe("live changes over a real stack", () => {
     page,
   }) => {
     await signUp(page);
-    await page.goto("/dashboard/organization");
-    await page.getByLabel("Organization name").fill("Realtime Studio");
-    await page.getByRole("button", { name: "Create organization" }).click();
-    await expect(page.getByRole("heading", { name: "Realtime Studio" })).toBeVisible();
+    await createOrganization(page, "Realtime Studio");
 
     const second = await page.context().newPage();
     await second.goto("/dashboard/organization");
@@ -75,6 +73,169 @@ test.describe("live changes over a real stack", () => {
     await expect(page.getByText(`Invitation sent to ${invitee}.`)).toBeVisible();
 
     await expect(second.locator("#main").getByText(invitee, { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+  });
+
+  test("every signed-in page opens the realtime socket, and signed-out pages open none", async ({
+    page,
+    browser,
+  }) => {
+    await signUp(page);
+    const tokenRequests = recordTokenRequests(page);
+
+    for (const path of [
+      "/dashboard",
+      "/dashboard/billing",
+      "/dashboard/settings",
+      "/workspaces",
+      "/help",
+    ]) {
+      tokenRequests.length = 0;
+      await page.goto(path);
+      await expect.poll(() => tokenRequests.length, { timeout: 20_000 }).toBeGreaterThan(0);
+    }
+
+    const visitorContext = await browser.newContext();
+    try {
+      const visitor = await visitorContext.newPage();
+      const visitorTokens = recordTokenRequests(visitor);
+
+      for (const path of ["/", "/sign-in", "/sign-up", "/help"]) {
+        await visitor.goto(path);
+        await visitor.waitForLoadState("networkidle");
+      }
+      await visitor.waitForTimeout(500);
+      expect(visitorTokens).toEqual([]);
+    } finally {
+      await visitorContext.close();
+    }
+  });
+
+  test("an invitation page opens the socket for a signed-in person and none for a visitor", async ({
+    page,
+    browser,
+  }) => {
+    await signUp(page);
+    await createOrganization(page, `Invite Org ${randomUUID().slice(0, 8)}`);
+
+    const invitee = `invite-${randomUUID()}@example.com`;
+    await page.getByLabel("Email").fill(invitee);
+    await page.getByRole("button", { name: "Send invitation" }).click();
+    await expect(page.getByText(`Invitation sent to ${invitee}.`)).toBeVisible();
+
+    const invitations = await queryDb<{ id: string }>(
+      `select id from invitation where lower(email) = lower($1) order by created_at desc limit 1`,
+      [invitee],
+    );
+    const invitationId = invitations[0]?.id;
+    if (invitationId === undefined) throw new Error("The invitation row was not written.");
+
+    const signedInTokens = recordTokenRequests(page);
+    await page.goto(`/invite/${invitationId}`);
+    await expect.poll(() => signedInTokens.length, { timeout: 20_000 }).toBeGreaterThan(0);
+
+    const visitorContext = await browser.newContext();
+    try {
+      const visitor = await visitorContext.newPage();
+      const visitorTokens = recordTokenRequests(visitor);
+
+      await visitor.goto(`/invite/${invitationId}`);
+      await expect(visitor.getByRole("link", { name: "Sign in to accept" })).toBeVisible();
+      await visitor.waitForLoadState("networkidle");
+      await visitor.waitForTimeout(500);
+      expect(visitorTokens).toEqual([]);
+    } finally {
+      await visitorContext.close();
+    }
+  });
+
+  test("a workspace created in another tab reaches the dashboard and billing without a reload", async ({
+    page,
+  }) => {
+    await signUp(page);
+
+    const dashboard = await page.context().newPage();
+    await dashboard.goto("/dashboard");
+    await expect(
+      dashboard.getByRole("heading", { name: "What are we planning today?" }),
+    ).toBeVisible();
+
+    const billing = await page.context().newPage();
+    await billing.goto("/dashboard/billing");
+    await expect(billing.locator("dd").filter({ hasText: "0 of 3" })).toBeVisible();
+
+    await createWorkspace(page, "Live dashboard");
+
+    await expect(
+      dashboard.getByTestId("recent-workspaces").getByText("Live dashboard"),
+    ).toBeVisible({ timeout: 20_000 });
+    await expect(billing.locator("dd").filter({ hasText: "1 of 3" })).toBeVisible({
+      timeout: 20_000,
+    });
+  });
+
+  test("a rename and archive from another tab update the open workspace without a reload", async ({
+    page,
+  }) => {
+    await signUp(page);
+    await page.goto("/workspaces");
+    await createWorkspace(page, "Realtime room");
+
+    const second = await page.context().newPage();
+    await second.goto(page.url());
+    await expect(second.getByRole("heading", { name: "Realtime room" })).toBeVisible();
+
+    await page.getByLabel("Workspace name").fill("Realtime room renamed");
+    await page.getByRole("button", { name: "Rename" }).click();
+    await expect(page.getByRole("heading", { name: "Realtime room renamed" })).toBeVisible();
+    await expect(second.getByRole("heading", { name: "Realtime room renamed" })).toBeVisible({
+      timeout: 20_000,
+    });
+
+    await page.getByTestId("workspace-archive").click();
+    await expect(page.getByText("This workspace is archived")).toBeVisible();
+    await expect(second.getByText("This workspace is archived")).toBeVisible({ timeout: 20_000 });
+  });
+
+  test("a profile change in another tab reaches the settings page and header", async ({ page }) => {
+    await signUp(page, "Ada Old");
+
+    const second = await page.context().newPage();
+    await second.goto("/dashboard/settings");
+    await expect(second.getByRole("heading", { name: "Profile", level: 1 })).toBeVisible();
+
+    await page.goto("/dashboard/settings");
+    await page.getByLabel("Display name").fill("Ada New");
+    await page.getByRole("button", { name: "Save profile" }).click();
+    await expect(page.getByText("Profile saved.")).toBeVisible();
+
+    await expect(second.getByLabel("Display name")).toHaveValue("Ada New", { timeout: 20_000 });
+    await expect(second.getByRole("button", { name: "Organization menu" })).toContainText(
+      "Ada New",
+      { timeout: 20_000 },
+    );
+  });
+
+  test("an organization rename in another tab reaches the header on any signed-in page", async ({
+    page,
+  }) => {
+    await signUp(page);
+
+    const original = `Header Org ${randomUUID().slice(0, 8)}`;
+    await createOrganization(page, original);
+
+    const second = await page.context().newPage();
+    await second.goto("/workspaces");
+    await expect(second.getByRole("heading", { name: "Workspaces", exact: true })).toBeVisible();
+
+    const renamed = `${original} Renamed`;
+    await page.getByLabel("Organization name").fill(renamed);
+    await page.getByRole("button", { name: "Save organization" }).click();
+    await expect(page.getByText("Organization saved.")).toBeVisible();
+
+    await second.getByRole("button", { name: "Organization menu" }).click();
+    await expect(second.getByRole("menuitem").filter({ hasText: renamed })).toBeVisible({
       timeout: 20_000,
     });
   });
@@ -112,6 +273,29 @@ test.describe("live changes over a real stack", () => {
     }
   });
 });
+
+function recordTokenRequests(page: Page): string[] {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/realtime/token") requests.push(request.url());
+  });
+  return requests;
+}
+
+async function createOrganization(page: Page, name: string): Promise<void> {
+  await page.goto("/dashboard/organization");
+  await page.getByLabel("Organization name").fill(name);
+  await page.getByRole("button", { name: "Create organization" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+}
+
+async function createWorkspace(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name: "New workspace", exact: true }).click();
+  await page.getByLabel("Workspace name").fill(name);
+  await page.getByRole("button", { name: "Create workspace" }).click();
+  await page.waitForURL(/\/workspaces\/[^/]+$/);
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+}
 
 function token(privateJwk: Jwk, userId: string, ttlSeconds: number): string {
   return signEs256(

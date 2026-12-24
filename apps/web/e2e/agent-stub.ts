@@ -124,7 +124,7 @@ async function createOnCanvas(runId: string, text: string): Promise<ApplyAnswer 
         type: "agent",
         runId,
         organizationId: run.organization_id,
-        requestedByUserId: run.requested_by_user_id,
+        userId: run.requested_by_user_id,
         memberId: run.member_id,
       },
       idempotencyKey: `${runId}-e2e`.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 80),

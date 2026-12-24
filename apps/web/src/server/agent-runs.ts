@@ -17,13 +17,18 @@ import {
   CHAT_EDIT_MISSING,
   CHAT_RETRY_REFUSED,
   chatMessageIntent,
-  isAgentRunStatus,
   threadTitleFromMessage,
 } from "@v2/contracts";
 import { createAgentStore } from "@v2/db";
 import type { AgentRun, AgentStores } from "@v2/db";
 
-import { agentBaseUrl, agentHeaders } from "./agent-url";
+import {
+  answerApproval,
+  readAgentThread,
+  rewindThread,
+  stopAgentRun,
+  streamAgentTurn,
+} from "./agent-client";
 import { capabilityContext } from "./capability-context";
 import { databaseHandle } from "./database";
 import type { SessionActor } from "./identity/types";
@@ -148,19 +153,10 @@ async function rewindTranscript(
   conversationId: string,
   messageId: string,
 ): Promise<{ state: "ok" } | { state: "refused"; code: RefusalCode; message: string }> {
-  let response: Response;
+  let response: Awaited<ReturnType<typeof rewindThread>>;
 
   try {
-    response = await fetch(
-      `${agentBaseUrl()}/threads/${encodeURIComponent(conversationId)}/rewind`,
-      {
-        method: "POST",
-        headers: agentHeaders({ "content-type": "application/json" }),
-        body: JSON.stringify({ messageId }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
+    response = await rewindThread(conversationId, messageId);
   } catch {
     return {
       state: "refused",
@@ -171,17 +167,11 @@ async function rewindTranscript(
 
   if (response.ok) return { state: "ok" };
 
-  const body: unknown = await response.json().catch(() => null);
-  const code =
-    typeof body === "object" && body !== null && "code" in body && typeof body.code === "string"
-      ? body.code
-      : null;
-
-  if (code === "copied") {
+  if (response.code === "copied") {
     return { state: "refused", code: "conflict", message: CHAT_EDIT_COPIED };
   }
 
-  if (code === "busy") {
+  if (response.code === "busy") {
     return { state: "refused", code: "conflict", message: CHAT_EDIT_BUSY };
   }
 
@@ -381,7 +371,7 @@ async function openRun(input: {
       messageId: input.messageId,
       workspaceId: input.workspaceId,
       memberId: input.session.actor.memberId,
-      requestedByUserId: input.session.actor.userId,
+      userId: input.session.actor.userId,
     },
     new Date(),
   );
@@ -416,12 +406,7 @@ export async function forwardTurn(
 ): Promise<Response> {
   let upstream: Response;
   try {
-    upstream = await fetch(`${agentBaseUrl()}/turns`, {
-      method: "POST",
-      headers: agentHeaders({ "content-type": "application/json" }),
-      body: JSON.stringify(retry ? { runId, text, retry: true } : { runId, text }),
-      cache: "no-store",
-    });
+    upstream = await streamAgentTurn({ runId, text, retry });
   } catch {
     return Response.json(
       { error: "The agent service is not answering. Try again in a moment." },
@@ -467,20 +452,15 @@ async function readThread(conversationId: string, memberId: string): Promise<Thr
   const latest = await agentStore().latestRunForConversation(conversationId, memberId);
 
   try {
-    const response = await fetch(
-      `${agentBaseUrl()}/threads/${encodeURIComponent(conversationId)}`,
-      { headers: agentHeaders(), cache: "no-store", signal: AbortSignal.timeout(3_000) },
-    );
+    const result = await readAgentThread(conversationId);
 
-    if (!response.ok) {
+    if (!result.ok) {
       return { state: "unavailable", message: "The agent service did not answer." };
     }
 
-    const thread = (await response.json()) as AgentThread;
-
     return {
       state: "ready",
-      thread: { ...thread, runId: thread.runId ?? latest?.id ?? null },
+      thread: { ...result.thread, runId: result.thread.runId ?? latest?.id ?? null },
     };
   } catch {
     return { state: "unavailable", message: "The agent service is not running." };
@@ -500,19 +480,14 @@ export async function decideApproval(
   parked: { runId: string; toolCallId: string },
   decision: ApprovalDecision,
 ): Promise<ApprovalAnswer> {
-  let response: Response;
+  let outcome: Awaited<ReturnType<typeof answerApproval>>;
+
   try {
-    response = await fetch(`${agentBaseUrl()}/approvals/decision`, {
-      method: "POST",
-      headers: agentHeaders({ "content-type": "application/json" }),
-      body: JSON.stringify({
-        ...decision,
-        runId: parked.runId,
-        toolCallId: parked.toolCallId,
-        decidedByUserId: session.actor.userId,
-      }),
-      cache: "no-store",
-      signal: AbortSignal.timeout(60_000),
+    outcome = await answerApproval({
+      ...decision,
+      runId: parked.runId,
+      toolCallId: parked.toolCallId,
+      decidedByUserId: session.actor.userId,
     });
   } catch {
     return {
@@ -522,49 +497,17 @@ export async function decideApproval(
     };
   }
 
-  const body: unknown = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    return {
-      state: "refused",
-      httpStatus: response.status,
-      message:
-        typeof body === "object" &&
-        body !== null &&
-        "error" in body &&
-        typeof body.error === "string"
-          ? body.error
-          : "This approval could not be answered.",
-    };
+  if (!outcome.ok) {
+    return { state: "refused", httpStatus: outcome.status, message: outcome.error };
   }
 
-  const status =
-    typeof body === "object" && body !== null && "status" in body ? body.status : undefined;
-
-  if (!isAgentRunStatus(status)) {
-    return {
-      state: "refused",
-      httpStatus: 502,
-      message: "The agent service answered the approval without a run status.",
-    };
-  }
-
-  return { state: "answered", runStatus: status };
+  return { state: "answered", runStatus: outcome.status };
 }
 
 async function stopAgentService(runId: string): Promise<AgentRunStatus | null> {
   try {
-    const response = await fetch(`${agentBaseUrl()}/runs/${encodeURIComponent(runId)}/stop`, {
-      method: "POST",
-      headers: agentHeaders(),
-      cache: "no-store",
-      signal: AbortSignal.timeout(3_000),
-    });
-
-    if (!response.ok) return null;
-
-    const body = (await response.json()) as { status?: AgentRunStatus };
-    return body.status ?? "stopped";
+    const result = await stopAgentRun(runId);
+    return result.ok ? result.status : null;
   } catch (error) {
     console.error("[agent] stop request failed", error);
     return null;

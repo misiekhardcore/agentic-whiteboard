@@ -19,7 +19,6 @@ import type { BillingGateway } from "./billing/types";
 export type AuditSubject = {
   actorType: AuditActorType;
   actorUserId: string | null;
-  requestedByUserId: string | null;
   approvedByUserId: string | null;
   runId: string | null;
   proposalId: string | null;

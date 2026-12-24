@@ -14,12 +14,14 @@ import { updateProfileAction } from "../actions";
 import { EMPTY_UPDATE_PROFILE_FORM_STATE } from "../formState";
 
 import { initialsOf } from "@/src/ui/initials";
+import { useSyncedState } from "@/src/ui/useSyncedState";
 
 export function ProfileForm({ profile }: { profile: PersonProfile }) {
   const [state, formAction, pending] = useActionState(
     updateProfileAction,
     EMPTY_UPDATE_PROFILE_FORM_STATE,
   );
+  const [name, setName] = useSyncedState(profile.name, undefined);
 
   return (
     <form action={formAction} className="stack">
@@ -42,7 +44,8 @@ export function ProfileForm({ profile }: { profile: PersonProfile }) {
             id="profile-name"
             name="name"
             autoComplete="name"
-            defaultValue={profile.name}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
             maxLength={PROFILE_NAME_MAX}
             required
           />

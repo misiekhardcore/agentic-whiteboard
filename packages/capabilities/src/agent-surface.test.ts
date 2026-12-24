@@ -19,7 +19,7 @@ const agent: Actor = {
   type: "agent",
   runId: "run-1",
   organizationId: "org-1",
-  requestedByUserId: "user-1",
+  userId: "user-1",
 };
 
 type AnsweringCapability = (typeof capabilities)[number] & { name: keyof typeof AGENT_ANSWERS };

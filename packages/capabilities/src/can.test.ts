@@ -15,7 +15,7 @@ const agent = (organizationId: string, memberId = `member-${organizationId}`): A
   type: "agent",
   runId: "run-1",
   organizationId,
-  requestedByUserId: "user-1",
+  userId: "user-1",
   memberId,
 });
 

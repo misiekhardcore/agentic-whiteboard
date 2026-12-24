@@ -65,7 +65,7 @@ describe("doc_connection", () => {
       type: "agent",
       runId: "run-1",
       organizationId: "org-1",
-      requestedByUserId: person.userId,
+      userId: person.userId,
     };
 
     const result = await invoke(docConnection, context(agent), { workspaceId: "ws-1" });

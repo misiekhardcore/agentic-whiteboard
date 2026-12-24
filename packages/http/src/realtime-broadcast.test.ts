@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { broadcastChanges, BROADCAST_TIMEOUT_MS } from "./broadcast";
+import { broadcastChanges, BROADCAST_TIMEOUT_MS } from "./realtime-broadcast";
 
 const target = { url: "http://127.0.0.1:8000", key: "sb_secret_server" };
 
@@ -10,16 +10,15 @@ const batches = [
 ];
 
 type Call = { url: string; init: RequestInit };
+type FetchInput = Parameters<typeof fetch>[0];
+type FakeFetch = (input: FetchInput, init?: RequestInit) => Promise<Response>;
 
-function urlOf(input: RequestInfo | URL): string {
+function urlOf(input: FetchInput): string {
   if (typeof input === "string") return input;
   return input instanceof URL ? input.toString() : input.url;
 }
 
-function recorder(status = 202): {
-  calls: Call[];
-  fetchImpl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
-} {
+function recorder(status = 202): { calls: Call[]; fetchImpl: FakeFetch } {
   const calls: Call[] = [];
 
   return {
@@ -95,12 +94,13 @@ describe("broadcastChanges", () => {
     await expect(broadcastChanges(batches, target, { fetchImpl })).resolves.toBe("failed");
   });
 
-  it("sends nothing when there is no stack to send to", async () => {
+  it("sends nothing when there is no stack to send to or nothing to announce", async () => {
     const { calls, fetchImpl } = recorder();
 
     await expect(broadcastChanges(batches, { url: "", key: "" }, { fetchImpl })).resolves.toBe(
       "skipped",
     );
+    await expect(broadcastChanges([], target, { fetchImpl })).resolves.toBe("skipped");
     expect(calls).toHaveLength(0);
   });
 });

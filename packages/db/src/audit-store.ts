@@ -55,7 +55,6 @@ export async function recordChange(executor: AuditExecutor, change: AuditChange)
     kind: change.kind,
     actorType: change.actorType,
     actorUserId: change.actorUserId,
-    requestedByUserId: change.requestedByUserId,
     approvedByUserId: change.approvedByUserId,
     outcome: change.outcome,
     durationMs: change.durationMs,

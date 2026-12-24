@@ -2,7 +2,7 @@ import type { ChatThreadReader } from "@v2/capabilities";
 import { createThreadStore } from "@v2/db";
 import type { ThreadRecord, ThreadStore } from "@v2/db";
 
-import { agentBaseUrl, agentHeaders } from "./agent-url";
+import { deleteAgentThread, forkThread } from "./agent-client";
 import { databaseHandle } from "./database";
 
 let store: ThreadStore | null = null;
@@ -36,22 +36,17 @@ function recordOf(row: ThreadRecord) {
 }
 
 async function deleteTranscriptAndRow(id: string): Promise<void> {
-  let response: Response;
+  let result: Awaited<ReturnType<typeof deleteAgentThread>>;
 
   try {
-    response = await fetch(`${agentBaseUrl()}/threads/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-      headers: agentHeaders(),
-      cache: "no-store",
-      signal: AbortSignal.timeout(5_000),
-    });
+    result = await deleteAgentThread(id);
   } catch {
     throw new Error(
       "The agent service is not answering, so the chat and its transcript were not removed.",
     );
   }
 
-  if (!response.ok) {
+  if (!result.ok) {
     throw new Error("The chat could not be deleted. Nothing was removed; try again.");
   }
 }
@@ -73,40 +68,21 @@ export function threadGateway(): ChatThreadReader {
     },
 
     async fork({ newThreadId, threadId, messageId }) {
-      let response: Response;
+      let result: Awaited<ReturnType<typeof forkThread>>;
 
       try {
-        response = await fetch(
-          `${agentBaseUrl()}/threads/${encodeURIComponent(newThreadId)}/fork`,
-          {
-            method: "POST",
-            headers: agentHeaders({ "content-type": "application/json" }),
-            body: JSON.stringify({ sourceThreadId: threadId, messageId }),
-            cache: "no-store",
-            signal: AbortSignal.timeout(10_000),
-          },
-        );
+        result = await forkThread({ newThreadId, sourceThreadId: threadId, messageId });
       } catch {
         throw new Error("The agent service is not answering, so the branch was not made.");
       }
 
-      if (response.status === 404) return { ok: false, reason: "missing" };
-      if (response.status === 409) return { ok: false, reason: "unfinished" };
-
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
+      if (!result.ok) {
+        if (result.status === 404) return { ok: false, reason: "missing" };
+        if (result.status === 409) return { ok: false, reason: "unfinished" };
         throw new Error("The branch could not be made. Nothing changed; try again.");
       }
 
-      const title =
-        typeof body === "object" &&
-        body !== null &&
-        "title" in body &&
-        typeof body.title === "string"
-          ? body.title
-          : "New chat";
-
-      return { ok: true, title };
+      return { ok: true, title: result.title };
     },
 
     async rename(input) {

@@ -23,7 +23,7 @@ const agent: Actor = {
   type: "agent",
   runId: "run-1",
   organizationId: "org-1",
-  requestedByUserId: "user-1",
+  userId: "user-1",
 };
 
 const workspace: WorkspaceRecord = {
@@ -122,7 +122,7 @@ describe("workspace_move", () => {
 
     expect(moves[0]).toMatchObject({
       actorUserId: "user-1",
-      audit: auditMatching({ actorType: "AGENT", requestedByUserId: "user-1", runId: "run-1" }),
+      audit: auditMatching({ actorType: "AGENT", actorUserId: "user-1", runId: "run-1" }),
     });
   });
 

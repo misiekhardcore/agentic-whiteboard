@@ -136,7 +136,7 @@ export function contextOf(run: AgentRun): AgentRunContext {
     workspaceId: run.workspaceId,
     organizationId: run.organizationId,
     memberId: run.memberId,
-    requestedByUserId: run.requestedByUserId,
+    userId: run.userId,
   };
 }
 

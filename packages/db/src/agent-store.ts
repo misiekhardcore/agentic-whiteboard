@@ -16,7 +16,7 @@ export type AgentRun = {
   workspaceId: string | null;
   organizationId: string;
   memberId: string;
-  requestedByUserId: string;
+  userId: string;
   status: AgentRunStatus;
   abortReason: string | null;
   leaseHolder: string | null;
@@ -33,7 +33,7 @@ export type NewRun = {
   messageId: string;
   workspaceId: string | null;
   memberId: string;
-  requestedByUserId: string;
+  userId: string;
 };
 
 export type Usage = { inputTokens: number; outputTokens: number };
@@ -91,7 +91,7 @@ function asRun(row: AgentRunRow, organizationId: string): AgentRun {
     workspaceId: row.workspaceId,
     organizationId,
     memberId: row.memberId,
-    requestedByUserId: row.requestedByUserId,
+    userId: row.userId,
     status: row.status as AgentRunStatus,
     abortReason: row.abortReason,
     leaseHolder: row.leaseHolder,

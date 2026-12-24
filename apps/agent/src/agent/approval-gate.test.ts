@@ -28,7 +28,7 @@ const run: AgentRunContext = {
   workspaceId: "ws-1",
   organizationId: "org-1",
   memberId: "member-1",
-  requestedByUserId: "user-ada",
+  userId: "user-ada",
 };
 
 const brief: DocProjection = {
@@ -216,7 +216,7 @@ describe("a parked call", () => {
         actorUserId: "user-ada",
         audit: auditMatching({
           actorType: "AGENT",
-          requestedByUserId: "user-ada",
+          actorUserId: "user-ada",
           runId: "run-1",
           approvedByUserId: "user-ada",
         }),

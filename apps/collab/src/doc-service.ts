@@ -1,7 +1,15 @@
+import { randomUUID } from "node:crypto";
+
 import { Server } from "@hocuspocus/server";
 import { getRequestListener } from "@hono/node-server";
-import { auditSummary, readApplyRequest, RoomOwnerError } from "@v2/contracts";
-import type { Actor, AuditChange, AuditSummary } from "@v2/contracts";
+import {
+  auditSummary,
+  CHANGE_KEYS,
+  readApplyRequest,
+  RoomOwnerError,
+  topicForOrganization,
+} from "@v2/contracts";
+import type { Actor, AuditChange, AuditSummary, ChangeAnnouncement } from "@v2/contracts";
 import type { DocSnapshotStore, RoomLeaseStore } from "@v2/db/doc-room";
 import { statusForRoomOwnerError } from "@v2/http";
 import { createApp, serviceAuth } from "@v2/http/app";
@@ -17,9 +25,11 @@ import {
   revokeDoc,
 } from "./doc-blocks";
 import { createDocChangeTracker } from "./doc-changes";
-import type { DocChange } from "./doc-changes";
+import type { DocChange, DocChangeTracker } from "./doc-changes";
 import { createRoomLeases } from "./lease";
+import type { RoomLeases } from "./lease";
 import { createRevisionTracker, DEFAULT_REVISION_DEBOUNCE_MS } from "./revision";
+import type { RevisionTracker } from "./revision";
 import { authorizeDocConnection, connectionIsReadOnly } from "./token-gate";
 
 export type DocContext = {
@@ -43,6 +53,7 @@ export function createDocService({
   secret,
   instanceId,
   log,
+  dispatcher,
   debounceMs = 5_000,
   maxDebounceMs = 30_000,
   leaseSeconds = 30,
@@ -54,6 +65,7 @@ export function createDocService({
   secret: string;
   instanceId: string;
   log: (message: string) => void;
+  dispatcher?: { kick(): void };
   debounceMs?: number;
   maxDebounceMs?: number;
   leaseSeconds?: number;
@@ -149,6 +161,7 @@ export function createDocService({
         roomId: documentName,
         state: Y.encodeStateAsUpdate(document),
         pending: personChanges(changes.flush(documentName, "DOC_EDITED")),
+        dispatcher,
       });
       log(`stored ${documentName} at revision ${revisionOf(document)}`);
     },
@@ -306,32 +319,35 @@ export function createDocService({
           if (outcome === undefined)
             throw new Error("The apply transaction did not produce a result.");
 
-          if (outcome.applied > 0) revisions.markClean(roomId);
+          if (outcome.applied > 0) {
+            revisions.markClean(roomId);
 
-          const summary = auditSummary({
-            added: outcome.added.length,
-            modified: outcome.modified.length,
-            ids: [...outcome.added, ...outcome.modified],
-          });
+            const summary = auditSummary({
+              added: outcome.added.length,
+              modified: outcome.modified.length,
+              ids: [...outcome.added, ...outcome.modified],
+            });
 
-          await saveDocument({
-            snapshots,
-            roomId,
-            state: Y.encodeStateAsUpdate(room.document),
-            pending:
-              summary === null
-                ? []
-                : [
-                    actorChange({
-                      actor: body.actor,
-                      kind: "DOC_EDITED",
-                      summary,
-                      transactionId: body.idempotencyKey,
-                      proposalId: body.proposalId,
-                      approvedByUserId: body.approvedByUserId,
-                    }),
-                  ],
-          });
+            await saveDocument({
+              snapshots,
+              roomId,
+              state: Y.encodeStateAsUpdate(room.document),
+              pending:
+                summary === null
+                  ? []
+                  : [
+                      actorChange({
+                        actor: body.actor,
+                        kind: "DOC_EDITED",
+                        summary,
+                        transactionId: body.idempotencyKey,
+                        proposalId: body.proposalId,
+                        approvedByUserId: body.approvedByUserId,
+                      }),
+                    ],
+              dispatcher,
+            });
+          }
           log(`applied ${outcome.applied} operation(s) to ${roomId}`);
           return c.json(outcome);
         } finally {
@@ -383,6 +399,7 @@ export function createDocService({
             roomId,
             state: Y.encodeStateAsUpdate(room.document),
             pending: personChanges(changes.flush(roomId, "DOC_SAVED")),
+            dispatcher,
           });
           log(`saved ${roomId} at revision ${revision}`);
           return c.json({ revision });
@@ -528,8 +545,7 @@ type PendingDocChange = {
   kind: "DOC_EDITED" | "DOC_SAVED";
   organizationId: string;
   actorType: "PERSON" | "AGENT";
-  actorUserId: string | null;
-  requestedByUserId: string | null;
+  actorUserId: string;
   approvedByUserId: string | null;
   runId: string | null;
   proposalId: string | null;
@@ -543,7 +559,6 @@ function personChanges(changes: readonly DocChange[]): PendingDocChange[] {
     organizationId: change.organizationId,
     actorType: "PERSON",
     actorUserId: change.actorUserId,
-    requestedByUserId: null,
     approvedByUserId: null,
     runId: null,
     proposalId: null,
@@ -564,8 +579,7 @@ function actorChange(input: {
     kind: input.kind,
     organizationId: input.actor.organizationId,
     actorType: input.actor.type === "user" ? "PERSON" : "AGENT",
-    actorUserId: input.actor.type === "user" ? input.actor.userId : null,
-    requestedByUserId: input.actor.type === "agent" ? input.actor.requestedByUserId : null,
+    actorUserId: input.actor.userId,
     approvedByUserId: input.actor.type === "agent" ? input.approvedByUserId : null,
     runId: input.actor.type === "agent" ? input.actor.runId : null,
     proposalId: input.proposalId,
@@ -579,6 +593,7 @@ async function saveDocument(input: {
   roomId: string;
   state: Uint8Array;
   pending: readonly PendingDocChange[];
+  dispatcher?: { kick(): void };
 }): Promise<void> {
   if (input.pending.length === 0) {
     await input.snapshots.save(input.roomId, input.state);
@@ -586,6 +601,8 @@ async function saveDocument(input: {
   }
 
   const target = await input.snapshots.workspaceOf(input.roomId);
+  const commitId =
+    input.pending.find((entry) => entry.transactionId !== null)?.transactionId ?? randomUUID();
   const rows: AuditChange[] = input.pending.map((entry) => ({
     surface: "DOC",
     kind: entry.kind,
@@ -594,7 +611,6 @@ async function saveDocument(input: {
     targetSurfaceId: input.roomId,
     actorType: entry.actorType,
     actorUserId: entry.actorUserId,
-    requestedByUserId: entry.requestedByUserId,
     approvedByUserId: entry.approvedByUserId,
     outcome: "SUCCEEDED",
     durationMs: null,
@@ -603,10 +619,23 @@ async function saveDocument(input: {
     summary: entry.summary,
     details: null,
     reverts: null,
-    transactionId: entry.transactionId,
+    transactionId: entry.transactionId ?? commitId,
   }));
 
-  await input.snapshots.saveWithChanges(input.roomId, input.state, rows);
+  const first = input.pending[0];
+  let announcement: ChangeAnnouncement | undefined;
+  if (target !== null && first !== undefined) {
+    const key = CHANGE_KEYS.workspace(target.workspaceId);
+    announcement = {
+      surface: "DOC",
+      transactionId: commitId,
+      topic: topicForOrganization(target.organizationId, first.actorUserId),
+      keys: [key],
+    };
+  }
+
+  await input.snapshots.saveWithChanges(input.roomId, input.state, rows, announcement);
+  if (announcement !== undefined) input.dispatcher?.kick();
 }
 
 export type DocService = ReturnType<typeof createDocService>;

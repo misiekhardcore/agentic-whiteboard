@@ -69,13 +69,14 @@ export type {
   ChatThreadPage,
   ChatThreadSummary,
 } from "./chat";
-export type { Change, ChangeBatch } from "./changes";
+export type { Change, ChangeAnnouncement, ChangeBatch } from "./changes";
 export {
   ORGANIZATION_TOPIC_PREFIX,
   CHANGE_KEYS,
   changesByTopic,
   PERSON_TOPIC_PREFIX,
   topicForChange,
+  topicForOrganization,
 } from "./changes";
 export {
   CANVAS_AGENT_ACTION_FIELD,

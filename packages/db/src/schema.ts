@@ -196,9 +196,6 @@ export const workspaceActivity = pgTable(
     kind: text("kind").notNull(),
     actorType: text("actor_type").notNull().default("PERSON"),
     actorUserId: text("actor_user_id").references(() => user.id, { onDelete: "set null" }),
-    requestedByUserId: text("requested_by_user_id").references(() => user.id, {
-      onDelete: "set null",
-    }),
     approvedByUserId: text("approved_by_user_id").references(() => user.id, {
       onDelete: "set null",
     }),
@@ -480,7 +477,7 @@ export const agentRun = pgTable(
     memberId: text("member_id")
       .notNull()
       .references(() => member.id, { onDelete: "cascade" }),
-    requestedByUserId: text("requested_by_user_id").notNull(),
+    userId: text("requested_by_user_id").notNull(),
     status: text("status").notNull().default("running"),
     abortReason: text("abort_reason"),
     leaseHolder: text("lease_holder"),
@@ -527,3 +524,22 @@ export const helpChunk = pgTable(
 
 export type HelpIndexRecordRow = typeof helpIndexRecord.$inferSelect;
 export type HelpChunkRow = typeof helpChunk.$inferSelect;
+
+export const changeOutbox = pgTable(
+  "change_outbox",
+  {
+    id: text("id").primaryKey(),
+    surface: text("surface").notNull(),
+    transactionId: text("transaction_id").notNull(),
+    topic: text("topic").notNull(),
+    keys: jsonb("keys").$type<string[]>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("change_outbox_surface_transaction_idx").on(table.surface, table.transactionId),
+    index("change_outbox_pending_idx")
+      .on(table.createdAt)
+      .where(sql`${table.deliveredAt} is null`),
+  ],
+);
