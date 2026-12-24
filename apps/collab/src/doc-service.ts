@@ -25,11 +25,9 @@ import {
   revokeDoc,
 } from "./doc-blocks";
 import { createDocChangeTracker } from "./doc-changes";
-import type { DocChange, DocChangeTracker } from "./doc-changes";
+import type { DocChange } from "./doc-changes";
 import { createRoomLeases } from "./lease";
-import type { RoomLeases } from "./lease";
 import { createRevisionTracker, DEFAULT_REVISION_DEBOUNCE_MS } from "./revision";
-import type { RevisionTracker } from "./revision";
 import { authorizeDocConnection, connectionIsReadOnly } from "./token-gate";
 
 export type DocContext = {
