@@ -33,9 +33,9 @@ export function createIdentityVerifier({
   audience,
 }: {
   jwksUrl: string | URL;
+  issuer: string;
+  audience: string;
   fetch?: FetchLike;
-  issuer?: string;
-  audience?: string;
 }): IdentityVerifier {
   const keySet = createRemoteJWKSet(
     new URL(jwksUrl),
@@ -47,8 +47,8 @@ export function createIdentityVerifier({
       try {
         const { payload } = await jwtVerify(token, keySet, {
           algorithms: [...SIGNING_ALGORITHMS],
-          ...(issuer === undefined ? {} : { issuer }),
-          ...(audience === undefined ? {} : { audience }),
+          issuer,
+          audience,
         });
 
         return actorFromClaims(payload);

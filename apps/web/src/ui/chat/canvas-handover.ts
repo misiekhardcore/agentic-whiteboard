@@ -1,5 +1,3 @@
-import type { UIMessage } from "ai";
-
 export type CanvasHandoverRecords = {
   shapes: unknown[];
   bindings: unknown[];
@@ -12,19 +10,24 @@ export type CanvasHandover = {
   revision?: number;
 };
 
-type PartView = {
+export type ToolPart = {
   type: string;
   toolName?: unknown;
   toolCallId?: unknown;
   state?: unknown;
+  input?: unknown;
   output?: unknown;
+};
+
+export type ToolPartMessage = {
+  parts: readonly ToolPart[];
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function toolNameOf(part: PartView): string | null {
+function toolNameOf(part: ToolPart): string | null {
   if (part.type === "dynamic-tool") {
     return typeof part.toolName === "string" ? part.toolName : null;
   }
@@ -41,15 +44,14 @@ function recordsOf(value: unknown): CanvasHandoverRecords | null {
   return { shapes, bindings, remove };
 }
 
-export function canvasHandoverOf(part: UIMessage["parts"][number]): CanvasHandover | null {
-  const view = part as PartView;
-  const toolName = toolNameOf(view);
+export function canvasHandoverOf(part: ToolPart): CanvasHandover | null {
+  const toolName = toolNameOf(part);
 
   if (toolName === null || !toolName.startsWith("canvas_")) return null;
-  if (view.state !== "output-available") return null;
-  if (typeof view.toolCallId !== "string") return null;
+  if (part.state !== "output-available") return null;
+  if (typeof part.toolCallId !== "string") return null;
 
-  const output = view.output;
+  const output = part.output;
   if (!isRecord(output) || output.mode !== "client") return null;
   if (typeof output.actionId !== "string") return null;
 
@@ -63,7 +65,7 @@ export function canvasHandoverOf(part: UIMessage["parts"][number]): CanvasHandov
   };
 }
 
-export function canvasHandoversOf(messages: readonly UIMessage[]): CanvasHandover[] {
+export function canvasHandoversOf(messages: readonly ToolPartMessage[]): CanvasHandover[] {
   const handovers: CanvasHandover[] = [];
 
   for (const message of messages) {

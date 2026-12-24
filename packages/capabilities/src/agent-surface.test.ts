@@ -113,9 +113,8 @@ describe("how the agent is answered instead of acting", () => {
   });
 
   it("answers a person's call with the operation, never the agent's text", async () => {
-    const docSave = capabilities.find(
-      (candidate) => candidate.name === "doc_save",
-    ) as (typeof capabilities)[number];
+    const docSave = capabilities.find((candidate) => candidate.name === "doc_save");
+    if (docSave === undefined) throw new Error("expected the capabilities to include doc_save");
     const result = await docSave.call.invoke(
       {
         ...context(person),
