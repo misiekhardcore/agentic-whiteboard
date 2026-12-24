@@ -13,20 +13,17 @@ export function limitKindOf(error: unknown): ProviderLimit | null {
   let current: unknown = error;
 
   for (let depth = 0; depth < 6 && current !== null && typeof current === "object"; depth += 1) {
-    const record = current as {
-      status?: unknown;
-      statusCode?: unknown;
-      message?: unknown;
-      cause?: unknown;
-    };
+    const status = "status" in current ? current.status : undefined;
+    const statusCode = "statusCode" in current ? current.statusCode : undefined;
+    const message =
+      "message" in current && typeof current.message === "string" ? current.message : "";
 
-    const status = record.status ?? record.statusCode;
-    const message = typeof record.message === "string" ? record.message : "";
+    const value = status ?? statusCode;
 
-    if (SIZE_LIMIT.test(message) || status === 413) return "size";
-    if (RATE_LIMIT.test(message) || status === 429) return "rate";
+    if (SIZE_LIMIT.test(message) || value === 413) return "size";
+    if (RATE_LIMIT.test(message) || value === 429) return "rate";
 
-    current = record.cause;
+    current = "cause" in current ? current.cause : undefined;
   }
 
   return null;
@@ -36,22 +33,24 @@ function headerFrom(error: unknown, name: string): string | null {
   let current: unknown = error;
 
   for (let depth = 0; depth < 6 && current !== null && typeof current === "object"; depth += 1) {
-    const headers = (current as { headers?: unknown }).headers;
+    const headers = "headers" in current ? current.headers : undefined;
 
     if (typeof headers === "object" && headers !== null) {
-      const read = (headers as { get?: unknown }).get;
+      const read = "get" in headers ? headers.get : undefined;
 
       if (typeof read === "function") {
-        const value = (read as (key: string) => unknown).call(headers, name);
+        const value: unknown = read.call(headers, name);
         if (typeof value === "string" && value.length > 0) return value;
       }
 
-      const plain = headers as Record<string, unknown>;
-      const value = plain[name] ?? plain[name.toLowerCase()];
+      const entry = Object.entries(headers).find(
+        ([key]) => key === name || key === name.toLowerCase(),
+      );
+      const value: unknown = entry?.[1];
       if (typeof value === "string" && value.length > 0) return value;
     }
 
-    current = (current as { cause?: unknown }).cause;
+    current = "cause" in current ? current.cause : undefined;
   }
 
   return null;
@@ -74,7 +73,7 @@ export function messageChain(error: unknown): string {
 
   for (let depth = 0; depth < 6 && current instanceof Error; depth += 1) {
     messages.push(current.message);
-    current = (current as { cause?: unknown }).cause;
+    current = "cause" in current ? current.cause : undefined;
   }
 
   return messages.join(" | ");

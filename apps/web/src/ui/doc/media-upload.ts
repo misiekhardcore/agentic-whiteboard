@@ -29,11 +29,14 @@ export async function uploadImage({
     return { ok: false, error: CONNECTION_REFUSED };
   }
 
-  const body = (await response.json().catch(() => ({}))) as { id?: unknown; error?: unknown };
+  const body: unknown = await response.json().catch(() => ({}));
+  const id = typeof body === "object" && body !== null && "id" in body ? body.id : undefined;
+  const error =
+    typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
 
-  if (!response.ok || typeof body.id !== "string") {
-    return { ok: false, error: typeof body.error === "string" ? body.error : NO_ANSWER };
+  if (!response.ok || typeof id !== "string") {
+    return { ok: false, error: typeof error === "string" ? error : NO_ANSWER };
   }
 
-  return { ok: true, id: body.id, url: mediaUrl(body.id) };
+  return { ok: true, id, url: mediaUrl(id) };
 }

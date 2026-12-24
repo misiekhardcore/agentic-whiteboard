@@ -39,13 +39,11 @@ const SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = [
 ];
 
 function planIdOf(value: string): PlanId {
-  return (PLAN_IDS as readonly string[]).includes(value) ? (value as PlanId) : DEFAULT_PLAN_ID;
+  return PLAN_IDS.find((plan) => plan === value) ?? DEFAULT_PLAN_ID;
 }
 
 function statusOf(value: string): SubscriptionStatus {
-  return (SUBSCRIPTION_STATUSES as readonly string[]).includes(value)
-    ? (value as SubscriptionStatus)
-    : "incomplete";
+  return SUBSCRIPTION_STATUSES.find((status) => status === value) ?? "incomplete";
 }
 
 function roleOf(value: string | null): Role | null {

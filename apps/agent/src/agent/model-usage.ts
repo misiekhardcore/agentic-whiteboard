@@ -21,7 +21,9 @@ function tokenCount(value: unknown): number | null {
 }
 
 function objectOf(value: unknown): Record<string, unknown> | null {
-  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value))
+    : null;
 }
 
 function cachedCountOf(reported: Record<string, unknown>): number {
@@ -61,10 +63,9 @@ export function usageOf(message: BaseMessage): ModelCallUsage | null {
     };
   }
 
-  const metadata = message.response_metadata;
-  if (typeof metadata !== "object" || metadata === null) return null;
+  const reported = objectOf(message.response_metadata);
+  if (reported === null) return null;
 
-  const reported = metadata as Record<string, unknown>;
   return providerUsageOf(reported.tokenUsage) ?? providerUsageOf(reported.usage);
 }
 
@@ -75,7 +76,7 @@ function errorChain(error: unknown): unknown[] {
   for (let depth = 0; depth < 6 && current !== null && current !== undefined; depth += 1) {
     chain.push(current);
     if (typeof current !== "object") break;
-    current = (current as { cause?: unknown }).cause;
+    current = "cause" in current ? current.cause : undefined;
   }
 
   return chain;
@@ -85,9 +86,10 @@ export function errorStatusOf(error: unknown): number | null {
   for (const current of errorChain(error)) {
     if (typeof current !== "object" || current === null) continue;
 
-    const record = current as { status?: unknown; statusCode?: unknown };
-    for (const status of [record.status, record.statusCode]) {
-      if (typeof status === "number" && Number.isFinite(status)) return status;
+    const status = "status" in current ? current.status : undefined;
+    const statusCode = "statusCode" in current ? current.statusCode : undefined;
+    for (const candidate of [status, statusCode]) {
+      if (typeof candidate === "number" && Number.isFinite(candidate)) return candidate;
     }
   }
 

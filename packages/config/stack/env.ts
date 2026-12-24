@@ -66,6 +66,16 @@ const REALTIME_ENC_KEY_BYTES = 8;
 const SECRET_KEY_BASE_BYTES = 48;
 const INTERNAL_SECRET_BYTES = 32;
 
+function requiredStackValue(stack: Record<string, string>, name: string): string {
+  const value = stack[name];
+  if (value === undefined) throw new Error(`${name} is missing from the stack environment.`);
+  return value;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function quote(value: string): string {
   if (value.includes("'")) return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
   if (/["\\]/.test(value)) return `'${value}'`;
@@ -86,8 +96,10 @@ export function mergeEnvironmentText(text: string, entries: EnvironmentEntry[]):
   for (const line of lines) {
     const name = keyOf(line);
 
-    if (name !== undefined && pending.has(name)) {
-      written.push(`${name}=${quote(pending.get(name) as string)}`);
+    const value = name === undefined ? undefined : pending.get(name);
+
+    if (name !== undefined && value !== undefined) {
+      written.push(`${name}=${quote(value)}`);
       pending.delete(name);
     } else {
       written.push(line);
@@ -106,17 +118,16 @@ export function mergeEnvironmentText(text: string, entries: EnvironmentEntry[]):
 
 export function keyPair(): SigningKey {
   const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  const jwk = privateKey.export({ format: "jwk" }) as {
-    x?: string;
-    y?: string;
-    d?: string;
-  };
+  const jwk: unknown = privateKey.export({ format: "jwk" });
+  const x = isRecord(jwk) && typeof jwk.x === "string" ? jwk.x : "";
+  const y = isRecord(jwk) && typeof jwk.y === "string" ? jwk.y : "";
+  const d = isRecord(jwk) && typeof jwk.d === "string" ? jwk.d : undefined;
   const kid = randomUUID();
-  const base = { kty: "EC" as const, crv: "P-256", x: jwk.x ?? "", y: jwk.y ?? "" };
+  const base = { kty: "EC" as const, crv: "P-256", x, y };
 
   return {
     kid,
-    privateJwk: { ...base, d: jwk.d, kid, alg: "ES256", use: "sig", key_ops: ["sign"] },
+    privateJwk: { ...base, d, kid, alg: "ES256", use: "sig", key_ops: ["sign"] },
     publicJwk: { ...base, kid, alg: "ES256", use: "sig", key_ops: ["verify"] },
   };
 }
@@ -260,10 +271,10 @@ export function appEnvironment(stack: Record<string, string>): EnvironmentEntry[
     ],
     ["REDIS_URL", `redis://127.0.0.1:${stack.REDIS_EXPOSED_PORT ?? STACK_REDIS_PORT}`],
     ["SUPABASE_URL", gatewayUrl],
-    ["SUPABASE_SECRET_KEY", stack.SUPABASE_SECRET_KEY as string],
-    ["SUPABASE_JWT_PRIVATE_KEY", stack.JWT_PRIVATE_KEY as string],
-    ["NEXT_PUBLIC_SUPABASE_URL", stack.SUPABASE_PUBLIC_URL as string],
-    ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", stack.SUPABASE_PUBLISHABLE_KEY as string],
+    ["SUPABASE_SECRET_KEY", requiredStackValue(stack, "SUPABASE_SECRET_KEY")],
+    ["SUPABASE_JWT_PRIVATE_KEY", requiredStackValue(stack, "JWT_PRIVATE_KEY")],
+    ["NEXT_PUBLIC_SUPABASE_URL", requiredStackValue(stack, "SUPABASE_PUBLIC_URL")],
+    ["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", requiredStackValue(stack, "SUPABASE_PUBLISHABLE_KEY")],
     ["MEDIA_STORAGE_URL", gatewayUrl],
     ["MEDIA_BUCKET", "media"],
     ["SMTP_HOST", "127.0.0.1"],

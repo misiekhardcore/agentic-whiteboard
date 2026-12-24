@@ -3,6 +3,7 @@ import { GoogleGenerativeAIEmbeddings } from "@langchain/google-genai";
 import type { GoogleGenerativeAIEmbeddingsParams } from "@langchain/google-genai";
 import { OpenAIEmbeddings } from "@langchain/openai";
 import { type Environment, envValue, requiredAll } from "@v2/config/env/read";
+import { MODEL_PROVIDERS } from "@v2/contracts";
 import type { ModelProvider } from "@v2/contracts";
 
 import { providerCredentials } from "../agent/providers";
@@ -17,8 +18,8 @@ export type HelpEmbeddings = {
 
 type EmbeddingTaskType = NonNullable<GoogleGenerativeAIEmbeddingsParams["taskType"]>;
 
-function taskType(value: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY"): EmbeddingTaskType {
-  return value as EmbeddingTaskType;
+function taskType(value: EmbeddingTaskType): EmbeddingTaskType {
+  return value;
 }
 
 function buildHelpEmbeddings(
@@ -40,11 +41,11 @@ function buildHelpEmbeddings(
       model,
       document: new GoogleGenerativeAIEmbeddings({
         ...shared,
-        taskType: taskType("RETRIEVAL_DOCUMENT"),
+        taskType: taskType("RETRIEVAL_DOCUMENT" as EmbeddingTaskType),
       }),
       query: new GoogleGenerativeAIEmbeddings({
         ...shared,
-        taskType: taskType("RETRIEVAL_QUERY"),
+        taskType: taskType("RETRIEVAL_QUERY" as EmbeddingTaskType),
       }),
     };
   }
@@ -84,5 +85,10 @@ export function helpEmbeddingsFromEnvironment(
       : `${missing.join(", ")} is required when the other RAG_AI_* variable is set.`,
   );
 
-  return buildHelpEmbeddings(env, selected.RAG_AI_PROVIDER as ModelProvider, selected.RAG_AI_MODEL);
+  const provider = MODEL_PROVIDERS.find((known) => known === selected.RAG_AI_PROVIDER);
+  if (provider === undefined) {
+    throw new Error(`${providerName} must be one of ${MODEL_PROVIDERS.join(", ")}.`);
+  }
+
+  return buildHelpEmbeddings(env, provider, selected.RAG_AI_MODEL);
 }

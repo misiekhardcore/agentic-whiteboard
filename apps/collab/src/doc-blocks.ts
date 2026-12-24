@@ -65,7 +65,7 @@ export function restoreDoc(doc: Y.Doc): void {
 }
 
 function setHeadingLevel(element: Y.XmlElement, level: number): void {
-  (element as Y.XmlElement<Record<string, string | number>>).setAttribute("level", level);
+  element.setAttribute("level", String(level));
 }
 
 function textOf(node: Y.XmlElement | Y.XmlText): string {

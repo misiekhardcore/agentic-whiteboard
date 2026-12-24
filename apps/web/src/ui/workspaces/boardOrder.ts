@@ -11,18 +11,25 @@ export type WorkspaceColumns = Record<WorkspaceStatus, WorkspaceCardWorkspace[]>
 export function columnsOf(workspaces: readonly WorkspaceCardWorkspace[]): WorkspaceColumns {
   const columns = groupWorkspacesByStatus(workspaces);
 
-  return Object.fromEntries(
+  const sorted = new Map(
     columns.map((column) => [
       column.status,
       [...column.workspaces].sort(
         (left, right) => left.position - right.position || left.name.localeCompare(right.name),
       ),
     ]),
-  ) as WorkspaceColumns;
+  );
+
+  return {
+    PLANNING: sorted.get("PLANNING") ?? [],
+    IN_PROGRESS: sorted.get("IN_PROGRESS") ?? [],
+    IN_REVIEW: sorted.get("IN_REVIEW") ?? [],
+    DONE: sorted.get("DONE") ?? [],
+  };
 }
 
 export function isStatus(value: unknown): value is WorkspaceStatus {
-  return typeof value === "string" && (WORKSPACE_STATUSES as readonly string[]).includes(value);
+  return typeof value === "string" && WORKSPACE_STATUSES.some((status) => status === value);
 }
 
 export function columnOf(columns: WorkspaceColumns, id: UniqueIdentifier): WorkspaceStatus | null {

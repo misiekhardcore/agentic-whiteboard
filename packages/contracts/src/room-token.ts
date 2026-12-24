@@ -46,13 +46,14 @@ function signatureMatches(expected: string, actual: string): boolean {
   return expectedBytes.length === actualBytes.length && timingSafeEqual(expectedBytes, actualBytes);
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function readJsonObject(value: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(Buffer.from(value, "base64").toString("utf8"));
-
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }

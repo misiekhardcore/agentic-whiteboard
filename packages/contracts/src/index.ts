@@ -143,6 +143,7 @@ export type {
   ReplaceBlockOp,
 } from "./doc-content";
 export type { JsonValue } from "./json";
+export { isJsonValue } from "./json";
 export { RoomOwnerError } from "./room-owner";
 export { revisionNumber, revisionString } from "./room-revision";
 export type {

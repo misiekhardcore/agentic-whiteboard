@@ -23,17 +23,27 @@ export type AgentThread = {
   abortReason: string | null;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isUiMessage(value: unknown): value is UIMessage {
+  if (!isRecord(value)) return false;
+  if (typeof value.id !== "string") return false;
+  if (value.role !== "system" && value.role !== "user" && value.role !== "assistant") return false;
+  return Array.isArray(value.parts);
+}
+
 export function readAgentThread(value: unknown): AgentThread | null {
-  if (typeof value !== "object" || value === null) return null;
+  if (!isRecord(value)) return null;
 
-  const thread = value as Record<string, unknown>;
-  const read =
-    (thread.runId === null || typeof thread.runId === "string") &&
-    Array.isArray(thread.messages) &&
-    isAgentRunStatus(thread.status) &&
-    (thread.abortReason === null || typeof thread.abortReason === "string");
+  const { runId, messages, status, abortReason } = value;
+  if (runId !== null && typeof runId !== "string") return null;
+  if (!Array.isArray(messages) || !messages.every((message) => isUiMessage(message))) return null;
+  if (!isAgentRunStatus(status)) return null;
+  if (abortReason !== null && typeof abortReason !== "string") return null;
 
-  return read ? (thread as AgentThread) : null;
+  return { runId, messages, status, abortReason };
 }
 
 export const APPROVAL_DECISIONS = ["approve", "reject", "revise"] as const;
@@ -46,11 +56,11 @@ export type ApprovalDecision = {
 };
 
 export function isApprovalDecision(value: unknown): value is ApprovalDecision {
-  if (typeof value !== "object" || value === null) return false;
+  if (!isRecord(value)) return false;
 
-  const { decision, note } = value as { decision?: unknown; note?: unknown };
+  const { decision, note } = value;
   return (
-    APPROVAL_DECISIONS.includes(decision as ApprovalDecisionKind) &&
+    APPROVAL_DECISIONS.some((kind) => kind === decision) &&
     (note === undefined || typeof note === "string")
   );
 }

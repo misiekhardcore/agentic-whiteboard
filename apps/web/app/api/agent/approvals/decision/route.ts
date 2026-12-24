@@ -1,5 +1,4 @@
 import { isApprovalDecision } from "@v2/contracts";
-import type { ApprovalDecision } from "@v2/contracts";
 
 import { decideApproval } from "@/src/server/agent-runs";
 import { requireActor } from "@/src/server/identity/actor";
@@ -11,12 +10,16 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const body: unknown = await request.json().catch(() => null);
+  if (typeof body !== "object" || body === null || !isApprovalDecision(body)) {
+    return Response.json({ error: "Answer with approve, reject or revise." }, { status: 400 });
+  }
+
+  const runId = "runId" in body ? body.runId : undefined;
+  const toolCallId = "toolCallId" in body ? body.toolCallId : undefined;
+
   if (
-    typeof body !== "object" ||
-    body === null ||
-    !isApprovalDecision(body) ||
-    typeof (body as { runId?: unknown }).runId !== "string" ||
-    typeof (body as { toolCallId?: unknown }).toolCallId !== "string" ||
+    typeof runId !== "string" ||
+    typeof toolCallId !== "string" ||
     (body.decision === "revise" && (body.note ?? "").trim().length === 0)
   ) {
     return Response.json(
@@ -27,12 +30,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const answer = body as ApprovalDecision & { runId: string; toolCallId: string };
-  const outcome = await decideApproval(
-    session,
-    { runId: answer.runId, toolCallId: answer.toolCallId },
-    body,
-  );
+  const outcome = await decideApproval(session, { runId, toolCallId }, body);
 
   if (outcome.state === "refused") {
     return Response.json({ error: outcome.message }, { status: outcome.httpStatus });

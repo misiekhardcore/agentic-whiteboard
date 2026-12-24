@@ -36,6 +36,10 @@ export type AgentRunContext = {
 
 export type ToolCall = { id: string; name: string; args: unknown };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export type ToolResult = Outcome<{ output: unknown }, { output: unknown }>;
 
 export function idempotencyKeyFor(runId: string, callId: string): string {
@@ -209,7 +213,7 @@ export function createToolCatalog(ports: {
       }
 
       const args = {
-        ...(call.args as Record<string, unknown>),
+        ...(isRecord(call.args) ? call.args : {}),
         ...runValuesOf(capability, run, call.id),
       };
 

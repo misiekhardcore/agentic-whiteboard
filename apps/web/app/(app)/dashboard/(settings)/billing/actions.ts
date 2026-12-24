@@ -1,7 +1,6 @@
 "use server";
 
 import { PLAN_IDS } from "@v2/capabilities";
-import type { PlanId } from "@v2/capabilities";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -20,9 +19,10 @@ export async function checkoutAction(
   _previous: BillingFormState,
   formData: FormData,
 ): Promise<BillingFormState> {
-  const planId = field(formData, "planId");
+  const chosen = field(formData, "planId");
+  const planId = PLAN_IDS.find((plan) => plan === chosen);
 
-  if (!(PLAN_IDS as readonly string[]).includes(planId)) {
+  if (planId === undefined) {
     return { error: "Choose a plan.", clientSecret: null };
   }
 
@@ -30,7 +30,7 @@ export async function checkoutAction(
   if (session === null) redirect(signInPath(routes.dashboardBilling));
 
   const result = await startCheckout({
-    planId: planId as PlanId,
+    planId,
     session,
     headers: await headers(),
   });

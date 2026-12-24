@@ -1,6 +1,6 @@
 import type { AgentAppType } from "@v2/agent/app-type";
 import type { AgentRunStatus, AgentThread, ApprovalDecision, Outcome } from "@v2/contracts";
-import { isAgentRunStatus } from "@v2/contracts";
+import { isAgentRunStatus, readAgentThread as readThreadBody } from "@v2/contracts";
 import { createClient, parseHttpError } from "@v2/http/client";
 import type { HttpFailure, HttpFailureDetail } from "@v2/http/client";
 
@@ -40,7 +40,15 @@ export async function readAgentThread(
 
   if (!response.ok) return parseHttpError(response);
 
-  const thread = (await response.json()) as AgentThread;
+  const thread = readThreadBody(await response.json());
+  if (thread === null) {
+    return {
+      ok: false,
+      status: 502,
+      error: "The agent service answered without a conversation.",
+    };
+  }
+
   return { ok: true, thread };
 }
 
@@ -81,8 +89,11 @@ export async function stopAgentRun(
 
   if (!response.ok) return parseHttpError(response);
 
-  const body = (await response.json()) as { status?: AgentRunStatus };
-  return { ok: true, status: body.status ?? "stopped" };
+  const body: unknown = await response.json();
+  const status =
+    typeof body === "object" && body !== null && "status" in body ? body.status : undefined;
+
+  return { ok: true, status: isAgentRunStatus(status) ? status : "stopped" };
 }
 
 export function streamAgentTurn(input: {
@@ -111,8 +122,11 @@ export async function forkThread(input: {
 
   if (!response.ok) return parseHttpError(response);
 
-  const body = (await response.json()) as { title?: string };
-  return { ok: true, title: body.title ?? "New chat" };
+  const body: unknown = await response.json();
+  const title =
+    typeof body === "object" && body !== null && "title" in body ? body.title : undefined;
+
+  return { ok: true, title: typeof title === "string" ? title : "New chat" };
 }
 
 export async function deleteAgentThread(threadId: string): Promise<AgentDone> {

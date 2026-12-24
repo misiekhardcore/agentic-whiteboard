@@ -79,8 +79,7 @@ export function helpStores(database: HelpDatabase): HelpStores {
       const result = await database.execute(
         sql`select extract(epoch from now())::double precision as now`,
       );
-      const row = (result.rows as { now: number | string }[]).at(0);
-      return Number(row?.now ?? Date.now() / 1000);
+      return Number(result.rows.at(0)?.now ?? Date.now() / 1000);
     },
 
     async upsertRecords(keys, options) {

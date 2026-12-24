@@ -441,9 +441,9 @@ export async function forwardTurn(
 
   if (session !== undefined) await settleRunCredits(session, runId);
 
-  const failure = (await upstream.json().catch(() => ({
+  const failure: unknown = await upstream.json().catch(() => ({
     error: "The agent service refused the turn.",
-  }))) as unknown;
+  }));
 
   return Response.json(failure, { status: upstream.status });
 }

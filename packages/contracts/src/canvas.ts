@@ -29,7 +29,7 @@ export const CANVAS_GEO_TYPES = [
 export type CanvasGeo = (typeof CANVAS_GEO_TYPES)[number];
 
 export function isCanvasGeo(value: unknown): value is CanvasGeo {
-  return typeof value === "string" && CANVAS_GEO_TYPES.includes(value as CanvasGeo);
+  return typeof value === "string" && CANVAS_GEO_TYPES.some((type) => type === value);
 }
 
 export const CANVAS_BINDING_TERMINALS = ["start", "end"] as const;
@@ -115,6 +115,11 @@ function isShapeId(value: unknown): value is string {
   );
 }
 
+function terminalOf(props: Record<string, JsonValue>): CanvasBindingTerminal | null {
+  const terminal = props.terminal;
+  return CANVAS_BINDING_TERMINALS.find((known) => known === terminal) ?? null;
+}
+
 function isBindingId(value: unknown): value is string {
   return (
     typeof value === "string" &&
@@ -151,13 +156,14 @@ export function isCanvasBinding(value: unknown): value is CanvasBinding {
   return (
     isBindingId(value.id) &&
     value.typeName === "binding" &&
-    CANVAS_BINDING_TYPES.includes(value.type as CanvasBindingType) &&
+    CANVAS_BINDING_TYPES.some((type) => type === value.type) &&
     isShapeId(value.fromId) &&
     isShapeId(value.toId) &&
     value.fromId !== value.toId &&
     isRecord(value.meta) &&
     isRecord(value.props) &&
-    CANVAS_BINDING_TERMINALS.includes(value.props.terminal as CanvasBindingTerminal)
+    isRecord(value.props) &&
+    terminalOf(value.props) !== null
   );
 }
 

@@ -87,13 +87,14 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     case "reorder": {
-      if (!Array.isArray(body.ids) || body.ids.some((id: unknown) => typeof id !== "string")) {
+      const ids = body.ids;
+      if (!Array.isArray(ids) || !ids.every((id): id is string => typeof id === "string")) {
         return Response.json(
           { error: "A new queue order names every queued prompt by its id." },
           { status: 400 },
         );
       }
-      return respond(await reorderQueue(session, { threadId, ids: body.ids as string[] }));
+      return respond(await reorderQueue(session, { threadId, ids }));
     }
 
     case "send-now": {

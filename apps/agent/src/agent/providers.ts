@@ -8,7 +8,12 @@ import type { ChatGroqInput } from "@langchain/groq";
 import { ChatOpenAI } from "@langchain/openai";
 import { ChatOpenRouter } from "@langchain/openrouter";
 import { type Environment, envValue, required, requiredAll } from "@v2/config/env/read";
+import { MODEL_PROVIDERS } from "@v2/contracts";
 import type { ModelProvider } from "@v2/contracts";
+
+const GROQ_REASONING_EFFORTS = ["low", "medium", "high"] as const satisfies readonly NonNullable<
+  ChatGroqInput["reasoningEffort"]
+>[];
 
 export const PROVIDER_PREFIXES: Record<ModelProvider, string> = {
   openai: "OPENAI",
@@ -58,11 +63,17 @@ export function chatSelectionFromEnvironment(
       `${missing.join(" and ")} ${missing.length === 1 ? "is" : "are"} required: set both ${ModelProvider} and ${modelName}.`,
   );
 
-  return {
-    provider: selected[ModelProvider] as ModelProvider,
-    model: selected[modelName] as string,
-    useCase,
-  };
+  const provider = MODEL_PROVIDERS.find((known) => known === selected[ModelProvider]);
+  if (provider === undefined) {
+    throw new Error(`${ModelProvider} must be one of ${MODEL_PROVIDERS.join(", ")}.`);
+  }
+
+  const model = selected[modelName];
+  if (model === undefined) {
+    throw new Error(`${modelName} is required.`);
+  }
+
+  return { provider, model, useCase };
 }
 
 export type ChatModelOptions = {
@@ -114,6 +125,10 @@ export function chatModelFromCredentials(
   }
 
   if (credentials.provider === "groq") {
+    const reasoningEffort = GROQ_REASONING_EFFORTS.find(
+      (known) => known === options.reasoningEffort,
+    );
+
     return new ChatGroq({
       apiKey: credentials.apiKey,
       model,
@@ -121,9 +136,7 @@ export function chatModelFromCredentials(
       baseUrl: credentials.baseUrl,
       streamUsage: true,
       ...maxRetries,
-      ...(options.reasoningEffort === undefined
-        ? {}
-        : { reasoningEffort: options.reasoningEffort as ChatGroqInput["reasoningEffort"] }),
+      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
     });
   }
 

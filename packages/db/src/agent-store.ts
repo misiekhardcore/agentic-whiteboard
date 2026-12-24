@@ -1,4 +1,5 @@
 import type { AgentRunStatus } from "@v2/contracts";
+import { isAgentRunStatus } from "@v2/contracts";
 import { and, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
@@ -83,6 +84,13 @@ export type AgentStores = AgentStore & {
   close(): Promise<void>;
 };
 
+function statusOf(row: AgentRunRow): AgentRunStatus {
+  if (!isAgentRunStatus(row.status)) {
+    throw new Error(`The run ${row.id} has no known status.`);
+  }
+  return row.status;
+}
+
 function asRun(row: AgentRunRow, organizationId: string): AgentRun {
   return {
     id: row.id,
@@ -92,7 +100,7 @@ function asRun(row: AgentRunRow, organizationId: string): AgentRun {
     organizationId,
     memberId: row.memberId,
     userId: row.userId,
-    status: row.status as AgentRunStatus,
+    status: statusOf(row),
     abortReason: row.abortReason,
     leaseHolder: row.leaseHolder,
     leaseExpiresAt: row.leaseExpiresAt,
