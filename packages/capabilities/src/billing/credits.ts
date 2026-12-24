@@ -61,10 +61,15 @@ export function creditBudget(plan: Plan, usage: CreditUsage): CreditBudget {
 }
 
 export function upgradePath(plan: Plan, audience: PlanAudience): UpgradePath | null {
-  const next = plansFor(audience)
-    .filter((candidate) => candidate.creditsPerMonth > plan.creditsPerMonth)
-    .sort((left, right) => left.priceMonthlyCents - right.priceMonthlyCents)
-    .at(0);
+  const candidates = plansFor(audience).filter(
+    (candidate) => candidate.creditsPerMonth > plan.creditsPerMonth,
+  );
+  let next: Plan | undefined;
+  for (const candidate of candidates) {
+    if (next === undefined || candidate.priceMonthlyCents < next.priceMonthlyCents) {
+      next = candidate;
+    }
+  }
 
   return next === undefined ? null : { planId: next.id, name: next.name };
 }

@@ -9,6 +9,7 @@ import {
   es256Key,
   keyPair,
   mergeEnvironmentText,
+  readJwk,
   stackEnvironment,
   stackSecrets,
   type Jwk,
@@ -329,5 +330,22 @@ describe("appEnvironment", () => {
       "NEXT_PUBLIC_SUPABASE_URL",
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
     ]);
+  });
+});
+
+describe("readJwk", () => {
+  it("reads a valid JWK", () => {
+    const pair = keyPair();
+    expect(readJwk(pair.privateJwk, "JWT_PRIVATE_KEY")).toMatchObject({
+      kty: "EC",
+      crv: "P-256",
+      alg: "ES256",
+    });
+  });
+
+  it("throws for non-records and invalid fields", () => {
+    expect(() => readJwk(null)).toThrow();
+    expect(() => readJwk({ kty: "RSA" })).toThrow();
+    expect(() => readJwk({ ...keyPair().privateJwk, key_ops: ["nope"] })).toThrow();
   });
 });

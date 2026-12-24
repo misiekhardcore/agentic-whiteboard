@@ -109,4 +109,14 @@ describe("reading an apply request", () => {
     expect(readApplyRequest({ actor, idempotencyKey: "op-1", ops: [{ payload: {} }] })).toBeNull();
     expect(readApplyRequest({ actor, idempotencyKey: "op-1", ops: ["append-block"] })).toBeNull();
   });
+
+  it("refuses an operation whose payload is not JSON", () => {
+    expect(
+      readApplyRequest({
+        actor,
+        idempotencyKey: "op-1",
+        ops: [{ kind: "append-block", payload: undefined }],
+      }),
+    ).toBeNull();
+  });
 });
