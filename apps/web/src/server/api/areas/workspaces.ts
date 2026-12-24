@@ -1,0 +1,120 @@
+import type { CanvasAppType } from "@v2/collab/app-type";
+import { IDEMPOTENCY_KEY_PATTERN, mintRoomToken } from "@v2/contracts";
+import { refusalHttp } from "@v2/http/app";
+import { createClient } from "@v2/http/client";
+import { Hono } from "hono";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
+
+import { resolveCanvasService } from "@/src/server/canvas-service";
+import { requireActor } from "@/src/server/identity/actor";
+import { loadWorkspaceView } from "@/src/server/workspace-view";
+
+const NO_STORE = { "cache-control": "no-store" } as const;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function workspacesApp() {
+  const app = new Hono({ strict: true });
+
+  app.get("/:workspaceId/canvas/token", async (c) => {
+    const session = await requireActor();
+    if (session === null) {
+      return c.json({ error: "Sign in to open this canvas." }, 401, NO_STORE);
+    }
+
+    const workspaceId = c.req.param("workspaceId");
+    const request = c.req.raw;
+
+    const canvasService = resolveCanvasService();
+    if (canvasService === null) {
+      return c.json({ error: "The canvas service is not configured." }, 503, NO_STORE);
+    }
+
+    const view = await loadWorkspaceView(workspaceId, session, request.headers);
+    if (view.state === "refused") {
+      const reply = refusalHttp({ code: view.code, error: view.message });
+      return c.json(reply.body, reply.status, NO_STORE);
+    }
+
+    const token = mintRoomToken({
+      audience: "canvas",
+      userId: session.actor.userId,
+      roomId: workspaceId,
+      organizationId: session.actor.organizationId,
+      permission: view.readOnly ? "read" : "write",
+      readOnly: view.readOnly,
+      secret: canvasService.secret,
+    });
+
+    return c.json(
+      { url: canvasService.wsUrl, token, readOnly: view.readOnly },
+      { headers: { "cache-control": "no-store" } },
+    );
+  });
+
+  app.post("/:workspaceId/canvas/ack", async (c) => {
+    const session = await requireActor();
+    if (session === null) {
+      return c.json({ error: "Sign in to confirm this canvas action." }, 401, NO_STORE);
+    }
+
+    const workspaceId = c.req.param("workspaceId");
+    const request = c.req.raw;
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      body = null;
+    }
+
+    if (
+      !isRecord(body) ||
+      typeof body.actionId !== "string" ||
+      !IDEMPOTENCY_KEY_PATTERN.test(body.actionId) ||
+      typeof body.revision !== "number" ||
+      !Number.isInteger(body.revision)
+    ) {
+      return c.json({ error: "An ack needs an action id and a revision." }, 400, NO_STORE);
+    }
+
+    const canvas = resolveCanvasService();
+    if (canvas === null) {
+      return c.json({ error: "The canvas service is not configured." }, 503, NO_STORE);
+    }
+
+    const view = await loadWorkspaceView(workspaceId, session, request.headers);
+    if (view.state === "refused") {
+      const reply = refusalHttp({ code: view.code, error: view.message });
+      return c.json(reply.body, reply.status, NO_STORE);
+    }
+
+    const client = createClient<CanvasAppType>(canvas.httpUrl, {
+      bearer: canvas.secret,
+      fetch,
+    });
+
+    const ackClient = client as unknown as {
+      ack: Record<
+        string,
+        { $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response> }
+      >;
+    };
+
+    const upstream = await ackClient.ack[":roomId"]!.$post({
+      param: { roomId: workspaceId },
+      json: { actionId: body.actionId, revision: body.revision },
+    }).catch(() => null);
+
+    if (upstream === null) {
+      return c.json({ error: "The canvas service is not answering." }, 502, NO_STORE);
+    }
+
+    const payload: unknown = await upstream.json().catch(() => ({}));
+    return c.json(payload, upstream.status as ContentfulStatusCode, NO_STORE);
+  });
+
+  return app;
+}
