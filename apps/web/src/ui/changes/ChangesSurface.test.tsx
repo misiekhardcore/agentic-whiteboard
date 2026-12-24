@@ -7,7 +7,7 @@ const seen = vi.hoisted(() => {
 });
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/sign-in",
+  usePathname: () => "/workspaces",
   useRouter: () => ({ refresh: () => {} }),
 }));
 vi.mock("./ChangesProvider", () => ({ useChangesDispatch: () => () => {} }));
@@ -24,7 +24,7 @@ beforeEach(() => {
 });
 
 describe("ChangesSurface", () => {
-  it("opens the socket for a signed-in page, whatever its path", () => {
+  it("opens the socket for a live page", () => {
     const markup = renderToStaticMarkup(
       <ChangesSurface>
         <p>Signed in</p>

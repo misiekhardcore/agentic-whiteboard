@@ -1,32 +1,37 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect } from "react";
 import type { ReactNode } from "react";
 
 import { useChangesDispatch } from "./ChangesProvider";
+import { followsLiveChanges } from "./followsLiveChanges";
 import { useChangeChannels } from "./useChangeChannels";
 
-function LiveChanges() {
+function LiveChanges({ enabled }: { enabled: boolean }) {
   const dispatch = useChangesDispatch();
   const router = useRouter();
   const refresh = useCallback(() => router.refresh(), [router]);
 
-  useChangeChannels({ enabled: true, onKeys: dispatch, onSubscribed: refresh });
+  useChangeChannels({ enabled, onKeys: dispatch, onSubscribed: refresh });
 
   useEffect(() => {
+    if (!enabled) return;
+
     const onFocus = (): void => router.refresh();
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [router]);
+  }, [enabled, router]);
 
   return null;
 }
 
 export function ChangesSurface({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+
   return (
     <>
-      <LiveChanges />
+      <LiveChanges enabled={followsLiveChanges(pathname)} />
       {children}
     </>
   );
