@@ -131,7 +131,7 @@ function readFrame(value: unknown): Frame | null {
 
   const topic = stringOrUndefined(value.topic);
   const event = stringOrUndefined(value.event);
-  const ref = stringOrUndefined(value.ref);
+  const ref = value.ref === null ? undefined : stringOrUndefined(value.ref);
   const payload = readFramePayload(value.payload);
   if (topic === null || event === null || ref === null || payload === null) return null;
 
