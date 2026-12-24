@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { signEs256, type Jwk } from "@v2/config/stack";
+import { readJwk, signEs256, type Jwk } from "@v2/config/stack";
 
 import { joinFrame, socketUrl } from "../src/ui/changes/realtime-protocol";
 
@@ -261,7 +261,10 @@ test.describe("live changes over a real stack", () => {
         throw new Error("the people's rows were not written.");
       }
 
-      const privateJwk = JSON.parse(process.env.SUPABASE_JWT_PRIVATE_KEY ?? "") as Jwk;
+      const privateJwk = readJwk(
+        JSON.parse(process.env.SUPABASE_JWT_PRIVATE_KEY ?? ""),
+        "SUPABASE_JWT_PRIVATE_KEY",
+      );
 
       expect(await joinStatus("app:org:org_demo", token(privateJwk, ownerId, 60))).toBe("ok");
       expect(await joinStatus("app:org:org_demo", token(privateJwk, outsiderId, 60))).toBe("error");

@@ -1,7 +1,8 @@
 import type { Actor } from "./actor";
 import { isActor } from "./actor";
 import { IDEMPOTENCY_KEY_PATTERN } from "./doc-content";
-import type { JsonValue } from "./json";
+import { isRecord } from "./guards";
+import { isJsonValue } from "./json";
 import type { ApplyMode, ContentOp } from "./room-owner";
 
 export type ApplyRequest = {
@@ -12,10 +13,6 @@ export type ApplyRequest = {
   proposalId: string | null;
   approvedByUserId: string | null;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function isApplyMode(value: unknown): value is ApplyMode {
   return value === "auto" || value === "server" || value === "client";
@@ -49,7 +46,8 @@ export function readApplyRequest(value: unknown): ApplyRequest | null {
   const ops: ContentOp[] = [];
   for (const op of value.ops) {
     if (!isRecord(op) || typeof op.kind !== "string" || op.kind.length === 0) return null;
-    ops.push({ kind: op.kind, payload: op.payload as JsonValue });
+    if (!isJsonValue(op.payload)) return null;
+    ops.push({ kind: op.kind, payload: op.payload });
   }
 
   return {

@@ -70,7 +70,7 @@ describe("recordChange", () => {
     const db = await database();
 
     await expect(
-      recordChange(db, change({ surface: "DESK" as unknown as AuditChange["surface"] })),
+      recordChange(db, change({ surface: "DESK" as AuditChange["surface"] })),
     ).rejects.toThrow(/surface/i);
   });
 

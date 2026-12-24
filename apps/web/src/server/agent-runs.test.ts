@@ -1,5 +1,4 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,14 +21,26 @@ const session: SessionActor = {
 
 async function readBody(request: IncomingMessage): Promise<unknown> {
   const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(Buffer.from(chunk as Buffer));
+  for await (const chunk of request) {
+    if (!Buffer.isBuffer(chunk)) throw new Error("The fixture read a non-buffer chunk.");
+    chunks.push(chunk);
+  }
   if (chunks.length === 0) return null;
 
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+    const body: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return body;
   } catch {
     return null;
   }
+}
+
+function portOf(server: Server): number {
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("The fixture did not bind a TCP port.");
+  }
+  return address.port;
 }
 
 beforeAll(async () => {
@@ -46,8 +57,7 @@ beforeAll(async () => {
   });
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address() as AddressInfo;
-  agentUrl = `http://127.0.0.1:${port}`;
+  agentUrl = `http://127.0.0.1:${portOf(server)}`;
 });
 
 afterAll(async () => {

@@ -1,6 +1,6 @@
 import type { AgentAppType } from "@v2/agent/app-type";
 import type { AgentRunStatus, AgentThread, ApprovalDecision, Outcome } from "@v2/contracts";
-import { isAgentRunStatus } from "@v2/contracts";
+import { isAgentRunStatus, isRecord, readAgentThread as readThreadBody } from "@v2/contracts";
 import { createClient, parseHttpError } from "@v2/http/client";
 import type { HttpFailure, HttpFailureDetail } from "@v2/http/client";
 
@@ -9,6 +9,10 @@ import { agentBaseUrl, agentServiceSecret } from "./agent-url";
 type ClientOptions = {
   timeoutMs?: number;
 };
+
+function fieldOf(body: unknown, key: string): unknown {
+  return isRecord(body) ? body[key] : undefined;
+}
 
 function agentClient(options: ClientOptions = {}) {
   return createClient<AgentAppType>(agentBaseUrl(), {
@@ -40,7 +44,15 @@ export async function readAgentThread(
 
   if (!response.ok) return parseHttpError(response);
 
-  const thread = (await response.json()) as AgentThread;
+  const thread = readThreadBody(await response.json());
+  if (thread === null) {
+    return {
+      ok: false,
+      status: 502,
+      error: "The agent service answered without a conversation.",
+    };
+  }
+
   return { ok: true, thread };
 }
 
@@ -56,9 +68,7 @@ export async function answerApproval(
     return parseHttpError(response, "This approval could not be answered.");
   }
 
-  const body: unknown = await response.json();
-  const status =
-    typeof body === "object" && body !== null && "status" in body ? body.status : undefined;
+  const status = fieldOf(await response.json(), "status");
 
   if (!isAgentRunStatus(status)) {
     return {
@@ -81,8 +91,9 @@ export async function stopAgentRun(
 
   if (!response.ok) return parseHttpError(response);
 
-  const body = (await response.json()) as { status?: AgentRunStatus };
-  return { ok: true, status: body.status ?? "stopped" };
+  const status = fieldOf(await response.json(), "status");
+
+  return { ok: true, status: isAgentRunStatus(status) ? status : "stopped" };
 }
 
 export function streamAgentTurn(input: {
@@ -111,8 +122,9 @@ export async function forkThread(input: {
 
   if (!response.ok) return parseHttpError(response);
 
-  const body = (await response.json()) as { title?: string };
-  return { ok: true, title: body.title ?? "New chat" };
+  const title = fieldOf(await response.json(), "title");
+
+  return { ok: true, title: typeof title === "string" ? title : "New chat" };
 }
 
 export async function deleteAgentThread(threadId: string): Promise<AgentDone> {

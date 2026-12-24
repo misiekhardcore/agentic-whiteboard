@@ -51,16 +51,17 @@ function budgetName(action: string, key: string): string {
 }
 
 function outcomeOf(reply: unknown, window: RateLimitWindow): RateLimitOutcome {
-  const [allowed, oldest] = reply as [number, number];
+  const entries: readonly unknown[] = Array.isArray(reply) ? reply : [];
+  const allowed = entries[0];
+  const oldest = entries[1];
 
-  if (Number(allowed) === 1) return { allowed: true };
+  if (allowed === 1) return { allowed: true };
+
+  const oldestMs = typeof oldest === "number" ? oldest : 0;
 
   return {
     allowed: false,
-    retryAfterSeconds: Math.max(
-      1,
-      Math.ceil((Number(oldest) + window.windowMs - window.now) / 1_000),
-    ),
+    retryAfterSeconds: Math.max(1, Math.ceil((oldestMs + window.windowMs - window.now) / 1_000)),
   };
 }
 

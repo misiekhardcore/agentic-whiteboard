@@ -66,10 +66,17 @@ export class HelpVectorStore extends VectorStore {
       if (url.length === 0) {
         throw new Error("A help chunk needs a source url.");
       }
+
+      const id = ids[index];
+      const embedding = vectors[index];
+      if (id === undefined || embedding === undefined) {
+        throw new Error("A help chunk needs one id and one vector per document.");
+      }
+
       return {
-        id: ids[index] as string,
+        id,
         content: document.pageContent,
-        embedding: vectors[index] as number[],
+        embedding,
         embeddingModel: this.embeddingModel,
         title: textMetadata(document, "title"),
         heading: textMetadata(document, "heading"),

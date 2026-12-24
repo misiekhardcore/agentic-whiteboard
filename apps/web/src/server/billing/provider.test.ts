@@ -1,9 +1,10 @@
 import { createHmac } from "node:crypto";
 
+import { planById, type Plan } from "@v2/capabilities";
 import { describe, expect, it, vi } from "vitest";
 
 import { BillingProviderError, createStripeProvider } from "./provider";
-import type { StripeClient } from "./provider";
+import type { StripeClient, StripeEventFacts, StripeSubscriptionFacts } from "./provider";
 
 const WEBHOOK_SECRET = "whsec_test";
 const PRICE_IDS = {
@@ -26,8 +27,54 @@ function provider(client?: StripeClient) {
     webhookSecret: WEBHOOK_SECRET,
     priceIds: PRICE_IDS,
     appOrigin: "https://app.example",
-    ...(client === undefined ? {} : { client }),
+    client,
   });
+}
+
+function planNamed(id: string): Plan {
+  const plan = planById(id);
+  if (plan === null) throw new Error(`expected a ${id} plan`);
+  return plan;
+}
+
+function subscriptionFacts(
+  overrides: Partial<StripeSubscriptionFacts> = {},
+): StripeSubscriptionFacts {
+  return {
+    id: "sub_1",
+    customer: "cus_1",
+    status: "active",
+    cancel_at_period_end: false,
+    ended_at: null,
+    canceled_at: null,
+    metadata: { ownerType: "organization", ownerId: "org-1" },
+    items: {
+      data: [
+        {
+          price: { id: "price_pro" },
+          quantity: 1,
+          current_period_start: 1_764_547_200,
+          current_period_end: 1_767_139_200,
+        },
+      ],
+    },
+    ...overrides,
+  };
+}
+
+function eventFacts(id: string, type: string, object: unknown): StripeEventFacts {
+  return { id, type, data: { object } };
+}
+
+function unusedClient(): StripeClient {
+  return {
+    webhooks: { constructEvent: () => eventFacts("evt_unused", "unused", {}) },
+    checkout: { sessions: { create: () => Promise.resolve({ url: null, client_secret: null }) } },
+    billingPortal: {
+      sessions: { create: () => Promise.resolve({ url: "https://portal.example/unused" }) },
+    },
+    subscriptions: { retrieve: () => Promise.resolve(subscriptionFacts()) },
+  };
 }
 
 function subscriptionPayload(priceId = "price_team"): string {
@@ -112,9 +159,9 @@ describe("the Stripe provider", () => {
       refusal = error;
     }
 
-    expect(refusal).toBeInstanceOf(BillingProviderError);
-    expect(refusal).toMatchObject({ code: "unconfigured" });
-    expect((refusal as BillingProviderError).message).toContain("STRIPE_SECRET_KEY");
+    if (!(refusal instanceof BillingProviderError)) throw new Error("expected a refusal");
+    expect(refusal.code).toBe("unconfigured");
+    expect(refusal.message).toContain("STRIPE_SECRET_KEY");
   });
 
   it("ignores a subscription whose price is not in the catalog", async () => {
@@ -128,53 +175,24 @@ describe("the Stripe provider", () => {
   it.each(["checkout.session.completed", "checkout.session.async_payment_succeeded"] as const)(
     "normalizes a %s checkout by reading its subscription",
     async (type) => {
-      const payload = JSON.stringify({
-        id: "evt_checkout",
-        object: "event",
-        type,
-        data: {
-          object: {
-            id: "cs_1",
-            object: "checkout.session",
-            mode: "subscription",
-            subscription: "sub_1",
-            metadata: { ownerType: "organization", ownerId: "checkout-org" },
-          },
-        },
-      });
-      const retrieve = vi.fn(() =>
-        Promise.resolve({
-          id: "sub_1",
-          object: "subscription",
-          customer: "cus_1",
-          status: "active",
-          cancel_at_period_end: false,
-          metadata: { ownerType: "organization", ownerId: "org-1" },
-          items: {
-            object: "list",
-            data: [
-              {
-                id: "si_1",
-                quantity: 1,
-                price: { id: "price_pro" },
-                current_period_start: 1_764_547_200,
-                current_period_end: 1_767_139_200,
-              },
-            ],
-          },
-        }),
+      const retrieve = vi.fn<StripeClient["subscriptions"]["retrieve"]>(() =>
+        Promise.resolve(subscriptionFacts()),
       );
-      const client = {
-        webhooks: {
-          constructEvent: vi.fn(() => JSON.parse(payload) as Record<string, unknown>),
-        },
+      const session = {
+        id: "cs_1",
+        object: "checkout.session",
+        mode: "subscription",
+        subscription: "sub_1",
+        metadata: { ownerType: "organization", ownerId: "checkout-org" },
+      };
+      const client: StripeClient = {
+        ...unusedClient(),
+        webhooks: { constructEvent: () => eventFacts("evt_checkout", type, session) },
         subscriptions: { retrieve },
-        checkout: { sessions: { create: vi.fn() } },
-        billingPortal: { sessions: { create: vi.fn() } },
-      } as unknown as StripeClient;
+      };
 
       const event = await provider(client).parseWebhook({
-        payload,
+        payload: "{}",
         signature: "ignored",
       });
 
@@ -239,20 +257,17 @@ describe("the Stripe provider", () => {
   });
 
   it("opens an embedded checkout with the selected price and the seat count", async () => {
-    const create = vi.fn<
-      (
-        params: Record<string, unknown>,
-      ) => Promise<{ url: string | null; client_secret: string | null }>
-    >(() => Promise.resolve({ url: null, client_secret: "cs_1_secret_1" }));
-    const client = {
+    const create = vi.fn<StripeClient["checkout"]["sessions"]["create"]>(() =>
+      Promise.resolve({ url: null, client_secret: "cs_1_secret_1" }),
+    );
+    const client: StripeClient = {
+      ...unusedClient(),
       checkout: { sessions: { create } },
-      billingPortal: { sessions: { create: vi.fn() } },
-      webhooks: { constructEvent: vi.fn() },
-    } as unknown as StripeClient;
+    };
 
     const result = await provider(client).checkout({
       owner: { ownerType: "organization", ownerId: "org-1" },
-      plan: { id: "team", priceMonthlyCents: 5_000 } as never,
+      plan: planNamed("team"),
       seats: 3,
       customerId: "cus_1",
     });
@@ -276,17 +291,18 @@ describe("the Stripe provider", () => {
   });
 
   it("refuses a checkout the provider opens without a client secret", async () => {
-    const create = vi.fn(() => Promise.resolve({ url: null, client_secret: null }));
-    const client = {
+    const create = vi.fn<StripeClient["checkout"]["sessions"]["create"]>(() =>
+      Promise.resolve({ url: null, client_secret: null }),
+    );
+    const client: StripeClient = {
+      ...unusedClient(),
       checkout: { sessions: { create } },
-      billingPortal: { sessions: { create: vi.fn() } },
-      webhooks: { constructEvent: vi.fn() },
-    } as unknown as StripeClient;
+    };
 
     await expect(
       provider(client).checkout({
         owner: { ownerType: "organization", ownerId: "org-1" },
-        plan: { id: "team", priceMonthlyCents: 5_000 } as never,
+        plan: planNamed("team"),
         seats: 3,
         customerId: null,
       }),
@@ -294,24 +310,21 @@ describe("the Stripe provider", () => {
   });
 
   it("refuses checkout for a plan with no configured price id", async () => {
-    const create = vi.fn();
-    const client = {
-      checkout: { sessions: { create } },
-      billingPortal: { sessions: { create: vi.fn() } },
-      webhooks: { constructEvent: vi.fn() },
-    } as unknown as StripeClient;
+    const create = vi.fn<StripeClient["checkout"]["sessions"]["create"]>(() =>
+      Promise.resolve({ url: "https://checkout.example/cs_1", client_secret: "cs_1_secret_1" }),
+    );
     const unconfigured = createStripeProvider({
       secretKey: "sk_test_dummy",
       webhookSecret: WEBHOOK_SECRET,
       priceIds: {},
       appOrigin: "https://app.example",
-      client,
+      client: { ...unusedClient(), checkout: { sessions: { create } } },
     });
 
     await expect(
       unconfigured.checkout({
         owner: { ownerType: "organization", ownerId: "org-1" },
-        plan: { id: "team", priceMonthlyCents: 5_000 } as never,
+        plan: planNamed("team"),
         seats: 3,
         customerId: null,
       }),
@@ -320,12 +333,13 @@ describe("the Stripe provider", () => {
   });
 
   it("opens the portal for the customer and returns to billing", async () => {
-    const create = vi.fn(() => Promise.resolve({ url: "https://portal.example/bps_1" }));
-    const client = {
-      checkout: { sessions: { create: vi.fn() } },
+    const create = vi.fn<StripeClient["billingPortal"]["sessions"]["create"]>(() =>
+      Promise.resolve({ url: "https://portal.example/bps_1" }),
+    );
+    const client: StripeClient = {
+      ...unusedClient(),
       billingPortal: { sessions: { create } },
-      webhooks: { constructEvent: vi.fn() },
-    } as unknown as StripeClient;
+    };
 
     const result = await provider(client).portal({
       owner: { ownerType: "organization", ownerId: "org-1" },

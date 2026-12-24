@@ -8,7 +8,7 @@ import { Response } from "@konopskidev/ui/components/ai/response";
 import { Sources, sourceItemsOf } from "@konopskidev/ui/components/ai/sources";
 import { Tool } from "@konopskidev/ui/components/ai/tool";
 import { MessageGroup } from "@konopskidev/ui/components/message";
-import { CHAT_BRANCH_MARKER } from "@v2/contracts";
+import { CHAT_BRANCH_MARKER, isRecord } from "@v2/contracts";
 import type { ApprovalDecision } from "@v2/contracts";
 import { isToolUIPart } from "ai";
 import type { UIMessage } from "ai";
@@ -21,9 +21,9 @@ async function copyMessage(value: string): Promise<void> {
 
 function approvalUnavailableOf(part: { approval?: unknown }): string | undefined {
   const approval = part.approval;
-  if (typeof approval !== "object" || approval === null) return undefined;
+  if (!isRecord(approval)) return undefined;
 
-  const reason = (approval as { unavailableReason?: unknown }).unavailableReason;
+  const reason = approval.unavailableReason;
   return typeof reason === "string" && reason.length > 0 ? reason : undefined;
 }
 

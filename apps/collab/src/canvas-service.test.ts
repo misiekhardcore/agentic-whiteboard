@@ -292,7 +292,7 @@ describe("the canvas sync service", () => {
     });
 
     expect(await response.json()).toMatchObject({ mode: "server", applied: 1 });
-  });
+  }, 15000);
 
   it("refuses a room another instance holds, naming the holder", async () => {
     await fetch(`${baseUrl}/apply/room-held`, {

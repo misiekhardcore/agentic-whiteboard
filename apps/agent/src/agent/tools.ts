@@ -12,6 +12,7 @@ import type {
   RunSuppliedField,
   WorkspaceReader,
 } from "@v2/capabilities";
+import { isRecord } from "@v2/contracts";
 import type {
   AgentActor,
   ApprovalKind,
@@ -209,7 +210,7 @@ export function createToolCatalog(ports: {
       }
 
       const args = {
-        ...(call.args as Record<string, unknown>),
+        ...(isRecord(call.args) ? call.args : {}),
         ...runValuesOf(capability, run, call.id),
       };
 

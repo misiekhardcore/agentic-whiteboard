@@ -96,17 +96,23 @@ export function workspacesApp() {
       fetch,
     });
 
-    const ackClient = client as unknown as {
+    const ackClient = client as {
       ack: Record<
         string,
         { $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response> }
       >;
     };
 
-    const upstream = await ackClient.ack[":roomId"]!.$post({
-      param: { roomId: workspaceId },
-      json: { actionId: body.actionId, revision: body.revision },
-    }).catch(() => null);
+    const ackEndpoint = ackClient.ack[":roomId"];
+    const upstream =
+      ackEndpoint === undefined
+        ? null
+        : await ackEndpoint
+            .$post({
+              param: { roomId: workspaceId },
+              json: { actionId: body.actionId, revision: body.revision },
+            })
+            .catch(() => null);
 
     if (upstream === null) {
       return c.json({ error: "The canvas service is not answering." }, 502, NO_STORE);

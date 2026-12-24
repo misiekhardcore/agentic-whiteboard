@@ -1,12 +1,36 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchThread } from "./chat-client";
+import { fetchRunBudget, fetchThread, fetchThreads } from "./chat-client";
 
 const thread = {
   runId: "run-1",
   messages: [],
   status: "idle",
   abortReason: null,
+};
+
+const summary = {
+  id: "t1",
+  title: "Title",
+  context: null,
+  lastActivityAt: "2026-01-01T00:00:00Z",
+  archivedAt: null,
+  branchedFrom: null,
+};
+
+const runBudget = {
+  budget: {
+    limit: 10,
+    used: 2,
+    reserved: 0,
+    remaining: 8,
+    grant: 5,
+    allowed: true,
+    periodEnd: null,
+    planId: "free",
+    upgrade: null,
+  },
+  message: null,
 };
 
 function answers(body: unknown, status = 200): void {
@@ -22,6 +46,20 @@ function answers(body: unknown, status = 200): void {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("fetchRunBudget", () => {
+  it("reads the run budget", async () => {
+    answers(runBudget);
+    await expect(fetchRunBudget()).resolves.toEqual(runBudget);
+  });
+});
+
+describe("fetchThreads", () => {
+  it("reads the thread list", async () => {
+    answers({ threads: [summary] });
+    await expect(fetchThreads()).resolves.toEqual({ threads: [summary] });
+  });
 });
 
 describe("fetchThread", () => {

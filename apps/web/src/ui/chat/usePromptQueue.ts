@@ -91,7 +91,7 @@ export function usePromptQueue({
   const currentQueueFor = useCallback((threadId: string) => {
     return queueRef.current.threadId === threadId
       ? queueRef.current
-      : { threadId, items: [] as ChatQueueItem[], paused: false };
+      : { threadId, items: [], paused: false };
   }, []);
 
   const addQueuedPrompt = useCallback(

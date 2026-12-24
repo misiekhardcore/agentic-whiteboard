@@ -5,6 +5,7 @@ export {
   creditBudget,
   creditsForTokens,
   exhaustionMessage,
+  isRunBudget,
   RUN_CREDIT_GRANT,
   runBudget,
   TOKENS_PER_CREDIT,

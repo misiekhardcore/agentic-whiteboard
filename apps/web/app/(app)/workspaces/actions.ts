@@ -8,8 +8,7 @@ import {
   moveWorkspace,
   restoreWorkspace,
 } from "@v2/capabilities";
-import { WORKSPACE_STATUSES } from "@v2/contracts";
-import type { WorkspaceStatus } from "@v2/contracts";
+import { isWorkspaceStatus } from "@v2/contracts";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -49,7 +48,7 @@ export async function moveWorkspaceAction(input: {
   previousId?: string | null;
   nextId?: string | null;
 }): Promise<CardActionResult> {
-  if (!(WORKSPACE_STATUSES as readonly string[]).includes(input.status)) {
+  if (!isWorkspaceStatus(input.status)) {
     return { ok: false, error: "That column is not a stage." };
   }
 
@@ -58,11 +57,9 @@ export async function moveWorkspaceAction(input: {
 
   const result = await invoke(moveWorkspace, capabilityContext(session, await headers()), {
     workspaceId: input.workspaceId,
-    status: input.status as WorkspaceStatus,
-    ...(input.previousId === null || input.previousId === undefined
-      ? {}
-      : { previousId: input.previousId }),
-    ...(input.nextId === null || input.nextId === undefined ? {} : { nextId: input.nextId }),
+    status: input.status,
+    previousId: input.previousId ?? null,
+    nextId: input.nextId ?? null,
   });
 
   if (!result.ok) return { ok: false, error: result.error };

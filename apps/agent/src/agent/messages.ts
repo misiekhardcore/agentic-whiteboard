@@ -11,7 +11,8 @@ export function parseToolOutput(content: unknown): unknown {
   if (typeof content !== "string") return content;
 
   try {
-    return JSON.parse(content) as unknown;
+    const parsed: unknown = JSON.parse(content);
+    return parsed;
   } catch {
     return content;
   }
@@ -26,8 +27,8 @@ function errorValueOf(value: unknown): string | null {
     return parsed !== value ? (errorValueOf(parsed) ?? trimmed) : trimmed;
   }
 
-  if (typeof value === "object" && value !== null) {
-    const error = (value as { error?: unknown }).error;
+  if (typeof value === "object" && value !== null && "error" in value) {
+    const error = value.error;
     return typeof error === "string" && error.trim().length > 0 ? error.trim() : null;
   }
 

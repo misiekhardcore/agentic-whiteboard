@@ -51,7 +51,8 @@ function actorOf(origin: unknown): { userId: string; organizationId: string } | 
   const context: unknown = origin.connection.context;
   if (typeof context !== "object" || context === null) return null;
 
-  const { userId, organizationId } = context as Record<string, unknown>;
+  const userId = "userId" in context ? context.userId : undefined;
+  const organizationId = "organizationId" in context ? context.organizationId : undefined;
   if (typeof userId !== "string" || userId.length === 0) return null;
   if (typeof organizationId !== "string" || organizationId.length === 0) return null;
 

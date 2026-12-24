@@ -7,7 +7,7 @@ type FakeVoice = { name: string; lang: string; default: boolean };
 
 type SpokenUtterance = { text: string; voice: string | null; at: number };
 
-type SpeechScope = {
+type SpeechScope = Window & {
   __spoken?: SpokenUtterance[];
   __cancelled?: number;
 };
@@ -22,7 +22,7 @@ async function installFakeSynthesis(
 
   await page.addInitScript(
     (input: { available: FakeVoice[]; endDelay: number; voicesDelay: number }) => {
-      const scope = window as unknown as SpeechScope;
+      const scope = window as SpeechScope;
       scope.__spoken = [];
       scope.__cancelled = 0;
 
@@ -90,19 +90,15 @@ async function installFakeSynthesis(
 }
 
 async function spoken(page: Page): Promise<string[]> {
-  return page.evaluate(
-    () => (window as unknown as SpeechScope).__spoken?.map((item) => item.text) ?? [],
-  );
+  return page.evaluate(() => (window as SpeechScope).__spoken?.map((item) => item.text) ?? []);
 }
 
 async function spokenVoices(page: Page): Promise<(string | null)[]> {
-  return page.evaluate(
-    () => (window as unknown as SpeechScope).__spoken?.map((item) => item.voice) ?? [],
-  );
+  return page.evaluate(() => (window as SpeechScope).__spoken?.map((item) => item.voice) ?? []);
 }
 
 async function cancelled(page: Page): Promise<number> {
-  return page.evaluate(() => (window as unknown as SpeechScope).__cancelled ?? 0);
+  return page.evaluate(() => (window as SpeechScope).__cancelled ?? 0);
 }
 
 async function sendPrompt(page: Page, text: string): Promise<void> {

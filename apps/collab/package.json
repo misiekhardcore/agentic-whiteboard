@@ -23,7 +23,9 @@
     "ws": "^8.23.1",
     "yjs": "^13.6.33",
     "@hono/node-server": "2.1.13",
-    "hono": "5.0.5"
+    "hono": "5.0.5",
+    "zod": "^4.6.7",
+    "@hono/zod-validator": "0.9.2"
   },
   "devDependencies": {
     "@hocuspocus/provider": "^4.9.0",

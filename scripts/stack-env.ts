@@ -68,10 +68,20 @@ export function isListening(port: string): Promise<boolean> {
   });
 }
 
+function definedEnv(values: NodeJS.Dict<string>): Record<string, string> {
+  const defined: Record<string, string> = {};
+
+  for (const [name, value] of Object.entries(values)) {
+    if (value !== undefined) defined[name] = value;
+  }
+
+  return defined;
+}
+
 export type AppEnvironmentOptions = { dataOnly?: boolean };
 
 export async function writeAppEnvironment(options: AppEnvironmentOptions = {}): Promise<void> {
-  const stack = parseEnv(readFileSync(stackEnvPath, "utf8")) as Record<string, string>;
+  const stack = definedEnv(parseEnv(readFileSync(stackEnvPath, "utf8")));
   const ports = options.dataOnly
     ? [STACK_POSTGRES_PORT, STACK_REDIS_PORT]
     : [STACK_POSTGRES_PORT, STACK_GATEWAY_PORT];
@@ -112,7 +122,7 @@ export async function writeAppEnvironment(options: AppEnvironmentOptions = {}): 
 const REALTIME_TENANT = "realtime-dev";
 
 export async function enforcePrivateChannels(): Promise<void> {
-  const stack = parseEnv(readFileSync(stackEnvPath, "utf8")) as Record<string, string>;
+  const stack = definedEnv(parseEnv(readFileSync(stackEnvPath, "utf8")));
   const values = new Map(appEnvironment(stack));
   const url = values.get("SUPABASE_URL")?.replace(/\/$/, "");
   const apikey = values.get("SUPABASE_SECRET_KEY");

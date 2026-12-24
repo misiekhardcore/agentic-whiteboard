@@ -10,10 +10,19 @@ import type { BillingProvider } from "@/src/server/billing/provider";
 const WEBHOOK_SECRET = "whsec_route_test";
 const PRICE_IDS = { pro: "price_pro", team: "price_team", enterprise: "price_enterprise" };
 
-const state = vi.hoisted(() => ({
-  provider: undefined as unknown as BillingProvider,
-  ledgerCalls: 0,
-}));
+const state = await vi.hoisted(async () => {
+  const { createStripeProvider } = await import("@/src/server/billing/provider");
+
+  return {
+    provider: createStripeProvider({
+      secretKey: undefined,
+      webhookSecret: "whsec_route_test",
+      priceIds: { pro: "price_pro", team: "price_team", enterprise: "price_enterprise" },
+      appOrigin: "https://app.example",
+    }),
+    ledgerCalls: 0,
+  };
+});
 
 vi.mock("@/src/server/billing/provider-instance", () => ({
   billingProvider: () => state.provider,

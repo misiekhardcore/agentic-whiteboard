@@ -3,15 +3,9 @@
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
+import { canvasBindingName, canvasShapeName } from "@v2/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Tldraw,
-  type Editor,
-  type TLAssetStore,
-  type TLBindingId,
-  type TLRecord,
-  type TLShapeId,
-} from "tldraw";
+import { Tldraw, createBindingId, createShapeId, type Editor, type TLAssetStore } from "tldraw";
 import "tldraw/tldraw.css";
 
 import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
@@ -45,7 +39,15 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
     );
     if (!response.ok) throw new Error("The canvas service did not answer.");
 
-    const { url, token } = (await response.json()) as { url: string; token: string };
+    const body: unknown = await response.json();
+    const url = typeof body === "object" && body !== null && "url" in body ? body.url : undefined;
+    const token =
+      typeof body === "object" && body !== null && "token" in body ? body.token : undefined;
+
+    if (typeof url !== "string" || typeof token !== "string") {
+      throw new Error("The canvas token response was incomplete.");
+    }
+
     return `${url.replace(/\/+$/, "")}/connect/${encodeURIComponent(workspaceId)}?token=${encodeURIComponent(token)}`;
   }, [workspaceId]);
 
@@ -68,18 +70,27 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
       if (readOnly || editor.getIsReadonly()) continue;
 
       try {
-        const removedShapes = action.records.remove.filter((id) => id.startsWith("shape:"));
-        const removedBindings = action.records.remove.filter((id) => id.startsWith("binding:"));
+        const removedShapes = action.records.remove
+          .filter((id) => id.startsWith("shape:"))
+          .map((id) => createShapeId(canvasShapeName(id)));
+        const removedBindings = action.records.remove
+          .filter((id) => id.startsWith("binding:"))
+          .map((id) => createBindingId(canvasBindingName(id)));
 
         editor.run(() => {
-          editor.deleteBindings(removedBindings as TLBindingId[]);
-          editor.deleteShapes(removedShapes as TLShapeId[]);
-          editor.store.put([...action.records.shapes, ...action.records.bindings] as TLRecord[]);
+          editor.deleteBindings(removedBindings);
+          editor.deleteShapes(removedShapes);
+          editor.store.put([...action.records.shapes, ...action.records.bindings]);
         });
 
-        const shapeIds = action.records.shapes.map(
-          (shape) => (shape as { id: string }).id,
-        ) as TLShapeId[];
+        const shapeIds = action.records.shapes.flatMap((shape) =>
+          typeof shape === "object" &&
+          shape !== null &&
+          "id" in shape &&
+          typeof shape.id === "string"
+            ? [createShapeId(canvasShapeName(shape.id))]
+            : [],
+        );
         if (shapeIds.length > 0) {
           editor.setHintingShapes(shapeIds);
           container.current?.setAttribute("data-agent-action", "applied");

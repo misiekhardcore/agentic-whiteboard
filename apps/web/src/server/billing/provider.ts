@@ -1,4 +1,5 @@
 import {
+  PLAN_IDS,
   planById,
   type BillingEvent,
   type BillingOwner,
@@ -7,6 +8,7 @@ import {
   type SubscriptionStatus,
 } from "@v2/capabilities";
 import { type Environment, envValue } from "@v2/config/env/read";
+import { isRecord } from "@v2/contracts";
 import Stripe from "stripe";
 
 import { routes } from "@/src/routes";
@@ -32,9 +34,33 @@ export type BillingProvider = {
   parseWebhook(input: { payload: string; signature: string }): Promise<BillingEvent>;
 };
 
+export type StripeEventFacts = {
+  id: string;
+  type: string;
+  data: { object: unknown };
+};
+
+export type StripeSubscriptionItemFacts = {
+  price: { id: string };
+  quantity?: number | null;
+  current_period_start: number;
+  current_period_end: number;
+};
+
+export type StripeSubscriptionFacts = {
+  id: string;
+  customer: string | { id: string } | null;
+  status: string;
+  cancel_at_period_end: boolean;
+  ended_at: number | null;
+  canceled_at: number | null;
+  metadata: Record<string, string>;
+  items: { data: readonly StripeSubscriptionItemFacts[] };
+};
+
 export type StripeClient = {
   webhooks: {
-    constructEvent(payload: string, signature: string, secret: string): Stripe.Event;
+    constructEvent(payload: string, signature: string, secret: string): StripeEventFacts;
   };
   checkout: {
     sessions: {
@@ -50,7 +76,7 @@ export type StripeClient = {
     };
   };
   subscriptions: {
-    retrieve(subscriptionId: string): Promise<Stripe.Subscription>;
+    retrieve(subscriptionId: string): Promise<StripeSubscriptionFacts>;
   };
 };
 
@@ -72,18 +98,39 @@ const SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = [
 ];
 
 function statusOf(value: string): SubscriptionStatus {
-  return (SUBSCRIPTION_STATUSES as readonly string[]).includes(value)
-    ? (value as SubscriptionStatus)
-    : "incomplete";
+  return SUBSCRIPTION_STATUSES.find((status) => status === value) ?? "incomplete";
 }
 
 function iso(seconds: number): string {
   return new Date(seconds * 1_000).toISOString();
 }
 
-function ownerOf(metadata: Stripe.Metadata | null | undefined): BillingOwner | null {
-  const ownerType = metadata?.ownerType;
-  const ownerId = metadata?.ownerId;
+function textOf(record: Record<string, unknown>, key: string): string | null {
+  const value = record[key];
+  return typeof value === "string" ? value : null;
+}
+
+function numberOf(record: Record<string, unknown>, key: string): number | null {
+  const value = record[key];
+  return typeof value === "number" ? value : null;
+}
+
+function idOf(value: unknown): string | null {
+  if (typeof value === "string") return value;
+  if (isRecord(value) && typeof value.id === "string") return value.id;
+  return null;
+}
+
+function customerOf(value: unknown): string | { id: string } | null {
+  if (typeof value === "string") return value;
+  if (isRecord(value) && typeof value.id === "string") return { id: value.id };
+  return null;
+}
+
+function ownerOf(metadata: unknown): BillingOwner | null {
+  if (!isRecord(metadata)) return null;
+  const ownerType = metadata.ownerType;
+  const ownerId = metadata.ownerId;
 
   if (
     (ownerType !== "person" && ownerType !== "organization") ||
@@ -96,10 +143,63 @@ function ownerOf(metadata: Stripe.Metadata | null | undefined): BillingOwner | n
   return { ownerType, ownerId };
 }
 
-function idOf(value: string | { id: string } | null | undefined): string | null {
-  if (typeof value === "string") return value;
-  if (value !== null && value !== undefined && typeof value === "object") return value.id;
-  return null;
+function metadataOf(value: unknown): Record<string, string> | null {
+  if (!isRecord(value)) return null;
+  const metadata: Record<string, string> = {};
+
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry !== "string") return null;
+    metadata[key] = entry;
+  }
+
+  return metadata;
+}
+
+function subscriptionItemOf(value: unknown): StripeSubscriptionItemFacts | null {
+  if (!isRecord(value)) return null;
+  const price = isRecord(value.price) ? textOf(value.price, "id") : null;
+  const start = numberOf(value, "current_period_start");
+  const end = numberOf(value, "current_period_end");
+
+  if (price === null || start === null || end === null) return null;
+
+  const quantity = value.quantity;
+
+  return {
+    price: { id: price },
+    quantity: typeof quantity === "number" ? quantity : null,
+    current_period_start: start,
+    current_period_end: end,
+  };
+}
+
+function subscriptionOf(value: unknown): StripeSubscriptionFacts | null {
+  if (!isRecord(value)) return null;
+  const id = textOf(value, "id");
+  const status = textOf(value, "status");
+  const metadata = metadataOf(value.metadata);
+
+  if (id === null || status === null || metadata === null) return null;
+  if (!isRecord(value.items) || !Array.isArray(value.items.data)) return null;
+
+  const data: StripeSubscriptionItemFacts[] = [];
+
+  for (const entry of value.items.data) {
+    const item = subscriptionItemOf(entry);
+    if (item === null) return null;
+    data.push(item);
+  }
+
+  return {
+    id,
+    status,
+    metadata,
+    items: { data },
+    customer: customerOf(value.customer),
+    cancel_at_period_end: value.cancel_at_period_end === true,
+    ended_at: numberOf(value, "ended_at"),
+    canceled_at: numberOf(value, "canceled_at"),
+  };
 }
 
 function planIdForPrice(
@@ -108,11 +208,11 @@ function planIdForPrice(
 ): PlanId | null {
   if (priceId === null) return null;
 
-  for (const [planId, configured] of Object.entries(priceIds)) {
-    if (configured === priceId) return planId as PlanId;
-  }
+  return PLAN_IDS.find((planId) => priceIds[planId] === priceId) ?? null;
+}
 
-  return null;
+function ignored(event: StripeEventFacts): BillingEvent {
+  return { id: event.id, type: "ignored", providerType: event.type };
 }
 
 export function createStripeProvider(options: StripeProviderOptions): BillingProvider {
@@ -133,7 +233,7 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
   }
 
   function subscriptionEvent(
-    subscription: Stripe.Subscription,
+    subscription: StripeSubscriptionFacts,
     id: string,
     type: string,
   ): BillingEvent {
@@ -175,19 +275,22 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
     };
   }
 
-  function normalizedSubscription(event: Stripe.Event): BillingEvent {
-    return subscriptionEvent(event.data.object as Stripe.Subscription, event.id, event.type);
+  function normalizedSubscription(event: StripeEventFacts): BillingEvent {
+    const subscription = subscriptionOf(event.data.object);
+    if (subscription === null) return ignored(event);
+
+    return subscriptionEvent(subscription, event.id, event.type);
   }
 
-  async function normalizedCheckoutSession(event: Stripe.Event): Promise<BillingEvent> {
-    const checkout = event.data.object as Stripe.Checkout.Session;
-    const providerSubscriptionId = idOf(checkout.subscription);
+  async function normalizedCheckoutSession(event: StripeEventFacts): Promise<BillingEvent> {
+    if (!isRecord(event.data.object)) return ignored(event);
 
-    if (checkout.mode !== "subscription" || providerSubscriptionId === null) {
-      return { id: event.id, type: "ignored", providerType: event.type };
-    }
+    const mode = textOf(event.data.object, "mode");
+    const providerSubscriptionId = idOf(event.data.object.subscription);
 
-    let subscription: Stripe.Subscription;
+    if (mode !== "subscription" || providerSubscriptionId === null) return ignored(event);
+
+    let subscription: StripeSubscriptionFacts;
 
     try {
       subscription = await stripe().subscriptions.retrieve(providerSubscriptionId);
@@ -198,14 +301,32 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
     return subscriptionEvent(subscription, event.id, event.type);
   }
 
-  function normalizedInvoice(event: Stripe.Event): BillingEvent {
-    const invoice = event.data.object as Stripe.Invoice;
-    const details = invoice.parent?.subscription_details ?? null;
-    const owner = ownerOf(details?.metadata);
-    const providerSubscriptionId = idOf(details?.subscription);
+  function normalizedInvoice(event: StripeEventFacts): BillingEvent {
+    if (!isRecord(event.data.object)) return ignored(event);
+
+    const invoice = event.data.object;
+    const parent = isRecord(invoice.parent) ? invoice.parent : null;
+    const details =
+      parent !== null && isRecord(parent.subscription_details) ? parent.subscription_details : null;
+    const invoiceId = textOf(invoice, "id");
+    const currency = textOf(invoice, "currency");
+    const periodStart = numberOf(invoice, "period_start");
+    const periodEnd = numberOf(invoice, "period_end");
+
+    if (invoiceId === null || currency === null || periodStart === null || periodEnd === null) {
+      return ignored(event);
+    }
+
+    const owner = details === null ? null : ownerOf(details.metadata);
+    const providerSubscriptionId = details === null ? null : idOf(details.subscription);
     const providerCustomerId = idOf(invoice.customer);
+    const amountPaid = numberOf(invoice, "amount_paid") ?? 0;
+    const amountDue = numberOf(invoice, "amount_due") ?? 0;
 
     if (event.type === "invoice.payment_failed") {
+      const failedAt = numberOf(invoice, "created");
+      if (failedAt === null) return ignored(event);
+
       return {
         id: event.id,
         type: "invoice.failed",
@@ -213,9 +334,9 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
         owner,
         providerSubscriptionId,
         providerCustomerId,
-        amountCents: invoice.amount_due,
-        currency: invoice.currency,
-        failedAt: iso(invoice.created),
+        amountCents: amountDue,
+        currency,
+        failedAt: iso(failedAt),
       };
     }
 
@@ -227,13 +348,13 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
       providerSubscriptionId,
       providerCustomerId,
       invoice: {
-        id: invoice.id,
-        periodStart: iso(invoice.period_start),
-        periodEnd: iso(invoice.period_end),
-        amountCents: invoice.amount_paid > 0 ? invoice.amount_paid : invoice.amount_due,
-        currency: invoice.currency,
-        status: invoice.status ?? "paid",
-        hostedUrl: invoice.hosted_invoice_url ?? invoice.invoice_pdf ?? "",
+        id: invoiceId,
+        periodStart: iso(periodStart),
+        periodEnd: iso(periodEnd),
+        amountCents: amountPaid > 0 ? amountPaid : amountDue,
+        currency,
+        status: textOf(invoice, "status") ?? "paid",
+        hostedUrl: textOf(invoice, "hosted_invoice_url") ?? textOf(invoice, "invoice_pdf") ?? "",
       },
     };
   }
@@ -300,7 +421,7 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
       }
 
       const webhooks = stripe().webhooks;
-      let event: Stripe.Event;
+      let event: StripeEventFacts;
 
       try {
         event = webhooks.constructEvent(payload, signature, options.webhookSecret);
@@ -321,7 +442,7 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
         case "invoice.payment_failed":
           return normalizedInvoice(event);
         default:
-          return { id: event.id, type: "ignored", providerType: event.type };
+          return ignored(event);
       }
     },
   };

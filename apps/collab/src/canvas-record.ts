@@ -10,6 +10,7 @@ import {
   canvasShapeId,
   canvasShapeName,
   distributeShapes,
+  isRecord,
   moveShapes,
   placeShapes,
   RoomOwnerError,
@@ -107,10 +108,6 @@ const BINDING_DEFAULTS: Record<string, JsonValue> = {
 };
 
 type BuildMeta = { actionId: string; writtenBy: string };
-
-function isRecord(value: unknown): value is Record<string, JsonValue> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function richTextOf(text: string | undefined): JsonValue {
   return {
@@ -324,6 +321,14 @@ function selectShapes(content: CanvasContent, ids: readonly string[]): CanvasSha
   return selected;
 }
 
+function selectShape(content: CanvasContent, id: string): CanvasShape {
+  const [shape] = selectShapes(content, [id]);
+  if (shape === undefined) {
+    throw new RoomOwnerError("invalid-input", `Shape ${id} does not exist`);
+  }
+  return shape;
+}
+
 function withPositions(
   shapes: readonly CanvasShape[],
   positions: readonly { id: string; x: number; y: number }[],
@@ -441,8 +446,8 @@ export function buildCanvasAction(
       return {
         ...base,
         shapes: payload.shapes.map((update) => {
-          const [shape] = selectShapes(content, [update.id]);
-          return updatedRecord(shape!, update, meta);
+          const shape = selectShape(content, update.id);
+          return updatedRecord(shape, update, meta);
         }),
       };
     case "delete":

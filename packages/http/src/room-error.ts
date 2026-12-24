@@ -5,7 +5,7 @@ import type { RoomOwnerErrorCode } from "@v2/contracts";
 
 import { sendJson } from "./json";
 
-export function statusForRoomOwnerError(code: RoomOwnerErrorCode): number {
+export function statusForRoomOwnerError(code: RoomOwnerErrorCode): 400 | 404 | 409 {
   switch (code) {
     case "invalid-input":
       return 400;

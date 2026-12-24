@@ -1,6 +1,7 @@
 import { createPublicKey, verify } from "node:crypto";
 
 import { keyPair } from "@v2/config/stack";
+import { isRecord } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
 import { realtimeTokenFor, realtimeTopics } from "./token";
@@ -15,7 +16,9 @@ const config = {
 const now = Date.parse("2026-11-30T12:00:00.000Z");
 
 function decode(part: string): Record<string, unknown> {
-  return JSON.parse(Buffer.from(part, "base64url").toString()) as Record<string, unknown>;
+  const value: unknown = JSON.parse(Buffer.from(part, "base64url").toString());
+  if (!isRecord(value)) throw new Error("The token part is not a JSON object.");
+  return value;
 }
 
 describe("realtimeTopics", () => {

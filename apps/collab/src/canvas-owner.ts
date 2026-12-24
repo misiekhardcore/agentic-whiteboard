@@ -8,6 +8,8 @@ import {
   canvasBindingName,
   canvasShapeName,
   isCanvasBinding,
+  isJsonValue,
+  isRecord,
   revisionString,
   RoomOwnerError,
   sortCanvasBindings,
@@ -22,6 +24,7 @@ import type {
   CanvasContent,
   CanvasShape,
   CanvasVerbPayload,
+  JsonValue,
   RoomOwnerPort,
   RoomRef,
   SaveResult,
@@ -45,8 +48,12 @@ export type TldrawCanvasRoomOptions = {
   organizationId: string;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function jsonObjectOf(value: unknown): Record<string, JsonValue> {
+  if (!isRecord(value)) return {};
+
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, JsonValue] => isJsonValue(entry[1])),
+  );
 }
 
 function settled<Value>(run: () => Value): Promise<Value> {
@@ -103,8 +110,8 @@ function fromRecord(record: unknown): CanvasShape | null {
     parentId: typeof record.parentId === "string" ? record.parentId : "page:page",
     isLocked: record.isLocked === true,
     opacity: typeof record.opacity === "number" ? record.opacity : 1,
-    meta: isRecord(record.meta) ? (record.meta as CanvasShape["meta"]) : {},
-    props: isRecord(record.props) ? (record.props as CanvasShape["props"]) : {},
+    meta: jsonObjectOf(record.meta),
+    props: jsonObjectOf(record.props),
   };
 }
 

@@ -37,9 +37,10 @@ export async function pendingView(
   }
 
   if (prepared.kind === "refused") {
-    const output = prepared.result.output as { error?: unknown };
-    const reason =
-      typeof output.error === "string" ? output.error : "This change cannot be prepared right now.";
+    const output: unknown = prepared.result.output;
+    const error =
+      typeof output === "object" && output !== null && "error" in output ? output.error : undefined;
+    const reason = typeof error === "string" ? error : "This change cannot be prepared right now.";
     return view(reason, reason);
   }
 

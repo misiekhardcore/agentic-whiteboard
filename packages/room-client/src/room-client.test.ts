@@ -3,7 +3,7 @@ import type { CanvasShape, ContentOp, RoomRef } from "@v2/contracts";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createRoomClient } from "./room-client";
-import { serviceFromEnvironment } from "./service";
+import { probeService, serviceFromEnvironment } from "./service";
 
 const docRoom: RoomRef = { kind: "doc", id: "doc-1", organizationId: "org-1" };
 const canvasRoom: RoomRef = { kind: "canvas", id: "workspace-1", organizationId: "org-1" };
@@ -42,6 +42,12 @@ afterEach(() => {
 function urlOf(input: string | URL | Request): string {
   if (typeof input === "string") return input;
   return input instanceof URL ? input.href : input.url;
+}
+
+function bodyOf(call: { init?: RequestInit } | undefined): unknown {
+  const body = call?.init?.body;
+  if (typeof body !== "string") throw new Error("The room client sent no JSON body.");
+  return JSON.parse(body);
 }
 
 function stubFetch(respond: () => Response): { calls: { url: string; init?: RequestInit }[] } {
@@ -124,7 +130,7 @@ describe("createRoomClient", () => {
 
     expect(result).toEqual({ revision: "rev-5", applied: 1, mode: "server" });
     expect(calls[0]?.url).toBe("http://doc:3003/apply/doc-1");
-    expect(JSON.parse(calls[0]?.init?.body as string)).toMatchObject({
+    expect(bodyOf(calls[0])).toMatchObject({
       idempotencyKey: "op-1",
       ops: [appendOp],
       mode: "auto",
@@ -150,7 +156,7 @@ describe("createRoomClient", () => {
       "http://canvas:3004/presence/workspace-1",
       "http://canvas:3004/ack/workspace-1",
     ]);
-    expect(JSON.parse(calls[1]?.init?.body as string)).toEqual({
+    expect(bodyOf(calls[1])).toEqual({
       actionId: "op-1",
       revision: 3,
     });
@@ -237,5 +243,96 @@ describe("serviceFromEnvironment", () => {
         keys,
       ),
     ).toEqual({ httpUrl: "http://doc:3003", secret: "secret" });
+  });
+});
+
+const actor = {
+  memberId: "member-1",
+  type: "user" as const,
+  userId: "user-1",
+  organizationId: "org-1",
+};
+
+describe("createRoomClient edge cases", () => {
+  it("falls back to the default code when an error body is not JSON", async () => {
+    stubFetch(() => new Response("boom", { status: 500 }));
+
+    await expect(
+      client().apply({
+        room: docRoom,
+        actor,
+        idempotencyKey: "op-1",
+        ops: [appendOp],
+      }),
+    ).rejects.toMatchObject({ code: "unavailable" });
+  });
+
+  it("refuses a document room whose service is not configured", async () => {
+    const unconfigured = client({ doc: false });
+
+    await expect(unconfigured.snapshot(docRoom)).rejects.toMatchObject({ code: "not-found" });
+    await expect(
+      unconfigured.apply({
+        room: docRoom,
+        actor,
+        idempotencyKey: "op-1",
+        ops: [appendOp],
+      }),
+    ).rejects.toMatchObject({ code: "not-found" });
+  });
+
+  it("throws when an apply response has no revision or applied count", async () => {
+    stubFetch(() => Response.json({}));
+
+    await expect(
+      client().apply({
+        room: docRoom,
+        actor,
+        idempotencyKey: "op-1",
+        ops: [appendOp],
+      }),
+    ).rejects.toThrow("The room service returned no apply result.");
+  });
+
+  it("throws when a snapshot has no revision", async () => {
+    stubFetch(() => Response.json({ content: { blocks: [] } }));
+
+    await expect(client().snapshot(docRoom)).rejects.toThrow(
+      "The room service returned no revision.",
+    );
+  });
+
+  it("restores a room through its service", async () => {
+    stubFetch(() => new Response(null, { status: 204 }));
+
+    await expect(client().restore(canvasRoom)).resolves.toBeUndefined();
+  });
+
+  it("does nothing when restoring an unconfigured room", async () => {
+    const unconfigured = client({ canvas: false });
+
+    await expect(unconfigured.restore(canvasRoom)).resolves.toBeUndefined();
+  });
+});
+
+describe("probeService", () => {
+  it("returns false for a missing service", async () => {
+    await expect(probeService(null)).resolves.toBe(false);
+  });
+
+  it("returns true when health answers ok", async () => {
+    stubFetch(() => Response.json({ ok: true }));
+
+    await expect(probeService({ httpUrl: "http://x", secret: "s" })).resolves.toBe(true);
+  });
+
+  it("returns false when health fails or fetch throws", async () => {
+    stubFetch(() => Response.json({}, { status: 500 }));
+    await expect(probeService({ httpUrl: "http://x", secret: "s" })).resolves.toBe(false);
+
+    globalThis.fetch = () => {
+      throw new Error("boom");
+    };
+    await expect(probeService({ httpUrl: "http://x", secret: "s" })).resolves.toBe(false);
   });
 });

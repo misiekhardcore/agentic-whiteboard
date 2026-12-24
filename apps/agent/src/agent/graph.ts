@@ -22,6 +22,7 @@ import {
   interrupt,
   isGraphInterrupt,
 } from "@langchain/langgraph";
+import { isRecord } from "@v2/contracts";
 import type { Outcome, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
@@ -49,7 +50,7 @@ import {
 import { UPDATE_PLAN_TOOL, parsePlan } from "./plan";
 import type { Plan } from "./plan";
 import { reasoningTextOf } from "./reasoning";
-import { AgentState } from "./state";
+import { AgentState, isAgentOutcome } from "./state";
 import type { AgentOutcome, AuthorityCheck } from "./state";
 import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
 import { toAgentUiStream } from "./ui-stream";
@@ -151,11 +152,11 @@ function endingIn(error: unknown): AgentOutcome | null {
 
   for (let depth = 0; depth < 6 && current !== undefined && current !== null; depth += 1) {
     if (current instanceof RunEnded) return current.outcome;
+    if (!isRecord(current)) return null;
 
-    const carried = (current as { outcome?: AgentOutcome }).outcome;
-    if (carried !== undefined && typeof carried.status === "string") return carried;
+    if (isAgentOutcome(current.outcome)) return current.outcome;
 
-    current = (current as { cause?: unknown }).cause;
+    current = current.cause;
   }
 
   return null;
@@ -226,7 +227,7 @@ export function createAgentGraph(
 
     for (;;) {
       const visible = new VisibleOutput();
-      const callbacks = mergeConfigs(ensureConfig({}) as RunnableConfig, {
+      const callbacks = mergeConfigs(ensureConfig<RunnableConfig>({}), {
         callbacks: [visible],
       }).callbacks;
       const started = clock().getTime();
@@ -450,8 +451,8 @@ type TurnState = {
 
 type AgentGraph = ReturnType<typeof createAgentGraph>;
 
-function turnState(snapshot: StateSnapshot): TurnState {
-  return snapshot.values as TurnState;
+function turnState(snapshot: { values: TurnState }): TurnState {
+  return snapshot.values;
 }
 
 function outcomeOf(state: TurnState | undefined): AgentOutcome {

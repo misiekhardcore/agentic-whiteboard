@@ -133,8 +133,11 @@ function isPoint(value: unknown): value is { x: number; y: number } {
   return (
     typeof value === "object" &&
     value !== null &&
-    typeof (value as { x?: unknown }).x === "number" &&
-    typeof (value as { y?: unknown }).y === "number"
+    !Array.isArray(value) &&
+    "x" in value &&
+    typeof value.x === "number" &&
+    "y" in value &&
+    typeof value.y === "number"
   );
 }
 

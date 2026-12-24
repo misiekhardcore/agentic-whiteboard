@@ -5,10 +5,13 @@ export type CreatedWorkspace = { id: string; name: string };
 function workspaceOf(output: unknown): CreatedWorkspace | null {
   if (typeof output !== "object" || output === null) return null;
 
-  const workspace = (output as { workspace?: unknown }).workspace;
+  if (!("workspace" in output)) return null;
+
+  const workspace = output.workspace;
   if (typeof workspace !== "object" || workspace === null) return null;
 
-  const { id, name } = workspace as { id?: unknown; name?: unknown };
+  const id = "id" in workspace ? workspace.id : undefined;
+  const name = "name" in workspace ? workspace.name : undefined;
   return typeof id === "string" && typeof name === "string" ? { id, name } : null;
 }
 
@@ -17,12 +20,12 @@ export function createdWorkspacesOf(messages: readonly UIMessage[]): CreatedWork
 
   for (const message of messages) {
     for (const part of message.parts) {
-      const candidate = part as {
+      const candidate: {
         type: string;
         toolName?: string;
         state?: string;
         output?: unknown;
-      };
+      } = part;
 
       const toolName =
         candidate.toolName ??

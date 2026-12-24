@@ -18,6 +18,23 @@ function textOf(attributes: Record<string, unknown>): string {
   return typeof attributes.alt === "string" && attributes.alt.length > 0 ? attributes.alt : "Image";
 }
 
+function attributesOf(value: Record<string, unknown>): MediaImageAttributes {
+  const state =
+    value.state === "uploading" || value.state === "refused" || value.state === "ready"
+      ? value.state
+      : "ready";
+
+  return {
+    blockId: typeof value.blockId === "string" ? value.blockId : null,
+    uploadId: typeof value.uploadId === "string" ? value.uploadId : null,
+    mediaId: typeof value.mediaId === "string" ? value.mediaId : null,
+    src: typeof value.src === "string" ? value.src : null,
+    alt: typeof value.alt === "string" ? value.alt : "Image",
+    state,
+    message: typeof value.message === "string" ? value.message : "",
+  };
+}
+
 export function mediaImageDom(attributes: MediaImageAttributes): HTMLElement {
   const figure = document.createElement("figure");
   figure.className = "doc-image";
@@ -85,7 +102,7 @@ export const MediaImage = Node.create({
   },
 
   renderHTML({ HTMLAttributes }) {
-    const attributes = HTMLAttributes as MediaImageAttributes;
+    const attributes = attributesOf(HTMLAttributes);
 
     return [
       "img",
@@ -106,13 +123,13 @@ export const MediaImage = Node.create({
         host.replaceChildren(mediaImageDom(attributes));
       };
 
-      render(node.attrs as MediaImageAttributes);
+      render(attributesOf(node.attrs));
 
       return {
         dom: host,
         update(updated) {
           if (updated.type.name !== node.type.name) return false;
-          render(updated.attrs as MediaImageAttributes);
+          render(attributesOf(updated.attrs));
           return true;
         },
       };

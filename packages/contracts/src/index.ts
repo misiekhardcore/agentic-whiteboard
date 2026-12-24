@@ -60,6 +60,8 @@ export {
   CHAT_TITLE_MAX,
   chatMessageIntent,
   DEFAULT_CHAT_TITLE,
+  isChatThreadSummary,
+  readChatThreadSummary,
   threadTitleFromMessage,
 } from "./chat";
 export type {
@@ -90,6 +92,7 @@ export {
   canvasBindingName,
   canvasShapeId,
   canvasShapeName,
+  isCanvasAction,
   isCanvasBinding,
   isCanvasContent,
   isCanvasGeo,
@@ -143,6 +146,8 @@ export type {
   ReplaceBlockOp,
 } from "./doc-content";
 export type { JsonValue } from "./json";
+export { isJsonValue } from "./json";
+export { isNonEmptyString, isOneOf, isRecord } from "./guards";
 export { RoomOwnerError } from "./room-owner";
 export { revisionNumber, revisionString } from "./room-revision";
 export type {

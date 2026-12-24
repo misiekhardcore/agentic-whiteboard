@@ -13,7 +13,6 @@ import type { Actor, AuditChange, AuditSummary, ChangeAnnouncement } from "@v2/c
 import type { DocSnapshotStore, RoomLeaseStore } from "@v2/db/doc-room";
 import { statusForRoomOwnerError } from "@v2/http";
 import { createApp, serviceAuth } from "@v2/http/app";
-import { Hono } from "hono";
 import * as Y from "yjs";
 
 import {
@@ -70,19 +69,22 @@ export function createDocService({
   renewMs?: number;
   revisionDebounceMs?: number;
 }) {
-  const ctx: { server?: Server<DocContext>; app?: ReturnType<typeof createApp> } = {};
+  // eslint-disable-next-line prefer-const
+  let server!: Server<DocContext>;
+  // eslint-disable-next-line prefer-const
+  let appRef!: ReturnType<typeof createApp>;
 
   const leases = createRoomLeases({
     store: leaseStore,
     holder: instanceId,
     ttlSeconds: leaseSeconds,
     log,
-    onLost: (roomId) => ctx.server!.hocuspocus.closeConnections(roomId),
+    onLost: (roomId) => server.hocuspocus.closeConnections(roomId),
   });
   const revisions = createRevisionTracker({ debounceMs: revisionDebounceMs });
   const changes = createDocChangeTracker();
 
-  const server = new Server<DocContext>({
+  server = new Server<DocContext>({
     port: 0,
     stopOnSignals: false,
     quiet: true,
@@ -96,7 +98,7 @@ export function createDocService({
       }
 
       return new Promise<void>((resolve, reject) => {
-        const listener = getRequestListener(ctx.app!.fetch);
+        const listener = getRequestListener(appRef.fetch);
         void listener(request, response);
         response.once("finish", () => {
           // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
@@ -183,7 +185,6 @@ export function createDocService({
     },
   });
 
-  ctx.server = server;
   const instance = server.hocuspocus;
 
   const app = createApp()
@@ -195,7 +196,7 @@ export function createDocService({
     .use("/restore/*", serviceAuth({ secret: () => secret }))
     .route(
       "/snapshot",
-      new Hono({ strict: true }).get("/:roomId", async (c) => {
+      createApp().get("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         const stored = await snapshots.load(roomId);
         if (!stored.exists) {
@@ -247,7 +248,7 @@ export function createDocService({
     )
     .route(
       "/apply",
-      new Hono({ strict: true }).post("/:roomId", async (c) => {
+      createApp().post("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         let raw: unknown;
         try {
@@ -307,7 +308,7 @@ export function createDocService({
             if (error instanceof RoomOwnerError) {
               return c.json(
                 { error: error.message, code: error.code },
-                statusForRoomOwnerError(error.code) as never,
+                statusForRoomOwnerError(error.code),
               );
             }
             throw error;
@@ -355,7 +356,7 @@ export function createDocService({
     )
     .route(
       "/save",
-      new Hono({ strict: true }).post("/:roomId", async (c) => {
+      createApp().post("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         const stored = await snapshots.load(roomId);
         if (!stored.exists) {
@@ -408,7 +409,7 @@ export function createDocService({
     )
     .route(
       "/revoke",
-      new Hono({ strict: true }).post("/:roomId", async (c) => {
+      createApp().post("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         const stored = await snapshots.load(roomId);
         if (!stored.exists) {
@@ -459,7 +460,7 @@ export function createDocService({
     )
     .route(
       "/restore",
-      new Hono({ strict: true }).post("/:roomId", async (c) => {
+      createApp().post("/:roomId", async (c) => {
         const roomId = c.req.param("roomId");
         const stored = await snapshots.load(roomId);
         if (!stored.exists) {
@@ -507,7 +508,7 @@ export function createDocService({
       }),
     );
 
-  ctx.app = app;
+  appRef = app;
 
   let renewal: NodeJS.Timeout | null = null;
 

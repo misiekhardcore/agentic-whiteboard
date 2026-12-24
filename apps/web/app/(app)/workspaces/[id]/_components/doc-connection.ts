@@ -16,22 +16,30 @@ export async function requestDocConnection(workspaceId: string): Promise<DocConn
   }
 
   const body: unknown = await response.json();
-  const connection = body as Partial<DocConnection>;
+  if (typeof body !== "object" || body === null) {
+    throw new Error("document connection response was incomplete");
+  }
+
+  const url = "url" in body ? body.url : undefined;
+  const token = "token" in body ? body.token : undefined;
+  const documentName = "documentName" in body ? body.documentName : undefined;
+  const readOnly = "readOnly" in body ? body.readOnly : undefined;
+  const expiresAt = "expiresAt" in body ? body.expiresAt : undefined;
 
   if (
-    typeof connection.url !== "string" ||
-    typeof connection.token !== "string" ||
-    typeof connection.documentName !== "string" ||
-    typeof connection.readOnly !== "boolean"
+    typeof url !== "string" ||
+    typeof token !== "string" ||
+    typeof documentName !== "string" ||
+    typeof readOnly !== "boolean"
   ) {
     throw new Error("document connection response was incomplete");
   }
 
   return {
-    url: connection.url,
-    token: connection.token,
-    documentName: connection.documentName,
-    readOnly: connection.readOnly,
-    expiresAt: typeof connection.expiresAt === "number" ? connection.expiresAt : 0,
+    url,
+    token,
+    documentName,
+    readOnly,
+    expiresAt: typeof expiresAt === "number" ? expiresAt : 0,
   };
 }

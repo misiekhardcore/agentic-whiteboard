@@ -1,4 +1,5 @@
 import type { AgentRunStatus } from "./agent";
+import { isRecord } from "./guards";
 
 export const DEFAULT_CHAT_TITLE = "New chat";
 
@@ -52,6 +53,36 @@ export type ChatThreadPage = {
   nextCursor: string | null;
   total: number;
 };
+
+function isChatThreadContext(value: unknown): value is ChatThreadContext {
+  if (!isRecord(value)) return false;
+  return (
+    typeof value.workspaceId === "string" &&
+    (value.workspaceName === null || typeof value.workspaceName === "string")
+  );
+}
+
+function isChatThreadBranch(value: unknown): value is ChatThreadBranch {
+  if (!isRecord(value)) return false;
+  return typeof value.threadId === "string" && typeof value.messageId === "string";
+}
+
+export function isChatThreadSummary(value: unknown): value is ChatThreadSummary {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.id === "string" &&
+    typeof value.title === "string" &&
+    (value.context === null || isChatThreadContext(value.context)) &&
+    typeof value.lastActivityAt === "string" &&
+    (value.archivedAt === null || typeof value.archivedAt === "string") &&
+    (value.branchedFrom === null || isChatThreadBranch(value.branchedFrom))
+  );
+}
+
+export function readChatThreadSummary(value: unknown): ChatThreadSummary | null {
+  return isChatThreadSummary(value) ? value : null;
+}
 
 export type ChatMessageIntent = "append" | "retry" | "rewind";
 

@@ -72,6 +72,12 @@ describe("placing shapes", () => {
       { id: "shape:b", x: 700, y: 400 },
     ]);
   });
+
+  it("measures an arrow by its endpoints", () => {
+    const arrow = shape("arrow", 0, 0, 0, 0, "arrow");
+    arrow.props = { start: { x: 0, y: 0 }, end: { x: 10, y: 5 } };
+    expect(placeShapes([arrow], { x: 0, y: 0 })).toEqual([{ id: "shape:arrow", x: 0, y: 0 }]);
+  });
 });
 
 describe("labelling shapes", () => {
@@ -109,6 +115,20 @@ describe("aligning shapes", () => {
     expect(alignShapes(board, { edge: "bottom" })).toEqual([
       { id: "shape:a", x: 0, y: 90 },
       { id: "shape:b", x: 200, y: 100 },
+    ]);
+  });
+
+  it("aligns the set's top edges", () => {
+    expect(alignShapes(board, { edge: "top" })).toEqual([
+      { id: "shape:a", x: 0, y: 0 },
+      { id: "shape:b", x: 200, y: 0 },
+    ]);
+  });
+
+  it("centres the set vertically", () => {
+    expect(alignShapes(board, { edge: "center-vertical" })).toEqual([
+      { id: "shape:a", x: 0, y: 45 },
+      { id: "shape:b", x: 200, y: 50 },
     ]);
   });
 

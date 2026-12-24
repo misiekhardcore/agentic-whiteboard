@@ -33,6 +33,21 @@ export function realtimeTopics({ userId, organizationId }: RealtimeSession): str
 
 type SigningJwk = JsonWebKey & { kid?: string };
 
+function isSigningJwk(value: unknown): value is SigningJwk {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "kty" in value &&
+    typeof value.kty === "string" &&
+    "crv" in value &&
+    typeof value.crv === "string" &&
+    "x" in value &&
+    typeof value.x === "string" &&
+    "y" in value &&
+    typeof value.y === "string"
+  );
+}
+
 function signRealtimeToken(claims: Record<string, unknown>, privateJwk: SigningJwk): string {
   const header = Buffer.from(
     JSON.stringify({ alg: "ES256", typ: "JWT", kid: privateJwk.kid }),
@@ -61,7 +76,8 @@ export function realtimeTokenFor({
   const issuedAt = Math.floor(now / 1000);
 
   try {
-    const privateJwk = JSON.parse(config.privateJwk) as SigningJwk;
+    const parsed: unknown = JSON.parse(config.privateJwk);
+    if (!isSigningJwk(parsed)) return { status: 204, body: null };
 
     return {
       status: 200,
@@ -76,7 +92,7 @@ export function realtimeTokenFor({
             exp: issuedAt + REALTIME_TOKEN_TTL_SECONDS,
             iss: "supabase",
           },
-          privateJwk,
+          parsed,
         ),
         topics: realtimeTopics(session),
       },

@@ -31,11 +31,15 @@ export function graphFor(
   run: AgentRun,
   model: BaseChatModel,
 ): AgentGraphDependencies {
+  if (deps.checkpointer === null) {
+    throw new Error("The agent graph needs a checkpointer.");
+  }
+
   return {
     model,
     catalog: deps.catalog,
     authority: authorityFor(deps, run.id),
-    checkpointer: deps.checkpointer as BaseCheckpointSaver,
+    checkpointer: deps.checkpointer,
     run: contextOf(run),
   };
 }
@@ -72,6 +76,10 @@ export async function advance<T>(
   resolvedModel: ResolvedModel,
   step: (graph: AgentGraphDependencies) => Promise<T>,
 ): Promise<T> {
+  if (deps.checkpointer === null) {
+    throw new Error("The agent graph needs a checkpointer.");
+  }
+
   const holder = `agent-${process.pid}-${deps.newId()}`;
   const claimed = await deps.store.claimLease({
     runId: run.id,
@@ -101,7 +109,7 @@ export async function advance<T>(
       model: resolvedModel.model,
       catalog: deps.catalog,
       authority: authorityFor(deps, run.id),
-      checkpointer: deps.checkpointer as BaseCheckpointSaver,
+      checkpointer: deps.checkpointer,
       run: contextOf(run),
       now: deps.now,
       ...modelCallbacks(deps, run, resolvedModel, "chat"),

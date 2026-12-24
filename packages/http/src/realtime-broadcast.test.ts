@@ -71,7 +71,10 @@ describe("broadcastChanges", () => {
   it("presents the server key and aborts after two seconds", async () => {
     const { calls, fetchImpl } = recorder();
 
-    await broadcastChanges([batches[0] as (typeof batches)[number]], target, { fetchImpl });
+    const [firstBatch] = batches;
+    if (firstBatch === undefined) throw new Error("The change produced no batch.");
+
+    await broadcastChanges([firstBatch], target, { fetchImpl });
 
     const [call] = calls as [Call];
     const headers = call.init.headers as Record<string, string>;

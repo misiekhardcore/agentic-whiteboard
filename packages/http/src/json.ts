@@ -30,13 +30,15 @@ export async function readJson(
   const chunks: Buffer[] = [];
   let size = 0;
 
-  for await (const chunk of request) {
-    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array);
+  for await (const piece of request) {
+    const chunk: unknown = piece;
+    const buffer = Buffer.from(chunk instanceof Uint8Array ? chunk : String(chunk));
     size += buffer.length;
     if (size > maxBytes) throw new Error("The request body is too large.");
     chunks.push(buffer);
   }
 
   if (size === 0) return null;
-  return JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+  const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  return parsed;
 }

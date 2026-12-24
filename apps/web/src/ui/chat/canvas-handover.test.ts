@@ -1,16 +1,9 @@
-import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
 import { canvasHandoversOf, canvasHandoverOf } from "./canvas-handover";
 
-type Part = UIMessage["parts"][number];
-
-function part(value: Record<string, unknown>): Part {
-  return value as unknown as Part;
-}
-
 const records = {
-  shapes: [{ id: "shape:card-1", type: "geo" }],
+  shapes: [{ id: "shape:card-1", typeName: "shape", type: "geo" }],
   bindings: [],
   remove: [],
 };
@@ -27,55 +20,47 @@ const output = {
 
 describe("canvasHandoverOf", () => {
   it("publishes the records of a dynamic canvas tool part", () => {
-    const handover = canvasHandoverOf(
-      part({
-        type: "dynamic-tool",
-        toolName: "canvas_create",
-        toolCallId: "call_abc",
-        state: "output-available",
-        output,
-      }),
-    );
+    const handover = canvasHandoverOf({
+      type: "dynamic-tool",
+      toolName: "canvas_create",
+      toolCallId: "call_abc",
+      state: "output-available",
+      output,
+    });
 
     expect(handover).toEqual({ id: ACTION_ID, records, revision: 2 });
   });
 
   it("publishes the records of a static canvas tool part", () => {
-    const handover = canvasHandoverOf(
-      part({
-        type: "tool-canvas_create",
-        toolCallId: "call_abc",
-        state: "output-available",
-        output,
-      }),
-    );
+    const handover = canvasHandoverOf({
+      type: "tool-canvas_create",
+      toolCallId: "call_abc",
+      state: "output-available",
+      output,
+    });
 
     expect(handover).toEqual({ id: ACTION_ID, records, revision: 2 });
   });
 
   it("ignores a document tool and a server-applied action", () => {
     expect(
-      canvasHandoverOf(
-        part({
-          type: "dynamic-tool",
-          toolName: "doc_read",
-          toolCallId: "call-1",
-          state: "output-available",
-          output,
-        }),
-      ),
+      canvasHandoverOf({
+        type: "dynamic-tool",
+        toolName: "doc_read",
+        toolCallId: "call-1",
+        state: "output-available",
+        output,
+      }),
     ).toBeNull();
 
     expect(
-      canvasHandoverOf(
-        part({
-          type: "dynamic-tool",
-          toolName: "canvas_update",
-          toolCallId: "call-1",
-          state: "output-available",
-          output: { ...output, mode: "server" },
-        }),
-      ),
+      canvasHandoverOf({
+        type: "dynamic-tool",
+        toolName: "canvas_update",
+        toolCallId: "call-1",
+        state: "output-available",
+        output: { ...output, mode: "server" },
+      }),
     ).toBeNull();
   });
 
@@ -85,20 +70,20 @@ describe("canvasHandoverOf", () => {
         id: "m-1",
         role: "assistant",
         parts: [
-          part({
+          {
             type: "dynamic-tool",
             toolName: "canvas_create",
             toolCallId: "call_abc",
             state: "output-available",
             output,
-          }),
+          },
         ],
       },
       {
         id: "m-2",
         role: "assistant",
         parts: [
-          part({
+          {
             type: "tool-canvas_update",
             toolCallId: "call_def",
             state: "output-available",
@@ -107,10 +92,10 @@ describe("canvasHandoverOf", () => {
               actionId: "run-7-call_def",
               records: { ...records, remove: ["shape:old"] },
             },
-          }),
+          },
         ],
       },
-    ] as UIMessage[];
+    ];
 
     expect(canvasHandoversOf(messages).map((handover) => handover.id)).toEqual([
       ACTION_ID,
@@ -120,41 +105,35 @@ describe("canvasHandoverOf", () => {
 
   it("ignores a client result the room could not match to an action", () => {
     expect(
-      canvasHandoverOf(
-        part({
-          type: "dynamic-tool",
-          toolName: "canvas_create",
-          toolCallId: "call_abc",
-          state: "output-available",
-          output: { ...output, actionId: undefined },
-        }),
-      ),
+      canvasHandoverOf({
+        type: "dynamic-tool",
+        toolName: "canvas_create",
+        toolCallId: "call_abc",
+        state: "output-available",
+        output: { ...output, actionId: undefined },
+      }),
     ).toBeNull();
   });
 
   it("waits for the output and ignores a result without records", () => {
     expect(
-      canvasHandoverOf(
-        part({
-          type: "dynamic-tool",
-          toolName: "canvas_create",
-          toolCallId: "call-1",
-          state: "input-available",
-          input: {},
-        }),
-      ),
+      canvasHandoverOf({
+        type: "dynamic-tool",
+        toolName: "canvas_create",
+        toolCallId: "call-1",
+        state: "input-available",
+        input: {},
+      }),
     ).toBeNull();
 
     expect(
-      canvasHandoverOf(
-        part({
-          type: "dynamic-tool",
-          toolName: "canvas_create",
-          toolCallId: "call-1",
-          state: "output-available",
-          output: { mode: "client", actionId: "call-1" },
-        }),
-      ),
+      canvasHandoverOf({
+        type: "dynamic-tool",
+        toolName: "canvas_create",
+        toolCallId: "call-1",
+        state: "output-available",
+        output: { mode: "client", actionId: "call-1" },
+      }),
     ).toBeNull();
   });
 });
