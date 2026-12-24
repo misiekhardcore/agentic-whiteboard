@@ -9,48 +9,58 @@ export const RATE_LIMIT_MAX_WAIT_MS = 60_000;
 
 export const RATE_LIMIT_FALLBACK_MS = 10_000;
 
-export function limitKindOf(error: unknown): ProviderLimit | null {
+type ChainLink = {
+  status?: unknown;
+  statusCode?: unknown;
+  message?: unknown;
+  headers?: unknown;
+  cause?: unknown;
+};
+
+const MAX_CHAIN_DEPTH = 6;
+
+function isChainLink(value: unknown): value is ChainLink {
+  return typeof value === "object" && value !== null;
+}
+
+function* chainOf(error: unknown): Generator<ChainLink> {
   let current: unknown = error;
 
-  for (let depth = 0; depth < 6 && current !== null && typeof current === "object"; depth += 1) {
-    const status = "status" in current ? current.status : undefined;
-    const statusCode = "statusCode" in current ? current.statusCode : undefined;
-    const message =
-      "message" in current && typeof current.message === "string" ? current.message : "";
+  for (let depth = 0; depth < MAX_CHAIN_DEPTH && isChainLink(current); depth += 1) {
+    yield current;
+    current = current.cause;
+  }
+}
 
-    const value = status ?? statusCode;
+export function limitKindOf(error: unknown): ProviderLimit | null {
+  for (const link of chainOf(error)) {
+    const message = typeof link.message === "string" ? link.message : "";
+    const status = link.status ?? link.statusCode;
 
-    if (SIZE_LIMIT.test(message) || value === 413) return "size";
-    if (RATE_LIMIT.test(message) || value === 429) return "rate";
-
-    current = "cause" in current ? current.cause : undefined;
+    if (SIZE_LIMIT.test(message) || status === 413) return "size";
+    if (RATE_LIMIT.test(message) || status === 429) return "rate";
   }
 
   return null;
 }
 
 function headerFrom(error: unknown, name: string): string | null {
-  let current: unknown = error;
+  for (const link of chainOf(error)) {
+    const headers = link.headers;
+    if (typeof headers !== "object" || headers === null) continue;
 
-  for (let depth = 0; depth < 6 && current !== null && typeof current === "object"; depth += 1) {
-    const headers = "headers" in current ? current.headers : undefined;
+    const read = "get" in headers ? headers.get : undefined;
 
-    if (typeof headers === "object" && headers !== null) {
-      const read = "get" in headers ? headers.get : undefined;
-
-      if (typeof read === "function") {
-        const value: unknown = read.call(headers, name);
-        if (typeof value === "string" && value.length > 0) return value;
-      }
-
-      const entry = Object.entries(headers).find(
-        ([key]) => key === name || key === name.toLowerCase(),
-      );
-      const value: unknown = entry?.[1];
+    if (typeof read === "function") {
+      const value: unknown = read.call(headers, name);
       if (typeof value === "string" && value.length > 0) return value;
     }
 
-    current = "cause" in current ? current.cause : undefined;
+    const entry = Object.entries(headers).find(
+      ([key]) => key === name || key === name.toLowerCase(),
+    );
+    const value: unknown = entry?.[1];
+    if (typeof value === "string" && value.length > 0) return value;
   }
 
   return null;
@@ -69,11 +79,10 @@ function durationMsOf(text: string): number | null {
 
 export function messageChain(error: unknown): string {
   const messages: string[] = [];
-  let current: unknown = error;
 
-  for (let depth = 0; depth < 6 && current instanceof Error; depth += 1) {
-    messages.push(current.message);
-    current = "cause" in current ? current.cause : undefined;
+  for (const link of chainOf(error)) {
+    if (!(link instanceof Error)) break;
+    messages.push(link.message);
   }
 
   return messages.join(" | ");
