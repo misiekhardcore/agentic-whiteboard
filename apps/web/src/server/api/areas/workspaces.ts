@@ -1,5 +1,5 @@
 import type { CanvasAppType } from "@v2/collab/app-type";
-import { IDEMPOTENCY_KEY_PATTERN, mintRoomToken } from "@v2/contracts";
+import { IDEMPOTENCY_KEY_PATTERN, isRecord, mintRoomToken } from "@v2/contracts";
 import { refusalHttp } from "@v2/http/app";
 import { createClient } from "@v2/http/client";
 import { Hono } from "hono";
@@ -10,10 +10,6 @@ import { requireActor } from "@/src/server/identity/actor";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 export function workspacesApp() {
   const app = new Hono({ strict: true });
