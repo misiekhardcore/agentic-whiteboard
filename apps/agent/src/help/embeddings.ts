@@ -18,7 +18,7 @@ export type HelpEmbeddings = {
 type EmbeddingTaskType = NonNullable<GoogleGenerativeAIEmbeddingsParams["taskType"]>;
 
 function taskType(value: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY"): EmbeddingTaskType {
-  return value as unknown as EmbeddingTaskType;
+  return value as EmbeddingTaskType;
 }
 
 function buildHelpEmbeddings(

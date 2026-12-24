@@ -96,21 +96,23 @@ function readContent(room: RoomRef, value: unknown): Snapshot["content"] {
 export function createRoomClient(options: RoomClientOptions): RoomClient {
   const fetchImpl = options.fetchImpl ?? fetch;
 
-  const docClient =
+  const docUnknown: unknown =
     options.doc === null
       ? null
-      : (createClient<DocAppType>(options.doc.httpUrl, {
+      : createClient<DocAppType>(options.doc.httpUrl, {
           bearer: options.doc.secret,
           fetch: fetchImpl,
-        }) as unknown as CollabClient);
+        });
+  const docClient = docUnknown === null ? null : (docUnknown as CollabClient);
 
-  const canvasClient =
+  const canvasUnknown: unknown =
     options.canvas === null
       ? null
-      : (createClient<CanvasAppType>(options.canvas.httpUrl, {
+      : createClient<CanvasAppType>(options.canvas.httpUrl, {
           bearer: options.canvas.secret,
           fetch: fetchImpl,
-        }) as unknown as CollabClient);
+        });
+  const canvasClient = canvasUnknown === null ? null : (canvasUnknown as CollabClient);
 
   function serviceFor(room: RoomRef): RoomService {
     if (room.kind !== "doc" && room.kind !== "canvas") {

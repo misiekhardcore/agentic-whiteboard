@@ -1,6 +1,5 @@
 import type { UserActor } from "@v2/contracts";
 import { createRemoteJWKSet, customFetch as joseCustomFetch, jwtVerify } from "jose";
-import type { FetchImplementation } from "jose";
 
 export type IdentityClaims = {
   sub: string;
@@ -40,9 +39,7 @@ export function createIdentityVerifier({
 }): IdentityVerifier {
   const keySet = createRemoteJWKSet(
     new URL(jwksUrl),
-    fetch === undefined
-      ? undefined
-      : { [joseCustomFetch]: fetch as unknown as FetchImplementation },
+    fetch === undefined ? undefined : { [joseCustomFetch]: fetch },
   );
 
   return {

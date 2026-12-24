@@ -162,19 +162,16 @@ export function createAgentService(options: AgentServerOptions = {}): AgentServi
     if (resolved !== null) return resolved;
 
     let databaseUrl: string | undefined;
+
+    let databaseHandle: ReturnType<typeof createDatabase> | undefined;
+    let store: AgentStores;
+    let checkpointer: BaseCheckpointSaver | null | undefined = options.checkpointer;
     if (options.store === undefined) {
       databaseUrl = required(
         process.env,
         "DATABASE_URL",
         "it holds the agent's runs, threads and checkpoints.",
       );
-    }
-
-    let databaseHandle: ReturnType<typeof createDatabase> | undefined;
-    let store: AgentStores;
-    let checkpointer: BaseCheckpointSaver | null | undefined = options.checkpointer;
-    if (options.store === undefined) {
-      databaseUrl = required(process.env, "DATABASE_URL", "it holds the agent's runs, threads and checkpoints.");
       databaseHandle = createDatabase(databaseUrl);
       store = createAgentStore(databaseHandle);
       if (checkpointer === undefined) {

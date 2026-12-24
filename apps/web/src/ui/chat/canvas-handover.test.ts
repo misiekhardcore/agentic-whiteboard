@@ -6,7 +6,7 @@ import { canvasHandoversOf, canvasHandoverOf } from "./canvas-handover";
 type Part = UIMessage["parts"][number];
 
 function part(value: Record<string, unknown>): Part {
-  return value as unknown as Part;
+  return value as Part;
 }
 
 const records = {

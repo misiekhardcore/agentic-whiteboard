@@ -226,7 +226,7 @@ export function createAgentGraph(
 
     for (;;) {
       const visible = new VisibleOutput();
-      const callbacks = mergeConfigs(ensureConfig({}) as RunnableConfig, {
+      const callbacks = mergeConfigs(ensureConfig<RunnableConfig>({}), {
         callbacks: [visible],
       }).callbacks;
       const started = clock().getTime();

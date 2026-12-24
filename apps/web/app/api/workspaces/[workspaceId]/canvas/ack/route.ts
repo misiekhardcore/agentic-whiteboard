@@ -49,7 +49,8 @@ export async function POST(
     fetch,
   });
 
-  const ackClient = client as unknown as {
+  const ackUnknown: unknown = client;
+  const ackClient = ackUnknown as {
     ack: {
       ":roomId": {
         $post: (args: { param: { roomId: string }; json?: unknown }) => Promise<Response>;

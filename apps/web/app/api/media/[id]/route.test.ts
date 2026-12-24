@@ -10,7 +10,10 @@ type RouteState = {
 
 const state = vi.hoisted((): RouteState => ({
   session: null,
-  storage: undefined as unknown as RouteState["storage"],
+  storage: (() => {
+    const v: unknown = undefined;
+    return v as RouteState["storage"];
+  })(),
   rows: new Map(),
   unconfigured: false,
 }));

@@ -177,7 +177,7 @@ function payloadOf<Kind extends VerbKind>(kind: Kind, input: VerbKeys): CanvasVe
   const payload: Record<string, unknown> = { ...(input as Record<string, unknown>), kind };
   delete payload.workspaceId;
   delete payload.idempotencyKey;
-  return payload as unknown as CanvasVerbPayload;
+  return payload as CanvasVerbPayload;
 }
 
 function writeVerb<Input extends VerbKeys, Shape extends z.ZodRawShape>(spec: {

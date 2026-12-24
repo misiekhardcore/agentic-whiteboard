@@ -30,6 +30,10 @@ function provider(client?: StripeClient) {
   });
 }
 
+function asStripeClient(value: unknown): StripeClient {
+  return value as StripeClient;
+}
+
 function subscriptionPayload(priceId = "price_team"): string {
   return JSON.stringify({
     id: "evt_1",
@@ -171,9 +175,9 @@ describe("the Stripe provider", () => {
         subscriptions: { retrieve },
         checkout: { sessions: { create: vi.fn() } },
         billingPortal: { sessions: { create: vi.fn() } },
-      } as unknown as StripeClient;
+      };
 
-      const event = await provider(client).parseWebhook({
+      const event = await provider(asStripeClient(client)).parseWebhook({
         payload,
         signature: "ignored",
       });
@@ -248,9 +252,9 @@ describe("the Stripe provider", () => {
       checkout: { sessions: { create } },
       billingPortal: { sessions: { create: vi.fn() } },
       webhooks: { constructEvent: vi.fn() },
-    } as unknown as StripeClient;
+    };
 
-    const result = await provider(client).checkout({
+    const result = await provider(asStripeClient(client)).checkout({
       owner: { ownerType: "organization", ownerId: "org-1" },
       plan: { id: "team", priceMonthlyCents: 5_000 } as never,
       seats: 3,
@@ -281,10 +285,10 @@ describe("the Stripe provider", () => {
       checkout: { sessions: { create } },
       billingPortal: { sessions: { create: vi.fn() } },
       webhooks: { constructEvent: vi.fn() },
-    } as unknown as StripeClient;
+    };
 
     await expect(
-      provider(client).checkout({
+      provider(asStripeClient(client)).checkout({
         owner: { ownerType: "organization", ownerId: "org-1" },
         plan: { id: "team", priceMonthlyCents: 5_000 } as never,
         seats: 3,
@@ -299,13 +303,13 @@ describe("the Stripe provider", () => {
       checkout: { sessions: { create } },
       billingPortal: { sessions: { create: vi.fn() } },
       webhooks: { constructEvent: vi.fn() },
-    } as unknown as StripeClient;
+    };
     const unconfigured = createStripeProvider({
       secretKey: "sk_test_dummy",
       webhookSecret: WEBHOOK_SECRET,
       priceIds: {},
       appOrigin: "https://app.example",
-      client,
+      client: asStripeClient(client),
     });
 
     await expect(
@@ -325,9 +329,9 @@ describe("the Stripe provider", () => {
       checkout: { sessions: { create: vi.fn() } },
       billingPortal: { sessions: { create } },
       webhooks: { constructEvent: vi.fn() },
-    } as unknown as StripeClient;
+    };
 
-    const result = await provider(client).portal({
+    const result = await provider(asStripeClient(client)).portal({
       owner: { ownerType: "organization", ownerId: "org-1" },
       customerId: "cus_1",
     });

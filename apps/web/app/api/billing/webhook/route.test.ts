@@ -11,7 +11,10 @@ const WEBHOOK_SECRET = "whsec_route_test";
 const PRICE_IDS = { pro: "price_pro", team: "price_team", enterprise: "price_enterprise" };
 
 const state = vi.hoisted(() => ({
-  provider: undefined as unknown as BillingProvider,
+  provider: (() => {
+    const v: unknown = undefined;
+    return v as BillingProvider;
+  })(),
   ledgerCalls: 0,
 }));
 

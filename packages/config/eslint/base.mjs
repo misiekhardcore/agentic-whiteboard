@@ -10,6 +10,7 @@ import noComments from "./rules/no-comments.mjs";
 import noNeverRecord from "./rules/no-never-record.mjs";
 import noObjectType from "./rules/no-object-type.mjs";
 import noReExports from "./rules/no-reexports.mjs";
+import noUnknownAs from "./rules/no-unknown-as.mjs";
 
 const TYPESCRIPT_FILES = ["**/*.ts", "**/*.tsx", "**/*.mts", "**/*.cts"];
 
@@ -69,6 +70,7 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
             "no-never-record": noNeverRecord,
             "no-object-type": noObjectType,
             "no-reexports": noReExports,
+            "no-unknown-as": noUnknownAs,
           },
         },
       },
@@ -78,6 +80,7 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
         "v2/no-never-record": "error",
         "v2/no-object-type": "error",
         "v2/no-reexports": "error",
+        "v2/no-unknown-as": "error",
         "import-x/no-duplicates": "error",
         "import-x/order": [
           "error",

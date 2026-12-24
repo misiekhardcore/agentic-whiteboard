@@ -69,7 +69,9 @@ export function createDocService({
   renewMs?: number;
   revisionDebounceMs?: number;
 }) {
+  // eslint-disable-next-line prefer-const
   let server!: Server<DocContext>;
+  // eslint-disable-next-line prefer-const
   let appRef!: ReturnType<typeof createApp>;
 
   const leases = createRoomLeases({
@@ -306,7 +308,7 @@ export function createDocService({
             if (error instanceof RoomOwnerError) {
               return c.json(
                 { error: error.message, code: error.code },
-                statusForRoomOwnerError(error.code) as never,
+                statusForRoomOwnerError(error.code),
               );
             }
             throw error;

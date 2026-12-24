@@ -15,7 +15,7 @@ function absent(...args: unknown[]): never {
 export function callContext(context: Partial<CapabilityContext>): ReadyContext {
   const provided = Object.entries(context).filter(([, value]) => value !== undefined);
 
-  return { ...absentPorts, ...Object.fromEntries(provided) } as unknown as ReadyContext;
+  return { ...absentPorts, ...Object.fromEntries(provided) } as never;
 }
 
 export const absentPorts = {
