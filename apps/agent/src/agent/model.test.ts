@@ -14,7 +14,8 @@ import { ModelKeyUnreadableError, chatModelForOrganization, modelFromEnvironment
 import { titleModelForOrganization, titleModelFromEnvironment } from "./title";
 
 function maxRetriesOf(model: BaseChatModel): number | undefined {
-  return (model.caller as unknown as { maxRetries?: number }).maxRetries;
+  const caller: unknown = model.caller;
+  return (caller as { maxRetries?: number }).maxRetries;
 }
 
 const providerEnvironments: { label: string; env: Environment }[] = [

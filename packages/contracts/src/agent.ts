@@ -1,5 +1,7 @@
 import type { UIMessage } from "ai";
 
+import { isOneOf, isRecord } from "./guards";
+
 export const AGENT_RUN_STATUSES = [
   "running",
   "awaiting_approval",
@@ -13,7 +15,7 @@ export const AGENT_RUN_STATUSES = [
 export type AgentRunStatus = (typeof AGENT_RUN_STATUSES)[number];
 
 export function isAgentRunStatus(value: unknown): value is AgentRunStatus {
-  return AGENT_RUN_STATUSES.some((status) => status === value);
+  return isOneOf(value, AGENT_RUN_STATUSES);
 }
 
 export type AgentThread = {
@@ -23,17 +25,23 @@ export type AgentThread = {
   abortReason: string | null;
 };
 
+function isUiMessage(value: unknown): value is UIMessage {
+  if (!isRecord(value)) return false;
+  if (typeof value.id !== "string") return false;
+  if (value.role !== "system" && value.role !== "user" && value.role !== "assistant") return false;
+  return Array.isArray(value.parts);
+}
+
 export function readAgentThread(value: unknown): AgentThread | null {
-  if (typeof value !== "object" || value === null) return null;
+  if (!isRecord(value)) return null;
 
-  const thread = value as Record<string, unknown>;
-  const read =
-    (thread.runId === null || typeof thread.runId === "string") &&
-    Array.isArray(thread.messages) &&
-    isAgentRunStatus(thread.status) &&
-    (thread.abortReason === null || typeof thread.abortReason === "string");
+  const { runId, messages, status, abortReason } = value;
+  if (runId !== null && typeof runId !== "string") return null;
+  if (!Array.isArray(messages) || !messages.every((message) => isUiMessage(message))) return null;
+  if (!isAgentRunStatus(status)) return null;
+  if (abortReason !== null && typeof abortReason !== "string") return null;
 
-  return read ? (thread as AgentThread) : null;
+  return { runId, messages, status, abortReason };
 }
 
 export const APPROVAL_DECISIONS = ["approve", "reject", "revise"] as const;
@@ -46,11 +54,8 @@ export type ApprovalDecision = {
 };
 
 export function isApprovalDecision(value: unknown): value is ApprovalDecision {
-  if (typeof value !== "object" || value === null) return false;
+  if (!isRecord(value)) return false;
 
-  const { decision, note } = value as { decision?: unknown; note?: unknown };
-  return (
-    APPROVAL_DECISIONS.includes(decision as ApprovalDecisionKind) &&
-    (note === undefined || typeof note === "string")
-  );
+  const { decision, note } = value;
+  return isOneOf(decision, APPROVAL_DECISIONS) && (note === undefined || typeof note === "string");
 }

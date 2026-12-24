@@ -1,5 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { isRecord } from "./guards";
+
 export type RoomAudience = "doc" | "canvas";
 
 export type RoomPermission = "read" | "write";
@@ -49,10 +51,7 @@ function signatureMatches(expected: string, actual: string): boolean {
 function readJsonObject(value: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(Buffer.from(value, "base64").toString("utf8"));
-
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
+    return isRecord(parsed) ? parsed : null;
   } catch {
     return null;
   }

@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./guards": "./src/guards.ts",
     "./testing": "./src/testing/index.ts",
     "./conformance": "./src/conformance/index.ts"
   },

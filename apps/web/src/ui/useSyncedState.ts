@@ -18,9 +18,9 @@ export function useSyncedState<T>(
   if (propSignature !== trackedProp) {
     setTrackedProp(propSignature);
     setValue(propValue);
-  } else if (actionSignature !== undefined && actionSignature !== trackedAction) {
+  } else if (actionValue !== undefined && actionSignature !== trackedAction) {
     setTrackedAction(actionSignature);
-    setValue(actionValue as T);
+    setValue(actionValue);
   }
 
   return [value, setValue];

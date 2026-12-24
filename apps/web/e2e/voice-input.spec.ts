@@ -4,7 +4,7 @@ import { signUp } from "./support";
 
 type FakePhrase = { transcript: string; isFinal: boolean };
 
-type DictationScope = {
+type DictationScope = Window & {
   SpeechRecognition?: SpeechRecognitionConstructor;
   webkitSpeechRecognition?: SpeechRecognitionConstructor;
   __dictation?: {
@@ -17,7 +17,7 @@ type DictationScope = {
 
 async function installFakeRecognition(page: Page) {
   await page.addInitScript(() => {
-    const scope = window as unknown as DictationScope;
+    const scope = window as DictationScope;
 
     class FakeSpeechRecognition {
       lang = "";
@@ -44,7 +44,7 @@ async function installFakeRecognition(page: Page) {
       }
     }
 
-    scope.SpeechRecognition = FakeSpeechRecognition as unknown as SpeechRecognitionConstructor;
+    scope.SpeechRecognition = FakeSpeechRecognition as SpeechRecognitionConstructor;
 
     scope.__emitDictation = (resultIndex, phrases) => {
       const results = phrases.map((phrase) => ({
@@ -53,10 +53,11 @@ async function installFakeRecognition(page: Page) {
         isFinal: phrase.isFinal,
       }));
 
-      scope.__dictation?.onresult?.({
+      const eventValue: unknown = {
         resultIndex,
         results,
-      } as unknown as SpeechRecognitionEvent);
+      };
+      scope.__dictation?.onresult?.(eventValue as SpeechRecognitionEvent);
     };
 
     scope.__failDictation = (error) => {
@@ -69,7 +70,7 @@ async function installFakeRecognition(page: Page) {
 async function dictate(page: Page, resultIndex: number, phrases: FakePhrase[]) {
   await page.evaluate(
     ({ resultIndex: index, phrases: emitted }) => {
-      (window as unknown as DictationScope).__emitDictation?.(index, emitted);
+      (window as DictationScope).__emitDictation?.(index, emitted);
     },
     { resultIndex, phrases },
   );
@@ -77,7 +78,7 @@ async function dictate(page: Page, resultIndex: number, phrases: FakePhrase[]) {
 
 async function failDictation(page: Page, error: string) {
   await page.evaluate((code) => {
-    (window as unknown as DictationScope).__failDictation?.(code);
+    (window as DictationScope).__failDictation?.(code);
   }, error);
 }
 
@@ -169,7 +170,7 @@ test("dictation errors explain themselves and the next session clears the error"
 
 test("a browser without the Web Speech API hides the microphone and says why", async ({ page }) => {
   await page.addInitScript(() => {
-    const scope = window as unknown as DictationScope;
+    const scope = window as DictationScope;
     delete scope.SpeechRecognition;
     delete scope.webkitSpeechRecognition;
   });

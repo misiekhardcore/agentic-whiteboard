@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { canvasBindingId, isCanvasContent, sortCanvasShapes } from "./canvas";
+import {
+  canvasBindingId,
+  isCanvasAction,
+  isCanvasContent,
+  isCanvasGeo,
+  sortCanvasShapes,
+} from "./canvas";
 import type { CanvasShape } from "./canvas";
 
 function shape(id: string, index: string): CanvasShape {
@@ -54,5 +60,15 @@ describe("canvas content", () => {
 
   it("derives a binding id from the arrow and the end", () => {
     expect(canvasBindingId("shape:arrow-1", "end")).toBe("binding:arrow-1-end");
+  });
+
+  it("recognises canvas geos", () => {
+    expect(isCanvasGeo("rectangle")).toBe(true);
+    expect(isCanvasGeo("nope")).toBe(false);
+  });
+
+  it("recognises an empty canvas action", () => {
+    expect(isCanvasAction({ actionId: "a-1", shapes: [], bindings: [], remove: [] })).toBe(true);
+    expect(isCanvasAction({ actionId: "a-1" })).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
-import { refusalHttp } from "@v2/http/app";
+import { isRecord } from "@v2/contracts";
+import { readJsonBody, refusalHttp } from "@v2/http/app";
 
 import {
   archiveThread,
@@ -10,10 +11,6 @@ import { requireActor } from "@/src/server/identity/actor";
 
 const NO_STORE = { "cache-control": "no-store" };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -24,7 +21,7 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  const body: unknown = await request.json().catch(() => null);
+  const body = await readJsonBody(request);
   const action = isRecord(body) && typeof body.action === "string" ? body.action : "";
 
   if (action === "rename") {

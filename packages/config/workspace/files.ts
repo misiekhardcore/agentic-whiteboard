@@ -31,8 +31,36 @@ export async function readText(path: string): Promise<string> {
   return readFile(path, "utf8");
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function stringsOf(value: unknown): Record<string, string> | undefined {
+  if (!isRecord(value)) return undefined;
+
+  const entries = Object.entries(value).filter((entry): entry is [string, string] => {
+    return typeof entry[1] === "string";
+  });
+
+  return Object.fromEntries(entries);
+}
+
+function manifestOf(value: unknown, path: string): Manifest {
+  if (!isRecord(value) || typeof value.name !== "string") {
+    throw new Error(`${path} needs a package name.`);
+  }
+
+  return {
+    name: value.name,
+    scripts: stringsOf(value.scripts),
+    dependencies: stringsOf(value.dependencies),
+    devDependencies: stringsOf(value.devDependencies),
+  };
+}
+
 async function loadPackage(directory: string): Promise<WorkspacePackage> {
-  const manifest = JSON.parse(await readText(join(directory, "package.json"))) as Manifest;
+  const path = join(directory, "package.json");
+  const manifest = manifestOf(JSON.parse(await readText(path)), path);
   return { name: manifest.name, directory, manifest };
 }
 

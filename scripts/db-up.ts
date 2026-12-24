@@ -9,12 +9,12 @@ import {
 } from "./stack-env";
 
 function requestedServices(): string[] | undefined {
-  const index = process.argv.findIndex(
-    (argument) => argument === "--services" || argument.startsWith("--services="),
+  const argument = process.argv.find(
+    (one) => one === "--services" || one.startsWith("--services="),
   );
-  if (index === -1) return undefined;
+  if (argument === undefined) return undefined;
 
-  const argument = process.argv[index] as string;
+  const index = process.argv.indexOf(argument);
   const value =
     argument === "--services"
       ? (process.argv[index + 1] ?? "")

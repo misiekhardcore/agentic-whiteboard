@@ -28,10 +28,16 @@ const workspace: WorkspaceRecord = {
   archived: false,
 };
 
-const state = vi.hoisted((): { rooms: RoomOwnerPort; workspace: WorkspaceRecord | null } => ({
-  rooms: null as unknown as RoomOwnerPort,
-  workspace: null,
-}));
+const state = await vi.hoisted(
+  async (): Promise<{ rooms: RoomOwnerPort; workspace: WorkspaceRecord | null }> => {
+    const { createInMemoryRoomOwner } = await import("@v2/contracts/testing");
+
+    return {
+      rooms: createInMemoryRoomOwner({ rooms: [] }),
+      workspace: null,
+    };
+  },
+);
 
 vi.mock("@/src/server/dependencies", async () => {
   const capabilities = await import("@v2/capabilities");

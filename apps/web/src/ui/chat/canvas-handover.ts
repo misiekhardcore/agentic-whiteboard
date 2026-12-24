@@ -1,8 +1,9 @@
-import type { UIMessage } from "ai";
+import { isRecord } from "@v2/contracts";
+import type { TLRecord } from "tldraw";
 
 export type CanvasHandoverRecords = {
-  shapes: unknown[];
-  bindings: unknown[];
+  shapes: TLRecord[];
+  bindings: TLRecord[];
   remove: string[];
 };
 
@@ -12,19 +13,20 @@ export type CanvasHandover = {
   revision?: number;
 };
 
-type PartView = {
+export type ToolPart = {
   type: string;
   toolName?: unknown;
   toolCallId?: unknown;
   state?: unknown;
+  input?: unknown;
   output?: unknown;
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+export type ToolPartMessage = {
+  parts: readonly ToolPart[];
+};
 
-function toolNameOf(part: PartView): string | null {
+function toolNameOf(part: ToolPart): string | null {
   if (part.type === "dynamic-tool") {
     return typeof part.toolName === "string" ? part.toolName : null;
   }
@@ -32,24 +34,28 @@ function toolNameOf(part: PartView): string | null {
   return part.type.startsWith("tool-") ? part.type.slice("tool-".length) : null;
 }
 
+function isTLRecord(value: unknown): value is TLRecord {
+  return isRecord(value) && typeof value.id === "string" && typeof value.typeName === "string";
+}
+
 function recordsOf(value: unknown): CanvasHandoverRecords | null {
   if (!isRecord(value)) return null;
   const { shapes, bindings, remove } = value;
   if (!Array.isArray(shapes) || !Array.isArray(bindings) || !Array.isArray(remove)) return null;
   if (!remove.every((id) => typeof id === "string")) return null;
+  if (!shapes.every(isTLRecord) || !bindings.every(isTLRecord)) return null;
 
   return { shapes, bindings, remove };
 }
 
-export function canvasHandoverOf(part: UIMessage["parts"][number]): CanvasHandover | null {
-  const view = part as PartView;
-  const toolName = toolNameOf(view);
+export function canvasHandoverOf(part: ToolPart): CanvasHandover | null {
+  const toolName = toolNameOf(part);
 
   if (toolName === null || !toolName.startsWith("canvas_")) return null;
-  if (view.state !== "output-available") return null;
-  if (typeof view.toolCallId !== "string") return null;
+  if (part.state !== "output-available") return null;
+  if (typeof part.toolCallId !== "string") return null;
 
-  const output = view.output;
+  const output = part.output;
   if (!isRecord(output) || output.mode !== "client") return null;
   if (typeof output.actionId !== "string") return null;
 
@@ -63,7 +69,7 @@ export function canvasHandoverOf(part: UIMessage["parts"][number]): CanvasHandov
   };
 }
 
-export function canvasHandoversOf(messages: readonly UIMessage[]): CanvasHandover[] {
+export function canvasHandoversOf(messages: readonly ToolPartMessage[]): CanvasHandover[] {
   const handovers: CanvasHandover[] = [];
 
   for (const message of messages) {

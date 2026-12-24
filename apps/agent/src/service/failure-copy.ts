@@ -17,5 +17,5 @@ export function failureCopy(reason: string | null | undefined): string {
     return FAILURE_COPY[reason];
   }
 
-  return FAILURE_COPY["service-error"] as string;
+  return FAILURE_COPY["service-error"] ?? "The agent failed before it finished. Try again.";
 }

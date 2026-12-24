@@ -202,11 +202,14 @@ describe("the agent graph", () => {
 
     expect(outcome).toEqual({ status: "idle" });
     expect(model.calls).toHaveLength(3);
-    expect(model.boundTools[1]!.map((tool) => tool.function.name)).toEqual([
-      "doc_read",
-      "update_plan",
-    ]);
-    expect(model.boundTools[1]![0]).toMatchObject({
+
+    const secondCallTools = model.boundTools[1];
+    if (secondCallTools === undefined) {
+      throw new Error("The model did not bind tools on the second call.");
+    }
+
+    expect(secondCallTools.map((tool) => tool.function.name)).toEqual(["doc_read", "update_plan"]);
+    expect(secondCallTools[0]).toMatchObject({
       function: { name: "doc_read", description: "Read the document." },
     });
     expect(executed).toEqual([
@@ -313,9 +316,14 @@ describe("the agent graph", () => {
 
     const { chunks } = await uiTurn(deps, "Add a card.");
 
-    const toolMessage = model.calls[2]!.messages.filter(isToolMessage).find(
-      (message) => message.tool_call_id === "call-1",
-    );
+    const thirdCall = model.calls[2];
+    if (thirdCall === undefined) {
+      throw new Error("The model did not make a third call.");
+    }
+
+    const toolMessage = thirdCall.messages
+      .filter(isToolMessage)
+      .find((message) => message.tool_call_id === "call-1");
     expect(toolMessage?.content).toContain("shape:card-1");
     expect(toolMessage?.content).not.toContain("records");
 

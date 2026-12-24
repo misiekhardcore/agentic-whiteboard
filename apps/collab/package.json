@@ -21,7 +21,11 @@
     "@v2/http": "workspace:*",
     "tldraw": "^5.6.2",
     "ws": "^8.23.1",
-    "yjs": "^13.6.33"
+    "yjs": "^13.6.33",
+    "@hono/node-server": "2.1.13",
+    "hono": "5.0.5",
+    "zod": "^4.6.7",
+    "@hono/zod-validator": "0.9.2"
   },
   "devDependencies": {
     "@hocuspocus/provider": "^4.9.0",
@@ -34,5 +38,13 @@
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "vitest": "^5.1.0"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./app-type": "./src/app-type.ts",
+    "./doc-app-type": "./src/doc-app-type.ts",
+    "./canvas-app-type": "./src/canvas-app-type.ts",
+    "./doc-app": "./src/doc-app.ts",
+    "./canvas-app": "./src/canvas-app.ts"
   }
 }

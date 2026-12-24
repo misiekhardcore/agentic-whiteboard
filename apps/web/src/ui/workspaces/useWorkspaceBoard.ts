@@ -10,10 +10,11 @@ import type {
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import type { WorkspaceStatus } from "@v2/contracts";
+import { isWorkspaceStatus } from "@v2/contracts";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-import { columnOf, columnsOf, insertCard, isStatus, reorderColumn, settleMove } from "./boardOrder";
+import { columnOf, columnsOf, insertCard, reorderColumn, settleMove } from "./boardOrder";
 import type { WorkspaceColumns } from "./boardOrder";
 import { matchesWorkspace } from "./matchesWorkspace";
 import { WORKSPACE_STATUS_LABELS } from "./statusLabels";
@@ -88,7 +89,7 @@ export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[])
   function nameOf(id: UniqueIdentifier): string {
     const status = columnOf(columnsRef.current, id);
     if (status === null) return "the card";
-    if (isStatus(String(id))) return `${WORKSPACE_STATUS_LABELS[status]} column`;
+    if (isWorkspaceStatus(String(id))) return `${WORKSPACE_STATUS_LABELS[status]} column`;
 
     return (
       columnsRef.current[status].find((workspace) => workspace.id === String(id))?.name ??
@@ -193,11 +194,11 @@ export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[])
 
     if (activeCardId !== overCardId) {
       if (from !== to) {
-        const overIndex = isStatus(overCardId)
+        const overIndex = isWorkspaceStatus(overCardId)
           ? current[to].length
           : current[to].findIndex((workspace) => workspace.id === overCardId);
         next = insertCard(current, card, to, overIndex === -1 ? current[to].length : overIndex);
-      } else if (!isStatus(overCardId)) {
+      } else if (!isWorkspaceStatus(overCardId)) {
         next = reorderColumn(current, to, activeCardId, overCardId);
       }
 

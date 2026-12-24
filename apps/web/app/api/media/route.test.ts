@@ -1,4 +1,4 @@
-import { MAX_MEDIA_BYTES } from "@v2/contracts";
+import { isRecord, MAX_MEDIA_BYTES } from "@v2/contracts";
 import { createInMemoryMediaStorage } from "@v2/contracts/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -9,9 +9,9 @@ type RouteState = {
   workspaceOrganizationId: string;
 };
 
-const state = vi.hoisted((): RouteState => ({
+const state = await vi.hoisted(async (): Promise<RouteState> => ({
   session: null,
-  storage: undefined as unknown as RouteState["storage"],
+  storage: (await import("@v2/contracts/testing")).createInMemoryMediaStorage(),
   rows: new Map(),
   workspaceOrganizationId: "org-a",
 }));
@@ -75,8 +75,8 @@ import { POST } from "./route";
 
 import type { SessionActor } from "@/src/server/identity/types";
 
-const png = (): Uint8Array =>
-  Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01]);
+const png = (): Uint8Array<ArrayBuffer> =>
+  new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01]);
 
 function actorIn(organizationId: string): SessionActor {
   return {
@@ -91,10 +91,13 @@ function actorIn(organizationId: string): SessionActor {
   };
 }
 
-function upload(file: { bytes: Uint8Array; type: string }, workspaceId = "ws-a"): Request {
+function upload(
+  file: { bytes: Uint8Array<ArrayBuffer>; type: string },
+  workspaceId = "ws-a",
+): Request {
   const form = new FormData();
   form.set("workspaceId", workspaceId);
-  form.set("file", new File([file.bytes.buffer as ArrayBuffer], "image.png", { type: file.type }));
+  form.set("file", new File([file.bytes], "image.png", { type: file.type }));
 
   return new Request("http://localhost/api/media", { method: "POST", body: form });
 }
@@ -117,7 +120,10 @@ describe("the upload route", () => {
     state.session = actorIn("org-a");
 
     const response = await POST(upload({ bytes: png(), type: "image/png" }));
-    const body = (await response.json()) as { id: string };
+    const body: unknown = await response.json();
+    if (!isRecord(body) || typeof body.id !== "string") {
+      throw new Error("The upload did not answer its id.");
+    }
 
     expect(response.status).toBe(201);
     expect(response.headers.get("cache-control")).toBe("no-store");

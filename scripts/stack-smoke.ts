@@ -3,7 +3,8 @@ import { createHmac, randomBytes } from "node:crypto";
 
 import { loadEnvironment } from "@v2/config/env";
 import { envValue, requiredAll } from "@v2/config/env/read";
-import { type Jwk, signEs256 } from "@v2/config/stack";
+import { readJwk, signEs256 } from "@v2/config/stack";
+import { isRecord } from "@v2/contracts";
 
 import { repositoryRoot } from "./stack-env";
 
@@ -44,20 +45,22 @@ function stackValues(): Record<(typeof STACK_VARIABLES)[number], string> {
 
 const stack = stackValues();
 const gatewayUrl = stack.SUPABASE_URL.replace(/\/$/, "");
-const privateJwk = JSON.parse(stack.SUPABASE_JWT_PRIVATE_KEY) as Jwk;
+const privateJwk = readJwk(JSON.parse(stack.SUPABASE_JWT_PRIVATE_KEY), "SUPABASE_JWT_PRIVATE_KEY");
 const serverKey = stack.SUPABASE_SECRET_KEY;
 const browserKey = stack.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 
 const TIMEOUT_MS = 10_000;
 
-function stackHeaders(extra: Record<string, string> = {}): Record<string, string> {
-  return { apikey: serverKey, ...extra };
+function stackHeaders(extra?: RequestInit["headers"]): Headers {
+  const headers = new Headers(extra);
+  headers.set("apikey", serverKey);
+  return headers;
 }
 
 async function expectOk(name: string, path: string, init: RequestInit = {}): Promise<string> {
   const response = await fetch(`${gatewayUrl}${path}`, {
     ...init,
-    headers: stackHeaders(init.headers as Record<string, string> | undefined),
+    headers: stackHeaders(init.headers),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const body = await response.text();
@@ -85,12 +88,64 @@ function legacyToken(claims: Record<string, unknown>): string {
   return `${header}.${payload}.${signature}`;
 }
 
+function stringOrUndefined(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === "string" ? value : null;
+}
+
+function readMarker(value: unknown): { marker?: string } | null | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return null;
+
+  const marker = stringOrUndefined(value.marker);
+  if (marker === null) return null;
+
+  return marker === undefined ? undefined : { marker };
+}
+
+function readReason(value: unknown): { reason?: string } | null | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return null;
+
+  const reason = stringOrUndefined(value.reason);
+  if (reason === null) return null;
+
+  return reason === undefined ? undefined : { reason };
+}
+
+function readFramePayload(value: unknown): NonNullable<Frame["payload"]> | null | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) return null;
+
+  const status = stringOrUndefined(value.status);
+  const event = stringOrUndefined(value.event);
+  const payload = readMarker(value.payload);
+  const response = readReason(value.response);
+  if (status === null || event === null || payload === null || response === null) return null;
+
+  return { status, event, payload, response };
+}
+
+function readFrame(value: unknown): Frame | null {
+  if (!isRecord(value)) return null;
+
+  const topic = stringOrUndefined(value.topic);
+  const event = stringOrUndefined(value.event);
+  const ref = value.ref === null ? undefined : stringOrUndefined(value.ref);
+  const payload = readFramePayload(value.payload);
+  if (topic === null || event === null || ref === null || payload === null) return null;
+
+  return { topic, event, ref, payload };
+}
+
 function messageQueue(socket: WebSocket) {
   const pending: Frame[] = [];
   const waiting: Array<{ predicate: Predicate; resolve: (frame: Frame) => void }> = [];
 
   socket.addEventListener("message", (event) => {
-    const message = JSON.parse(String(event.data)) as Frame;
+    const message = readFrame(JSON.parse(String(event.data)));
+    if (message === null) return;
+
     const index = waiting.findIndex((waiter) => waiter.predicate(message));
 
     if (index === -1) {

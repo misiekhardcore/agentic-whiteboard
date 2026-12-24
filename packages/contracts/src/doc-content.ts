@@ -1,3 +1,4 @@
+import { isNonEmptyString, isRecord } from "./guards";
 import { RoomOwnerError } from "./room-owner";
 import type { ContentOp } from "./room-owner";
 
@@ -45,14 +46,6 @@ export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{1,80}$/;
 
 const MIN_HEADING_LEVEL = 1;
 const MAX_HEADING_LEVEL = 6;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isNonEmptyString(value: unknown): value is string {
-  return typeof value === "string" && value.length > 0;
-}
 
 function headingLevel(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isInteger(value)) return null;

@@ -1,10 +1,13 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const seen = vi.hoisted(() => ({ enabled: [] as boolean[] }));
+const seen = vi.hoisted(() => {
+  const enabled: boolean[] = [];
+  return { enabled };
+});
 
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/sign-in",
+  usePathname: () => "/workspaces",
   useRouter: () => ({ refresh: () => {} }),
 }));
 vi.mock("./ChangesProvider", () => ({ useChangesDispatch: () => () => {} }));
@@ -21,7 +24,7 @@ beforeEach(() => {
 });
 
 describe("ChangesSurface", () => {
-  it("opens the socket for a signed-in page, whatever its path", () => {
+  it("opens the socket for a live page", () => {
     const markup = renderToStaticMarkup(
       <ChangesSurface>
         <p>Signed in</p>

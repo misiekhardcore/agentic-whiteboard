@@ -8,9 +8,9 @@ type RouteState = {
   unconfigured: boolean;
 };
 
-const state = vi.hoisted((): RouteState => ({
+const state = await vi.hoisted(async (): Promise<RouteState> => ({
   session: null,
-  storage: undefined as unknown as RouteState["storage"],
+  storage: (await import("@v2/contracts/testing")).createInMemoryMediaStorage(),
   rows: new Map(),
   unconfigured: false,
 }));

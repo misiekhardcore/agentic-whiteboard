@@ -112,7 +112,10 @@ function memoryThreads(initial: ThreadRecord[]) {
 function graphDeps(checkpointer: MemorySaver, conversationId: string): AgentGraphDependencies {
   return {
     model: null as never,
-    catalog: { definitions: () => [] } as unknown as ToolCatalog,
+    catalog: (() => {
+      const c: unknown = { definitions: () => [] };
+      return c as ToolCatalog;
+    })(),
     authority: { check: () => Promise.resolve({ ok: true }) },
     checkpointer,
     run: {

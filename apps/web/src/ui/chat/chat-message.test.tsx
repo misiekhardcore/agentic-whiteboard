@@ -1,3 +1,4 @@
+import type { UIMessage } from "ai";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -24,7 +25,7 @@ const user = {
   id: "user-1",
   role: "user",
   parts: [{ type: "text", text: "Hi" }],
-};
+} satisfies UIMessage;
 
 const assistant = {
   id: "assistant-1",
@@ -33,10 +34,10 @@ const assistant = {
     { type: "reasoning", text: "Thinking" },
     { type: "text", text: "Hello" },
   ],
-};
+} satisfies UIMessage;
 
-function markupOf(message: unknown): string {
-  return renderToStaticMarkup(<ChatMessage message={message as never} />);
+function markupOf(message: UIMessage): string {
+  return renderToStaticMarkup(<ChatMessage message={message} />);
 }
 
 function slotsOf(markup: string): string[] {
@@ -91,20 +92,16 @@ describe("a chat message", () => {
 
   it("hands the message actions a read handler for replies and prompts when reading is supported", () => {
     renderToStaticMarkup(
-      <ChatMessage
-        message={assistant as never}
-        onRetry={() => undefined}
-        onRead={() => undefined}
-      />,
+      <ChatMessage message={assistant} onRetry={() => undefined} onRead={() => undefined} />,
     );
     expect(rows.at(-1)?.props.onReadAloud).toBeTypeOf("function");
 
     renderToStaticMarkup(
-      <ChatMessage message={user as never} onBranch={() => undefined} onRead={() => undefined} />,
+      <ChatMessage message={user} onBranch={() => undefined} onRead={() => undefined} />,
     );
     expect(rows.at(-1)?.props.onReadAloud).toBeTypeOf("function");
 
-    renderToStaticMarkup(<ChatMessage message={assistant as never} onRetry={() => undefined} />);
+    renderToStaticMarkup(<ChatMessage message={assistant} onRetry={() => undefined} />);
     expect(rows.at(-1)?.props.onReadAloud).toBeUndefined();
   });
 
@@ -113,12 +110,7 @@ describe("a chat message", () => {
     const stop = vi.fn();
 
     renderToStaticMarkup(
-      <ChatMessage
-        message={assistant as never}
-        onRetry={() => undefined}
-        onRead={read}
-        onStop={stop}
-      />,
+      <ChatMessage message={assistant} onRetry={() => undefined} onRead={read} onStop={stop} />,
     );
     expect(rows.at(-1)?.props.isReading).toBe(false);
     void rows.at(-1)?.props.onReadAloud?.();
@@ -127,7 +119,7 @@ describe("a chat message", () => {
 
     renderToStaticMarkup(
       <ChatMessage
-        message={assistant as never}
+        message={assistant}
         onRetry={() => undefined}
         onRead={read}
         onStop={stop}
@@ -144,7 +136,7 @@ describe("a chat message", () => {
     const writeText = vi.fn(() => Promise.resolve());
     vi.stubGlobal("navigator", { clipboard: { writeText } });
 
-    renderToStaticMarkup(<ChatMessage message={assistant as never} onRetry={() => undefined} />);
+    renderToStaticMarkup(<ChatMessage message={assistant} onRetry={() => undefined} />);
 
     const row = rows.at(-1)?.props;
     expect(row?.copyValue).toBe("Hello");

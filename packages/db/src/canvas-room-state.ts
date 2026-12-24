@@ -1,5 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 
+import { isRecord } from "@v2/contracts";
+
 export type CanvasRoomState = {
   revision: number;
   applied: Record<string, number>;
@@ -35,8 +37,8 @@ function readApplied(value: unknown): Record<string, number> {
   if (typeof value !== "string") return {};
 
   try {
-    const parsed = JSON.parse(value) as unknown;
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return {};
+    const parsed: unknown = JSON.parse(value);
+    if (!isRecord(parsed)) return {};
 
     const applied: Record<string, number> = {};
     for (const [actionId, revision] of Object.entries(parsed)) {
@@ -50,8 +52,8 @@ function readApplied(value: unknown): Record<string, number> {
 
 function readRevoked(value: unknown): boolean {
   try {
-    const parsed = JSON.parse(String(value)) as { revoked?: unknown } | null;
-    return parsed !== null && typeof parsed === "object" && parsed.revoked === true;
+    const parsed: unknown = JSON.parse(String(value));
+    return isRecord(parsed) && parsed.revoked === true;
   } catch {
     return false;
   }
@@ -59,12 +61,11 @@ function readRevoked(value: unknown): boolean {
 
 function readState(db: DatabaseSync, roomId: string): CanvasRoomState {
   ensureCanvasRoomStateTable(db);
-  const row = db
+  const row: unknown = db
     .prepare("SELECT revision, applied_json, revoked_json FROM canvas_room_state WHERE room_id = ?")
-    .get(roomId) as
-    { revision?: unknown; applied_json?: unknown; revoked_json?: unknown } | undefined;
+    .get(roomId);
 
-  if (row === undefined) return { ...DEFAULT_STATE, applied: {} };
+  if (!isRecord(row)) return { ...DEFAULT_STATE, applied: {} };
 
   return {
     revision: typeof row.revision === "number" ? row.revision : DEFAULT_STATE.revision,

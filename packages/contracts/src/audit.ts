@@ -1,3 +1,4 @@
+import { isOneOf } from "./guards";
 import type { JsonValue } from "./json";
 
 export const AUDIT_SURFACES = ["WORKSPACE", "DOC", "CANVAS"] as const;
@@ -101,21 +102,21 @@ export function auditSummary(input: {
 }
 
 export function isAuditSurface(value: unknown): value is AuditSurface {
-  return AUDIT_SURFACES.some((surface) => surface === value);
+  return isOneOf(value, AUDIT_SURFACES);
 }
 
 export function isAuditOutcome(value: unknown): value is AuditOutcome {
-  return AUDIT_OUTCOMES.some((outcome) => outcome === value);
+  return isOneOf(value, AUDIT_OUTCOMES);
 }
 
 export function isAuditActorType(value: unknown): value is AuditActorType {
-  return AUDIT_ACTOR_TYPES.some((actorType) => actorType === value);
+  return isOneOf(value, AUDIT_ACTOR_TYPES);
 }
 
 export function isWorkspaceChangeKind(value: unknown): value is WorkspaceChangeKind {
-  return WORKSPACE_CHANGE_KINDS.some((kind) => kind === value);
+  return isOneOf(value, WORKSPACE_CHANGE_KINDS);
 }
 
 export function isContentChangeKind(value: unknown): value is ContentChangeKind {
-  return CONTENT_CHANGE_KINDS.some((kind) => kind === value);
+  return isOneOf(value, CONTENT_CHANGE_KINDS);
 }

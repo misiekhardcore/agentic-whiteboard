@@ -12,7 +12,7 @@ function roleOf(value: string | null): Role | null {
 }
 
 function planIdOf(value: string): PlanId {
-  return (PLAN_IDS as readonly string[]).includes(value) ? (value as PlanId) : DEFAULT_PLAN_ID;
+  return PLAN_IDS.find((plan) => plan === value) ?? DEFAULT_PLAN_ID;
 }
 
 export function agentBilling(store: BillingStore): BillingGateway {

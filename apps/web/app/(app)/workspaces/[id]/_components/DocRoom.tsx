@@ -73,14 +73,16 @@ export function DocRoom({
         method: "POST",
         cache: "no-store",
       });
-      const body = (await response.json()) as { revision?: unknown };
+      const body: unknown = await response.json();
+      const revisionValue =
+        typeof body === "object" && body !== null && "revision" in body ? body.revision : undefined;
 
-      if (!response.ok || typeof body.revision !== "string") {
+      if (!response.ok || typeof revisionValue !== "string") {
         setSaveState("refused");
         return;
       }
 
-      const number = /^rev-(\d+)$/.exec(body.revision)?.[1];
+      const number = /^rev-(\d+)$/.exec(revisionValue)?.[1];
       setSavedRevision(number === undefined ? null : Number(number));
       setSaveState("saved");
     } catch {

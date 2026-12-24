@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { TLSyncClient } from "@tldraw/sync-core";
-import { atom, createTLStore, createTLSchema } from "tldraw";
+import { atom, createBindingId, createShapeId, createTLStore, createTLSchema } from "tldraw";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 
@@ -131,7 +131,7 @@ describe("a canvas board that is already open", () => {
 
     await loaded;
     expect(syncError).toBeNull();
-    expect(store.get("shape:card-1" as never)).toBeUndefined();
+    expect(store.get(createShapeId("card-1"))).toBeUndefined();
 
     const applied = await fetch(`${baseUrl}/apply/${roomId}`, {
       method: "POST",
@@ -166,18 +166,18 @@ describe("a canvas board that is already open", () => {
 
     await vi.waitFor(
       () => {
-        expect(store.get("shape:card-1" as never)).toBeDefined();
-        expect(store.get("shape:card-2" as never)).toBeDefined();
-        expect(store.get("shape:note-1" as never)).toBeDefined();
-        expect(store.get("shape:arrow-1" as never)).toBeDefined();
+        expect(store.get(createShapeId("card-1"))).toBeDefined();
+        expect(store.get(createShapeId("card-2"))).toBeDefined();
+        expect(store.get(createShapeId("note-1"))).toBeDefined();
+        expect(store.get(createShapeId("arrow-1"))).toBeDefined();
       },
       { timeout: 5_000, interval: 50 },
     );
 
-    const arrow = store.get("shape:arrow-1" as never) as { type: string } | undefined;
+    const arrow = store.get(createShapeId("arrow-1")) as { type: string } | undefined;
     expect(arrow?.type).toBe("arrow");
 
-    const binding = store.get("binding:arrow-1-end" as never) as
+    const binding = store.get(createBindingId("arrow-1-end")) as
       { typeName: string; fromId: string; toId: string; props: { terminal: string } } | undefined;
     expect(binding).toMatchObject({
       typeName: "binding",
@@ -187,7 +187,7 @@ describe("a canvas board that is already open", () => {
       props: { terminal: "end" },
     });
 
-    const note = store.get("shape:note-1" as never) as { type: string } | undefined;
+    const note = store.get(createShapeId("note-1")) as { type: string } | undefined;
     expect(note?.type).toBe("note");
     expect(syncError).toBeNull();
 
