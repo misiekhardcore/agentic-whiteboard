@@ -26,12 +26,8 @@ import { useChatThreads } from "./useChatThreads";
 import { usePromptQueue } from "./usePromptQueue";
 
 import { setReadAloudAction } from "@/app/(app)/preferences-actions";
-import {
-  AGENT_TURNS_URL,
-  answerApproval,
-  branchThread,
-  stopAgentRun,
-} from "@/src/ui/agent/chat-client";
+import { AGENT_TURNS_URL } from "@/src/api/client";
+import { answerApproval, branchThread, stopAgentRun } from "@/src/ui/agent/chat-client";
 import { createdWorkspacesOf, workspacesToEnter } from "@/src/ui/agent/createdWorkspace";
 import type { CreatedWorkspace } from "@/src/ui/agent/createdWorkspace";
 import { useChangesDispatch, useDataChanges } from "@/src/ui/changes/ChangesProvider";

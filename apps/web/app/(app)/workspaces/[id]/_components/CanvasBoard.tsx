@@ -3,11 +3,12 @@
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
-import { canvasBindingName, canvasShapeName } from "@v2/contracts";
+import { canvasBindingName, canvasShapeName, isRecord } from "@v2/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Tldraw, createBindingId, createShapeId, type Editor, type TLAssetStore } from "tldraw";
 import "tldraw/tldraw.css";
 
+import { apiClient, apiOutcome } from "@/src/api/client";
 import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
 
 const assets: TLAssetStore = {
@@ -31,19 +32,18 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
   const applied = useRef(new Set<string>());
 
   const connect = useCallback(async () => {
-    const response = await fetch(
-      `/api/workspaces/${encodeURIComponent(workspaceId)}/canvas/token`,
-      {
-        cache: "no-store",
-      },
+    const outcome = await apiOutcome(
+      () =>
+        apiClient().api.workspaces[":workspaceId"].canvas.token.$get(
+          { param: { workspaceId: encodeURIComponent(workspaceId) } },
+          { init: { cache: "no-store" } },
+        ),
+      (body) => (isRecord(body) ? { url: body.url, token: body.token } : null),
+      "The canvas service did not answer.",
     );
-    if (!response.ok) throw new Error("The canvas service did not answer.");
+    if (!outcome.ok) throw new Error("The canvas service did not answer.");
 
-    const body: unknown = await response.json();
-    const url = typeof body === "object" && body !== null && "url" in body ? body.url : undefined;
-    const token =
-      typeof body === "object" && body !== null && "token" in body ? body.token : undefined;
-
+    const { url, token } = outcome;
     if (typeof url !== "string" || typeof token !== "string") {
       throw new Error("The canvas token response was incomplete.");
     }

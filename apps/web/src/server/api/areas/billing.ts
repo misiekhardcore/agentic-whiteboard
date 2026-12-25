@@ -8,9 +8,7 @@ import { billingProvider } from "@/src/server/billing/provider-instance";
 const NO_STORE = { "cache-control": "no-store" } as const;
 
 export function billingApp() {
-  const app = createApp();
-
-  app.post("/webhook", async (c) => {
+  return createApp().post("/webhook", async (c) => {
     const request = c.req.raw;
     const payload = await request.text();
     const signature = request.headers.get("stripe-signature") ?? "";
@@ -51,6 +49,4 @@ export function billingApp() {
       return c.json({ error: "Webhook failed" }, 500, NO_STORE);
     }
   });
-
-  return app;
 }

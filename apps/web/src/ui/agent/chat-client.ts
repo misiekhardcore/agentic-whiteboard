@@ -7,13 +7,8 @@ import {
   type ApprovalDecision,
   type ChatThreadSummary,
 } from "@v2/contracts";
-import { readErrorText } from "@v2/http/client";
 
-const AGENT_THREAD_URL = "/api/agent/thread";
-
-const AGENT_THREADS_URL = "/api/agent/threads";
-
-export const AGENT_TURNS_URL = "/api/agent/turns";
+import { apiClient, apiOutcome } from "@/src/api/client";
 
 export type RunBudgetPayload = { budget: RunBudget; message: string | null };
 
@@ -52,98 +47,75 @@ function readThreadFrom(value: unknown): ChatThreadSummary | null {
 }
 
 export async function fetchRunBudget(): Promise<RunBudgetPayload | { error: string }> {
-  try {
-    const response = await fetch("/api/agent/budget", { cache: "no-store" });
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.agent.budget.$get(undefined, {
+        init: { cache: "no-store" },
+      }),
+    (body) => (isRunBudgetPayload(body) ? { budget: body.budget, message: body.message } : null),
+    "Your credits could not be read.",
+  );
 
-    if (!response.ok) {
-      return { error: await errorFrom(response, "Your credits could not be read.") };
-    }
-
-    const body: unknown = await response.json();
-    if (!isRunBudgetPayload(body)) return { error: "Your credits could not be read." };
-
-    return body;
-  } catch {
-    return { error: "Your credits could not be read." };
-  }
-}
-
-function errorFrom(response: Response, fallback: string): Promise<string> {
-  return readErrorText(response, fallback);
+  return outcome.ok
+    ? { budget: outcome.budget, message: outcome.message }
+    : { error: outcome.error };
 }
 
 export async function fetchThread(threadId: string): Promise<AgentThread | { error: string }> {
-  try {
-    const response = await fetch(`${AGENT_THREAD_URL}?threadId=${encodeURIComponent(threadId)}`, {
-      cache: "no-store",
-    });
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.agent.thread.$get({ query: { threadId } }, { init: { cache: "no-store" } }),
+    (body) => {
+      const thread = readAgentThread(body);
+      return thread === null ? null : { thread };
+    },
+    "The conversation could not be read.",
+  );
 
-    if (!response.ok) {
-      return { error: await errorFrom(response, "The conversation could not be read.") };
-    }
-
-    const thread = readAgentThread(await response.json());
-
-    if (thread === null) return { error: "The conversation could not be read." };
-
-    return thread;
-  } catch {
-    return { error: "The conversation could not be read." };
-  }
+  return outcome.ok ? outcome.thread : { error: outcome.error };
 }
 
 export type ThreadsAnswer = { threads: ChatThreadSummary[] } | { error: string };
 
 export async function fetchThreads(): Promise<ThreadsAnswer> {
-  try {
-    const response = await fetch(`${AGENT_THREADS_URL}?archived=1`, { cache: "no-store" });
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.agent.threads.$get(
+        { query: { archived: "1" } },
+        { init: { cache: "no-store" } },
+      ),
+    (body) => {
+      if (!isRecord(body) || !Array.isArray(body.threads)) return null;
+      const threads: ChatThreadSummary[] = [];
+      for (const candidate of body.threads) {
+        if (!isChatThreadSummary(candidate)) return null;
+        threads.push(candidate);
+      }
+      return { threads };
+    },
+    "Your chats could not be read.",
+  );
 
-    if (!response.ok) {
-      return { error: await errorFrom(response, "Your chats could not be read.") };
-    }
-
-    const body: unknown = await response.json();
-    if (!isRecord(body) || !Array.isArray(body.threads)) {
-      return { error: "Your chats could not be read." };
-    }
-
-    const threads: ChatThreadSummary[] = [];
-    for (const candidate of body.threads) {
-      if (!isChatThreadSummary(candidate)) return { error: "Your chats could not be read." };
-      threads.push(candidate);
-    }
-
-    return { threads };
-  } catch {
-    return { error: "Your chats could not be read." };
-  }
+  return outcome.ok ? { threads: outcome.threads } : { error: outcome.error };
 }
 
 export type ThreadAnswer = { thread: ChatThreadSummary } | { error: string };
 
-async function threadAnswerFrom(response: Response, fallback: string): Promise<ThreadAnswer> {
-  const body: unknown = await response.json().catch(() => null);
-  const thread = readThreadFrom(body);
-  return thread === null ? { error: fallback } : { thread };
-}
-
 export async function newThread(workspaceId?: string): Promise<ThreadAnswer> {
-  try {
-    const response = await fetch(AGENT_THREADS_URL, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(workspaceId === undefined ? {} : { workspaceId }),
-      cache: "no-store",
-    });
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.agent.threads.$post(
+        { json: workspaceId === undefined ? {} : { workspaceId } },
+        { init: { cache: "no-store" } },
+      ),
+    (body) => {
+      const thread = readThreadFrom(body);
+      return thread === null ? null : { thread };
+    },
+    "A new chat could not be started.",
+  );
 
-    if (!response.ok) {
-      return { error: await errorFrom(response, "A new chat could not be started.") };
-    }
-
-    return threadAnswerFrom(response, "A new chat could not be started.");
-  } catch {
-    return { error: "A new chat could not be started." };
-  }
+  return outcome.ok ? { thread: outcome.thread } : { error: outcome.error };
 }
 
 export async function branchThread(input: {
@@ -151,88 +123,79 @@ export async function branchThread(input: {
   messageId: string;
   workspaceId?: string;
 }): Promise<ThreadAnswer> {
-  try {
-    const response = await fetch(AGENT_THREADS_URL, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        branchFrom: { threadId: input.threadId, messageId: input.messageId },
-        ...(input.workspaceId === undefined ? {} : { workspaceId: input.workspaceId }),
-      }),
-      cache: "no-store",
-    });
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.agent.threads.$post(
+        {
+          json: {
+            branchFrom: { threadId: input.threadId, messageId: input.messageId },
+            ...(input.workspaceId === undefined ? {} : { workspaceId: input.workspaceId }),
+          },
+        },
+        { init: { cache: "no-store" } },
+      ),
+    (body) => {
+      const thread = readThreadFrom(body);
+      return thread === null ? null : { thread };
+    },
+    "The branch could not be started.",
+  );
 
-    if (!response.ok) {
-      return { error: await errorFrom(response, "The branch could not be started.") };
-    }
-
-    return threadAnswerFrom(response, "The branch could not be started.");
-  } catch {
-    return { error: "The branch could not be started." };
-  }
+  return outcome.ok ? { thread: outcome.thread } : { error: outcome.error };
 }
 
 export async function changeThread(
   id: string,
   action: "archive" | "restore",
 ): Promise<ThreadAnswer> {
-  try {
-    const response = await fetch(`${AGENT_THREADS_URL}/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action }),
-      cache: "no-store",
-    });
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.agent.threads[":id"].$patch(
+        { param: { id: encodeURIComponent(id) }, json: { action } },
+        { init: { cache: "no-store" } },
+      ),
+    (body) => {
+      const thread = readThreadFrom(body);
+      return thread === null ? null : { thread };
+    },
+    "The chat could not be changed.",
+  );
 
-    if (!response.ok) {
-      return { error: await errorFrom(response, "The chat could not be changed.") };
-    }
-
-    return threadAnswerFrom(response, "The chat could not be changed.");
-  } catch {
-    return { error: "The chat could not be changed." };
-  }
+  return outcome.ok ? { thread: outcome.thread } : { error: outcome.error };
 }
 
 export async function renameThread(id: string, title: string): Promise<ThreadAnswer> {
-  try {
-    const response = await fetch(`${AGENT_THREADS_URL}/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ action: "rename", title }),
-      cache: "no-store",
-    });
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.agent.threads[":id"].$patch(
+        {
+          param: { id: encodeURIComponent(id) },
+          json: { action: "rename", title },
+        },
+        { init: { cache: "no-store" } },
+      ),
+    (body) => {
+      const thread = readThreadFrom(body);
+      return thread === null ? null : { thread };
+    },
+    "The chat could not be renamed.",
+  );
 
-    if (!response.ok) {
-      return { error: await errorFrom(response, "The chat could not be renamed.") };
-    }
-
-    return threadAnswerFrom(response, "The chat could not be renamed.");
-  } catch {
-    return { error: "The chat could not be renamed." };
-  }
+  return outcome.ok ? { thread: outcome.thread } : { error: outcome.error };
 }
 
 export async function removeThread(id: string): Promise<{ deleted: true } | { error: string }> {
-  try {
-    const response = await fetch(`${AGENT_THREADS_URL}/${encodeURIComponent(id)}`, {
-      method: "DELETE",
-      cache: "no-store",
-    });
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.agent.threads[":id"].$delete(
+        { param: { id: encodeURIComponent(id) } },
+        { init: { cache: "no-store" } },
+      ),
+    (body) => (isRecord(body) && body.deleted === true ? { deleted: true } : null),
+    "The chat could not be deleted.",
+  );
 
-    if (!response.ok) {
-      return { error: await errorFrom(response, "The chat could not be deleted.") };
-    }
-
-    const body: unknown = await response.json();
-    if (!isRecord(body) || body.deleted !== true) {
-      return { error: "The chat could not be deleted." };
-    }
-
-    return { deleted: true };
-  } catch {
-    return { error: "The chat could not be deleted." };
-  }
+  return outcome.ok ? { deleted: true } : { error: outcome.error };
 }
 
 export async function answerApproval(
@@ -240,55 +203,53 @@ export async function answerApproval(
   toolCallId: string,
   decision: ApprovalDecision,
 ): Promise<{ answered: true } | { error: string }> {
-  try {
-    const response = await fetch("/api/agent/approvals/decision", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...decision, runId, toolCallId }),
-      cache: "no-store",
-    });
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.agent.approvals.decision.$post(
+        { json: { ...decision, runId, toolCallId } },
+        { init: { cache: "no-store" } },
+      ),
+    () => ({}),
+    "The approval could not be answered.",
+  );
 
-    if (!response.ok) {
-      return { error: await errorFrom(response, "The approval could not be answered.") };
-    }
-
-    return { answered: true };
-  } catch {
-    return { error: "The approval could not reach the server." };
+  if (!outcome.ok) {
+    return {
+      error: outcome.status === 0 ? "The approval could not reach the server." : outcome.error,
+    };
   }
+
+  return { answered: true };
 }
 
 export async function stopAgentRun(runId: string): Promise<void> {
-  await fetch(`/api/agent/runs/${encodeURIComponent(runId)}/stop`, {
-    method: "POST",
-  }).catch(() => undefined);
+  await apiClient()
+    .api.agent.runs[":runId"].stop.$post(
+      { param: { runId: encodeURIComponent(runId) } },
+      { init: { cache: "no-store" } },
+    )
+    .catch(() => undefined);
 }
 
 export async function fetchQueue(threadId: string): Promise<ChatQueuePayload | { error: string }> {
-  try {
-    const response = await fetch(`/api/agent/queue?threadId=${encodeURIComponent(threadId)}`, {
-      cache: "no-store",
-    });
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.agent.queue.$get({ query: { threadId } }, { init: { cache: "no-store" } }),
+    (body) => {
+      if (!isRecord(body) || typeof body.paused !== "boolean" || !Array.isArray(body.items)) {
+        return null;
+      }
+      const items: ChatQueueItem[] = [];
+      for (const candidate of body.items) {
+        if (!isChatQueueItem(candidate)) return null;
+        items.push(candidate);
+      }
+      return { paused: body.paused, items };
+    },
+    "The queue could not be read.",
+  );
 
-    if (!response.ok) {
-      return { error: await errorFrom(response, "The queue could not be read.") };
-    }
-
-    const body: unknown = await response.json();
-    if (!isRecord(body) || typeof body.paused !== "boolean" || !Array.isArray(body.items)) {
-      return { error: "The queue could not be read." };
-    }
-
-    const items: ChatQueueItem[] = [];
-    for (const candidate of body.items) {
-      if (!isChatQueueItem(candidate)) return { error: "The queue could not be read." };
-      items.push(candidate);
-    }
-
-    return { paused: body.paused, items };
-  } catch {
-    return { error: "The queue could not be read." };
-  }
+  return outcome.ok ? { paused: outcome.paused, items: outcome.items } : { error: outcome.error };
 }
 
 function readItemAnswer(value: unknown): { item: ChatQueueItem } | null {
@@ -320,26 +281,31 @@ function readPausedAnswer<Paused extends boolean>(paused: Paused) {
   };
 }
 
-async function queuePost<Answer>(
-  body: Record<string, unknown>,
+type QueueRequestBody =
+  | { threadId: string; action: "add"; text: string }
+  | { threadId: string; action: "edit"; itemId: string; text: string }
+  | { threadId: string; action: "remove"; itemId: string }
+  | { threadId: string; action: "reorder"; ids: string[] }
+  | { threadId: string; action: "send-now"; itemId: string }
+  | { threadId: string; action: "resume" | "pause" };
+
+async function queuePost<Answer extends Record<string, unknown>>(
+  body: QueueRequestBody,
   fallback: string,
   read: (value: unknown) => Answer | null,
 ): Promise<Answer | { error: string }> {
-  try {
-    const response = await fetch("/api/agent/queue", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-      cache: "no-store",
-    });
+  const outcome = await apiOutcome(
+    () => apiClient().api.agent.queue.$post({ json: body }, { init: { cache: "no-store" } }),
+    (value) => {
+      const answer = read(value);
+      return answer === null ? null : { answer };
+    },
+    fallback,
+  );
 
-    if (!response.ok) return { error: await errorFrom(response, fallback) };
+  if (!outcome.ok) return { error: outcome.error };
 
-    const answer = read(await response.json());
-    return answer === null ? { error: fallback } : answer;
-  } catch {
-    return { error: fallback };
-  }
+  return outcome.answer;
 }
 
 export function addQueuePrompt(
@@ -381,7 +347,7 @@ export function reorderQueuePrompts(
   ids: readonly string[],
 ): Promise<{ items: ChatQueueItem[] } | { error: string }> {
   return queuePost(
-    { threadId, action: "reorder", ids },
+    { threadId, action: "reorder", ids: [...ids] },
     "The queue order could not be saved.",
     readItemsAnswer,
   );

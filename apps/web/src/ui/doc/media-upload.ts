@@ -1,3 +1,7 @@
+import { isRecord } from "@v2/contracts";
+
+import { apiClient, apiOutcome } from "@/src/api/client";
+
 export type MediaUploadResult =
   { ok: true; id: string; url: string } | { ok: false; error: string };
 
@@ -9,10 +13,14 @@ const CONNECTION_REFUSED = "The image could not be uploaded. Check the connectio
 
 const NO_ANSWER = "The image could not be uploaded.";
 
+function readUploadedId(body: unknown): { id: string } | null {
+  return isRecord(body) && typeof body.id === "string" ? { id: body.id } : null;
+}
+
 export async function uploadImage({
   file,
   workspaceId,
-  send = globalThis.fetch,
+  send,
 }: {
   file: File;
   workspaceId: string;
@@ -22,21 +30,22 @@ export async function uploadImage({
   form.set("workspaceId", workspaceId);
   form.set("file", file);
 
-  let response: Response;
-  try {
-    response = await send("/api/media", { method: "POST", body: form, cache: "no-store" });
-  } catch {
-    return { ok: false, error: CONNECTION_REFUSED };
+  const outcome = await apiOutcome(
+    () =>
+      apiClient({ fetch: send }).api.media.$post(
+        { form: { workspaceId, file } },
+        { init: { cache: "no-store" } },
+      ),
+    readUploadedId,
+    NO_ANSWER,
+  );
+
+  if (!outcome.ok) {
+    return {
+      ok: false,
+      error: outcome.status === 0 ? CONNECTION_REFUSED : outcome.error,
+    };
   }
 
-  const body: unknown = await response.json().catch(() => ({}));
-  const id = typeof body === "object" && body !== null && "id" in body ? body.id : undefined;
-  const error =
-    typeof body === "object" && body !== null && "error" in body ? body.error : undefined;
-
-  if (!response.ok || typeof id !== "string") {
-    return { ok: false, error: typeof error === "string" ? error : NO_ANSWER };
-  }
-
-  return { ok: true, id, url: mediaUrl(id) };
+  return { ok: true, id: outcome.id, url: mediaUrl(outcome.id) };
 }
