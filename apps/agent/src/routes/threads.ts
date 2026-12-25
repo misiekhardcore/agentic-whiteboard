@@ -18,7 +18,6 @@ import {
   lastHumanText,
   messageTarget,
   toUiMessages,
-  withAttachedPlan,
   withPendingApprovals,
 } from "../agent/messages";
 import { pendingView } from "../service/approvals";
@@ -153,10 +152,6 @@ export function threadsApp(service: AgentService) {
         const graph = graphForThread(deps, conversationId);
         const state = await readThreadState(graph);
         messages = toUiMessages(state.messages);
-
-        if (run !== null && (run.status === "running" || run.status === "awaiting_approval")) {
-          messages = withAttachedPlan(messages, state.plan);
-        }
 
         if (run !== null && run.status === "awaiting_approval") {
           const parked = await pendingApprovals(graph);

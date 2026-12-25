@@ -168,7 +168,6 @@ describe("the plan tool", () => {
       ],
     };
     expect(await readPlanState(deps)).toEqual(finalPlan);
-    expect(transcript.at(-1)?.additional_kwargs.plan).toEqual(finalPlan);
 
     const streamed = JSON.stringify(chunks);
     expect(streamed).toContain("I read the document twice and it says rev-1.");

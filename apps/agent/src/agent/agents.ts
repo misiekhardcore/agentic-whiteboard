@@ -83,10 +83,6 @@ export function createAgentNodes(runtime: AgentNodeRuntime) {
     const bound: ModelInvoker = model.bindTools(definitions);
     const response = await runtime.ask(bound, scope, state.messages);
 
-    if (AIMessage.isInstance(response) && state.plan !== null) {
-      response.additional_kwargs = { ...response.additional_kwargs, plan: state.plan };
-    }
-
     return { messages: [response] };
   }
 

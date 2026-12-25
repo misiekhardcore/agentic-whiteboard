@@ -1,4 +1,4 @@
-import { AIMessage, HumanMessage } from "@langchain/core/messages";
+import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import type { ThreadRecord, ThreadStores } from "@v2/db";
@@ -452,6 +452,16 @@ describe("the plan in a thread's history", () => {
       "thread-1",
       [
         new HumanMessage({ id: "m1", content: "Plan the schema" }),
+        new AIMessage({
+          id: "p1",
+          content: "",
+          tool_calls: [{ id: "plan-1", name: "update_plan", args: seededPlan }],
+        }),
+        new ToolMessage({
+          tool_call_id: "plan-1",
+          name: "update_plan",
+          content: JSON.stringify({ ok: true, ...seededPlan }),
+        }),
         new AIMessage({ id: "a1", content: "Working on it." }),
       ],
       seededPlan,
@@ -471,6 +481,16 @@ describe("the plan in a thread's history", () => {
       "thread-1",
       [
         new HumanMessage({ id: "m1", content: "Archive it" }),
+        new AIMessage({
+          id: "p1",
+          content: "",
+          tool_calls: [{ id: "plan-1", name: "update_plan", args: seededPlan }],
+        }),
+        new ToolMessage({
+          tool_call_id: "plan-1",
+          name: "update_plan",
+          content: JSON.stringify({ ok: true, ...seededPlan }),
+        }),
         new AIMessage({ id: "a1", content: "Waiting for approval." }),
       ],
       seededPlan,
@@ -498,10 +518,16 @@ describe("the plan in a thread's history", () => {
       [
         new HumanMessage({ id: "m1", content: "Plan the schema" }),
         new AIMessage({
-          id: "a1",
-          content: "Here is the plan.",
-          additional_kwargs: { plan: seededPlan },
+          id: "p1",
+          content: "",
+          tool_calls: [{ id: "plan-1", name: "update_plan", args: seededPlan }],
         }),
+        new ToolMessage({
+          tool_call_id: "plan-1",
+          name: "update_plan",
+          content: JSON.stringify({ ok: true, ...seededPlan }),
+        }),
+        new AIMessage({ id: "a1", content: "Here is the plan." }),
         new HumanMessage({ id: "m2", content: "Now the cache" }),
         new AIMessage({ id: "a2", content: "Here is the cache plan." }),
       ],

@@ -91,7 +91,7 @@ describe("the checkpoint-to-UI converter", () => {
     ]);
   });
 
-  it("puts the plan snapshot carried by a reply at the top of its parts", () => {
+  it("shows the plan from an update_plan call on the following reply", () => {
     const plan = {
       title: "Billing plan",
       steps: [{ title: "Read the document", status: "done" as const }],
@@ -100,15 +100,22 @@ describe("the checkpoint-to-UI converter", () => {
       new HumanMessage({ id: "m-1", content: "Plan it." }),
       new AIMessage({
         id: "m-2",
-        content: "It is done.",
-        additional_kwargs: { plan },
+        content: "",
+        tool_calls: [{ id: "plan-1", name: "update_plan", args: plan }],
       }),
+      new ToolMessage({
+        tool_call_id: "plan-1",
+        name: "update_plan",
+        content: JSON.stringify({ ok: true, ...plan }),
+      }),
+      new AIMessage({ id: "m-3", content: "It is done." }),
     ];
 
-    expect(toUiMessages(messages).at(1)?.parts).toEqual([
-      { type: "data-plan", data: plan },
-      { type: "text", text: "It is done." },
-    ]);
+    expect(toUiMessages(messages).at(1)?.parts[0]).toEqual({ type: "data-plan", data: plan });
+    expect(toUiMessages(messages).at(1)?.parts).toContainEqual({
+      type: "text",
+      text: "It is done.",
+    });
   });
 
   it("shows the panel artifact whole while the model reads the trimmed content", () => {
