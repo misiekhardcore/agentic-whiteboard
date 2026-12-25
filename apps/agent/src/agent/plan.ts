@@ -11,6 +11,7 @@ export const UPDATE_PLAN_PROMPT = [
   "For a request that needs more than one step, call update_plan first with a short title and the ordered steps.",
   "Keep the plan current as you work: mark one step running when you start it and done when it is complete.",
   "Skip update_plan for a request you can answer in one step.",
+  "The plan is shown to the person as a dedicated component, so do not repeat the plan or its steps as text.",
 ].join(" ");
 
 export const PlanInput = z.object({

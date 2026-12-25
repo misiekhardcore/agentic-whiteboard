@@ -81,6 +81,7 @@ export function ChatMessage({
               title={plan.title}
               steps={plan.steps}
               streaming={streaming}
+              defaultOpen
               labels={{ progress: "{done} of {total} done" }}
             />
           )}
