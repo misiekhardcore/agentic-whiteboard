@@ -284,8 +284,8 @@ jobs:
       - name: Run end-to-end tests
         run: pnpm --filter @v2/web test:e2e
 
-      - name: Run the LLM usage end-to-end test
-        run: pnpm --filter @v2/web test:e2e:usage
+      - name: Run the real-agent end-to-end tests
+        run: pnpm --filter @v2/web test:e2e:agent
 
       - name: Upload the report
         if: always()

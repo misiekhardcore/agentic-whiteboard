@@ -208,10 +208,13 @@ pnpm test:e2e
 
 The specs cover two tabs syncing, a reload keeping the text, an archived
 workspace staying read-only, a failed token request leaving the rest of the
-workspace usable, and a server insert landing once, replaying, and surviving a
-reload. The LLM usage flow runs with the real agent against a fake model
-provider: `pnpm --filter @v2/web test:e2e:usage`. CI starts the stack in its own
-`e2e` job and runs both Playwright suites against the built apps.
+workspace usable, a server insert landing once, replaying, and surviving a
+reload, and a shape drawn in one of two live sessions arriving in the other.
+The real-agent flows run against a fake model provider:
+`pnpm --filter @v2/web test:e2e:agent` covers usage rows, help search with a
+cited page, and an approval card whose approval runs once while a rejection
+records the decision without running the change. CI starts the stack in its
+own `e2e` job and runs both Playwright suites against the built apps.
 
 ## What is temporary in this slice
 

@@ -10,7 +10,7 @@ const webServer = (Array.isArray(base.webServer) ? base.webServer : []).map((ser
 
 export default defineConfig({
   ...base,
-  testMatch: /usage-events\.spec\.ts/,
+  testMatch: /(usage-events|agent-flows)\.spec\.ts/,
   testIgnore: [],
   webServer,
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],

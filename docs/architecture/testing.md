@@ -12,7 +12,7 @@ proves.
 | Static check     | Format, lint, types and the workspace rules                                   | Prettier, ESLint, `tsc`, Vitest boundary suites        | none                |
 | Unit test        | One module or package in memory                                               | Vitest, `*.test.ts`                                    | none                |
 | Integration test | A package against real Postgres or Redis, or a started process without a browser | Vitest, `*.spec.ts`                                 | the service it needs |
-| End-to-end test  | A person's flow through the built web app, the built collab service, the agent stub and the full stack. The usage flow runs the real agent against a fake model provider | Playwright, `apps/web/e2e/*.spec.ts` | full compose stack  |
+| End-to-end test  | A person's flow through the built web app, the built collab service, the agent stub and the full stack. The real-agent flows run the agent against a fake model provider | Playwright, `apps/web/e2e/*.spec.ts` | full compose stack  |
 | Stack smoke      | The gateway serves REST, Storage, Realtime and the policies                   | `pnpm stack:check`                                     | full compose stack  |
 
 ## Where a new test belongs
@@ -82,7 +82,7 @@ and a threshold is not lowered without a note in the pull request.
 | `build`       | none                     | install, `build`                                                                               | 15 min  |
 | `unit`        | none                     | install, then a package matrix runs `test:coverage` for every package except `@v2/db`          | 15 min  |
 | `integration` | compose `db` and `redis` | install, `db:up --services db,redis`, `pnpm --filter @v2/db test:coverage`, upload coverage     | 20 min  |
-| `e2e`         | full compose stack       | install, `db:up`, `db:setup`, `media:bucket`, `stack:check`, Chromium, `build`, `test:e2e`, `test:e2e:usage` | 30 min  |
+| `e2e`         | full compose stack       | install, `db:up`, `db:setup`, `media:bucket`, `stack:check`, Chromium, `build`, `test:e2e`, `test:e2e:agent` | 30 min  |
 
 No job repeats `db:up`, `db:setup` or the Chromium install, and the static job
 does not wait for tests or the build.
