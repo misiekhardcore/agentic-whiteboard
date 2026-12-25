@@ -12,7 +12,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "pnpm run test:unit",
     "test:e2e": "playwright test",
-    "test:e2e:usage": "playwright test --config playwright.usage.config.ts",
+    "test:e2e:agent": "playwright test --config playwright.agent.config.ts",
     "test:unit": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
