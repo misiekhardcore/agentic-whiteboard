@@ -178,10 +178,8 @@ describe("a parked call", () => {
     const reader = turn.stream.getReader();
     const chunks: unknown[] = [];
 
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      chunks.push(next.value);
     }
 
     expect(await turn.result).toEqual({ ok: true, outcome: { status: "awaiting_approval" } });

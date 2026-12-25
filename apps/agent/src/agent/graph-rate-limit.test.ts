@@ -198,10 +198,8 @@ describe("a model at its rate limit", () => {
 
     const turn = await streamAgentTurn(dependencies(model, { pause: recorder.pause }), "Draw.");
     const reader = turn.stream.getReader();
-    for (;;) {
-      const { done } = await reader.read();
-      if (done) break;
-    }
+    let next = await reader.read();
+    while (!next.done) next = await reader.read();
     const settled = await turn.result;
 
     expect(model.calls).toHaveLength(1);
@@ -226,10 +224,8 @@ describe("a model at its rate limit", () => {
       "Draw.",
     );
     const reader = turn.stream.getReader();
-    for (;;) {
-      const { done } = await reader.read();
-      if (done) break;
-    }
+    let next = await reader.read();
+    while (!next.done) next = await reader.read();
     const settled = await turn.result;
 
     expect(settled.ok).toBe(false);

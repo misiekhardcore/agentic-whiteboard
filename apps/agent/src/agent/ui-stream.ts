@@ -54,10 +54,10 @@ async function* iterateEvents(
   }
 
   const reader = events.getReader();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return;
-    yield value;
+  let next = await reader.read();
+  while (!next.done) {
+    yield next.value;
+    next = await reader.read();
   }
 }
 

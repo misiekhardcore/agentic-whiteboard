@@ -135,11 +135,9 @@ async function streamedTurn(
   const reader = turn.stream.getReader();
   const chunks: UIMessageChunk[] = [];
 
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    onChunk?.(value);
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    chunks.push(next.value);
+    onChunk?.(next.value);
   }
 
   return { chunks, settled: await turn.result };
@@ -408,11 +406,9 @@ describe("the agent graph", () => {
     const reader = turn.stream.getReader();
     const chunks: UIMessageChunk[] = [];
     const collect = (async () => {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        if (value.type === "text-delta") announce();
+      for (let next = await reader.read(); !next.done; next = await reader.read()) {
+        chunks.push(next.value);
+        if (next.value.type === "text-delta") announce();
       }
       return turn.result;
     })();
@@ -487,11 +483,9 @@ describe("the agent graph", () => {
     const reader = turn.stream.getReader();
     const chunks: UIMessageChunk[] = [];
     const collect = (async () => {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        chunks.push(value);
-        if (value.type === "text-delta") announce();
+      for (let next = await reader.read(); !next.done; next = await reader.read()) {
+        chunks.push(next.value);
+        if (next.value.type === "text-delta") announce();
       }
       return turn.result;
     })();

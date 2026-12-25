@@ -91,10 +91,8 @@ async function streamedTurn(deps: AgentGraphDependencies, text: string) {
   const turn = await streamAgentTurn(deps, text);
   const reader = turn.stream.getReader();
   const chunks: UIMessageChunk[] = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    chunks.push(next.value);
   }
   return { chunks, settled: await turn.result };
 }
@@ -251,10 +249,8 @@ describe("the plan tool", () => {
     );
     const reader = turn.stream.getReader();
     const chunks: UIMessageChunk[] = [];
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      chunks.push(next.value);
     }
     expect(chunks.filter((chunk) => chunk.type === "data-plan")).toEqual([]);
   });

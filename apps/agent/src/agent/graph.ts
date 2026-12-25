@@ -223,8 +223,9 @@ export function createAgentGraph(
     const waits = dependencies.rateLimitWaits ?? RATE_LIMIT_WAITS;
 
     let waited = 0;
+    const attempts = waits + 1;
 
-    for (;;) {
+    for (let attemptNumber = 1; attemptNumber <= attempts; attemptNumber += 1) {
       const visible = new VisibleOutput();
       const callbacks = mergeConfigs(ensureConfig<RunnableConfig>({}), {
         callbacks: [visible],
@@ -287,6 +288,8 @@ export function createAgentGraph(
         await pause(wait, signal);
       }
     }
+
+    throw new RunEnded({ status: "failed", reason: "model-rate-limited" });
   }
 
   async function ask(
