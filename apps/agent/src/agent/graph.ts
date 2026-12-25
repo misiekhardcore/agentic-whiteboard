@@ -23,7 +23,7 @@ import {
   isGraphInterrupt,
 } from "@langchain/langgraph";
 import { isRecord } from "@v2/contracts";
-import type { Outcome, Refusal, Result } from "@v2/contracts";
+import type { Outcome, Plan, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
 import { createAgentNodes, toolCallsOf } from "./agents";
@@ -48,7 +48,6 @@ import {
   usageOf,
 } from "./model-usage";
 import { UPDATE_PLAN_TOOL, parsePlan } from "./plan";
-import type { Plan } from "./plan";
 import { reasoningTextOf } from "./reasoning";
 import { AgentState, isAgentOutcome } from "./state";
 import type { AgentOutcome, AuthorityCheck } from "./state";

@@ -12,17 +12,13 @@ import { zValidator } from "@v2/http/app";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import {
-  createAgentGraph,
-  pendingApprovals,
-  readCheckpoint,
-  readThreadState,
-} from "../agent/graph";
+import { createAgentGraph, pendingApprovals, readThreadState } from "../agent/graph";
 import {
   branchPrefix,
   lastHumanText,
   messageTarget,
   toUiMessages,
+  withAttachedPlan,
   withPendingApprovals,
 } from "../agent/messages";
 import { pendingView } from "../service/approvals";
@@ -155,7 +151,12 @@ export function threadsApp(service: AgentService) {
 
       if (deps.checkpointer !== null) {
         const graph = graphForThread(deps, conversationId);
-        messages = toUiMessages(await readCheckpoint(graph));
+        const state = await readThreadState(graph);
+        messages = toUiMessages(state.messages);
+
+        if (run !== null && (run.status === "running" || run.status === "awaiting_approval")) {
+          messages = withAttachedPlan(messages, state.plan);
+        }
 
         if (run !== null && run.status === "awaiting_approval") {
           const parked = await pendingApprovals(graph);

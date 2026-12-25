@@ -1,18 +1,6 @@
+import { PLAN_STEP_STATUSES } from "@v2/contracts";
+import type { Plan } from "@v2/contracts";
 import { z } from "zod";
-
-export const PLAN_STEP_STATUSES = ["done", "running", "pending"] as const;
-
-export type PlanStepStatus = (typeof PLAN_STEP_STATUSES)[number];
-
-export type PlanStep = {
-  title: string;
-  status: PlanStepStatus;
-};
-
-export type Plan = {
-  title: string;
-  steps: PlanStep[];
-};
 
 export const UPDATE_PLAN_TOOL = "update_plan";
 

@@ -433,3 +433,89 @@ describe("branching and editing a thread's checkpoint", () => {
     expect(await readPlanState(graphDeps(checkpointer, "thread-1"))).toBeNull();
   });
 });
+
+describe("the plan in a thread's history", () => {
+  async function threadBody(checkpointer: MemorySaver, store: ReturnType<typeof memoryStubs>) {
+    const response = await withServer({ store: store.store, model: null, checkpointer }, (url) =>
+      call(`${url}/threads/thread-1`),
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as {
+      messages: { role: string; parts: { type: string; data?: unknown }[] }[];
+    };
+  }
+
+  it("shows the checkpoint plan on a turn that is still running", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(
+      checkpointer,
+      "thread-1",
+      [
+        new HumanMessage({ id: "m1", content: "Plan the schema" }),
+        new AIMessage({ id: "a1", content: "Working on it." }),
+      ],
+      seededPlan,
+    );
+    const store = memoryStubs();
+    store.addRun(aRun({ id: "run-1", conversationId: "thread-1", messageId: "m1" }));
+
+    const body = await threadBody(checkpointer, store);
+
+    expect(body.messages.at(-1)?.parts[0]).toEqual({ type: "data-plan", data: seededPlan });
+  });
+
+  it("shows the checkpoint plan on a turn paused for approval", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(
+      checkpointer,
+      "thread-1",
+      [
+        new HumanMessage({ id: "m1", content: "Archive it" }),
+        new AIMessage({ id: "a1", content: "Waiting for approval." }),
+      ],
+      seededPlan,
+    );
+    const store = memoryStubs();
+    store.addRun(
+      aRun({
+        id: "run-1",
+        conversationId: "thread-1",
+        messageId: "m1",
+        status: "awaiting_approval",
+      }),
+    );
+
+    const body = await threadBody(checkpointer, store);
+
+    expect(body.messages.at(-1)?.parts[0]).toEqual({ type: "data-plan", data: seededPlan });
+  });
+
+  it("keeps a completed plan on the reply that set it and not on a later reply", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(
+      checkpointer,
+      "thread-1",
+      [
+        new HumanMessage({ id: "m1", content: "Plan the schema" }),
+        new AIMessage({
+          id: "a1",
+          content: "Here is the plan.",
+          additional_kwargs: { plan: seededPlan },
+        }),
+        new HumanMessage({ id: "m2", content: "Now the cache" }),
+        new AIMessage({ id: "a2", content: "Here is the cache plan." }),
+      ],
+      seededPlan,
+    );
+    const store = memoryStubs();
+    store.addRun(
+      aRun({ id: "run-1", conversationId: "thread-1", messageId: "m2", status: "idle" }),
+    );
+
+    const body = await threadBody(checkpointer, store);
+    const assistants = body.messages.filter((message) => message.role === "assistant");
+
+    expect(assistants[0]?.parts[0]).toEqual({ type: "data-plan", data: seededPlan });
+    expect(assistants[1]?.parts.some((part) => part.type === "data-plan")).toBe(false);
+  });
+});

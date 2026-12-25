@@ -91,6 +91,26 @@ describe("the checkpoint-to-UI converter", () => {
     ]);
   });
 
+  it("puts the plan snapshot carried by a reply at the top of its parts", () => {
+    const plan = {
+      title: "Billing plan",
+      steps: [{ title: "Read the document", status: "done" as const }],
+    };
+    const messages = [
+      new HumanMessage({ id: "m-1", content: "Plan it." }),
+      new AIMessage({
+        id: "m-2",
+        content: "It is done.",
+        additional_kwargs: { plan },
+      }),
+    ];
+
+    expect(toUiMessages(messages).at(1)?.parts).toEqual([
+      { type: "data-plan", data: plan },
+      { type: "text", text: "It is done." },
+    ]);
+  });
+
   it("shows the panel artifact whole while the model reads the trimmed content", () => {
     const messages = [
       new AIMessage({

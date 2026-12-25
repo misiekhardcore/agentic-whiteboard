@@ -1,5 +1,7 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
+import { isPlan } from "@v2/contracts";
+import type { Plan } from "@v2/contracts";
 import { isToolUIPart } from "ai";
 import type { UIDataTypes, UIMessage, UIMessagePart, UITools } from "ai";
 
@@ -93,7 +95,12 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
 
     if (!AIMessage.isInstance(message)) continue;
 
+    const planPart: UiPart | null = isPlan(message.additional_kwargs.plan)
+      ? { type: "data-plan", data: message.additional_kwargs.plan }
+      : null;
     const parts: UiPart[] = [];
+
+    if (planPart !== null) parts.push(planPart);
 
     const reasoning = reasoningTextOf(message);
     if (reasoning.length > 0) {
@@ -111,7 +118,10 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
 
     const previous = rendered.at(-1);
     if (previous !== undefined && previous.role === "assistant") {
-      previous.parts.push(...parts);
+      previous.parts =
+        planPart === null
+          ? [...previous.parts, ...parts]
+          : [planPart, ...previous.parts, ...parts.slice(1)];
       continue;
     }
 
@@ -119,6 +129,25 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   }
 
   return rendered;
+}
+
+export function withAttachedPlan(messages: readonly UIMessage[], plan: Plan | null): UIMessage[] {
+  if (plan === null) return [...messages];
+
+  let newestAssistant = -1;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (messages[index]?.role === "assistant") {
+      newestAssistant = index;
+      break;
+    }
+  }
+  if (newestAssistant === -1) return [...messages];
+
+  return messages.map((message, index) =>
+    index === newestAssistant && !message.parts.some((part) => part.type === "data-plan")
+      ? { ...message, parts: [{ type: "data-plan", data: plan }, ...message.parts] }
+      : message,
+  );
 }
 
 export type PendingApproval = {

@@ -179,6 +179,7 @@ describe("the agent service's turn surface", () => {
     expect(result.body).toContain('"type":"text-start"');
     expect(result.body).toContain('"type":"text-delta"');
     expect(result.body).toContain("Hello from the document.");
+    expect(result.body).toContain('"type":"data-plan"');
     expect(result.body).not.toContain('"type":"start"');
     expect(result.body).not.toContain('"type":"finish"');
 
@@ -192,6 +193,10 @@ describe("the agent service's turn surface", () => {
     expect(result.thread.messages.at(-1)?.parts).toContainEqual({
       type: "text",
       text: "Hello from the document.",
+    });
+    expect(result.thread.messages.at(-1)?.parts[0]).toEqual({
+      type: "data-plan",
+      data: { title: "Answer plan", steps: [{ title: "Answer the question", status: "pending" }] },
     });
   });
 
@@ -329,6 +334,13 @@ describe("the agent service's turn surface", () => {
     );
 
     expect(result.parked).toBe("awaiting_approval");
+    expect(result.thread.messages.at(-1)?.parts[0]).toEqual({
+      type: "data-plan",
+      data: {
+        title: "Archive plan",
+        steps: [{ title: "Archive the workspace", status: "pending" }],
+      },
+    });
     expect(result.thread.messages.at(-1)?.parts).toContainEqual(
       expect.objectContaining({
         type: "tool-workspace_archive",

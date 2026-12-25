@@ -363,6 +363,7 @@ export function ChatPanel({
                             onRetry={retryReply}
                             onStop={speech.cancel}
                             speaking={speech.speakingId === message.id}
+                            streaming={Boolean(streaming && newest && message.role === "assistant")}
                             onDecide={decide}
                           />
                         </MessageScrollerItem>

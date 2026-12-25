@@ -158,4 +158,18 @@ or message actions.
 | Suggestions | `ChatPanel` renders the library `Suggestion` for example prompts, disabled while dictation listens; the local `ExampleChips` is removed. | The library already ships the suggestion control over the same draft callback. |
 | Empty state | `ChatEmptyState` wraps the empty sentence in the library `Empty` primitives. | The empty surface uses the same house primitive as the other empty states. |
 
+## Revision 2026-12-25: an assistant message carries the turn's plan
+
+The turn's assistant message can carry one plan part, a `{ title, steps }`
+object where each step has a title and a `done`, `running` or `pending` status.
+The panel renders it at the top of the message with `Plan` from
+`@konopskidev/ui`, above the reasoning, tool calls and response.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Stream | `toAgentUiStream` watches the graph's `values` events and writes a `data-plan` chunk when `plan` changes, plus once at the end with the final steps. | The plan travels on the existing turn stream, and the panel updates while the model works. |
+| History | `toUiMessages` emits the `data-plan` part from `additional_kwargs.plan` on the reply that set the plan. A thread read attaches the checkpoint's `plan` to the newest assistant message only while the run is `running` or `awaiting_approval`. | A reload, a new browser and a reopened thread show the same plan next to the same reply; a paused approval has no final reply yet; a later turn without `update_plan` does not inherit an earlier plan. |
+| Rendering | `planOfMessage` returns the newest valid `data-plan` part. `ChatMessage` passes it to the library `Plan` with `streaming` true only while the newest assistant message is still streaming. | Several data chunks can arrive for one message; one plan is visible, and the running step shimmers only while the turn runs. |
+| Absent plans | A message with no valid plan part renders no `Plan`. | Turns without `update_plan` and messages before this change render as before. |
+
 

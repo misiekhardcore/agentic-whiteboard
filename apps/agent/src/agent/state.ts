@@ -1,9 +1,7 @@
 import type { BaseMessage } from "@langchain/core/messages";
 import { Annotation } from "@langchain/langgraph";
 import { isAgentRunStatus, isRecord } from "@v2/contracts";
-import type { AgentRunStatus, Outcome } from "@v2/contracts";
-
-import type { Plan } from "./plan";
+import type { AgentRunStatus, Outcome, Plan } from "@v2/contracts";
 
 export type AgentOutcome = {
   status: Exclude<AgentRunStatus, "running">;

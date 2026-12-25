@@ -162,17 +162,49 @@ describe("the plan tool", () => {
     ]);
     expect(tools.every((message) => message.status === "success")).toBe(true);
 
-    expect(await readPlanState(deps)).toEqual({
+    const finalPlan = {
+      title: "Billing plan",
+      steps: [
+        { title: "Read the document", status: "done" },
+        { title: "Read it again", status: "done" },
+      ],
+    };
+    expect(await readPlanState(deps)).toEqual(finalPlan);
+    expect(transcript.at(-1)?.additional_kwargs.plan).toEqual(finalPlan);
+
+    const streamed = JSON.stringify(chunks);
+    expect(streamed).toContain("I read the document twice and it says rev-1.");
+    expect(streamed).toContain("update_plan");
+
+    type PlanChunk = { type: "data-plan"; data: unknown };
+    const isPlanChunk = (chunk: UIMessageChunk): chunk is UIMessageChunk & PlanChunk =>
+      chunk.type === "data-plan";
+    const plans = chunks.filter(isPlanChunk);
+    expect(plans.map((chunk) => chunk.data)).toEqual(
+      expect.arrayContaining([
+        {
+          title: "Billing plan",
+          steps: [
+            { title: "Read the document", status: "running" },
+            { title: "Read it again", status: "pending" },
+          ],
+        },
+        {
+          title: "Billing plan",
+          steps: [
+            { title: "Read the document", status: "done" },
+            { title: "Read it again", status: "running" },
+          ],
+        },
+      ]),
+    );
+    expect(plans.at(-1)?.data).toEqual({
       title: "Billing plan",
       steps: [
         { title: "Read the document", status: "done" },
         { title: "Read it again", status: "done" },
       ],
     });
-
-    const streamed = JSON.stringify(chunks);
-    expect(streamed).toContain("I read the document twice and it says rev-1.");
-    expect(streamed).toContain("update_plan");
   });
 
   it("shows the plan call and its result to the model as normal tool messages", async () => {
@@ -213,6 +245,18 @@ describe("the plan tool", () => {
       "ai",
     ]);
     expect(await readPlanState(deps)).toBeNull();
+    const turn = await streamAgentTurn(
+      dependencies(new ScriptedChatModel([new AIMessage("Here is the direct answer.")])),
+      "Say hello again.",
+    );
+    const reader = turn.stream.getReader();
+    const chunks: UIMessageChunk[] = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+    }
+    expect(chunks.filter((chunk) => chunk.type === "data-plan")).toEqual([]);
   });
 
   it("rejects a plan with more than one running step and keeps the prior plan", async () => {
@@ -281,6 +325,26 @@ describe("the plan tool", () => {
       title: "Second plan",
       steps: [{ title: "New step", status: "running" }],
     });
+  });
+
+  it("leaves the reply of a later turn without a plan snapshot", async () => {
+    const checkpointer = new MemorySaver();
+    const first = new ScriptedChatModel([
+      updatePlanReply("First plan", ["Old step"]),
+      new AIMessage("First answer."),
+    ]);
+    await runAgentTurn(dependencies(first, { checkpointer }), "First request.");
+
+    const second = new ScriptedChatModel([new AIMessage("Second answer.")]);
+    const secondDeps = dependencies(second, {
+      checkpointer,
+      run: { ...run, messageId: "message-2" },
+    });
+    await runAgentTurn(secondDeps, "Second request.");
+
+    const transcript = await readCheckpoint(secondDeps);
+    expect(transcript.at(-1)?.content).toBe("Second answer.");
+    expect(transcript.at(-1)?.additional_kwargs.plan).toBeUndefined();
   });
 
   it("resets the plan on a retry without adding another prompt", async () => {
