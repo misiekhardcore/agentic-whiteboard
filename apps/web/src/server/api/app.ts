@@ -15,8 +15,7 @@ const app = createApp()
   .route("/doc", docApp())
   .route("/media", mediaApp())
   .route("/realtime", realtimeApp())
-  .route("/workspaces", workspacesApp());
-
-app.on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
+  .route("/workspaces", workspacesApp())
+  .on(["GET", "POST"], "/auth/*", (c) => auth.handler(c.req.raw));
 
 export { app };

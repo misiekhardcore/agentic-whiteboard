@@ -12,6 +12,8 @@ import type { DocConnectionStatus } from "./DocConnectionLine";
 import { DocSurface } from "./DocSurface";
 import { DocToolbar } from "./DocToolbar";
 
+import { apiClient, apiOutcome } from "@/src/api/client";
+
 export function DocRoom({
   workspaceId,
   readOnly,
@@ -68,26 +70,30 @@ export function DocRoom({
   const save = useCallback(async () => {
     setSaveState("saving");
 
-    try {
-      const response = await fetch(`/api/doc/${encodeURIComponent(workspaceId)}/save`, {
-        method: "POST",
-        cache: "no-store",
-      });
-      const body: unknown = await response.json();
-      const revisionValue =
-        typeof body === "object" && body !== null && "revision" in body ? body.revision : undefined;
+    const outcome = await apiOutcome(
+      () =>
+        apiClient().api.doc[":workspaceId"].save.$post(
+          { param: { workspaceId: encodeURIComponent(workspaceId) } },
+          { init: { cache: "no-store" } },
+        ),
+      (body) =>
+        typeof body === "object" &&
+        body !== null &&
+        "revision" in body &&
+        typeof body.revision === "string"
+          ? { revision: body.revision }
+          : null,
+      "The save was refused.",
+    );
 
-      if (!response.ok || typeof revisionValue !== "string") {
-        setSaveState("refused");
-        return;
-      }
-
-      const number = /^rev-(\d+)$/.exec(revisionValue)?.[1];
-      setSavedRevision(number === undefined ? null : Number(number));
-      setSaveState("saved");
-    } catch {
+    if (!outcome.ok) {
       setSaveState("refused");
+      return;
     }
+
+    const number = /^rev-(\d+)$/.exec(outcome.revision)?.[1];
+    setSavedRevision(number === undefined ? null : Number(number));
+    setSaveState("saved");
   }, [workspaceId]);
 
   useEffect(() => {

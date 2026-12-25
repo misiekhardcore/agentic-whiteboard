@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 
 import type { CanvasHandover } from "./canvas-handover";
 
+import { apiClient } from "@/src/api/client";
+
 type CanvasActionsValue = {
   actions: CanvasHandover[];
   publish: (action: CanvasHandover) => void;
@@ -32,11 +34,12 @@ export function CanvasActions({
     (actionId: string, revision?: number) => {
       if (revision === undefined) return;
 
-      void fetch(`/api/workspaces/${encodeURIComponent(workspaceId)}/canvas/ack`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ actionId, revision }),
-      }).catch(() => undefined);
+      void apiClient()
+        .api.workspaces[":workspaceId"].canvas.ack.$post({
+          param: { workspaceId: encodeURIComponent(workspaceId) },
+          json: { actionId, revision },
+        })
+        .catch(() => undefined);
     },
     [workspaceId],
   );

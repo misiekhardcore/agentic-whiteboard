@@ -16,7 +16,7 @@ import {
   socketUrl,
 } from "./realtime-protocol";
 
-export const REALTIME_TOKEN_PATH = "/api/realtime/token";
+import { apiClient, apiOutcome } from "@/src/api/client";
 
 type TokenResponse = {
   url: string;
@@ -34,6 +34,21 @@ function isTokenResponse(value: unknown): value is TokenResponse {
     Array.isArray(value.topics) &&
     value.topics.every((topic) => typeof topic === "string")
   );
+}
+
+async function readRealtimeToken(): Promise<TokenResponse | null> {
+  const outcome = await apiOutcome(
+    () =>
+      apiClient().api.realtime.token.$get(undefined, {
+        init: { cache: "no-store" },
+      }),
+    (body) => (isTokenResponse(body) ? body : null),
+    "The realtime token could not be read.",
+  );
+
+  if (!outcome.ok) return null;
+
+  return { url: outcome.url, key: outcome.key, token: outcome.token, topics: outcome.topics };
 }
 
 export function useChangeChannels({
@@ -92,34 +107,21 @@ export function useChangeChannels({
     };
 
     const renew = async (): Promise<void> => {
-      try {
-        const response = await fetch(REALTIME_TOKEN_PATH, { cache: "no-store" });
-        if (response.status !== 200) {
-          stop();
-          return;
-        }
-
-        const next: unknown = await response.json();
-        if (!isTokenResponse(next)) {
-          stop();
-          return;
-        }
-
-        token = next.token;
-        send(renewAuthFrame(token, ++reference));
-        renewal = setTimeout(() => void renew(), TOKEN_RENEW_MS);
-      } catch {
+      const next = await readRealtimeToken();
+      if (next === null) {
         stop();
+        return;
       }
+
+      token = next.token;
+      send(renewAuthFrame(token, ++reference));
+      renewal = setTimeout(() => void renew(), TOKEN_RENEW_MS);
     };
 
     const connect = async (): Promise<void> => {
       try {
-        const response = await fetch(REALTIME_TOKEN_PATH, { cache: "no-store" });
-        if (stopped || response.status !== 200) return;
-
-        const config: unknown = await response.json();
-        if (!isTokenResponse(config)) return;
+        const config = await readRealtimeToken();
+        if (stopped || config === null) return;
 
         token = config.token;
         topics = config.topics;

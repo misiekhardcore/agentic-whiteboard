@@ -6,9 +6,7 @@ import { requireActor } from "@/src/server/identity/actor";
 import { realtimeTokenFor } from "@/src/server/realtime/token";
 
 export function realtimeApp() {
-  const app = createApp();
-
-  app.get("/token", async (c) => {
+  return createApp().get("/token", async (c) => {
     const session = await requireActor();
     const config = readAppConfig();
 
@@ -32,6 +30,4 @@ export function realtimeApp() {
 
     return c.json(result.body, result.status as ContentfulStatusCode, headers);
   });
-
-  return app;
 }
