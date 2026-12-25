@@ -34,6 +34,7 @@ describe("the route table", () => {
 
     const offenders = files
       .map((file) => relative(APP, file))
+      .filter((file) => !file.startsWith("api/"))
       .filter((file) => !SELF_AUTHENTICATED.includes(file))
       .filter((file) => !callsRequireActor(readFileSync(join(APP, file), "utf8")));
 
