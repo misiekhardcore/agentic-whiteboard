@@ -1,8 +1,7 @@
 import type { CanvasAppType } from "@v2/collab/app-type";
 import { IDEMPOTENCY_KEY_PATTERN, isRecord, mintRoomToken } from "@v2/contracts";
-import { refusalHttp } from "@v2/http/app";
+import { createApp, refusalHttp } from "@v2/http/app";
 import { createClient } from "@v2/http/client";
-import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
@@ -12,7 +11,7 @@ import { loadWorkspaceView } from "@/src/server/workspace-view";
 const NO_STORE = { "cache-control": "no-store" } as const;
 
 export function workspacesApp() {
-  const app = new Hono({ strict: true });
+  const app = createApp();
 
   app.get("/:workspaceId/canvas/token", async (c) => {
     const session = await requireActor();

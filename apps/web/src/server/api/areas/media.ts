@@ -1,7 +1,6 @@
 import { invoke, mediaCreate, mediaDelete, mediaRead } from "@v2/capabilities";
 import { MAX_MEDIA_BYTES } from "@v2/contracts";
-import { refusalHttp } from "@v2/http/app";
-import { Hono } from "hono";
+import { createApp, refusalHttp } from "@v2/http/app";
 
 import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
@@ -10,7 +9,7 @@ const NO_STORE = { "cache-control": "no-store" } as const;
 const MULTIPART_OVERHEAD_BYTES = 1024 * 1024;
 
 export function mediaApp() {
-  const app = new Hono({ strict: true });
+  const app = createApp();
 
   app.post("/", async (c) => {
     const session = await requireActor();

@@ -1,5 +1,5 @@
 import { applyBillingEvent } from "@v2/capabilities";
-import { Hono } from "hono";
+import { createApp } from "@v2/http/app";
 
 import { billingLedger } from "@/src/server/billing/ledger";
 import { BillingProviderError } from "@/src/server/billing/provider";
@@ -8,7 +8,7 @@ import { billingProvider } from "@/src/server/billing/provider-instance";
 const NO_STORE = { "cache-control": "no-store" } as const;
 
 export function billingApp() {
-  const app = new Hono({ strict: true });
+  const app = createApp();
 
   app.post("/webhook", async (c) => {
     const request = c.req.raw;

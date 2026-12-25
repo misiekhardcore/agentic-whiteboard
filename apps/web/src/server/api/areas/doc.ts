@@ -1,6 +1,5 @@
 import { docSave, invoke } from "@v2/capabilities";
-import { refusalHttp } from "@v2/http/app";
-import { Hono } from "hono";
+import { createApp, refusalHttp } from "@v2/http/app";
 
 import { capabilityContext } from "@/src/server/capability-context";
 import { resolveDocService } from "@/src/server/doc-service";
@@ -10,7 +9,7 @@ import { requireActor } from "@/src/server/identity/actor";
 const NO_STORE = { "cache-control": "no-store" } as const;
 
 export function docApp() {
-  const app = new Hono({ strict: true });
+  const app = createApp();
 
   app.get("/:workspaceId/token", async (c) => {
     const session = await requireActor();

@@ -1,8 +1,7 @@
 import { exhaustionMessage, invoke, runBudgetRead } from "@v2/capabilities";
 import { isApprovalDecision, isRecord } from "@v2/contracts";
 import type { ApprovalDecision } from "@v2/contracts";
-import { refusalHttp } from "@v2/http/app";
-import { Hono } from "hono";
+import { createApp, refusalHttp } from "@v2/http/app";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 import {
@@ -37,7 +36,7 @@ import { requireActor } from "@/src/server/identity/actor";
 const NO_STORE = { "cache-control": "no-store" } as const;
 
 export function agentApp() {
-  const app = new Hono({ strict: true });
+  const app = createApp();
 
   app.get("/thread", async (c) => {
     const session = await requireActor();

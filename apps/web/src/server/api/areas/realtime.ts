@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { createApp } from "@v2/http/app";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 import { readAppConfig } from "@/src/server/config/appConfig";
@@ -6,7 +6,7 @@ import { requireActor } from "@/src/server/identity/actor";
 import { realtimeTokenFor } from "@/src/server/realtime/token";
 
 export function realtimeApp() {
-  const app = new Hono({ strict: true });
+  const app = createApp();
 
   app.get("/token", async (c) => {
     const session = await requireActor();

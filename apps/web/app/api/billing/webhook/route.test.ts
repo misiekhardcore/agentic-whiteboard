@@ -31,7 +31,7 @@ vi.mock("@/src/server/billing/provider-instance", () => ({
 vi.mock("@/src/server/billing/ledger", () => ({
   billingLedger: () => {
     state.ledgerCalls += 1;
-    return {};
+    return { resolveOwner: () => Promise.resolve(null) };
   },
 }));
 
@@ -82,5 +82,26 @@ describe("the billing webhook route", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({ error: "Invalid signature" });
     expect(state.ledgerCalls).toBe(0);
+  });
+
+  it("applies a verified webhook", async () => {
+    state.provider = provider("sk_test_dummy");
+    state.ledgerCalls = 0;
+    const payload = JSON.stringify({
+      id: "evt_1",
+      type: "customer.subscription.updated",
+      data: { object: {} },
+    });
+
+    const response = await POST(
+      new Request("http://localhost/api/billing/webhook", {
+        method: "POST",
+        headers: { "content-type": "application/json", "stripe-signature": signed(payload) },
+        body: payload,
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(state.ledgerCalls).toBe(1);
   });
 });

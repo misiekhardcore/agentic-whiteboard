@@ -7,7 +7,7 @@ export default mergeConfig(
   createVitestConfig({
     include: ["src/**/*.test.{ts,tsx}", "app/**/*.test.{ts,tsx}"],
     coverage: {
-      thresholds: { lines: 50, functions: 48, branches: 47, statements: 49 },
+      thresholds: { lines: 54, functions: 51, branches: 52, statements: 53 },
     },
   }),
   defineConfig({
