@@ -85,7 +85,9 @@ export function toAgentUiStream<TState = unknown>(
       }
       yield event;
     }
-    if (currentPlan !== null) pending.push({ type: "data-plan", data: currentPlan });
+    if (currentPlan !== null && lastPlanKey !== JSON.stringify(currentPlan)) {
+      pending.push({ type: "data-plan", data: currentPlan });
+    }
   }
 
   const upstream = toUIMessageStream(watched() as UiStreamSource, {

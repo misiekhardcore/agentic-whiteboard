@@ -118,10 +118,10 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
 
     const previous = rendered.at(-1);
     if (previous !== undefined && previous.role === "assistant") {
+      const rest = planPart === null ? parts : parts.slice(1);
+      const withoutPlan = previous.parts.filter((part) => part.type !== "data-plan");
       previous.parts =
-        planPart === null
-          ? [...previous.parts, ...parts]
-          : [planPart, ...previous.parts, ...parts.slice(1)];
+        planPart === null ? [...previous.parts, ...rest] : [planPart, ...withoutPlan, ...rest];
       continue;
     }
 
