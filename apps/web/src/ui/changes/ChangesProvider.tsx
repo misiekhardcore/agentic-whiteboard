@@ -83,11 +83,9 @@ export function useLiveData<T>(
   keys: readonly string[],
   fetcher: () => Promise<T | null>,
   deps: readonly unknown[] = [],
-  options?: { initial?: boolean },
 ): { data: T | null; reload: () => void } {
   const [data, setData] = useState<T | null>(null);
   const request = useRef(0);
-  const initial = options?.initial ?? true;
 
   const reload = useCallback(() => {
     const id = ++request.current;
@@ -98,7 +96,6 @@ export function useLiveData<T>(
   }, [fetcher]);
 
   useEffect(() => {
-    if (!initial) return;
     const id = ++request.current;
     void fetcher().then((next) => {
       if (request.current !== id) return;
@@ -108,7 +105,7 @@ export function useLiveData<T>(
       request.current += 1;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initial, fetcher, ...deps]);
+  }, [fetcher, ...deps]);
 
   useDataChanges(keys, reload);
 

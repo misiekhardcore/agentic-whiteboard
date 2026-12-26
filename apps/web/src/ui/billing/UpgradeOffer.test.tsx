@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-import { ChangesProvider } from "@/src/ui/changes/ChangesProvider";
-
 import { UpgradeOffer } from "./UpgradeOffer";
+
+import { ChangesProvider } from "@/src/ui/changes/ChangesProvider";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => {} }) }));
 

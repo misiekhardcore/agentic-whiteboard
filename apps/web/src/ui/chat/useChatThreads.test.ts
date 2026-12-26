@@ -87,7 +87,7 @@ const client = vi.hoisted(() => ({
 vi.mock("@/src/ui/agent/chat-client", () => client);
 
 vi.mock("@/src/ui/changes/ChangesProvider", () => ({
-  useLiveData: () => ({ data: null, reload: vi.fn() }),
+  useDataChanges: () => undefined,
 }));
 
 import { useChatThreads } from "./useChatThreads";

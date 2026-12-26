@@ -14,7 +14,7 @@ import {
   removeThread,
   renameThread,
 } from "@/src/ui/agent/chat-client";
-import { useLiveData } from "@/src/ui/changes/ChangesProvider";
+import { useDataChanges } from "@/src/ui/changes/ChangesProvider";
 
 function browserSelection(organizationId: string): string | null {
   if (typeof window === "undefined") return null;
@@ -72,15 +72,9 @@ export function useChatThreads({
     return answer.threads;
   }, []);
 
-  useLiveData(
-    [CHANGE_KEYS.threads],
-    async () => {
-      await reloadThreads();
-      return null;
-    },
-    [],
-    { initial: false },
-  );
+  useDataChanges([CHANGE_KEYS.threads], () => {
+    void reloadThreads();
+  });
 
   useEffect(() => {
     let active = true;

@@ -290,8 +290,8 @@ test.describe("live changes over a real stack", () => {
     for (const tab of [page, second]) {
       await expect(tab.getByTestId("credits-exhausted")).toHaveCount(0, { timeout: 20_000 });
       await expect(tab.getByLabel("Message the agent")).toBeVisible();
-      await expect(tab.locator("header")).toContainText(pro.name);
-      await expect(tab.locator("header")).toContainText(
+      await expect(tab.getByRole("banner")).toContainText(pro.name);
+      await expect(tab.getByRole("banner")).toContainText(
         `${free.creditsPerMonth}/${pro.creditsPerMonth}`,
       );
     }

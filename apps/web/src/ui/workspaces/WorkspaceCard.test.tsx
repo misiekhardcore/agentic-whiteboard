@@ -3,10 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
-import { ChangesProvider } from "@/src/ui/changes/ChangesProvider";
-
 import { WorkspaceCard } from "./WorkspaceCard";
 import type { WorkspaceCardWorkspace } from "./WorkspaceCard";
+
+import { ChangesProvider } from "@/src/ui/changes/ChangesProvider";
 
 function card(overrides: Partial<WorkspaceCardWorkspace> = {}): WorkspaceCardWorkspace {
   return {

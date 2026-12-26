@@ -183,11 +183,20 @@ still shows a person their own writes at once; only other tabs wait for focus.
 
 ## Client read standard
 
-Client-fetched reads use `useLiveData(keys, fetcher, deps, options)` in
+Client-fetched reads use `useLiveData(keys, fetcher, deps)` in
 `ChangesProvider`. It owns the fetch, request ordering and the change
-subscription. Server-rendered views use `RefreshOnChanges`. Components do not
-call `router.refresh()` after a mutation; they announce keys with
-`useChangesDispatch()`.
+subscription. A component that only needs to react to a change (no fetched
+value) uses `useDataChanges(keys, handler)` instead of `useLiveData` with a
+fetcher that returns `null`. Server-rendered views use `RefreshOnChanges`.
+Components do not call `router.refresh()` after a mutation; they announce keys
+with `useChangesDispatch()`.
+
+The billing upgrade form announces `credits` at staggered delays
+(`REFRESH_DELAYS_MS`) because the Stripe webhook grants the plan
+asynchronously: there is no client signal for webhook completion, and the
+paying tab's own broadcast is suppressed (`broadcast: { self: false }`), so
+the local announcements re-read the budget until the webhook lands. Other tabs
+update from the webhook's broadcast on the person or organization topic.
 
 `apps/web/src/ui/changes/change-key-registry.ts` records which view reads
 which key.

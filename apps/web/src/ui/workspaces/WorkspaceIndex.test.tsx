@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
-import { ChangesProvider } from "@/src/ui/changes/ChangesProvider";
-
 import type { WorkspaceCardWorkspace } from "./WorkspaceCard";
 import { WorkspaceIndex } from "./WorkspaceIndex";
+
+import { ChangesProvider } from "@/src/ui/changes/ChangesProvider";
 
 function card(
   id: string,
