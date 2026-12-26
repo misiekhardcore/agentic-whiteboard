@@ -191,12 +191,11 @@ fetcher that returns `null`. Server-rendered views use `RefreshOnChanges`.
 Components do not call `router.refresh()` after a mutation; they announce keys
 with `useChangesDispatch()`.
 
-The billing upgrade form announces `credits` at staggered delays
-(`REFRESH_DELAYS_MS`) because the Stripe webhook grants the plan
-asynchronously: there is no client signal for webhook completion, and the
-paying tab's own broadcast is suppressed (`broadcast: { self: false }`), so
-the local announcements re-read the budget until the webhook lands. Other tabs
-update from the webhook's broadcast on the person or organization topic.
+The billing webhook is the only signal for a plan upgrade. It broadcasts
+`credits` on the person or organization topic when the plan is granted, and
+every open tab — including the one that paid — re-reads the budget from
+that broadcast. Realtime is required for this flow; there is no local
+fallback.
 
 `apps/web/src/ui/changes/change-key-registry.ts` records which view reads
 which key.
