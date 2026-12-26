@@ -51,7 +51,7 @@ function fakeLeaseStore(): RoomLeaseStore & { holders: Map<string, string>; brok
 const log = () => undefined;
 
 describe("room leases", () => {
-  it("spells a lease claim and a renewal as outcomes", async () => {
+  it("spells a lease claim and a renewal as outcomes", () => {
     expectTypeOf<LeaseClaim>().toEqualTypeOf<
       Outcome<Record<string, unknown>, { holder: string | null }>
     >();
