@@ -1,11 +1,12 @@
-import { AIMessage, HumanMessage } from "@langchain/core/messages";
+import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import { MemorySaver } from "@langchain/langgraph";
 import type { ThreadRecord, ThreadStores } from "@v2/db";
 import { describe, expect, it, vi } from "vitest";
 
-import { createAgentGraph, readCheckpoint, readPlanState } from "./agent/graph";
+import { createAgentGraph, readCheckpoint } from "./agent/graph";
 import type { AgentGraphDependencies } from "./agent/graph";
+import { planOfMessages } from "./agent/plan";
 import type { ToolCatalog } from "./agent/tools";
 import { call, withServer } from "./test-support/agent-server";
 import { aRun, memoryAgentStore } from "./test-support/memory-agent-store";
@@ -179,11 +180,10 @@ async function seedCheckpoint(
   checkpointer: MemorySaver,
   conversationId: string,
   messages: BaseMessage[],
-  plan?: { title: string; steps: { title: string; status: "done" | "running" | "pending" }[] },
 ) {
   await createAgentGraph(graphDeps(checkpointer, conversationId)).updateState(
     { configurable: { thread_id: conversationId } },
-    { messages, outcome: null, plan },
+    { messages, outcome: null },
   );
 }
 
@@ -194,6 +194,23 @@ const seededPlan = {
     { title: "Next step", status: "running" as const },
   ],
 };
+
+function planMessages(): BaseMessage[] {
+  return [
+    new HumanMessage({ id: "m1", content: "Plan the schema" }),
+    new AIMessage({
+      id: "p1",
+      content: "",
+      tool_calls: [{ id: "plan-1", name: "update_plan", args: seededPlan }],
+    }),
+    new ToolMessage({
+      tool_call_id: "plan-1",
+      name: "update_plan",
+      content: JSON.stringify({ ok: true, plan: seededPlan }),
+    }),
+    new AIMessage({ id: "a1", content: "Here is the plan." }),
+  ];
+}
 
 describe("branching and editing a thread's checkpoint", () => {
   it("copies the transcript through a reply and marks the copied prompts as history", async () => {
@@ -345,15 +362,7 @@ describe("branching and editing a thread's checkpoint", () => {
 
   it("copies the plan when a branch starts at the head of the thread", async () => {
     const checkpointer = new MemorySaver();
-    await seedCheckpoint(
-      checkpointer,
-      "thread-1",
-      [
-        new HumanMessage({ id: "m1", content: "Plan the schema" }),
-        new AIMessage({ id: "a1", content: "Here is the plan." }),
-      ],
-      seededPlan,
-    );
+    await seedCheckpoint(checkpointer, "thread-1", planMessages());
 
     const response = await withServer(
       { store: memoryStubs().store, model: null, checkpointer },
@@ -361,25 +370,19 @@ describe("branching and editing a thread's checkpoint", () => {
         call(`${url}/threads/branch-1/fork`, {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "a1" }),
+          body: JSON.stringify({ sourceThreadId: "thread-1", messageId: "p1" }),
         }),
     );
 
     expect(response.status).toBe(200);
-    expect(await readPlanState(graphDeps(checkpointer, "branch-1"))).toEqual(seededPlan);
+    expect(planOfMessages(await readCheckpoint(graphDeps(checkpointer, "branch-1")))).toEqual(
+      seededPlan,
+    );
   });
 
   it("rebuilds the plan when a branch starts before the head of the thread", async () => {
     const checkpointer = new MemorySaver();
-    await seedCheckpoint(
-      checkpointer,
-      "thread-1",
-      [
-        new HumanMessage({ id: "m1", content: "Plan the schema" }),
-        new AIMessage({ id: "a1", content: "Here is the plan." }),
-      ],
-      seededPlan,
-    );
+    await seedCheckpoint(checkpointer, "thread-1", planMessages());
 
     const response = await withServer(
       { store: memoryStubs().store, model: null, checkpointer },
@@ -392,32 +395,16 @@ describe("branching and editing a thread's checkpoint", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(await readPlanState(graphDeps(checkpointer, "branch-1"))).toBeNull();
+    expect(planOfMessages(await readCheckpoint(graphDeps(checkpointer, "branch-1")))).toBeNull();
   });
 
-  it("rebuilds the plan when a prompt is edited after mid-execution messages", async () => {
+  it("keeps an earlier turn's plan when a later prompt is edited", async () => {
     const checkpointer = new MemorySaver();
-    await seedCheckpoint(
-      checkpointer,
-      "thread-1",
-      [
-        new HumanMessage({ id: "m1", content: "Plan the schema" }),
-        new AIMessage({
-          id: "a1",
-          content: "",
-          tool_calls: [
-            {
-              id: "call-1",
-              name: "doc_read",
-              args: { workspaceId: "ws-1", view: { kind: "outline" } },
-            },
-          ],
-        }),
-        new AIMessage({ id: "a2", content: "Mid-execution result." }),
-        new HumanMessage({ id: "m2", content: "Now the cache" }),
-      ],
-      seededPlan,
-    );
+    await seedCheckpoint(checkpointer, "thread-1", [
+      ...planMessages(),
+      new HumanMessage({ id: "m2", content: "Now the cache" }),
+      new AIMessage({ id: "a2", content: "Here is the cache plan." }),
+    ]);
 
     const response = await withServer(
       { store: memoryStubs().store, model: null, checkpointer },
@@ -430,6 +417,143 @@ describe("branching and editing a thread's checkpoint", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(await readPlanState(graphDeps(checkpointer, "thread-1"))).toBeNull();
+    expect(planOfMessages(await readCheckpoint(graphDeps(checkpointer, "thread-1")))).toEqual(
+      seededPlan,
+    );
+  });
+
+  it("drops the plan when the prompt that set it is edited", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      ...planMessages(),
+      new HumanMessage({ id: "m2", content: "Now the cache" }),
+      new AIMessage({ id: "a2", content: "Here is the cache plan." }),
+    ]);
+
+    const response = await withServer(
+      { store: memoryStubs().store, model: null, checkpointer },
+      (url) =>
+        call(`${url}/threads/thread-1/rewind`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ messageId: "m1" }),
+        }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(planOfMessages(await readCheckpoint(graphDeps(checkpointer, "thread-1")))).toBeNull();
+  });
+});
+
+describe("the plan in a thread's history", () => {
+  async function threadBody(checkpointer: MemorySaver, store: ReturnType<typeof memoryStubs>) {
+    const response = await withServer({ store: store.store, model: null, checkpointer }, (url) =>
+      call(`${url}/threads/thread-1`),
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as {
+      messages: { role: string; parts: { type: string; input?: unknown }[] }[];
+    };
+  }
+
+  it("shows the checkpoint plan on a turn that is still running", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      new HumanMessage({ id: "m1", content: "Plan the schema" }),
+      new AIMessage({
+        id: "p1",
+        content: "",
+        tool_calls: [{ id: "plan-1", name: "update_plan", args: seededPlan }],
+      }),
+      new ToolMessage({
+        tool_call_id: "plan-1",
+        name: "update_plan",
+        content: JSON.stringify({ ok: true, plan: seededPlan }),
+      }),
+      new AIMessage({ id: "a1", content: "Working on it." }),
+    ]);
+    const store = memoryStubs();
+    store.addRun(aRun({ id: "run-1", conversationId: "thread-1", messageId: "m1" }));
+
+    const body = await threadBody(checkpointer, store);
+
+    expect(body.messages.at(-1)?.parts[0]).toMatchObject({
+      type: "tool-update_plan",
+      toolCallId: "plan-1",
+      toolName: "update_plan",
+      state: "output-available",
+      input: seededPlan,
+    });
+  });
+
+  it("shows the checkpoint plan on a turn paused for approval", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      new HumanMessage({ id: "m1", content: "Archive it" }),
+      new AIMessage({
+        id: "p1",
+        content: "",
+        tool_calls: [{ id: "plan-1", name: "update_plan", args: seededPlan }],
+      }),
+      new ToolMessage({
+        tool_call_id: "plan-1",
+        name: "update_plan",
+        content: JSON.stringify({ ok: true, plan: seededPlan }),
+      }),
+      new AIMessage({ id: "a1", content: "Waiting for approval." }),
+    ]);
+    const store = memoryStubs();
+    store.addRun(
+      aRun({
+        id: "run-1",
+        conversationId: "thread-1",
+        messageId: "m1",
+        status: "awaiting_approval",
+      }),
+    );
+
+    const body = await threadBody(checkpointer, store);
+
+    expect(body.messages.at(-1)?.parts[0]).toMatchObject({
+      type: "tool-update_plan",
+      toolCallId: "plan-1",
+      toolName: "update_plan",
+      state: "output-available",
+      input: seededPlan,
+    });
+  });
+
+  it("keeps a completed plan on the reply that set it and not on a later reply", async () => {
+    const checkpointer = new MemorySaver();
+    await seedCheckpoint(checkpointer, "thread-1", [
+      new HumanMessage({ id: "m1", content: "Plan the schema" }),
+      new AIMessage({
+        id: "p1",
+        content: "",
+        tool_calls: [{ id: "plan-1", name: "update_plan", args: seededPlan }],
+      }),
+      new ToolMessage({
+        tool_call_id: "plan-1",
+        name: "update_plan",
+        content: JSON.stringify({ ok: true, plan: seededPlan }),
+      }),
+      new AIMessage({ id: "a1", content: "Here is the plan." }),
+      new HumanMessage({ id: "m2", content: "Now the cache" }),
+      new AIMessage({ id: "a2", content: "Here is the cache plan." }),
+    ]);
+    const store = memoryStubs();
+    store.addRun(
+      aRun({ id: "run-1", conversationId: "thread-1", messageId: "m2", status: "idle" }),
+    );
+
+    const body = await threadBody(checkpointer, store);
+    const assistants = body.messages.filter((message) => message.role === "assistant");
+
+    expect(assistants[0]?.parts[0]).toMatchObject({
+      type: "tool-update_plan",
+      toolName: "update_plan",
+      input: seededPlan,
+    });
+    expect(assistants[1]?.parts.some((part) => part.type === "tool-update_plan")).toBe(false);
   });
 });

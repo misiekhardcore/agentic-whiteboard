@@ -158,4 +158,19 @@ or message actions.
 | Suggestions | `ChatPanel` renders the library `Suggestion` for example prompts, disabled while dictation listens; the local `ExampleChips` is removed. | The library already ships the suggestion control over the same draft callback. |
 | Empty state | `ChatEmptyState` wraps the empty sentence in the library `Empty` primitives. | The empty surface uses the same house primitive as the other empty states. |
 
+## Revision 2026-12-25: an assistant message carries the turn's plan
+
+The turn's plan is the model's `update_plan` tool call in the assistant message.
+The call input is a `{ title, steps }` object where each step has a title and a
+`done`, `running` or `pending` status, with at most one step running. The panel
+renders it at the top of the message with `Plan` from `@konopskidev/ui`, above
+the reasoning, tool calls and response.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Tool call | `update_plan` is an internal tool registered beside the capabilities. Its call and result are normal tool parts in the stream and history, with no `data-plan` part and no graph state. | The plan has one carrier, the call the model made, so no layer copies or remaps it. |
+| History | `toUiMessages` emits each `update_plan` call as its normal `tool-update_plan` part on the merged assistant message. | A reload, a new browser and a paused approval read the same call; a later turn without `update_plan` has none. |
+| Rendering | `planOfMessage` finds the newest tool part named `update_plan` whose input passes `isPlan`, in either the `tool-update_plan` or `dynamic-tool` form. `ChatMessage` passes it to the library `Plan` with `streaming` true only while the newest assistant message is still streaming, and skips plan tool parts in the generic tool row loop. | One plan is visible, the raw `update_plan` row does not duplicate it, and the running step shimmers only while the turn runs. |
+| Absent plans | A message with no valid `update_plan` call renders no `Plan`. | Turns without a plan render as before. |
+
 

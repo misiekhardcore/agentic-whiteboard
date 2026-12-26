@@ -5,20 +5,17 @@ import { AIMessage, AIMessageChunk } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import { ChatGenerationChunk } from "@langchain/core/outputs";
 import type { ChatResult } from "@langchain/core/outputs";
+import { PLAN_TOOL_NAME } from "@v2/contracts";
+import type { PlanStep } from "@v2/contracts";
 
 export type ModelCall = {
   messages: BaseMessage[];
   signal: AbortSignal | undefined;
 };
 
-export type PlanStepInput = {
-  title: string;
-  status: "done" | "running" | "pending";
-};
-
 export function updatePlanReply(
   title: string,
-  steps: readonly (string | PlanStepInput)[],
+  steps: readonly (string | PlanStep)[],
   options: { content?: string; reasoning?: string } = {},
 ): AIMessage {
   return new AIMessage({
@@ -26,7 +23,7 @@ export function updatePlanReply(
     tool_calls: [
       {
         id: crypto.randomUUID(),
-        name: "update_plan",
+        name: PLAN_TOOL_NAME,
         args: {
           title,
           steps: steps.map((step) =>

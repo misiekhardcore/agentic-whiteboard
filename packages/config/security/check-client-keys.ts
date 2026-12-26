@@ -11,15 +11,12 @@ const SOURCE_EXTENSIONS = [".ts", ".tsx", ".mts", ".js", ".jsx", ".mjs"];
 type SourceFile = { path: string; text: string };
 
 function workspaceRoot(start: string): string {
-  let directory = resolve(start);
+  const directory = resolve(start);
+  if (existsSync(join(directory, "pnpm-workspace.yaml"))) return directory;
 
-  while (true) {
-    if (existsSync(join(directory, "pnpm-workspace.yaml"))) return directory;
-
-    const parent = dirname(directory);
-    if (parent === directory) throw new Error(`no pnpm-workspace.yaml above ${start}`);
-    directory = parent;
-  }
+  const parent = dirname(directory);
+  if (parent === directory) throw new Error(`no pnpm-workspace.yaml above ${start}`);
+  return workspaceRoot(parent);
 }
 
 function filesUnder(directory: string, extensions: string[]): string[] {

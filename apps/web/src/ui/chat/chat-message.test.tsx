@@ -11,12 +11,28 @@ type RowProps = {
   onReadAloud?: () => void | Promise<void>;
 };
 
+type PlanProps = {
+  title: string;
+  steps: readonly { title: string; status: string }[];
+  streaming?: boolean;
+  labels?: { progress?: string };
+};
+
 const rows = vi.hoisted((): { props: RowProps }[] => []);
+const plans = vi.hoisted((): { props: PlanProps }[] => []);
 
 vi.mock("@konopskidev/ui/components/ai/message-actions", () => ({
   MessageActions: (props: RowProps) => {
     rows.length = 0;
     rows.push({ props });
+    return null;
+  },
+}));
+
+vi.mock("@konopskidev/ui/components/ai/plan", () => ({
+  Plan: (props: PlanProps) => {
+    plans.length = 0;
+    plans.push({ props });
     return null;
   },
 }));
@@ -144,5 +160,60 @@ describe("a chat message", () => {
     await row?.onCopy?.(row.copyValue ?? "");
 
     expect(writeText).toHaveBeenCalledWith("Hello");
+  });
+
+  it("passes the newest plan to the library component, streaming only while the turn runs", () => {
+    const firstPlan = {
+      title: "Old plan",
+      steps: [{ title: "Read", status: "done" }],
+    };
+    const newestPlan = {
+      title: "Billing plan",
+      steps: [
+        { title: "Read", status: "done" },
+        { title: "Write", status: "running" },
+      ],
+    };
+    const planned = {
+      id: "assistant-plan",
+      role: "assistant",
+      parts: [
+        {
+          type: "tool-update_plan",
+          toolCallId: "plan-1",
+          state: "output-available",
+          input: firstPlan,
+          output: { ok: true, plan: firstPlan },
+        },
+        {
+          type: "tool-update_plan",
+          toolCallId: "plan-2",
+          state: "output-available",
+          input: newestPlan,
+          output: { ok: true, plan: newestPlan },
+        },
+        { type: "text", text: "Working." },
+      ],
+    } satisfies UIMessage;
+
+    expect(markupOf(planned)).not.toContain("update_plan");
+    renderToStaticMarkup(<ChatMessage message={planned} streaming />);
+    expect(plans.at(-1)?.props).toMatchObject({
+      title: "Billing plan",
+      steps: newestPlan.steps,
+      streaming: true,
+      labels: { progress: "{done} of {total} done" },
+    });
+
+    renderToStaticMarkup(<ChatMessage message={planned} />);
+    expect(plans.at(-1)?.props).toMatchObject({
+      title: "Billing plan",
+      steps: newestPlan.steps,
+      streaming: false,
+    });
+
+    plans.length = 0;
+    renderToStaticMarkup(<ChatMessage message={assistant} />);
+    expect(plans).toEqual([]);
   });
 });

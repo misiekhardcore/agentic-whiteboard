@@ -3,8 +3,6 @@ import { Annotation } from "@langchain/langgraph";
 import { isAgentRunStatus, isRecord } from "@v2/contracts";
 import type { AgentRunStatus, Outcome } from "@v2/contracts";
 
-import type { Plan } from "./plan";
-
 export type AgentOutcome = {
   status: Exclude<AgentRunStatus, "running">;
   reason?: string;
@@ -32,10 +30,6 @@ export const AgentState = Annotation.Root({
     default: () => [],
   }),
   outcome: Annotation<AgentOutcome | null>({
-    reducer: (_left, right) => right,
-    default: () => null,
-  }),
-  plan: Annotation<Plan | null>({
     reducer: (_left, right) => right,
     default: () => null,
   }),

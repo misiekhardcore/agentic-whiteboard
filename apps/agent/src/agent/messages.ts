@@ -111,7 +111,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
 
     const previous = rendered.at(-1);
     if (previous !== undefined && previous.role === "assistant") {
-      previous.parts.push(...parts);
+      previous.parts = [...previous.parts, ...parts];
       continue;
     }
 

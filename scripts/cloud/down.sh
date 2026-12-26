@@ -27,7 +27,7 @@ kill_tree() {
   kill "$pid" 2>/dev/null || true
 }
 
-for name in web agent collab pg; do
+for name in web agent collab pg redis; do
   pid_file="${state}/${name}.pid"
   [ -f "$pid_file" ] || continue
 
@@ -57,7 +57,7 @@ fi
 
 # A process that outlived its record is left alone, but say which port is taken.
 # Servers take a moment to release a socket, so give them that moment first.
-for port in 55433 3003 3013 3014 3210; do
+for port in 55433 3003 3013 3014 3210 63790; do
   for _ in $(seq 1 20); do
     (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null || break
     sleep 0.25

@@ -3,6 +3,7 @@
 import { Checkpoint } from "@konopskidev/ui/components/ai/checkpoint";
 import { Message, MessageContent } from "@konopskidev/ui/components/ai/message";
 import { MessageActions } from "@konopskidev/ui/components/ai/message-actions";
+import { Plan } from "@konopskidev/ui/components/ai/plan";
 import { Reasoning } from "@konopskidev/ui/components/ai/reasoning";
 import { Response } from "@konopskidev/ui/components/ai/response";
 import { Sources, sourceItemsOf } from "@konopskidev/ui/components/ai/sources";
@@ -14,6 +15,7 @@ import { isToolUIPart } from "ai";
 import type { UIMessage } from "ai";
 
 import { actionTextOf } from "./agent-transcript";
+import { isPlanToolPart, planOfMessage } from "./planOfMessage";
 
 async function copyMessage(value: string): Promise<void> {
   await navigator.clipboard.writeText(value);
@@ -39,6 +41,7 @@ export function ChatMessage({
   onRetry,
   onStop,
   speaking = false,
+  streaming = false,
   onDecide,
 }: {
   message: UIMessage;
@@ -52,9 +55,11 @@ export function ChatMessage({
   onRetry?: () => void;
   onStop?: () => void;
   speaking?: boolean;
+  streaming?: boolean;
   onDecide?: (toolCallId: string, decision: ApprovalDecision) => void | Promise<void>;
 }) {
   const mine = message.role === "user";
+  const plan = message.role === "assistant" ? planOfMessage(message) : null;
   const sources = sourceItemsOf(message);
   const actionText = actionTextOf(message);
   const canEdit = mine && !copied && !branching;
@@ -71,6 +76,16 @@ export function ChatMessage({
     <MessageGroup className="w-full">
       <Message from={message.role}>
         <MessageContent>
+          {plan !== null && (
+            <Plan
+              title={plan.title}
+              steps={plan.steps}
+              streaming={streaming}
+              defaultOpen
+              labels={{ progress: "{done} of {total} done" }}
+            />
+          )}
+
           {!!forkPoint && <Checkpoint label={CHAT_BRANCH_MARKER} data-testid="branch-marker" />}
 
           {message.parts.map((part, index) => {
@@ -83,6 +98,7 @@ export function ChatMessage({
             }
 
             if (isToolUIPart(part)) {
+              if (isPlanToolPart(part)) return null;
               if (part.state !== "approval-requested") return <Tool key={index} part={part} />;
 
               return (

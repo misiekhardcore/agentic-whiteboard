@@ -13,11 +13,11 @@ import type { AgentGraphDependencies } from "./graph";
 import {
   pendingApprovals,
   readCheckpoint,
-  readPlanState,
   resumeAgentTurn,
   runAgentTurn,
   streamAgentTurn,
 } from "./graph";
+import { planOfMessages } from "./plan";
 import { createToolCatalog } from "./tools";
 import type { AgentRunContext } from "./tools";
 
@@ -178,10 +178,8 @@ describe("a parked call", () => {
     const reader = turn.stream.getReader();
     const chunks: unknown[] = [];
 
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      chunks.push(next.value);
     }
 
     expect(await turn.result).toEqual({ ok: true, outcome: { status: "awaiting_approval" } });
@@ -392,7 +390,7 @@ describe("a parked call", () => {
 
     expect(parked).toEqual({ status: "awaiting_approval" });
     expect(first.calls).toHaveLength(2);
-    expect(await readPlanState(deps)).toEqual({
+    expect(planOfMessages(await readCheckpoint(deps))).toEqual({
       title: "Archive plan",
       steps: plan,
     });
@@ -406,7 +404,7 @@ describe("a parked call", () => {
     expect(resumed).toEqual({ status: "idle" });
     expect(second.calls).toHaveLength(1);
     expect(JSON.stringify(second.calls[0]?.messages)).toContain("Archive the workspace");
-    expect(await readPlanState(scrub.dependencies(second))).toEqual({
+    expect(planOfMessages(await readCheckpoint(scrub.dependencies(second)))).toEqual({
       title: "Archive plan",
       steps: plan,
     });

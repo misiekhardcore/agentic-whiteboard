@@ -6,15 +6,9 @@ import { describe, expect, it } from "vitest";
 
 import { ScriptedChatModel, updatePlanReply } from "../test-support/scripted-model";
 
-import {
-  createAgentGraph,
-  readCheckpoint,
-  readPlanState,
-  runAgentTurn,
-  streamAgentTurn,
-} from "./graph";
+import { createAgentGraph, readCheckpoint, runAgentTurn, streamAgentTurn } from "./graph";
 import type { AgentGraphDependencies, AuthorityVerdict } from "./graph";
-import { updatePlanTool } from "./plan";
+import { planOfMessages, updatePlanTool } from "./plan";
 import type { AgentRunContext, ToolCall, ToolCatalog, ToolResult } from "./tools";
 import { toolDefinitionOf } from "./wire";
 
@@ -91,10 +85,8 @@ async function streamedTurn(deps: AgentGraphDependencies, text: string) {
   const turn = await streamAgentTurn(deps, text);
   const reader = turn.stream.getReader();
   const chunks: UIMessageChunk[] = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    chunks.push(next.value);
   }
   return { chunks, settled: await turn.result };
 }
@@ -162,17 +154,42 @@ describe("the plan tool", () => {
     ]);
     expect(tools.every((message) => message.status === "success")).toBe(true);
 
-    expect(await readPlanState(deps)).toEqual({
+    const finalPlan = {
       title: "Billing plan",
       steps: [
         { title: "Read the document", status: "done" },
         { title: "Read it again", status: "done" },
       ],
-    });
+    };
+    expect(planOfMessages(transcript)).toEqual(finalPlan);
 
     const streamed = JSON.stringify(chunks);
     expect(streamed).toContain("I read the document twice and it says rev-1.");
     expect(streamed).toContain("update_plan");
+
+    const planInputs = chunks.flatMap((chunk) => {
+      if (chunk.type !== "tool-input-available") return [];
+      const candidate = chunk as { toolName?: unknown; input?: unknown };
+      return candidate.toolName === "update_plan" ? [candidate.input] : [];
+    });
+    expect(planInputs).toEqual([
+      {
+        title: "Billing plan",
+        steps: [
+          { title: "Read the document", status: "running" },
+          { title: "Read it again", status: "pending" },
+        ],
+      },
+      {
+        title: "Billing plan",
+        steps: [
+          { title: "Read the document", status: "done" },
+          { title: "Read it again", status: "running" },
+        ],
+      },
+      finalPlan,
+    ]);
+    expect(chunks.some((chunk) => chunk.type === "data-plan")).toBe(false);
   });
 
   it("shows the plan call and its result to the model as normal tool messages", async () => {
@@ -212,7 +229,24 @@ describe("the plan tool", () => {
       "human",
       "ai",
     ]);
-    expect(await readPlanState(deps)).toBeNull();
+    expect(planOfMessages(await readCheckpoint(deps))).toBeNull();
+    const turn = await streamAgentTurn(
+      dependencies(new ScriptedChatModel([new AIMessage("Here is the direct answer.")])),
+      "Say hello again.",
+    );
+    const reader = turn.stream.getReader();
+    const chunks: UIMessageChunk[] = [];
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      chunks.push(next.value);
+    }
+    expect(
+      chunks.some(
+        (chunk) =>
+          chunk.type === "tool-input-available" &&
+          (chunk as { toolName?: unknown }).toolName === "update_plan",
+      ),
+    ).toBe(false);
+    expect(chunks.some((chunk) => chunk.type === "data-plan")).toBe(false);
   });
 
   it("rejects a plan with more than one running step and keeps the prior plan", async () => {
@@ -233,7 +267,7 @@ describe("the plan tool", () => {
     expect(tool?.name).toBe("update_plan");
     expect(tool?.status).toBe("error");
     expect(tool?.content).toContain("at most one running step");
-    expect(await readPlanState(deps)).toEqual({
+    expect(planOfMessages(await readCheckpoint(deps))).toEqual({
       title: "Old plan",
       steps: [{ title: "Old step", status: "running" }],
     });
@@ -255,7 +289,7 @@ describe("the plan tool", () => {
     const tool = (await readCheckpoint(deps)).filter(isToolMessage)[0];
     expect(tool?.status).toBe("error");
     expect(tool?.content).toContain("update_plan needs");
-    expect(await readPlanState(deps)).toBeNull();
+    expect(planOfMessages(await readCheckpoint(deps))).toBeNull();
   });
 
   it("resets the plan for a new prompt", async () => {
@@ -277,10 +311,30 @@ describe("the plan tool", () => {
     const outcome = await runAgentTurn(secondDeps, "Second request.");
 
     expect(outcome).toEqual({ status: "idle" });
-    expect(await readPlanState(secondDeps)).toEqual({
+    expect(planOfMessages(await readCheckpoint(secondDeps))).toEqual({
       title: "Second plan",
       steps: [{ title: "New step", status: "running" }],
     });
+  });
+
+  it("derives no plan for a turn that did not call update_plan", async () => {
+    const checkpointer = new MemorySaver();
+    const first = new ScriptedChatModel([
+      updatePlanReply("First plan", ["Old step"]),
+      new AIMessage("First answer."),
+    ]);
+    await runAgentTurn(dependencies(first, { checkpointer }), "First request.");
+
+    const second = new ScriptedChatModel([new AIMessage("Second answer.")]);
+    const secondDeps = dependencies(second, {
+      checkpointer,
+      run: { ...run, messageId: "message-2" },
+    });
+    await runAgentTurn(secondDeps, "Second request.");
+
+    const transcript = await readCheckpoint(secondDeps);
+    expect(transcript.at(-1)?.content).toBe("Second answer.");
+    expect(planOfMessages(transcript)).toBeNull();
   });
 
   it("resets the plan on a retry without adding another prompt", async () => {
@@ -294,7 +348,6 @@ describe("the plan tool", () => {
       {
         messages: [new HumanMessage({ id: run.messageId, content: "Retry me." })],
         outcome: null,
-        plan: { title: "Old plan", steps: [{ title: "Old step", status: "done" }] },
       },
     );
 
@@ -303,7 +356,7 @@ describe("the plan tool", () => {
     expect(outcome).toEqual({ status: "idle" });
     const transcript = await readCheckpoint(deps);
     expect(transcript.filter((message) => message.getType() === "human")).toHaveLength(1);
-    expect(await readPlanState(deps)).toEqual({
+    expect(planOfMessages(transcript)).toEqual({
       title: "Retry plan",
       steps: [{ title: "New step", status: "pending" }],
     });

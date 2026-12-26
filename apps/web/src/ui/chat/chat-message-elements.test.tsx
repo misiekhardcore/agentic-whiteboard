@@ -126,4 +126,44 @@ describe("a chat message rendered with the AI Elements components", () => {
     expect(html).toContain("getWeather");
     expect(html).toContain('data-state="output-available"');
   });
+
+  it("renders the plan trace at the top of the turn before its other parts", () => {
+    const plan = {
+      title: "Billing plan",
+      steps: [
+        { title: "Read the document", status: "done" as const },
+        { title: "Update billing", status: "running" as const },
+        { title: "Confirm", status: "pending" as const },
+      ],
+    };
+    const planned = {
+      id: "assistant-plan",
+      role: "assistant",
+      parts: [
+        {
+          type: "reasoning",
+          text: "I need a plan.",
+          state: "done",
+        },
+        {
+          type: "tool-update_plan",
+          toolCallId: "plan-1",
+          state: "output-available",
+          input: plan,
+          output: { ok: true, plan },
+        },
+        { type: "text", text: "All done.", state: "done" },
+      ],
+    } satisfies UIMessage;
+    const html = renderToStaticMarkup(<ChatMessage message={planned} />);
+
+    expect(html).toContain('data-slot="plan"');
+    expect(html).toContain("Billing plan");
+    expect(html).toContain("1 of 3 done");
+    expect(html).toContain("Read the document");
+    expect(html).toContain("Update billing");
+    expect(html).toContain("Confirm");
+    expect(html).not.toContain("update_plan");
+    expect(html.indexOf('data-slot="plan"')).toBeLessThan(html.indexOf('data-slot="reasoning"'));
+  });
 });

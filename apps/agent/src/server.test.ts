@@ -179,6 +179,8 @@ describe("the agent service's turn surface", () => {
     expect(result.body).toContain('"type":"text-start"');
     expect(result.body).toContain('"type":"text-delta"');
     expect(result.body).toContain("Hello from the document.");
+    expect(result.body).toContain('"toolName":"update_plan"');
+    expect(result.body).not.toContain('"type":"data-plan"');
     expect(result.body).not.toContain('"type":"start"');
     expect(result.body).not.toContain('"type":"finish"');
 
@@ -193,6 +195,24 @@ describe("the agent service's turn surface", () => {
       type: "text",
       text: "Hello from the document.",
     });
+    expect(result.thread.messages.at(-1)?.parts[0]).toEqual(
+      expect.objectContaining({
+        type: "tool-update_plan",
+        toolName: "update_plan",
+        state: "output-available",
+        input: {
+          title: "Answer plan",
+          steps: [{ title: "Answer the question", status: "pending" }],
+        },
+        output: {
+          ok: true,
+          plan: {
+            title: "Answer plan",
+            steps: [{ title: "Answer the question", status: "pending" }],
+          },
+        },
+      }),
+    );
   });
 
   it("runs the turn the web just opened", async () => {
@@ -329,6 +349,17 @@ describe("the agent service's turn surface", () => {
     );
 
     expect(result.parked).toBe("awaiting_approval");
+    expect(result.thread.messages.at(-1)?.parts[0]).toEqual(
+      expect.objectContaining({
+        type: "tool-update_plan",
+        toolName: "update_plan",
+        state: "output-available",
+        input: {
+          title: "Archive plan",
+          steps: [{ title: "Archive the workspace", status: "pending" }],
+        },
+      }),
+    );
     expect(result.thread.messages.at(-1)?.parts).toContainEqual(
       expect.objectContaining({
         type: "tool-workspace_archive",

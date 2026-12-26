@@ -39,7 +39,7 @@ who the run acts for.
 | --- | --- | --- |
 | Run row | `agent_run` in `packages/db`, keyed by `(conversation_id, message_id)`. It carries requester, membership (`member_id`), organization, workspace, lease, token usage and terminal status; never the transcript. | A resend is the same turn. The membership identifies the requester's organization and matches the thread and approval actors. A graph framework gives us state, not a control plane, so this row stays ours. |
 | Concurrency | Partial unique index on `(conversation_id) WHERE status = 'running'`. | One conversation runs one turn. A second open answers `busy` from the schema, not from a read-then-write race. |
-| Graph | A `StateGraph` over message state plus the plan (`plan`: `{ title, steps }` with step statuses, or null), the transcript and `outcome`: `START → reason → (tools → reason)* → END`. `reason` checks authority, repairs dangling tool calls, binds the tool catalogue plus the internal `update_plan` tool and streams one model call. The model calls `update_plan` with `{ title, steps: [{ title, status }] }`, where status is `done`, `running` or `pending` and at most one step runs. `tools` checks authority, runs each call and saves the result; `update_plan` is handled in the graph, sets `plan`, and makes no catalog call. Every capability still checks authority before it runs, and tools execute through `invoke`. The tool call and its result are normal transcript and stream messages. New turns, retries and edits reset the plan; a branch at the head of the thread copies it and an earlier branch resets it. | Pausing, resuming and streaming modes stay the library's; approvals still interrupt inside `tools` and resume the same plan without a new plan call. The same model plans, works and answers, like Codex and Claude Code, so no separate planner or replanner call is needed. The graph still stops a runaway loop at `recursionLimit: 1000` as `failed`/`step-budget-exhausted`. |
+| Graph | A `StateGraph` over the transcript and `outcome`: `START → reason → (tools → reason)* → END`. `reason` checks authority, repairs dangling tool calls, binds the tool catalogue plus the internal `update_plan` tool and streams one model call. The model calls `update_plan` with `{ title, steps: [{ title, status }] }`, where status is `done`, `running` or `pending` and at most one step runs; its result is `{ ok: true, plan }`. `tools` checks authority, runs each call and saves the result. An internal tool such as `update_plan` runs through one generic internal-tool path beside the capability catalog; no plan fact lives in graph state. Every capability still checks authority before it runs, and tools execute through `invoke`. The tool call and its result are normal transcript and stream messages, and the panel reads the newest valid call. | Pausing, resuming and streaming modes stay the library's; approvals still interrupt inside `tools` and resume the same plan without a new plan call. The same model plans, works and answers, like Codex and Claude Code, so no separate planner or replanner call is needed. The graph still stops a runaway loop at `recursionLimit: 1000` as `failed`/`step-budget-exhausted`. |
 | Transcript | LangGraph Postgres checkpointer with `thread_id = conversation_id`. The transcript is the checkpointed message state. | History is the graph's own state, so there is still no second message table. A reload, a restart and a new browser read the newest checkpoint. |
 | Context | `reason` sends the system prompt and the conversation's messages as the checkpoint holds them. There is no token budget, no cut at a human message, no digest of an older tool result and no truncation. | The transcript is the record of what the person watched happen; trimming it makes the model answer a conversation the person did not have. The model that can carry the thread is the operator's choice, not something the app arranges by shortening its own record. |
 | Provider refusals | A refusal that names a rate — a 429, or the provider's quota wording — waits for the window the provider itself names (`retry-after`, `x-ratelimit-reset-tokens`, or "try again in 12.42s" in the message), at most three waits of at most a minute each, then ends the run as `failed` with `model-rate-limited`. A retry happens only while no text or reasoning has reached the panel; an error after visible output ends the turn. A refusal that names the request's size — a 413, or a context-length message — ends it as `conversation-too-long` with no retry and no smaller resend. The panel reads a fixed sentence instead of the provider's own text. | Waiting is what any client of a rate-limited API does, and a turn that survives the minute finishes. Sending less cannot answer a minute that is already spent, and a shortened resend hides which of the two limits the person actually hit; the run row keeps the honest reason either way. Retrying after the panel showed part of an answer would repeat output the person already saw. |
@@ -101,15 +101,16 @@ checkpoints and no other module reads the transcript.
    The model may call `update_plan` with `{ title, steps: [{ title, status }] }`
    (`done`, `running` or `pending`, at most one running) to make or change the
    plan; a short request may skip the plan. `tools` checks authority, executes
-   each product call through `invoke` and saves the result, and handles
-   `update_plan` in the graph by setting `plan`. The tool call
-   and its result stay in the transcript and stream like any tool. The edge
-   returns to `reason` while calls remain; when the model answers with no tool
-   calls, the turn ends with that streamed message.
-6. A new turn, retry or edit resets the plan; a branch at the head copies
-   the plan and an earlier branch resets it. The wrapper writes the terminal
-   status (`idle`, `stopped`, `aborted` or `failed`) to the run row, releases
-   the lease and the stream ends.
+   each designated product call through `invoke` and saves the result, and
+   runs each internal tool such as `update_plan` through one generic dispatch.
+   The tool call and its result stay in the transcript and stream like any
+   tool. The edge returns to `reason` while calls remain; when the model answers
+   with no tool calls, the turn ends with that streamed message.
+6. A new turn, retry or edit starts or cuts the transcript, so a plan call in
+   the dropped messages no longer applies; a branch copies the `update_plan`
+   call only when the copied messages include it. The wrapper writes the
+   terminal status (`idle`, `stopped`, `aborted` or `failed`) to the run row,
+   releases the lease and the stream ends.
 7. When the stream ends, `useChat`'s `onFinish` or `onError` makes the panel
    reconcile by re-reading the thread from the checkpoint. A background read
    never replaces the local messages of an active stream. A second browser, a
@@ -260,17 +261,18 @@ The graph keeps the plan-and-execute shape without separate planner,
 replanner or reply nodes. The same model that works the request also calls an
 internal `update_plan` tool with a short title and an ordered list of
 `{ title, status }` steps (`done`, `running` or `pending`, at most one
-running). A valid call sets `plan` in the checkpoint as one object, the same
-shape as the tool input; the tool
-call and its result stay in the transcript and stream like any other tool. A
-short request can skip the plan. The graph is `START → reason → (tools →
-reason)* → END`, and the model's last message is the answer the person sees.
+running). The tool call is the plan: its input and `{ ok: true, plan }` result
+stay in the transcript and stream like any other tool, with no second copy in
+graph state. A short request can skip the plan. The graph is `START → reason →
+(tools → reason)* → END`, and the model's last message is the answer the person
+sees.
 
 This follows the plan tool pattern that Codex, Claude Code and the LangGraph
 todo middleware use: one model, one thread, no hidden structured calls to keep
 out of the stream. The tool shape matches `Plan` from `@konopskidev/ui`, so
-#261 can render the state directly. A turn, retry or edit resets the plan; a
-branch at the head copies it and an earlier branch resets it.
+#261 can render the state directly. A turn, retry or edit cuts the transcript,
+so a dropped plan call no longer applies; a branch at the head copies the call
+when the copied messages include it, and an earlier branch drops it.
 Approvals keep their place in `tools`; resuming a paused approval continues
 the same plan, and a runaway loop still ends at the recursion limit as
 `failed`/`step-budget-exhausted`.

@@ -72,6 +72,8 @@ export type {
   ChatThreadSummary,
 } from "./chat";
 export type { Change, ChangeAnnouncement, ChangeBatch } from "./changes";
+export { isPlan, PLAN_STEP_STATUSES, PLAN_TOOL_NAME } from "./plan";
+export type { Plan, PlanStep, PlanStepStatus } from "./plan";
 export {
   ORGANIZATION_TOPIC_PREFIX,
   CHANGE_KEYS,

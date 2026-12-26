@@ -1,6 +1,9 @@
 import { isRecord } from "@v2/contracts";
 import type { TLRecord } from "tldraw";
 
+import { toolNameOf } from "../tool-part";
+import type { ToolPart } from "../tool-part";
+
 export type CanvasHandoverRecords = {
   shapes: TLRecord[];
   bindings: TLRecord[];
@@ -13,26 +16,9 @@ export type CanvasHandover = {
   revision?: number;
 };
 
-export type ToolPart = {
-  type: string;
-  toolName?: unknown;
-  toolCallId?: unknown;
-  state?: unknown;
-  input?: unknown;
-  output?: unknown;
-};
-
 export type ToolPartMessage = {
   parts: readonly ToolPart[];
 };
-
-function toolNameOf(part: ToolPart): string | null {
-  if (part.type === "dynamic-tool") {
-    return typeof part.toolName === "string" ? part.toolName : null;
-  }
-
-  return part.type.startsWith("tool-") ? part.type.slice("tool-".length) : null;
-}
 
 function isTLRecord(value: unknown): value is TLRecord {
   return isRecord(value) && typeof value.id === "string" && typeof value.typeName === "string";

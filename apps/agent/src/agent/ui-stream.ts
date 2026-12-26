@@ -29,12 +29,13 @@ export function normalizeUiChunk(
 }
 
 export function toAgentUiStream<TState = unknown>(
-  events: AsyncIterable<unknown> | ReadableStream,
+  events: AsyncIterable<unknown> | ReadableStream<unknown>,
   options: ToUIMessageStreamOptions<TState> & {
     toolOutputs?: ReadonlyMap<string, unknown>;
   } = {},
 ): ReadableStream<UIMessageChunk> {
   const { toolOutputs = new Map(), ...callbacks } = options;
+
   const upstream = toUIMessageStream(events as UiStreamSource, {
     ...callbacks,
     sendStart: false,
