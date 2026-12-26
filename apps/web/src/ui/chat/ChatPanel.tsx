@@ -24,13 +24,13 @@ import {
 } from "@konopskidev/ui/components/message-scroller";
 import { Spinner } from "@konopskidev/ui/components/spinner";
 import { planById } from "@v2/capabilities";
-import { CHAT_TITLE_MAX } from "@v2/contracts";
+import { CHANGE_KEYS, CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
 import type { UIMessage } from "ai";
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { answerShowsContent } from "./agent-transcript";
 import { useOptionalCanvasActions } from "./CanvasActions";
@@ -47,6 +47,7 @@ import { routes } from "@/src/routes";
 import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
+import { useDataChanges } from "@/src/ui/changes/ChangesProvider";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
 import { useChatReadAloud } from "@/src/ui/speech/useChatReadAloud";
 import { useDictation } from "@/src/ui/speech/useDictation";
@@ -130,21 +131,25 @@ export function ChatPanel({
   const dictation = useDictation({ onDraftChange: setDraft, textareaRef });
   const workspaceId = runWorkspaceIdOf(context);
   const [credits, setCredits] = useState<RunBudgetPayload | null>(null);
+  const budgetRequest = useRef(0);
+  const requestBudget = useCallback(() => {
+    const request = ++budgetRequest.current;
+
+    void fetchRunBudget().then((next) => {
+      if (budgetRequest.current !== request) return;
+      if (!("error" in next)) setCredits(next);
+    });
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function load() {
-      const next = await fetchRunBudget();
-      if (!cancelled && !("error" in next)) setCredits(next);
-    }
-
-    void load();
+    requestBudget();
 
     return () => {
-      cancelled = true;
+      budgetRequest.current += 1;
     };
-  }, [session.streaming, session.selectedId, session.run.status]);
+  }, [requestBudget, session.streaming, session.selectedId, session.run.status]);
+
+  useDataChanges([CHANGE_KEYS.credits], requestBudget);
 
   useEffect(() => {
     for (const handover of freshHandovers(messages)) {

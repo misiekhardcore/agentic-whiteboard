@@ -124,6 +124,12 @@ outside a request (a seed, a migration, a test harness) has no scheduler, logs
 once and still succeeds. A read declares no change, so a page render publishes
 nothing.
 
+The billing webhook does not pass through `invoke`. When `applyBillingEvent`
+grants a plan it hands a `credits` change for the billing owner to the same
+publisher port: the person's topic for a personal owner and the organization's
+topic for an organization. Both the header's plan and meter and the chat
+budget read the key again, so an upgrade reaches every open tab.
+
 A document commit takes the outbox path instead. `saveWithChanges` stores the
 snapshot, the audit rows and a `change_outbox` row in one transaction. The row
 names the surface (`DOC`), the commit's `transaction_id`, one topic from

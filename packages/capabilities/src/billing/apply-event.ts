@@ -1,3 +1,6 @@
+import type { ChangesPublisher } from "../context";
+
+import { creditsChangeBatches } from "./changes";
 import type { BillingEvent, BillingEventResult, BillingLedger } from "./events";
 import type { SubscriptionStatus } from "./types";
 
@@ -6,6 +9,7 @@ const GRANTS_PLAN: readonly SubscriptionStatus[] = ["active", "trialing", "past_
 export async function applyBillingEvent(
   ledger: BillingLedger,
   event: BillingEvent,
+  publishChanges?: ChangesPublisher,
 ): Promise<BillingEventResult> {
   if (event.type === "ignored") {
     return { applied: false, reason: "ignored" };
@@ -26,6 +30,8 @@ export async function applyBillingEvent(
   if (!claimed) {
     return { applied: false, reason: "duplicate" };
   }
+
+  let granted = false;
 
   try {
     switch (event.type) {
@@ -53,6 +59,7 @@ export async function applyBillingEvent(
             periodStart: event.currentPeriodStart,
             periodEnd: event.currentPeriodEnd,
           });
+          granted = true;
         }
         break;
       }
@@ -89,6 +96,14 @@ export async function applyBillingEvent(
   } catch (error) {
     await ledger.releaseEvent({ id: event.id });
     throw error;
+  }
+
+  if (granted && publishChanges !== undefined) {
+    try {
+      publishChanges(creditsChangeBatches(owner));
+    } catch (error) {
+      console.error("[changes] a billing change could not be published", error);
+    }
   }
 
   return { applied: true, reason: "applied" };

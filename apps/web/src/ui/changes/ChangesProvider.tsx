@@ -43,12 +43,16 @@ export function ChangesProvider({ children }: { children: ReactNode }) {
   return <ChangesContext.Provider value={registry}>{children}</ChangesContext.Provider>;
 }
 
+export function useOptionalChangesDispatch(): ((keys: readonly string[]) => void) | null {
+  return useContext(ChangesContext)?.dispatch ?? null;
+}
+
 export function useChangesDispatch(): (keys: readonly string[]) => void {
-  const registry = useContext(ChangesContext);
-  if (registry === null) {
+  const dispatch = useOptionalChangesDispatch();
+  if (dispatch === null) {
     throw new Error("useChangesDispatch must be used inside ChangesProvider");
   }
-  return registry.dispatch;
+  return dispatch;
 }
 
 export function useDataChanges(keys: readonly string[], onChange?: ChangeHandler): void {

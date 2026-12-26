@@ -11,10 +11,13 @@ import {
 import { Spinner } from "@konopskidev/ui/components/spinner";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
+import { CHANGE_KEYS } from "@v2/contracts";
 import { useRouter } from "next/navigation";
 import { useActionState, useCallback, useMemo, useState, useTransition } from "react";
 
 import { checkoutAction, portalAction } from "../actions";
+
+import { useOptionalChangesDispatch } from "@/src/ui/changes/ChangesProvider";
 
 const EMPTY_FORM_STATE = { error: null, clientSecret: null };
 const REFRESH_DELAYS_MS = [500, 2_000, 4_000, 7_000];
@@ -41,6 +44,7 @@ export function UpgradeForm({
   const [pending, startTransition] = useTransition();
   const [stripe] = useState(stripeInBrowser);
   const router = useRouter();
+  const announceChanges = useOptionalChangesDispatch();
 
   const submit = useCallback(
     (formData: FormData) => {
@@ -65,9 +69,15 @@ export function UpgradeForm({
     setOpen(false);
 
     for (const delay of REFRESH_DELAYS_MS) {
-      window.setTimeout(() => router.refresh(), delay);
+      window.setTimeout(() => {
+        if (announceChanges === null) {
+          router.refresh();
+          return;
+        }
+        announceChanges([CHANGE_KEYS.credits]);
+      }, delay);
     }
-  }, [router]);
+  }, [announceChanges, router]);
 
   const options = useMemo(
     () => (clientSecret === null ? null : { clientSecret, onComplete: complete }),

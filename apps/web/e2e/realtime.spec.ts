@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { defaultPlan, planById } from "@v2/capabilities";
 import { readJwk, signEs256, type Jwk } from "@v2/config/stack";
 
 import { joinFrame, socketUrl } from "../src/ui/changes/realtime-protocol";
 
+import { deliverWebhook, E2E_PRICE_IDS, subscriptionUpdatedEvent } from "./billing-webhook";
 import { enterDemoWorkspace, queryDb, signUp } from "./support";
 
 test.describe("live changes over a real stack", () => {
@@ -238,6 +240,61 @@ test.describe("live changes over a real stack", () => {
     await expect(second.getByRole("menuitem").filter({ hasText: renamed })).toBeVisible({
       timeout: 20_000,
     });
+  });
+
+  test("a plan upgrade refreshes the chat gate and meter in two tabs without a reload", async ({
+    page,
+  }) => {
+    const person = await signUp(page, "Gina Gate");
+    const rows = await queryDb<{ user_id: string; member_id: string }>(
+      `select u.id as user_id, m.id as member_id
+         from "user" u
+         join member m on m.user_id = u.id and m.organization_id = u.id
+        where u.email = $1`,
+      [person.email],
+    );
+    const row = rows[0];
+    if (row === undefined) throw new Error("No personal membership for the person.");
+
+    const free = defaultPlan();
+    const pro = planById("pro");
+    if (pro === null) throw new Error("The pro plan is missing from the catalog");
+
+    await queryDb(
+      `insert into credit_usage (member_id, period_start, used, reserved)
+         select $1, e.period_start, $2, 0
+           from entitlement e
+          where e.owner_type = 'person' and e.owner_id = $3
+       on conflict (member_id, period_start)
+         do update set used = excluded.used, reserved = excluded.reserved`,
+      [row.member_id, free.creditsPerMonth, row.user_id],
+    );
+
+    await page.goto("/");
+    await expect(page.getByTestId("credits-exhausted")).toBeVisible();
+    await expect(page.getByLabel("Message the agent")).toHaveCount(0);
+
+    const second = await page.context().newPage();
+    await second.goto("/");
+    await expect(second.getByTestId("credits-exhausted")).toBeVisible();
+
+    await deliverWebhook(
+      page,
+      subscriptionUpdatedEvent({
+        ownerType: "person",
+        ownerId: row.user_id,
+        priceId: E2E_PRICE_IDS.pro,
+      }),
+    );
+
+    for (const tab of [page, second]) {
+      await expect(tab.getByTestId("credits-exhausted")).toHaveCount(0, { timeout: 20_000 });
+      await expect(tab.getByLabel("Message the agent")).toBeVisible();
+      await expect(tab.locator("header")).toContainText(pro.name);
+      await expect(tab.locator("header")).toContainText(
+        `${free.creditsPerMonth}/${pro.creditsPerMonth}`,
+      );
+    }
   });
 
   test("the policy refuses another organization's topic, and an expired token loses it", async ({
