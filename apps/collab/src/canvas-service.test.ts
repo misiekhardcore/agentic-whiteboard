@@ -6,17 +6,26 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import WebSocket from "ws";
 
 import { createCanvasService } from "./canvas-service";
+import { createInMemoryCanvasRoomStateStore } from "./test-support/memory-canvas-room-state";
+import { memoryStores } from "./test-support/memory-stores";
 
 let service: ReturnType<typeof createCanvasService>;
 let baseUrl: string;
 let dataDir: string;
 
 const secret = "canvas-test-secret";
+const sharedLeases = memoryStores().leaseStore;
 const authorization = { authorization: `Bearer ${secret}`, "content-type": "application/json" };
 
 beforeAll(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "canvas-sync-"));
-  service = createCanvasService({ dataDir, secret, instanceId: "instance-a" });
+  service = createCanvasService({
+    dataDir,
+    secret,
+    instanceId: "instance-a",
+    stateStore: () => createInMemoryCanvasRoomStateStore(),
+    leaseStore: sharedLeases,
+  });
   const port = await service.listen(0);
   baseUrl = `http://127.0.0.1:${port}`;
 });
@@ -305,6 +314,8 @@ describe("the canvas sync service", () => {
       dataDir,
       secret,
       instanceId: "instance-b",
+      stateStore: () => createInMemoryCanvasRoomStateStore(),
+      leaseStore: sharedLeases,
     });
     const port = await second.listen(0);
     const url = `ws://127.0.0.1:${port}`;
