@@ -26,67 +26,67 @@ afterEach(() => {
 });
 
 describe("the canvas room state store", () => {
-  it("starts a room at revision 1 with nothing applied and nothing revoked", () => {
+  it("starts a room at revision 1 with nothing applied and nothing revoked", async () => {
     const { store } = openStore();
 
-    expect(store.read()).toEqual({ revision: 1, applied: {}, revoked: false });
+    expect(await store.read()).toEqual({ revision: 1, applied: {}, revoked: false });
   });
 
-  it("advances the revision and records the action when it applies one", () => {
+  it("advances the revision and records the action when it applies one", async () => {
     const { store } = openStore();
 
-    expect(store.apply({ actionId: "call-1", mode: "server" })).toEqual({
+    expect(await store.apply({ actionId: "call-1", mode: "server" })).toEqual({
       revision: 2,
       applied: { "call-1": 2 },
       revoked: false,
     });
-    expect(store.read()).toEqual({ revision: 2, applied: { "call-1": 2 }, revoked: false });
+    expect(await store.read()).toEqual({ revision: 2, applied: { "call-1": 2 }, revoked: false });
   });
 
-  it("parks a client action at revision zero until the board acks it", () => {
+  it("parks a client action at revision zero until the board acks it", async () => {
     const { store } = openStore();
 
-    expect(store.apply({ actionId: "call-1", mode: "client" })).toEqual({
+    expect(await store.apply({ actionId: "call-1", mode: "client" })).toEqual({
       revision: 1,
       applied: { "call-1": 0 },
       revoked: false,
     });
 
-    expect(store.ack({ actionId: "call-1", revision: 2 })).toEqual({
+    expect(await store.ack({ actionId: "call-1", revision: 2 })).toEqual({
       revision: 2,
       applied: { "call-1": 2 },
       revoked: false,
     });
   });
 
-  it("refuses an ack for a stale revision or an action that is not waiting", () => {
+  it("refuses an ack for a stale revision or an action that is not waiting", async () => {
     const { store } = openStore();
-    store.apply({ actionId: "call-1", mode: "client" });
+    await store.apply({ actionId: "call-1", mode: "client" });
 
-    expect(store.ack({ actionId: "call-1", revision: 3 })).toBeNull();
-    expect(store.ack({ actionId: "call-2", revision: 2 })).toBeNull();
-    expect(store.read()).toEqual({ revision: 1, applied: { "call-1": 0 }, revoked: false });
+    expect(await store.ack({ actionId: "call-1", revision: 3 })).toBeNull();
+    expect(await store.ack({ actionId: "call-2", revision: 2 })).toBeNull();
+    expect(await store.read()).toEqual({ revision: 1, applied: { "call-1": 0 }, revoked: false });
   });
 
-  it("records revoke and restore", () => {
+  it("records revoke and restore", async () => {
     const { store } = openStore();
 
-    expect(store.revoke(true).revoked).toBe(true);
-    expect(store.read().revoked).toBe(true);
-    expect(store.revoke(false).revoked).toBe(false);
-    expect(store.read().revoked).toBe(false);
+    expect((await store.revoke(true)).revoked).toBe(true);
+    expect((await store.read()).revoked).toBe(true);
+    expect((await store.revoke(false)).revoked).toBe(false);
+    expect((await store.read()).revoked).toBe(false);
   });
 
-  it("keeps the revision, the applied actions and the revoke flag across a reopen", () => {
+  it("keeps the revision, the applied actions and the revoke flag across a reopen", async () => {
     const first = openStore();
-    first.store.apply({ actionId: "call-1", mode: "server" });
-    first.store.apply({ actionId: "call-2", mode: "client" });
-    first.store.revoke(true);
+    await first.store.apply({ actionId: "call-1", mode: "server" });
+    await first.store.apply({ actionId: "call-2", mode: "client" });
+    await first.store.revoke(true);
     first.db.close();
 
     const reopened = new DatabaseSync(first.path);
     const store = createSqliteCanvasRoomStateStore(reopened, "room-1");
-    expect(store.read()).toEqual({
+    expect(await store.read()).toEqual({
       revision: 2,
       applied: { "call-1": 2, "call-2": 0 },
       revoked: true,
@@ -94,12 +94,12 @@ describe("the canvas room state store", () => {
     reopened.close();
   });
 
-  it("falls back to nothing applied and not revoked for a row it cannot read", () => {
+  it("falls back to nothing applied and not revoked for a row it cannot read", async () => {
     const { db, store } = openStore("room-2");
     db.prepare(
       "INSERT INTO canvas_room_state (room_id, revision, applied_json, revoked_json) VALUES (?, ?, ?, ?)",
     ).run("room-2", 4, "not json", "not json");
 
-    expect(store.read()).toEqual({ revision: 4, applied: {}, revoked: false });
+    expect(await store.read()).toEqual({ revision: 4, applied: {}, revoked: false });
   });
 });

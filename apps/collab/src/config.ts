@@ -1,7 +1,7 @@
 import { hostname } from "node:os";
 import { join } from "node:path";
 
-import { type Environment, integer, optional, required } from "@v2/config/env/read";
+import { type Environment, envValue, integer, optional, required } from "@v2/config/env/read";
 
 export type DocServiceConfig = {
   port: number;
@@ -18,6 +18,7 @@ export type CanvasServiceConfig = {
   dataDir: string;
   instanceId: string;
   leaseSeconds: number;
+  databaseUrl?: string;
 };
 
 const DEFAULT_PORT = 3003;
@@ -59,5 +60,6 @@ export function resolveCanvasServiceConfig(env: Environment = process.env): Canv
     dataDir: optional(env, "CANVAS_SYNC_DATA_DIR", join(process.cwd(), ".canvas-sync")),
     instanceId: optional(env, "CANVAS_INSTANCE_ID", `${hostname()}:${process.pid}`),
     leaseSeconds: integer(env, "CANVAS_LEASE_SECONDS", DEFAULT_LEASE_SECONDS, { min: 1 }),
+    databaseUrl: envValue(env, "DATABASE_URL"),
   };
 }

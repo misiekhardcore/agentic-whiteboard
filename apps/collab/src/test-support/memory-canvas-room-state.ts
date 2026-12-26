@@ -8,7 +8,7 @@ export function createInMemoryCanvasRoomStateStore(
   const copy = (): CanvasRoomState => ({ ...state, applied: { ...state.applied } });
 
   return {
-    read: copy,
+    read: () => Promise.resolve(copy()),
 
     apply({ actionId, mode }) {
       const revision = mode === "server" ? state.revision + 1 : state.revision;
@@ -17,19 +17,20 @@ export function createInMemoryCanvasRoomStateStore(
         revision,
         applied: { ...state.applied, [actionId]: mode === "server" ? revision : 0 },
       };
-      return copy();
+      return Promise.resolve(copy());
     },
 
     ack({ actionId, revision }) {
-      if (state.applied[actionId] !== 0 || revision !== state.revision + 1) return null;
+      if (state.applied[actionId] !== 0 || revision !== state.revision + 1)
+        return Promise.resolve(null);
 
       state = { ...state, revision, applied: { ...state.applied, [actionId]: revision } };
-      return copy();
+      return Promise.resolve(copy());
     },
 
     revoke(revoked) {
       state = { ...state, revoked };
-      return copy();
+      return Promise.resolve(copy());
     },
   };
 }

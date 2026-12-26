@@ -14,24 +14,32 @@ export type RoomLeaseStore = {
 
 type LeaseDatabase = NodePgDatabase<Record<string, unknown>>;
 
-export function createPostgresRoomLeaseStore({ db }: { db: LeaseDatabase }): RoomLeaseStore {
+export function createPostgresRoomLeaseStore({
+  db,
+  table = "doc_room_lease",
+}: {
+  db: LeaseDatabase;
+  table?: string;
+}): RoomLeaseStore {
+  const tableName = sql.raw(`"${table}"`);
+
   return {
     async acquire({ roomId, holder, ttlSeconds }) {
       const claimed = await db.execute<{ holder: string }>(sql`
-        INSERT INTO "doc_room_lease" ("room_id", "holder", "expires_at")
+        INSERT INTO ${tableName} ("room_id", "holder", "expires_at")
         VALUES (${roomId}, ${holder}, now() + (${ttlSeconds}::int * interval '1 second'))
         ON CONFLICT ("room_id") DO UPDATE
           SET "holder" = excluded."holder",
               "expires_at" = excluded."expires_at"
-          WHERE "doc_room_lease"."holder" = excluded."holder"
-             OR "doc_room_lease"."expires_at" <= now()
+          WHERE ${tableName}."holder" = excluded."holder"
+             OR ${tableName}."expires_at" <= now()
         RETURNING "holder"
       `);
 
       if (claimed.rows.length > 0) return { ok: true };
 
       const current = await db.execute<{ holder: string }>(sql`
-        SELECT "holder" FROM "doc_room_lease" WHERE "room_id" = ${roomId} LIMIT 1
+        SELECT "holder" FROM ${tableName} WHERE "room_id" = ${roomId} LIMIT 1
       `);
 
       return { ok: false, holder: current.rows.at(0)?.holder ?? null };
@@ -39,7 +47,7 @@ export function createPostgresRoomLeaseStore({ db }: { db: LeaseDatabase }): Roo
 
     async renew({ roomId, holder, ttlSeconds }) {
       const renewed = await db.execute<{ room_id: string }>(sql`
-        UPDATE "doc_room_lease"
+        UPDATE ${tableName}
         SET "expires_at" = now() + (${ttlSeconds}::int * interval '1 second')
         WHERE "room_id" = ${roomId}
           AND "holder" = ${holder}
@@ -52,7 +60,7 @@ export function createPostgresRoomLeaseStore({ db }: { db: LeaseDatabase }): Roo
 
     async release({ roomId, holder }) {
       await db.execute(sql`
-        DELETE FROM "doc_room_lease"
+        DELETE FROM ${tableName}
         WHERE "room_id" = ${roomId} AND "holder" = ${holder}
       `);
     },

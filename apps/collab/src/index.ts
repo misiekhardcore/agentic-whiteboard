@@ -40,6 +40,7 @@ const canvasService = createCanvasService({
   secret: canvasConfig.secret,
   instanceId: canvasConfig.instanceId,
   leaseSeconds: canvasConfig.leaseSeconds,
+  databaseUrl: canvasConfig.databaseUrl ?? config.databaseUrl,
 });
 const canvasPort = await canvasService.listen(canvasConfig.port);
 console.info(`[canvas] canvas service listening on :${canvasPort}`);
