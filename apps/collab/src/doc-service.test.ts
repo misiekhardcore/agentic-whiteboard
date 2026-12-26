@@ -600,7 +600,7 @@ describe("the document room owner", () => {
 
     expect(stores.outbox).toHaveLength(1);
     expect(stores.outbox[0]).toMatchObject({
-      topic: "app:user:user-1",
+      topic: "app:org:user-1",
       keys: ["workspace:ws-personal"],
       transactionId: "op-personal",
     });

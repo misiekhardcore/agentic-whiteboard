@@ -108,8 +108,8 @@ publish are all covered by one check.
 1. A capability returns `{ ok: true, … }`. `invoke` maps `changes(output)` into
    `Change` values with the caller as the actor.
 2. `changesByTopic` picks a topic per scope: a person change always goes to the
-   person; an organization change goes to the organization when one is active and to
-   the person's own topic otherwise. Keys are deduplicated per topic.
+   person's topic; an organization change always goes to the organization's topic,
+   including a personal organization. Keys are deduplicated per topic.
 3. `broadcastChanges` posts one batch to `/realtime/v1/api/broadcast` through the
    gateway, privately, with a 2 s abort.
 4. Realtime checks the topic policy and delivers to every socket subscribed.
@@ -126,8 +126,7 @@ nothing.
 
 The billing webhook does not pass through `invoke`. When `applyBillingEvent`
 grants a plan it hands a `credits` change for the billing owner to the same
-publisher port: the person's topic for a personal owner and the organization's
-topic for an organization. Both the header's plan and meter and the chat
+publisher port: the organization's topic for every owner, personal or shared. Both the header's plan and meter and the chat
 budget read the key again, so an upgrade reaches every open tab.
 
 A document commit takes the outbox path instead. `saveWithChanges` stores the

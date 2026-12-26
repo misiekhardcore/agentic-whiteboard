@@ -47,13 +47,13 @@ describe("changesByTopic", () => {
     );
   });
 
-  it("sends an organization change to the person when the organization is personal", () => {
+  it("sends an organization change to the organization, even when it is personal", () => {
     expect(
       changesByTopic(
         [{ key: CHANGE_KEYS.workspaces, scope: "organization" }],
         personInPersonalOrganization,
       ),
-    ).toEqual([{ topic: "app:user:user-1", keys: [CHANGE_KEYS.workspaces] }]);
+    ).toEqual([{ topic: "app:org:user-1", keys: [CHANGE_KEYS.workspaces] }]);
   });
 
   it("deduplicates keys per topic and keeps the order they were declared in", () => {
@@ -79,9 +79,9 @@ describe("changesByTopic", () => {
 });
 
 describe("topicForOrganization", () => {
-  it("uses the organization topic for a shared organization and the person topic for a personal one", () => {
-    expect(topicForOrganization("org-9", "user-1")).toBe("app:org:org-9");
-    expect(topicForOrganization("user-1", "user-1")).toBe("app:user:user-1");
+  it("uses the organization topic for every organization, including a personal one", () => {
+    expect(topicForOrganization("org-9")).toBe("app:org:org-9");
+    expect(topicForOrganization("user-1")).toBe("app:org:user-1");
   });
 });
 

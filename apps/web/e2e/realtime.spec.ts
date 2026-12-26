@@ -34,7 +34,7 @@ test.describe("live changes over a real stack", () => {
     expect(body.url).toBe(process.env.NEXT_PUBLIC_SUPABASE_URL);
     expect(body.key).toBe(process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
     expect(body.token.split(".")).toHaveLength(3);
-    expect(body.topics).toEqual([`app:user:${userId}`]);
+    expect(body.topics).toEqual([`app:user:${userId}`, `app:org:${userId}`]);
 
     const signedOut = await request.get("/api/realtime/token");
     expect(signedOut.status()).toBe(401);

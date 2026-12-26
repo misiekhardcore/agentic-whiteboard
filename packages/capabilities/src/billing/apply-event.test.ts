@@ -112,7 +112,7 @@ describe("applying a provider event", () => {
       },
     );
 
-    expect(published).toEqual([[{ topic: "app:user:user-1", keys: [CHANGE_KEYS.credits] }]]);
+    expect(published).toEqual([[{ topic: "app:org:user-1", keys: [CHANGE_KEYS.credits] }]]);
   });
 
   it("publishes the organization's credits change when a subscription grants the plan", async () => {

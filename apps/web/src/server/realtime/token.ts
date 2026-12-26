@@ -26,9 +26,7 @@ export type RealtimeTokenResult = {
 };
 
 export function realtimeTopics({ userId, organizationId }: RealtimeSession): string[] {
-  const topics = [`app:user:${userId}`];
-  if (organizationId !== userId) topics.push(`app:org:${organizationId}`);
-  return topics;
+  return [`app:user:${userId}`, `app:org:${organizationId}`];
 }
 
 type SigningJwk = JsonWebKey & { kid?: string };

@@ -242,7 +242,7 @@ is a defect.
 | change      | The declared fact that a dataset a page shows differs after a successful write. It is a key and a scope, never a row, so it can be late but cannot be wrong.                                           | `packages/contracts`    |
 | change key  | The dataset a page names and re-reads: `workspaces`, `organization`, or one workspace's own `workspace:<id>`. Not a route.                                                                             | `packages/contracts`    |
 | change scope| `person` or `organization`. It decides the topic; the publisher never chooses one from a body, a query or a header.                                                                                         | `packages/contracts`    |
-| topic       | The private Realtime channel a change is published on: `app:user:<personId>` or `app:org:<organizationId>`. A personal organization's topic is the person's.                                                      | `apps/web`              |
+| topic       | The private Realtime channel a change is published on: `app:user:<personId>` or `app:org:<organizationId>`. A personal organization uses the organization topic.                                                      | `apps/web`              |
 | publication | Handing a write's changes to the gateway. It is scheduled after the response, at most once, and its failure is logged rather than raised.                                                              | `apps/web`              |
 | delivery    | Realtime handing a publication to a joined socket. It can fail, so every reaction re-reads through the app's own authorization.                                                                        | `apps/web`              |
 
