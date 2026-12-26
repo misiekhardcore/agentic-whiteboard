@@ -8,6 +8,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 
 import { createCanvasService } from "./canvas-service";
+import { createInMemoryCanvasRoomStateStore } from "./test-support/memory-canvas-room-state";
+import { memoryStores } from "./test-support/memory-stores";
 
 type StatusEvent = { status: "online" | "offline" } | { status: "error"; reason: string };
 
@@ -82,11 +84,18 @@ let baseUrl: string;
 let dataDir: string;
 
 const secret = "canvas-client-test-secret";
+const sharedLeases = memoryStores().leaseStore;
 const authorization = { authorization: `Bearer ${secret}`, "content-type": "application/json" };
 
 beforeAll(async () => {
   dataDir = mkdtempSync(join(tmpdir(), "canvas-client-"));
-  service = createCanvasService({ dataDir, secret, instanceId: "client-test" });
+  service = createCanvasService({
+    dataDir,
+    secret,
+    instanceId: "client-test",
+    stateStore: () => createInMemoryCanvasRoomStateStore(),
+    leaseStore: sharedLeases,
+  });
   const port = await service.listen(0);
   baseUrl = `http://127.0.0.1:${port}`;
 });

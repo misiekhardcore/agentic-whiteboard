@@ -14,8 +14,9 @@ import {
   mintRoomToken as mintRoomTokenOriginal,
 } from "@v2/contracts";
 import type { ApplyMode } from "@v2/contracts";
-import { createSqliteCanvasRoomStateStore } from "@v2/db/canvas-room-state";
-import { createSqliteRoomLeaseStore } from "@v2/db/room-lease";
+import { createCanvasRoom as createCanvasRoomStores } from "@v2/db/canvas-room";
+import type { CanvasRoomStateStore } from "@v2/db/canvas-room-state";
+import type { RoomLeaseStore } from "@v2/db/room-lease";
 import { statusForRoomOwnerError } from "@v2/http";
 import type { Context } from "@v2/http/app";
 import { createApp, serviceAuth } from "@v2/http/app";
@@ -32,6 +33,9 @@ export type CanvasServiceOptions = {
   instanceId?: string;
   leaseSeconds?: number;
   port?: number;
+  databaseUrl?: string;
+  stateStore?: (roomId: string) => CanvasRoomStateStore;
+  leaseStore?: RoomLeaseStore;
 };
 
 const DEFAULT_DATA_DIR = join(import.meta.dirname, "sync-data");
@@ -50,6 +54,31 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
   const instanceId = options.instanceId ?? `canvas-${process.pid}`;
   const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS;
   mkdirSync(dataDir, { recursive: true });
+
+  let stateStoreFactory: ((roomId: string) => CanvasRoomStateStore) | undefined =
+    options.stateStore;
+  let leaseStore: RoomLeaseStore | undefined = options.leaseStore;
+  let closeDatabase: (() => Promise<void>) | undefined;
+  if (options.databaseUrl !== undefined) {
+    if (stateStoreFactory === undefined || leaseStore === undefined) {
+      const created = createCanvasRoomStores(options.databaseUrl);
+      if (stateStoreFactory === undefined) {
+        stateStoreFactory = (roomId) => created.stateStore(roomId);
+      }
+      if (leaseStore === undefined) {
+        leaseStore = created.leases;
+      }
+      closeDatabase = created.close;
+    }
+  }
+
+  if (stateStoreFactory === undefined || leaseStore === undefined) {
+    throw new Error(
+      "createCanvasService requires a databaseUrl or injected state and lease stores",
+    );
+  }
+  const resolvedStateStoreFactory = stateStoreFactory;
+  const resolvedLeaseStore = leaseStore;
 
   const rooms = new Map<string, RoomEntry>();
   const writeQueues = new Map<string, Promise<unknown>>();
@@ -82,13 +111,13 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
 
     const db = new DatabaseSync(join(dataDir, `${encodeURIComponent(roomId)}.db`));
     const leases = createRoomLeases({
-      store: createSqliteRoomLeaseStore({ db }),
+      store: resolvedLeaseStore,
       holder: instanceId,
       ttlSeconds: leaseSeconds,
       log: (message) => console.error(`[collab] ${message}`),
       onLost: closeRoom,
     });
-    const state = createSqliteCanvasRoomStateStore(db, roomId);
+    const state = resolvedStateStoreFactory(roomId);
 
     const claim = await leases.claim(roomId);
     if (!claim.ok) {
@@ -376,6 +405,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
       rooms.delete(roomId);
     }
     openBoards.clear();
+    await closeDatabase?.();
   }
 
   function mintRoomToken(

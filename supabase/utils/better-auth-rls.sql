@@ -30,6 +30,8 @@ ALTER TABLE public.jwks           ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workspace      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.doc_room       ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.doc_room_lease ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.canvas_room_state ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.canvas_room_lease ENABLE ROW LEVEL SECURITY;
 
 -- Belt and braces: no policy exists for these roles, and no grant should either.
 REVOKE ALL ON
@@ -43,7 +45,9 @@ REVOKE ALL ON
   public.jwks,
   public.workspace,
   public.doc_room,
-  public.doc_room_lease
+  public.doc_room_lease,
+  public.canvas_room_state,
+  public.canvas_room_lease
 FROM anon, authenticated;
 
 -- The server-side secret key (`service_role`) is meant to be the admin key, as
