@@ -14,8 +14,7 @@ import {
   mintRoomToken as mintRoomTokenOriginal,
 } from "@v2/contracts";
 import type { ApplyMode } from "@v2/contracts";
-import { createDatabase } from "@v2/db";
-import { canvasRoomStores } from "@v2/db/canvas-room";
+import { createCanvasRoom as createCanvasRoomStores } from "@v2/db/canvas-room";
 import type { CanvasRoomStateStore } from "@v2/db/canvas-room-state";
 import type { RoomLeaseStore } from "@v2/db/room-lease";
 import { statusForRoomOwnerError } from "@v2/http";
@@ -59,18 +58,17 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
   let stateStoreFactory: ((roomId: string) => CanvasRoomStateStore) | undefined =
     options.stateStore;
   let leaseStore: RoomLeaseStore | undefined = options.leaseStore;
-  let databasePool: { end: () => Promise<void> } | undefined;
+  let closeDatabase: (() => Promise<void>) | undefined;
   if (options.databaseUrl !== undefined) {
     if (stateStoreFactory === undefined || leaseStore === undefined) {
-      const created = createDatabase(options.databaseUrl);
-      const stores = canvasRoomStores(created.database);
+      const created = createCanvasRoomStores(options.databaseUrl);
       if (stateStoreFactory === undefined) {
-        stateStoreFactory = (roomId) => stores.stateStore(roomId);
+        stateStoreFactory = (roomId) => created.stateStore(roomId);
       }
       if (leaseStore === undefined) {
-        leaseStore = stores.leases;
+        leaseStore = created.leases;
       }
-      databasePool = created.pool;
+      closeDatabase = created.close;
     }
   }
 
@@ -407,7 +405,7 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
       rooms.delete(roomId);
     }
     openBoards.clear();
-    await databasePool?.end();
+    await closeDatabase?.();
   }
 
   function mintRoomToken(
