@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 
 import { loadEnvironment } from "@v2/config/env";
+import { createCanvasRoom } from "@v2/db/canvas-room";
 import { createDocRoom } from "@v2/db/doc-room";
 
 import { createCanvasService } from "./canvas-service";
@@ -35,12 +36,14 @@ dispatcher.start();
 console.info(`[doc] document service ${config.instanceId} listening on :${port}`);
 
 const canvasConfig = resolveCanvasServiceConfig();
+const canvasStores = createCanvasRoom(canvasConfig.databaseUrl);
 const canvasService = createCanvasService({
   dataDir: canvasConfig.dataDir,
   secret: canvasConfig.secret,
   instanceId: canvasConfig.instanceId,
   leaseSeconds: canvasConfig.leaseSeconds,
-  databaseUrl: canvasConfig.databaseUrl,
+  stateStore: (roomId) => canvasStores.stateStore(roomId),
+  leaseStore: canvasStores.leases,
 });
 const canvasPort = await canvasService.listen(canvasConfig.port);
 console.info(`[canvas] canvas service listening on :${canvasPort}`);
@@ -55,6 +58,7 @@ async function shutdown(signal: string): Promise<void> {
   dispatcher.stop();
   await Promise.all([service.destroy(), canvasService.destroy()]);
   await stores.close();
+  await canvasStores.close();
   process.exit(0);
 }
 

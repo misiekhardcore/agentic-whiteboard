@@ -14,7 +14,6 @@ import {
   mintRoomToken as mintRoomTokenOriginal,
 } from "@v2/contracts";
 import type { ApplyMode } from "@v2/contracts";
-import { createCanvasRoom as createCanvasRoomStores } from "@v2/db/canvas-room";
 import type { CanvasRoomStateStore } from "@v2/db/canvas-room-state";
 import type { RoomLeaseStore } from "@v2/db/room-lease";
 import { statusForRoomOwnerError } from "@v2/http";
@@ -33,9 +32,8 @@ export type CanvasServiceOptions = {
   instanceId?: string;
   leaseSeconds?: number;
   port?: number;
-  databaseUrl?: string;
-  stateStore?: (roomId: string) => CanvasRoomStateStore;
-  leaseStore?: RoomLeaseStore;
+  stateStore: (roomId: string) => CanvasRoomStateStore;
+  leaseStore: RoomLeaseStore;
 };
 
 const DEFAULT_DATA_DIR = join(import.meta.dirname, "sync-data");
@@ -48,27 +46,15 @@ type RoomEntry = CanvasRoom & {
   leases: RoomLeases;
 };
 
-export function createCanvasService(options: CanvasServiceOptions = {}) {
+export function createCanvasService(options: CanvasServiceOptions) {
   const dataDir = options.dataDir ?? DEFAULT_DATA_DIR;
   const secret = options.secret ?? DEFAULT_SECRET;
   const instanceId = options.instanceId ?? `canvas-${process.pid}`;
   const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS;
   mkdirSync(dataDir, { recursive: true });
 
-  let stateStoreFactory = options.stateStore;
-  let leaseStore = options.leaseStore;
-  let closeDatabase: (() => Promise<void>) | undefined;
-  if (
-    options.databaseUrl !== undefined &&
-    (stateStoreFactory === undefined || leaseStore === undefined)
-  ) {
-    const created = createCanvasRoomStores(options.databaseUrl);
-    stateStoreFactory ??= (roomId) => created.stateStore(roomId);
-    leaseStore ??= created.leases;
-    closeDatabase = created.close;
-  }
-  const resolvedStateStoreFactory = stateStoreFactory as (roomId: string) => CanvasRoomStateStore;
-  const resolvedLeaseStore = leaseStore as RoomLeaseStore;
+  const resolvedStateStoreFactory = options.stateStore;
+  const resolvedLeaseStore = options.leaseStore;
 
   const rooms = new Map<string, RoomEntry>();
   const writeQueues = new Map<string, Promise<unknown>>();
@@ -395,7 +381,6 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
       rooms.delete(roomId);
     }
     openBoards.clear();
-    await closeDatabase?.();
   }
 
   function mintRoomToken(
