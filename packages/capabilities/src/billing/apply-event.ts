@@ -59,11 +59,7 @@ export async function applyBillingEvent(
           });
 
           if (publishChanges !== undefined) {
-            try {
-              publishChanges(creditsChangeBatches(owner));
-            } catch (error) {
-              console.error("[changes] a billing change could not be published", error);
-            }
+            publishChanges(creditsChangeBatches(owner));
           }
         }
         break;
