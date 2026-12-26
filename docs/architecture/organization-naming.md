@@ -24,7 +24,7 @@ session already resolves a live membership.
 | Session identity | `sessionMembership({ userId, activeOrganizationId })` resolves the live membership once and returns `memberId`, `organizationId`, `role`, `organizationName` and `personal`. A missing membership for a signed-in person is an invariant error; only no session returns `null`. | Resolution cannot invent an actor or silently pick a tenant the person left. |
 | Billing context | `BillingGateway.context({ memberId })` resolves the organization and payer, and capabilities authorize with the actor's `memberId`. | Billing needs a live membership and one context shape for personal and shared organizations. |
 | Agent runs | `agent_run` stores only `member_id`; reads join `member` to derive `organizationId`; `latestRunForConversation` scopes by `memberId`; `actorStillValid(memberId)` checks a live member row. | Run authority and ownership follow the same membership as threads and capabilities. |
-| Changes | `Change.scope` is `"person" | "organization"`. Organization changes publish to `app:org:<organizationId>`, except a personal organization whose topic is `app:user:<personId>`. | The publisher never learns a tenant name from a request body or the model. |
+| Changes | `Change.scope` is `"person" | "organization"`. Organization changes publish to `app:org:<organizationId>`, including a personal organization. | The publisher never learns a tenant name from a request body or the model. |
 
 ## Consequences
 

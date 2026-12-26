@@ -108,8 +108,8 @@ publish are all covered by one check.
 1. A capability returns `{ ok: true, … }`. `invoke` maps `changes(output)` into
    `Change` values with the caller as the actor.
 2. `changesByTopic` picks a topic per scope: a person change always goes to the
-   person; an organization change goes to the organization when one is active and to
-   the person's own topic otherwise. Keys are deduplicated per topic.
+   person's topic; an organization change always goes to the organization's topic,
+   including a personal organization. Keys are deduplicated per topic.
 3. `broadcastChanges` posts one batch to `/realtime/v1/api/broadcast` through the
    gateway, privately, with a 2 s abort.
 4. Realtime checks the topic policy and delivers to every socket subscribed.
@@ -123,6 +123,11 @@ the write has already committed before the gateway is asked; a context built
 outside a request (a seed, a migration, a test harness) has no scheduler, logs
 once and still succeeds. A read declares no change, so a page render publishes
 nothing.
+
+The billing webhook does not pass through `invoke`. When `applyBillingEvent`
+grants a plan it hands a `credits` change for the billing owner to the same
+publisher port: the organization's topic for every owner, personal or shared. Both the header's plan and meter and the chat
+budget read the key again, so an upgrade reaches every open tab.
 
 A document commit takes the outbox path instead. `saveWithChanges` stores the
 snapshot, the audit rows and a `change_outbox` row in one transaction. The row
@@ -174,3 +179,22 @@ still shows a person their own writes at once; only other tabs wait for focus.
 - Per-row payloads, which would make the browser able to patch instead of
   re-read; they would also make a stale message able to show stale data.
 - Publishing from the browser for optimistic UI.
+
+## Client read standard
+
+Client-fetched reads use `useLiveData(keys, fetcher, deps)` in
+`ChangesProvider`. It owns the fetch, request ordering and the change
+subscription. A component that only needs to react to a change (no fetched
+value) uses `useDataChanges(keys, handler)` instead of `useLiveData` with a
+fetcher that returns `null`. Server-rendered views use `RefreshOnChanges`.
+Components do not call `router.refresh()` after a mutation; they announce keys
+with `useChangesDispatch()`.
+
+The billing webhook is the only signal for a plan upgrade. It broadcasts
+`credits` on the person or organization topic when the plan is granted, and
+every open tab — including the one that paid — re-reads the budget from
+that broadcast. Realtime is required for this flow; there is no local
+fallback.
+
+`apps/web/src/ui/changes/change-key-registry.ts` records which view reads
+which key.

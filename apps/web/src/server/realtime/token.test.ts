@@ -22,9 +22,10 @@ function decode(part: string): Record<string, unknown> {
 }
 
 describe("realtimeTopics", () => {
-  it("gives a personal session one topic: the person's own", () => {
+  it("gives a personal session the person's topic and the organization's topic", () => {
     expect(realtimeTopics({ userId: "user-1", organizationId: "user-1" })).toEqual([
       "app:user:user-1",
+      "app:org:user-1",
     ]);
   });
 

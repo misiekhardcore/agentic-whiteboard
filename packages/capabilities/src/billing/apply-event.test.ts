@@ -1,3 +1,5 @@
+import { CHANGE_KEYS } from "@v2/contracts";
+import type { ChangeBatch } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
 import { applyBillingEvent } from "./apply-event";
@@ -98,6 +100,61 @@ describe("applying a provider event", () => {
     });
   });
 
+  it("publishes the person's credits change when a subscription grants the plan", async () => {
+    const { ledger } = fakeLedger();
+    const published: ChangeBatch[][] = [];
+
+    await applyBillingEvent(
+      ledger,
+      subscriptionEvent({ owner: { ownerType: "person", ownerId: "user-1" } }),
+      (batches) => {
+        published.push([...batches]);
+      },
+    );
+
+    expect(published).toEqual([[{ topic: "app:org:user-1", keys: [CHANGE_KEYS.credits] }]]);
+  });
+
+  it("publishes the organization's credits change when a subscription grants the plan", async () => {
+    const { ledger } = fakeLedger();
+    const published: ChangeBatch[][] = [];
+
+    await applyBillingEvent(ledger, subscriptionEvent(), (batches) => {
+      published.push([...batches]);
+    });
+
+    expect(published).toEqual([[{ topic: "app:org:org-1", keys: [CHANGE_KEYS.credits] }]]);
+  });
+
+  it("publishes nothing when an event does not grant the plan", async () => {
+    const { ledger } = fakeLedger();
+    const published: ChangeBatch[][] = [];
+    const publish = (batches: readonly ChangeBatch[]) => {
+      published.push([...batches]);
+    };
+
+    await applyBillingEvent(
+      ledger,
+      subscriptionEvent({ id: "evt_incomplete", status: "incomplete" }),
+      publish,
+    );
+    await applyBillingEvent(
+      ledger,
+      {
+        id: "evt_end",
+        type: "subscription.ended",
+        providerType: "customer.subscription.deleted",
+        owner,
+        providerSubscriptionId: "sub_1",
+        providerCustomerId: "cus_1",
+        endedAt: "2026-12-01T00:00:00.000Z",
+      },
+      publish,
+    );
+
+    expect(published).toEqual([]);
+  });
+
   it("applies a replayed event once: one period and one credit grant", async () => {
     const { ledger, calls } = fakeLedger();
     const event = subscriptionEvent();
@@ -109,6 +166,20 @@ describe("applying a provider event", () => {
     expect(replay).toEqual({ applied: false, reason: "duplicate" });
     expect(calls.entitlements).toHaveLength(1);
     expect(calls.subscriptions).toHaveLength(1);
+  });
+
+  it("publishes once when a replayed event is duplicated", async () => {
+    const { ledger } = fakeLedger();
+    const published: ChangeBatch[][] = [];
+    const publish = (batches: readonly ChangeBatch[]) => {
+      published.push([...batches]);
+    };
+    const event = subscriptionEvent({ id: "evt_replay_publish" });
+
+    await applyBillingEvent(ledger, event, publish);
+    await applyBillingEvent(ledger, event, publish);
+
+    expect(published).toHaveLength(1);
   });
 
   it("releases the claim when a write fails, so the provider retry applies the event", async () => {

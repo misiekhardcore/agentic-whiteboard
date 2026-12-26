@@ -628,7 +628,7 @@ async function saveDocument(input: {
     announcement = {
       surface: "DOC",
       transactionId: commitId,
-      topic: topicForOrganization(target.organizationId, first.actorUserId),
+      topic: topicForOrganization(target.organizationId),
       keys: [key],
     };
   }

@@ -30,21 +30,14 @@ export const CHANGE_KEYS = {
 export const PERSON_TOPIC_PREFIX = "app:user:";
 export const ORGANIZATION_TOPIC_PREFIX = "app:org:";
 
-function personIdOf(actor: Actor): string {
-  return actor.userId;
-}
-
-export function topicForOrganization(organizationId: string, personId: string): string {
-  return organizationId === personId
-    ? `${PERSON_TOPIC_PREFIX}${personId}`
-    : `${ORGANIZATION_TOPIC_PREFIX}${organizationId}`;
+export function topicForOrganization(organizationId: string): string {
+  return `${ORGANIZATION_TOPIC_PREFIX}${organizationId}`;
 }
 
 export function topicForChange(change: Change, actor: Actor): string {
-  const personId = personIdOf(actor);
-  if (change.scope === "person") return `${PERSON_TOPIC_PREFIX}${personId}`;
+  if (change.scope === "person") return `${PERSON_TOPIC_PREFIX}${actor.userId}`;
 
-  return topicForOrganization(actor.organizationId, personId);
+  return topicForOrganization(actor.organizationId);
 }
 
 export function changesByTopic(changes: readonly Change[], actor: Actor): ChangeBatch[] {

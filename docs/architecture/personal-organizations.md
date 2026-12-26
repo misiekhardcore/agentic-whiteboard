@@ -41,8 +41,8 @@ is recorded in [organization-naming](organization-naming.md).
   backfill.
 - The Organization section shows the personal organization without a member list and
   lists only shared organizations under Owned and Member of.
-- A personal organization's change still goes to the person's topic, because its
-  organization id is the person's.
+- A personal organization's change goes to the organization topic, the same as
+  any other organization, because its organization id is the person's.
 - A personal organization's membership id is a real member row, so a chat thread,
   agent run or credit row can point at `member_id` without special-casing the
   personal organization.

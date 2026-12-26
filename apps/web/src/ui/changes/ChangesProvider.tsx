@@ -1,7 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useMemo, useRef } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 
 type ChangeHandler = () => void;
@@ -69,6 +77,39 @@ export function useDataChanges(keys: readonly string[], onChange?: ChangeHandler
       for (const off of unregister) off();
     };
   }, [registry, router, signature, onChange]);
+}
+
+export function useLiveData<T>(
+  keys: readonly string[],
+  fetcher: () => Promise<T | null>,
+  deps: readonly unknown[] = [],
+): { data: T | null; reload: () => void } {
+  const [data, setData] = useState<T | null>(null);
+  const request = useRef(0);
+
+  const reload = useCallback(() => {
+    const id = ++request.current;
+    void fetcher().then((next) => {
+      if (request.current !== id) return;
+      if (next !== null) setData(next);
+    });
+  }, [fetcher]);
+
+  useEffect(() => {
+    const id = ++request.current;
+    void fetcher().then((next) => {
+      if (request.current !== id) return;
+      if (next !== null) setData(next);
+    });
+    return () => {
+      request.current += 1;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fetcher, ...deps]);
+
+  useDataChanges(keys, reload);
+
+  return { data, reload };
 }
 
 export function RefreshOnChanges({ keys }: { keys: readonly string[] }) {

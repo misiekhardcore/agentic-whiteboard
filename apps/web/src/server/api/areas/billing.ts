@@ -4,6 +4,7 @@ import { createApp } from "@v2/http/app";
 import { billingLedger } from "@/src/server/billing/ledger";
 import { BillingProviderError } from "@/src/server/billing/provider";
 import { billingProvider } from "@/src/server/billing/provider-instance";
+import { changesPublisher } from "@/src/server/realtime/publisher";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 
@@ -30,7 +31,9 @@ export function billingApp() {
     }
 
     try {
-      const result = await applyBillingEvent(billingLedger(), event);
+      const result = await applyBillingEvent(billingLedger(), event, (batches) => {
+        changesPublisher()(batches);
+      });
 
       if (result.reason === "unknown-owner") {
         console.error(`[billing] event ${event.id} names no billing owner`);

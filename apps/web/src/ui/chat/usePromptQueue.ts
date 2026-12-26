@@ -256,14 +256,11 @@ export function usePromptQueue({
     [applyQueue, pauseQueueIfItems, sendQueuedItem],
   );
 
-  useDataChanges(
-    [CHANGE_KEYS.queue],
-    useCallback(() => {
-      const threadId = queueThreadRef.current;
-      if (threadId === null) return;
-      void syncQueue(threadId, false);
-    }, [syncQueue]),
-  );
+  useDataChanges([CHANGE_KEYS.queue], () => {
+    const threadId = queueThreadRef.current;
+    if (threadId === null) return;
+    void syncQueue(threadId, false);
+  });
 
   return {
     queueItems: queue.threadId === selectedId ? queue.items : [],

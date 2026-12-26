@@ -1,3 +1,6 @@
+import type { ChangesPublisher } from "../context";
+
+import { creditsChangeBatches } from "./changes";
 import type { BillingEvent, BillingEventResult, BillingLedger } from "./events";
 import type { SubscriptionStatus } from "./types";
 
@@ -6,6 +9,7 @@ const GRANTS_PLAN: readonly SubscriptionStatus[] = ["active", "trialing", "past_
 export async function applyBillingEvent(
   ledger: BillingLedger,
   event: BillingEvent,
+  publishChanges?: ChangesPublisher,
 ): Promise<BillingEventResult> {
   if (event.type === "ignored") {
     return { applied: false, reason: "ignored" };
@@ -53,6 +57,10 @@ export async function applyBillingEvent(
             periodStart: event.currentPeriodStart,
             periodEnd: event.currentPeriodEnd,
           });
+
+          if (publishChanges !== undefined) {
+            publishChanges(creditsChangeBatches(owner));
+          }
         }
         break;
       }

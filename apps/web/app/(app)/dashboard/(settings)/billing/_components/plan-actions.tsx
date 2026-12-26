@@ -11,13 +11,11 @@ import {
 import { Spinner } from "@konopskidev/ui/components/spinner";
 import { EmbeddedCheckout, EmbeddedCheckoutProvider } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
-import { useRouter } from "next/navigation";
 import { useActionState, useCallback, useMemo, useState, useTransition } from "react";
 
 import { checkoutAction, portalAction } from "../actions";
 
 const EMPTY_FORM_STATE = { error: null, clientSecret: null };
-const REFRESH_DELAYS_MS = [500, 2_000, 4_000, 7_000];
 
 const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
 
@@ -40,7 +38,6 @@ export function UpgradeForm({
   const [paid, setPaid] = useState(false);
   const [pending, startTransition] = useTransition();
   const [stripe] = useState(stripeInBrowser);
-  const router = useRouter();
 
   const submit = useCallback(
     (formData: FormData) => {
@@ -63,11 +60,7 @@ export function UpgradeForm({
   const complete = useCallback(() => {
     setPaid(true);
     setOpen(false);
-
-    for (const delay of REFRESH_DELAYS_MS) {
-      window.setTimeout(() => router.refresh(), delay);
-    }
-  }, [router]);
+  }, []);
 
   const options = useMemo(
     () => (clientSecret === null ? null : { clientSecret, onComplete: complete }),
