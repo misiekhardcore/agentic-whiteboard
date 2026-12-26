@@ -1,21 +1,23 @@
 import { createCanvasService } from "./canvas-service";
-import { createInMemoryCanvasRoomStateStore } from "./test-support/memory-canvas-room-state";
-import { memoryStores } from "./test-support/memory-stores";
 
 export type CreateCanvasAppOptions = {
   dataDir?: string;
   secret?: string;
   instanceId?: string;
+  databaseUrl?: string;
 };
 
 export function createCanvasApp(options: CreateCanvasAppOptions = {}) {
-  const stores = memoryStores();
+  const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
+  if (databaseUrl === undefined) {
+    throw new Error("createCanvasApp requires a DATABASE_URL");
+  }
+
   const service = createCanvasService({
     dataDir: options.dataDir,
     secret: options.secret ?? "canvas-secret",
     instanceId: options.instanceId ?? "canvas-default",
-    stateStore: () => createInMemoryCanvasRoomStateStore(),
-    leaseStore: stores.leaseStore,
+    databaseUrl,
   });
 
   return service.app;
