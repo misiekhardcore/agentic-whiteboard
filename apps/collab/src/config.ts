@@ -1,7 +1,7 @@
 import { hostname } from "node:os";
 import { join } from "node:path";
 
-import { type Environment, envValue, integer, optional, required } from "@v2/config/env/read";
+import { type Environment, integer, optional, required } from "@v2/config/env/read";
 
 export type DocServiceConfig = {
   port: number;
@@ -18,7 +18,7 @@ export type CanvasServiceConfig = {
   dataDir: string;
   instanceId: string;
   leaseSeconds: number;
-  databaseUrl?: string;
+  databaseUrl: string;
 };
 
 const DEFAULT_PORT = 3003;
@@ -53,6 +53,7 @@ export function resolveDocServiceConfig(env: Environment = process.env): DocServ
 
 export function resolveCanvasServiceConfig(env: Environment = process.env): CanvasServiceConfig {
   const secret = required(env, "CANVAS_SERVICE_SECRET", "it signs connection tokens.");
+  const databaseUrl = required(env, "DATABASE_URL", "it holds the canvas room state and leases.");
 
   return {
     port: integer(env, "CANVAS_PORT", DEFAULT_CANVAS_PORT, { min: 1, max: MAX_PORT }),
@@ -60,6 +61,6 @@ export function resolveCanvasServiceConfig(env: Environment = process.env): Canv
     dataDir: optional(env, "CANVAS_SYNC_DATA_DIR", join(process.cwd(), ".canvas-sync")),
     instanceId: optional(env, "CANVAS_INSTANCE_ID", `${hostname()}:${process.pid}`),
     leaseSeconds: integer(env, "CANVAS_LEASE_SECONDS", DEFAULT_LEASE_SECONDS, { min: 1 }),
-    databaseUrl: envValue(env, "DATABASE_URL"),
+    databaseUrl,
   };
 }

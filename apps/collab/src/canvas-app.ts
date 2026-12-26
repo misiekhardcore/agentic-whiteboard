@@ -9,9 +9,6 @@ export type CreateCanvasAppOptions = {
 
 export function createCanvasApp(options: CreateCanvasAppOptions = {}) {
   const databaseUrl = options.databaseUrl ?? process.env.DATABASE_URL;
-  if (databaseUrl === undefined) {
-    throw new Error("createCanvasApp requires a DATABASE_URL");
-  }
 
   const service = createCanvasService({
     dataDir: options.dataDir,
