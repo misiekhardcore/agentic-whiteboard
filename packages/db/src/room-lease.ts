@@ -1,5 +1,3 @@
-import type { DatabaseSync } from "node:sqlite";
-
 import type { Outcome } from "@v2/contracts";
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -67,65 +65,3 @@ export function createPostgresRoomLeaseStore({
   };
 }
 
-export function createSqliteRoomLeaseStore({
-  db,
-  now = Date.now,
-}: {
-  db: DatabaseSync;
-  now?: () => number;
-}): RoomLeaseStore {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS canvas_room_lease (
-      room_id TEXT PRIMARY KEY,
-      holder TEXT NOT NULL,
-      expires_at INTEGER NOT NULL
-    );
-  `);
-
-  return {
-    acquire({ roomId, holder, ttlSeconds }) {
-      const at = now();
-      db.prepare(
-        `INSERT INTO canvas_room_lease (room_id, holder, expires_at)
-         VALUES (?, ?, ?)
-         ON CONFLICT(room_id) DO UPDATE
-           SET holder = excluded.holder,
-               expires_at = excluded.expires_at
-           WHERE canvas_room_lease.holder = excluded.holder
-              OR canvas_room_lease.expires_at <= ?`,
-      ).run(roomId, holder, at + ttlSeconds * 1000, at);
-
-      const current = sqliteLeaseHolder(db, roomId);
-
-      return Promise.resolve(current === holder ? { ok: true } : { ok: false, holder: current });
-    },
-
-    renew({ roomId, holder, ttlSeconds }) {
-      const at = now();
-      const result = db
-        .prepare(
-          `UPDATE canvas_room_lease
-           SET expires_at = ?
-           WHERE room_id = ? AND holder = ? AND expires_at > ?`,
-        )
-        .run(at + ttlSeconds * 1000, roomId, holder, at);
-
-      return Promise.resolve(Number(result.changes) > 0 ? { ok: true } : { ok: false });
-    },
-
-    release({ roomId, holder }) {
-      db.prepare("DELETE FROM canvas_room_lease WHERE room_id = ? AND holder = ?").run(
-        roomId,
-        holder,
-      );
-      return Promise.resolve();
-    },
-  };
-}
-
-function sqliteLeaseHolder(db: DatabaseSync, roomId: string): string | null {
-  const row = db.prepare("SELECT holder FROM canvas_room_lease WHERE room_id = ?").get(roomId) as
-    { holder?: string } | undefined;
-
-  return row?.holder ?? null;
-}
