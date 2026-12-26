@@ -45,9 +45,8 @@ import { threadActions } from "./thread-actions";
 
 import { routes } from "@/src/routes";
 import { fetchRunBudget } from "@/src/ui/agent/chat-client";
-import type { RunBudgetPayload } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
-import { useDataChanges } from "@/src/ui/changes/ChangesProvider";
+import { useLiveData } from "@/src/ui/changes/ChangesProvider";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
 import { useChatReadAloud } from "@/src/ui/speech/useChatReadAloud";
 import { useDictation } from "@/src/ui/speech/useDictation";
@@ -130,26 +129,15 @@ export function ChatPanel({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const dictation = useDictation({ onDraftChange: setDraft, textareaRef });
   const workspaceId = runWorkspaceIdOf(context);
-  const [credits, setCredits] = useState<RunBudgetPayload | null>(null);
-  const budgetRequest = useRef(0);
-  const requestBudget = useCallback(() => {
-    const request = ++budgetRequest.current;
-
-    void fetchRunBudget().then((next) => {
-      if (budgetRequest.current !== request) return;
-      if (!("error" in next)) setCredits(next);
-    });
+  const fetchBudget = useCallback(async () => {
+    const next = await fetchRunBudget();
+    return "error" in next ? null : next;
   }, []);
-
-  useEffect(() => {
-    requestBudget();
-
-    return () => {
-      budgetRequest.current += 1;
-    };
-  }, [requestBudget, session.streaming, session.selectedId, session.run.status]);
-
-  useDataChanges([CHANGE_KEYS.credits], requestBudget);
+  const { data: credits } = useLiveData([CHANGE_KEYS.credits], fetchBudget, [
+    session.streaming,
+    session.selectedId,
+    session.run.status,
+  ]);
 
   useEffect(() => {
     for (const handover of freshHandovers(messages)) {

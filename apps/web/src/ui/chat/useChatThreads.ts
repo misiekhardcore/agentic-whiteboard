@@ -1,3 +1,4 @@
+import { CHANGE_KEYS } from "@v2/contracts";
 import type { AgentThread, ChatThreadSummary } from "@v2/contracts";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 
@@ -13,6 +14,7 @@ import {
   removeThread,
   renameThread,
 } from "@/src/ui/agent/chat-client";
+import { useLiveData } from "@/src/ui/changes/ChangesProvider";
 
 function browserSelection(organizationId: string): string | null {
   if (typeof window === "undefined") return null;
@@ -69,6 +71,16 @@ export function useChatThreads({
     dispatch({ type: "list-loaded", threads: answer.threads });
     return answer.threads;
   }, []);
+
+  useLiveData(
+    [CHANGE_KEYS.threads],
+    async () => {
+      await reloadThreads();
+      return null;
+    },
+    [],
+    { initial: false },
+  );
 
   useEffect(() => {
     let active = true;

@@ -9,8 +9,8 @@ import type {
   UniqueIdentifier,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { CHANGE_KEYS, isWorkspaceStatus } from "@v2/contracts";
 import type { WorkspaceStatus } from "@v2/contracts";
-import { isWorkspaceStatus } from "@v2/contracts";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -21,6 +21,7 @@ import { WORKSPACE_STATUS_LABELS } from "./statusLabels";
 import type { WorkspaceCardWorkspace } from "./WorkspaceCard";
 
 import { moveWorkspaceAction } from "@/app/(app)/workspaces/actions";
+import { useOptionalChangesDispatch } from "@/src/ui/changes/ChangesProvider";
 
 export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[]) {
   const [query, setQuery] = useState("");
@@ -30,6 +31,7 @@ export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[])
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(0);
   const router = useRouter();
+  const announce = useOptionalChangesDispatch();
   const columnsRef = useRef(columns);
   const snapshotRef = useRef(columns);
   const moveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -128,7 +130,11 @@ export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[])
         setError(result.error);
       } else {
         setConfirmed((map) => new Map(map).set(move.workspaceId, move.status));
-        router.refresh();
+        if (announce !== null) {
+          announce([CHANGE_KEYS.workspaces, CHANGE_KEYS.workspace(move.workspaceId)]);
+        } else {
+          router.refresh();
+        }
       }
 
       setPending((count) => count - 1);

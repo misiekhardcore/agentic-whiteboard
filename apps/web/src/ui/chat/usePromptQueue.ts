@@ -14,7 +14,7 @@ import {
   sendQueuePromptNow,
 } from "@/src/ui/agent/chat-client";
 import type { ChatQueueItem } from "@/src/ui/agent/chat-client";
-import { useDataChanges } from "@/src/ui/changes/ChangesProvider";
+import { useLiveData } from "@/src/ui/changes/ChangesProvider";
 
 export function usePromptQueue({
   selectedId,
@@ -256,13 +256,16 @@ export function usePromptQueue({
     [applyQueue, pauseQueueIfItems, sendQueuedItem],
   );
 
-  useDataChanges(
+  useLiveData(
     [CHANGE_KEYS.queue],
-    useCallback(() => {
+    async () => {
       const threadId = queueThreadRef.current;
-      if (threadId === null) return;
-      void syncQueue(threadId, false);
-    }, [syncQueue]),
+      if (threadId === null) return null;
+      await syncQueue(threadId, false);
+      return null;
+    },
+    [],
+    { initial: false },
   );
 
   return {

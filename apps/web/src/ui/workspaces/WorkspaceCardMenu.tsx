@@ -7,6 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@konopskidev/ui/components/dropdown-menu";
+import { CHANGE_KEYS } from "@v2/contracts";
 import { Archive, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -17,6 +18,7 @@ import {
   deleteWorkspaceCardAction,
   setWorkspaceArchivedAction,
 } from "@/app/(app)/workspaces/actions";
+import { useOptionalChangesDispatch } from "@/src/ui/changes/ChangesProvider";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
 
 export function WorkspaceCardMenu({
@@ -27,6 +29,7 @@ export function WorkspaceCardMenu({
   onError?: (message: string) => void;
 }) {
   const router = useRouter();
+  const announce = useOptionalChangesDispatch();
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
   const archived = (workspace.archivedAt ?? null) !== null;
@@ -38,7 +41,11 @@ export function WorkspaceCardMenu({
         onError?.(result.error);
         return;
       }
-      router.refresh();
+      if (announce !== null) {
+        announce([CHANGE_KEYS.workspaces, CHANGE_KEYS.workspace(workspace.id)]);
+      } else {
+        router.refresh();
+      }
     });
   }
 
@@ -93,7 +100,11 @@ export function WorkspaceCardMenu({
             onError?.(result.error);
             return;
           }
-          router.refresh();
+          if (announce !== null) {
+            announce([CHANGE_KEYS.workspaces, CHANGE_KEYS.workspace(workspace.id)]);
+          } else {
+            router.refresh();
+          }
         }}
       />
     </>

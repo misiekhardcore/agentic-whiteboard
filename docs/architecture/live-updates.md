@@ -180,3 +180,14 @@ still shows a person their own writes at once; only other tabs wait for focus.
 - Per-row payloads, which would make the browser able to patch instead of
   re-read; they would also make a stale message able to show stale data.
 - Publishing from the browser for optimistic UI.
+
+## Client read standard
+
+Client-fetched reads use `useLiveData(keys, fetcher, deps, options)` in
+`ChangesProvider`. It owns the fetch, request ordering and the change
+subscription. Server-rendered views use `RefreshOnChanges`. Components do not
+call `router.refresh()` after a mutation; they announce keys with
+`useOptionalChangesDispatch()`.
+
+`apps/web/src/ui/changes/change-key-registry.ts` records which view reads
+which key.
