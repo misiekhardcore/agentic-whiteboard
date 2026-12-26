@@ -31,8 +31,6 @@ export async function applyBillingEvent(
     return { applied: false, reason: "duplicate" };
   }
 
-  let granted = false;
-
   try {
     switch (event.type) {
       case "subscription.changed": {
@@ -59,7 +57,14 @@ export async function applyBillingEvent(
             periodStart: event.currentPeriodStart,
             periodEnd: event.currentPeriodEnd,
           });
-          granted = true;
+
+          if (publishChanges !== undefined) {
+            try {
+              publishChanges(creditsChangeBatches(owner));
+            } catch (error) {
+              console.error("[changes] a billing change could not be published", error);
+            }
+          }
         }
         break;
       }
@@ -96,14 +101,6 @@ export async function applyBillingEvent(
   } catch (error) {
     await ledger.releaseEvent({ id: event.id });
     throw error;
-  }
-
-  if (granted && publishChanges !== undefined) {
-    try {
-      publishChanges(creditsChangeBatches(owner));
-    } catch (error) {
-      console.error("[changes] a billing change could not be published", error);
-    }
   }
 
   return { applied: true, reason: "applied" };
