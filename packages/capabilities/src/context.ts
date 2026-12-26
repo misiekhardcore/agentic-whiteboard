@@ -364,6 +364,40 @@ export type HelpSearchPort = {
   search(input: { query: string; limit: number; floor: number }): Promise<HelpPassageRecord[]>;
 };
 
+export type ActivityEntryRecord = {
+  id: string;
+  sequence: number;
+  surface: "WORKSPACE" | "DOC" | "CANVAS";
+  kind: string;
+  organizationId: string;
+  workspaceId: string | null;
+  workspaceName: string | null;
+  targetSurfaceId: string | null;
+  actorType: "PERSON" | "AGENT";
+  actorUserId: string | null;
+  actorName: string | null;
+  approvedByUserId: string | null;
+  approverName: string | null;
+  outcome: "SUCCEEDED" | "REFUSED" | "INVALID_INPUT" | "NOT_FOUND" | "FAILED";
+  durationMs: number | null;
+  runId: string | null;
+  proposalId: string | null;
+  summary: unknown;
+  details: Record<string, unknown> | null;
+  reverts: string | null;
+  createdAt: string;
+};
+
+export type ActivityReaderPort = {
+  list(input: { organizationId: string; [key: string]: unknown }): Promise<{
+    entries: ActivityEntryRecord[];
+    rows: ActivityEntryRecord[];
+    activity: ActivityEntryRecord[];
+    nextCursor: string | null;
+    total: number;
+  }>;
+};
+
 export type CapabilityContext = {
   actor: Actor;
   workspaces?: WorkspaceReader;
@@ -377,6 +411,10 @@ export type CapabilityContext = {
   mediaRows?: MediaRowStore;
   help?: HelpSearchPort;
   audit?: AuditRecorderPort;
+  activity?: ActivityReaderPort;
+  activities?: ActivityReaderPort;
+  activityReader?: ActivityReaderPort;
+  activitiesReader?: ActivityReaderPort;
   approvedByUserId?: string | null;
   proposalId?: string | null;
   publishChanges?: ChangesPublisher;

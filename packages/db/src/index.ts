@@ -110,6 +110,15 @@ export type {
   LlmUsageStore,
   LlmUsageStores,
 } from "./usage-store";
+export { createActivityStore, activityStores } from "./activity-store";
+export type {
+  ActivityDatabase,
+  ActivityEntry,
+  ActivityListInput,
+  ActivityListResult,
+  ActivityStore,
+  ActivityStores,
+} from "./activity-store";
 export { createWorkspaceStore } from "./workspace-store";
 export type {
   CreateWorkspaceResult,

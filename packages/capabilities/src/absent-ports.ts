@@ -24,6 +24,10 @@ export function callContext(context: CapabilityContext): ReadyContext {
     queues: context.queues ?? absentPorts.queues,
     media: context.media ?? absentPorts.media,
     mediaRows: context.mediaRows ?? absentPorts.mediaRows,
+    activity: context.activity ?? absentPorts.activity,
+    activities: context.activities ?? absentPorts.activities,
+    activityReader: context.activityReader ?? absentPorts.activityReader,
+    activitiesReader: context.activitiesReader ?? absentPorts.activitiesReader,
     help: context.help ?? absentPorts.help,
     audit: context.audit,
     approvedByUserId: context.approvedByUserId,
@@ -113,5 +117,17 @@ export const absentPorts = {
   },
   help: {
     search: absent,
+  },
+  activity: {
+    list: absent,
+  },
+  activities: {
+    list: absent,
+  },
+  activityReader: {
+    list: absent,
+  },
+  activitiesReader: {
+    list: absent,
   },
 };

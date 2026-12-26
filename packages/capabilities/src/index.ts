@@ -131,6 +131,15 @@ export { docSave } from "./capabilities/doc-save";
 export { helpSearch, HELP_RESULT_LIMIT, HELP_SIMILARITY_FLOOR } from "./capabilities/help-search";
 export type { HelpPassage } from "./capabilities/help-search";
 export { listWorkspaces } from "./capabilities/list-workspaces";
+export {
+  accountActivity,
+  activityList,
+  listAccountActivity,
+  listActivity,
+  listActivityEntries,
+  DEFAULT_ACTIVITY_PAGE,
+  MAX_ACTIVITY_PAGE,
+} from "./capabilities/list-activity";
 export { mediaCreate } from "./capabilities/media-create";
 export { mediaDelete } from "./capabilities/media-delete";
 export { mediaRead } from "./capabilities/media-read";
@@ -164,6 +173,8 @@ export type { WorkspaceLimit } from "./capabilities/workspace-limit";
 export { restoreWorkspace } from "./capabilities/workspace-restore";
 export type {
   OrganizationSummary,
+  ActivityEntryRecord,
+  ActivityReaderPort,
   AuditRecorderPort,
   AuditSubject,
   CapabilityContext,
