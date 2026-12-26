@@ -6,8 +6,6 @@ import { DatabaseSync } from "node:sqlite";
 import type { ContentOp, RoomRef } from "@v2/contracts";
 import type { RoomOwnerFixture } from "@v2/contracts/conformance";
 import { describeRoomOwnerContract } from "@v2/contracts/conformance";
-import type { CanvasRoomStateStore } from "@v2/db/canvas-room-state";
-import { createSqliteCanvasRoomStateStore } from "@v2/db/canvas-room-state";
 import { afterAll } from "vitest";
 
 import { createCanvasRoom } from "./canvas-owner";
@@ -74,17 +72,14 @@ const duplicateOps: ContentOp[] = [
 
 const invalidOps: ContentOp[] = [{ kind: "add-node", payload: {} }];
 
-function canvasOwnerFixture(store: "sqlite" | "memory"): () => RoomOwnerFixture {
+function canvasOwnerFixture(): () => RoomOwnerFixture {
   let roomNumber = 0;
 
   return () => {
     const roomId = `canvas-conformance-${roomNumber++}`;
     const directory = mkdtempSync(join(tmpdir(), "canvas-owner-"));
     const db = new DatabaseSync(join(directory, "room.db"));
-    const state: CanvasRoomStateStore =
-      store === "sqlite"
-        ? createSqliteCanvasRoomStateStore(db, roomId)
-        : createInMemoryCanvasRoomStateStore();
+    const state = createInMemoryCanvasRoomStateStore();
 
     const created = createCanvasRoom({ db, state, roomId, organizationId: "org-1" });
     cleanups.push(() => {
@@ -107,5 +102,4 @@ function canvasOwnerFixture(store: "sqlite" | "memory"): () => RoomOwnerFixture 
   };
 }
 
-describeRoomOwnerContract("the canvas room owner over SQLite", canvasOwnerFixture("sqlite"));
-describeRoomOwnerContract("the canvas room owner over memory", canvasOwnerFixture("memory"));
+describeRoomOwnerContract("the canvas room owner over memory", canvasOwnerFixture());

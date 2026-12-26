@@ -14,8 +14,8 @@ import {
   mintRoomToken as mintRoomTokenOriginal,
 } from "@v2/contracts";
 import type { ApplyMode } from "@v2/contracts";
-import { createSqliteCanvasRoomStateStore } from "@v2/db/canvas-room-state";
-import { createSqliteRoomLeaseStore } from "@v2/db/room-lease";
+import type { CanvasRoomStateStore } from "@v2/db/canvas-room-state";
+import type { RoomLeaseStore } from "@v2/db/room-lease";
 import { statusForRoomOwnerError } from "@v2/http";
 import type { Context } from "@v2/http/app";
 import { createApp, serviceAuth } from "@v2/http/app";
@@ -32,6 +32,8 @@ export type CanvasServiceOptions = {
   instanceId?: string;
   leaseSeconds?: number;
   port?: number;
+  stateStore: (roomId: string) => CanvasRoomStateStore;
+  leaseStore: RoomLeaseStore;
 };
 
 const DEFAULT_DATA_DIR = join(import.meta.dirname, "sync-data");
@@ -44,12 +46,15 @@ type RoomEntry = CanvasRoom & {
   leases: RoomLeases;
 };
 
-export function createCanvasService(options: CanvasServiceOptions = {}) {
+export function createCanvasService(options: CanvasServiceOptions) {
   const dataDir = options.dataDir ?? DEFAULT_DATA_DIR;
   const secret = options.secret ?? DEFAULT_SECRET;
   const instanceId = options.instanceId ?? `canvas-${process.pid}`;
   const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS;
   mkdirSync(dataDir, { recursive: true });
+
+  const resolvedStateStoreFactory = options.stateStore;
+  const resolvedLeaseStore = options.leaseStore;
 
   const rooms = new Map<string, RoomEntry>();
   const writeQueues = new Map<string, Promise<unknown>>();
@@ -82,13 +87,13 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
 
     const db = new DatabaseSync(join(dataDir, `${encodeURIComponent(roomId)}.db`));
     const leases = createRoomLeases({
-      store: createSqliteRoomLeaseStore({ db }),
+      store: resolvedLeaseStore,
       holder: instanceId,
       ttlSeconds: leaseSeconds,
       log: (message) => console.error(`[collab] ${message}`),
       onLost: closeRoom,
     });
-    const state = createSqliteCanvasRoomStateStore(db, roomId);
+    const state = resolvedStateStoreFactory(roomId);
 
     const claim = await leases.claim(roomId);
     if (!claim.ok) {

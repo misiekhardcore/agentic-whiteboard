@@ -56,14 +56,6 @@ function jsonObjectOf(value: unknown): Record<string, JsonValue> {
   );
 }
 
-function settled<Value>(run: () => Value): Promise<Value> {
-  try {
-    return Promise.resolve(run());
-  } catch (error) {
-    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
-  }
-}
-
 function pageId(parentId: string) {
   return PageRecordType.createId(
     parentId.startsWith("page:") ? parentId.slice("page:".length) : parentId,
@@ -126,7 +118,7 @@ export class TldrawCanvasRoom implements RoomOwnerPort {
     this.reference = { kind: "canvas", id: options.roomId, organizationId: options.organizationId };
   }
 
-  private held(room: RoomRef): CanvasRoomState {
+  private async held(room: RoomRef): Promise<CanvasRoomState> {
     if (room.kind !== this.reference.kind || room.id !== this.reference.id) {
       throw new RoomOwnerError(
         "not-found",
@@ -158,12 +150,13 @@ export class TldrawCanvasRoom implements RoomOwnerPort {
     return { shapes: this.shapes(), bindings: this.bindings() };
   }
 
-  snapshot(room: RoomRef): Promise<Snapshot> {
-    return settled(() => ({
+  async snapshot(room: RoomRef): Promise<Snapshot> {
+    const state = await this.held(room);
+    return {
       room: this.reference,
-      revision: revisionString(this.held(room).revision),
+      revision: revisionString(state.revision),
       content: this.content(),
-    }));
+    };
   }
 
   private async write(action: CanvasAction): Promise<void> {
@@ -183,7 +176,7 @@ export class TldrawCanvasRoom implements RoomOwnerPort {
   }
 
   async apply(input: ApplyInput): Promise<ApplyResult> {
-    const state = this.held(input.room);
+    const state = await this.held(input.room);
 
     if (state.revoked) {
       throw new RoomOwnerError("read-only", "This canvas room was revoked.");
@@ -211,7 +204,7 @@ export class TldrawCanvasRoom implements RoomOwnerPort {
     });
 
     if ((input.mode ?? "server") === "client") {
-      this.state.apply({ actionId: input.idempotencyKey, mode: "client" });
+      await this.state.apply({ actionId: input.idempotencyKey, mode: "client" });
       return {
         revision: revisionString(state.revision),
         applied: 0,
@@ -222,7 +215,7 @@ export class TldrawCanvasRoom implements RoomOwnerPort {
     }
 
     await this.write(action);
-    const saved = this.state.apply({ actionId: input.idempotencyKey, mode: "server" });
+    const saved = await this.state.apply({ actionId: input.idempotencyKey, mode: "server" });
 
     return {
       revision: revisionString(saved.revision),
@@ -231,34 +224,29 @@ export class TldrawCanvasRoom implements RoomOwnerPort {
     };
   }
 
-  ack(room: RoomRef, input: { actionId: string; revision: number }): Promise<AckResult> {
-    return settled(() => {
-      this.held(room);
-      const acked = this.state.ack(input);
-      if (acked === null) {
-        throw new RoomOwnerError("conflict", "That action is not waiting for this board.");
-      }
+  async ack(room: RoomRef, input: { actionId: string; revision: number }): Promise<AckResult> {
+    await this.held(room);
+    const acked = await this.state.ack(input);
+    if (acked === null) {
+      throw new RoomOwnerError("conflict", "That action is not waiting for this board.");
+    }
 
-      return { applied: true, revision: acked.revision };
-    });
+    return { applied: true, revision: acked.revision };
   }
 
-  save(room: RoomRef): Promise<SaveResult> {
-    return settled(() => ({ revision: revisionString(this.held(room).revision) }));
+  async save(room: RoomRef): Promise<SaveResult> {
+    const state = await this.held(room);
+    return { revision: revisionString(state.revision) };
   }
 
-  revoke(room: RoomRef): Promise<void> {
-    return settled(() => {
-      this.held(room);
-      this.state.revoke(true);
-    });
+  async revoke(room: RoomRef): Promise<void> {
+    await this.held(room);
+    await this.state.revoke(true);
   }
 
-  restore(room: RoomRef): Promise<void> {
-    return settled(() => {
-      this.held(room);
-      this.state.revoke(false);
-    });
+  async restore(room: RoomRef): Promise<void> {
+    await this.held(room);
+    await this.state.revoke(false);
   }
 
   close(): void {

@@ -64,6 +64,11 @@ describe("the document room owner's configuration", () => {
 describe("the canvas room owner's configuration", () => {
   it("refuses to start without its secret", () => {
     expect(() => resolveCanvasServiceConfig({})).toThrow(/CANVAS_SERVICE_SECRET/);
-    expect(resolveCanvasServiceConfig({ CANVAS_SERVICE_SECRET: "secret" }).port).toBe(3004);
+    expect(
+      resolveCanvasServiceConfig({
+        CANVAS_SERVICE_SECRET: "secret",
+        DATABASE_URL: "postgres://example",
+      }).port,
+    ).toBe(3004);
   });
 });
