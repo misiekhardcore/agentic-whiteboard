@@ -294,6 +294,23 @@ export const docRoomLease = pgTable(
   (table) => [index("doc_room_lease_expires_at_idx").on(table.expiresAt)],
 );
 
+export const canvasRoomState = pgTable("canvas_room_state", {
+  roomId: text("room_id").primaryKey(),
+  revision: integer("revision").notNull().default(1),
+  appliedJson: text("applied_json").notNull().default("{}"),
+  revoked: boolean("revoked").notNull().default(false),
+});
+
+export const canvasRoomLease = pgTable(
+  "canvas_room_lease",
+  {
+    roomId: text("room_id").primaryKey(),
+    holder: text("holder").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [index("canvas_room_lease_expires_at_idx").on(table.expiresAt)],
+);
+
 export const jwks = pgTable("jwks", {
   id: text("id").primaryKey(),
   publicKey: text("public_key").notNull(),
