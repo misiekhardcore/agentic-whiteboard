@@ -187,7 +187,7 @@ Client-fetched reads use `useLiveData(keys, fetcher, deps, options)` in
 `ChangesProvider`. It owns the fetch, request ordering and the change
 subscription. Server-rendered views use `RefreshOnChanges`. Components do not
 call `router.refresh()` after a mutation; they announce keys with
-`useOptionalChangesDispatch()`.
+`useChangesDispatch()`.
 
 `apps/web/src/ui/changes/change-key-registry.ts` records which view reads
 which key.

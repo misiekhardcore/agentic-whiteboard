@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
+import { ChangesProvider } from "@/src/ui/changes/ChangesProvider";
+
 import { WorkspaceCard } from "./WorkspaceCard";
 import type { WorkspaceCardWorkspace } from "./WorkspaceCard";
 
@@ -24,7 +26,11 @@ function card(overrides: Partial<WorkspaceCardWorkspace> = {}): WorkspaceCardWor
 }
 
 function textOf(workspace: WorkspaceCardWorkspace): string {
-  return renderToStaticMarkup(<WorkspaceCard workspace={workspace} />)
+  return renderToStaticMarkup(
+    <ChangesProvider>
+      <WorkspaceCard workspace={workspace} />
+    </ChangesProvider>,
+  )
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
 }
@@ -48,13 +54,21 @@ describe("WorkspaceCard", () => {
   });
 
   it("renders its own menu, so every surface has the same operations", () => {
-    const markup = renderToStaticMarkup(<WorkspaceCard workspace={card()} />);
+    const markup = renderToStaticMarkup(
+      <ChangesProvider>
+        <WorkspaceCard workspace={card()} />
+      </ChangesProvider>,
+    );
 
     expect(markup).toContain("Actions for Onboarding flow");
   });
 
   it("renders no stage when the surface states it, like a board column", () => {
-    const markup = renderToStaticMarkup(<WorkspaceCard workspace={card()} showStage={false} />);
+    const markup = renderToStaticMarkup(
+      <ChangesProvider>
+        <WorkspaceCard workspace={card()} showStage={false} />
+      </ChangesProvider>,
+    );
 
     expect(markup).not.toContain("Planning");
   });

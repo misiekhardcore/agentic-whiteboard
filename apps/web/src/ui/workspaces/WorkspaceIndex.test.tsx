@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
+import { ChangesProvider } from "@/src/ui/changes/ChangesProvider";
+
 import type { WorkspaceCardWorkspace } from "./WorkspaceCard";
 import { WorkspaceIndex } from "./WorkspaceIndex";
 
@@ -29,7 +31,11 @@ function card(
 }
 
 function textOf(workspaces: WorkspaceCardWorkspace[]): string {
-  return renderToStaticMarkup(<WorkspaceIndex workspaces={workspaces} />)
+  return renderToStaticMarkup(
+    <ChangesProvider>
+      <WorkspaceIndex workspaces={workspaces} />
+    </ChangesProvider>,
+  )
     .replace(/<[^>]+>/g, " ")
     .replace(/\s+/g, " ");
 }
@@ -68,7 +74,9 @@ describe("WorkspaceIndex", () => {
 
   it("keeps the search box and the count line", () => {
     const markup = renderToStaticMarkup(
-      <WorkspaceIndex workspaces={[card("1", "Alpha plan", "PLANNING")]} />,
+      <ChangesProvider>
+        <WorkspaceIndex workspaces={[card("1", "Alpha plan", "PLANNING")]} />
+      </ChangesProvider>,
     );
 
     expect(markup).toContain('placeholder="Search by name or description');
