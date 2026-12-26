@@ -55,30 +55,20 @@ export function createCanvasService(options: CanvasServiceOptions = {}) {
   const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS;
   mkdirSync(dataDir, { recursive: true });
 
-  let stateStoreFactory: ((roomId: string) => CanvasRoomStateStore) | undefined =
-    options.stateStore;
-  let leaseStore: RoomLeaseStore | undefined = options.leaseStore;
+  let stateStoreFactory = options.stateStore;
+  let leaseStore = options.leaseStore;
   let closeDatabase: (() => Promise<void>) | undefined;
-  if (options.databaseUrl !== undefined) {
-    if (stateStoreFactory === undefined || leaseStore === undefined) {
-      const created = createCanvasRoomStores(options.databaseUrl);
-      if (stateStoreFactory === undefined) {
-        stateStoreFactory = (roomId) => created.stateStore(roomId);
-      }
-      if (leaseStore === undefined) {
-        leaseStore = created.leases;
-      }
-      closeDatabase = created.close;
-    }
+  if (
+    options.databaseUrl !== undefined &&
+    (stateStoreFactory === undefined || leaseStore === undefined)
+  ) {
+    const created = createCanvasRoomStores(options.databaseUrl);
+    stateStoreFactory ??= (roomId) => created.stateStore(roomId);
+    leaseStore ??= created.leases;
+    closeDatabase = created.close;
   }
-
-  if (stateStoreFactory === undefined || leaseStore === undefined) {
-    throw new Error(
-      "createCanvasService requires a databaseUrl or injected state and lease stores",
-    );
-  }
-  const resolvedStateStoreFactory = stateStoreFactory;
-  const resolvedLeaseStore = leaseStore;
+  const resolvedStateStoreFactory = stateStoreFactory as (roomId: string) => CanvasRoomStateStore;
+  const resolvedLeaseStore = leaseStore as RoomLeaseStore;
 
   const rooms = new Map<string, RoomEntry>();
   const writeQueues = new Map<string, Promise<unknown>>();
