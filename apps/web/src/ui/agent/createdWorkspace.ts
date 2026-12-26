@@ -1,5 +1,8 @@
 import type { UIMessage } from "ai";
 
+import { toolNameOf } from "../tool-part";
+import type { ToolPart } from "../tool-part";
+
 export type CreatedWorkspace = { id: string; name: string };
 
 function workspaceOf(output: unknown): CreatedWorkspace | null {
@@ -20,18 +23,9 @@ export function createdWorkspacesOf(messages: readonly UIMessage[]): CreatedWork
 
   for (const message of messages) {
     for (const part of message.parts) {
-      const candidate: {
-        type: string;
-        toolName?: string;
-        state?: string;
-        output?: unknown;
-      } = part;
+      const candidate: ToolPart = part;
 
-      const toolName =
-        candidate.toolName ??
-        (candidate.type.startsWith("tool-") ? candidate.type.slice("tool-".length) : undefined);
-
-      if (toolName !== "workspace_create") continue;
+      if (toolNameOf(candidate) !== "workspace_create") continue;
       if (candidate.state !== "output-available") continue;
 
       const workspace = workspaceOf(candidate.output);

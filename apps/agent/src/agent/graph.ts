@@ -23,7 +23,7 @@ import {
   isGraphInterrupt,
 } from "@langchain/langgraph";
 import { isRecord } from "@v2/contracts";
-import type { Outcome, Plan, Refusal, Result } from "@v2/contracts";
+import type { Outcome, Refusal, Result } from "@v2/contracts";
 import type { UIMessageChunk } from "ai";
 
 import { createAgentNodes, toolCallsOf } from "./agents";
@@ -47,12 +47,12 @@ import {
   successCall,
   usageOf,
 } from "./model-usage";
-import { UPDATE_PLAN_TOOL, parsePlan } from "./plan";
 import { reasoningTextOf } from "./reasoning";
 import { AgentState, isAgentOutcome } from "./state";
 import type { AgentOutcome, AuthorityCheck } from "./state";
 import type { AgentRunContext, ToolCatalog, ToolResult } from "./tools";
 import { toAgentUiStream } from "./ui-stream";
+import { internalToolNamed } from "./wire";
 
 export { DASHBOARD_PROMPT, SYSTEM_PROMPT } from "./agents";
 export { limitKindOf, rateLimitDelayMs } from "./model-limits";
@@ -318,7 +318,7 @@ export function createAgentGraph(
     output: refused(error instanceof Error ? error.message : "The tool failed.", "unavailable"),
   });
 
-  const attempt = async (run: () => Promise<ToolResult>): Promise<ToolResult> => {
+  const attempt = async (run: () => Promise<ToolResult> | ToolResult): Promise<ToolResult> => {
     try {
       return await run();
     } catch (error) {
@@ -347,12 +347,10 @@ export function createAgentGraph(
 
     const target = { id: toolCallId, name: call.name };
 
-    if (call.name === UPDATE_PLAN_TOOL) {
-      const parsed = parsePlan(call.args);
-      const result: ToolResult = parsed.ok
-        ? { ok: true, output: { ok: true, ...parsed.plan } }
-        : { ok: false, output: refused(parsed.error, "invalid-input") };
-      return parsed.ok ? { ...finish(target, result), plan: parsed.plan } : finish(target, result);
+    const internal = internalToolNamed(call.name);
+    if (internal !== undefined) {
+      const result = await attempt(() => internal.run(call.args));
+      return finish(target, result);
     }
 
     let prepared: Awaited<ReturnType<ToolCatalog["prepare"]>>;
@@ -447,7 +445,6 @@ export type AgentTurn = {
 type TurnState = {
   messages?: BaseMessage[];
   outcome?: AgentOutcome | null;
-  plan?: Plan | null;
   __interrupt__?: unknown;
 };
 
@@ -492,15 +489,11 @@ async function prepareTurn(
     last !== undefined &&
     HumanMessage.isInstance(last) &&
     last.id === dependencies.run.messageId;
-  const resetPlan = {
-    plan: null,
-  };
   const input = reusesStoredPrompt
-    ? { outcome: null, ...resetPlan }
+    ? { outcome: null }
     : {
         messages: [new HumanMessage({ id: dependencies.run.messageId, content: text })],
         outcome: null,
-        ...resetPlan,
       };
 
   return { input };
@@ -621,7 +614,6 @@ export async function resumeAgentTurn(
 
 export type ThreadState = {
   messages: BaseMessage[];
-  plan: Plan | null;
 };
 
 export async function readThreadState(dependencies: AgentGraphDependencies): Promise<ThreadState> {
@@ -629,11 +621,7 @@ export async function readThreadState(dependencies: AgentGraphDependencies): Pro
   const snapshot = await graph.getState(configOf(dependencies));
   const state = turnState(snapshot);
 
-  return { messages: state.messages ?? [], plan: state.plan ?? null };
-}
-
-export async function readPlanState(dependencies: AgentGraphDependencies): Promise<Plan | null> {
-  return (await readThreadState(dependencies)).plan;
+  return { messages: state.messages ?? [] };
 }
 
 export async function readCheckpoint(dependencies: AgentGraphDependencies): Promise<BaseMessage[]> {

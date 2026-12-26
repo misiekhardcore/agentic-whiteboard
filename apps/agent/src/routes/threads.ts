@@ -89,7 +89,6 @@ export function threadsApp(service: AgentService) {
         {
           messages: new Overwrite(prefix),
           outcome: null,
-          plan: prefix.length === messages.length ? source.plan : null,
         },
       );
 
@@ -134,7 +133,6 @@ export function threadsApp(service: AgentService) {
         {
           messages: new Overwrite(kept),
           outcome: null,
-          plan: null,
         },
       );
 

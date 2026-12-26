@@ -3,10 +3,10 @@ import { AIMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
 import type { RunnableConfig } from "@langchain/core/runnables";
 
-import { UPDATE_PLAN_PROMPT } from "./plan";
 import { AgentState } from "./state";
 import type { AgentOutcome, AuthorityCheck } from "./state";
 import type { ToolCatalog } from "./tools";
+import { internalToolInstructions } from "./wire";
 
 export type ModelInvoker = {
   invoke(
@@ -34,7 +34,7 @@ export const SYSTEM_PROMPT = [
   "Use only shape ids a tool returned, never one you made up.",
   "Say a drawing is done only when a tool confirmed it.",
   "When the canvas is unavailable, tell the person instead of describing a drawing.",
-  UPDATE_PLAN_PROMPT,
+  ...internalToolInstructions(),
 ].join(" ");
 
 export const DASHBOARD_PROMPT = [

@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it } from "vitest";
 
-import { planOfMessage } from "./planOfMessage";
+import { isPlanToolPart, planOfMessage } from "./planOfMessage";
 
 const first = {
   title: "First plan",
@@ -20,25 +20,66 @@ function assistant(parts: UIMessage["parts"]): UIMessage {
   return { id: "assistant-1", role: "assistant", parts };
 }
 
+function historyPlanPart(plan: unknown, toolCallId: string): UIMessage["parts"][number] {
+  return {
+    type: "tool-update_plan",
+    toolCallId,
+    state: "output-available",
+    input: plan,
+    output: { ok: true, plan },
+  };
+}
+
+function streamingPlanPart(plan: unknown, toolCallId: string): UIMessage["parts"][number] {
+  return {
+    type: "dynamic-tool",
+    toolName: "update_plan",
+    toolCallId,
+    state: "input-available",
+    input: plan,
+  };
+}
+
 describe("the plan of a chat message", () => {
-  it("returns the newest plan when several arrive for one message", () => {
+  it("returns the newest plan when several update_plan calls arrive for one message", () => {
     const message = assistant([
-      { type: "data-plan", data: first },
+      historyPlanPart(first, "plan-1"),
       { type: "text", text: "Working." },
-      { type: "data-plan", data: newest },
+      historyPlanPart(newest, "plan-2"),
     ]);
 
     expect(planOfMessage(message)).toEqual(newest);
   });
 
-  it("returns the stored plan carried by a message", () => {
-    expect(planOfMessage(assistant([{ type: "data-plan", data: newest }]))).toEqual(newest);
+  it("reads the plan from a streamed dynamic tool part", () => {
+    expect(planOfMessage(assistant([streamingPlanPart(newest, "plan-1")]))).toEqual(newest);
   });
 
-  it("returns null when the message has no valid plan", () => {
+  it("returns null when the message has no valid update_plan call", () => {
     expect(planOfMessage(assistant([{ type: "text", text: "Hello" }]))).toBeNull();
     expect(
-      planOfMessage(assistant([{ type: "data-plan", data: { title: "Bad", steps: [] } }])),
+      planOfMessage(
+        assistant([
+          historyPlanPart({ title: "Bad", steps: [] }, "plan-1"),
+          streamingPlanPart(
+            {
+              title: "Two running",
+              steps: [
+                { title: "One", status: "running" },
+                { title: "Two", status: "running" },
+              ],
+            },
+            "plan-2",
+          ),
+        ]),
+      ),
     ).toBeNull();
+  });
+
+  it("recognises plan tool parts in both the history and stream forms", () => {
+    expect(isPlanToolPart(historyPlanPart(newest, "plan-1"))).toBe(true);
+    expect(isPlanToolPart(streamingPlanPart(newest, "plan-1"))).toBe(true);
+    expect(isPlanToolPart({ type: "tool-doc_read", toolCallId: "call-1" })).toBe(false);
+    expect(isPlanToolPart({ type: "text" })).toBe(false);
   });
 });

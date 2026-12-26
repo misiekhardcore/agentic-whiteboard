@@ -128,6 +128,14 @@ describe("a chat message rendered with the AI Elements components", () => {
   });
 
   it("renders the plan trace at the top of the turn before its other parts", () => {
+    const plan = {
+      title: "Billing plan",
+      steps: [
+        { title: "Read the document", status: "done" as const },
+        { title: "Update billing", status: "running" as const },
+        { title: "Confirm", status: "pending" as const },
+      ],
+    };
     const planned = {
       id: "assistant-plan",
       role: "assistant",
@@ -138,15 +146,11 @@ describe("a chat message rendered with the AI Elements components", () => {
           state: "done",
         },
         {
-          type: "data-plan",
-          data: {
-            title: "Billing plan",
-            steps: [
-              { title: "Read the document", status: "done" },
-              { title: "Update billing", status: "running" },
-              { title: "Confirm", status: "pending" },
-            ],
-          },
+          type: "tool-update_plan",
+          toolCallId: "plan-1",
+          state: "output-available",
+          input: plan,
+          output: { ok: true, plan },
         },
         { type: "text", text: "All done.", state: "done" },
       ],
@@ -159,6 +163,7 @@ describe("a chat message rendered with the AI Elements components", () => {
     expect(html).toContain("Read the document");
     expect(html).toContain("Update billing");
     expect(html).toContain("Confirm");
+    expect(html).not.toContain("update_plan");
     expect(html.indexOf('data-slot="plan"')).toBeLessThan(html.indexOf('data-slot="reasoning"'));
   });
 });

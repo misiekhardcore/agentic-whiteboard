@@ -1,11 +1,8 @@
 import { AIMessage, HumanMessage, ToolMessage } from "@langchain/core/messages";
 import type { BaseMessage } from "@langchain/core/messages";
-import { isPlan } from "@v2/contracts";
-import type { Plan } from "@v2/contracts";
 import { isToolUIPart } from "ai";
 import type { UIDataTypes, UIMessage, UIMessagePart, UITools } from "ai";
 
-import { UPDATE_PLAN_TOOL } from "./plan";
 import { reasoningTextOf } from "./reasoning";
 
 type UiPart = UIMessagePart<UIDataTypes, UITools>;
@@ -84,11 +81,8 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
   let generated = 0;
   const nextId = () => `checkpoint-${(generated += 1)}`;
 
-  let currentPlan: Plan | null = null;
-
   for (const message of messages) {
     if (HumanMessage.isInstance(message)) {
-      currentPlan = null;
       rendered.push({
         id: message.id ?? nextId(),
         role: "user",
@@ -99,12 +93,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
 
     if (!AIMessage.isInstance(message)) continue;
 
-    const planForThis = currentPlan;
-    const planPart: UiPart | null =
-      planForThis !== null && isPlan(planForThis) ? { type: "data-plan", data: planForThis } : null;
     const parts: UiPart[] = [];
-
-    if (planPart !== null) parts.push(planPart);
 
     const reasoning = reasoningTextOf(message);
     if (reasoning.length > 0) {
@@ -114,9 +103,6 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
     for (const call of message.tool_calls ?? []) {
       const callId = call.id ?? "";
       parts.push(toolPart(callId, call.name, call.args, results.get(callId)));
-      if (call.name === UPDATE_PLAN_TOOL && isPlan(call.args)) {
-        currentPlan = call.args;
-      }
     }
 
     const text = message.text;
@@ -125,10 +111,7 @@ export function toUiMessages(messages: readonly BaseMessage[]): UIMessage[] {
 
     const previous = rendered.at(-1);
     if (previous !== undefined && previous.role === "assistant") {
-      const rest = planPart === null ? parts : parts.slice(1);
-      const withoutPlan = previous.parts.filter((part) => part.type !== "data-plan");
-      previous.parts =
-        planPart === null ? [...previous.parts, ...rest] : [planPart, ...withoutPlan, ...rest];
+      previous.parts = [...previous.parts, ...parts];
       continue;
     }
 

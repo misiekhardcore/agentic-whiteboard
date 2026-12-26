@@ -91,7 +91,7 @@ describe("the checkpoint-to-UI converter", () => {
     ]);
   });
 
-  it("shows the plan from an update_plan call on the following reply", () => {
+  it("keeps an update_plan call as a normal tool part on the merged reply", () => {
     const plan = {
       title: "Billing plan",
       steps: [{ title: "Read the document", status: "done" as const }],
@@ -106,16 +106,46 @@ describe("the checkpoint-to-UI converter", () => {
       new ToolMessage({
         tool_call_id: "plan-1",
         name: "update_plan",
-        content: JSON.stringify({ ok: true, ...plan }),
+        content: JSON.stringify({ ok: true, plan }),
       }),
       new AIMessage({ id: "m-3", content: "It is done." }),
     ];
 
-    expect(toUiMessages(messages).at(1)?.parts[0]).toEqual({ type: "data-plan", data: plan });
-    expect(toUiMessages(messages).at(1)?.parts).toContainEqual({
-      type: "text",
-      text: "It is done.",
+    const parts = toUiMessages(messages).at(1)?.parts;
+    expect(parts).toContainEqual({
+      type: "tool-update_plan",
+      toolCallId: "plan-1",
+      toolName: "update_plan",
+      state: "output-available",
+      input: plan,
+      output: { ok: true, plan },
     });
+    expect(parts).toContainEqual({ type: "text", text: "It is done." });
+    expect(parts?.some((part) => part.type === "data-plan")).toBe(false);
+  });
+
+  it("keeps the plan tool part when the turn stops right after update_plan", () => {
+    const plan = {
+      title: "Billing plan",
+      steps: [{ title: "Read the document", status: "running" as const }],
+    };
+    const messages = [
+      new HumanMessage({ id: "m-1", content: "Plan it." }),
+      new AIMessage({
+        id: "m-2",
+        content: "",
+        tool_calls: [{ id: "plan-1", name: "update_plan", args: plan }],
+      }),
+      new ToolMessage({
+        tool_call_id: "plan-1",
+        name: "update_plan",
+        content: JSON.stringify({ ok: true, plan }),
+      }),
+    ];
+
+    expect(toUiMessages(messages).at(1)?.parts).toContainEqual(
+      expect.objectContaining({ type: "tool-update_plan", input: plan }),
+    );
   });
 
   it("shows the panel artifact whole while the model reads the trimmed content", () => {

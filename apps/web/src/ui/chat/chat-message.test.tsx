@@ -178,12 +178,25 @@ describe("a chat message", () => {
       id: "assistant-plan",
       role: "assistant",
       parts: [
-        { type: "data-plan", data: firstPlan },
-        { type: "data-plan", data: newestPlan },
+        {
+          type: "tool-update_plan",
+          toolCallId: "plan-1",
+          state: "output-available",
+          input: firstPlan,
+          output: { ok: true, plan: firstPlan },
+        },
+        {
+          type: "tool-update_plan",
+          toolCallId: "plan-2",
+          state: "output-available",
+          input: newestPlan,
+          output: { ok: true, plan: newestPlan },
+        },
         { type: "text", text: "Working." },
       ],
     } satisfies UIMessage;
 
+    expect(markupOf(planned)).not.toContain("update_plan");
     renderToStaticMarkup(<ChatMessage message={planned} streaming />);
     expect(plans.at(-1)?.props).toMatchObject({
       title: "Billing plan",

@@ -15,7 +15,7 @@ import { isToolUIPart } from "ai";
 import type { UIMessage } from "ai";
 
 import { actionTextOf } from "./agent-transcript";
-import { planOfMessage } from "./planOfMessage";
+import { isPlanToolPart, planOfMessage } from "./planOfMessage";
 
 async function copyMessage(value: string): Promise<void> {
   await navigator.clipboard.writeText(value);
@@ -98,6 +98,7 @@ export function ChatMessage({
             }
 
             if (isToolUIPart(part)) {
+              if (isPlanToolPart(part)) return null;
               if (part.state !== "approval-requested") return <Tool key={index} part={part} />;
 
               return (
