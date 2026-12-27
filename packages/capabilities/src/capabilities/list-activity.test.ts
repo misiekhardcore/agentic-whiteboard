@@ -1,15 +1,10 @@
 import type { Actor } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 
-import { absentPorts } from "../absent-ports";
 import type { ActivityEntryRecord, CapabilityContext } from "../context";
 import { invoke } from "../invoke";
 
-import {
-  DEFAULT_ACTIVITY_PAGE,
-  listActivity,
-  MAX_ACTIVITY_PAGE,
-} from "./list-activity";
+import { DEFAULT_ACTIVITY_PAGE, listActivity, MAX_ACTIVITY_PAGE } from "./list-activity";
 
 const person: Actor = {
   memberId: "member-1",
@@ -62,18 +57,12 @@ function readerResult(rows: ActivityEntryRecord[] = [entry()]) {
   };
 }
 
-function allowMembership() {
-  return { membership: () => Promise.resolve({ role: "owner" }) };
-}
-
 function context(
   actor: Actor,
   reader: { list: (input: unknown) => Promise<unknown> } | undefined,
-  organizations?: CapabilityContext["organizations"],
 ): CapabilityContext {
   return {
     actor,
-    organizations: organizations === undefined ? allowMembership() : organizations,
     activity: reader as never,
   };
 }
@@ -116,23 +105,13 @@ describe("activity_list", () => {
     expect(list).toHaveBeenCalledWith(expect.objectContaining({ organizationId: "org-1" }));
   });
 
-  it("refuses a non-member via the organization gateway", async () => {
-    const list = vi.fn(() => Promise.resolve(readerResult()));
-    const result = await invoke(
-      listActivity,
-      context(person, { list }, { membership: () => Promise.resolve(null) }),
-      {},
-    );
-
-    expect(result).toMatchObject({ ok: false, code: "not-found" });
-    expect(list).not.toHaveBeenCalled();
-  });
-
   it("filters by a single surface", async () => {
     const list = vi.fn(() => Promise.resolve(readerResult()));
     await invoke(listActivity, context(person, { list }), { surface: "DOC" });
 
-    expect(list).toHaveBeenCalledWith(expect.objectContaining({ surface: "DOC", surfaces: ["DOC"] }));
+    expect(list).toHaveBeenCalledWith(
+      expect.objectContaining({ surface: "DOC", surfaces: ["DOC"] }),
+    );
   });
 
   it("filters by an array of surfaces", async () => {
@@ -177,14 +156,8 @@ describe("activity_list", () => {
     await invoke(listActivity, context(person, { list }), { actorUserId: "user-2" });
     await invoke(listActivity, context(person, { list }), { actorUserId: null });
 
-    expect(list).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ actorUserId: "user-2" }),
-    );
-    expect(list).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ actorUserId: undefined }),
-    );
+    expect(list).toHaveBeenNthCalledWith(1, expect.objectContaining({ actorUserId: "user-2" }));
+    expect(list).toHaveBeenNthCalledWith(2, expect.objectContaining({ actorUserId: undefined }));
   });
 
   it("honours a page size and cursor", async () => {

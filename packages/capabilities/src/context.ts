@@ -412,9 +412,6 @@ export type CapabilityContext = {
   help?: HelpSearchPort;
   audit?: AuditRecorderPort;
   activity?: ActivityReaderPort;
-  activities?: ActivityReaderPort;
-  activityReader?: ActivityReaderPort;
-  activitiesReader?: ActivityReaderPort;
   approvedByUserId?: string | null;
   proposalId?: string | null;
   publishChanges?: ChangesPublisher;

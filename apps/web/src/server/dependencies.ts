@@ -34,7 +34,6 @@ export type AppDependencies = {
   media: MediaStoragePort;
   mediaRows: MediaRowStore;
   activity?: ActivityStore;
-  activities?: ActivityStore;
   audit?: AuditRecorder;
 };
 
@@ -76,7 +75,6 @@ export function getDependencies(): AppDependencies {
     media: mediaStorage(),
     mediaRows,
     activity: activityStore,
-    activities: activityStore,
     audit: workspaceStore.audit,
   };
   cached = dependencies;

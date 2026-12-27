@@ -2,7 +2,7 @@ import { AUDIT_OUTCOMES, AUDIT_SURFACES } from "@v2/contracts";
 import { z } from "zod";
 
 import { can } from "../can";
-import type { ActivityEntryRecord, ActivityReaderPort } from "../context";
+import type { ActivityEntryRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
@@ -47,23 +47,14 @@ export const listActivity = defineCapability<
     limit: z.number().int().min(1).max(MAX_ACTIVITY_PAGE).optional(),
     cursor: z.string().min(1).optional(),
   }),
-  authorize: async (context) => {
+  authorize: (context) => {
     const organizationId = context.actor.organizationId;
-
-    if (context.organizations !== undefined) {
-      const membership = await context.organizations.membership?.({
-        organizationId,
-        userId: context.actor.userId,
-      });
-      if (context.organizations.membership !== undefined && membership === null) return null;
-    }
 
     const resource = { organizationId, archived: false };
     return can(context.actor, "workspace_read", resource) ? { organizationId } : null;
   },
   run: async (context, input, scope) => {
-    const reader: ActivityReaderPort | undefined =
-      context.activity ?? context.activities ?? context.activityReader ?? context.activitiesReader;
+    const reader = context.activity;
 
     if (reader === undefined) {
       return refusal("not-found", "Activity is not available.");

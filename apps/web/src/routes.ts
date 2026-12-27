@@ -10,7 +10,6 @@ export const routes = {
   dashboardOrganization: "/dashboard/organization",
   dashboardBilling: "/dashboard/billing",
   dashboardBillingInvoices: "/dashboard/billing/invoices",
-  dashboardActivity: "/dashboard/activity",
   activity: "/activity",
 
   workspaces: "/workspaces",

@@ -21,12 +21,12 @@ export async function loadActivityIndex(
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const result = await invoke(listActivity, capabilityContext(session), {
-      ...(options.surface === undefined ? {} : { surface: options.surface }),
-      ...(options.actor === undefined ? {} : { actor: options.actor }),
-      ...(options.agentOnly === undefined ? {} : { agentOnly: options.agentOnly }),
-      ...(options.outcome === undefined ? {} : { outcome: options.outcome }),
-      ...(options.limit === undefined ? {} : { limit: options.limit }),
-      ...(cursor === undefined ? {} : { cursor }),
+      surface: options.surface,
+      actor: options.actor,
+      agentOnly: options.agentOnly,
+      outcome: options.outcome,
+      limit: options.limit,
+      cursor,
     });
 
     if (!result.ok) {
