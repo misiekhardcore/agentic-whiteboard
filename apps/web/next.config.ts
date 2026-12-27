@@ -27,7 +27,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  ...(allowedDevOrigins === undefined ? {} : { allowedDevOrigins }),
+  allowedDevOrigins,
 };
 
 export default nextConfig;

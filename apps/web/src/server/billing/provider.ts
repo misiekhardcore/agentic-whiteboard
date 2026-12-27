@@ -376,7 +376,7 @@ export function createStripeProvider(options: StripeProviderOptions): BillingPro
           mode: "subscription",
           ui_mode: "embedded_page",
           redirect_on_completion: "if_required",
-          ...(customerId === null ? {} : { customer: customerId }),
+          customer: customerId ?? undefined,
           client_reference_id: `${owner.ownerType}:${owner.ownerId}`,
           line_items: [{ price: priceId, quantity: seats }],
           metadata,

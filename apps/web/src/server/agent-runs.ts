@@ -428,15 +428,14 @@ export async function forwardTurn(
             },
           );
 
-    return new Response(body, {
-      status: 200,
-      headers: {
-        "content-type": "text/event-stream; charset=utf-8",
-        "cache-control": "no-store, no-transform",
-        "x-agent-run-id": runId,
-        ...(marker === null ? {} : { "x-vercel-ai-ui-message-stream": marker }),
-      },
-    });
+    const headers: Record<string, string> = {
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-store, no-transform",
+      "x-agent-run-id": runId,
+    };
+    if (marker !== null) headers["x-vercel-ai-ui-message-stream"] = marker;
+
+    return new Response(body, { status: 200, headers });
   }
 
   if (session !== undefined) await settleRunCredits(session, runId);

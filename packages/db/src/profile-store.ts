@@ -107,13 +107,13 @@ export function createProfileStore(source: DatabaseSource): ProfileStore {
 
     async updatePreferences({ userId, preferences }) {
       const { theme, timeZone, readAloud, readAloudVoice } = preferences;
+      const changes: Partial<Preferences> = {};
+      if (theme !== undefined) changes.theme = theme;
+      if (timeZone !== undefined) changes.timeZone = timeZone;
+      if (readAloud !== undefined) changes.readAloud = readAloud;
+      if (readAloudVoice !== undefined) changes.readAloudVoice = readAloudVoice;
 
-      await upsertSettings(userId, {
-        ...(theme === undefined ? {} : { theme }),
-        ...(timeZone === undefined ? {} : { timeZone }),
-        ...(readAloud === undefined ? {} : { readAloud }),
-        ...(readAloudVoice === undefined ? {} : { readAloudVoice }),
-      });
+      await upsertSettings(userId, changes);
     },
 
     async organizations(userId) {

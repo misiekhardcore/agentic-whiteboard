@@ -8,8 +8,8 @@ import type {
   WorkspaceReader,
 } from "@v2/capabilities";
 import type { AuditRecorder, MediaStoragePort, RoomOwnerPort } from "@v2/contracts";
-import { createMediaStore, createWorkspaceStore } from "@v2/db";
-import type { MediaStore, WorkspaceStore } from "@v2/db";
+import { createActivityStore, createMediaStore, createWorkspaceStore } from "@v2/db";
+import type { ActivityStores, MediaStore, WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
 import type { RoomService } from "@v2/room-client";
 
@@ -33,6 +33,7 @@ export type AppDependencies = {
   queues: ChatQueueStore;
   media: MediaStoragePort;
   mediaRows: MediaRowStore;
+  activity?: ActivityStores;
   audit?: AuditRecorder;
 };
 
@@ -53,6 +54,8 @@ export function getDependencies(): AppDependencies {
   const mediaRows = mediaStore ?? createMediaStore(databaseHandle);
   mediaStore = mediaRows;
 
+  const activityStore = createActivityStore(databaseHandle);
+
   const workspaces: WorkspaceReader = workspaceStore;
 
   const doc = resolveDocService();
@@ -71,6 +74,7 @@ export function getDependencies(): AppDependencies {
     queues: queueGateway(),
     media: mediaStorage(),
     mediaRows,
+    activity: activityStore,
     audit: workspaceStore.audit,
   };
   cached = dependencies;

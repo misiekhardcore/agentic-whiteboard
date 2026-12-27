@@ -107,9 +107,10 @@ export function chatModelFromCredentials(
       temperature: 0,
       streamUsage: true,
       ...maxRetries,
-      ...(options.reasoningEffort === undefined
-        ? {}
-        : { modelKwargs: { reasoning_effort: options.reasoningEffort } }),
+      modelKwargs:
+        options.reasoningEffort === undefined
+          ? undefined
+          : { reasoning_effort: options.reasoningEffort },
     });
   }
 
@@ -136,7 +137,7 @@ export function chatModelFromCredentials(
       baseUrl: credentials.baseUrl,
       streamUsage: true,
       ...maxRetries,
-      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+      reasoningEffort,
     });
   }
 
@@ -147,8 +148,9 @@ export function chatModelFromCredentials(
     streamUsage: true,
     configuration: { baseURL: credentials.baseUrl },
     ...maxRetries,
-    ...(options.reasoningEffort === undefined
-      ? {}
-      : { modelKwargs: { reasoning_effort: options.reasoningEffort } }),
+    modelKwargs:
+      options.reasoningEffort === undefined
+        ? undefined
+        : { reasoning_effort: options.reasoningEffort },
   });
 }

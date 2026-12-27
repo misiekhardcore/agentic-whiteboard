@@ -66,15 +66,15 @@ function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): Focu
   switch (shape.type) {
     case "geo": {
       const geo = isCanvasGeo(props.geo) ? props.geo : undefined;
-      return {
+      const geoShape = {
         ...base,
-        type: "geo",
+        type: "geo" as const,
         w: numberProp(props.w),
         h: numberProp(props.h),
-        ...(geo === undefined ? {} : { geo }),
         text,
         color,
       };
+      return geo === undefined ? geoShape : { ...geoShape, geo };
     }
     case "text":
       return { ...base, type: "text", w: numberProp(props.w), text: text ?? "", color };
@@ -90,8 +90,8 @@ function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): Focu
       return {
         ...base,
         type: "arrow",
-        ...(start === undefined ? {} : { fromId: canvasShapeName(start) }),
-        ...(end === undefined ? {} : { toId: canvasShapeName(end) }),
+        fromId: start === undefined ? undefined : canvasShapeName(start),
+        toId: end === undefined ? undefined : canvasShapeName(end),
         text,
         color,
       };

@@ -40,6 +40,7 @@ import { docRead } from "./capabilities/doc-read";
 import { docReplace } from "./capabilities/doc-replace";
 import { docSave } from "./capabilities/doc-save";
 import { helpSearch } from "./capabilities/help-search";
+import { listActivity } from "./capabilities/list-activity";
 import { listWorkspaces } from "./capabilities/list-workspaces";
 import { mediaCreate } from "./capabilities/media-create";
 import { mediaDelete } from "./capabilities/media-delete";
@@ -74,6 +75,7 @@ export const capabilities = [
   runBudgetRead,
   runReserve,
   runSettle,
+  listActivity,
   listWorkspaces,
   readWorkspace,
   createWorkspace,

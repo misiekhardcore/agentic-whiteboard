@@ -1,4 +1,5 @@
 import type {
+  ActivityEntryRecord,
   Actor,
   AuditActorType,
   AuditRecorder,
@@ -364,6 +365,16 @@ export type HelpSearchPort = {
   search(input: { query: string; limit: number; floor: number }): Promise<HelpPassageRecord[]>;
 };
 
+export type { ActivityEntryRecord } from "@v2/contracts";
+
+export type ActivityReaderPort = {
+  list(input: { organizationId: string; [key: string]: unknown }): Promise<{
+    entries: ActivityEntryRecord[];
+    nextCursor: string | null;
+    total: number;
+  }>;
+};
+
 export type CapabilityContext = {
   actor: Actor;
   workspaces?: WorkspaceReader;
@@ -377,6 +388,7 @@ export type CapabilityContext = {
   mediaRows?: MediaRowStore;
   help?: HelpSearchPort;
   audit?: AuditRecorderPort;
+  activity?: ActivityReaderPort;
   approvedByUserId?: string | null;
   proposalId?: string | null;
   publishChanges?: ChangesPublisher;

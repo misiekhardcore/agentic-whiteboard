@@ -36,6 +36,12 @@ function markup(): string {
 const description = "Archive a workspace; its document becomes read-only.";
 
 function approvalMarkup(unavailableReason: string | null): string {
+  const approval: { id: string; descriptor: string; unavailableReason?: string } = {
+    id: "call_approval",
+    descriptor: description,
+  };
+  if (unavailableReason !== null) approval.unavailableReason = unavailableReason;
+
   const message = {
     id: "assistant-approval",
     role: "assistant",
@@ -45,11 +51,7 @@ function approvalMarkup(unavailableReason: string | null): string {
         toolCallId: "call_approval",
         state: "approval-requested",
         input: { workspaceId: "ws-1" },
-        approval: {
-          id: "call_approval",
-          descriptor: description,
-          ...(unavailableReason === null ? {} : { unavailableReason }),
-        },
+        approval,
       },
     ],
   } satisfies UIMessage;
