@@ -52,7 +52,6 @@ export type AuditSummary = {
 
 export type ActivityEntryRecord = {
   id: string;
-  sequence: number;
   surface: AuditSurface;
   kind: string;
   organizationId: string;

@@ -23,7 +23,6 @@ const agent: Actor = {
 function entry(overrides: Partial<ActivityEntryRecord> = {}): ActivityEntryRecord {
   return {
     id: "act-1",
-    sequence: 1,
     surface: "DOC",
     kind: "doc_write",
     organizationId: "org-1",

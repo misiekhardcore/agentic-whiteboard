@@ -1,10 +1,6 @@
-import type {
-  ActivityEntryRecord,
-  AuditActorType,
-  AuditOutcome,
-  AuditSurface,
-} from "@v2/contracts";
-import { desc, eq } from "drizzle-orm";
+import type { ActivityEntryRecord } from "@v2/contracts";
+import { isAuditActorType, isAuditOutcome, isAuditSurface } from "@v2/contracts";
+import { and, count, desc, eq, inArray, lt, or } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { alias } from "drizzle-orm/pg-core";
 
@@ -14,7 +10,7 @@ import { user, workspace, workspaceActivity } from "./schema";
 
 export type ActivityDatabase = NodePgDatabase<Record<string, unknown>>;
 
-export type ActivityReaderInput = {
+export type ActivityListInput = {
   organizationId: string;
   surface?: string | string[];
   actor?: string;
@@ -30,55 +26,84 @@ export type ActivityListResult = {
   total: number;
 };
 
-export type ActivityStore = {
-  list(input: ActivityReaderInput): Promise<ActivityListResult>;
+export type ActivityStores = {
+  list(input: ActivityListInput): Promise<ActivityListResult>;
 };
 
-export type ActivityStores = ActivityStore & { close(): Promise<void> };
+export type ActivityStore = ActivityStores & {
+  close(): Promise<void>;
+};
+
+type CursorPosition = {
+  createdAt: Date;
+  sequence: number;
+};
 
 const approver = alias(user, "approver");
 
-function isAuditSurface(value: string): value is AuditSurface {
-  return value === "WORKSPACE" || value === "DOC" || value === "CANVAS";
-}
-
-function isAuditOutcome(value: string): value is AuditOutcome {
-  return (
-    value === "SUCCEEDED" ||
-    value === "REFUSED" ||
-    value === "INVALID_INPUT" ||
-    value === "NOT_FOUND" ||
-    value === "FAILED"
-  );
-}
-
-function isAuditActorType(value: string): value is AuditActorType {
-  return value === "PERSON" || value === "AGENT";
-}
-
-function cursorOf(entry: ActivityEntryRecord): string {
-  return `${entry.createdAt}|${entry.id}`;
-}
-
-function startAfter(entries: readonly ActivityEntryRecord[], cursor: string): number | null {
-  const separator = cursor.indexOf("|");
+function parseCursor(cursor: string): CursorPosition | null {
+  const separator = cursor.lastIndexOf("|");
   if (separator <= 0 || separator === cursor.length - 1) return null;
 
-  const at = cursor.slice(0, separator);
-  const id = cursor.slice(separator + 1);
-  if (Number.isNaN(Date.parse(at))) return null;
+  const timestamp = Date.parse(cursor.slice(0, separator));
+  const sequence = Number(cursor.slice(separator + 1));
+  if (Number.isNaN(timestamp) || !Number.isInteger(sequence) || sequence < 1) return null;
 
-  const exact = entries.findIndex((one) => one.id === id && one.createdAt === at);
-  if (exact !== -1) return exact + 1;
-
-  const next = entries.findIndex((one) => Date.parse(one.createdAt) < Date.parse(at));
-  return next === -1 ? null : next;
+  return { createdAt: new Date(timestamp), sequence };
 }
 
-export function activityStores(database: ActivityDatabase): ActivityStore {
+function cursorOf(row: CursorPosition): string {
+  return `${row.createdAt.toISOString()}|${row.sequence}`;
+}
+
+export function activityStores(database: ActivityDatabase): ActivityStores {
   return {
     async list(input) {
       const limit = Math.max(1, Math.min(100, input.limit ?? 20));
+      const filters = [eq(workspaceActivity.organizationId, input.organizationId)];
+
+      if (input.surface !== undefined) {
+        const requested = Array.isArray(input.surface) ? input.surface : [input.surface];
+        const surfaces = requested.filter(isAuditSurface);
+        if (surfaces.length === 0) return { entries: [], nextCursor: null, total: 0 };
+        filters.push(inArray(workspaceActivity.surface, surfaces));
+      }
+
+      if (input.actor !== undefined) {
+        filters.push(eq(workspaceActivity.actorUserId, input.actor));
+      }
+
+      if (input.agentOnly === true) {
+        filters.push(eq(workspaceActivity.actorType, "AGENT"));
+      }
+
+      if (input.outcome !== undefined) {
+        if (!isAuditOutcome(input.outcome)) return { entries: [], nextCursor: null, total: 0 };
+        filters.push(eq(workspaceActivity.outcome, input.outcome));
+      }
+
+      const [totalRow] = await database
+        .select({ value: count() })
+        .from(workspaceActivity)
+        .where(and(...filters));
+      const total = Number(totalRow?.value ?? 0);
+      if (total === 0) return { entries: [], nextCursor: null, total };
+
+      const position = input.cursor === undefined ? null : parseCursor(input.cursor);
+      if (input.cursor !== undefined && position === null) {
+        return { entries: [], nextCursor: null, total };
+      }
+
+      const after =
+        position === null
+          ? undefined
+          : or(
+              lt(workspaceActivity.createdAt, position.createdAt),
+              and(
+                eq(workspaceActivity.createdAt, position.createdAt),
+                lt(workspaceActivity.sequence, position.sequence),
+              ),
+            );
 
       const rows = await database
         .select({
@@ -108,83 +133,45 @@ export function activityStores(database: ActivityDatabase): ActivityStore {
         .leftJoin(user, eq(user.id, workspaceActivity.actorUserId))
         .leftJoin(workspace, eq(workspace.id, workspaceActivity.workspaceId))
         .leftJoin(approver, eq(approver.id, workspaceActivity.approvedByUserId))
-        .where(eq(workspaceActivity.organizationId, input.organizationId))
-        .orderBy(desc(workspaceActivity.createdAt), desc(workspaceActivity.sequence));
+        .where(and(...filters, after))
+        .orderBy(desc(workspaceActivity.createdAt), desc(workspaceActivity.sequence))
+        .limit(limit + 1);
 
-      const surfaces = new Set<AuditSurface>();
-      if (input.surface !== undefined) {
-        const list = Array.isArray(input.surface) ? input.surface : [input.surface];
-        for (const value of list) {
-          if (isAuditSurface(value)) surfaces.add(value);
-        }
-      }
-
-      const actorFilter = input.actor ?? null;
-
-      const filtered = rows
-        .map((row) => ({
-          id: row.id,
-          sequence: Number(row.sequence ?? 0),
-          surface: isAuditSurface(String(row.surface))
-            ? (row.surface as AuditSurface)
-            : "WORKSPACE",
-          kind: String(row.kind),
-          organizationId: String(row.organizationId),
-          workspaceId: row.workspaceId ?? null,
-          workspaceName: row.workspaceName ?? null,
-          targetSurfaceId: row.targetSurfaceId ?? null,
-          actorType: isAuditActorType(String(row.actorType))
-            ? (row.actorType as AuditActorType)
-            : "PERSON",
-          actorUserId: row.actorUserId ?? null,
-          actorName: row.actorName ?? null,
-          approvedByUserId: row.approvedByUserId ?? null,
-          approverName: row.approverName ?? null,
-          outcome: isAuditOutcome(String(row.outcome))
-            ? (row.outcome as AuditOutcome)
-            : "SUCCEEDED",
-          durationMs: row.durationMs ?? null,
-          runId: row.runId ?? null,
-          proposalId: row.proposalId ?? null,
-          summary: row.summary ?? null,
-          details: row.details ?? null,
-          reverts: row.reverts ?? null,
-          createdAt: row.createdAt.toISOString(),
-        }))
-        .filter((entry) => {
-          if (surfaces.size > 0 && !surfaces.has(entry.surface)) return false;
-          if (actorFilter !== null && entry.actorUserId !== actorFilter) return false;
-          if (input.agentOnly === true && entry.actorType !== "AGENT") return false;
-          if (input.outcome !== undefined && entry.outcome !== (input.outcome as AuditOutcome))
-            return false;
-          return true;
-        });
-
-      const start = input.cursor === undefined ? 0 : startAfter(filtered, input.cursor);
-      if (start === null) {
-        return { entries: [], nextCursor: null, total: filtered.length };
-      }
-
-      const page = filtered.slice(start, start + limit);
+      const page = rows.slice(0, limit);
       const last = page.at(-1);
 
       return {
-        entries: page,
-        nextCursor: last === undefined || start + limit >= filtered.length ? null : cursorOf(last),
-        total: filtered.length,
+        entries: page.map((row) => ({
+          id: row.id,
+          surface: isAuditSurface(row.surface) ? row.surface : "WORKSPACE",
+          kind: row.kind,
+          organizationId: row.organizationId,
+          workspaceId: row.workspaceId,
+          workspaceName: row.workspaceName,
+          targetSurfaceId: row.targetSurfaceId,
+          actorType: isAuditActorType(row.actorType) ? row.actorType : "PERSON",
+          actorUserId: row.actorUserId,
+          actorName: row.actorName,
+          approvedByUserId: row.approvedByUserId,
+          approverName: row.approverName,
+          outcome: isAuditOutcome(row.outcome) ? row.outcome : "SUCCEEDED",
+          durationMs: row.durationMs,
+          runId: row.runId,
+          proposalId: row.proposalId,
+          summary: row.summary,
+          details: row.details,
+          reverts: row.reverts,
+          createdAt: row.createdAt.toISOString(),
+        })),
+        nextCursor: rows.length > limit && last !== undefined ? cursorOf(last) : null,
+        total,
       };
     },
   };
 }
 
-export function createActivityStore(source: DatabaseSource): ActivityStores {
+export function createActivityStore(source: DatabaseSource): ActivityStore {
   const { database, pool } = resolveDatabase(source);
-  const owned = typeof source === "string";
-  const store = activityStores(database);
-  return {
-    ...store,
-    close: async () => {
-      if (owned) await pool.end();
-    },
-  };
+
+  return { ...activityStores(database), close: () => pool.end() };
 }

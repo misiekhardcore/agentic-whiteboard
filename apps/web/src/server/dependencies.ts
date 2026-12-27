@@ -9,7 +9,7 @@ import type {
 } from "@v2/capabilities";
 import type { AuditRecorder, MediaStoragePort, RoomOwnerPort } from "@v2/contracts";
 import { createActivityStore, createMediaStore, createWorkspaceStore } from "@v2/db";
-import type { ActivityStore, MediaStore, WorkspaceStore } from "@v2/db";
+import type { ActivityStores, MediaStore, WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
 import type { RoomService } from "@v2/room-client";
 
@@ -33,7 +33,7 @@ export type AppDependencies = {
   queues: ChatQueueStore;
   media: MediaStoragePort;
   mediaRows: MediaRowStore;
-  activity?: ActivityStore;
+  activity?: ActivityStores;
   audit?: AuditRecorder;
 };
 

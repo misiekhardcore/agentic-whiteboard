@@ -113,8 +113,8 @@ export type {
 export { createActivityStore, activityStores } from "./activity-store";
 export type {
   ActivityDatabase,
+  ActivityListInput,
   ActivityListResult,
-  ActivityReaderInput,
   ActivityStore,
   ActivityStores,
 } from "./activity-store";

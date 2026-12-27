@@ -24,12 +24,13 @@ export function smtpSettings(env: Environment = process.env): SmtpSettings | nul
   const user = envValue(env, "SMTP_USER");
   const pass = env.SMTP_PASS ?? "";
 
-  return {
+  const settings: SmtpSettings = {
     host,
     port: integer(env, "SMTP_PORT", DEFAULT_PORT, { min: 1, max: 65_535 }),
     from: optional(env, "SMTP_FROM", DEFAULT_FROM),
-    auth: user === undefined ? undefined : { user, pass },
   };
+
+  return user === undefined ? settings : { ...settings, auth: { user, pass } };
 }
 
 function messageBody(mail: IdentityMail): string {
@@ -42,12 +43,14 @@ export async function sendIdentityMail(
 ): Promise<void> {
   const settings = smtpSettings(env);
   if (settings !== null) {
-    const transport = nodemailer.createTransport({
+    const connection = {
       host: settings.host,
       port: settings.port,
       secure: settings.port === 465,
-      auth: settings.auth,
-    });
+    };
+    const transport = nodemailer.createTransport(
+      settings.auth === undefined ? connection : { ...connection, auth: settings.auth },
+    );
 
     await transport.sendMail({
       from: settings.from,
