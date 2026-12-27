@@ -1,9 +1,8 @@
 import type {
+  ActivityEntryRecord,
   AuditActorType,
   AuditOutcome,
-  AuditSummary,
   AuditSurface,
-  JsonValue,
 } from "@v2/contracts";
 import { desc, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -15,49 +14,18 @@ import { user, workspace, workspaceActivity } from "./schema";
 
 export type ActivityDatabase = NodePgDatabase<Record<string, unknown>>;
 
-export type ActivityEntry = {
-  id: string;
-  sequence: number;
-  surface: AuditSurface;
-  kind: string;
-  organizationId: string;
-  workspaceId: string | null;
-  workspaceName: string | null;
-  targetSurfaceId: string | null;
-  actorType: AuditActorType;
-  actorUserId: string | null;
-  actorName: string | null;
-  approvedByUserId: string | null;
-  approverName: string | null;
-  outcome: AuditOutcome;
-  durationMs: number | null;
-  runId: string | null;
-  proposalId: string | null;
-  summary: AuditSummary | null;
-  details: Record<string, JsonValue> | null;
-  reverts: string | null;
-  createdAt: string;
-};
-
 export type ActivityReaderInput = {
   organizationId: string;
-  surface?: unknown;
-  surfaces?: readonly unknown[];
-  actor?: unknown;
-  actorUserId?: unknown;
-  requestedBy?: unknown;
-  agentOnly?: unknown;
-  outcome?: unknown;
+  surface?: string | string[];
+  actor?: string;
+  agentOnly?: boolean;
+  outcome?: string;
   limit?: number;
   cursor?: string;
 };
 
-export type ActivityListInput = ActivityReaderInput;
-
 export type ActivityListResult = {
-  entries: ActivityEntry[];
-  rows: ActivityEntry[];
-  activity: ActivityEntry[];
+  entries: ActivityEntryRecord[];
   nextCursor: string | null;
   total: number;
 };
@@ -88,11 +56,11 @@ function isAuditActorType(value: string): value is AuditActorType {
   return value === "PERSON" || value === "AGENT";
 }
 
-function cursorOf(entry: ActivityEntry): string {
+function cursorOf(entry: ActivityEntryRecord): string {
   return `${entry.createdAt}|${entry.id}`;
 }
 
-function startAfter(entries: readonly ActivityEntry[], cursor: string): number | null {
+function startAfter(entries: readonly ActivityEntryRecord[], cursor: string): number | null {
   const separator = cursor.indexOf("|");
   if (separator <= 0 || separator === cursor.length - 1) return null;
 
@@ -147,17 +115,11 @@ export function activityStores(database: ActivityDatabase): ActivityStore {
       if (input.surface !== undefined) {
         const list = Array.isArray(input.surface) ? input.surface : [input.surface];
         for (const value of list) {
-          if (isAuditSurface(String(value))) surfaces.add(value as AuditSurface);
-        }
-      }
-      if (input.surfaces !== undefined) {
-        for (const value of input.surfaces) {
-          if (isAuditSurface(String(value))) surfaces.add(value as AuditSurface);
+          if (isAuditSurface(value)) surfaces.add(value);
         }
       }
 
-      const actorFilter = (input.actorUserId ?? input.actor ?? input.requestedBy ?? null) as
-        string | null;
+      const actorFilter = input.actor ?? null;
 
       const filtered = rows
         .map((row) => ({
@@ -200,20 +162,17 @@ export function activityStores(database: ActivityDatabase): ActivityStore {
 
       const start = input.cursor === undefined ? 0 : startAfter(filtered, input.cursor);
       if (start === null) {
-        return { entries: [], rows: [], activity: [], nextCursor: null, total: filtered.length };
+        return { entries: [], nextCursor: null, total: filtered.length };
       }
 
       const page = filtered.slice(start, start + limit);
       const last = page.at(-1);
 
-      const result = {
+      return {
         entries: page,
-        rows: page,
-        activity: page,
         nextCursor: last === undefined || start + limit >= filtered.length ? null : cursorOf(last),
         total: filtered.length,
       };
-      return result;
     },
   };
 }

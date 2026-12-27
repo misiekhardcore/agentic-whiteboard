@@ -50,6 +50,30 @@ export type AuditSummary = {
   totalIds: number;
 };
 
+export type ActivityEntryRecord = {
+  id: string;
+  sequence: number;
+  surface: AuditSurface;
+  kind: string;
+  organizationId: string;
+  workspaceId: string | null;
+  workspaceName: string | null;
+  targetSurfaceId: string | null;
+  actorType: AuditActorType;
+  actorUserId: string | null;
+  actorName: string | null;
+  approvedByUserId: string | null;
+  approverName: string | null;
+  outcome: AuditOutcome;
+  durationMs: number | null;
+  runId: string | null;
+  proposalId: string | null;
+  summary: AuditSummary | null;
+  details: Record<string, JsonValue> | null;
+  reverts: string | null;
+  createdAt: string;
+};
+
 export type AuditChange = {
   surface: AuditSurface;
   kind: string;

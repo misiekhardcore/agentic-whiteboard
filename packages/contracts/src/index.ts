@@ -14,6 +14,7 @@ export {
   WORKSPACE_CHANGE_KINDS,
 } from "./audit";
 export type {
+  ActivityEntryRecord,
   AuditActorType,
   AuditChange,
   AuditOutcome,

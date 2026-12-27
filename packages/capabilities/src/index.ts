@@ -132,11 +132,7 @@ export { helpSearch, HELP_RESULT_LIMIT, HELP_SIMILARITY_FLOOR } from "./capabili
 export type { HelpPassage } from "./capabilities/help-search";
 export { listWorkspaces } from "./capabilities/list-workspaces";
 export {
-  accountActivity,
-  activityList,
-  listAccountActivity,
   listActivity,
-  listActivityEntries,
   DEFAULT_ACTIVITY_PAGE,
   MAX_ACTIVITY_PAGE,
 } from "./capabilities/list-activity";

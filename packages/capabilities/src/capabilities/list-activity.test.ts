@@ -1,7 +1,7 @@
-import type { Actor } from "@v2/contracts";
+import type { ActivityEntryRecord, Actor } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 
-import type { ActivityEntryRecord, CapabilityContext } from "../context";
+import type { CapabilityContext } from "../context";
 import { invoke } from "../invoke";
 
 import { DEFAULT_ACTIVITY_PAGE, listActivity, MAX_ACTIVITY_PAGE } from "./list-activity";
@@ -39,7 +39,7 @@ function entry(overrides: Partial<ActivityEntryRecord> = {}): ActivityEntryRecor
     durationMs: 12,
     runId: null,
     proposalId: null,
-    summary: { title: "Edited" },
+    summary: { added: 0, modified: 1, removed: 0, ids: [], totalIds: 0 },
     details: null,
     reverts: null,
     createdAt: "2026-11-20T09:00:00.000Z",
@@ -50,8 +50,6 @@ function entry(overrides: Partial<ActivityEntryRecord> = {}): ActivityEntryRecor
 function readerResult(rows: ActivityEntryRecord[] = [entry()]) {
   return {
     entries: rows,
-    rows,
-    activity: rows,
     nextCursor: null,
     total: rows.length,
   };
@@ -81,18 +79,13 @@ describe("activity_list", () => {
     expect(list).toHaveBeenCalledWith({
       organizationId: "org-1",
       surface: undefined,
-      surfaces: undefined,
       actor: undefined,
-      actorUserId: undefined,
-      requestedBy: undefined,
       agentOnly: undefined,
       outcome: undefined,
       limit: DEFAULT_ACTIVITY_PAGE,
       cursor: undefined,
     });
     expect(result.entries).toHaveLength(1);
-    expect(result.rows).toHaveLength(1);
-    expect(result.activity).toHaveLength(1);
     expect(result.total).toBe(1);
     expect(result.nextCursor).toBeNull();
   });
@@ -109,34 +102,20 @@ describe("activity_list", () => {
     const list = vi.fn(() => Promise.resolve(readerResult()));
     await invoke(listActivity, context(person, { list }), { surface: "DOC" });
 
-    expect(list).toHaveBeenCalledWith(
-      expect.objectContaining({ surface: "DOC", surfaces: ["DOC"] }),
-    );
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({ surface: "DOC" }));
   });
 
   it("filters by an array of surfaces", async () => {
     const list = vi.fn(() => Promise.resolve(readerResult()));
     await invoke(listActivity, context(person, { list }), { surface: ["DOC", "CANVAS"] });
 
-    expect(list).toHaveBeenCalledWith(
-      expect.objectContaining({ surface: "DOC", surfaces: ["DOC", "CANVAS"] }),
-    );
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({ surface: ["DOC", "CANVAS"] }));
   });
 
-  it("filters by surfaces directly", async () => {
-    const list = vi.fn(() => Promise.resolve(readerResult()));
-    await invoke(listActivity, context(person, { list }), { surfaces: ["WORKSPACE"] });
-
-    expect(list).toHaveBeenCalledWith(
-      expect.objectContaining({ surface: "WORKSPACE", surfaces: ["WORKSPACE"] }),
-    );
-  });
-
-  it("passes actor, requestedBy, agentOnly and outcome filters", async () => {
+  it("passes actor, agentOnly and outcome filters", async () => {
     const list = vi.fn(() => Promise.resolve(readerResult()));
     await invoke(listActivity, context(person, { list }), {
       actor: "Ada",
-      requestedBy: "Ada",
       agentOnly: true,
       outcome: "REFUSED",
     });
@@ -144,20 +123,10 @@ describe("activity_list", () => {
     expect(list).toHaveBeenCalledWith(
       expect.objectContaining({
         actor: "Ada",
-        requestedBy: "Ada",
         agentOnly: true,
         outcome: "REFUSED",
       }),
     );
-  });
-
-  it("passes actorUserId and converts null to undefined", async () => {
-    const list = vi.fn(() => Promise.resolve(readerResult()));
-    await invoke(listActivity, context(person, { list }), { actorUserId: "user-2" });
-    await invoke(listActivity, context(person, { list }), { actorUserId: null });
-
-    expect(list).toHaveBeenNthCalledWith(1, expect.objectContaining({ actorUserId: "user-2" }));
-    expect(list).toHaveBeenNthCalledWith(2, expect.objectContaining({ actorUserId: undefined }));
   });
 
   it("honours a page size and cursor", async () => {
