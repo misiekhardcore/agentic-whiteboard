@@ -170,6 +170,26 @@ describe("the activity store", () => {
     expect(second.nextCursor).toBeNull();
   });
 
+  it("pages rows that share createdAt without repeats or gaps", async () => {
+    const sameTime = new Date("2026-11-20T10:00:00.000Z");
+    await seedActivities(database, [
+      { id: "act-a", surface: "WORKSPACE", kind: "workspace_create", createdAt: sameTime },
+      { id: "act-b", surface: "DOC", kind: "doc_saved", createdAt: sameTime },
+      { id: "act-c", surface: "CANVAS", kind: "canvas_saved", createdAt: sameTime },
+    ]);
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let page = 0; page < 4; page += 1) {
+      const result = await store.list({ organizationId: "org-1", limit: 1, cursor });
+      seen.push(...result.entries.map((entry) => entry.id));
+      if (result.nextCursor === null) break;
+      cursor = result.nextCursor;
+    }
+
+    expect(seen).toEqual(["act-c", "act-b", "act-a"]);
+  });
+
   it("returns no rows for an unknown surface or outcome", async () => {
     await seedActivities(database, [
       {

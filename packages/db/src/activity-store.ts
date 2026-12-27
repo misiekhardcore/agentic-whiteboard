@@ -36,7 +36,7 @@ export type ActivityStore = ActivityStores & {
 
 type CursorPosition = {
   createdAt: Date;
-  sequence: number;
+  id: string;
 };
 
 const approver = alias(user, "approver");
@@ -46,14 +46,14 @@ function parseCursor(cursor: string): CursorPosition | null {
   if (separator <= 0 || separator === cursor.length - 1) return null;
 
   const timestamp = Date.parse(cursor.slice(0, separator));
-  const sequence = Number(cursor.slice(separator + 1));
-  if (Number.isNaN(timestamp) || !Number.isInteger(sequence) || sequence < 1) return null;
+  const id = cursor.slice(separator + 1);
+  if (Number.isNaN(timestamp) || id.length === 0) return null;
 
-  return { createdAt: new Date(timestamp), sequence };
+  return { createdAt: new Date(timestamp), id };
 }
 
 function cursorOf(row: CursorPosition): string {
-  return `${row.createdAt.toISOString()}|${row.sequence}`;
+  return `${row.createdAt.toISOString()}|${row.id}`;
 }
 
 export function activityStores(database: ActivityDatabase): ActivityStores {
@@ -101,14 +101,13 @@ export function activityStores(database: ActivityDatabase): ActivityStores {
               lt(workspaceActivity.createdAt, position.createdAt),
               and(
                 eq(workspaceActivity.createdAt, position.createdAt),
-                lt(workspaceActivity.sequence, position.sequence),
+                lt(workspaceActivity.id, position.id),
               ),
             );
 
       const rows = await database
         .select({
           id: workspaceActivity.id,
-          sequence: workspaceActivity.sequence,
           surface: workspaceActivity.surface,
           kind: workspaceActivity.kind,
           organizationId: workspaceActivity.organizationId,
@@ -134,7 +133,7 @@ export function activityStores(database: ActivityDatabase): ActivityStores {
         .leftJoin(workspace, eq(workspace.id, workspaceActivity.workspaceId))
         .leftJoin(approver, eq(approver.id, workspaceActivity.approvedByUserId))
         .where(and(...filters, after))
-        .orderBy(desc(workspaceActivity.createdAt), desc(workspaceActivity.sequence))
+        .orderBy(desc(workspaceActivity.createdAt), desc(workspaceActivity.id))
         .limit(limit + 1);
 
       const page = rows.slice(0, limit);
