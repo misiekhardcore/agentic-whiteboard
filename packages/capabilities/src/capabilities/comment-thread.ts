@@ -1,3 +1,4 @@
+import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { can } from "../can";
@@ -70,6 +71,10 @@ export const commentThreadCreate = defineCapability<
 
     return success({ thread, comment: { id: createdComment.id, body: createdComment.body } });
   },
+  changes: (output) => {
+    void output;
+    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
+  },
 });
 
 export const commentThreadList = defineCapability<
@@ -124,6 +129,10 @@ export const commentThreadResolve = defineCapability<
     const thread = await context.commentThreads.setResolved(input.threadId, input.resolved);
     return success({ thread });
   },
+  changes: (output) => {
+    void output;
+    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
+  },
 });
 
 export const commentThreadDelete = defineCapability<
@@ -147,7 +156,13 @@ export const commentThreadDelete = defineCapability<
       return refusal("unavailable", "Comment threads are unavailable.");
     }
     await context.commentThreads.deleteThread(input.threadId);
-    return success({ deleted: true });
+    return success({ deleted: true, threadId: input.threadId });
+  },
+  approval: "always",
+  ownerRecordsChange: true,
+  changes: (output) => {
+    void output;
+    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
   },
 });
 
@@ -178,6 +193,10 @@ export const commentReply = defineCapability<
     });
     return success({ comment: created });
   },
+  changes: (output) => {
+    void output;
+    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
+  },
 });
 
 export const commentEdit = defineCapability<
@@ -205,6 +224,10 @@ export const commentEdit = defineCapability<
     const comment = await context.commentThreads.editComment(input.commentId, input.body);
     return success({ comment });
   },
+  changes: (output) => {
+    void output;
+    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
+  },
 });
 
 export const commentDelete = defineCapability<
@@ -231,5 +254,9 @@ export const commentDelete = defineCapability<
     }
     await context.commentThreads.deleteComment(input.commentId);
     return success({ deleted: true });
+  },
+  changes: (output) => {
+    void output;
+    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
   },
 });
