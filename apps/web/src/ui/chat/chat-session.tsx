@@ -274,7 +274,7 @@ function useChatSessionValue({
         {
           body: {
             ...turnBodyFor(selectedId, context),
-            ...(editingMessageId === null ? {} : { editMessageId: editingMessageId }),
+            editMessageId: editingMessageId ?? undefined,
           },
         },
       );

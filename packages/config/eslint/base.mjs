@@ -7,6 +7,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 import noComments from "./rules/no-comments.mjs";
+import noConditionalSpread from "./rules/no-conditional-spread.mjs";
 import noEndlessLoops from "./rules/no-endless-loops.mjs";
 import noNeverAs from "./rules/no-never-as.mjs";
 import noNeverRecord from "./rules/no-never-record.mjs";
@@ -69,6 +70,7 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
         v2: {
           rules: {
             "no-comments": noComments,
+            "no-conditional-spread": noConditionalSpread,
             "no-endless-loops": noEndlessLoops,
             "no-never-as": noNeverAs,
             "no-never-record": noNeverRecord,
@@ -80,6 +82,7 @@ export function createConfig({ tsconfigRootDir, extra = [] }) {
       },
       rules: {
         "v2/no-comments": "error",
+        "v2/no-conditional-spread": "error",
         "v2/no-endless-loops": "error",
         "@typescript-eslint/no-non-null-assertion": "error",
         "v2/no-never-as": "error",

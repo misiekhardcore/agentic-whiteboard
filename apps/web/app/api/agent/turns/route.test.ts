@@ -39,8 +39,8 @@ vi.mock("@/src/server/agent-runs", () => ({
       threadId: input.threadId,
       workspaceId: input.workspaceId,
       text: input.text,
-      ...(input.editMessageId === undefined ? {} : { editMessageId: input.editMessageId }),
-      ...(input.retry === undefined ? {} : { retry: input.retry }),
+      editMessageId: input.editMessageId,
+      retry: input.retry,
     });
     return Promise.resolve(state.opened);
   },

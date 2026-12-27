@@ -129,7 +129,7 @@ export async function branchThread(input: {
         {
           json: {
             branchFrom: { threadId: input.threadId, messageId: input.messageId },
-            ...(input.workspaceId === undefined ? {} : { workspaceId: input.workspaceId }),
+            workspaceId: input.workspaceId,
           },
         },
         { init: { cache: "no-store" } },

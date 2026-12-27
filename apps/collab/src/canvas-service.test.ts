@@ -49,7 +49,7 @@ function applyBody(
     },
     idempotencyKey,
     ops,
-    ...(options.mode === undefined ? {} : { mode: options.mode }),
+    mode: options.mode,
   });
 }
 

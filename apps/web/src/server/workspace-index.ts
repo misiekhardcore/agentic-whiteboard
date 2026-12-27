@@ -15,10 +15,8 @@ export async function loadWorkspaceIndex(
 
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const result = await invoke(listWorkspaces, capabilityContext(session), {
-      ...(options.includeArchived === undefined
-        ? {}
-        : { includeArchived: options.includeArchived }),
-      ...(cursor === undefined ? {} : { cursor }),
+      includeArchived: options.includeArchived,
+      cursor,
     });
 
     if (!result.ok) {

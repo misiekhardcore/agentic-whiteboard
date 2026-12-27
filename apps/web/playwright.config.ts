@@ -70,9 +70,9 @@ export default defineConfig({
     baseURL,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
-    ...(chromiumExecutable
-      ? { launchOptions: { executablePath: chromiumExecutable, args: ["--no-sandbox"] } }
-      : {}),
+    launchOptions: chromiumExecutable
+      ? { executablePath: chromiumExecutable, args: ["--no-sandbox"] }
+      : undefined,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: skipWebServer

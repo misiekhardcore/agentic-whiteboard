@@ -28,7 +28,7 @@ export function smtpSettings(env: Environment = process.env): SmtpSettings | nul
     host,
     port: integer(env, "SMTP_PORT", DEFAULT_PORT, { min: 1, max: 65_535 }),
     from: optional(env, "SMTP_FROM", DEFAULT_FROM),
-    ...(user === undefined ? {} : { auth: { user, pass } }),
+    auth: user === undefined ? undefined : { user, pass },
   };
 }
 
@@ -46,7 +46,7 @@ export async function sendIdentityMail(
       host: settings.host,
       port: settings.port,
       secure: settings.port === 465,
-      ...(settings.auth ? { auth: settings.auth } : {}),
+      auth: settings.auth,
     });
 
     await transport.sendMail({

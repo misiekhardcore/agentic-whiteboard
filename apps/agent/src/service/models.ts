@@ -79,7 +79,7 @@ export async function titleModelFor(
     organizationId,
     secrets: deps.secrets,
     env: deps.env,
-    ...(fallback === undefined ? {} : { fallback }),
+    fallback,
   });
 }
 

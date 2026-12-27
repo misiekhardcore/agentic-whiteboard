@@ -56,7 +56,7 @@ function refusalResult(refusal: Refusal): OrganizationResult {
   return {
     ok: false,
     error: refusal.error,
-    ...(refusal.fieldErrors ? { fieldErrors: refusal.fieldErrors } : {}),
+    fieldErrors: refusal.fieldErrors,
   };
 }
 

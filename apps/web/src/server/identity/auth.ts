@@ -38,8 +38,8 @@ const github = socialProviderCredentials("github");
 const google = socialProviderCredentials("google");
 
 const socialProviders = {
-  ...(github === null ? {} : { github }),
-  ...(google === null ? {} : { google }),
+  github: github ?? undefined,
+  google: google ?? undefined,
 };
 
 export const auth = betterAuth({

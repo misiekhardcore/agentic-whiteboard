@@ -31,7 +31,7 @@ export async function startCheckout({
     return {
       ok: false,
       error: result.error,
-      ...(result.fieldErrors === undefined ? {} : { fieldErrors: result.fieldErrors }),
+      fieldErrors: result.fieldErrors,
     };
   }
 

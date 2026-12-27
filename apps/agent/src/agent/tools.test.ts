@@ -97,7 +97,7 @@ function catalogFor(options: { billing?: BillingGateway; active?: number } = {})
     catalog: createToolCatalog({
       workspaces: workspacePort.port,
       rooms,
-      ...(options.billing === undefined ? {} : { billing: options.billing }),
+      billing: options.billing,
     }),
   };
 }

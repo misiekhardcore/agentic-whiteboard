@@ -650,15 +650,11 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
           nextId,
         });
         const stageChanged = current.status !== status;
+        const update = stageChanged
+          ? { status, position: target.position, updatedAt: now }
+          : { status, position: target.position };
 
-        await tx
-          .update(workspace)
-          .set({
-            status,
-            position: target.position,
-            ...(stageChanged ? { updatedAt: now } : {}),
-          })
-          .where(eq(workspace.id, id));
+        await tx.update(workspace).set(update).where(eq(workspace.id, id));
 
         if (stageChanged) {
           await recordChange(

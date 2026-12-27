@@ -38,7 +38,7 @@ function titleOptions(env: TitleModelEnvironment): ChatModelOptions {
 
   return {
     maxRetries: 0,
-    ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+    reasoningEffort,
   };
 }
 

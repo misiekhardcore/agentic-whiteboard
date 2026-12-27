@@ -141,16 +141,18 @@ export function withPendingApprovals(
       const approval = byCall.get(part.toolCallId);
       if (approval === undefined) return part;
 
+      const approvalView: { id: string; descriptor: string; unavailableReason?: string } = {
+        id: approval.toolCallId,
+        descriptor: approval.description,
+      };
+      if (approval.unavailableReason !== null) {
+        approvalView.unavailableReason = approval.unavailableReason;
+      }
+
       return {
         ...part,
         state: "approval-requested",
-        approval: {
-          id: approval.toolCallId,
-          descriptor: approval.description,
-          ...(approval.unavailableReason === null
-            ? {}
-            : { unavailableReason: approval.unavailableReason }),
-        },
+        approval: approvalView,
       };
     }),
   }));
