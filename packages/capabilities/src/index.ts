@@ -81,6 +81,7 @@ export type {
 export {
   commentDelete,
   commentEdit,
+  commentList,
   commentReply,
   commentThreadCreate,
   commentThreadDelete,

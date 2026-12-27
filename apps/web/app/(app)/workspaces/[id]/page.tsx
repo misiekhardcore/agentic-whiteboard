@@ -24,6 +24,7 @@ import type { WorkspaceView } from "@/src/server/workspace-view";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { AgentSidePanel } from "@/src/ui/chat/AgentSidePanel";
 import { CanvasActions } from "@/src/ui/chat/CanvasActions";
+import { CommentsPanel } from "@/src/ui/comments/CommentsPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -135,7 +136,16 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                       />
                     )}
                   </Card>
+                  <Card className="p-4">
+                    <h2 className="text-sm font-semibold mb-2">Canvas comments</h2>
+                    <CommentsPanel workspaceId={id} surface="canvas" />
+                  </Card>
                 </section>
+
+                <Card className="p-4">
+                  <h2 className="text-sm font-semibold mb-2">Document comments</h2>
+                  <CommentsPanel workspaceId={id} surface="document" />
+                </Card>
               </div>
             </>
           )}

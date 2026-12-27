@@ -36,6 +36,7 @@ import {
 import {
   commentDelete,
   commentEdit,
+  commentList,
   commentReply,
   commentThreadCreate,
   commentThreadDelete,
@@ -92,6 +93,7 @@ export const capabilities = [
   commentThreadDelete,
   commentThreadList,
   commentThreadResolve,
+  commentList,
   commentDelete,
   commentEdit,
   commentReply,

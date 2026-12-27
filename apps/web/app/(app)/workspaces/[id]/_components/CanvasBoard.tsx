@@ -5,7 +5,14 @@ import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
 import { canvasBindingName, canvasShapeName, isRecord } from "@v2/contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Tldraw, createBindingId, createShapeId, type Editor, type TLAssetStore } from "tldraw";
+import {
+  Tldraw,
+  createBindingId,
+  createShapeId,
+  type Editor,
+  type TLAssetStore,
+  type TLShape,
+} from "tldraw";
 import "tldraw/tldraw.css";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
@@ -107,8 +114,62 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
     }
   }, [actions, ack, editor, readOnly]);
 
+  async function addCanvasComment() {
+    if (editor === null) return;
+    const selected = editor.getSelectedShapes();
+    let shapeId: string | null = null;
+    let anchorX = 0.5;
+    let anchorY = 0.5;
+    let quote = "Canvas comment";
+    if (selected.length > 0) {
+      const shape = selected[0] as TLShape & {
+        x: number;
+        y: number;
+        props?: { w?: number; h?: number };
+      };
+      shapeId = String(shape.id);
+      const w = shape.props?.w ?? 100;
+      const h = shape.props?.h ?? 100;
+      anchorX = 0.5;
+      anchorY = 0.5;
+      quote = `Shape ${shapeId}`;
+      void w;
+      void h;
+    } else {
+      const bounds = editor.getViewportPageBounds();
+      anchorX = bounds.x + bounds.w / 2;
+      anchorY = bounds.y + bounds.h / 2;
+      shapeId = null;
+    }
+    const body = window.prompt("Comment");
+    if (body === null || body.trim().length === 0) return;
+    await apiOutcome(
+      () =>
+        apiClient().api.comments.threads.$post({
+          json: {
+            workspaceId,
+            surface: "canvas",
+            shapeId,
+            anchorX,
+            anchorY,
+            anchorQuote: quote,
+            body: body.trim(),
+          },
+        }),
+      (b) => (b && typeof b === "object" ? (b as Record<string, unknown>) : null),
+      "Could not add the comment.",
+    );
+  }
+
   return (
     <div ref={container} className="relative h-[70dvh] min-h-[24rem] w-full">
+      <button
+        type="button"
+        className="absolute right-2 top-2 z-10 rounded bg-background/80 px-2 py-1 text-xs shadow"
+        onClick={() => void addCanvasComment()}
+      >
+        Comment
+      </button>
       <Tldraw
         store={store}
         assetUrls={assetUrls}

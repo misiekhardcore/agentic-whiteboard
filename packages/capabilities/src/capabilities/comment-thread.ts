@@ -166,6 +166,31 @@ export const commentThreadDelete = defineCapability<
   },
 });
 
+export const commentList = defineCapability<
+  { threadId: string },
+  { comments: CommentRecord[] },
+  WorkspaceRecord
+>({
+  name: "comment_list",
+  description: "List the comments in a thread.",
+  surface: "WORKSPACE",
+  input: z.object({ threadId: z.string().min(1) }),
+  authorize: async (context, input) => {
+    const thread = await context.commentThreads?.findThread(input.threadId);
+    if (thread === null || thread === undefined) return null;
+    const workspace = await context.workspaces?.findById(thread.workspaceId);
+    if (workspace === null || workspace === undefined) return null;
+    return can(context.actor, "workspace_read", workspace) ? workspace : null;
+  },
+  run: async (context, input) => {
+    if (context.commentThreads === undefined) {
+      return refusal("unavailable", "Comment threads are unavailable.");
+    }
+    const comments = await context.commentThreads.listComments(input.threadId);
+    return success({ comments });
+  },
+});
+
 export const commentReply = defineCapability<
   { threadId: string; body: string },
   { comment: CommentRecord },
