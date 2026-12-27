@@ -26,6 +26,7 @@ export function callContext(context: CapabilityContext): ReadyContext {
     mediaRows: context.mediaRows ?? absentPorts.mediaRows,
     activity: context.activity ?? absentPorts.activity,
     help: context.help ?? absentPorts.help,
+    commentThreads: context.commentThreads ?? absentPorts.commentThreads,
     audit: context.audit,
     approvedByUserId: context.approvedByUserId,
     proposalId: context.proposalId,
@@ -117,5 +118,17 @@ export const absentPorts = {
   },
   activity: {
     list: absent,
+  },
+  commentThreads: {
+    createThread: absent,
+    findThread: absent,
+    listForWorkspace: absent,
+    setResolved: absent,
+    deleteThread: absent,
+    addComment: absent,
+    listComments: absent,
+    findComment: absent,
+    editComment: absent,
+    deleteComment: absent,
   },
 };

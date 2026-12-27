@@ -6,6 +6,7 @@ import type {
   CapabilityCall,
   CapabilityContext,
   ChatThreadReader,
+  CommentThreadStore,
   HelpSearchPort,
   ModelSchema,
   PreparedCall as AuthorizedCall,
@@ -144,6 +145,7 @@ export function createToolCatalog(ports: {
   rooms: RoomOwnerPort;
   audit?: AuditRecorderPort;
   threads?: ChatThreadReader;
+  commentThreads?: CommentThreadStore;
   billing?: BillingGateway;
   help?: HelpSearchPort;
 }): ToolCatalog {
@@ -158,6 +160,7 @@ export function createToolCatalog(ports: {
       audit: ports.audit,
       billing: ports.billing ?? noBillingContext,
       threads: ports.threads,
+      commentThreads: ports.commentThreads,
       help: ports.help,
       approvedByUserId,
     });

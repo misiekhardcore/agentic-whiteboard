@@ -2,13 +2,19 @@ import type {
   BillingGateway,
   ChatQueueStore,
   ChatThreadReader,
+  CommentThreadStore,
   MediaRowStore,
   OrganizationGateway,
   PersonGateway,
   WorkspaceReader,
 } from "@v2/capabilities";
 import type { AuditRecorder, MediaStoragePort, RoomOwnerPort } from "@v2/contracts";
-import { createActivityStore, createMediaStore, createWorkspaceStore } from "@v2/db";
+import {
+  createActivityStore,
+  createCommentThreadStore,
+  createMediaStore,
+  createWorkspaceStore,
+} from "@v2/db";
 import type { ActivityStores, MediaStore, WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
 import type { RoomService } from "@v2/room-client";
@@ -31,6 +37,7 @@ export type AppDependencies = {
   billing: BillingGateway;
   threads: ChatThreadReader;
   queues: ChatQueueStore;
+  commentThreads: CommentThreadStore;
   media: MediaStoragePort;
   mediaRows: MediaRowStore;
   activity?: ActivityStores;
@@ -72,6 +79,7 @@ export function getDependencies(): AppDependencies {
     billing: billingGateway(),
     threads: threadGateway(),
     queues: queueGateway(),
+    commentThreads: createCommentThreadStore(databaseHandle),
     media: mediaStorage(),
     mediaRows,
     activity: activityStore,

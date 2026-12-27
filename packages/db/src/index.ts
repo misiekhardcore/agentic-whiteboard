@@ -94,6 +94,7 @@ export type {
   WorkspaceActivityRow,
   WorkspaceRow,
 } from "./schema";
+export { createCommentThreadStore, commentThreadStores } from "./comment-store";
 export { createThreadStore, threadStores } from "./thread-store";
 export type {
   ThreadDatabase,
@@ -102,6 +103,12 @@ export type {
   ThreadStore,
   ThreadStores,
 } from "./thread-store";
+export type {
+  CommentRecord,
+  CommentThreadRecord,
+  CommentThreadStore,
+  CommentThreadStores,
+} from "./comment-store";
 export { createUsageStore, usageStores } from "./usage-store";
 export type {
   LlmUsageDatabase,

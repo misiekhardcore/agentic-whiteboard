@@ -33,6 +33,15 @@ import {
   renameChatThread,
   restoreChatThread,
 } from "./capabilities/chat-thread";
+import {
+  commentDelete,
+  commentEdit,
+  commentReply,
+  commentThreadCreate,
+  commentThreadDelete,
+  commentThreadList,
+  commentThreadResolve,
+} from "./capabilities/comment-thread";
 import { createWorkspace } from "./capabilities/create-workspace";
 import { docAppend } from "./capabilities/doc-append";
 import { docConnection } from "./capabilities/doc-connection";
@@ -79,6 +88,13 @@ export const capabilities = [
   listWorkspaces,
   readWorkspace,
   createWorkspace,
+  commentThreadCreate,
+  commentThreadDelete,
+  commentThreadList,
+  commentThreadResolve,
+  commentDelete,
+  commentEdit,
+  commentReply,
   updateWorkspace,
   moveWorkspace,
   docConnection,

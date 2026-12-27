@@ -375,6 +375,63 @@ export type ActivityReaderPort = {
   }>;
 };
 
+export type CommentThreadRecord = {
+  id: string;
+  organizationId: string;
+  workspaceId: string;
+  surface: string;
+  blockId: string | null;
+  anchorStart: string | null;
+  anchorEnd: string | null;
+  shapeId: string | null;
+  anchorX: number | null;
+  anchorY: number | null;
+  anchorQuote: string;
+  resolvedAt: string | null;
+  createdByUserId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CommentRecord = {
+  id: string;
+  threadId: string;
+  authorUserId: string;
+  body: string;
+  deletedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CommentThreadStore = {
+  createThread(input: {
+    organizationId: string;
+    workspaceId: string;
+    surface: string;
+    blockId?: string | null;
+    anchorStart?: string | null;
+    anchorEnd?: string | null;
+    shapeId?: string | null;
+    anchorX?: number | null;
+    anchorY?: number | null;
+    anchorQuote: string;
+    createdByUserId: string;
+  }): Promise<CommentThreadRecord>;
+  findThread(id: string): Promise<CommentThreadRecord | null>;
+  listForWorkspace(workspaceId: string, surface?: string): Promise<CommentThreadRecord[]>;
+  setResolved(id: string, resolved: boolean): Promise<CommentThreadRecord | null>;
+  deleteThread(id: string): Promise<void>;
+  addComment(input: {
+    threadId: string;
+    authorUserId: string;
+    body: string;
+  }): Promise<CommentRecord>;
+  listComments(threadId: string): Promise<CommentRecord[]>;
+  findComment(id: string): Promise<CommentRecord | null>;
+  editComment(id: string, body: string): Promise<CommentRecord | null>;
+  deleteComment(id: string): Promise<void>;
+};
+
 export type CapabilityContext = {
   actor: Actor;
   workspaces?: WorkspaceReader;
@@ -387,6 +444,7 @@ export type CapabilityContext = {
   media?: MediaStoragePort;
   mediaRows?: MediaRowStore;
   help?: HelpSearchPort;
+  commentThreads?: CommentThreadStore;
   audit?: AuditRecorderPort;
   activity?: ActivityReaderPort;
   approvedByUserId?: string | null;
