@@ -41,8 +41,7 @@ function ActivityEntries({ entries }: { entries: ActivityEntryRecord[] }) {
           ]
             .filter((value): value is string => value !== null)
             .join(" · ");
-          const workspaceSuffix =
-            entry.workspaceName === null ? "" : ` · ${entry.workspaceName}`;
+          const workspaceSuffix = entry.workspaceName === null ? "" : ` · ${entry.workspaceName}`;
 
           return (
             <li
