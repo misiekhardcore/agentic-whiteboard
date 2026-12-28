@@ -87,6 +87,40 @@ export type CanvasAnchorStored = {
   anchorX: number;
   anchorY: number;
 };
+
+export function normalizeShapeId(shapeId: string): string {
+  return shapeId.startsWith("shape:") ? shapeId.slice("shape:".length) : shapeId;
+}
+
+export function documentAnchorOf(thread: {
+  blockId: string | null;
+  anchorStart: string | null;
+  anchorEnd: string | null;
+}): DocAnchorStored | null {
+  if (thread.blockId === null || thread.anchorStart === null || thread.anchorEnd === null) {
+    return null;
+  }
+  return {
+    surface: "document",
+    blockId: thread.blockId,
+    start: thread.anchorStart,
+    end: thread.anchorEnd,
+  };
+}
+
+export function canvasAnchorOf(thread: {
+  shapeId: string | null;
+  anchorX: number | null;
+  anchorY: number | null;
+}): CanvasAnchorStored | null {
+  if (thread.anchorX === null || thread.anchorY === null) return null;
+  return {
+    surface: "canvas",
+    shapeId: thread.shapeId === null ? null : normalizeShapeId(thread.shapeId),
+    anchorX: thread.anchorX,
+    anchorY: thread.anchorY,
+  };
+}
 export type CanvasAnchorResolution =
   { state: "live"; x: number; y: number } | { state: "outdated"; reason: string };
 
@@ -97,7 +131,8 @@ export function resolveCanvasAnchor(
   if (anchor.shapeId === null) {
     return { state: "live", x: anchor.anchorX, y: anchor.anchorY };
   }
-  const shape = shapes.find((candidate) => candidate.id === anchor.shapeId);
+  const shapeId = normalizeShapeId(anchor.shapeId);
+  const shape = shapes.find((candidate) => normalizeShapeId(candidate.id) === shapeId);
   if (shape === undefined) return { state: "outdated", reason: "shape-missing" };
   return {
     state: "live",

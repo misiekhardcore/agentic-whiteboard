@@ -123,6 +123,10 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                       />
                     )}
                   </Card>
+                  <Card className="p-4">
+                    <h2 className="text-sm font-semibold mb-2">Document comments</h2>
+                    <CommentsPanel workspaceId={id} surface="document" />
+                  </Card>
                 </section>
 
                 <section aria-label="Canvas">
@@ -141,11 +145,6 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                     <CommentsPanel workspaceId={id} surface="canvas" />
                   </Card>
                 </section>
-
-                <Card className="p-4">
-                  <h2 className="text-sm font-semibold mb-2">Document comments</h2>
-                  <CommentsPanel workspaceId={id} surface="document" />
-                </Card>
               </div>
             </>
           )}

@@ -1,0 +1,243 @@
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
+
+import { enterDemoWorkspace } from "./support";
+
+const modifier = process.platform === "darwin" ? "Meta" : "Control";
+
+async function openDocument(page: Page): Promise<Locator> {
+  await page.goto("/workspaces/ws_demo");
+  await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  const editor = page.locator(".ProseMirror");
+  await expect(editor).toBeVisible();
+  return editor;
+}
+
+async function waitForBoard(page: Page): Promise<Locator> {
+  const canvas = page.locator(".tl-container");
+  await expect(canvas).toBeVisible({ timeout: 60_000 });
+  return canvas;
+}
+
+async function selectDocumentText(page: Page, editor: Locator, word: string): Promise<void> {
+  await editor.click();
+  await page.keyboard.press(`${modifier}+Home`);
+  for (let index = 0; index < 4; index += 1) await page.keyboard.press("ArrowRight");
+  await page.keyboard.down("Shift");
+  for (let index = 0; index < word.length; index += 1) await page.keyboard.press("ArrowRight");
+  await page.keyboard.up("Shift");
+}
+
+test("a document passage comment survives reload, navigates, replies, edits, resolves, syncs live and deletes", async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(120_000);
+  await enterDemoWorkspace(page);
+  const editor = await openDocument(page);
+  const stamp = `Slip ${Date.now()}`;
+
+  await editor.click();
+  await page.keyboard.press(`${modifier}+a`);
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(`The onboarding checklist ships ${stamp}.`);
+  await expect(editor).toContainText("onboarding checklist");
+
+  await page.getByTestId("comments-mode-toggle").click();
+  await selectDocumentText(page, editor, "onboarding");
+  await page.getByTestId("add-comment").click();
+
+  const composer = page.getByTestId("comment-composer");
+  await expect(composer).toBeVisible();
+  await composer.getByLabel("Comment").fill("Looks good");
+  await composer.getByRole("button", { name: "Comment", exact: true }).click();
+
+  const panel = page.getByTestId("comments-panel-document");
+  const card = panel.getByTestId("comment-thread").filter({ hasText: "Looks good" });
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("onboarding");
+  const marker = page.locator(
+    '[data-testid="comment-marker"][aria-label="Open comment: onboarding"]',
+  );
+  await expect(marker).toBeVisible();
+
+  await page.reload();
+  await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(page.getByTestId("comments-panel-document").getByText("Looks good")).toBeVisible();
+  await expect(page.getByTestId("comment-marker").first()).toBeVisible({ timeout: 30_000 });
+
+  await card.getByRole("button", { name: "onboarding", exact: true }).click();
+  await expect(card).toHaveAttribute("data-active", "true");
+  await expect
+    .poll(() => page.evaluate(() => window.getSelection()?.toString() ?? ""))
+    .toBe("onboarding");
+
+  await card.getByLabel("Reply to thread").fill("Ship it");
+  await card.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(card).toContainText("Ship it");
+
+  const firstComment = card.getByTestId("comment").filter({ hasText: "Looks good" });
+  await firstComment.getByRole("button", { name: "Edit", exact: true }).click();
+  await card.getByLabel("Edit comment").fill("Looks great");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card).toContainText("Looks great");
+
+  await card.getByRole("button", { name: "Resolve", exact: true }).click();
+  await expect(card.getByRole("button", { name: "Reopen", exact: true })).toBeVisible();
+  await expect(card).toContainText("Resolved");
+  await expect(card).toContainText("Looks great");
+
+  const second = await context.newPage();
+  await second.goto("/workspaces/ws_demo");
+  await expect(second.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  const secondCard = second
+    .getByTestId("comments-panel-document")
+    .getByTestId("comment-thread")
+    .filter({ hasText: "Looks great" });
+  await expect(secondCard).toBeVisible({ timeout: 30_000 });
+
+  await card.getByLabel("Reply to thread").fill("Live reply");
+  await card.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(secondCard).toContainText("Live reply", { timeout: 20_000 });
+
+  const editedComment = card.getByTestId("comment").filter({ hasText: "Looks great" });
+  await editedComment.getByRole("button", { name: "Delete comment", exact: true }).click();
+  await expect(card.getByTestId("comment").filter({ hasText: "Looks great" })).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Delete thread", exact: true }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test("deleting the anchored passage marks the thread outdated with its quote and no marker", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await enterDemoWorkspace(page);
+  const editor = await openDocument(page);
+  const stamp = Date.now();
+
+  await editor.click();
+  await page.keyboard.press(`${modifier}+a`);
+  await page.keyboard.press("Backspace");
+  await page.keyboard.type(`The retire plan ships ${stamp}.`);
+  await expect(editor).toContainText("retire plan");
+
+  await page.getByTestId("comments-mode-toggle").click();
+  await selectDocumentText(page, editor, "retire");
+  await page.getByTestId("add-comment").click();
+  const composer = page.getByTestId("comment-composer");
+  await composer.getByLabel("Comment").fill(`Retire note ${stamp}`);
+  await composer.getByRole("button", { name: "Comment", exact: true }).click();
+
+  const panel = page.getByTestId("comments-panel-document");
+  const card = panel.getByTestId("comment-thread").filter({ hasText: `Retire note ${stamp}` });
+  await expect(card).toBeVisible();
+  await expect(card).toHaveAttribute("data-outdated", "false");
+  const marker = page.locator('[data-testid="comment-marker"][aria-label="Open comment: retire"]');
+  await expect(marker).toBeVisible();
+
+  await editor.click();
+  await page.keyboard.press(`${modifier}+Home`);
+  for (let index = 0; index < 4; index += 1) await page.keyboard.press("ArrowRight");
+  await page.keyboard.down("Shift");
+  for (let index = 0; index < 6; index += 1) await page.keyboard.press("ArrowRight");
+  await page.keyboard.up("Shift");
+  await page.keyboard.press("Backspace");
+
+  await expect(card).toHaveAttribute("data-outdated", "true");
+  await expect(marker).toHaveCount(0);
+  await expect(card).toContainText("retire");
+  await card.getByLabel("Reply to thread").fill("Still readable");
+  await card.getByRole("button", { name: "Reply", exact: true }).click();
+  await expect(card).toContainText("Still readable");
+
+  await card.getByRole("button", { name: "Delete thread", exact: true }).click();
+  await expect(card).toHaveCount(0);
+});
+
+test("a canvas pin on empty canvas and on a shape survives reload, and deleting the shape marks the thread outdated", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await enterDemoWorkspace(page);
+  const canvas = await waitForBoard(page);
+  const stamp = Date.now();
+  const panel = page.getByTestId("comments-panel-canvas");
+
+  const box = await canvas.boundingBox();
+  if (box === null) throw new Error("the canvas has no box");
+
+  await page.getByTestId("canvas-comments-mode-toggle").click();
+  await expect(page.getByTestId("canvas-comments-overlay")).toBeVisible();
+  await page.mouse.click(box.x + box.width * 0.82, box.y + box.height * 0.78);
+
+  const composer = page.getByTestId("comment-composer");
+  await expect(composer).toBeVisible();
+  await composer.getByLabel("Comment").fill(`Canvas note ${stamp}`);
+  await composer.getByRole("button", { name: "Comment", exact: true }).click();
+
+  const pointCard = panel.getByTestId("comment-thread").filter({ hasText: `Canvas note ${stamp}` });
+  await expect(pointCard).toBeVisible();
+  const pointThreadId = await pointCard.getAttribute("data-thread-id");
+  if (pointThreadId === null) throw new Error("the point thread has no id");
+  const pointPin = page.locator(`[data-testid="comment-pin"][data-thread-id="${pointThreadId}"]`);
+  await expect(pointPin).toBeVisible();
+
+  await page.reload();
+  await waitForBoard(page);
+  await expect(
+    page.getByTestId("comments-panel-canvas").getByText(`Canvas note ${stamp}`),
+  ).toBeVisible();
+  await expect(
+    page.locator(`[data-testid="comment-pin"][data-thread-id="${pointThreadId}"]`),
+  ).toBeVisible({ timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Rectangle — R" }).click();
+  await canvas.scrollIntoViewIfNeeded();
+  const start = { x: box.x + box.width * 0.35, y: box.y + box.height * 0.35 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 160, start.y + 100, { steps: 12 });
+  await page.mouse.up();
+
+  await page.getByTestId("canvas-comments-mode-toggle").click();
+  await expect(page.getByTestId("canvas-comments-overlay")).toBeVisible();
+  const shapePoint = { x: start.x + 80, y: start.y + 50 };
+  await page.mouse.click(shapePoint.x, shapePoint.y);
+  await expect(composer).toBeVisible();
+  await composer.getByLabel("Comment").fill(`Shape note ${stamp}`);
+  await composer.getByRole("button", { name: "Comment", exact: true }).click();
+
+  const shapeCard = panel.getByTestId("comment-thread").filter({ hasText: `Shape note ${stamp}` });
+  await expect(shapeCard).toBeVisible();
+  const shapeThreadId = await shapeCard.getAttribute("data-thread-id");
+  if (shapeThreadId === null) throw new Error("the shape thread has no id");
+  const shapePin = page.locator(`[data-testid="comment-pin"][data-thread-id="${shapeThreadId}"]`);
+  await expect(shapePin).toBeVisible();
+
+  await page.reload();
+  await waitForBoard(page);
+  await expect(
+    page.locator(`[data-testid="comment-pin"][data-thread-id="${shapeThreadId}"]`),
+  ).toBeVisible({ timeout: 30_000 });
+
+  await page.mouse.click(start.x + 20, start.y + 20);
+  await page.keyboard.press("Delete");
+  const reloadedShapeCard = page
+    .getByTestId("comments-panel-canvas")
+    .getByTestId("comment-thread")
+    .filter({ hasText: `Shape note ${stamp}` });
+  await expect(reloadedShapeCard).toHaveAttribute("data-outdated", "true");
+  await expect(reloadedShapeCard).toContainText("shape");
+  await expect(
+    page.locator(`[data-testid="comment-pin"][data-thread-id="${shapeThreadId}"]`),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(`[data-testid="comment-pin"][data-thread-id="${pointThreadId}"]`),
+  ).toBeVisible();
+
+  await pointCard.getByRole("button", { name: "Delete thread", exact: true }).click();
+  await expect(pointCard).toHaveCount(0);
+  await reloadedShapeCard.getByRole("button", { name: "Delete thread", exact: true }).click();
+  await expect(reloadedShapeCard).toHaveCount(0);
+});
