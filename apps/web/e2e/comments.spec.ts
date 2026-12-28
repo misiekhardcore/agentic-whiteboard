@@ -19,6 +19,17 @@ async function waitForBoard(page: Page): Promise<Locator> {
   return canvas;
 }
 
+async function shapeIds(page: Page): Promise<string[]> {
+  return page.locator(".tl-shape").evaluateAll((elements) => {
+    const ids = new Set<string>();
+    for (const element of elements) {
+      const id = element.getAttribute("data-shape-id");
+      if (id !== null) ids.add(id);
+    }
+    return [...ids];
+  });
+}
+
 async function wordPoint(page: Page, word: string): Promise<{ x: number; y: number }> {
   await page.locator(".ProseMirror").scrollIntoViewIfNeeded();
   return page.evaluate((target) => {
@@ -208,6 +219,7 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
     page.locator(`[data-testid="comment-pin"][data-thread-id="${pointThreadId}"]`),
   ).toBeVisible({ timeout: 30_000 });
 
+  const before = new Set(await shapeIds(page));
   await page.getByRole("button", { name: "Rectangle — R" }).click();
   await canvas.scrollIntoViewIfNeeded();
   const drawBox = await canvas.boundingBox();
@@ -217,6 +229,17 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
   await page.mouse.down();
   await page.mouse.move(start.x + 160, start.y + 100, { steps: 12 });
   await page.mouse.up();
+  let drawnShapeId = "";
+  await expect
+    .poll(
+      async () => {
+        const added = (await shapeIds(page)).filter((id) => !before.has(id));
+        drawnShapeId = added[0] ?? "";
+        return added.length;
+      },
+      { timeout: 20_000 },
+    )
+    .toBe(1);
 
   await page.getByTestId("canvas-comments-mode-toggle").click();
   await expect(page.getByTestId("canvas-comments-overlay")).toBeVisible();
@@ -246,12 +269,11 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
   ).toBeVisible({ timeout: 30_000 });
 
   await canvas.scrollIntoViewIfNeeded();
-  const deleteBox = await canvas.boundingBox();
-  if (deleteBox === null) throw new Error("the canvas has no box");
-  await page.mouse.click(
-    deleteBox.x + deleteBox.width * 0.35 + 20,
-    deleteBox.y + deleteBox.height * 0.35 + 20,
-  );
+  const drawnShape = page.locator(`.tl-shape[data-shape-id="${drawnShapeId}"]`);
+  await expect(drawnShape).toBeVisible({ timeout: 30_000 });
+  const deleteBox = await drawnShape.boundingBox();
+  if (deleteBox === null) throw new Error("the shape has no box");
+  await page.mouse.click(deleteBox.x + 20, deleteBox.y + 20);
   await page.keyboard.press("Delete");
   const reloadedShapeCard = page
     .getByTestId("comments-panel-canvas")
