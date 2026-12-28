@@ -224,7 +224,7 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
   await canvas.scrollIntoViewIfNeeded();
   const drawBox = await canvas.boundingBox();
   if (drawBox === null) throw new Error("the canvas has no box");
-  const start = { x: drawBox.x + drawBox.width * 0.35, y: drawBox.y + drawBox.height * 0.35 };
+  const start = { x: drawBox.x + drawBox.width * 0.62, y: drawBox.y + drawBox.height * 0.3 };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 160, start.y + 100, { steps: 12 });
@@ -247,8 +247,8 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
   const shapeBox = await canvas.boundingBox();
   if (shapeBox === null) throw new Error("the canvas has no box");
   const shapePoint = {
-    x: shapeBox.x + shapeBox.width * 0.35 + 80,
-    y: shapeBox.y + shapeBox.height * 0.35 + 50,
+    x: shapeBox.x + shapeBox.width * 0.62 + 80,
+    y: shapeBox.y + shapeBox.height * 0.3 + 50,
   };
   await page.mouse.click(shapePoint.x, shapePoint.y);
   await expect(composer).toBeVisible();
@@ -271,10 +271,15 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
   await canvas.scrollIntoViewIfNeeded();
   const drawnShape = page.locator(`.tl-shape[data-shape-id="${drawnShapeId}"]`);
   await expect(drawnShape).toBeVisible({ timeout: 30_000 });
-  const deleteBox = await drawnShape.boundingBox();
-  if (deleteBox === null) throw new Error("the shape has no box");
-  await page.mouse.click(deleteBox.x + deleteBox.width / 2, deleteBox.y + 3);
-  await expect(page.getByRole("button", { name: /^Delete —/ })).toBeEnabled({ timeout: 10_000 });
+  const quickDelete = page.getByRole("button", { name: /^Delete —/ });
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const deleteBox = await drawnShape.boundingBox();
+    if (deleteBox === null) throw new Error("the shape has no box");
+    await page.mouse.click(deleteBox.x + deleteBox.width / 2, deleteBox.y + 3);
+    if (await quickDelete.isEnabled()) break;
+    await page.waitForTimeout(100);
+  }
+  await expect(quickDelete).toBeEnabled({ timeout: 10_000 });
   await page.keyboard.press("Delete");
   const reloadedShapeCard = page
     .getByTestId("comments-panel-canvas")
