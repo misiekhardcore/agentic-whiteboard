@@ -273,7 +273,8 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
   await expect(drawnShape).toBeVisible({ timeout: 30_000 });
   const deleteBox = await drawnShape.boundingBox();
   if (deleteBox === null) throw new Error("the shape has no box");
-  await page.mouse.click(deleteBox.x + 20, deleteBox.y + 20);
+  await page.mouse.click(deleteBox.x + deleteBox.width / 2, deleteBox.y + 3);
+  await expect(page.getByRole("button", { name: /^Delete —/ })).toBeEnabled({ timeout: 10_000 });
   await page.keyboard.press("Delete");
   const reloadedShapeCard = page
     .getByTestId("comments-panel-canvas")
