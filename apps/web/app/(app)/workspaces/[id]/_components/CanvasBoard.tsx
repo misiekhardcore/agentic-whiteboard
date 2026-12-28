@@ -21,6 +21,7 @@ import { apiClient, apiOutcome } from "@/src/api/client";
 import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
 import { canvasAnchorOf, normalizeShapeId, resolveCanvasAnchor } from "@/src/ui/comments/anchors";
 import type { CanvasShape } from "@/src/ui/comments/anchors";
+import { postCommentThread } from "@/src/ui/comments/create-thread";
 import { focusCommentThread, onCommentFocus, reportCommentState } from "@/src/ui/comments/events";
 import { useComments } from "@/src/ui/comments/useComments";
 
@@ -150,22 +151,15 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
     if (draft === null) return;
     const body = draftBody.trim();
     if (body.length === 0) return;
-    const outcome = await apiOutcome(
-      () =>
-        apiClient().api.comments.threads.$post({
-          json: {
-            workspaceId,
-            surface: "canvas",
-            shapeId: draft.shapeId,
-            anchorX: draft.anchorX,
-            anchorY: draft.anchorY,
-            anchorQuote: draft.quote,
-            body,
-          },
-        }),
-      (b) => (b && typeof b === "object" ? (b as { thread?: { id?: string } }) : null),
-      "Could not add the comment.",
-    );
+    const outcome = await postCommentThread({
+      workspaceId,
+      surface: "canvas",
+      shapeId: draft.shapeId,
+      anchorX: draft.anchorX,
+      anchorY: draft.anchorY,
+      anchorQuote: draft.quote,
+      body,
+    });
     if (!outcome.ok) {
       setCommentError(outcome.error);
       return;

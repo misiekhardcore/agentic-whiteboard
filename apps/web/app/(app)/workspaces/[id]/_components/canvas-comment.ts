@@ -33,6 +33,15 @@ function toContainerPoint(
     : { left: clientX - box.left, top: clientY - box.top };
 }
 
+function withContainerPoint(
+  draft: Omit<CanvasDraftPin, "left" | "top">,
+  container: HTMLElement | null,
+  clientX: number,
+  clientY: number,
+): CanvasDraftPin {
+  return { ...draft, ...toContainerPoint(container, clientX, clientY) };
+}
+
 export function canvasDraftFromClick(
   editor: Editor,
   container: HTMLElement | null,
@@ -62,17 +71,15 @@ export function canvasDraftFromClick(
     };
     break;
   }
-  const position = toContainerPoint(container, click.clientX, click.clientY);
   if (picked === null) {
-    return {
-      shapeId: null,
-      anchorX: point.x,
-      anchorY: point.y,
-      quote: "Canvas comment",
-      ...position,
-    };
+    return withContainerPoint(
+      { shapeId: null, anchorX: point.x, anchorY: point.y, quote: "Canvas comment" },
+      container,
+      click.clientX,
+      click.clientY,
+    );
   }
-  return { ...picked, ...position };
+  return withContainerPoint(picked, container, click.clientX, click.clientY);
 }
 
 export function canvasDraftFromSelection(editor: Editor, container: HTMLElement | null): CanvasDraftPin {
@@ -85,23 +92,26 @@ export function canvasDraftFromSelection(editor: Editor, container: HTMLElement 
         x: bounds.x + bounds.w / 2,
         y: bounds.y + bounds.h / 2,
       });
-      return {
-        shapeId: normalizeShapeId(String(shape.id)),
-        anchorX: 0.5,
-        anchorY: 0.5,
-        quote: shapeLabel(shape),
-        ...toContainerPoint(container, screen.x, screen.y),
-      };
+      return withContainerPoint(
+        {
+          shapeId: normalizeShapeId(String(shape.id)),
+          anchorX: 0.5,
+          anchorY: 0.5,
+          quote: shapeLabel(shape),
+        },
+        container,
+        screen.x,
+        screen.y,
+      );
     }
   }
   const viewport = editor.getViewportPageBounds();
   const point = { x: viewport.x + viewport.w / 2, y: viewport.y + viewport.h / 2 };
   const screen = editor.pageToScreen(point);
-  return {
-    shapeId: null,
-    anchorX: point.x,
-    anchorY: point.y,
-    quote: "Canvas comment",
-    ...toContainerPoint(container, screen.x, screen.y),
-  };
+  return withContainerPoint(
+    { shapeId: null, anchorX: point.x, anchorY: point.y, quote: "Canvas comment" },
+    container,
+    screen.x,
+    screen.y,
+  );
 }

@@ -22,6 +22,8 @@ export function useCanvasAgentActions(
   useEffect(() => {
     if (editor === null) return;
 
+    if (actions.length === 0) applied.current.clear();
+
     for (const action of actions) {
       if (applied.current.has(action.id)) continue;
       applied.current.add(action.id);

@@ -17,8 +17,8 @@ import { BlockIdentity } from "./BlockIdentity";
 import { startDocComment, type DocCommentDraft } from "./doc-comment";
 import { DocToolbar } from "./DocToolbar";
 
-import { apiClient, apiOutcome } from "@/src/api/client";
 import { documentAnchorOf, resolveDocAnchor } from "@/src/ui/comments/anchors";
+import { postCommentThread } from "@/src/ui/comments/create-thread";
 import { focusCommentThread, onCommentFocus, reportCommentState } from "@/src/ui/comments/events";
 import { useComments } from "@/src/ui/comments/useComments";
 import { MediaImage } from "@/src/ui/doc/media-image";
@@ -75,6 +75,25 @@ function blockContentPositions(editor: Editor): Map<string, number> {
     }
   });
   return positions;
+}
+
+function docAnchorRange(
+  editor: Editor,
+  ydoc: Y.Doc,
+  thread: { id: string; blockId: string | null; anchorStart: string | null; anchorEnd: string | null },
+  positions: Map<string, number>,
+): { from: number; to: number } | null {
+  const anchor = documentAnchorOf(thread);
+  if (anchor === null) return null;
+  const resolution = resolveDocAnchor(ydoc, anchor);
+  if (resolution.state !== "live") return null;
+  const start = positions.get(anchor.blockId);
+  if (start === undefined) return null;
+  const limit = editor.state.doc.content.size;
+  const from = Math.min(start + resolution.from, limit);
+  const to = Math.min(start + resolution.to, limit);
+  if (to < from) return null;
+  return { from, to };
 }
 
 export function DocSurface({
@@ -141,22 +160,15 @@ export function DocSurface({
     if (draft === null) return;
     const body = draftBody.trim();
     if (body.length === 0) return;
-    const outcome = await apiOutcome(
-      () =>
-        apiClient().api.comments.threads.$post({
-          json: {
-            workspaceId,
-            surface: "document",
-            blockId: draft.blockId,
-            anchorStart: draft.anchorStart,
-            anchorEnd: draft.anchorEnd,
-            anchorQuote: draft.quote,
-            body,
-          },
-        }),
-      (b) => (b && typeof b === "object" ? (b as { thread?: { id?: string } }) : null),
-      "Could not add the comment.",
-    );
+    const outcome = await postCommentThread({
+      workspaceId,
+      surface: "document",
+      blockId: draft.blockId,
+      anchorStart: draft.anchorStart,
+      anchorEnd: draft.anchorEnd,
+      anchorQuote: draft.quote,
+      body,
+    });
     if (!outcome.ok) {
       setCommentError(outcome.error);
       return;
@@ -219,18 +231,11 @@ export function DocSurface({
     return onCommentFocus((threadId) => {
       setActiveThreadId(threadId);
       const thread = threads.find((candidate) => candidate.id === threadId);
-      if (thread === undefined) return;
-      const anchor = documentAnchorOf(thread);
-      if (anchor === null) return;
-      const resolution = resolveDocAnchor(ydoc, anchor);
-      if (resolution.state === "outdated") return;
-      const start = blockContentPositions(editor).get(anchor.blockId);
-      if (start === undefined) return;
-      const limit = editor.state.doc.content.size;
-      const from = Math.min(start + resolution.from, limit);
-      const to = Math.min(start + resolution.to, limit);
-      if (to < from) return;
-      editor.chain().focus().setTextSelection({ from, to }).scrollIntoView().run();
+    if (thread === undefined) return;
+    const positions = blockContentPositions(editor);
+    const range = docAnchorRange(editor, ydoc, thread, positions);
+    if (range === null) return;
+    editor.chain().focus().setTextSelection(range).scrollIntoView().run();
     });
   }, [editor, threads, ydoc]);
 
@@ -240,16 +245,8 @@ export function DocSurface({
     const ranges: { from: number; to: number }[] = [];
     for (const thread of threads) {
       if (thread.resolvedAt !== null) continue;
-      const anchor = documentAnchorOf(thread);
-      if (anchor === null) continue;
-      const resolution = resolveDocAnchor(ydoc, anchor);
-      if (resolution.state !== "live") continue;
-      const start = positions.get(anchor.blockId);
-      if (start === undefined) continue;
-      const limit = editor.state.doc.content.size;
-      const from = Math.min(start + resolution.from, limit);
-      const to = Math.min(start + resolution.to, limit);
-      if (to > from) ranges.push({ from, to });
+      const range = docAnchorRange(editor, ydoc, thread, positions);
+      if (range !== null && range.to > range.from) ranges.push(range);
     }
     const transaction = editor.state.tr.setMeta(commentHighlightKey, ranges);
     editor.view.dispatch(transaction);
@@ -261,15 +258,9 @@ export function DocSurface({
       commentsBox === null ? new Map<string, number>() : blockContentPositions(editor);
     const rect = commentsBox?.getBoundingClientRect() ?? null;
     for (const thread of threads) {
-      const anchor = documentAnchorOf(thread);
-      if (anchor === null) continue;
-      const resolution = resolveDocAnchor(ydoc, anchor);
-      if (resolution.state !== "live") continue;
-      const start = positions.get(anchor.blockId);
-      if (start === undefined || rect === null) continue;
-      const limit = editor.state.doc.content.size;
-      const pos = Math.min(start + resolution.from, limit);
-      const coords = editor.view.coordsAtPos(pos);
+      const range = docAnchorRange(editor, ydoc, thread, positions);
+      if (range === null || rect === null) continue;
+      const coords = editor.view.coordsAtPos(range.from);
       markers.push({
         threadId: thread.id,
         quote: thread.anchorQuote,

@@ -6,11 +6,17 @@ import { Input } from "@konopskidev/ui/components/input";
 import { ChevronDown, ChevronRight, CircleCheck, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import {
+  deleteComment,
+  deleteThread,
+  editComment,
+  replyToThread,
+  resolveThread,
+} from "./comment-actions";
 import { focusCommentThread, onCommentFocus, onCommentState } from "./events";
 import type { CommentAnchorState } from "./events";
 import { useComments, type CommentRecord, type CommentThreadRecord } from "./useComments";
 
-import { apiClient, apiOutcome } from "@/src/api/client";
 import { initialsOf } from "@/src/ui/initials";
 
 type CurrentUser = { userId: string; name: string; image: string | null } | null;
@@ -57,14 +63,12 @@ export function CommentsPanel({
     cards.current.get(activeThreadId)?.scrollIntoView({ block: "nearest" });
   }, [activeThreadId, threads]);
 
-  async function readOutcome(call: () => Promise<Response>, fallback: string): Promise<boolean> {
-    const outcome = await apiOutcome(
-      call,
-      (b) => (b && typeof b === "object" ? (b as Record<string, unknown>) : null),
-      fallback,
-    );
+  async function applyOutcome(
+    promise: Promise<{ ok: boolean; error?: string }>,
+  ): Promise<boolean> {
+    const outcome = await promise;
     if (!outcome.ok) {
-      setError(outcome.error);
+      setError(outcome.error ?? "Request failed.");
       return false;
     }
     setError(null);
@@ -74,28 +78,14 @@ export function CommentsPanel({
   async function createReply(threadId: string) {
     const body = replyText[threadId]?.trim();
     if (body === undefined || body.length === 0) return;
-    const ok = await readOutcome(
-      () =>
-        apiClient().api.comments.threads[":threadId"].replies.$post({
-          param: { threadId },
-          json: { body },
-        }),
-      "Could not reply.",
-    );
+    const ok = await applyOutcome(replyToThread(threadId, body));
     if (!ok) return;
     setReplyText((prev) => ({ ...prev, [threadId]: "" }));
     void reload();
   }
 
   async function toggleResolve(thread: CommentThreadRecord) {
-    const ok = await readOutcome(
-      () =>
-        apiClient().api.comments.threads[":threadId"].resolve.$post({
-          param: { threadId: thread.id },
-          json: { resolved: thread.resolvedAt === null },
-        }),
-      "Could not resolve.",
-    );
+    const ok = await applyOutcome(resolveThread(thread.id, thread.resolvedAt === null));
     if (ok) {
       setCollapsed((prev) => ({ ...prev, [thread.id]: thread.resolvedAt === null }));
       void reload();
@@ -103,34 +93,21 @@ export function CommentsPanel({
   }
 
   async function removeThread(threadId: string) {
-    const ok = await readOutcome(
-      () => apiClient().api.comments.threads[":threadId"].$delete({ param: { threadId } }),
-      "Could not delete.",
-    );
+    const ok = await applyOutcome(deleteThread(threadId));
     if (ok) void reload();
   }
 
   async function saveEdit(commentId: string) {
     const body = editText.trim();
     if (body.length === 0) return;
-    const ok = await readOutcome(
-      () =>
-        apiClient().api.comments.comments[":commentId"].$patch({
-          param: { commentId },
-          json: { body },
-        }),
-      "Could not edit.",
-    );
+    const ok = await applyOutcome(editComment(commentId, body));
     if (!ok) return;
     setEditing(null);
     void reload();
   }
 
   async function removeComment(commentId: string) {
-    const ok = await readOutcome(
-      () => apiClient().api.comments.comments[":commentId"].$delete({ param: { commentId } }),
-      "Could not delete.",
-    );
+    const ok = await applyOutcome(deleteComment(commentId));
     if (ok) void reload();
   }
 
