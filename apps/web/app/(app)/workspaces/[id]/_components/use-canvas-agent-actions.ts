@@ -5,7 +5,6 @@ import { useEffect, useRef } from "react";
 import type { Editor } from "tldraw";
 import { createBindingId, createShapeId } from "tldraw";
 
-
 import type { CanvasHandover } from "@/src/ui/chat/canvas-handover";
 
 const HINT_MS = 600;

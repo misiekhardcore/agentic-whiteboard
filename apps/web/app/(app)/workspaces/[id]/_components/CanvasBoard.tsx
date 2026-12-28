@@ -7,17 +7,18 @@ import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
 import { isRecord } from "@v2/contracts";
 import { useCallback, useEffect, useState } from "react";
-import {
-  Tldraw,
-  type Editor,
-  type TLAssetStore,
-} from "tldraw";
+import { Tldraw, type Editor, type TLAssetStore } from "tldraw";
 import "tldraw/tldraw.css";
 
-import { canvasDraftFromClick, canvasDraftFromSelection, type CanvasDraftPin } from "./canvas-comment";
+import {
+  canvasDraftFromClick,
+  canvasDraftFromSelection,
+  type CanvasDraftPin,
+} from "./canvas-comment";
 import { useCanvasAgentActions } from "./use-canvas-agent-actions";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
+import { useChangesDispatch } from "@/src/ui/changes/ChangesProvider";
 import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
 import { canvasAnchorOf, normalizeShapeId, resolveCanvasAnchor } from "@/src/ui/comments/anchors";
 import type { CanvasShape } from "@/src/ui/comments/anchors";
@@ -71,6 +72,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
   const { threads, reload } = useComments(workspaceId, "canvas");
+  const dispatchChanges = useChangesDispatch();
   useCanvasAgentActions(editor, container, readOnly, actions, ack);
 
   const connect = useCallback(async () => {
@@ -168,6 +170,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
     setDraftBody("");
     setCommentError(null);
     void reload();
+    dispatchChanges(["comments"]);
     const threadId = outcome.thread?.id;
     if (typeof threadId === "string") {
       setActiveThreadId(threadId);

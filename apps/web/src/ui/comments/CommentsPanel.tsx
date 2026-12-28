@@ -63,9 +63,7 @@ export function CommentsPanel({
     cards.current.get(activeThreadId)?.scrollIntoView({ block: "nearest" });
   }, [activeThreadId, threads]);
 
-  async function applyOutcome(
-    promise: Promise<{ ok: boolean; error?: string }>,
-  ): Promise<boolean> {
+  async function applyOutcome(promise: Promise<{ ok: boolean; error?: string }>): Promise<boolean> {
     const outcome = await promise;
     if (!outcome.ok) {
       setError(outcome.error ?? "Request failed.");

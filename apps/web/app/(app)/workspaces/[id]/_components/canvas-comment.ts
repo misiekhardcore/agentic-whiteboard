@@ -82,7 +82,10 @@ export function canvasDraftFromClick(
   return withContainerPoint(picked, container, click.clientX, click.clientY);
 }
 
-export function canvasDraftFromSelection(editor: Editor, container: HTMLElement | null): CanvasDraftPin {
+export function canvasDraftFromSelection(
+  editor: Editor,
+  container: HTMLElement | null,
+): CanvasDraftPin {
   const selected = editor.getSelectedShapes();
   const shape = selected[0];
   if (shape !== undefined) {

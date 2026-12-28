@@ -17,6 +17,7 @@ import { BlockIdentity } from "./BlockIdentity";
 import { startDocComment, type DocCommentDraft } from "./doc-comment";
 import { DocToolbar } from "./DocToolbar";
 
+import { useChangesDispatch } from "@/src/ui/changes/ChangesProvider";
 import { documentAnchorOf, resolveDocAnchor } from "@/src/ui/comments/anchors";
 import { postCommentThread } from "@/src/ui/comments/create-thread";
 import { focusCommentThread, onCommentFocus, reportCommentState } from "@/src/ui/comments/events";
@@ -80,7 +81,12 @@ function blockContentPositions(editor: Editor): Map<string, number> {
 function docAnchorRange(
   editor: Editor,
   ydoc: Y.Doc,
-  thread: { id: string; blockId: string | null; anchorStart: string | null; anchorEnd: string | null },
+  thread: {
+    id: string;
+    blockId: string | null;
+    anchorStart: string | null;
+    anchorEnd: string | null;
+  },
   positions: Map<string, number>,
 ): { from: number; to: number } | null {
   const anchor = documentAnchorOf(thread);
@@ -116,6 +122,7 @@ export function DocSurface({
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [commentsBox, setCommentsBox] = useState<HTMLDivElement | null>(null);
   const { threads, reload } = useComments(workspaceId, "document");
+  const dispatchChanges = useChangesDispatch();
   const media = useMediaImages(workspaceId);
 
   useEffect(() => {
@@ -177,6 +184,7 @@ export function DocSurface({
     setDraftBody("");
     setCommentError(null);
     void reload();
+    dispatchChanges(["comments"]);
     const threadId = outcome.thread?.id;
     if (typeof threadId === "string") {
       setActiveThreadId(threadId);
@@ -231,11 +239,11 @@ export function DocSurface({
     return onCommentFocus((threadId) => {
       setActiveThreadId(threadId);
       const thread = threads.find((candidate) => candidate.id === threadId);
-    if (thread === undefined) return;
-    const positions = blockContentPositions(editor);
-    const range = docAnchorRange(editor, ydoc, thread, positions);
-    if (range === null) return;
-    editor.chain().focus().setTextSelection(range).scrollIntoView().run();
+      if (thread === undefined) return;
+      const positions = blockContentPositions(editor);
+      const range = docAnchorRange(editor, ydoc, thread, positions);
+      if (range === null) return;
+      editor.chain().focus().setTextSelection(range).scrollIntoView().run();
     });
   }, [editor, threads, ydoc]);
 
