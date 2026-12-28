@@ -341,7 +341,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
 
   return (
     <div ref={setContainer} className="relative h-[70dvh] min-h-[24rem] w-full">
-      <div className="absolute right-2 top-2 z-40 flex items-center gap-1">
+      <div className="absolute right-2 top-2 z-[600] flex items-center gap-1">
         <Button
           type="button"
           variant={commentsMode ? "secondary" : "ghost"}
@@ -372,7 +372,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
       </div>
       {!!commentsMode && (
         <div
-          className="canvas-comments-overlay absolute inset-0 z-20 cursor-crosshair"
+          className="canvas-comments-overlay absolute inset-0 z-[350] cursor-crosshair"
           data-testid="canvas-comments-overlay"
           onClick={(event) => openDraft({ clientX: event.clientX, clientY: event.clientY })}
         />
@@ -384,8 +384,8 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
             type="button"
             className={
               activeThreadId === pin.threadId
-                ? "canvas-comment-pin absolute z-30 flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow ring-2 ring-ring"
-                : "canvas-comment-pin absolute z-30 flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow"
+                ? "canvas-comment-pin absolute z-[550] flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow ring-2 ring-ring"
+                : "canvas-comment-pin absolute z-[550] flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow"
             }
             style={{ left: pin.left, top: pin.top }}
             aria-label={`Open comment: ${pin.quote}`}
@@ -402,7 +402,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
         ))}
       {draft !== null && (
         <div
-          className="canvas-comment-composer absolute z-40 w-72 rounded-md border border-border bg-background p-3 shadow-lg"
+          className="canvas-comment-composer absolute z-[600] w-72 rounded-md border border-border bg-background p-3 shadow-lg"
           style={{ left: Math.min(draft.left, 400), top: Math.min(draft.top + 8, 320) }}
           data-testid="comment-composer"
         >
@@ -439,7 +439,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
       )}
       {commentError !== null && (
         <p
-          className="absolute bottom-2 left-2 z-40 rounded bg-background/90 px-2 py-1 text-sm text-destructive shadow"
+          className="absolute bottom-2 left-2 z-[600] rounded bg-background/90 px-2 py-1 text-sm text-destructive shadow"
           role="alert"
         >
           {commentError}
