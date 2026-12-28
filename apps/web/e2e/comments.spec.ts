@@ -53,6 +53,26 @@ async function wordPoint(page: Page, word: string): Promise<{ x: number; y: numb
   }, word);
 }
 
+async function stableBox(page: Page, locator: Locator) {
+  let previous: { x: number; y: number; width: number; height: number } | null = null;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const box = await locator.boundingBox();
+    if (
+      box !== null &&
+      previous !== null &&
+      Math.abs(box.x - previous.x) < 1 &&
+      Math.abs(box.y - previous.y) < 1 &&
+      Math.abs(box.width - previous.width) < 1 &&
+      Math.abs(box.height - previous.height) < 1
+    ) {
+      return box;
+    }
+    previous = box;
+    await page.waitForTimeout(100);
+  }
+  throw new Error("the element did not settle");
+}
+
 async function selectDocumentWord(page: Page, word: string): Promise<void> {
   const point = await wordPoint(page, word);
   await page.mouse.dblclick(point.x, point.y);
@@ -269,17 +289,12 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
   ).toBeVisible({ timeout: 30_000 });
 
   await canvas.scrollIntoViewIfNeeded();
+  await expect(page.getByText("Loading comments…")).toHaveCount(0, { timeout: 30_000 });
   const drawnShape = page.locator(`.tl-shape[data-shape-id="${drawnShapeId}"]`);
   await expect(drawnShape).toBeVisible({ timeout: 30_000 });
-  const quickDelete = page.getByRole("button", { name: /^Delete —/ });
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    const deleteBox = await drawnShape.boundingBox();
-    if (deleteBox === null) throw new Error("the shape has no box");
-    await page.mouse.click(deleteBox.x + deleteBox.width / 2, deleteBox.y + 3);
-    if (await quickDelete.isEnabled()) break;
-    await page.waitForTimeout(100);
-  }
-  await expect(quickDelete).toBeEnabled({ timeout: 10_000 });
+  const deleteBox = await stableBox(page, drawnShape);
+  await page.mouse.click(deleteBox.x + deleteBox.width / 2, deleteBox.y + 3);
+  await expect(page.getByRole("button", { name: /^Delete —/ })).toBeEnabled({ timeout: 10_000 });
   await page.keyboard.press("Delete");
   const reloadedShapeCard = page
     .getByTestId("comments-panel-canvas")
