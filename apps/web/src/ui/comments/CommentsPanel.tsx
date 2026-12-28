@@ -231,113 +231,111 @@ export function CommentsPanel({
                 <span className="text-xs text-muted-foreground">Resolved</span>
               )}
             </div>
-            {!collapsedState && (
-              <>
-                {(commentsByThread[thread.id] ?? []).map((comment: CommentRecord) => {
-                  const author = authorOf(comment);
-                  return (
-                    <div
-                      key={comment.id}
-                      className="flex gap-2 pl-2 border-l border-border space-y-1"
-                      data-testid="comment"
-                      data-comment-id={comment.id}
-                    >
-                      <Avatar className="size-6 shrink-0">
-                        {author.image !== null && <AvatarImage src={author.image} alt="" />}
-                        <AvatarFallback>{initialsOf(author.name)}</AvatarFallback>
-                      </Avatar>
-                      <div className="min-w-0 flex-1 space-y-1">
-                        {editing === comment.id ? (
-                          <div className="flex gap-2">
-                            <Input
-                              aria-label="Edit comment"
-                              className="flex-1 rounded border border-border px-2 py-1 text-sm"
-                              value={editText}
-                              onChange={(e) => setEditText(e.target.value)}
-                            />
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 px-2 text-xs"
-                              onClick={() => {
-                                void saveEdit(comment.id);
-                              }}
-                            >
-                              Save
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 px-2 text-xs"
-                              onClick={() => setEditing(null)}
-                            >
-                              Cancel
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="text-sm">{comment.body}</p>
-                            <div className="flex gap-1">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className="h-6 w-6 text-muted-foreground"
-                                aria-label="Edit"
-                                onClick={() => {
-                                  setEditing(comment.id);
-                                  setEditText(comment.body);
-                                }}
-                              >
-                                <Pencil className="size-3.5" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-sm"
-                                className="h-6 w-6 text-destructive"
-                                aria-label="Delete comment"
-                                onClick={() => {
-                                  void removeComment(comment.id);
-                                }}
-                              >
-                                <Trash2 className="size-3.5" />
-                              </Button>
-                            </div>
-                          </div>
-                        )}
+            {(commentsByThread[thread.id] ?? []).map((comment: CommentRecord) => {
+              const author = authorOf(comment);
+              return (
+                <div
+                  key={comment.id}
+                  className="flex gap-2 pl-2 border-l border-border space-y-1"
+                  data-testid="comment"
+                  data-comment-id={comment.id}
+                >
+                  <Avatar className="size-6 shrink-0">
+                    {author.image !== null && <AvatarImage src={author.image} alt="" />}
+                    <AvatarFallback>{initialsOf(author.name)}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    {editing === comment.id ? (
+                      <div className="flex gap-2">
+                        <Input
+                          aria-label="Edit comment"
+                          className="flex-1 rounded border border-border px-2 py-1 text-sm"
+                          value={editText}
+                          onChange={(e) => setEditText(e.target.value)}
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => {
+                            void saveEdit(comment.id);
+                          }}
+                        >
+                          Save
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => setEditing(null)}
+                        >
+                          Cancel
+                        </Button>
                       </div>
-                    </div>
-                  );
-                })}
-                <div className="flex gap-2">
-                  <Input
-                    aria-label="Reply to thread"
-                    className="flex-1 rounded border border-border px-2 py-1 text-sm"
-                    placeholder="Reply…"
-                    value={replyText[thread.id] ?? ""}
-                    onChange={(e) =>
-                      setReplyText((prev) => ({ ...prev, [thread.id]: e.target.value }))
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") void createReply(thread.id);
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    onClick={() => {
-                      void createReply(thread.id);
-                    }}
-                  >
-                    Reply
-                  </Button>
+                    ) : (
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-sm">{comment.body}</p>
+                        <div className="flex gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="h-6 w-6 text-muted-foreground"
+                            aria-label="Edit"
+                            onClick={() => {
+                              setEditing(comment.id);
+                              setEditText(comment.body);
+                            }}
+                          >
+                            <Pencil className="size-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-sm"
+                            className="h-6 w-6 text-destructive"
+                            aria-label="Delete comment"
+                            onClick={() => {
+                              void removeComment(comment.id);
+                            }}
+                          >
+                            <Trash2 className="size-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </>
+              );
+            })}
+            {!collapsedState && (
+              <div className="flex gap-2">
+                <Input
+                  aria-label="Reply to thread"
+                  className="flex-1 rounded border border-border px-2 py-1 text-sm"
+                  placeholder="Reply…"
+                  value={replyText[thread.id] ?? ""}
+                  onChange={(e) =>
+                    setReplyText((prev) => ({ ...prev, [thread.id]: e.target.value }))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void createReply(thread.id);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-xs"
+                  onClick={() => {
+                    void createReply(thread.id);
+                  }}
+                >
+                  Reply
+                </Button>
+              </div>
             )}
           </div>
         );
