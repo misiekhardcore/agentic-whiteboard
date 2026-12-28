@@ -71,8 +71,8 @@ export function resolveDocAnchor(doc: Y.Doc, anchor: DocAnchorStored): DocAnchor
   }
 
   const text = String(textNode.toString());
-  const startIndex = (start as { index: number }).index;
-  const endIndex = (end as { index: number }).index;
+  const startIndex = start.index;
+  const endIndex = end.index;
   const from = Math.min(startIndex, endIndex);
   const to = Math.max(startIndex, endIndex);
   const quote = text.slice(from, to);

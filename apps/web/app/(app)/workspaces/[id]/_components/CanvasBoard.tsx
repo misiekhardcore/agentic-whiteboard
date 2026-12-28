@@ -1,20 +1,21 @@
 "use client";
 
 import { Button } from "@konopskidev/ui/components/button";
+import { Textarea } from "@konopskidev/ui/components/textarea";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
-import { canvasBindingName, canvasShapeName, isRecord } from "@v2/contracts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { isRecord } from "@v2/contracts";
+import { useCallback, useEffect, useState } from "react";
 import {
   Tldraw,
-  createBindingId,
-  createShapeId,
   type Editor,
   type TLAssetStore,
-  type TLShape,
 } from "tldraw";
 import "tldraw/tldraw.css";
+
+import { canvasDraftFromClick, canvasDraftFromSelection, type CanvasDraftPin } from "./canvas-comment";
+import { useCanvasAgentActions } from "./use-canvas-agent-actions";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
 import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
@@ -32,18 +33,7 @@ const assets: TLAssetStore = {
   },
 };
 
-const HINT_MS = 600;
-
 const assetUrls = getAssetUrls({ baseUrl: "/tldraw" });
-
-type DraftPin = {
-  shapeId: string | null;
-  anchorX: number;
-  anchorY: number;
-  quote: string;
-  left: number;
-  top: number;
-};
 
 type CanvasPin = {
   threadId: string;
@@ -51,14 +41,6 @@ type CanvasPin = {
   left: number;
   top: number;
 };
-
-function shapeLabel(shape: TLShape): string {
-  const props: unknown = shape.props;
-  if (isRecord(props) && typeof props.text === "string" && props.text.trim().length > 0) {
-    return props.text.trim().slice(0, 200);
-  }
-  return shape.type.length > 0 ? `${shape.type} shape` : "Canvas shape";
-}
 
 function canvasShapes(editor: Editor): CanvasShape[] {
   const shapes: CanvasShape[] = [];
@@ -82,13 +64,13 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
   const [editor, setEditor] = useState<Editor | null>(null);
   const [tick, setTick] = useState(0);
   const [commentsMode, setCommentsMode] = useState(false);
-  const [draft, setDraft] = useState<DraftPin | null>(null);
+  const [draft, setDraft] = useState<CanvasDraftPin | null>(null);
   const [draftBody, setDraftBody] = useState("");
   const [commentError, setCommentError] = useState<string | null>(null);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
-  const applied = useRef(new Set<string>());
   const { threads, reload } = useComments(workspaceId, "canvas");
+  useCanvasAgentActions(editor, container, readOnly, actions, ack);
 
   const connect = useCallback(async () => {
     const outcome = await apiOutcome(
@@ -150,137 +132,18 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
     [container],
   );
 
-  useEffect(() => {
-    if (editor === null) return;
-
-    for (const action of actions) {
-      if (applied.current.has(action.id)) continue;
-      applied.current.add(action.id);
-
-      if (readOnly || editor.getIsReadonly()) continue;
-
-      try {
-        const removedShapes = action.records.remove
-          .filter((id) => id.startsWith("shape:"))
-          .map((id) => createShapeId(canvasShapeName(id)));
-        const removedBindings = action.records.remove
-          .filter((id) => id.startsWith("binding:"))
-          .map((id) => createBindingId(canvasBindingName(id)));
-
-        editor.run(() => {
-          editor.deleteBindings(removedBindings);
-          editor.deleteShapes(removedShapes);
-          editor.store.put([...action.records.shapes, ...action.records.bindings]);
-        });
-
-        const shapeIds = action.records.shapes.flatMap((shape) =>
-          typeof shape === "object" &&
-          shape !== null &&
-          "id" in shape &&
-          typeof shape.id === "string"
-            ? [createShapeId(canvasShapeName(shape.id))]
-            : [],
-        );
-        if (shapeIds.length > 0) {
-          editor.setHintingShapes(shapeIds);
-          container?.setAttribute("data-agent-action", "applied");
-          window.setTimeout(() => {
-            editor.setHintingShapes([]);
-            container?.removeAttribute("data-agent-action");
-          }, HINT_MS);
-        }
-
-        ack(action.id, action.revision);
-      } catch (error) {
-        console.error("[canvas] the agent's action could not be applied", error);
-      }
-    }
-  }, [actions, ack, container, editor, readOnly]);
-
-  function toContainerPoint(clientX: number, clientY: number): { left: number; top: number } {
-    const box = container?.getBoundingClientRect();
-    return box === undefined
-      ? { left: 0, top: 0 }
-      : { left: clientX - box.left, top: clientY - box.top };
-  }
-
   function openDraft(click: { clientX: number; clientY: number }) {
     if (editor === null) return;
-    const point = editor.screenToPage({ x: click.clientX, y: click.clientY });
-    const shapes = editor.getCurrentPageShapes();
-    let picked: { shapeId: string; anchorX: number; anchorY: number; quote: string } | null = null;
-    for (let index = shapes.length - 1; index >= 0; index -= 1) {
-      const shape = shapes[index];
-      if (shape === undefined) continue;
-      const bounds = editor.getShapePageBounds(shape.id);
-      if (bounds === undefined) continue;
-      if (
-        point.x < bounds.x ||
-        point.x > bounds.x + bounds.w ||
-        point.y < bounds.y ||
-        point.y > bounds.y + bounds.h
-      ) {
-        continue;
-      }
-      picked = {
-        shapeId: normalizeShapeId(String(shape.id)),
-        anchorX: bounds.w === 0 ? 0.5 : (point.x - bounds.x) / bounds.w,
-        anchorY: bounds.h === 0 ? 0.5 : (point.y - bounds.y) / bounds.h,
-        quote: shapeLabel(shape),
-      };
-      break;
-    }
-    const position = toContainerPoint(click.clientX, click.clientY);
     setCommentError(null);
     setDraftBody("");
-    setDraft(
-      picked === null
-        ? {
-            shapeId: null,
-            anchorX: point.x,
-            anchorY: point.y,
-            quote: "Canvas comment",
-            ...position,
-          }
-        : { ...picked, ...position },
-    );
+    setDraft(canvasDraftFromClick(editor, container, click));
   }
 
   function startCommentFromSelection() {
     if (editor === null) return;
-    const selected = editor.getSelectedShapes();
-    const shape = selected[0];
-    if (shape !== undefined) {
-      const bounds = editor.getShapePageBounds(shape.id);
-      if (bounds !== undefined) {
-        const screen = editor.pageToScreen({
-          x: bounds.x + bounds.w / 2,
-          y: bounds.y + bounds.h / 2,
-        });
-        setCommentError(null);
-        setDraftBody("");
-        setDraft({
-          shapeId: normalizeShapeId(String(shape.id)),
-          anchorX: 0.5,
-          anchorY: 0.5,
-          quote: shapeLabel(shape),
-          ...toContainerPoint(screen.x, screen.y),
-        });
-        return;
-      }
-    }
-    const viewport = editor.getViewportPageBounds();
-    const point = { x: viewport.x + viewport.w / 2, y: viewport.y + viewport.h / 2 };
-    const screen = editor.pageToScreen(point);
     setCommentError(null);
     setDraftBody("");
-    setDraft({
-      shapeId: null,
-      anchorX: point.x,
-      anchorY: point.y,
-      quote: "Canvas comment",
-      ...toContainerPoint(screen.x, screen.y),
-    });
+    setDraft(canvasDraftFromSelection(editor, container));
   }
 
   async function submitDraft() {
@@ -379,7 +242,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
       )}
       {editor !== null &&
         pins.map((pin) => (
-          <button
+          <Button
             key={pin.threadId}
             type="button"
             className={
@@ -398,7 +261,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
             }}
           >
             C
-          </button>
+          </Button>
         ))}
       {draft !== null && (
         <div
@@ -407,7 +270,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
           data-testid="comment-composer"
         >
           <p className="mb-2 text-xs text-muted-foreground">“{draft.quote}”</p>
-          <textarea
+          <Textarea
             aria-label="Comment"
             className="w-full rounded border border-border px-2 py-1 text-sm"
             rows={3}

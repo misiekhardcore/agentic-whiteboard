@@ -1,0 +1,107 @@
+"use client";
+
+import { isRecord } from "@v2/contracts";
+import { type Editor, type TLShape } from "tldraw";
+
+import { normalizeShapeId } from "@/src/ui/comments/anchors";
+
+export function shapeLabel(shape: TLShape): string {
+  const props: unknown = shape.props;
+  if (isRecord(props) && typeof props.text === "string" && props.text.trim().length > 0) {
+    return props.text.trim().slice(0, 200);
+  }
+  return shape.type.length > 0 ? `${shape.type} shape` : "Canvas shape";
+}
+
+export type CanvasDraftPin = {
+  shapeId: string | null;
+  anchorX: number;
+  anchorY: number;
+  quote: string;
+  left: number;
+  top: number;
+};
+
+function toContainerPoint(
+  container: HTMLElement | null,
+  clientX: number,
+  clientY: number,
+): { left: number; top: number } {
+  const box = container?.getBoundingClientRect();
+  return box === undefined
+    ? { left: 0, top: 0 }
+    : { left: clientX - box.left, top: clientY - box.top };
+}
+
+export function canvasDraftFromClick(
+  editor: Editor,
+  container: HTMLElement | null,
+  click: { clientX: number; clientY: number },
+): CanvasDraftPin {
+  const point = editor.screenToPage({ x: click.clientX, y: click.clientY });
+  const shapes = editor.getCurrentPageShapes();
+  let picked: { shapeId: string; anchorX: number; anchorY: number; quote: string } | null = null;
+  for (let index = shapes.length - 1; index >= 0; index -= 1) {
+    const shape = shapes[index];
+    if (shape === undefined) continue;
+    const bounds = editor.getShapePageBounds(shape.id);
+    if (bounds === undefined) continue;
+    if (
+      point.x < bounds.x ||
+      point.x > bounds.x + bounds.w ||
+      point.y < bounds.y ||
+      point.y > bounds.y + bounds.h
+    ) {
+      continue;
+    }
+    picked = {
+      shapeId: normalizeShapeId(String(shape.id)),
+      anchorX: bounds.w === 0 ? 0.5 : (point.x - bounds.x) / bounds.w,
+      anchorY: bounds.h === 0 ? 0.5 : (point.y - bounds.y) / bounds.h,
+      quote: shapeLabel(shape),
+    };
+    break;
+  }
+  const position = toContainerPoint(container, click.clientX, click.clientY);
+  if (picked === null) {
+    return {
+      shapeId: null,
+      anchorX: point.x,
+      anchorY: point.y,
+      quote: "Canvas comment",
+      ...position,
+    };
+  }
+  return { ...picked, ...position };
+}
+
+export function canvasDraftFromSelection(editor: Editor, container: HTMLElement | null): CanvasDraftPin {
+  const selected = editor.getSelectedShapes();
+  const shape = selected[0];
+  if (shape !== undefined) {
+    const bounds = editor.getShapePageBounds(shape.id);
+    if (bounds !== undefined) {
+      const screen = editor.pageToScreen({
+        x: bounds.x + bounds.w / 2,
+        y: bounds.y + bounds.h / 2,
+      });
+      return {
+        shapeId: normalizeShapeId(String(shape.id)),
+        anchorX: 0.5,
+        anchorY: 0.5,
+        quote: shapeLabel(shape),
+        ...toContainerPoint(container, screen.x, screen.y),
+      };
+    }
+  }
+  const viewport = editor.getViewportPageBounds();
+  const point = { x: viewport.x + viewport.w / 2, y: viewport.y + viewport.h / 2 };
+  const screen = editor.pageToScreen(point);
+  return {
+    shapeId: null,
+    anchorX: point.x,
+    anchorY: point.y,
+    quote: "Canvas comment",
+    ...toContainerPoint(container, screen.x, screen.y),
+  };
+}

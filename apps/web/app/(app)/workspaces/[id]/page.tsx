@@ -24,7 +24,6 @@ import type { WorkspaceView } from "@/src/server/workspace-view";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { AgentSidePanel } from "@/src/ui/chat/AgentSidePanel";
 import { CanvasActions } from "@/src/ui/chat/CanvasActions";
-import { CommentsPanel } from "@/src/ui/comments/CommentsPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -60,7 +59,15 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
   return (
     <CanvasActions workspaceId={id}>
       <RefreshOnChanges keys={[CHANGE_KEYS.workspace(id)]} />
-      <AgentSidePanel context={agentContext}>
+      <AgentSidePanel
+        context={agentContext}
+        workspaceId={id}
+        person={{
+          userId: session.actor.userId,
+          name: session.person.name,
+          image: session.person.image ?? null,
+        }}
+      >
         <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12">
           {view.state === "ready" && (
             <>
@@ -123,10 +130,6 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                       />
                     )}
                   </Card>
-                  <Card className="p-4">
-                    <h2 className="text-sm font-semibold mb-2">Document comments</h2>
-                    <CommentsPanel workspaceId={id} surface="document" />
-                  </Card>
                 </section>
 
                 <section aria-label="Canvas">
@@ -139,10 +142,6 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                         description="This deployment has no canvas service running. Everything else in this workspace still works."
                       />
                     )}
-                  </Card>
-                  <Card className="p-4">
-                    <h2 className="text-sm font-semibold mb-2">Canvas comments</h2>
-                    <CommentsPanel workspaceId={id} surface="canvas" />
                   </Card>
                 </section>
               </div>

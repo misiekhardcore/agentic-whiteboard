@@ -57,6 +57,10 @@
   .doc-image-placeholder {
     @apply rounded-md border border-dashed border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground;
   }
+
+  .comment-highlight {
+    @apply rounded-sm bg-yellow-200/60 dark:bg-yellow-500/30;
+  }
 }
 
 /* Topographic contours: the landing page's background identity, a nod to

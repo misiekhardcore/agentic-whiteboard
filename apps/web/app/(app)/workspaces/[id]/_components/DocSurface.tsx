@@ -1,7 +1,11 @@
 "use client";
 
 import { Button } from "@konopskidev/ui/components/button";
+import { Textarea } from "@konopskidev/ui/components/textarea";
+import { Extension } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -10,28 +14,57 @@ import type { ReactNode } from "react";
 import type * as Y from "yjs";
 
 import { BlockIdentity } from "./BlockIdentity";
+import { startDocComment, type DocCommentDraft } from "./doc-comment";
 import { DocToolbar } from "./DocToolbar";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
-import { createDocAnchor, documentAnchorOf, resolveDocAnchor } from "@/src/ui/comments/anchors";
+import { documentAnchorOf, resolveDocAnchor } from "@/src/ui/comments/anchors";
 import { focusCommentThread, onCommentFocus, reportCommentState } from "@/src/ui/comments/events";
 import { useComments } from "@/src/ui/comments/useComments";
 import { MediaImage } from "@/src/ui/doc/media-image";
 import { useMediaImages } from "@/src/ui/doc/use-media-images";
-
-type DraftComment = {
-  blockId: string;
-  anchorStart: string;
-  anchorEnd: string;
-  quote: string;
-  top: number;
-};
 
 type GutterMarker = {
   threadId: string;
   quote: string;
   top: number;
 };
+
+const commentHighlightKey = new PluginKey("commentHighlight");
+
+const CommentHighlight = Extension.create({
+  name: "commentHighlight",
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: commentHighlightKey,
+        state: {
+          init() {
+            return DecorationSet.empty;
+          },
+          apply(tr, old) {
+            const meta = tr.getMeta(commentHighlightKey) as unknown;
+            if (meta !== undefined) {
+              const ranges = meta as { from: number; to: number }[];
+              const decorations = ranges
+                .filter((range) => range.to > range.from)
+                .map((range) =>
+                  Decoration.inline(range.from, range.to, { class: "comment-highlight" }),
+                );
+              return DecorationSet.create(tr.doc, decorations);
+            }
+            return old.map(tr.mapping, tr.doc);
+          },
+        },
+        props: {
+          decorations(state) {
+            return commentHighlightKey.getState(state) as DecorationSet;
+          },
+        },
+      }),
+    ];
+  },
+});
 
 function blockContentPositions(editor: Editor): Map<string, number> {
   const positions = new Map<string, number>();
@@ -58,7 +91,7 @@ export function DocSurface({
   const [, setTick] = useState(0);
   const [docVersion, setDocVersion] = useState(0);
   const [commentsMode, setCommentsMode] = useState(false);
-  const [draft, setDraft] = useState<DraftComment | null>(null);
+  const [draft, setDraft] = useState<DocCommentDraft | null>(null);
   const [draftBody, setDraftBody] = useState("");
   const [commentError, setCommentError] = useState<string | null>(null);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
@@ -93,64 +126,14 @@ export function DocSurface({
 
   function startComment() {
     if (editor === null) return;
-    const { from, to } = editor.state.selection;
-    if (from === to) {
-      setCommentError("Select some text first.");
+    const result = startDocComment(editor, ydoc, commentsBox);
+    if (result.error !== null) {
+      setCommentError(result.error);
       return;
     }
-    const $from = editor.state.doc.resolve(from);
-    let blockId: string | null = null;
-    let blockPos = 0;
-    let blockDepth = 0;
-    for (let depth = $from.depth; depth >= 0; depth -= 1) {
-      const node = $from.node(depth);
-      const id: unknown = node.attrs?.blockId;
-      if (typeof id === "string" && id.length > 0) {
-        blockId = id;
-        blockPos = $from.before(depth);
-        blockDepth = depth;
-        break;
-      }
-    }
-    if (blockId === null) {
-      setCommentError("Comments need a block.");
-      return;
-    }
-    const $to = editor.state.doc.resolve(to);
-    if ($to.depth < blockDepth || $to.before(blockDepth) !== blockPos) {
-      setCommentError("Selection must stay in one block.");
-      return;
-    }
-    const blockStart = blockPos + 1;
-    const fromOffset = from - blockStart;
-    const toOffset = to - blockStart;
-    if (fromOffset < 0 || toOffset < fromOffset) {
-      setCommentError("Selection must stay in one block.");
-      return;
-    }
-    const quote = editor.state.doc.textBetween(from, to, " ");
-    if (quote.trim().length === 0) {
-      setCommentError("Select some text first.");
-      return;
-    }
-    let anchor: ReturnType<typeof createDocAnchor>;
-    try {
-      anchor = createDocAnchor(ydoc, { blockId, from: fromOffset, to: toOffset });
-    } catch {
-      setCommentError("Could not anchor the comment.");
-      return;
-    }
+    if (result.draft === null) return;
     setCommentError(null);
-    const coords = editor.view.coordsAtPos(from);
-    const top =
-      commentsBox === null ? 0 : coords.bottom - commentsBox.getBoundingClientRect().top + 8;
-    setDraft({
-      blockId: anchor.blockId,
-      anchorStart: anchor.start,
-      anchorEnd: anchor.end,
-      quote,
-      top,
-    });
+    setDraft(result.draft);
     setDraftBody("");
   }
 
@@ -195,6 +178,7 @@ export function DocSurface({
         StarterKit.configure({ undoRedo: false }),
         BlockIdentity,
         MediaImage,
+        CommentHighlight,
         Collaboration.configure({ document: ydoc }),
       ],
       editable: !readOnly,
@@ -245,10 +229,31 @@ export function DocSurface({
       const limit = editor.state.doc.content.size;
       const from = Math.min(start + resolution.from, limit);
       const to = Math.min(start + resolution.to, limit);
-      if (to <= from) return;
+      if (to < from) return;
       editor.chain().focus().setTextSelection({ from, to }).scrollIntoView().run();
     });
   }, [editor, threads, ydoc]);
+
+  useEffect(() => {
+    if (editor === null) return;
+    const positions = blockContentPositions(editor);
+    const ranges: { from: number; to: number }[] = [];
+    for (const thread of threads) {
+      if (thread.resolvedAt !== null) continue;
+      const anchor = documentAnchorOf(thread);
+      if (anchor === null) continue;
+      const resolution = resolveDocAnchor(ydoc, anchor);
+      if (resolution.state !== "live") continue;
+      const start = positions.get(anchor.blockId);
+      if (start === undefined) continue;
+      const limit = editor.state.doc.content.size;
+      const from = Math.min(start + resolution.from, limit);
+      const to = Math.min(start + resolution.to, limit);
+      if (to > from) ranges.push({ from, to });
+    }
+    const transaction = editor.state.tr.setMeta(commentHighlightKey, ranges);
+    editor.view.dispatch(transaction);
+  }, [editor, threads, ydoc, docVersion]);
 
   const markers: GutterMarker[] = [];
   if (editor !== null) {
@@ -313,13 +318,13 @@ export function DocSurface({
       <div ref={setCommentsBox} className="doc-editor relative flex-1">
         <EditorContent editor={editor} />
         {markers.map((marker) => (
-          <button
+          <Button
             key={marker.threadId}
             type="button"
             className={
               activeThreadId === marker.threadId
-                ? "doc-comment-marker absolute left-1 z-10 flex size-5 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow ring-2 ring-ring"
-                : "doc-comment-marker absolute left-1 z-10 flex size-5 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow"
+                ? "doc-comment-marker absolute right-1 z-10 flex size-5 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow ring-2 ring-ring"
+                : "doc-comment-marker absolute right-1 z-10 flex size-5 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow"
             }
             style={{ top: marker.top }}
             aria-label={`Open comment: ${marker.quote}`}
@@ -331,16 +336,16 @@ export function DocSurface({
             }}
           >
             C
-          </button>
+          </Button>
         ))}
         {draft !== null && (
           <div
-            className="doc-comment-composer absolute left-8 z-20 w-72 rounded-md border border-border bg-background p-3 shadow-lg"
+            className="doc-comment-composer absolute right-8 z-20 w-72 rounded-md border border-border bg-background p-3 shadow-lg"
             style={{ top: draft.top }}
             data-testid="comment-composer"
           >
             <p className="mb-2 text-xs text-muted-foreground">“{draft.quote}”</p>
-            <textarea
+            <Textarea
               aria-label="Comment"
               className="w-full rounded border border-border px-2 py-1 text-sm"
               rows={3}

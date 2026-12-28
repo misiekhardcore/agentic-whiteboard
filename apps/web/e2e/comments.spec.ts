@@ -94,6 +94,7 @@ test("a document passage comment survives reload, navigates, replies, edits, res
   await page.keyboard.type(`The onboarding checklist ships ${stamp}.`);
   await expect(editor).toContainText("onboarding checklist");
 
+  await page.getByTestId("comments-tab").click();
   await page.getByTestId("comments-mode-toggle").click();
   await selectDocumentWord(page, "onboarding");
   await page.getByTestId("add-comment").click();
@@ -114,6 +115,7 @@ test("a document passage comment survives reload, navigates, replies, edits, res
 
   await page.reload();
   await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await page.getByTestId("comments-tab").click();
   await expect(page.getByTestId("comments-panel-document").getByText("Looks good")).toBeVisible();
   await expect(page.getByTestId("comment-marker").first()).toBeVisible({ timeout: 30_000 });
 
@@ -136,16 +138,20 @@ test("a document passage comment survives reload, navigates, replies, edits, res
   await card.getByRole("button", { name: "Resolve", exact: true }).click();
   await expect(card.getByRole("button", { name: "Reopen", exact: true })).toBeVisible();
   await expect(card).toContainText("Resolved");
+  await card.getByRole("button", { name: "Expand thread", exact: true }).click();
   await expect(card).toContainText("Looks great");
 
   const second = await context.newPage();
   await second.goto("/workspaces/ws_demo");
   await expect(second.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await second.getByTestId("comments-tab").click();
   const secondCard = second
     .getByTestId("comments-panel-document")
     .getByTestId("comment-thread")
     .filter({ hasText: "Looks great" });
   await expect(secondCard).toBeVisible({ timeout: 30_000 });
+  await secondCard.getByRole("button", { name: "Expand thread", exact: true }).click();
+  await expect(secondCard).toContainText("Looks great");
 
   await card.getByLabel("Reply to thread").fill("Live reply");
   await card.getByRole("button", { name: "Reply", exact: true }).click();
@@ -173,6 +179,7 @@ test("deleting the anchored passage marks the thread outdated with its quote and
   await page.keyboard.type(`The retire plan ships ${stamp}.`);
   await expect(editor).toContainText("retire plan");
 
+  await page.getByTestId("comments-tab").click();
   await page.getByTestId("comments-mode-toggle").click();
   await selectDocumentWord(page, "retire");
   await page.getByTestId("add-comment").click();
@@ -209,6 +216,7 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
   await page.goto("/workspaces/ws_demo");
   const canvas = await waitForBoard(page);
   const stamp = Date.now();
+  await page.getByTestId("comments-tab").click();
   const panel = page.getByTestId("comments-panel-canvas");
 
   await page.getByTestId("canvas-comments-mode-toggle").click();
@@ -232,6 +240,7 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
 
   await page.reload();
   await waitForBoard(page);
+  await page.getByTestId("comments-tab").click();
   await expect(
     page.getByTestId("comments-panel-canvas").getByText(`Canvas note ${stamp}`),
   ).toBeVisible();
@@ -284,6 +293,7 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
 
   await page.reload();
   await waitForBoard(page);
+  await page.getByTestId("comments-tab").click();
   await expect(
     page.locator(`[data-testid="comment-pin"][data-thread-id="${shapeThreadId}"]`),
   ).toBeVisible({ timeout: 30_000 });
