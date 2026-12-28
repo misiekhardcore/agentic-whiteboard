@@ -19,13 +19,33 @@ async function waitForBoard(page: Page): Promise<Locator> {
   return canvas;
 }
 
-async function selectDocumentText(page: Page, editor: Locator, word: string): Promise<void> {
-  await editor.click();
-  await page.keyboard.press("Home");
-  for (let index = 0; index < 4; index += 1) await page.keyboard.press("ArrowRight");
-  await page.keyboard.down("Shift");
-  for (let index = 0; index < word.length; index += 1) await page.keyboard.press("ArrowRight");
-  await page.keyboard.up("Shift");
+async function wordPoint(page: Page, word: string): Promise<{ x: number; y: number }> {
+  await page.locator(".ProseMirror").scrollIntoViewIfNeeded();
+  return page.evaluate((target) => {
+    const root = document.querySelector(".ProseMirror");
+    if (root === null) throw new Error("the editor is missing");
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node !== null) {
+      const text = node.textContent ?? "";
+      const index = text.indexOf(target);
+      if (index !== -1) {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + target.length);
+        const box = range.getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      }
+      node = walker.nextNode();
+    }
+    throw new Error(`The text ${target} is missing.`);
+  }, word);
+}
+
+async function selectDocumentWord(page: Page, word: string): Promise<void> {
+  const point = await wordPoint(page, word);
+  await page.mouse.dblclick(point.x, point.y);
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe(word);
 }
 
 test("a document passage comment survives reload, navigates, replies, edits, resolves, syncs live and deletes", async ({
@@ -44,7 +64,7 @@ test("a document passage comment survives reload, navigates, replies, edits, res
   await expect(editor).toContainText("onboarding checklist");
 
   await page.getByTestId("comments-mode-toggle").click();
-  await selectDocumentText(page, editor, "onboarding");
+  await selectDocumentWord(page, "onboarding");
   await page.getByTestId("add-comment").click();
 
   const composer = page.getByTestId("comment-composer");
@@ -123,7 +143,7 @@ test("deleting the anchored passage marks the thread outdated with its quote and
   await expect(editor).toContainText("retire plan");
 
   await page.getByTestId("comments-mode-toggle").click();
-  await selectDocumentText(page, editor, "retire");
+  await selectDocumentWord(page, "retire");
   await page.getByTestId("add-comment").click();
   const composer = page.getByTestId("comment-composer");
   await composer.getByLabel("Comment").fill(`Retire note ${stamp}`);
@@ -136,12 +156,7 @@ test("deleting the anchored passage marks the thread outdated with its quote and
   const marker = page.locator('[data-testid="comment-marker"][aria-label="Open comment: retire"]');
   await expect(marker).toBeVisible();
 
-  await editor.click();
-  await page.keyboard.press("Home");
-  for (let index = 0; index < 4; index += 1) await page.keyboard.press("ArrowRight");
-  await page.keyboard.down("Shift");
-  for (let index = 0; index < 6; index += 1) await page.keyboard.press("ArrowRight");
-  await page.keyboard.up("Shift");
+  await selectDocumentWord(page, "retire");
   await page.keyboard.press("Backspace");
 
   await expect(card).toHaveAttribute("data-outdated", "true");
@@ -167,6 +182,7 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
 
   await page.getByTestId("canvas-comments-mode-toggle").click();
   await expect(page.getByTestId("canvas-comments-overlay")).toBeVisible();
+  await canvas.scrollIntoViewIfNeeded();
   const pointBox = await canvas.boundingBox();
   if (pointBox === null) throw new Error("the canvas has no box");
   await page.mouse.click(pointBox.x + pointBox.width * 0.82, pointBox.y + pointBox.height * 0.78);
@@ -204,6 +220,7 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
 
   await page.getByTestId("canvas-comments-mode-toggle").click();
   await expect(page.getByTestId("canvas-comments-overlay")).toBeVisible();
+  await canvas.scrollIntoViewIfNeeded();
   const shapeBox = await canvas.boundingBox();
   if (shapeBox === null) throw new Error("the canvas has no box");
   const shapePoint = {
