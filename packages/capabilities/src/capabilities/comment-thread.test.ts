@@ -9,6 +9,7 @@ import { invoke } from "../invoke";
 import {
   commentDelete,
   commentEdit,
+  commentList,
   commentReply,
   commentThreadCreate,
   commentThreadDelete,
@@ -73,6 +74,7 @@ function makeStore(
     findThread: (id: string) => Promise<CommentThreadRecord | null>;
     findComment: (id: string) => Promise<CommentRecord | null>;
     listForWorkspace: (ws: string, surface?: string) => Promise<CommentThreadRecord[]>;
+    listComments: (id: string) => Promise<CommentRecord[]>;
     setResolved: (id: string, resolved: boolean) => Promise<CommentThreadRecord | null>;
     deleteThread: (id: string) => Promise<void>;
     editComment: (id: string, body: string) => Promise<CommentRecord | null>;
@@ -85,6 +87,7 @@ function makeStore(
     findThread: (id: string) => Promise.resolve(id === thread.id ? thread : null),
     findComment: (id: string) => Promise.resolve(id === comment.id ? comment : null),
     listForWorkspace: () => Promise.resolve([thread]),
+    listComments: () => Promise.resolve([comment]),
     setResolved: () => Promise.resolve(thread),
     deleteThread: () => Promise.resolve(),
     editComment: () => Promise.resolve(comment),
@@ -93,14 +96,18 @@ function makeStore(
   };
 }
 
-function context(actor: Actor, store?: ReturnType<typeof makeStore>): CapabilityContext {
+function context(
+  actor: Actor,
+  store: ReturnType<typeof makeStore> = makeStore(),
+  foundWorkspace: WorkspaceRecord | null | undefined = workspace,
+): CapabilityContext {
   return {
     actor,
     workspaces: {
       ...absentPorts.workspaces,
-      findById: (id: string) => Promise.resolve(id === workspace.id ? workspace : null),
+      findById: (id: string) => Promise.resolve(id === workspace.id ? foundWorkspace : null),
     },
-    commentThreads: store as never,
+    commentThreads: store,
   };
 }
 
@@ -140,10 +147,20 @@ describe("comment_thread_create", () => {
 });
 
 describe("comment_thread_list", () => {
-  it("lists threads for a workspace", async () => {
-    const store = makeStore();
-    const result = await invoke(commentThreadList, context(person, store), { workspaceId: "ws-1" });
+  it("lists threads for a workspace and surface", async () => {
+    let seenSurface: string | undefined;
+    const store = makeStore({
+      listForWorkspace: (_ws, surface) => {
+        seenSurface = surface;
+        return Promise.resolve([thread]);
+      },
+    });
+    const result = await invoke(commentThreadList, context(person, store), {
+      workspaceId: "ws-1",
+      surface: "canvas",
+    });
     expect(result).toMatchObject({ ok: true });
+    expect(seenSurface).toBe("canvas");
   });
   it("refuses an unknown workspace", async () => {
     const store = makeStore();
@@ -171,6 +188,20 @@ describe("comment_thread_resolve", () => {
     });
     expect(result).toMatchObject({ ok: false, code: "not-found" });
   });
+  it("refuses when the workspace is missing", async () => {
+    const result = await invoke(commentThreadResolve, context(person, makeStore(), null), {
+      threadId: "thread-1",
+      resolved: true,
+    });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+  it("refuses another organization", async () => {
+    const result = await invoke(commentThreadResolve, context(outsider, makeStore()), {
+      threadId: "thread-1",
+      resolved: true,
+    });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
 });
 
 describe("comment_thread_delete", () => {
@@ -188,6 +219,36 @@ describe("comment_thread_delete", () => {
     });
     expect(result).toMatchObject({ ok: false, code: "not-found" });
   });
+  it("refuses when the workspace is missing", async () => {
+    const result = await invoke(commentThreadDelete, context(person, makeStore(), null), {
+      threadId: "thread-1",
+    });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+});
+
+describe("comment_list", () => {
+  it("lists the comments in a thread", async () => {
+    const result = await invoke(commentList, context(person), { threadId: "thread-1" });
+    expect(result).toMatchObject({ ok: true, comments: [comment] });
+  });
+  it("refuses an unknown thread", async () => {
+    const store = makeStore({ findThread: () => Promise.resolve(null) });
+    const result = await invoke(commentList, context(person, store), {
+      threadId: "thread-missing",
+    });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+  it("refuses when the workspace is missing", async () => {
+    const result = await invoke(commentList, context(person, makeStore(), null), {
+      threadId: "thread-1",
+    });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+  it("refuses another organization", async () => {
+    const result = await invoke(commentList, context(outsider), { threadId: "thread-1" });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
 });
 
 describe("comment_reply", () => {
@@ -203,6 +264,13 @@ describe("comment_reply", () => {
     const store = makeStore({ findThread: () => Promise.resolve(null) });
     const result = await invoke(commentReply, context(person, store), {
       threadId: "thread-missing",
+      body: "reply",
+    });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+  it("refuses when the workspace is missing", async () => {
+    const result = await invoke(commentReply, context(person, makeStore(), null), {
+      threadId: "thread-1",
       body: "reply",
     });
     expect(result).toMatchObject({ ok: false, code: "not-found" });
@@ -226,6 +294,21 @@ describe("comment_edit", () => {
     });
     expect(result).toMatchObject({ ok: false, code: "not-found" });
   });
+  it("refuses an unknown thread", async () => {
+    const store = makeStore({ findThread: () => Promise.resolve(null) });
+    const result = await invoke(commentEdit, context(person, store), {
+      commentId: "comment-1",
+      body: "edited",
+    });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+  it("refuses when the workspace is missing", async () => {
+    const result = await invoke(commentEdit, context(person, makeStore(), null), {
+      commentId: "comment-1",
+      body: "edited",
+    });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
 });
 
 describe("comment_delete", () => {
@@ -238,6 +321,19 @@ describe("comment_delete", () => {
     const store = makeStore({ findComment: () => Promise.resolve(null) });
     const result = await invoke(commentDelete, context(person, store), {
       commentId: "comment-missing",
+    });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+  it("refuses an unknown thread", async () => {
+    const store = makeStore({ findThread: () => Promise.resolve(null) });
+    const result = await invoke(commentDelete, context(person, store), {
+      commentId: "comment-1",
+    });
+    expect(result).toMatchObject({ ok: false, code: "not-found" });
+  });
+  it("refuses when the workspace is missing", async () => {
+    const result = await invoke(commentDelete, context(person, makeStore(), null), {
+      commentId: "comment-1",
     });
     expect(result).toMatchObject({ ok: false, code: "not-found" });
   });

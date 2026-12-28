@@ -296,6 +296,7 @@ export function DocSurface({
               size="sm"
               className="doc-tool"
               data-testid="add-comment"
+              onMouseDown={(event) => event.preventDefault()}
               onClick={() => startComment()}
             >
               Comment

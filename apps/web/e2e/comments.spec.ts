@@ -21,7 +21,7 @@ async function waitForBoard(page: Page): Promise<Locator> {
 
 async function selectDocumentText(page: Page, editor: Locator, word: string): Promise<void> {
   await editor.click();
-  await page.keyboard.press(`${modifier}+Home`);
+  await page.keyboard.press("Home");
   for (let index = 0; index < 4; index += 1) await page.keyboard.press("ArrowRight");
   await page.keyboard.down("Shift");
   for (let index = 0; index < word.length; index += 1) await page.keyboard.press("ArrowRight");
@@ -53,9 +53,9 @@ test("a document passage comment survives reload, navigates, replies, edits, res
   await composer.getByRole("button", { name: "Comment", exact: true }).click();
 
   const panel = page.getByTestId("comments-panel-document");
-  const card = panel.getByTestId("comment-thread").filter({ hasText: "Looks good" });
+  const card = panel.getByTestId("comment-thread").filter({ hasText: "onboarding" });
   await expect(card).toBeVisible();
-  await expect(card).toContainText("onboarding");
+  await expect(card).toContainText("Looks good");
   const marker = page.locator(
     '[data-testid="comment-marker"][aria-label="Open comment: onboarding"]',
   );
@@ -137,7 +137,7 @@ test("deleting the anchored passage marks the thread outdated with its quote and
   await expect(marker).toBeVisible();
 
   await editor.click();
-  await page.keyboard.press(`${modifier}+Home`);
+  await page.keyboard.press("Home");
   for (let index = 0; index < 4; index += 1) await page.keyboard.press("ArrowRight");
   await page.keyboard.down("Shift");
   for (let index = 0; index < 6; index += 1) await page.keyboard.press("ArrowRight");
@@ -160,16 +160,16 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
 }) => {
   test.setTimeout(120_000);
   await enterDemoWorkspace(page);
+  await page.goto("/workspaces/ws_demo");
   const canvas = await waitForBoard(page);
   const stamp = Date.now();
   const panel = page.getByTestId("comments-panel-canvas");
 
-  const box = await canvas.boundingBox();
-  if (box === null) throw new Error("the canvas has no box");
-
   await page.getByTestId("canvas-comments-mode-toggle").click();
   await expect(page.getByTestId("canvas-comments-overlay")).toBeVisible();
-  await page.mouse.click(box.x + box.width * 0.82, box.y + box.height * 0.78);
+  const pointBox = await canvas.boundingBox();
+  if (pointBox === null) throw new Error("the canvas has no box");
+  await page.mouse.click(pointBox.x + pointBox.width * 0.82, pointBox.y + pointBox.height * 0.78);
 
   const composer = page.getByTestId("comment-composer");
   await expect(composer).toBeVisible();
@@ -194,7 +194,9 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
 
   await page.getByRole("button", { name: "Rectangle — R" }).click();
   await canvas.scrollIntoViewIfNeeded();
-  const start = { x: box.x + box.width * 0.35, y: box.y + box.height * 0.35 };
+  const drawBox = await canvas.boundingBox();
+  if (drawBox === null) throw new Error("the canvas has no box");
+  const start = { x: drawBox.x + drawBox.width * 0.35, y: drawBox.y + drawBox.height * 0.35 };
   await page.mouse.move(start.x, start.y);
   await page.mouse.down();
   await page.mouse.move(start.x + 160, start.y + 100, { steps: 12 });
@@ -202,7 +204,12 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
 
   await page.getByTestId("canvas-comments-mode-toggle").click();
   await expect(page.getByTestId("canvas-comments-overlay")).toBeVisible();
-  const shapePoint = { x: start.x + 80, y: start.y + 50 };
+  const shapeBox = await canvas.boundingBox();
+  if (shapeBox === null) throw new Error("the canvas has no box");
+  const shapePoint = {
+    x: shapeBox.x + shapeBox.width * 0.35 + 80,
+    y: shapeBox.y + shapeBox.height * 0.35 + 50,
+  };
   await page.mouse.click(shapePoint.x, shapePoint.y);
   await expect(composer).toBeVisible();
   await composer.getByLabel("Comment").fill(`Shape note ${stamp}`);
@@ -221,7 +228,13 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
     page.locator(`[data-testid="comment-pin"][data-thread-id="${shapeThreadId}"]`),
   ).toBeVisible({ timeout: 30_000 });
 
-  await page.mouse.click(start.x + 20, start.y + 20);
+  await canvas.scrollIntoViewIfNeeded();
+  const deleteBox = await canvas.boundingBox();
+  if (deleteBox === null) throw new Error("the canvas has no box");
+  await page.mouse.click(
+    deleteBox.x + deleteBox.width * 0.35 + 20,
+    deleteBox.y + deleteBox.height * 0.35 + 20,
+  );
   await page.keyboard.press("Delete");
   const reloadedShapeCard = page
     .getByTestId("comments-panel-canvas")
