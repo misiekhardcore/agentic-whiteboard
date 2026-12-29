@@ -1,7 +1,7 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type * as Y from "yjs";
 
 import { commentHighlightKey } from "./comment-highlight";
@@ -34,6 +34,7 @@ export function useDocComments({
   const [draft, setDraft] = useState<DocCommentDraft | null>(null);
   const [commentsBox, setCommentsBox] = useState<HTMLDivElement | null>(null);
   const [version, setVersion] = useState(0);
+  const highlightedRanges = useRef("");
 
   const follow = useCallback(
     (threadId: string) => {
@@ -53,13 +54,11 @@ export function useDocComments({
     if (editor === null) return;
     const bump = () => setVersion((value) => value + 1);
     ydoc.on("update", bump);
-    editor.on("transaction", bump);
-    editor.on("selectionUpdate", bump);
+    editor.on("update", bump);
     window.addEventListener("resize", bump);
     return () => {
       ydoc.off("update", bump);
-      editor.off("transaction", bump);
-      editor.off("selectionUpdate", bump);
+      editor.off("update", bump);
       window.removeEventListener("resize", bump);
     };
   }, [editor, ydoc]);
@@ -81,6 +80,9 @@ export function useDocComments({
       const range = docAnchorRange(editor, ydoc, thread, positions);
       if (range !== null && range.to > range.from) ranges.push(range);
     }
+    const next = ranges.map((range) => `${range.from}:${range.to}`).join("|");
+    if (next === highlightedRanges.current) return;
+    highlightedRanges.current = next;
     editor.view.dispatch(editor.state.tr.setMeta(commentHighlightKey, ranges));
   }, [editor, threads, ydoc, version]);
 
