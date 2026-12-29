@@ -1,8 +1,7 @@
 "use client";
 
-import { Button } from "@konopskidev/ui/components/button";
 import { Textarea } from "@konopskidev/ui/components/textarea";
-import { MessageSquarePlus } from "lucide-react";
+import { MessageSquarePlus, X } from "lucide-react";
 import type { CSSProperties } from "react";
 
 import { IconButton } from "@/src/ui/IconButton";
@@ -44,9 +43,9 @@ export function CommentComposer({
         >
           <MessageSquarePlus className="size-4" />
         </IconButton>
-        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-          Cancel
-        </Button>
+        <IconButton type="button" variant="ghost" size="icon-sm" label="Cancel" onClick={onCancel}>
+          <X className="size-4" />
+        </IconButton>
       </div>
     </div>
   );
