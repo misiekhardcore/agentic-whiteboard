@@ -64,7 +64,8 @@ export function useDocComments({
       editor.off("update", bump);
       window.removeEventListener("resize", bump);
     };
-  }, [editor, ydoc, surface]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, ydoc, surface.bump]);
 
   useEffect(() => {
     for (const thread of surface.threads) {

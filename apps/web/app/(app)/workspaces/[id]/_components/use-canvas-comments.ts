@@ -76,7 +76,8 @@ export function useCanvasComments({
       stop();
       window.removeEventListener("resize", bump);
     };
-  }, [editor, surface]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editor, surface.bump]);
 
   useEffect(() => {
     const shapes = editor === null ? [] : canvasShapes(editor);
