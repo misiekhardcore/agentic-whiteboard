@@ -23,6 +23,12 @@ import {
   useMessageScroller,
 } from "@konopskidev/ui/components/message-scroller";
 import { Spinner } from "@konopskidev/ui/components/spinner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@konopskidev/ui/components/tooltip";
 import { planById } from "@v2/capabilities";
 import { CHANGE_KEYS, CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
@@ -375,7 +381,14 @@ export function ChatPanel({
                     {!!session.error && <ChatError error={session.error} />}
                   </MessageScrollerContent>
                 </MessageScrollerViewport>
-                <MessageScrollerButton />
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <MessageScrollerButton />
+                    </TooltipTrigger>
+                    <TooltipContent>Scroll to end</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </MessageScroller>
             </div>
           </MessageScrollerProvider>
