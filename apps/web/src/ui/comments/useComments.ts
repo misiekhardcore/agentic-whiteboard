@@ -1,94 +1,57 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import type { CommentRecord, CommentThreadRecord } from "@v2/capabilities";
+import { isRecord } from "@v2/contracts";
+import { useCallback } from "react";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
-import { useDataChanges } from "@/src/ui/changes/ChangesProvider";
+import { useLiveData } from "@/src/ui/changes/ChangesProvider";
 
-export type CommentRecord = {
-  id: string;
-  threadId: string;
-  authorUserId: string;
-  body: string;
-  deletedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
+type CommentThreads = {
+  threads: CommentThreadRecord[];
+  commentsByThread: Record<string, CommentRecord[]>;
 };
 
-export type CommentThreadRecord = {
-  id: string;
-  organizationId: string;
-  workspaceId: string;
-  surface: string;
-  blockId: string | null;
-  anchorStart: string | null;
-  anchorEnd: string | null;
-  shapeId: string | null;
-  anchorX: number | null;
-  anchorY: number | null;
-  anchorQuote: string;
-  resolvedAt: string | null;
-  createdByUserId: string;
-  createdAt: string;
-  updatedAt: string;
-};
+function readThreads(body: unknown): { threads: CommentThreadRecord[] } | null {
+  if (!isRecord(body) || !Array.isArray(body.threads)) return null;
+  return { threads: body.threads as CommentThreadRecord[] };
+}
 
-export type ThreadWithComments = {
-  thread: CommentThreadRecord;
-  comments: CommentRecord[];
-};
+function readComments(body: unknown): { comments: CommentRecord[] } | null {
+  if (!isRecord(body) || !Array.isArray(body.comments)) return null;
+  return { comments: body.comments as CommentRecord[] };
+}
+
+async function commentsOfThread(threadId: string): Promise<CommentRecord[]> {
+  const outcome = await apiOutcome(
+    () => apiClient().api.comments.threads[":threadId"].comments.$get({ param: { threadId } }),
+    readComments,
+    "Could not load comments.",
+  );
+  return outcome.ok ? outcome.comments : [];
+}
 
 export function useComments(workspaceId: string, surface: "document" | "canvas") {
-  const [threads, setThreads] = useState<CommentThreadRecord[]>([]);
-  const [commentsByThread, setCommentsByThread] = useState<Record<string, CommentRecord[]>>({});
-  const [loading, setLoading] = useState(true);
-
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<CommentThreads | null> => {
     const outcome = await apiOutcome(
-      () =>
-        apiClient().api.comments.threads.$get({
-          query: { workspaceId, surface },
-        }),
-      (body) => {
-        const record = body as { threads?: unknown } | null;
-        return Array.isArray(record?.threads)
-          ? { threads: record.threads as CommentThreadRecord[] }
-          : null;
-      },
+      () => apiClient().api.comments.threads.$get({ query: { workspaceId, surface } }),
+      readThreads,
       "Could not load comments.",
     );
-    if (!outcome.ok) return;
-    setThreads(outcome.threads);
+    if (!outcome.ok) return null;
     const entries = await Promise.all(
-      outcome.threads.map(async (thread) => {
-        const cOutcome = await apiOutcome(
-          () =>
-            apiClient().api.comments.threads[":threadId"].comments.$get({
-              param: { threadId: thread.id },
-            }),
-          (body) => {
-            const record = body as { comments?: unknown } | null;
-            return Array.isArray(record?.comments)
-              ? { comments: record.comments as CommentRecord[] }
-              : null;
-          },
-          "Could not load comments.",
-        );
-        return [thread.id, cOutcome.ok ? cOutcome.comments : []] as const;
-      }),
+      outcome.threads.map(
+        async (thread) => [thread.id, await commentsOfThread(thread.id)] as const,
+      ),
     );
-    setCommentsByThread(Object.fromEntries(entries));
-    setLoading(false);
+    return { threads: outcome.threads, commentsByThread: Object.fromEntries(entries) };
   }, [workspaceId, surface]);
+  const { data, reload } = useLiveData<CommentThreads>(["comments"], load);
 
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void load();
-  }, [load]);
-
-  useDataChanges(["comments"], () => {
-    void load();
-  });
-
-  return { threads, commentsByThread, loading, reload: load };
+  return {
+    threads: data?.threads ?? [],
+    commentsByThread: data?.commentsByThread ?? {},
+    loading: data === null,
+    reload,
+  };
 }

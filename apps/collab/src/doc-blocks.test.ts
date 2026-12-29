@@ -2,7 +2,13 @@ import { BLOCK_ID_PATTERN } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 
-import { DOC_BLOCKS_FIELD, ensureBlockIds, projectDocContent } from "./doc-blocks";
+import {
+  applyDocOps,
+  createBlockElement,
+  DOC_BLOCKS_FIELD,
+  ensureBlockIds,
+  projectDocContent,
+} from "./doc-blocks";
 
 function legacyDoc(text: string): Y.Doc {
   const document = new Y.Doc();
@@ -28,6 +34,47 @@ describe("block identity", () => {
     expect(ensureBlockIds(document)).toBe(false);
     expect(projectDocContent(document).blocks[0]?.id).toBe(first?.id);
 
+    document.destroy();
+  });
+
+  it("keeps the text node so a relative position survives a replace", () => {
+    const document = new Y.Doc();
+    const element = createBlockElement(
+      { id: "block_a", kind: "paragraph", level: null, text: "The onboarding checklist." },
+      null,
+    );
+    document.getXmlFragment(DOC_BLOCKS_FIELD).push([element]);
+    const textNode = element.get(0);
+    if (!(textNode instanceof Y.XmlText)) throw new Error("the block has no text node");
+    const anchor = Y.createRelativePositionFromTypeIndex(textNode, 4, 0);
+
+    applyDocOps(document, {
+      actor: {
+        type: "user",
+        userId: "user_1",
+        organizationId: "org_1",
+        memberId: "member_1",
+      },
+      idempotencyKey: "op_1",
+      ops: [
+        {
+          kind: "replace-block",
+          payload: {
+            blockId: "block_a",
+            block: {
+              id: "block_a",
+              kind: "paragraph",
+              level: null,
+              text: "The onboarding checklist ships.",
+            },
+          },
+        },
+      ],
+    });
+
+    const resolved = Y.createAbsolutePositionFromRelativePosition(anchor, document);
+    expect(resolved?.type).toBe(textNode);
+    expect(projectDocContent(document).blocks[0]?.text).toBe("The onboarding checklist ships.");
     document.destroy();
   });
 });

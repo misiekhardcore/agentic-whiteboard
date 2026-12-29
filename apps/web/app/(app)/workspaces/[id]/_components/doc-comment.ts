@@ -1,14 +1,21 @@
 "use client";
 
 import type { Editor } from "@tiptap/react";
+import type { CommentThreadRecord } from "@v2/capabilities";
 import type * as Y from "yjs";
 
-import { createDocAnchor } from "@/src/ui/comments/anchors";
+import { createDocAnchor, documentAnchorOf, resolveDocAnchor } from "@/src/ui/comments/anchors";
 
 export type DocCommentDraft = {
   blockId: string;
   anchorStart: string;
   anchorEnd: string;
+  quote: string;
+  top: number;
+};
+
+export type CommentMarker = {
+  threadId: string;
   quote: string;
   top: number;
 };
@@ -66,4 +73,56 @@ export function startDocComment(
     },
     error: null,
   };
+}
+
+export function blockContentPositions(editor: Editor): Map<string, number> {
+  const positions = new Map<string, number>();
+  editor.state.doc.descendants((node, pos) => {
+    const id: unknown = node.attrs?.blockId;
+    if (typeof id === "string" && id.length > 0 && !positions.has(id)) {
+      positions.set(id, pos + 1);
+    }
+  });
+  return positions;
+}
+
+export function docAnchorRange(
+  editor: Editor,
+  ydoc: Y.Doc,
+  thread: CommentThreadRecord,
+  positions: Map<string, number>,
+): { from: number; to: number } | null {
+  const anchor = documentAnchorOf(thread);
+  if (anchor === null) return null;
+  const resolution = resolveDocAnchor(ydoc, anchor);
+  if (resolution.state !== "live") return null;
+  const start = positions.get(anchor.blockId);
+  if (start === undefined) return null;
+  const limit = editor.state.doc.content.size;
+  const from = Math.min(start + resolution.from, limit);
+  const to = Math.min(start + resolution.to, limit);
+  if (to < from) return null;
+  return { from, to };
+}
+
+export function docCommentMarkers(
+  editor: Editor,
+  ydoc: Y.Doc,
+  threads: readonly CommentThreadRecord[],
+  commentsBox: HTMLDivElement,
+): CommentMarker[] {
+  const positions = blockContentPositions(editor);
+  const rect = commentsBox.getBoundingClientRect();
+  const markers: CommentMarker[] = [];
+  for (const thread of threads) {
+    const range = docAnchorRange(editor, ydoc, thread, positions);
+    if (range === null) continue;
+    const coords = editor.view.coordsAtPos(range.from);
+    markers.push({
+      threadId: thread.id,
+      quote: thread.anchorQuote,
+      top: coords.top - rect.top,
+    });
+  }
+  return markers;
 }

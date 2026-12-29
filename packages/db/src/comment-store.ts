@@ -37,31 +37,35 @@ export type CommentRecord = {
   updatedAt: string;
 };
 
+export type NewCommentThread = {
+  id?: string;
+  organizationId: string;
+  workspaceId: string;
+  surface: string;
+  blockId?: string | null;
+  anchorStart?: string | null;
+  anchorEnd?: string | null;
+  shapeId?: string | null;
+  anchorX?: number | null;
+  anchorY?: number | null;
+  anchorQuote: string;
+  createdByUserId: string;
+};
+
+export type NewComment = {
+  id?: string;
+  threadId: string;
+  authorUserId: string;
+  body: string;
+};
+
 export type CommentThreadStore = {
-  createThread(input: {
-    id?: string;
-    organizationId: string;
-    workspaceId: string;
-    surface: string;
-    blockId?: string | null;
-    anchorStart?: string | null;
-    anchorEnd?: string | null;
-    shapeId?: string | null;
-    anchorX?: number | null;
-    anchorY?: number | null;
-    anchorQuote: string;
-    createdByUserId: string;
-  }): Promise<CommentThreadRecord>;
+  createThread(input: NewCommentThread): Promise<CommentThreadRecord>;
   findThread(id: string): Promise<CommentThreadRecord | null>;
   listForWorkspace(workspaceId: string, surface?: string): Promise<CommentThreadRecord[]>;
   setResolved(id: string, resolved: boolean): Promise<CommentThreadRecord | null>;
   deleteThread(id: string): Promise<void>;
-  addComment(input: {
-    id?: string;
-    threadId: string;
-    authorUserId: string;
-    body: string;
-  }): Promise<CommentRecord>;
+  addComment(input: NewComment): Promise<CommentRecord>;
   listComments(threadId: string): Promise<CommentRecord[]>;
   findComment(id: string): Promise<CommentRecord | null>;
   editComment(id: string, body: string): Promise<CommentRecord | null>;
@@ -103,14 +107,23 @@ function toComment(row: typeof comment.$inferSelect): CommentRecord {
 }
 
 export function commentThreadStores(database: CommentThreadDatabase): CommentThreadStore {
+  async function findThread(id: string): Promise<CommentThreadRecord | null> {
+    const rows = await database
+      .select()
+      .from(commentThread)
+      .where(eq(commentThread.id, id))
+      .limit(1);
+    const row = rows.at(0);
+    return row === undefined ? null : toThread(row);
+  }
+
   return {
     async createThread(input) {
-      const id = input.id ?? randomUUID();
       const now = new Date();
-      const inserted = await database
+      const rows = await database
         .insert(commentThread)
         .values({
-          id,
+          id: input.id ?? randomUUID(),
           organizationId: input.organizationId,
           workspaceId: input.workspaceId,
           surface: input.surface,
@@ -125,30 +138,13 @@ export function commentThreadStores(database: CommentThreadDatabase): CommentThr
           createdAt: now,
           updatedAt: now,
         })
-        .returning({ id: commentThread.id });
-
-      const createdId = inserted.at(0)?.id;
-      if (createdId === undefined) throw new Error("The comment thread was not written.");
-
-      const rows = await database
-        .select()
-        .from(commentThread)
-        .where(eq(commentThread.id, createdId))
-        .limit(1);
+        .returning();
       const row = rows.at(0);
       if (row === undefined) throw new Error("The comment thread was not written.");
       return toThread(row);
     },
 
-    async findThread(id) {
-      const rows = await database
-        .select()
-        .from(commentThread)
-        .where(eq(commentThread.id, id))
-        .limit(1);
-      const row = rows.at(0);
-      return row === undefined ? null : toThread(row);
-    },
+    findThread,
 
     async listForWorkspace(workspaceId, surface) {
       const rows = await database
@@ -167,7 +163,7 @@ export function commentThreadStores(database: CommentThreadDatabase): CommentThr
         .update(commentThread)
         .set({ resolvedAt: resolved ? new Date() : null, updatedAt: new Date() })
         .where(eq(commentThread.id, id));
-      return this.findThread(id);
+      return findThread(id);
     },
 
     async deleteThread(id) {
@@ -175,17 +171,18 @@ export function commentThreadStores(database: CommentThreadDatabase): CommentThr
     },
 
     async addComment(input) {
-      const id = input.id ?? randomUUID();
       const now = new Date();
-      await database.insert(comment).values({
-        id,
-        threadId: input.threadId,
-        authorUserId: input.authorUserId,
-        body: input.body,
-        createdAt: now,
-        updatedAt: now,
-      });
-      const rows = await database.select().from(comment).where(eq(comment.id, id)).limit(1);
+      const rows = await database
+        .insert(comment)
+        .values({
+          id: input.id ?? randomUUID(),
+          threadId: input.threadId,
+          authorUserId: input.authorUserId,
+          body: input.body,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
       const row = rows.at(0);
       if (row === undefined) throw new Error("The comment was not written.");
       return toComment(row);
@@ -206,8 +203,11 @@ export function commentThreadStores(database: CommentThreadDatabase): CommentThr
     },
 
     async editComment(id, body) {
-      await database.update(comment).set({ body, updatedAt: new Date() }).where(eq(comment.id, id));
-      const rows = await database.select().from(comment).where(eq(comment.id, id)).limit(1);
+      const rows = await database
+        .update(comment)
+        .set({ body, updatedAt: new Date() })
+        .where(eq(comment.id, id))
+        .returning();
       const row = rows.at(0);
       return row === undefined ? null : toComment(row);
     },

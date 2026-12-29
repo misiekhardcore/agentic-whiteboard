@@ -1,12 +1,49 @@
 import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
-import { can } from "../can";
-import type { CommentRecord, CommentThreadRecord, WorkspaceRecord } from "../context";
+import { can, type WorkspaceAction } from "../can";
+import type {
+  CapabilityContext,
+  CommentRecord,
+  CommentThreadRecord,
+  WorkspaceRecord,
+} from "../context";
 import { defineCapability } from "../define";
-import { refusal, success } from "../result";
+import { success } from "../result";
 
 const surfaceSchema = z.enum(["document", "canvas"]);
+
+const commentChanges = () => [{ key: CHANGE_KEYS.comments, scope: "organization" as const }];
+
+async function authorizedWorkspace(
+  context: CapabilityContext,
+  workspaceId: string,
+  action: WorkspaceAction,
+): Promise<WorkspaceRecord | null> {
+  const workspace = await context.workspaces?.findById(workspaceId);
+  if (workspace === null || workspace === undefined) return null;
+  return can(context.actor, action, workspace) ? workspace : null;
+}
+
+async function threadWorkspace(
+  context: CapabilityContext,
+  threadId: string,
+  action: WorkspaceAction,
+): Promise<WorkspaceRecord | null> {
+  const thread = await context.commentThreads?.findThread(threadId);
+  if (thread === null || thread === undefined) return null;
+  return authorizedWorkspace(context, thread.workspaceId, action);
+}
+
+async function commentWorkspace(
+  context: CapabilityContext,
+  commentId: string,
+  action: WorkspaceAction,
+): Promise<WorkspaceRecord | null> {
+  const found = await context.commentThreads?.findComment(commentId);
+  if (found === null || found === undefined) return null;
+  return threadWorkspace(context, found.threadId, action);
+}
 
 export const commentThreadCreate = defineCapability<
   {
@@ -39,16 +76,8 @@ export const commentThreadCreate = defineCapability<
     anchorQuote: z.string().min(1),
     body: z.string().min(1),
   }),
-  authorize: async (context, input) => {
-    const workspace = await context.workspaces?.findById(input.workspaceId);
-    if (workspace === null || workspace === undefined) return null;
-    return can(context.actor, "workspace_write", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_write"),
   run: async (context, input, workspace) => {
-    if (context.commentThreads === undefined) {
-      return refusal("unavailable", "Comment threads are unavailable.");
-    }
-
     const thread = await context.commentThreads.createThread({
       organizationId: workspace.organizationId,
       workspaceId: workspace.id,
@@ -63,18 +92,15 @@ export const commentThreadCreate = defineCapability<
       createdByUserId: context.actor.userId,
     });
 
-    const createdComment = await context.commentThreads.addComment({
+    const created = await context.commentThreads.addComment({
       threadId: thread.id,
       authorUserId: context.actor.userId,
       body: input.body,
     });
 
-    return success({ thread, comment: { id: createdComment.id, body: createdComment.body } });
+    return success({ thread, comment: { id: created.id, body: created.body } });
   },
-  changes: (output) => {
-    void output;
-    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
-  },
+  changes: commentChanges,
 });
 
 export const commentThreadList = defineCapability<
@@ -89,15 +115,8 @@ export const commentThreadList = defineCapability<
     workspaceId: z.string().min(1),
     surface: surfaceSchema.optional(),
   }),
-  authorize: async (context, input) => {
-    const workspace = await context.workspaces?.findById(input.workspaceId);
-    if (workspace === null || workspace === undefined) return null;
-    return can(context.actor, "workspace_read", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_read"),
   run: async (context, input) => {
-    if (context.commentThreads === undefined) {
-      return refusal("unavailable", "Comment threads are unavailable.");
-    }
     const threads = await context.commentThreads.listForWorkspace(input.workspaceId, input.surface);
     return success({ threads });
   },
@@ -115,24 +134,12 @@ export const commentThreadResolve = defineCapability<
     threadId: z.string().min(1),
     resolved: z.boolean(),
   }),
-  authorize: async (context, input) => {
-    const thread = await context.commentThreads?.findThread(input.threadId);
-    if (thread === null || thread === undefined) return null;
-    const workspace = await context.workspaces?.findById(thread.workspaceId);
-    if (workspace === null || workspace === undefined) return null;
-    return can(context.actor, "workspace_write", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => threadWorkspace(context, input.threadId, "workspace_write"),
   run: async (context, input) => {
-    if (context.commentThreads === undefined) {
-      return refusal("unavailable", "Comment threads are unavailable.");
-    }
     const thread = await context.commentThreads.setResolved(input.threadId, input.resolved);
     return success({ thread });
   },
-  changes: (output) => {
-    void output;
-    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
-  },
+  changes: commentChanges,
 });
 
 export const commentThreadDelete = defineCapability<
@@ -144,26 +151,14 @@ export const commentThreadDelete = defineCapability<
   description: "Delete a comment thread.",
   surface: "WORKSPACE",
   input: z.object({ threadId: z.string().min(1) }),
-  authorize: async (context, input) => {
-    const thread = await context.commentThreads?.findThread(input.threadId);
-    if (thread === null || thread === undefined) return null;
-    const workspace = await context.workspaces?.findById(thread.workspaceId);
-    if (workspace === null || workspace === undefined) return null;
-    return can(context.actor, "workspace_write", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => threadWorkspace(context, input.threadId, "workspace_write"),
   run: async (context, input) => {
-    if (context.commentThreads === undefined) {
-      return refusal("unavailable", "Comment threads are unavailable.");
-    }
     await context.commentThreads.deleteThread(input.threadId);
-    return success({ deleted: true, threadId: input.threadId });
+    return success({ deleted: true });
   },
   approval: "always",
   ownerRecordsChange: true,
-  changes: (output) => {
-    void output;
-    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
-  },
+  changes: commentChanges,
 });
 
 export const commentList = defineCapability<
@@ -175,17 +170,8 @@ export const commentList = defineCapability<
   description: "List the comments in a thread.",
   surface: "WORKSPACE",
   input: z.object({ threadId: z.string().min(1) }),
-  authorize: async (context, input) => {
-    const thread = await context.commentThreads?.findThread(input.threadId);
-    if (thread === null || thread === undefined) return null;
-    const workspace = await context.workspaces?.findById(thread.workspaceId);
-    if (workspace === null || workspace === undefined) return null;
-    return can(context.actor, "workspace_read", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => threadWorkspace(context, input.threadId, "workspace_read"),
   run: async (context, input) => {
-    if (context.commentThreads === undefined) {
-      return refusal("unavailable", "Comment threads are unavailable.");
-    }
     const comments = await context.commentThreads.listComments(input.threadId);
     return success({ comments });
   },
@@ -200,17 +186,8 @@ export const commentReply = defineCapability<
   description: "Reply to a comment thread.",
   surface: "WORKSPACE",
   input: z.object({ threadId: z.string().min(1), body: z.string().min(1) }),
-  authorize: async (context, input) => {
-    const thread = await context.commentThreads?.findThread(input.threadId);
-    if (thread === null || thread === undefined) return null;
-    const workspace = await context.workspaces?.findById(thread.workspaceId);
-    if (workspace === null || workspace === undefined) return null;
-    return can(context.actor, "workspace_write", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => threadWorkspace(context, input.threadId, "workspace_write"),
   run: async (context, input) => {
-    if (context.commentThreads === undefined) {
-      return refusal("unavailable", "Comment threads are unavailable.");
-    }
     const created = await context.commentThreads.addComment({
       threadId: input.threadId,
       authorUserId: context.actor.userId,
@@ -218,10 +195,7 @@ export const commentReply = defineCapability<
     });
     return success({ comment: created });
   },
-  changes: (output) => {
-    void output;
-    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
-  },
+  changes: commentChanges,
 });
 
 export const commentEdit = defineCapability<
@@ -233,26 +207,12 @@ export const commentEdit = defineCapability<
   description: "Edit a comment.",
   surface: "WORKSPACE",
   input: z.object({ commentId: z.string().min(1), body: z.string().min(1) }),
-  authorize: async (context, input) => {
-    const found = await context.commentThreads?.findComment(input.commentId);
-    if (found === null || found === undefined) return null;
-    const thread = await context.commentThreads?.findThread(found.threadId);
-    if (thread === null || thread === undefined) return null;
-    const workspace = await context.workspaces?.findById(thread.workspaceId);
-    if (workspace === null || workspace === undefined) return null;
-    return can(context.actor, "workspace_write", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => commentWorkspace(context, input.commentId, "workspace_write"),
   run: async (context, input) => {
-    if (context.commentThreads === undefined) {
-      return refusal("unavailable", "Comment threads are unavailable.");
-    }
     const comment = await context.commentThreads.editComment(input.commentId, input.body);
     return success({ comment });
   },
-  changes: (output) => {
-    void output;
-    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
-  },
+  changes: commentChanges,
 });
 
 export const commentDelete = defineCapability<
@@ -264,24 +224,10 @@ export const commentDelete = defineCapability<
   description: "Delete a comment.",
   surface: "WORKSPACE",
   input: z.object({ commentId: z.string().min(1) }),
-  authorize: async (context, input) => {
-    const found = await context.commentThreads?.findComment(input.commentId);
-    if (found === null || found === undefined) return null;
-    const thread = await context.commentThreads?.findThread(found.threadId);
-    if (thread === null || thread === undefined) return null;
-    const workspace = await context.workspaces?.findById(thread.workspaceId);
-    if (workspace === null || workspace === undefined) return null;
-    return can(context.actor, "workspace_write", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => commentWorkspace(context, input.commentId, "workspace_write"),
   run: async (context, input) => {
-    if (context.commentThreads === undefined) {
-      return refusal("unavailable", "Comment threads are unavailable.");
-    }
     await context.commentThreads.deleteComment(input.commentId);
     return success({ deleted: true });
   },
-  changes: (output) => {
-    void output;
-    return [{ key: CHANGE_KEYS.comments, scope: "organization" }];
-  },
+  changes: commentChanges,
 });

@@ -17,6 +17,31 @@ import { requireActor } from "@/src/server/identity/actor";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 
+type CreateThreadBody = {
+  workspaceId: string;
+  surface: "document" | "canvas";
+  blockId?: string | null;
+  anchorStart?: string | null;
+  anchorEnd?: string | null;
+  shapeId?: string | null;
+  anchorX?: number | null;
+  anchorY?: number | null;
+  anchorQuote: string;
+  body: string;
+};
+
+type ReplyBody = { body: string };
+type EditBody = { body: string };
+type ResolveBody = { resolved?: boolean };
+
+async function readJson(request: Request): Promise<unknown> {
+  try {
+    return await request.json();
+  } catch {
+    return null;
+  }
+}
+
 export function commentsApp() {
   return createApp()
     .get("/threads", async (c) => {
@@ -25,7 +50,7 @@ export function commentsApp() {
         return c.json({ error: "Sign in to read comments." }, 401, NO_STORE);
       }
       const workspaceId = c.req.query("workspaceId");
-      if (workspaceId === null || workspaceId === undefined || workspaceId.length === 0) {
+      if (workspaceId === undefined || workspaceId.length === 0) {
         return c.json({ error: "A workspace is named by its id." }, 400, NO_STORE);
       }
       const surface = c.req.query("surface");
@@ -39,18 +64,12 @@ export function commentsApp() {
       }
       return c.json(outcome.value, 200, NO_STORE);
     })
-    .post("/threads", jsonBody<Record<string, unknown>>(), async (c) => {
+    .post("/threads", jsonBody<CreateThreadBody>(), async (c) => {
       const session = await requireActor();
       if (session === null) {
         return c.json({ error: "Sign in to add a comment." }, 401, NO_STORE);
       }
-      const request = c.req.raw;
-      let body: unknown;
-      try {
-        body = await request.json();
-      } catch {
-        body = null;
-      }
+      const body = await readJson(c.req.raw);
       if (
         !isRecord(body) ||
         typeof body.workspaceId !== "string" ||
@@ -59,10 +78,9 @@ export function commentsApp() {
       ) {
         return c.json({ error: "A comment needs a workspace, a quote and a body." }, 400, NO_STORE);
       }
-      const surface = body.surface === "canvas" ? "canvas" : "document";
       const outcome = await createThread(session, {
         workspaceId: body.workspaceId,
-        surface,
+        surface: body.surface === "canvas" ? "canvas" : "document",
         blockId: typeof body.blockId === "string" ? body.blockId : null,
         anchorStart: typeof body.anchorStart === "string" ? body.anchorStart : null,
         anchorEnd: typeof body.anchorEnd === "string" ? body.anchorEnd : null,
@@ -83,55 +101,43 @@ export function commentsApp() {
       if (session === null) {
         return c.json({ error: "Sign in to read comments." }, 401, NO_STORE);
       }
-      const threadId = c.req.param("threadId");
-      const outcome = await listComments(session, threadId);
+      const outcome = await listComments(session, c.req.param("threadId"));
       if (outcome.state === "refused") {
         const reply = refusalHttp({ code: outcome.code, error: outcome.message });
         return c.json(reply.body, reply.status, NO_STORE);
       }
       return c.json(outcome.value, 200, NO_STORE);
     })
-    .post("/threads/:threadId/replies", jsonBody<Record<string, unknown>>(), async (c) => {
+    .post("/threads/:threadId/replies", jsonBody<ReplyBody>(), async (c) => {
       const session = await requireActor();
       if (session === null) {
         return c.json({ error: "Sign in to reply." }, 401, NO_STORE);
       }
-      const threadId = c.req.param("threadId");
-      const request = c.req.raw;
-      let body: unknown;
-      try {
-        body = await request.json();
-      } catch {
-        body = null;
-      }
+      const body = await readJson(c.req.raw);
       if (!isRecord(body) || typeof body.body !== "string") {
         return c.json({ error: "A reply needs its text." }, 400, NO_STORE);
       }
-      const outcome = await reply(session, { threadId, body: body.body });
+      const outcome = await reply(session, { threadId: c.req.param("threadId"), body: body.body });
       if (outcome.state === "refused") {
-        const reply = refusalHttp({ code: outcome.code, error: outcome.message });
-        return c.json(reply.body, reply.status, NO_STORE);
+        const response = refusalHttp({ code: outcome.code, error: outcome.message });
+        return c.json(response.body, response.status, NO_STORE);
       }
       return c.json(outcome.value, 201, NO_STORE);
     })
-    .post("/threads/:threadId/resolve", jsonBody<Record<string, unknown>>(), async (c) => {
+    .post("/threads/:threadId/resolve", jsonBody<ResolveBody>(), async (c) => {
       const session = await requireActor();
       if (session === null) {
         return c.json({ error: "Sign in to resolve." }, 401, NO_STORE);
       }
-      const threadId = c.req.param("threadId");
-      const request = c.req.raw;
-      let body: unknown;
-      try {
-        body = await request.json();
-      } catch {
-        body = null;
-      }
+      const body = await readJson(c.req.raw);
       const resolved = isRecord(body) && typeof body.resolved === "boolean" ? body.resolved : true;
-      const outcome = await resolveThread(session, { threadId, resolved });
+      const outcome = await resolveThread(session, {
+        threadId: c.req.param("threadId"),
+        resolved,
+      });
       if (outcome.state === "refused") {
-        const reply = refusalHttp({ code: outcome.code, error: outcome.message });
-        return c.json(reply.body, reply.status, NO_STORE);
+        const response = refusalHttp({ code: outcome.code, error: outcome.message });
+        return c.json(response.body, response.status, NO_STORE);
       }
       return c.json(outcome.value, 200, NO_STORE);
     })
@@ -140,34 +146,29 @@ export function commentsApp() {
       if (session === null) {
         return c.json({ error: "Sign in to delete." }, 401, NO_STORE);
       }
-      const threadId = c.req.param("threadId");
-      const outcome = await deleteThread(session, threadId);
+      const outcome = await deleteThread(session, c.req.param("threadId"));
       if (outcome.state === "refused") {
-        const reply = refusalHttp({ code: outcome.code, error: outcome.message });
-        return c.json(reply.body, reply.status, NO_STORE);
+        const response = refusalHttp({ code: outcome.code, error: outcome.message });
+        return c.json(response.body, response.status, NO_STORE);
       }
       return c.json(outcome.value, 200, NO_STORE);
     })
-    .patch("/comments/:commentId", jsonBody<Record<string, unknown>>(), async (c) => {
+    .patch("/comments/:commentId", jsonBody<EditBody>(), async (c) => {
       const session = await requireActor();
       if (session === null) {
         return c.json({ error: "Sign in to edit." }, 401, NO_STORE);
       }
-      const commentId = c.req.param("commentId");
-      const request = c.req.raw;
-      let body: unknown;
-      try {
-        body = await request.json();
-      } catch {
-        body = null;
-      }
+      const body = await readJson(c.req.raw);
       if (!isRecord(body) || typeof body.body !== "string") {
         return c.json({ error: "An edit needs its text." }, 400, NO_STORE);
       }
-      const outcome = await editComment(session, { commentId, body: body.body });
+      const outcome = await editComment(session, {
+        commentId: c.req.param("commentId"),
+        body: body.body,
+      });
       if (outcome.state === "refused") {
-        const reply = refusalHttp({ code: outcome.code, error: outcome.message });
-        return c.json(reply.body, reply.status, NO_STORE);
+        const response = refusalHttp({ code: outcome.code, error: outcome.message });
+        return c.json(response.body, response.status, NO_STORE);
       }
       return c.json(outcome.value, 200, NO_STORE);
     })
@@ -176,11 +177,10 @@ export function commentsApp() {
       if (session === null) {
         return c.json({ error: "Sign in to delete." }, 401, NO_STORE);
       }
-      const commentId = c.req.param("commentId");
-      const outcome = await deleteComment(session, commentId);
+      const outcome = await deleteComment(session, c.req.param("commentId"));
       if (outcome.state === "refused") {
-        const reply = refusalHttp({ code: outcome.code, error: outcome.message });
-        return c.json(reply.body, reply.status, NO_STORE);
+        const response = refusalHttp({ code: outcome.code, error: outcome.message });
+        return c.json(response.body, response.status, NO_STORE);
       }
       return c.json(outcome.value, 200, NO_STORE);
     });
