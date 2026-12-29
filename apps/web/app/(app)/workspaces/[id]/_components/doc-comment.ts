@@ -6,6 +6,8 @@ import type * as Y from "yjs";
 
 import { createDocAnchor, documentAnchorOf, resolveDocAnchor } from "@/src/ui/comments/anchors";
 
+const commentMarkerOffset = 8;
+
 export type DocCommentDraft = {
   blockId: string;
   anchorStart: string;
@@ -62,7 +64,9 @@ export function startDocComment(
   }
   const coords = editor.view.coordsAtPos(from);
   const top =
-    commentsBox === null ? 0 : coords.bottom - commentsBox.getBoundingClientRect().top + 8;
+    commentsBox === null
+      ? 0
+      : coords.bottom - commentsBox.getBoundingClientRect().top + commentMarkerOffset;
   return {
     draft: {
       blockId: anchor.blockId,

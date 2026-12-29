@@ -9,10 +9,10 @@ import type { ReactNode } from "react";
 import type * as Y from "yjs";
 
 import { BlockIdentity } from "./BlockIdentity";
-import { CommentHighlight } from "./comment-highlight";
 import { DocToolbar } from "./DocToolbar";
 import { useDocComments } from "./use-doc-comments";
 
+import { CommentHighlight } from "@/src/ui/comments/comment-highlight";
 import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
 import { MediaImage } from "@/src/ui/doc/media-image";

@@ -5,10 +5,13 @@ import { type Editor, type TLShape } from "tldraw";
 
 import { normalizeShapeId } from "@/src/ui/comments/anchors";
 
+const centerAnchor = 0.5;
+const maximumQuoteLength = 200;
+
 export function shapeLabel(shape: TLShape): string {
   const props: unknown = shape.props;
   if (isRecord(props) && typeof props.text === "string" && props.text.trim().length > 0) {
-    return props.text.trim().slice(0, 200);
+    return props.text.trim().slice(0, maximumQuoteLength);
   }
   return shape.type.length > 0 ? `${shape.type} shape` : "Canvas shape";
 }
@@ -65,8 +68,8 @@ export function canvasDraftFromClick(
     }
     picked = {
       shapeId: normalizeShapeId(String(shape.id)),
-      anchorX: bounds.w === 0 ? 0.5 : (point.x - bounds.x) / bounds.w,
-      anchorY: bounds.h === 0 ? 0.5 : (point.y - bounds.y) / bounds.h,
+      anchorX: bounds.w === 0 ? centerAnchor : (point.x - bounds.x) / bounds.w,
+      anchorY: bounds.h === 0 ? centerAnchor : (point.y - bounds.y) / bounds.h,
       quote: shapeLabel(shape),
     };
     break;
@@ -98,8 +101,8 @@ export function canvasDraftFromSelection(
       return withContainerPoint(
         {
           shapeId: normalizeShapeId(String(shape.id)),
-          anchorX: 0.5,
-          anchorY: 0.5,
+          anchorX: centerAnchor,
+          anchorY: centerAnchor,
           quote: shapeLabel(shape),
         },
         container,
@@ -109,7 +112,10 @@ export function canvasDraftFromSelection(
     }
   }
   const viewport = editor.getViewportPageBounds();
-  const point = { x: viewport.x + viewport.w / 2, y: viewport.y + viewport.h / 2 };
+  const point = {
+    x: viewport.x + viewport.w * centerAnchor,
+    y: viewport.y + viewport.h * centerAnchor,
+  };
   const screen = editor.pageToScreen(point);
   return withContainerPoint(
     { shapeId: null, anchorX: point.x, anchorY: point.y, quote: "Canvas comment" },

@@ -4,7 +4,6 @@ import type { Editor } from "@tiptap/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type * as Y from "yjs";
 
-import { commentHighlightKey } from "./comment-highlight";
 import {
   blockContentPositions,
   docAnchorRange,
@@ -14,10 +13,9 @@ import {
 } from "./doc-comment";
 
 import { documentAnchorOf, resolveDocAnchor } from "@/src/ui/comments/anchors";
+import { commentHighlightKey } from "@/src/ui/comments/comment-highlight";
 import { reportCommentState } from "@/src/ui/comments/comment-store";
-import { useCommentDraft } from "@/src/ui/comments/useCommentDraft";
-import { useCommentFocus } from "@/src/ui/comments/useCommentFocus";
-import { useComments } from "@/src/ui/comments/useComments";
+import { useCommentSurface } from "@/src/ui/comments/useCommentSurface";
 
 export function useDocComments({
   workspaceId,
@@ -28,31 +26,36 @@ export function useDocComments({
   editor: Editor | null;
   ydoc: Y.Doc;
 }) {
-  const { threads, reload } = useComments(workspaceId, "document");
-  const draftState = useCommentDraft(workspaceId, "document", reload);
-  const [commentsMode, setCommentsMode] = useState(false);
-  const [draft, setDraft] = useState<DocCommentDraft | null>(null);
-  const [commentsBox, setCommentsBox] = useState<HTMLDivElement | null>(null);
-  const [version, setVersion] = useState(0);
-  const highlightedRanges = useRef("");
-
+  const followRef = useRef<(threadId: string) => void>(() => {});
+  const surface = useCommentSurface({
+    workspaceId,
+    kind: "document",
+    follow: (threadId) => followRef.current(threadId),
+  });
   const follow = useCallback(
     (threadId: string) => {
       if (editor === null) return;
-      const thread = threads.find((candidate) => candidate.id === threadId);
+      const thread = surface.threads.find((candidate) => candidate.id === threadId);
       if (thread === undefined) return;
       const positions = blockContentPositions(editor);
       const range = docAnchorRange(editor, ydoc, thread, positions);
       if (range === null) return;
       editor.chain().focus().setTextSelection(range).scrollIntoView().run();
     },
-    [editor, threads, ydoc],
+    [editor, surface.threads, ydoc],
   );
-  const { activeThreadId, setActiveThreadId } = useCommentFocus(follow);
+  useEffect(() => {
+    followRef.current = follow;
+  }, [follow]);
+
+  const draftState = surface.draftState;
+  const [draft, setDraft] = useState<DocCommentDraft | null>(null);
+  const [commentsBox, setCommentsBox] = useState<HTMLDivElement | null>(null);
+  const highlightedRanges = useRef("");
 
   useEffect(() => {
     if (editor === null) return;
-    const bump = () => setVersion((value) => value + 1);
+    const bump = () => surface.bump();
     ydoc.on("update", bump);
     editor.on("update", bump);
     window.addEventListener("resize", bump);
@@ -61,21 +64,21 @@ export function useDocComments({
       editor.off("update", bump);
       window.removeEventListener("resize", bump);
     };
-  }, [editor, ydoc]);
+  }, [editor, ydoc, surface]);
 
   useEffect(() => {
-    for (const thread of threads) {
+    for (const thread of surface.threads) {
       const anchor = documentAnchorOf(thread);
       if (anchor === null) continue;
       reportCommentState(thread.id, resolveDocAnchor(ydoc, anchor).state);
     }
-  }, [threads, ydoc, version]);
+  }, [surface.threads, ydoc, surface.revision]);
 
   useEffect(() => {
     if (editor === null) return;
     const positions = blockContentPositions(editor);
     const ranges: { from: number; to: number }[] = [];
-    for (const thread of threads) {
+    for (const thread of surface.threads) {
       if (thread.resolvedAt !== null) continue;
       const range = docAnchorRange(editor, ydoc, thread, positions);
       if (range !== null && range.to > range.from) ranges.push(range);
@@ -84,7 +87,7 @@ export function useDocComments({
     if (next === highlightedRanges.current) return;
     highlightedRanges.current = next;
     editor.view.dispatch(editor.state.tr.setMeta(commentHighlightKey, ranges));
-  }, [editor, threads, ydoc, version]);
+  }, [editor, surface.threads, ydoc, surface.revision]);
 
   function startComment() {
     if (editor === null) return;
@@ -117,18 +120,22 @@ export function useDocComments({
   const markers =
     editor === null || commentsBox === null
       ? []
-      : docCommentMarkers(editor, ydoc, threads, commentsBox);
+      : docCommentMarkers(editor, ydoc, surface.threads, commentsBox);
+
+  function toggleCommentsMode() {
+    surface.toggleCommentsMode();
+  }
 
   return {
-    threads,
-    commentsMode,
-    toggleCommentsMode: () => setCommentsMode((value) => !value),
+    threads: surface.threads,
+    commentsMode: surface.commentsMode,
+    toggleCommentsMode,
     draft,
     draftBody: draftState.body,
     setDraftBody: draftState.setBody,
     commentError: draftState.error,
-    activeThreadId,
-    setActiveThreadId,
+    activeThreadId: surface.activeThreadId,
+    setActiveThreadId: surface.setActiveThreadId,
     markers,
     attachCommentsBox: setCommentsBox,
     startComment,

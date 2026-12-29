@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "tldraw";
 
 import {
@@ -16,9 +16,7 @@ import {
   type CanvasShape,
 } from "@/src/ui/comments/anchors";
 import { reportCommentState } from "@/src/ui/comments/comment-store";
-import { useCommentDraft } from "@/src/ui/comments/useCommentDraft";
-import { useCommentFocus } from "@/src/ui/comments/useCommentFocus";
-import { useComments } from "@/src/ui/comments/useComments";
+import { useCommentSurface } from "@/src/ui/comments/useCommentSurface";
 
 type CanvasPin = {
   threadId: string;
@@ -52,40 +50,45 @@ export function useCanvasComments({
   editor: Editor | null;
   container: HTMLDivElement | null;
 }) {
-  const { threads, reload } = useComments(workspaceId, "canvas");
-  const draftState = useCommentDraft(workspaceId, "canvas", reload);
-  const [commentsMode, setCommentsMode] = useState(false);
-  const [draft, setDraft] = useState<CanvasDraftPin | null>(null);
-  const [version, setVersion] = useState(0);
-
+  const followRef = useRef<(threadId: string) => void>(() => {});
+  const surface = useCommentSurface({
+    workspaceId,
+    kind: "canvas",
+    follow: (threadId) => followRef.current(threadId),
+  });
   const follow = useCallback(() => {
     container?.scrollIntoView({ block: "nearest" });
   }, [container]);
-  const { activeThreadId, setActiveThreadId } = useCommentFocus(follow);
+  useEffect(() => {
+    followRef.current = follow;
+  }, [follow]);
+
+  const draftState = surface.draftState;
+  const [draft, setDraft] = useState<CanvasDraftPin | null>(null);
 
   useEffect(() => {
     if (editor === null) return;
-    const bump = () => setVersion((value) => value + 1);
+    const bump = () => surface.bump();
     const stop = editor.store.listen(bump);
     window.addEventListener("resize", bump);
-    bump();
+    surface.bump();
     return () => {
       stop();
       window.removeEventListener("resize", bump);
     };
-  }, [editor]);
+  }, [editor, surface]);
 
   useEffect(() => {
     const shapes = editor === null ? [] : canvasShapes(editor);
-    for (const thread of threads) {
+    for (const thread of surface.threads) {
       const anchor = canvasAnchorOf(thread);
       if (anchor === null) continue;
       reportCommentState(thread.id, resolveCanvasAnchor(shapes, anchor).state);
     }
-  }, [threads, editor, version]);
+  }, [surface.threads, editor, surface.revision]);
 
   function toggleCommentsMode() {
-    setCommentsMode((value) => !value);
+    surface.toggleCommentsMode();
     setDraft(null);
     draftState.reset();
   }
@@ -123,7 +126,7 @@ export function useCanvasComments({
     const box = container?.getBoundingClientRect();
     if (box !== undefined) {
       const shapes = canvasShapes(editor);
-      for (const thread of threads) {
+      for (const thread of surface.threads) {
         const anchor = canvasAnchorOf(thread);
         if (anchor === null) continue;
         const resolution = resolveCanvasAnchor(shapes, anchor);
@@ -140,15 +143,15 @@ export function useCanvasComments({
   }
 
   return {
-    threads,
-    commentsMode,
+    threads: surface.threads,
+    commentsMode: surface.commentsMode,
     toggleCommentsMode,
     draft,
     draftBody: draftState.body,
     setDraftBody: draftState.setBody,
     commentError: draftState.error,
-    activeThreadId,
-    setActiveThreadId,
+    activeThreadId: surface.activeThreadId,
+    setActiveThreadId: surface.setActiveThreadId,
     pins,
     openDraft,
     startCommentFromSelection,
