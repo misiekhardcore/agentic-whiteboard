@@ -70,7 +70,7 @@ export function resolveDocAnchor(doc: Y.Doc, anchor: DocAnchorStored): DocAnchor
     return { state: "outdated", reason: "position-outside-block" };
   }
 
-  const text = String(textNode.toString());
+  const text = String(textNode);
   const startIndex = start.index;
   const endIndex = end.index;
   const from = Math.min(startIndex, endIndex);

@@ -14,35 +14,23 @@ import type {
   CommentThreadRecord,
   CommentThreadWithComments,
 } from "@v2/capabilities";
-import type { RefusalCode, Result } from "@v2/contracts";
 
 import { capabilityContext } from "./capability-context";
 import type { SessionActor } from "./identity/types";
-
-export type CommentOutcome<Value> =
-  { state: "ready"; value: Value } | { state: "refused"; code: RefusalCode; message: string };
-
-async function outcome<Output extends Record<string, unknown>>(
-  result: Promise<Result<Output>>,
-): Promise<CommentOutcome<Output>> {
-  const answer = await result;
-  return answer.ok
-    ? { state: "ready", value: answer }
-    : { state: "refused", code: answer.code, message: answer.error };
-}
+import { capabilityOutcome, type ServerOutcome } from "./outcome";
 
 export function listComments(
   session: SessionActor,
   threadId: string,
-): Promise<CommentOutcome<{ comments: CommentRecord[] }>> {
-  return outcome(invoke(commentList, capabilityContext(session), { threadId }));
+): Promise<ServerOutcome<{ comments: CommentRecord[] }>> {
+  return capabilityOutcome(invoke(commentList, capabilityContext(session), { threadId }));
 }
 
 export function listThreads(
   session: SessionActor,
   input: { workspaceId: string; surface?: "document" | "canvas" },
-): Promise<CommentOutcome<{ threads: CommentThreadWithComments[] }>> {
-  return outcome(
+): Promise<ServerOutcome<{ threads: CommentThreadWithComments[] }>> {
+  return capabilityOutcome(
     invoke(commentThreadList, capabilityContext(session), {
       workspaceId: input.workspaceId,
       surface: input.surface,
@@ -64,41 +52,41 @@ export function createThread(
     anchorQuote: string;
     body: string;
   },
-): Promise<CommentOutcome<{ thread: CommentThreadRecord; comment: { id: string; body: string } }>> {
-  return outcome(invoke(commentThreadCreate, capabilityContext(session), input));
+): Promise<ServerOutcome<{ thread: CommentThreadRecord; comment: { id: string; body: string } }>> {
+  return capabilityOutcome(invoke(commentThreadCreate, capabilityContext(session), input));
 }
 
 export function resolveThread(
   session: SessionActor,
   input: { threadId: string; resolved: boolean },
-): Promise<CommentOutcome<{ thread: CommentThreadRecord | null }>> {
-  return outcome(invoke(commentThreadResolve, capabilityContext(session), input));
+): Promise<ServerOutcome<{ thread: CommentThreadRecord | null }>> {
+  return capabilityOutcome(invoke(commentThreadResolve, capabilityContext(session), input));
 }
 
 export function deleteThread(
   session: SessionActor,
   threadId: string,
-): Promise<CommentOutcome<{ deleted: boolean }>> {
-  return outcome(invoke(commentThreadDelete, capabilityContext(session), { threadId }));
+): Promise<ServerOutcome<{ deleted: boolean }>> {
+  return capabilityOutcome(invoke(commentThreadDelete, capabilityContext(session), { threadId }));
 }
 
 export function reply(
   session: SessionActor,
   input: { threadId: string; body: string },
-): Promise<CommentOutcome<{ comment: CommentRecord }>> {
-  return outcome(invoke(commentReply, capabilityContext(session), input));
+): Promise<ServerOutcome<{ comment: CommentRecord }>> {
+  return capabilityOutcome(invoke(commentReply, capabilityContext(session), input));
 }
 
 export function editComment(
   session: SessionActor,
   input: { commentId: string; body: string },
-): Promise<CommentOutcome<{ comment: CommentRecord | null }>> {
-  return outcome(invoke(commentEdit, capabilityContext(session), input));
+): Promise<ServerOutcome<{ comment: CommentRecord | null }>> {
+  return capabilityOutcome(invoke(commentEdit, capabilityContext(session), input));
 }
 
 export function deleteComment(
   session: SessionActor,
   commentId: string,
-): Promise<CommentOutcome<{ deleted: boolean }>> {
-  return outcome(invoke(commentDelete, capabilityContext(session), { commentId }));
+): Promise<ServerOutcome<{ deleted: boolean }>> {
+  return capabilityOutcome(invoke(commentDelete, capabilityContext(session), { commentId }));
 }

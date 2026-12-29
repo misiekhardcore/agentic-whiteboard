@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
-import { postCommentThread } from "./api";
 import { focusCommentThread } from "./comment-store";
 
+import { createCommentAction } from "@/app/(app)/workspaces/[id]/comment-actions";
 import { useChangesDispatch } from "@/src/ui/changes/ChangesProvider";
 
 export type CommentAnchorInput = {
@@ -34,7 +34,7 @@ export function useCommentDraft(
   async function submit(anchor: CommentAnchorInput): Promise<boolean> {
     const text = body.trim();
     if (text.length === 0) return false;
-    const outcome = await postCommentThread({ workspaceId, surface, ...anchor, body: text });
+    const outcome = await createCommentAction({ workspaceId, surface, ...anchor, body: text });
     if (!outcome.ok) {
       setError(outcome.error);
       return false;
@@ -42,7 +42,7 @@ export function useCommentDraft(
     reset();
     reload();
     dispatchChanges(["comments"]);
-    focusCommentThread(outcome.thread.id);
+    focusCommentThread(outcome.threadId);
     return true;
   }
 

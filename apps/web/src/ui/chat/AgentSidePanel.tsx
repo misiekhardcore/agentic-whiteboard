@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@konopskidev/ui/components/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@konopskidev/ui/components/tabs";
 import { MessageSquareText, MessagesSquare, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useState } from "react";
 import type { ReactNode } from "react";
@@ -59,42 +60,34 @@ export function AgentSidePanel({
           </Button>
         </header>
 
-        <div className={collapsed ? "hidden" : "flex min-h-0 flex-1 flex-col"}>
-          <div className="flex border-b border-border px-2">
-            <Button
-              type="button"
-              variant={tab === "chat" ? "secondary" : "ghost"}
-              size="sm"
-              className="rounded-none"
-              data-testid="chat-tab"
-              aria-pressed={tab === "chat"}
-              onClick={() => setTab("chat")}
-            >
-              <MessagesSquare className="mr-1 size-4" />
+        <Tabs
+          value={tab}
+          onValueChange={(value) => setTab(value === "comments" ? "comments" : "chat")}
+          className={collapsed ? "hidden" : "min-h-0 flex-1 gap-0"}
+        >
+          <TabsList className="w-full justify-start rounded-none border-b border-border bg-transparent px-2">
+            <TabsTrigger value="chat" data-testid="chat-tab" className="flex-none px-2">
+              <MessagesSquare className="size-4" />
               Chat
-            </Button>
-            <Button
-              type="button"
-              variant={tab === "comments" ? "secondary" : "ghost"}
-              size="sm"
-              className="rounded-none"
-              data-testid="comments-tab"
-              aria-pressed={tab === "comments"}
-              onClick={() => setTab("comments")}
-            >
-              <MessageSquareText className="mr-1 size-4" />
+            </TabsTrigger>
+            <TabsTrigger value="comments" data-testid="comments-tab" className="flex-none px-2">
+              <MessageSquareText className="size-4" />
               Comments
-            </Button>
-          </div>
+            </TabsTrigger>
+          </TabsList>
 
-          <div className={tab === "chat" ? "flex min-h-0 flex-1 flex-col p-3" : "hidden"}>
+          <TabsContent
+            forceMount
+            value="chat"
+            className="min-h-0 flex-1 flex-col p-3 data-[state=active]:flex"
+          >
             <ChatPanel context={context} />
-          </div>
+          </TabsContent>
 
-          <div
-            className={
-              tab === "comments" ? "min-h-0 flex-1 overflow-y-auto p-3 space-y-6" : "hidden"
-            }
+          <TabsContent
+            forceMount
+            value="comments"
+            className="min-h-0 flex-1 overflow-y-auto p-3 space-y-6"
           >
             {resolvedWorkspaceId !== null ? (
               <>
@@ -118,8 +111,8 @@ export function AgentSidePanel({
             ) : (
               <p className="text-sm text-muted-foreground">Open a workspace to see comments.</p>
             )}
-          </div>
-        </div>
+          </TabsContent>
+        </Tabs>
       </aside>
     </div>
   );

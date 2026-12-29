@@ -3,10 +3,17 @@
 import type { CommentRecord, CommentThreadRecord } from "@v2/capabilities";
 import { useEffect, useRef, useState } from "react";
 
-import { deleteComment, deleteThread, editComment, replyToThread, resolveThread } from "./api";
 import { useCommentFocus } from "./useCommentFocus";
 import { useComments } from "./useComments";
 import { useCommentAnchorStates } from "./useCommentStates";
+
+import {
+  deleteCommentAction,
+  deleteCommentThreadAction,
+  editCommentAction,
+  replyCommentAction,
+  resolveCommentThreadAction,
+} from "@/app/(app)/workspaces/[id]/comment-actions";
 
 export type CommentUser = { userId: string; name: string; image: string | null } | null;
 
@@ -17,9 +24,7 @@ export function useCommentsPanel(
 ) {
   const { threads, commentsByThread, loading, reload } = useComments(workspaceId, surface);
   const { activeThreadId, setActiveThreadId } = useCommentFocus();
-  const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string | null>(null);
-  const [editText, setEditText] = useState("");
   const threadStates = useCommentAnchorStates();
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -30,8 +35,8 @@ export function useCommentsPanel(
     cards.current.get(activeThreadId)?.scrollIntoView({ block: "nearest" });
   }, [activeThreadId, threads]);
 
-  async function applyOutcome(promise: Promise<{ ok: boolean; error?: string }>): Promise<boolean> {
-    const outcome = await promise;
+  async function applyOutcome(action: () => Promise<{ ok: boolean; error?: string }>) {
+    const outcome = await action();
     if (!outcome.ok) {
       setError(outcome.error ?? "Request failed.");
       return false;
@@ -40,44 +45,50 @@ export function useCommentsPanel(
     return true;
   }
 
-  async function createReply(threadId: string) {
-    const body = replyText[threadId]?.trim();
-    if (body === undefined || body.length === 0) return;
-    const ok = await applyOutcome(replyToThread(threadId, body));
-    if (!ok) return;
-    setReplyText((prev) => ({ ...prev, [threadId]: "" }));
-    void reload();
+  async function createReply(threadId: string, body: string): Promise<boolean> {
+    const text = body.trim();
+    if (text.length === 0) return false;
+    const ok = await applyOutcome(() => replyCommentAction(workspaceId, threadId, text));
+    if (ok) void reload();
+    return ok;
   }
 
   async function toggleResolve(thread: CommentThreadRecord) {
-    const ok = await applyOutcome(resolveThread(thread.id, thread.resolvedAt === null));
+    const resolved = thread.resolvedAt === null;
+    const ok = await applyOutcome(() =>
+      resolveCommentThreadAction(workspaceId, thread.id, resolved),
+    );
     if (ok) {
-      setCollapsed((prev) => ({ ...prev, [thread.id]: thread.resolvedAt === null }));
+      setCollapsed((prev) => ({ ...prev, [thread.id]: resolved }));
       void reload();
     }
   }
 
   async function removeThread(threadId: string) {
-    const ok = await applyOutcome(deleteThread(threadId));
+    const ok = await applyOutcome(() => deleteCommentThreadAction(workspaceId, threadId));
     if (ok) void reload();
   }
 
   function beginEdit(comment: CommentRecord) {
     setEditing(comment.id);
-    setEditText(comment.body);
   }
 
-  async function saveEdit(commentId: string) {
-    const body = editText.trim();
-    if (body.length === 0) return;
-    const ok = await applyOutcome(editComment(commentId, body));
-    if (!ok) return;
+  function cancelEdit() {
+    setEditing(null);
+  }
+
+  async function saveEdit(commentId: string, body: string): Promise<boolean> {
+    const text = body.trim();
+    if (text.length === 0) return false;
+    const ok = await applyOutcome(() => editCommentAction(workspaceId, commentId, text));
+    if (!ok) return false;
     setEditing(null);
     void reload();
+    return true;
   }
 
   async function removeComment(commentId: string) {
-    const ok = await applyOutcome(deleteComment(commentId));
+    const ok = await applyOutcome(() => deleteCommentAction(workspaceId, commentId));
     if (ok) void reload();
   }
 
@@ -104,12 +115,7 @@ export function useCommentsPanel(
     commentsByThread,
     loading,
     error,
-    replyText,
-    setReplyText,
     editing,
-    editText,
-    setEditText,
-    setEditing,
     activeThreadId,
     setActiveThreadId,
     threadStates,
@@ -117,6 +123,7 @@ export function useCommentsPanel(
     isCollapsed,
     toggleCollapse,
     beginEdit,
+    cancelEdit,
     createReply,
     toggleResolve,
     removeThread,
