@@ -79,7 +79,7 @@ export function AgentSidePanel({
           <TabsContent
             forceMount
             value="chat"
-            className="min-h-0 flex-1 flex-col p-3 data-[state=active]:flex"
+            className="min-h-0 flex-1 flex-col p-3 data-[state=active]:flex data-[state=inactive]:hidden"
           >
             <ChatPanel context={context} />
           </TabsContent>
@@ -87,7 +87,7 @@ export function AgentSidePanel({
           <TabsContent
             forceMount
             value="comments"
-            className="min-h-0 flex-1 overflow-y-auto p-3 space-y-6"
+            className="min-h-0 flex-1 overflow-y-auto p-3 space-y-6 data-[state=inactive]:hidden"
           >
             {resolvedWorkspaceId !== null ? (
               <>
