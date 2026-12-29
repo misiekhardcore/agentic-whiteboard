@@ -4,7 +4,7 @@ import { Badge } from "@konopskidev/ui/components/badge";
 import { Button } from "@konopskidev/ui/components/button";
 import { Input } from "@konopskidev/ui/components/input";
 import type { CommentRecord, CommentThreadRecord } from "@v2/capabilities";
-import { ChevronDown, ChevronRight, CircleCheck, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleCheck, Send, Trash2 } from "lucide-react";
 import { useActionState } from "react";
 
 import { focusCommentThread } from "./comment-store";
@@ -153,11 +153,12 @@ export function CommentThread({
           <Button
             type="submit"
             variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs"
+            size="icon-sm"
+            className="h-7 w-7"
+            aria-label="Reply"
             disabled={replyPending}
           >
-            Reply
+            <Send className="size-4" />
           </Button>
         </form>
       )}

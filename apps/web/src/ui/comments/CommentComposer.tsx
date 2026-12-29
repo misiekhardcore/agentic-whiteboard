@@ -2,6 +2,7 @@
 
 import { Button } from "@konopskidev/ui/components/button";
 import { Textarea } from "@konopskidev/ui/components/textarea";
+import { MessageSquarePlus } from "lucide-react";
 import type { CSSProperties } from "react";
 
 export function CommentComposer({
@@ -32,8 +33,14 @@ export function CommentComposer({
         onChange={(event) => onChange(event.target.value)}
       />
       <div className="mt-2 flex gap-2">
-        <Button type="button" size="sm" disabled={value.trim().length === 0} onClick={onSubmit}>
-          Comment
+        <Button
+          type="button"
+          size="icon-sm"
+          aria-label="Comment"
+          disabled={value.trim().length === 0}
+          onClick={onSubmit}
+        >
+          <MessageSquarePlus className="size-4" />
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Cancel

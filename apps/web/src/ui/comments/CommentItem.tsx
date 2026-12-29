@@ -4,7 +4,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@konopskidev/ui/components/
 import { Button } from "@konopskidev/ui/components/button";
 import { Input } from "@konopskidev/ui/components/input";
 import type { CommentRecord } from "@v2/capabilities";
-import { Pencil, Trash2 } from "lucide-react";
+import { Check, Pencil, Trash2 } from "lucide-react";
 import { useActionState } from "react";
 
 import { textField } from "./formData";
@@ -63,11 +63,12 @@ export function CommentItem({
             <Button
               type="submit"
               variant="ghost"
-              size="sm"
-              className="h-6 px-2 text-xs"
+              size="icon-sm"
+              className="h-6 w-6"
+              aria-label="Save"
               disabled={editPending}
             >
-              Save
+              <Check className="size-3.5" />
             </Button>
             <Button
               type="button"

@@ -5,6 +5,7 @@ import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
 import { isRecord } from "@v2/contracts";
+import { MessageCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Tldraw, type Editor, type TLAssetStore } from "tldraw";
 import "tldraw/tldraw.css";
@@ -16,6 +17,7 @@ import { apiClient, apiOutcome } from "@/src/api/client";
 import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
 import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
+import { ErrorText } from "@/src/ui/errors/ErrorText";
 
 const assets: TLAssetStore = {
   upload(_asset, file) {
@@ -121,7 +123,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
               focusCommentThread(pin.threadId);
             }}
           >
-            C
+            <MessageCircle className="size-3.5" />
           </Button>
         ))}
       {comments.draft !== null && (
@@ -139,12 +141,9 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
         />
       )}
       {comments.commentError !== null && (
-        <p
-          className="absolute bottom-2 left-2 z-[600] rounded bg-background/90 px-2 py-1 text-sm text-destructive shadow"
-          role="alert"
-        >
-          {comments.commentError}
-        </p>
+        <div className="absolute bottom-2 left-2 z-[600] rounded bg-background/90 px-2 py-1 shadow">
+          <ErrorText>{comments.commentError}</ErrorText>
+        </div>
       )}
       <Tldraw
         store={store}

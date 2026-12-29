@@ -3,6 +3,8 @@
 import { CommentThread } from "./CommentThread";
 import { useCommentsPanel, type CommentUser } from "./useCommentsPanel";
 
+import { ErrorText } from "@/src/ui/errors/ErrorText";
+
 export function CommentsPanel({
   workspaceId,
   surface,
@@ -23,11 +25,7 @@ export function CommentsPanel({
 
   return (
     <div className="space-y-4" data-testid={`comments-panel-${surface}`}>
-      {panel.error !== null && (
-        <p className="text-sm text-destructive" role="alert">
-          {panel.error}
-        </p>
-      )}
+      {panel.error !== null && <ErrorText>{panel.error}</ErrorText>}
       {panel.threads.length === 0 && (
         <p className="text-sm text-muted-foreground">No comments yet.</p>
       )}

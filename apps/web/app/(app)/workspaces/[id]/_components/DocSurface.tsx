@@ -4,6 +4,7 @@ import { Button } from "@konopskidev/ui/components/button";
 import Collaboration from "@tiptap/extension-collaboration";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { MessageCircle } from "lucide-react";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import type * as Y from "yjs";
@@ -17,6 +18,7 @@ import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
 import { MediaImage } from "@/src/ui/doc/media-image";
 import { useMediaImages } from "@/src/ui/doc/use-media-images";
+import { ErrorText } from "@/src/ui/errors/ErrorText";
 
 export function DocSurface({
   ydoc,
@@ -108,9 +110,9 @@ export function DocSurface({
         <div className="doc-bar-side">{children}</div>
       </div>
       {commentError !== null && (
-        <p className="px-3 py-1 text-sm text-destructive" role="alert">
-          {commentError}
-        </p>
+        <div className="px-3 py-1">
+          <ErrorText>{commentError}</ErrorText>
+        </div>
       )}
       <div ref={attachCommentsBox} className="doc-editor relative flex-1">
         <EditorContent editor={editor} />
@@ -132,7 +134,7 @@ export function DocSurface({
               focusCommentThread(marker.threadId);
             }}
           >
-            C
+            <MessageCircle className="size-3.5" />
           </Button>
         ))}
         {draft !== null && (
