@@ -18,6 +18,7 @@ import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
 import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { IconButton } from "@/src/ui/IconButton";
 
 const assets: TLAssetStore = {
   upload(_asset, file) {
@@ -105,7 +106,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
       )}
       {editor !== null &&
         comments.pins.map((pin) => (
-          <Button
+          <IconButton
             key={pin.threadId}
             type="button"
             className={
@@ -114,7 +115,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
                 : "canvas-comment-pin absolute z-[550] flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow"
             }
             style={{ left: pin.left, top: pin.top }}
-            aria-label={`Open comment: ${pin.quote}`}
+            label={`Open comment: ${pin.quote}`}
             data-testid="comment-pin"
             data-thread-id={pin.threadId}
             onClick={(event) => {
@@ -124,7 +125,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
             }}
           >
             <MessageCircle className="size-3.5" />
-          </Button>
+          </IconButton>
         ))}
       {comments.draft !== null && (
         <CommentComposer

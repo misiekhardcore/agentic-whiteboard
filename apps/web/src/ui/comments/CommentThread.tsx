@@ -11,6 +11,8 @@ import { focusCommentThread } from "./comment-store";
 import { CommentItem } from "./CommentItem";
 import { textField } from "./formData";
 
+import { IconButton } from "@/src/ui/IconButton";
+
 type ReplyState = { error: string | null; done: number };
 
 export function CommentThread({
@@ -74,17 +76,17 @@ export function CommentThread({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-1">
-          <Button
+          <IconButton
             type="button"
             variant="ghost"
             size="icon-sm"
             className="h-6 w-6 shrink-0"
+            label={collapsed ? "Expand thread" : "Collapse thread"}
             aria-expanded={!collapsed}
-            aria-label={collapsed ? "Expand thread" : "Collapse thread"}
             onClick={() => onToggleCollapse(thread.id, thread.resolvedAt !== null)}
           >
             {collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
-          </Button>
+          </IconButton>
           <Button
             type="button"
             variant="link"
@@ -98,26 +100,26 @@ export function CommentThread({
           </Button>
         </div>
         <div className="flex items-center gap-1">
-          <Button
+          <IconButton
             type="button"
             variant="ghost"
             size="icon-sm"
             className="h-6 w-6 text-muted-foreground"
-            aria-label={thread.resolvedAt === null ? "Resolve" : "Reopen"}
+            label={thread.resolvedAt === null ? "Resolve" : "Reopen"}
             onClick={() => onToggleResolve(thread)}
           >
             <CircleCheck className="size-4" />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
             type="button"
             variant="ghost"
             size="icon-sm"
             className="h-6 w-6 text-destructive"
-            aria-label="Delete thread"
+            label="Delete thread"
             onClick={() => onDeleteThread(thread.id)}
           >
             <Trash2 className="size-4" />
-          </Button>
+          </IconButton>
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -150,16 +152,16 @@ export function CommentThread({
             placeholder="Reply…"
             disabled={replyPending}
           />
-          <Button
+          <IconButton
             type="submit"
             variant="ghost"
             size="icon-sm"
             className="h-7 w-7"
-            aria-label="Reply"
+            label="Reply"
             disabled={replyPending}
           >
             <Send className="size-4" />
-          </Button>
+          </IconButton>
         </form>
       )}
     </div>

@@ -9,6 +9,7 @@ import { useActionState } from "react";
 
 import { textField } from "./formData";
 
+import { IconButton } from "@/src/ui/IconButton";
 import { initialsOf } from "@/src/ui/initials";
 
 type EditState = { error: string | null; done: number };
@@ -60,16 +61,16 @@ export function CommentItem({
               defaultValue={comment.body}
               disabled={editPending}
             />
-            <Button
+            <IconButton
               type="submit"
               variant="ghost"
               size="icon-sm"
               className="h-6 w-6"
-              aria-label="Save"
+              label="Save"
               disabled={editPending}
             >
               <Check className="size-3.5" />
-            </Button>
+            </IconButton>
             <Button
               type="button"
               variant="ghost"
@@ -84,26 +85,26 @@ export function CommentItem({
           <div className="flex items-start justify-between gap-2">
             <p className="text-sm">{comment.body}</p>
             <div className="flex gap-1">
-              <Button
+              <IconButton
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 className="h-6 w-6 text-muted-foreground"
-                aria-label="Edit"
+                label="Edit"
                 onClick={() => onBeginEdit(comment)}
               >
                 <Pencil className="size-3.5" />
-              </Button>
-              <Button
+              </IconButton>
+              <IconButton
                 type="button"
                 variant="ghost"
                 size="icon-sm"
                 className="h-6 w-6 text-destructive"
-                aria-label="Delete comment"
+                label="Delete comment"
                 onClick={() => onDelete(comment.id)}
               >
                 <Trash2 className="size-3.5" />
-              </Button>
+              </IconButton>
             </div>
           </div>
         )}

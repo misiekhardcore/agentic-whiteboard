@@ -5,6 +5,8 @@ import { Textarea } from "@konopskidev/ui/components/textarea";
 import { MessageSquarePlus } from "lucide-react";
 import type { CSSProperties } from "react";
 
+import { IconButton } from "@/src/ui/IconButton";
+
 export function CommentComposer({
   quote,
   value,
@@ -33,15 +35,15 @@ export function CommentComposer({
         onChange={(event) => onChange(event.target.value)}
       />
       <div className="mt-2 flex gap-2">
-        <Button
+        <IconButton
           type="button"
           size="icon-sm"
-          aria-label="Comment"
+          label="Comment"
           disabled={value.trim().length === 0}
           onClick={onSubmit}
         >
           <MessageSquarePlus className="size-4" />
-        </Button>
+        </IconButton>
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
           Cancel
         </Button>

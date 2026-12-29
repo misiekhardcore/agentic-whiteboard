@@ -19,6 +19,7 @@ import { CommentComposer } from "@/src/ui/comments/CommentComposer";
 import { MediaImage } from "@/src/ui/doc/media-image";
 import { useMediaImages } from "@/src/ui/doc/use-media-images";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { IconButton } from "@/src/ui/IconButton";
 
 export function DocSurface({
   ydoc,
@@ -117,7 +118,7 @@ export function DocSurface({
       <div ref={attachCommentsBox} className="doc-editor relative flex-1">
         <EditorContent editor={editor} />
         {markers.map((marker) => (
-          <Button
+          <IconButton
             key={marker.threadId}
             type="button"
             className={
@@ -126,7 +127,7 @@ export function DocSurface({
                 : "doc-comment-marker absolute right-1 z-10 flex size-5 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground shadow"
             }
             style={{ top: marker.top }}
-            aria-label={`Open comment: ${marker.quote}`}
+            label={`Open comment: ${marker.quote}`}
             data-testid="comment-marker"
             data-thread-id={marker.threadId}
             onClick={() => {
@@ -135,7 +136,7 @@ export function DocSurface({
             }}
           >
             <MessageCircle className="size-3.5" />
-          </Button>
+          </IconButton>
         ))}
         {draft !== null && (
           <CommentComposer

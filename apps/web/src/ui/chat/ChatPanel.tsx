@@ -48,6 +48,7 @@ import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
 import { useLiveData } from "@/src/ui/changes/ChangesProvider";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
+import { IconButton } from "@/src/ui/IconButton";
 import { useChatReadAloud } from "@/src/ui/speech/useChatReadAloud";
 import { useDictation } from "@/src/ui/speech/useDictation";
 
@@ -213,9 +214,9 @@ export function ChatPanel({
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Chat menu">
+              <IconButton variant="ghost" size="icon-sm" label="Chat menu">
                 ⋯
-              </Button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {actions.map((action) => (

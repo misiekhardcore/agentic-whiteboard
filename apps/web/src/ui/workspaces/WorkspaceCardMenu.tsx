@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@konopskidev/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,6 +18,7 @@ import {
 } from "@/app/(app)/workspaces/actions";
 import { useChangesDispatch } from "@/src/ui/changes/ChangesProvider";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
+import { IconButton } from "@/src/ui/IconButton";
 
 export function WorkspaceCardMenu({
   workspace,
@@ -47,15 +47,15 @@ export function WorkspaceCardMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button
+          <IconButton
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={`Actions for ${workspace.name}`}
+            label={`Actions for ${workspace.name}`}
             disabled={pending}
           >
             <MoreHorizontal aria-hidden />
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {archived ? (

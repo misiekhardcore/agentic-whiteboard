@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@konopskidev/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@konopskidev/ui/components/tabs";
 import { MessageSquareText, MessagesSquare, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useState } from "react";
@@ -11,6 +10,7 @@ import { runWorkspaceIdOf } from "./chat-context";
 import { ChatPanel } from "./ChatPanel";
 
 import { CommentsPanel } from "@/src/ui/comments/CommentsPanel";
+import { IconButton } from "@/src/ui/IconButton";
 
 type Person = { userId: string; name: string; image: string | null } | null;
 
@@ -49,15 +49,15 @@ export function AgentSidePanel({
           ) : (
             <h2 className="mr-auto pl-1 text-sm font-semibold">Agent</h2>
           )}
-          <Button
+          <IconButton
             type="button"
             variant="ghost"
             size="icon-sm"
-            aria-label={collapsed ? "Expand agent panel" : "Collapse agent panel"}
+            label={collapsed ? "Expand agent panel" : "Collapse agent panel"}
             onClick={() => setCollapsed((current) => !current)}
           >
             {collapsed ? <PanelRightOpen /> : <PanelRightClose />}
-          </Button>
+          </IconButton>
         </header>
 
         <Tabs
