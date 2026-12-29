@@ -7,7 +7,7 @@ import { Input } from "@konopskidev/ui/components/input";
 import type { CommentRecord, CommentThreadRecord } from "@v2/capabilities";
 import { ChevronDown, ChevronRight, CircleCheck, Pencil, Trash2 } from "lucide-react";
 
-import { focusCommentThread } from "./events";
+import { focusCommentThread } from "./comment-store";
 import { useCommentsPanel, type CommentUser } from "./useCommentsPanel";
 
 import { initialsOf } from "@/src/ui/initials";

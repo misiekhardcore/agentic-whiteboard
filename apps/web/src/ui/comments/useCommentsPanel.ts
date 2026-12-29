@@ -4,10 +4,9 @@ import type { CommentRecord, CommentThreadRecord } from "@v2/capabilities";
 import { useEffect, useRef, useState } from "react";
 
 import { deleteComment, deleteThread, editComment, replyToThread, resolveThread } from "./api";
-import { onCommentState } from "./events";
-import type { CommentAnchorState } from "./events";
 import { useCommentFocus } from "./useCommentFocus";
 import { useComments } from "./useComments";
+import { useCommentAnchorStates } from "./useCommentStates";
 
 export type CommentUser = { userId: string; name: string; image: string | null } | null;
 
@@ -21,20 +20,10 @@ export function useCommentsPanel(
   const [replyText, setReplyText] = useState<Record<string, string>>({});
   const [editing, setEditing] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
-  const [threadStates, setThreadStates] = useState<Record<string, CommentAnchorState>>({});
+  const threadStates = useCommentAnchorStates();
   const [error, setError] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const cards = useRef(new Map<string, HTMLDivElement>());
-
-  useEffect(
-    () =>
-      onCommentState((threadId, state) => {
-        setThreadStates((prev) =>
-          prev[threadId] === state ? prev : { ...prev, [threadId]: state },
-        );
-      }),
-    [],
-  );
 
   useEffect(() => {
     if (activeThreadId === null) return;

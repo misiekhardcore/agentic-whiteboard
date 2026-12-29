@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { postCommentThread } from "./api";
-import { focusCommentThread } from "./events";
+import { focusCommentThread } from "./comment-store";
 
 import { useChangesDispatch } from "@/src/ui/changes/ChangesProvider";
 

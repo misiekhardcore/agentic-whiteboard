@@ -14,7 +14,7 @@ import {
 } from "./doc-comment";
 
 import { documentAnchorOf, resolveDocAnchor } from "@/src/ui/comments/anchors";
-import { reportCommentState } from "@/src/ui/comments/events";
+import { reportCommentState } from "@/src/ui/comments/comment-store";
 import { useCommentDraft } from "@/src/ui/comments/useCommentDraft";
 import { useCommentFocus } from "@/src/ui/comments/useCommentFocus";
 import { useComments } from "@/src/ui/comments/useComments";

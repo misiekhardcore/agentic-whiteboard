@@ -14,8 +14,8 @@ import { useCanvasComments } from "./use-canvas-comments";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
 import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
+import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
-import { focusCommentThread } from "@/src/ui/comments/events";
 
 const assets: TLAssetStore = {
   upload(_asset, file) {

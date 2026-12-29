@@ -13,8 +13,8 @@ import { CommentHighlight } from "./comment-highlight";
 import { DocToolbar } from "./DocToolbar";
 import { useDocComments } from "./use-doc-comments";
 
+import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
-import { focusCommentThread } from "@/src/ui/comments/events";
 import { MediaImage } from "@/src/ui/doc/media-image";
 import { useMediaImages } from "@/src/ui/doc/use-media-images";
 

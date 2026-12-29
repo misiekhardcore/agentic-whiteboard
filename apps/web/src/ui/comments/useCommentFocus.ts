@@ -1,20 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
-import { onCommentFocus } from "./events";
+import {
+  getCommentStoreSnapshot,
+  setActiveCommentThread,
+  subscribeCommentStore,
+} from "./comment-store";
 
 export function useCommentFocus(follow?: (threadId: string) => void) {
-  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
-
-  useEffect(
-    () =>
-      onCommentFocus((threadId) => {
-        setActiveThreadId(threadId);
-        follow?.(threadId);
-      }),
-    [follow],
+  const snapshot = useSyncExternalStore(
+    subscribeCommentStore,
+    getCommentStoreSnapshot,
+    getCommentStoreSnapshot,
   );
+  const followRef = useRef(follow);
 
-  return { activeThreadId, setActiveThreadId };
+  useEffect(() => {
+    followRef.current = follow;
+  });
+
+  useEffect(() => {
+    if (snapshot.focus.nonce === 0 || snapshot.focus.threadId === null) return;
+    followRef.current?.(snapshot.focus.threadId);
+  }, [snapshot.focus.nonce, snapshot.focus.threadId]);
+
+  return { activeThreadId: snapshot.activeThreadId, setActiveThreadId: setActiveCommentThread };
 }
