@@ -101,7 +101,7 @@ test("a document passage comment survives reload, navigates, replies, edits, res
 
   const composer = page.getByTestId("comment-composer");
   await expect(composer).toBeVisible();
-  await composer.getByLabel("Comment").fill("Looks good");
+  await composer.getByRole("textbox", { name: "Comment" }).fill("Looks good");
   await composer.getByRole("button", { name: "Comment", exact: true }).click();
 
   const panel = page.getByTestId("comments-panel-document");
@@ -184,7 +184,7 @@ test("deleting the anchored passage marks the thread outdated with its quote and
   await selectDocumentWord(page, "retire");
   await page.getByTestId("add-comment").click();
   const composer = page.getByTestId("comment-composer");
-  await composer.getByLabel("Comment").fill(`Retire note ${stamp}`);
+  await composer.getByRole("textbox", { name: "Comment" }).fill(`Retire note ${stamp}`);
   await composer.getByRole("button", { name: "Comment", exact: true }).click();
 
   const panel = page.getByTestId("comments-panel-document");
@@ -228,7 +228,7 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
 
   const composer = page.getByTestId("comment-composer");
   await expect(composer).toBeVisible();
-  await composer.getByLabel("Comment").fill(`Canvas note ${stamp}`);
+  await composer.getByRole("textbox", { name: "Comment" }).fill(`Canvas note ${stamp}`);
   await composer.getByRole("button", { name: "Comment", exact: true }).click();
 
   const pointCard = panel.getByTestId("comment-thread").filter({ hasText: `Canvas note ${stamp}` });
@@ -281,7 +281,7 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
   };
   await page.mouse.click(shapePoint.x, shapePoint.y);
   await expect(composer).toBeVisible();
-  await composer.getByLabel("Comment").fill(`Shape note ${stamp}`);
+  await composer.getByRole("textbox", { name: "Comment" }).fill(`Shape note ${stamp}`);
   await composer.getByRole("button", { name: "Comment", exact: true }).click();
 
   const shapeCard = panel.getByTestId("comment-thread").filter({ hasText: `Shape note ${stamp}` });
