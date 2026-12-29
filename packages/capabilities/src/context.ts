@@ -403,6 +403,8 @@ export type CommentRecord = {
   updatedAt: string;
 };
 
+export type CommentThreadWithComments = CommentThreadRecord & { comments: CommentRecord[] };
+
 export type CommentThreadStore = {
   createThread(input: {
     organizationId: string;
@@ -418,7 +420,7 @@ export type CommentThreadStore = {
     createdByUserId: string;
   }): Promise<CommentThreadRecord>;
   findThread(id: string): Promise<CommentThreadRecord | null>;
-  listForWorkspace(workspaceId: string, surface?: string): Promise<CommentThreadRecord[]>;
+  listWithComments(workspaceId: string, surface?: string): Promise<CommentThreadWithComments[]>;
   setResolved(id: string, resolved: boolean): Promise<CommentThreadRecord | null>;
   deleteThread(id: string): Promise<void>;
   addComment(input: {

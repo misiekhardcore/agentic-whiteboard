@@ -122,7 +122,7 @@ export const absentPorts = {
   commentThreads: {
     createThread: absent,
     findThread: absent,
-    listForWorkspace: absent,
+    listWithComments: absent,
     setResolved: absent,
     deleteThread: absent,
     addComment: absent,

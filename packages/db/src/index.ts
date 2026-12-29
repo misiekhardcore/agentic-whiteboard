@@ -108,6 +108,7 @@ export type {
   CommentThreadRecord,
   CommentThreadStore,
   CommentThreadStores,
+  CommentThreadWithComments,
 } from "./comment-store";
 export { createUsageStore, usageStores } from "./usage-store";
 export type {

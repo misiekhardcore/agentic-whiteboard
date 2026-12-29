@@ -6,6 +6,7 @@ import type {
   CapabilityContext,
   CommentRecord,
   CommentThreadRecord,
+  CommentThreadWithComments,
   WorkspaceRecord,
 } from "../context";
 import { defineCapability } from "../define";
@@ -105,7 +106,7 @@ export const commentThreadCreate = defineCapability<
 
 export const commentThreadList = defineCapability<
   { workspaceId: string; surface?: z.infer<typeof surfaceSchema> },
-  { threads: CommentThreadRecord[] },
+  { threads: CommentThreadWithComments[] },
   WorkspaceRecord
 >({
   name: "comment_thread_list",
@@ -117,7 +118,7 @@ export const commentThreadList = defineCapability<
   }),
   authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_read"),
   run: async (context, input) => {
-    const threads = await context.commentThreads.listForWorkspace(input.workspaceId, input.surface);
+    const threads = await context.commentThreads.listWithComments(input.workspaceId, input.surface);
     return success({ threads });
   },
 });
@@ -139,6 +140,7 @@ export const commentThreadResolve = defineCapability<
     const thread = await context.commentThreads.setResolved(input.threadId, input.resolved);
     return success({ thread });
   },
+  approval: "always",
   changes: commentChanges,
 });
 
@@ -229,5 +231,6 @@ export const commentDelete = defineCapability<
     await context.commentThreads.deleteComment(input.commentId);
     return success({ deleted: true });
   },
+  approval: "always",
   changes: commentChanges,
 });

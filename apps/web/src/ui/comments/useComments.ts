@@ -1,6 +1,10 @@
 "use client";
 
-import type { CommentRecord, CommentThreadRecord } from "@v2/capabilities";
+import type {
+  CommentRecord,
+  CommentThreadRecord,
+  CommentThreadWithComments,
+} from "@v2/capabilities";
 import { isRecord } from "@v2/contracts";
 import { useCallback } from "react";
 
@@ -12,23 +16,9 @@ type CommentThreads = {
   commentsByThread: Record<string, CommentRecord[]>;
 };
 
-function readThreads(body: unknown): { threads: CommentThreadRecord[] } | null {
+function readThreads(body: unknown): { threads: CommentThreadWithComments[] } | null {
   if (!isRecord(body) || !Array.isArray(body.threads)) return null;
-  return { threads: body.threads as CommentThreadRecord[] };
-}
-
-function readComments(body: unknown): { comments: CommentRecord[] } | null {
-  if (!isRecord(body) || !Array.isArray(body.comments)) return null;
-  return { comments: body.comments as CommentRecord[] };
-}
-
-async function commentsOfThread(threadId: string): Promise<CommentRecord[]> {
-  const outcome = await apiOutcome(
-    () => apiClient().api.comments.threads[":threadId"].comments.$get({ param: { threadId } }),
-    readComments,
-    "Could not load comments.",
-  );
-  return outcome.ok ? outcome.comments : [];
+  return { threads: body.threads as CommentThreadWithComments[] };
 }
 
 export function useComments(workspaceId: string, surface: "document" | "canvas") {
@@ -39,12 +29,12 @@ export function useComments(workspaceId: string, surface: "document" | "canvas")
       "Could not load comments.",
     );
     if (!outcome.ok) return null;
-    const entries = await Promise.all(
-      outcome.threads.map(
-        async (thread) => [thread.id, await commentsOfThread(thread.id)] as const,
+    return {
+      threads: outcome.threads,
+      commentsByThread: Object.fromEntries(
+        outcome.threads.map((thread) => [thread.id, thread.comments] as const),
       ),
-    );
-    return { threads: outcome.threads, commentsByThread: Object.fromEntries(entries) };
+    };
   }, [workspaceId, surface]);
   const { data, reload } = useLiveData<CommentThreads>(["comments"], load);
 

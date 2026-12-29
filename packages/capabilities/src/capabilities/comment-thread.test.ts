@@ -2,7 +2,12 @@ import type { Actor } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
 import { absentPorts } from "../absent-ports";
-import type { CommentRecord, CommentThreadRecord, WorkspaceRecord } from "../context";
+import type {
+  CommentRecord,
+  CommentThreadRecord,
+  CommentThreadWithComments,
+  WorkspaceRecord,
+} from "../context";
 import type { CapabilityContext } from "../index";
 import { invoke } from "../invoke";
 
@@ -67,13 +72,15 @@ const comment: CommentRecord = {
   updatedAt: "2026-12-09T10:00:00.000Z",
 };
 
+const threadWithComments: CommentThreadWithComments = { ...thread, comments: [comment] };
+
 function makeStore(
   overrides: Partial<{
     createThread: (input: unknown) => Promise<CommentThreadRecord>;
     addComment: (input: unknown) => Promise<CommentRecord>;
     findThread: (id: string) => Promise<CommentThreadRecord | null>;
     findComment: (id: string) => Promise<CommentRecord | null>;
-    listForWorkspace: (ws: string, surface?: string) => Promise<CommentThreadRecord[]>;
+    listWithComments: (ws: string, surface?: string) => Promise<CommentThreadWithComments[]>;
     listComments: (id: string) => Promise<CommentRecord[]>;
     setResolved: (id: string, resolved: boolean) => Promise<CommentThreadRecord | null>;
     deleteThread: (id: string) => Promise<void>;
@@ -86,7 +93,7 @@ function makeStore(
     addComment: () => Promise.resolve(comment),
     findThread: (id: string) => Promise.resolve(id === thread.id ? thread : null),
     findComment: (id: string) => Promise.resolve(id === comment.id ? comment : null),
-    listForWorkspace: () => Promise.resolve([thread]),
+    listWithComments: () => Promise.resolve([threadWithComments]),
     listComments: () => Promise.resolve([comment]),
     setResolved: () => Promise.resolve(thread),
     deleteThread: () => Promise.resolve(),
@@ -147,19 +154,19 @@ describe("comment_thread_create", () => {
 });
 
 describe("comment_thread_list", () => {
-  it("lists threads for a workspace and surface", async () => {
+  it("lists threads with their comments for a workspace and surface", async () => {
     let seenSurface: string | undefined;
     const store = makeStore({
-      listForWorkspace: (_ws, surface) => {
+      listWithComments: (_ws, surface) => {
         seenSurface = surface;
-        return Promise.resolve([thread]);
+        return Promise.resolve([threadWithComments]);
       },
     });
     const result = await invoke(commentThreadList, context(person, store), {
       workspaceId: "ws-1",
       surface: "canvas",
     });
-    expect(result).toMatchObject({ ok: true });
+    expect(result).toMatchObject({ ok: true, threads: [threadWithComments] });
     expect(seenSurface).toBe("canvas");
   });
   it("refuses an unknown workspace", async () => {
@@ -172,6 +179,9 @@ describe("comment_thread_list", () => {
 });
 
 describe("comment_thread_resolve", () => {
+  it("requires approval to resolve a thread", () => {
+    expect(commentThreadResolve.approval).toBe("always");
+  });
   it("resolves a thread", async () => {
     const store = makeStore();
     const result = await invoke(commentThreadResolve, context(person, store), {
@@ -312,6 +322,9 @@ describe("comment_edit", () => {
 });
 
 describe("comment_delete", () => {
+  it("requires approval to delete a comment", () => {
+    expect(commentDelete.approval).toBe("always");
+  });
   it("deletes a comment", async () => {
     const store = makeStore();
     const result = await invoke(commentDelete, context(person, store), { commentId: "comment-1" });

@@ -194,6 +194,7 @@ export type {
   CommentRecord,
   CommentThreadRecord,
   CommentThreadStore,
+  CommentThreadWithComments,
   ChangesPublisher,
   HelpPassageRecord,
   HelpSearchPort,

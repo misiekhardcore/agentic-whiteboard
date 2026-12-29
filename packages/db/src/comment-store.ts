@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import type { DatabaseSource } from "./database";
@@ -37,6 +37,8 @@ export type CommentRecord = {
   updatedAt: string;
 };
 
+export type CommentThreadWithComments = CommentThreadRecord & { comments: CommentRecord[] };
+
 export type NewCommentThread = {
   id?: string;
   organizationId: string;
@@ -62,7 +64,7 @@ export type NewComment = {
 export type CommentThreadStore = {
   createThread(input: NewCommentThread): Promise<CommentThreadRecord>;
   findThread(id: string): Promise<CommentThreadRecord | null>;
-  listForWorkspace(workspaceId: string, surface?: string): Promise<CommentThreadRecord[]>;
+  listWithComments(workspaceId: string, surface?: string): Promise<CommentThreadWithComments[]>;
   setResolved(id: string, resolved: boolean): Promise<CommentThreadRecord | null>;
   deleteThread(id: string): Promise<void>;
   addComment(input: NewComment): Promise<CommentRecord>;
@@ -146,8 +148,8 @@ export function commentThreadStores(database: CommentThreadDatabase): CommentThr
 
     findThread,
 
-    async listForWorkspace(workspaceId, surface) {
-      const rows = await database
+    async listWithComments(workspaceId, surface) {
+      const threadRows = await database
         .select()
         .from(commentThread)
         .where(
@@ -155,7 +157,23 @@ export function commentThreadStores(database: CommentThreadDatabase): CommentThr
             ? eq(commentThread.workspaceId, workspaceId)
             : and(eq(commentThread.workspaceId, workspaceId), eq(commentThread.surface, surface)),
         );
-      return rows.map(toThread);
+      const threads = threadRows.map(toThread);
+      const threadIds = threads.map((thread) => thread.id);
+      if (threadIds.length === 0) return [];
+      const commentRows = await database
+        .select()
+        .from(comment)
+        .where(and(inArray(comment.threadId, threadIds), isNull(comment.deletedAt)));
+      const commentsByThread = new Map<string, CommentRecord[]>();
+      for (const row of commentRows) {
+        const comments = commentsByThread.get(row.threadId) ?? [];
+        comments.push(toComment(row));
+        commentsByThread.set(row.threadId, comments);
+      }
+      return threads.map((thread) => ({
+        ...thread,
+        comments: commentsByThread.get(thread.id) ?? [],
+      }));
     },
 
     async setResolved(id, resolved) {

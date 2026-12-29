@@ -9,7 +9,11 @@ import {
   commentThreadResolve,
   invoke,
 } from "@v2/capabilities";
-import type { CommentRecord, CommentThreadRecord } from "@v2/capabilities";
+import type {
+  CommentRecord,
+  CommentThreadRecord,
+  CommentThreadWithComments,
+} from "@v2/capabilities";
 import type { RefusalCode, Result } from "@v2/contracts";
 
 import { capabilityContext } from "./capability-context";
@@ -37,7 +41,7 @@ export function listComments(
 export function listThreads(
   session: SessionActor,
   input: { workspaceId: string; surface?: "document" | "canvas" },
-): Promise<CommentOutcome<{ threads: CommentThreadRecord[] }>> {
+): Promise<CommentOutcome<{ threads: CommentThreadWithComments[] }>> {
   return outcome(
     invoke(commentThreadList, capabilityContext(session), {
       workspaceId: input.workspaceId,
