@@ -1,11 +1,11 @@
 import type { Refusal } from "@v2/contracts";
 
-import { planInEffect } from "../billing/access";
 import { upgradePath } from "../billing/credits";
-import { defaultPlan } from "../billing/plans";
 import type { Plan, PlanAudience } from "../billing/plans";
 import type { CapabilityContext } from "../context";
 import { refusal } from "../result";
+
+import { workspacePlanFor } from "./workspace-plan";
 
 export type WorkspaceLimit = {
   limit: number | null;
@@ -17,23 +17,13 @@ export async function workspaceLimitFor(
   context: CapabilityContext,
   input: { memberId: string },
 ): Promise<WorkspaceLimit> {
-  if (context.billing === undefined) {
-    return { limit: null, plan: defaultPlan(), audience: "person" };
-  }
+  const resolved = await workspacePlanFor(context, input);
 
-  const billing = await context.billing.context({ memberId: input.memberId });
-
-  if (billing === null) {
-    return { limit: null, plan: defaultPlan(), audience: "person" };
-  }
-
-  const records = await context.billing.records({
-    owner: billing.owner,
-    memberId: billing.memberId,
-  });
-  const plan = planInEffect(records.entitlement);
-
-  return { limit: plan.maxWorkspaces, plan, audience: billing.owner.ownerType };
+  return {
+    limit: resolved.available ? resolved.plan.maxWorkspaces : null,
+    plan: resolved.plan,
+    audience: resolved.audience,
+  };
 }
 
 export function limitReachedRefusal(limit: WorkspaceLimit, count: number): Refusal {

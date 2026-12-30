@@ -26,6 +26,7 @@ export const routes = {
 
   inviteBase: "/invite",
   invite: (id: string) => `${routes.inviteBase}/${encodeURIComponent(id)}`,
+  share: (token: string) => `/share/${encodeURIComponent(token)}`,
 } as const;
 
 export function landingSectionPath(id: string): string {

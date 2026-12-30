@@ -15,6 +15,7 @@ export type Plan = {
   creditsPerMonth: number;
   seatsIncluded: number;
   maxWorkspaces: number | null;
+  shareLinks: boolean;
   perSeat: boolean;
   features: readonly string[];
   providerPriceEnv: string | null;
@@ -32,6 +33,7 @@ export const PLANS: readonly Plan[] = [
     creditsPerMonth: 60,
     seatsIncluded: 1,
     maxWorkspaces: 3,
+    shareLinks: false,
     perSeat: false,
     features: [
       "60 agent credits each month for each person",
@@ -50,12 +52,14 @@ export const PLANS: readonly Plan[] = [
     creditsPerMonth: 1500,
     seatsIncluded: 1,
     maxWorkspaces: null,
+    shareLinks: true,
     perSeat: false,
     features: [
       "1,500 agent credits each month for each person",
       "Unlimited workspaces",
       "1 seat",
       "Live collaboration",
+      "Share links",
       "Email support",
     ],
     providerPriceEnv: "STRIPE_PRICE_PRO",
@@ -69,6 +73,7 @@ export const PLANS: readonly Plan[] = [
     creditsPerMonth: 1500,
     seatsIncluded: 1,
     maxWorkspaces: null,
+    shareLinks: true,
     perSeat: true,
     features: [
       "1,500 agent credits per seat each month",
@@ -89,6 +94,7 @@ export const PLANS: readonly Plan[] = [
     creditsPerMonth: 6000,
     seatsIncluded: 1,
     maxWorkspaces: null,
+    shareLinks: true,
     perSeat: true,
     features: [
       "6,000 agent credits per seat each month",

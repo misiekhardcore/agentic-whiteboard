@@ -12,6 +12,7 @@ import { DeleteWorkspaceForm } from "./_components/DeleteWorkspaceForm";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
 import { RenameWorkspaceForm } from "./_components/RenameWorkspaceForm";
+import { ShareWorkspaceControl } from "./_components/ShareWorkspaceControl";
 import { setArchivedAction } from "./actions";
 
 import { routes, signInPath } from "@/src/routes";
@@ -19,6 +20,7 @@ import { readAgentHealth } from "@/src/server/agent-health";
 import { probeCanvasService, resolveCanvasService } from "@/src/server/canvas-service";
 import { probeDocService, resolveDocService } from "@/src/server/doc-service";
 import { requireActor } from "@/src/server/identity/actor";
+import { loadWorkspaceShare } from "@/src/server/workspace-share";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
 import type { WorkspaceView } from "@/src/server/workspace-view";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
@@ -43,11 +45,14 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
     message: "The workspace could not be read.",
   }));
 
-  const [view, agent, docServiceUp, canvasServiceUp] = await Promise.all([
+  const sharePromise = loadWorkspaceShare(id).catch(() => null);
+
+  const [view, agent, docServiceUp, canvasServiceUp, shareLink] = await Promise.all([
     viewPromise,
     readAgentHealth(),
     probeDocService(docService),
     probeCanvasService(canvasService),
+    sharePromise,
   ]);
 
   if (view.state === "refused" && view.code === "not-found") notFound();
@@ -92,6 +97,8 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                     initialName={view.title}
                     readOnly={view.readOnly}
                   />
+
+                  {!view.readOnly && <ShareWorkspaceControl workspaceId={id} link={shareLink} />}
 
                   <form action={setArchivedAction.bind(null, id, !view.readOnly)}>
                     <Button

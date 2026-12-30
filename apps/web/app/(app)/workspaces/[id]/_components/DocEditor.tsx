@@ -7,14 +7,22 @@ import type { DocConnection } from "./doc-connection";
 import { DocNotice } from "./DocNotice";
 import { DocRoom } from "./DocRoom";
 
-export function DocEditor({ workspaceId, readOnly }: { workspaceId: string; readOnly: boolean }) {
+export function DocEditor({
+  workspaceId,
+  readOnly,
+  shareToken,
+}: {
+  workspaceId: string;
+  readOnly: boolean;
+  shareToken?: string;
+}) {
   const [connection, setConnection] = useState<DocConnection | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
 
-    requestDocConnection(workspaceId).then(
+    requestDocConnection(workspaceId, shareToken).then(
       (next) => {
         if (active) setConnection(next);
       },
@@ -26,7 +34,7 @@ export function DocEditor({ workspaceId, readOnly }: { workspaceId: string; read
     return () => {
       active = false;
     };
-  }, [workspaceId]);
+  }, [shareToken, workspaceId]);
 
   if (failed) {
     return (
@@ -46,5 +54,12 @@ export function DocEditor({ workspaceId, readOnly }: { workspaceId: string; read
     );
   }
 
-  return <DocRoom workspaceId={workspaceId} readOnly={readOnly} initialConnection={connection} />;
+  return (
+    <DocRoom
+      workspaceId={workspaceId}
+      readOnly={readOnly}
+      initialConnection={connection}
+      shareToken={shareToken}
+    />
+  );
 }

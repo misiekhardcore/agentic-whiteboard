@@ -61,6 +61,8 @@ export type {
   OrganizationViewRow,
 } from "./organization-store";
 export { createProfileStore } from "./profile-store";
+export { createShareStore, shareStores } from "./share-store";
+export type { ShareDatabase, ShareStores } from "./share-store";
 export type { OrganizationChoiceRow, PersonProfileRow, ProfileStore } from "./profile-store";
 export { createQueueStore, queueStores } from "./queue-store";
 export type {
@@ -93,6 +95,7 @@ export type {
   NewWorkspaceRow,
   WorkspaceActivityRow,
   WorkspaceRow,
+  WorkspaceShareLinkRow,
 } from "./schema";
 export { createCommentThreadStore, commentThreadStores } from "./comment-store";
 export { createThreadStore, threadStores } from "./thread-store";

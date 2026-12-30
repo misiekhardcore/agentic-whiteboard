@@ -6,6 +6,8 @@ import {
   invoke,
   restoreWorkspace,
   updateWorkspace,
+  workspaceShareCreate,
+  workspaceShareRevoke,
 } from "@v2/capabilities";
 import { refusalError } from "@v2/http/app";
 import { revalidatePath } from "next/cache";
@@ -15,6 +17,11 @@ import { redirect } from "next/navigation";
 import { routes } from "@/src/routes";
 import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
+import { shareLinkView } from "@/src/server/workspace-share";
+import type { WorkspaceShareLink } from "@/src/server/workspace-share";
+
+export type ShareActionResult =
+  { ok: true; link: WorkspaceShareLink | null } | { ok: false; error: string };
 
 export async function setArchivedAction(workspaceId: string, archived: boolean): Promise<void> {
   const session = await requireActor();
@@ -47,6 +54,34 @@ export async function deleteWorkspaceAction(workspaceId: string): Promise<void> 
 
   revalidatePath(routes.workspaces);
   redirect(routes.workspaces);
+}
+
+export async function createShareLinkAction(workspaceId: string): Promise<ShareActionResult> {
+  const session = await requireActor();
+  if (session === null) return { ok: false, error: "Sign in to share this workspace." };
+
+  const result = await invoke(workspaceShareCreate, capabilityContext(session, await headers()), {
+    workspaceId,
+  });
+
+  if (!result.ok) return { ok: false, error: result.error };
+
+  revalidatePath(routes.workspace(workspaceId));
+  return { ok: true, link: shareLinkView(result.link) };
+}
+
+export async function revokeShareLinkAction(workspaceId: string): Promise<ShareActionResult> {
+  const session = await requireActor();
+  if (session === null) return { ok: false, error: "Sign in to share this workspace." };
+
+  const result = await invoke(workspaceShareRevoke, capabilityContext(session, await headers()), {
+    workspaceId,
+  });
+
+  if (!result.ok) return { ok: false, error: result.error };
+
+  revalidatePath(routes.workspace(workspaceId));
+  return { ok: true, link: null };
 }
 
 export async function updateWorkspaceAction(

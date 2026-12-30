@@ -92,6 +92,7 @@ describe("loadWorkspaceView", () => {
       title: "Product brief",
       revision: "rev-1",
       readOnly: false,
+      permission: "edit",
     });
   });
 
@@ -110,6 +111,7 @@ describe("loadWorkspaceView", () => {
       title: "Product brief",
       revision: null,
       readOnly: false,
+      permission: "edit",
     });
   });
 

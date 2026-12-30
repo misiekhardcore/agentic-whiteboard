@@ -1,7 +1,8 @@
 import { RoomOwnerError } from "@v2/contracts";
+import type { WorkspacePermission } from "@v2/contracts";
 import { z } from "zod";
 
-import { can, workspaceReadOnly } from "../can";
+import { can, workspacePermission, workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
@@ -14,7 +15,7 @@ function isRoomUnavailable(error: unknown): boolean {
 
 export const readWorkspace = defineCapability<
   { workspaceId: string },
-  { title: string; revision: string | null; readOnly: boolean },
+  { title: string; revision: string | null; readOnly: boolean; permission: WorkspacePermission },
   WorkspaceRecord
 >({
   name: "workspace_read",
@@ -49,6 +50,7 @@ export const readWorkspace = defineCapability<
       title: workspace.name,
       revision,
       readOnly: workspaceReadOnly(workspace),
+      permission: workspacePermission(workspace),
     });
   },
 });

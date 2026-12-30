@@ -62,6 +62,7 @@ export {
   PERSON_ACTIONS,
   THREAD_ACTIONS,
   WORKSPACE_ACTIONS,
+  workspacePermission,
   workspaceReadOnly,
 } from "./can";
 export type {
@@ -150,6 +151,7 @@ export { mediaCreate } from "./capabilities/media-create";
 export { mediaDelete } from "./capabilities/media-delete";
 export { mediaRead } from "./capabilities/media-read";
 export { mediaStorageRefusal, mediaUploadRefusal } from "./media/rules";
+export { projectionReferencesMedia } from "./media/references";
 export { memberChangeRole } from "./capabilities/member-change-role";
 export { memberInvite } from "./capabilities/member-invite";
 export { memberRemove } from "./capabilities/member-remove";
@@ -174,6 +176,8 @@ export { updateWorkspace } from "./capabilities/update-workspace";
 export { WORKSPACE_DESCRIPTION_MAX, WORKSPACE_NAME_MAX } from "./capabilities/workspace-fields";
 export { archiveWorkspace } from "./capabilities/workspace-archive";
 export { deleteWorkspace } from "./capabilities/workspace-delete";
+export { workspaceShareCreate } from "./capabilities/workspace-share-create";
+export { workspaceShareRevoke } from "./capabilities/workspace-share-revoke";
 export { limitReachedRefusal, workspaceLimitFor } from "./capabilities/workspace-limit";
 export type { WorkspaceLimit } from "./capabilities/workspace-limit";
 export { restoreWorkspace } from "./capabilities/workspace-restore";
@@ -219,6 +223,8 @@ export type {
   WorkspaceReader,
   WorkspaceRecord,
   WorkspaceLimitReached,
+  WorkspaceShareLinkRecord,
+  WorkspaceShareReader,
   WorkspaceSummaryRecord,
   WorkspaceUpdateRecord,
 } from "./context";

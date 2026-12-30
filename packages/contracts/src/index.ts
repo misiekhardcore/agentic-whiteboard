@@ -187,6 +187,14 @@ export type { LlmUsageStatus, ModelSource } from "./usage";
 export { isRole, ROLES } from "./roles";
 export type { Role } from "./roles";
 export { mintRoomToken, ROOM_TOKEN_TTL_SECONDS, verifyRoomToken } from "./room-token";
-export { isWorkspaceStatus, WORKSPACE_STATUSES, WORKSPACE_SURFACES } from "./workspace";
-export type { WorkspaceStatus, WorkspaceSurface } from "./workspace";
+export {
+  isWorkspacePermission,
+  isWorkspaceStatus,
+  roomPermissionFor,
+  WORKSPACE_PERMISSIONS,
+  WORKSPACE_STATUSES,
+  WORKSPACE_SURFACES,
+  workspacePermissionSatisfies,
+} from "./workspace";
+export type { WorkspacePermission, WorkspaceStatus, WorkspaceSurface } from "./workspace";
 export type { RoomAudience, RoomPermission, RoomTokenClaims } from "./room-token";

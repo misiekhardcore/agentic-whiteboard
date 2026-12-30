@@ -5,7 +5,7 @@ import Collaboration from "@tiptap/extension-collaboration";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { MessageCircle } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import type * as Y from "yjs";
 
@@ -17,6 +17,7 @@ import { CommentHighlight } from "@/src/ui/comments/comment-highlight";
 import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
 import { MediaImage } from "@/src/ui/doc/media-image";
+import { shareMediaUrl } from "@/src/ui/doc/share-media";
 import { useMediaImages } from "@/src/ui/doc/use-media-images";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { IconButton } from "@/src/ui/IconButton";
@@ -25,21 +26,33 @@ export function DocSurface({
   ydoc,
   workspaceId,
   readOnly,
+  shareToken,
   children,
 }: {
   ydoc: Y.Doc;
   workspaceId: string;
   readOnly: boolean;
+  shareToken?: string;
   children: ReactNode;
 }) {
   const media = useMediaImages(workspaceId);
+  const mediaImage = useMemo(
+    () =>
+      MediaImage.configure({
+        resolveSrc:
+          shareToken === undefined
+            ? (src) => src
+            : (src) => (src === null ? null : shareMediaUrl(shareToken, src)),
+      }),
+    [shareToken],
+  );
 
   const editor = useEditor(
     {
       extensions: [
         StarterKit.configure({ undoRedo: false }),
         BlockIdentity,
-        MediaImage,
+        mediaImage,
         CommentHighlight,
         Collaboration.configure({ document: ydoc }),
       ],

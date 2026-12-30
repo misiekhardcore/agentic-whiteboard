@@ -7,15 +7,17 @@ import type {
   OrganizationGateway,
   PersonGateway,
   WorkspaceReader,
+  WorkspaceShareReader,
 } from "@v2/capabilities";
 import type { AuditRecorder, MediaStoragePort, RoomOwnerPort } from "@v2/contracts";
 import {
   createActivityStore,
   createCommentThreadStore,
   createMediaStore,
+  createShareStore,
   createWorkspaceStore,
 } from "@v2/db";
-import type { ActivityStores, MediaStore, WorkspaceStore } from "@v2/db";
+import type { ActivityStores, MediaStore, ShareStores, WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
 import type { RoomService } from "@v2/room-client";
 
@@ -41,11 +43,13 @@ export type AppDependencies = {
   media: MediaStoragePort;
   mediaRows: MediaRowStore;
   activity?: ActivityStores;
+  shares: WorkspaceShareReader;
   audit?: AuditRecorder;
 };
 
 let store: WorkspaceStore | null = null;
 let mediaStore: MediaStore | null = null;
+let shareStore: ShareStores | null = null;
 let cached: AppDependencies | null = null;
 
 function asRoomService(service: { httpUrl: string; secret: string } | null): RoomService | null {
@@ -62,6 +66,8 @@ export function getDependencies(): AppDependencies {
   mediaStore = mediaRows;
 
   const activityStore = createActivityStore(databaseHandle);
+  const shares = shareStore ?? createShareStore(databaseHandle);
+  shareStore = shares;
 
   const workspaces: WorkspaceReader = workspaceStore;
 
@@ -83,6 +89,7 @@ export function getDependencies(): AppDependencies {
     media: mediaStorage(),
     mediaRows,
     activity: activityStore,
+    shares,
     audit: workspaceStore.audit,
   };
   cached = dependencies;

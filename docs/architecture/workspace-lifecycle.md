@@ -73,3 +73,19 @@ permission level instead, and this is the rule #127 quotes.
 | Who gets it | `share` is granted to the roles that can edit. | A person who may change a workspace may also let someone else in at the weaker level. |
 | No surface verb | There is no surface-scoped `canvas:write`. A permission names the workspace, not one of its surfaces. | A content surface follows the workspace's lifecycle and permission, never a second rule of its own. |
 | The link | Minting and revoking a share link are human-only: `authorize` returns `AGENT_CALL` for an agent actor and `run` returns the markdown answer ([agent-surface](agent-surface.md)). | A link is an authority grant. An approval cannot stand in for the person who hands it out. |
+
+## Revision 2026-12-30: share links
+
+A share link is the only way to read a workspace without a session. It is a
+workspace-level authority, not a membership, and it never grants a write.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| Storage | One `workspace_share_link` row per workspace, keyed by `workspace_id` with a unique opaque server-minted token, `created_by_user_id` and `created_at`. | One active link per workspace keeps the control simple, and the creator names who handed it out. |
+| Lifetime | Revoking deletes the row, archiving deletes it in the same transaction as `setArchived`, and deleting removes it with the workspace. Restoring does not bring a link back, and renaming keeps it. | A dead link must fail closed on the next request or reload, and an archived workspace must not keep a public door open. |
+| Plan limit | Minting reads the plan like `workspace_create` (`planInEffect`, `upgradePath`): Free plans refuse with a message that names the plan and the upgrade route, while Pro, Team and Enterprise include `shareLinks`. Revoking stays allowed after a downgrade. | Paying for links is an upgrade decision; taking a link down is always allowed. |
+| Public route | `/share/<token>` sits outside the app shell. It shows the workspace title, the document and the canvas read-only, and one line that this is a shared view. It has no sign-in prompt, chat or agent panel and records no audit or activity rows for reads. | A client can open the link without an account and cannot mistake it for an editable workspace. |
+| Share endpoints | `/api/share/:token/doc/token`, `/api/share/:token/canvas/token` and `/api/share/:token/media/:id` resolve the live token on every request. A missing, revoked or archived workspace answers 404. The token endpoints mint short-lived read-only room tokens only for that workspace's rooms; they never mint a write token. | The page is only a shell: every byte of content needs a live token check on the server. |
+| Media | The share media endpoint serves only media referenced by the workspace's current document projection; other media in the account is refused even with the share token. | A share link grants the workspace's document and canvas, not the organization's files. |
+| Permissions | `WorkspacePermission` is ordered `view < share < edit`. Share capabilities authorize at `share`; room tokens derive `read` from `view` or `share` and `write` from `edit`. A non-member gets not-found. | One permission scale decides minting, revoking and read-only connections. |
+| Agent | `workspace_share_create` and `workspace_share_revoke` are human-only: `authorize` returns `AGENT_CALL` and `run` returns the markdown answer naming the Share button on the workspace page, with a link to `/workspaces`. A prompt such as "share this with the client" performs no write and shows no approval card. | Handing out a public link is the person's act, not the agent's, and the answer never exposes a token. |

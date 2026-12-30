@@ -11,3 +11,28 @@ export function isWorkspaceStatus(value: unknown): value is WorkspaceStatus {
 export const WORKSPACE_SURFACES = ["doc", "canvas"] as const;
 
 export type WorkspaceSurface = (typeof WORKSPACE_SURFACES)[number];
+
+export const WORKSPACE_PERMISSIONS = ["view", "share", "edit"] as const;
+
+export type WorkspacePermission = (typeof WORKSPACE_PERMISSIONS)[number];
+
+const PERMISSION_RANK: Record<WorkspacePermission, number> = {
+  view: 0,
+  share: 1,
+  edit: 2,
+};
+
+export function isWorkspacePermission(value: unknown): value is WorkspacePermission {
+  return isOneOf(value, WORKSPACE_PERMISSIONS);
+}
+
+export function workspacePermissionSatisfies(
+  held: WorkspacePermission,
+  required: WorkspacePermission,
+): boolean {
+  return PERMISSION_RANK[held] >= PERMISSION_RANK[required];
+}
+
+export function roomPermissionFor(permission: WorkspacePermission): "read" | "write" {
+  return permission === "edit" ? "write" : "read";
+}

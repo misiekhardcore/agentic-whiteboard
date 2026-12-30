@@ -37,13 +37,24 @@ function readConnection(body: unknown): DocConnection | null {
   };
 }
 
-export async function requestDocConnection(workspaceId: string): Promise<DocConnection> {
+export async function requestDocConnection(
+  workspaceId: string,
+  shareToken?: string,
+): Promise<DocConnection> {
+  const request =
+    shareToken === undefined
+      ? () =>
+          apiClient().api.doc[":workspaceId"].token.$get(
+            { param: { workspaceId: encodeURIComponent(workspaceId) } },
+            { init: { cache: "no-store" } },
+          )
+      : () =>
+          fetch(`/api/share/${encodeURIComponent(shareToken)}/doc/token`, {
+            cache: "no-store",
+          });
+
   const outcome = await apiOutcome(
-    () =>
-      apiClient().api.doc[":workspaceId"].token.$get(
-        { param: { workspaceId: encodeURIComponent(workspaceId) } },
-        { init: { cache: "no-store" } },
-      ),
+    request,
     readConnection,
     "document connection response was incomplete",
   );

@@ -1,5 +1,5 @@
 import { docConnection, invoke } from "@v2/capabilities";
-import { mintRoomToken, ROOM_TOKEN_TTL_SECONDS } from "@v2/contracts";
+import { mintRoomToken, roomPermissionFor, ROOM_TOKEN_TTL_SECONDS } from "@v2/contracts";
 import type { Actor, RefusalCode } from "@v2/contracts";
 import type { FetchLike } from "@v2/room-client";
 
@@ -58,12 +58,13 @@ export async function loadDocSession({
   }
 
   const actor = session.actor;
+  const permission = result.readOnly ? "read" : roomPermissionFor(result.permission);
   const token = mintRoomToken({
     audience: "doc",
     userId: userIdOf(actor),
     roomId: result.documentName,
     organizationId: actor.organizationId,
-    permission: result.readOnly ? "read" : "write",
+    permission,
     readOnly: result.readOnly,
     secret: service.secret,
     now,

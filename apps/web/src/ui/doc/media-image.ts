@@ -78,12 +78,20 @@ export function mediaImageDom(attributes: MediaImageAttributes): HTMLElement {
   return figure;
 }
 
-export const MediaImage = Node.create({
+export type MediaImageOptions = {
+  resolveSrc: (src: string | null) => string | null;
+};
+
+export const MediaImage = Node.create<MediaImageOptions>({
   name: "mediaImage",
   group: "block",
   atom: true,
   draggable: true,
   isolating: true,
+
+  addOptions() {
+    return { resolveSrc: (src) => src };
+  },
 
   addAttributes() {
     return {
@@ -107,7 +115,7 @@ export const MediaImage = Node.create({
     return [
       "img",
       mergeAttributes(HTMLAttributes, {
-        src: attributes.src,
+        src: this.options.resolveSrc(attributes.src),
         alt: attributes.alt,
         "data-media-id": attributes.mediaId,
       }),
@@ -119,8 +127,9 @@ export const MediaImage = Node.create({
       const host = document.createElement("div");
       host.className = "doc-image-host";
 
+      const resolveSrc = this.options.resolveSrc;
       const render = (attributes: MediaImageAttributes): void => {
-        host.replaceChildren(mediaImageDom(attributes));
+        host.replaceChildren(mediaImageDom({ ...attributes, src: resolveSrc(attributes.src) }));
       };
 
       render(attributesOf(node.attrs));

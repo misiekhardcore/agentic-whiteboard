@@ -1,15 +1,21 @@
-import type { Actor, Role } from "@v2/contracts";
+import type { Actor, Role, WorkspacePermission } from "@v2/contracts";
+import { workspacePermissionSatisfies } from "@v2/contracts";
 
 type Caller = Actor["type"];
 
-export const WORKSPACE_ACTIONS = ["workspace_read", "workspace_write"] as const;
+export const WORKSPACE_ACTIONS = ["workspace_read", "workspace_share", "workspace_write"] as const;
 
 export type WorkspaceAction = (typeof WORKSPACE_ACTIONS)[number];
 
 export type WorkspaceResource = {
   organizationId: string;
   archived: boolean;
+  permission?: WorkspacePermission;
 };
+
+function satisfies(resource: WorkspaceResource, required: WorkspacePermission): boolean {
+  return workspacePermissionSatisfies(resource.permission ?? "edit", required);
+}
 
 export const ORGANIZATION_ACTIONS = [
   "member_read",
@@ -81,12 +87,22 @@ type MediaPolicy = (actor: Actor, resource: MediaResource) => boolean;
 
 const POLICY: Record<WorkspaceAction, Record<Caller, Policy>> = {
   workspace_read: {
-    user: (actor, resource) => actor.organizationId === resource.organizationId,
-    agent: (actor, resource) => actor.organizationId === resource.organizationId,
+    user: (actor, resource) =>
+      actor.organizationId === resource.organizationId && satisfies(resource, "view"),
+    agent: (actor, resource) =>
+      actor.organizationId === resource.organizationId && satisfies(resource, "view"),
+  },
+  workspace_share: {
+    user: (actor, resource) =>
+      actor.organizationId === resource.organizationId && satisfies(resource, "share"),
+    agent: (actor, resource) =>
+      actor.organizationId === resource.organizationId && satisfies(resource, "share"),
   },
   workspace_write: {
-    user: (actor, resource) => actor.organizationId === resource.organizationId,
-    agent: (actor, resource) => actor.organizationId === resource.organizationId,
+    user: (actor, resource) =>
+      actor.organizationId === resource.organizationId && satisfies(resource, "edit"),
+    agent: (actor, resource) =>
+      actor.organizationId === resource.organizationId && satisfies(resource, "edit"),
   },
 };
 
@@ -256,6 +272,10 @@ export function can(
   return POLICY[action as WorkspaceAction][caller](actor, resource as WorkspaceResource);
 }
 
+export function workspacePermission(resource: WorkspaceResource): WorkspacePermission {
+  return resource.permission ?? "edit";
+}
+
 export function workspaceReadOnly(resource: WorkspaceResource): boolean {
-  return resource.archived;
+  return resource.archived || workspacePermission(resource) !== "edit";
 }

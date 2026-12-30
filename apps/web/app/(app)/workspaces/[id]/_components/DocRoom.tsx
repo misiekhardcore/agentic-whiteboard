@@ -18,10 +18,12 @@ export function DocRoom({
   workspaceId,
   readOnly,
   initialConnection,
+  shareToken,
 }: {
   workspaceId: string;
   readOnly: boolean;
   initialConnection: DocConnection;
+  shareToken?: string;
 }) {
   const ydoc = useMemo(() => new Y.Doc(), []);
   const [status, setStatus] = useState<DocConnectionStatus>("connecting");
@@ -39,7 +41,7 @@ export function DocRoom({
       name: initialConnection.documentName,
       document: ydoc,
       token: async () => {
-        const connection = await requestDocConnection(workspaceId);
+        const connection = await requestDocConnection(workspaceId, shareToken);
         setConnectionReadOnly(connection.readOnly);
         return connection.token;
       },
@@ -51,7 +53,7 @@ export function DocRoom({
     return () => {
       provider.destroy();
     };
-  }, [initialConnection, workspaceId, ydoc]);
+  }, [initialConnection, shareToken, workspaceId, ydoc]);
 
   useEffect(() => {
     const read = () => {
@@ -149,7 +151,12 @@ export function DocRoom({
   }
 
   return (
-    <DocSurface ydoc={ydoc} workspaceId={workspaceId} readOnly={connectionReadOnly}>
+    <DocSurface
+      ydoc={ydoc}
+      workspaceId={workspaceId}
+      readOnly={connectionReadOnly}
+      shareToken={shareToken}
+    >
       {barSide}
     </DocSurface>
   );

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { absentPorts } from "./absent-ports";
 import { AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
-import type { CapabilityContext } from "./context";
+import type { WorkspaceShareReader, CapabilityContext } from "./context";
 import { capabilities } from "./registry";
 
 import { isPreparedCall } from "./index";
@@ -32,7 +32,14 @@ const organizationOwned = capabilities.filter((capability) =>
   /^(billing|organization|member)_/.test(capability.name),
 );
 
-const context = (actor: Actor): CapabilityContext => ({ actor, ...absentPorts });
+const shares: WorkspaceShareReader = {
+  find: () => Promise.resolve(null),
+  create: () => Promise.reject(new Error("workspace_share_create was not expected")),
+  revoke: () => Promise.reject(new Error("workspace_share_revoke was not expected")),
+  resolve: () => Promise.resolve(null),
+};
+
+const context = (actor: Actor): CapabilityContext => ({ actor, ...absentPorts, shares });
 
 const argsFor: Record<string, unknown> = {
   billing_read: {},
@@ -63,6 +70,8 @@ const argsFor: Record<string, unknown> = {
   organization_list: {},
   doc_connection: { workspaceId: "ws-1" },
   doc_save: { workspaceId: "ws-1" },
+  workspace_share_create: { workspaceId: "ws-1" },
+  workspace_share_revoke: { workspaceId: "ws-1" },
   chat_thread_create: { workspaceId: "ws-1" },
   chat_thread_list: {},
   chat_thread_read: { threadId: "thread-1" },

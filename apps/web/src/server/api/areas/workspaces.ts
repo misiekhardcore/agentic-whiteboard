@@ -1,5 +1,5 @@
 import type { CanvasAppType } from "@v2/collab/app-type";
-import { IDEMPOTENCY_KEY_PATTERN, isRecord, mintRoomToken } from "@v2/contracts";
+import { IDEMPOTENCY_KEY_PATTERN, isRecord, mintRoomToken, roomPermissionFor } from "@v2/contracts";
 import { createApp, refusalHttp } from "@v2/http/app";
 import { createClient } from "@v2/http/client";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -36,12 +36,13 @@ export function workspacesApp() {
         return c.json(reply.body, reply.status, NO_STORE);
       }
 
+      const permission = view.readOnly ? "read" : roomPermissionFor(view.permission ?? "edit");
       const token = mintRoomToken({
         audience: "canvas",
         userId: session.actor.userId,
         roomId: workspaceId,
         organizationId: session.actor.organizationId,
-        permission: view.readOnly ? "read" : "write",
+        permission,
         readOnly: view.readOnly,
         secret: canvasService.secret,
       });

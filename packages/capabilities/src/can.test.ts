@@ -115,6 +115,37 @@ describe("can", () => {
   });
 });
 
+describe("can: workspace permission levels", () => {
+  const workspace = { organizationId: "org-1", archived: false };
+
+  it("lets an editor share the workspace", () => {
+    expect(can(person("org-1"), "workspace_share", workspace)).toBe(true);
+    expect(can(agent("org-1"), "workspace_share", workspace)).toBe(true);
+  });
+
+  it("refuses a view-level actor the share and write actions", () => {
+    const viewed = { ...workspace, permission: "view" as const };
+
+    expect(can(person("org-1"), "workspace_read", viewed)).toBe(true);
+    expect(can(person("org-1"), "workspace_share", viewed)).toBe(false);
+    expect(can(person("org-1"), "workspace_write", viewed)).toBe(false);
+  });
+
+  it("lets a share-level actor share and read but not write", () => {
+    const shared = { ...workspace, permission: "share" as const };
+
+    expect(can(person("org-1"), "workspace_read", shared)).toBe(true);
+    expect(can(person("org-1"), "workspace_share", shared)).toBe(true);
+    expect(can(person("org-1"), "workspace_write", shared)).toBe(false);
+  });
+
+  it("refuses a non-member every workspace action", () => {
+    expect(can(person("org-2"), "workspace_share", workspace)).toBe(false);
+    expect(can(person("org-2"), "workspace_read", workspace)).toBe(false);
+    expect(can(person("org-2"), "workspace_write", workspace)).toBe(false);
+  });
+});
+
 describe("can: thread ownership", () => {
   const thread = { memberId: "member-org-1" };
 

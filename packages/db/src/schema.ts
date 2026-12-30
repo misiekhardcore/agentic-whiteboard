@@ -218,6 +218,17 @@ export const workspaceActivity = pgTable(
   ],
 );
 
+export const workspaceShareLink = pgTable("workspace_share_link", {
+  workspaceId: text("workspace_id")
+    .primaryKey()
+    .references(() => workspace.id, { onDelete: "cascade" }),
+  token: text("token").notNull().unique(),
+  createdByUserId: text("created_by_user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const media = pgTable(
   "media",
   {
@@ -417,6 +428,7 @@ export const billingInvoice = pgTable(
 
 export type WorkspaceRow = typeof workspace.$inferSelect;
 export type WorkspaceActivityRow = typeof workspaceActivity.$inferSelect;
+export type WorkspaceShareLinkRow = typeof workspaceShareLink.$inferSelect;
 export type NewWorkspaceRow = typeof workspace.$inferInsert;
 export type MemberRow = typeof member.$inferSelect;
 export type InvitationRow = typeof invitation.$inferSelect;
