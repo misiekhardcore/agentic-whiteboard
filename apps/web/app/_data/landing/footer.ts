@@ -1,4 +1,7 @@
-import { routes, signInPath, signUpPath } from "@/src/routes";
+import { howItWorks } from "./howItWorks";
+import { surfaces } from "./surfaces";
+
+import { landingSectionPath, routes, signInPath, signUpPath } from "@/src/routes";
 
 export const footer = {
   tagline:
@@ -7,9 +10,9 @@ export const footer = {
     {
       title: "Product",
       links: [
-        { label: "How it works", href: "#how-it-works" },
-        { label: "The workspace", href: "#surfaces" },
-        { label: "Pricing", href: "#pricing" },
+        { label: "How it works", href: landingSectionPath(howItWorks.id) },
+        { label: "The workspace", href: landingSectionPath(surfaces.id) },
+        { label: "Pricing", href: routes.pricing },
       ],
     },
     {

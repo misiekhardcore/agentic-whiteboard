@@ -1,4 +1,6 @@
-import { signUpPath } from "@/src/routes";
+import { howItWorks } from "./howItWorks";
+
+import { landingSectionPath, signUpPath } from "@/src/routes";
 
 export const hero = {
   eyebrow: "Early access",
@@ -14,6 +16,6 @@ export const hero = {
   },
   secondaryCta: {
     label: "See how it works",
-    href: "#how-it-works",
+    href: landingSectionPath(howItWorks.id),
   },
 } as const;

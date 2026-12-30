@@ -12,7 +12,10 @@ brand source, one metadata source, and an explicit indexing policy.
 | Public origin (`NEXT_PUBLIC_SITE_URL`) | `apps/web/src/brand.ts` (`publicSiteUrl`)                                  |
 | Site metadata and viewport             | `apps/web/app/metadata/siteMetadata.ts`, `app/metadata/siteViewport.ts`    |
 | Landing page metadata                  | `apps/web/app/metadata/homeMetadata.ts`                                    |
-| Social card                            | `apps/web/app/_components/og/BrandOgImage.tsx` (Open Graph and Twitter)    |
+| Pricing page metadata                  | `apps/web/app/metadata/pricingMetadata.ts`                                 |
+| Landing social card                    | `apps/web/app/_components/og/BrandOgImage.tsx` (Open Graph and Twitter)    |
+| Pricing social card                    | `apps/web/app/_components/og/PricingOgImage.tsx` (reads the plan catalog)  |
+| Social card size and alt text          | `apps/web/src/og.ts`                                                       |
 | Mark geometry                          | `apps/web/public/brand/mark.svg`, mirrored by `apps/web/app/icon.svg`     |
 | Install icons                          | `apps/web/public/brand/icons/`                                             |
 
@@ -26,9 +29,12 @@ letters because the image renderer does not reliably paint gradient text.
 
 ## Indexing policy
 
-- The landing page is the only indexable route and the only entry in the
-  sitemap. It carries the canonical URL, Open Graph and Twitter metadata, and
-  `SoftwareApplication` JSON-LD whose entry price comes from the plan catalog.
+- The landing page and `/pricing` are the only indexable public routes and the
+  only entries in the sitemap. Each carries its own canonical URL, Open Graph
+  and Twitter metadata and a card image: the landing page describes the product
+  and quotes the catalog's entry price in `SoftwareApplication` JSON-LD, while
+  `/pricing` renders the plan cards and its card image reads every plan price
+  from the same catalog.
 - Signed-in pages (everything in the `(app)` route group: `/dashboard` and
   `/workspaces` with a workspace, its history and the archive), the auth pages
   and `/invite/:id` export `robots: { index: false, follow: false }`. The group
@@ -38,10 +44,10 @@ letters because the image renderer does not reliably paint gradient text.
 - Every page titles its own tab; no layout names one. The dashboard sets its
   title on the page because the group layout only provides the shell and the
   directive.
-- `robots.txt` disallows `/workspaces`, `/dashboard/`, `/invite/` and `/api/`,
-  but deliberately allows the auth routes: a blocked URL cannot be read, so its
-  `noindex` would never take effect and it could still be listed without a
-  snippet.
+- `robots.txt` allows `/` and `/pricing` and disallows `/workspaces`,
+  `/dashboard/`, `/invite/` and `/api/`, but deliberately allows the auth
+  routes: a blocked URL cannot be read, so its `noindex` would never take
+  effect and it could still be listed without a snippet.
 - `robots.txt` is crawl management, not access control. Ownership is still
   enforced by the proxy and by the workspace queries.
 

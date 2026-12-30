@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { landing } from "@/app/_data/landing";
+import { routes } from "@/src/routes";
 import { BrandLockup } from "@/src/ui/BrandLockup";
 
 export function SiteFooter() {
@@ -10,7 +11,7 @@ export function SiteFooter() {
     <footer className="border-t">
       <div className="container-page grid gap-10 py-14 md:grid-cols-[1.75fr_1fr_1fr]">
         <div className="max-w-sm">
-          <BrandLockup href="/" textClassName="text-base" />
+          <BrandLockup href={routes.landing} textClassName="text-base" />
           <p className="mt-4 font-serif text-sm text-pretty text-muted-foreground">{tagline}</p>
         </div>
 

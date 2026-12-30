@@ -1,7 +1,8 @@
 import { Button } from "@konopskidev/ui/components/button";
 import Link from "next/link";
 
-import { signInPath, signUpPath } from "@/src/routes";
+import { landing } from "@/app/_data/landing";
+import { landingSectionPath, routes, signInPath, signUpPath } from "@/src/routes";
 import { BrandLockup } from "@/src/ui/BrandLockup";
 import { HeaderThemeSwitcher } from "@/src/ui/HeaderThemeSwitcher";
 
@@ -9,23 +10,23 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/90 backdrop-blur">
       <div className="container-page flex flex-wrap items-center gap-x-6 gap-y-3 py-3">
-        <BrandLockup href="/" textClassName="text-base" />
+        <BrandLockup href={routes.landing} textClassName="text-base" />
 
         <nav aria-label="Sections" className="hidden items-center gap-5 text-sm sm:flex">
           <Link
-            href="#how-it-works"
+            href={landingSectionPath(landing.howItWorks.id)}
             className="text-muted-foreground transition-colors hover:text-foreground"
           >
             How it works
           </Link>
           <Link
-            href="#surfaces"
+            href={landingSectionPath(landing.surfaces.id)}
             className="text-muted-foreground transition-colors hover:text-foreground"
           >
             The workspace
           </Link>
           <Link
-            href="#pricing"
+            href={routes.pricing}
             className="text-muted-foreground transition-colors hover:text-foreground"
           >
             Pricing
