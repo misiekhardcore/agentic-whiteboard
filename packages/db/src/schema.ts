@@ -542,6 +542,51 @@ export const helpChunk = pgTable(
 export type HelpIndexRecordRow = typeof helpIndexRecord.$inferSelect;
 export type HelpChunkRow = typeof helpChunk.$inferSelect;
 
+export const commentThread = pgTable(
+  "comment_thread",
+  {
+    id: text("id").primaryKey(),
+    organizationId: text("organization_id").notNull(),
+    workspaceId: text("workspace_id").notNull(),
+    surface: text("surface").notNull(),
+    blockId: text("block_id"),
+    anchorStart: text("anchor_start"),
+    anchorEnd: text("anchor_end"),
+    shapeId: text("shape_id"),
+    anchorX: doublePrecision("anchor_x"),
+    anchorY: doublePrecision("anchor_y"),
+    anchorQuote: text("anchor_quote").notNull(),
+    resolvedAt: timestamp("resolved_at", { withTimezone: true }),
+    createdByUserId: text("created_by_user_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("comment_thread_organization_id_idx").on(table.organizationId),
+    index("comment_thread_workspace_id_idx").on(table.workspaceId),
+  ],
+);
+
+export type CommentThreadRow = typeof commentThread.$inferSelect;
+
+export const comment = pgTable(
+  "comment",
+  {
+    id: text("id").primaryKey(),
+    threadId: text("thread_id")
+      .notNull()
+      .references(() => commentThread.id, { onDelete: "cascade" }),
+    authorUserId: text("author_user_id").notNull(),
+    body: text("body").notNull(),
+    deletedAt: timestamp("deleted_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("comment_thread_id_idx").on(table.threadId)],
+);
+
+export type CommentRow = typeof comment.$inferSelect;
+
 export const changeOutbox = pgTable(
   "change_outbox",
   {

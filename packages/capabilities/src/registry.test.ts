@@ -123,6 +123,9 @@ describe("the capability registry's tool projection", () => {
 describe("approval declarations", () => {
   it("gates every capability that declares an approval, and only those", () => {
     expect(approvalGatedCapabilities.map((capability) => capability.name)).toEqual([
+      "comment_thread_delete",
+      "comment_thread_resolve",
+      "comment_delete",
       "workspace_archive",
       "workspace_delete",
     ]);

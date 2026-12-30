@@ -1,5 +1,11 @@
 import { Badge } from "@konopskidev/ui/components/badge";
 import { SidebarTrigger } from "@konopskidev/ui/components/sidebar";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@konopskidev/ui/components/tooltip";
 import type { OrganizationOption } from "@v2/capabilities";
 
 import { UpgradeControl } from "./billing/UpgradeControl";
@@ -29,7 +35,14 @@ export function Header({
   return (
     <header className="flex h-(--app-header-height) shrink-0 items-center justify-between gap-4 border-b border-border px-4 sm:px-6">
       <div className="flex min-w-0 items-center gap-2 no-underline">
-        <SidebarTrigger />
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <SidebarTrigger />
+            </TooltipTrigger>
+            <TooltipContent>Toggle Sidebar</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
 
         <BrandLockup href={routes.dashboard} textClassName="whitespace-nowrap" />
 

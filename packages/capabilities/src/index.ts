@@ -78,6 +78,16 @@ export type {
   WorkspaceAction,
   WorkspaceResource,
 } from "./can";
+export {
+  commentDelete,
+  commentEdit,
+  commentList,
+  commentReply,
+  commentThreadCreate,
+  commentThreadDelete,
+  commentThreadList,
+  commentThreadResolve,
+} from "./capabilities/comment-thread";
 export { billingCheckout } from "./capabilities/billing-checkout";
 export { billingPortal } from "./capabilities/billing-portal";
 export { billingRead } from "./capabilities/billing-read";
@@ -181,6 +191,10 @@ export type {
   ChatThreadReader,
   ChatThreadRecord,
   ChatThreadSummaryRecord,
+  CommentRecord,
+  CommentThreadRecord,
+  CommentThreadStore,
+  CommentThreadWithComments,
   ChangesPublisher,
   HelpPassageRecord,
   HelpSearchPort,

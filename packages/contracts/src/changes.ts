@@ -25,6 +25,7 @@ export const CHANGE_KEYS = {
   credits: "credits",
   organization: "organization",
   workspace: (id: string): string => `workspace:${id}`,
+  comments: "comments",
 } as const;
 
 export const PERSON_TOPIC_PREFIX = "app:user:";

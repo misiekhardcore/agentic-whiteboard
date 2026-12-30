@@ -13,6 +13,7 @@ import type { AuditRecorder } from "@v2/contracts";
 import {
   createAgentStore,
   createBillingStore,
+  createCommentThreadStore,
   createDatabase,
   createSecretStore,
   createThreadStore,
@@ -259,6 +260,8 @@ export function createAgentService(options: AgentServerOptions = {}): AgentServi
         }),
         audit,
         threads: threads === null ? undefined : agentThreadReader(threads),
+        commentThreads:
+          databaseHandle === undefined ? undefined : createCommentThreadStore(databaseHandle),
       });
 
     resolved = {

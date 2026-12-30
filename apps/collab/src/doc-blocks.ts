@@ -184,10 +184,16 @@ function applyStep(fragment: Y.XmlFragment, step: DocPlanStep, writtenBy: string
   }
 
   if (target.nodeName === block.kind) {
-    target.delete(0, target.length);
-    const text = new Y.XmlText();
-    text.insert(0, block.text);
-    target.insert(0, [text]);
+    const firstChild = target.length > 0 ? target.get(0) : null;
+    if (firstChild instanceof Y.XmlText) {
+      firstChild.delete(0, firstChild.length);
+      firstChild.insert(0, block.text);
+    } else {
+      target.delete(0, target.length);
+      const text = new Y.XmlText();
+      text.insert(0, block.text);
+      target.insert(0, [text]);
+    }
 
     target.setAttribute("blockId", block.id);
     target.setAttribute("updatedBy", writtenBy);

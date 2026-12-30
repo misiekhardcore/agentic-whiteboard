@@ -16,9 +16,14 @@ Read the relevant record before changing a boundary.
 2. **Model the domain.** Name the capability, the datasets its `changes` names
    (or none, for a read), what the agent is answered instead of acting, and the
    row its `authorize` step returns. A behaviour change is a capability change.
-3. **Implement test-first.** Red, green, refactor. The room owner's conformance
-   suite is the example: the fake passes it, and every real owner must too.
-4. **Verify.** Run `pnpm verify` and report what passed, failed or could not run.
+3. **Implement test-first.** Always follow TDD: red, green, refactor. The room
+   owner's conformance suite is the example: the fake passes it, and every real
+   owner must too.
+4. **Cover features with end-to-end tests.** Every feature has e2e coverage,
+   either by extending an existing spec or by adding a new one.
+5. **Check frontend changes in the real app.** Run the app, test the change
+   there, and present the user with screenshots of the result.
+6. **Verify.** Run `pnpm verify` and report what passed, failed or could not run.
    `pnpm test:int` and `pnpm test:e2e` need services; say when they could not run.
    The layers and the rule for where a test belongs are in
    [docs/architecture/testing.md](docs/architecture/testing.md).
@@ -106,6 +111,9 @@ Every task also reaches one target from the root, so no `cd` and no
 - The behaviour lives in a capability with the changes it names and a tested
   authorization rule.
 - A test failed first, then passed; no assertion was weakened.
+- The feature is covered by an e2e test.
+- Frontend changes were tested in the real app and shown to the user in
+  screenshots.
 - `pnpm verify` passes.
 - Architecture-level decisions are recorded in `docs/architecture/`, and new
   vocabulary is added to the glossary before it appears in code.

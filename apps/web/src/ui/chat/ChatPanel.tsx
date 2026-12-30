@@ -23,6 +23,12 @@ import {
   useMessageScroller,
 } from "@konopskidev/ui/components/message-scroller";
 import { Spinner } from "@konopskidev/ui/components/spinner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@konopskidev/ui/components/tooltip";
 import { planById } from "@v2/capabilities";
 import { CHANGE_KEYS, CHAT_TITLE_MAX } from "@v2/contracts";
 import type { AgentThread } from "@v2/contracts";
@@ -48,6 +54,7 @@ import { fetchRunBudget } from "@/src/ui/agent/chat-client";
 import { UpgradeDialog } from "@/src/ui/billing/UpgradeDialog";
 import { useLiveData } from "@/src/ui/changes/ChangesProvider";
 import { ConfirmAction } from "@/src/ui/ConfirmAction";
+import { IconButton } from "@/src/ui/IconButton";
 import { useChatReadAloud } from "@/src/ui/speech/useChatReadAloud";
 import { useDictation } from "@/src/ui/speech/useDictation";
 
@@ -213,9 +220,9 @@ export function ChatPanel({
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label="Chat menu">
+              <IconButton variant="ghost" size="icon-sm" label="Chat menu">
                 ⋯
-              </Button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {actions.map((action) => (
@@ -374,7 +381,14 @@ export function ChatPanel({
                     {!!session.error && <ChatError error={session.error} />}
                   </MessageScrollerContent>
                 </MessageScrollerViewport>
-                <MessageScrollerButton />
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <MessageScrollerButton />
+                    </TooltipTrigger>
+                    <TooltipContent>Scroll to end</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </MessageScroller>
             </div>
           </MessageScrollerProvider>

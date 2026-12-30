@@ -1,15 +1,24 @@
 "use client";
 
+import { Button } from "@konopskidev/ui/components/button";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
-import { canvasBindingName, canvasShapeName, isRecord } from "@v2/contracts";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Tldraw, createBindingId, createShapeId, type Editor, type TLAssetStore } from "tldraw";
+import { isRecord } from "@v2/contracts";
+import { MessageCircle } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Tldraw, type Editor, type TLAssetStore } from "tldraw";
 import "tldraw/tldraw.css";
+
+import { useCanvasAgentActions } from "./use-canvas-agent-actions";
+import { useCanvasComments } from "./use-canvas-comments";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
 import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
+import { focusCommentThread } from "@/src/ui/comments/comment-store";
+import { CommentComposer } from "@/src/ui/comments/CommentComposer";
+import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { IconButton } from "@/src/ui/IconButton";
 
 const assets: TLAssetStore = {
   upload(_asset, file) {
@@ -20,16 +29,13 @@ const assets: TLAssetStore = {
   },
 };
 
-const HINT_MS = 600;
-
 const assetUrls = getAssetUrls({ baseUrl: "/tldraw" });
 
 export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; readOnly: boolean }) {
   const { actions, ack } = useCanvasActions();
   const { resolvedTheme } = useTheme();
   const [editor, setEditor] = useState<Editor | null>(null);
-  const container = useRef<HTMLDivElement | null>(null);
-  const applied = useRef(new Set<string>());
+  const [container, setContainer] = useState<HTMLDivElement | null>(null);
 
   const connect = useCallback(async () => {
     const outcome = await apiOutcome(
@@ -52,6 +58,8 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
   }, [workspaceId]);
 
   const store = useSync({ uri: connect, assets });
+  useCanvasAgentActions(editor, container, readOnly, actions, ack);
+  const comments = useCanvasComments({ workspaceId, editor, container });
 
   useEffect(() => {
     if (editor === null) return;
@@ -60,55 +68,84 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
     });
   }, [editor, resolvedTheme]);
 
-  useEffect(() => {
-    if (editor === null) return;
-
-    for (const action of actions) {
-      if (applied.current.has(action.id)) continue;
-      applied.current.add(action.id);
-
-      if (readOnly || editor.getIsReadonly()) continue;
-
-      try {
-        const removedShapes = action.records.remove
-          .filter((id) => id.startsWith("shape:"))
-          .map((id) => createShapeId(canvasShapeName(id)));
-        const removedBindings = action.records.remove
-          .filter((id) => id.startsWith("binding:"))
-          .map((id) => createBindingId(canvasBindingName(id)));
-
-        editor.run(() => {
-          editor.deleteBindings(removedBindings);
-          editor.deleteShapes(removedShapes);
-          editor.store.put([...action.records.shapes, ...action.records.bindings]);
-        });
-
-        const shapeIds = action.records.shapes.flatMap((shape) =>
-          typeof shape === "object" &&
-          shape !== null &&
-          "id" in shape &&
-          typeof shape.id === "string"
-            ? [createShapeId(canvasShapeName(shape.id))]
-            : [],
-        );
-        if (shapeIds.length > 0) {
-          editor.setHintingShapes(shapeIds);
-          container.current?.setAttribute("data-agent-action", "applied");
-          window.setTimeout(() => {
-            editor.setHintingShapes([]);
-            container.current?.removeAttribute("data-agent-action");
-          }, HINT_MS);
-        }
-
-        ack(action.id, action.revision);
-      } catch (error) {
-        console.error("[canvas] the agent's action could not be applied", error);
-      }
-    }
-  }, [actions, ack, editor, readOnly]);
-
   return (
-    <div ref={container} className="relative h-[70dvh] min-h-[24rem] w-full">
+    <div ref={setContainer} className="relative h-[70dvh] min-h-[24rem] w-full">
+      <div className="absolute right-2 top-2 z-[600] flex items-center gap-1">
+        <Button
+          type="button"
+          variant={comments.commentsMode ? "secondary" : "ghost"}
+          size="sm"
+          className="h-7 bg-background/80 px-2 text-xs shadow"
+          aria-pressed={comments.commentsMode}
+          data-testid="canvas-comments-mode-toggle"
+          onClick={comments.toggleCommentsMode}
+        >
+          Comments
+        </Button>
+        {!readOnly && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-7 bg-background/80 px-2 text-xs shadow"
+            data-testid="canvas-add-comment"
+            onClick={comments.startCommentFromSelection}
+          >
+            Comment
+          </Button>
+        )}
+      </div>
+      {!!comments.commentsMode && (
+        <div
+          className="canvas-comments-overlay absolute inset-0 z-[350] cursor-crosshair"
+          data-testid="canvas-comments-overlay"
+          onClick={(event) =>
+            comments.openDraft({ clientX: event.clientX, clientY: event.clientY })
+          }
+        />
+      )}
+      {editor !== null &&
+        comments.pins.map((pin) => (
+          <IconButton
+            key={pin.threadId}
+            type="button"
+            className={
+              comments.activeThreadId === pin.threadId
+                ? "canvas-comment-pin absolute z-[550] flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow ring-2 ring-ring"
+                : "canvas-comment-pin absolute z-[550] flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow"
+            }
+            style={{ left: pin.left, top: pin.top }}
+            label={`Open comment: ${pin.quote}`}
+            data-testid="comment-pin"
+            data-thread-id={pin.threadId}
+            onClick={(event) => {
+              event.stopPropagation();
+              comments.setActiveThreadId(pin.threadId);
+              focusCommentThread(pin.threadId);
+            }}
+          >
+            <MessageCircle className="size-3.5" />
+          </IconButton>
+        ))}
+      {comments.draft !== null && (
+        <CommentComposer
+          className="canvas-comment-composer absolute z-[600] w-72 rounded-md border border-border bg-background p-3 shadow-lg"
+          style={{
+            left: Math.min(comments.draft.left, 400),
+            top: Math.min(comments.draft.top + 8, 320),
+          }}
+          quote={comments.draft.quote}
+          value={comments.draftBody}
+          onChange={comments.setDraftBody}
+          onSubmit={() => void comments.submitDraft()}
+          onCancel={comments.cancelDraft}
+        />
+      )}
+      {comments.commentError !== null && (
+        <div className="absolute bottom-2 left-2 z-[600] rounded bg-background/90 px-2 py-1 shadow">
+          <ErrorText>{comments.commentError}</ErrorText>
+        </div>
+      )}
       <Tldraw
         store={store}
         assetUrls={assetUrls}

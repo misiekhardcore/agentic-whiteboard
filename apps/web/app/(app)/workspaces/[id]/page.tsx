@@ -59,7 +59,15 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
   return (
     <CanvasActions workspaceId={id}>
       <RefreshOnChanges keys={[CHANGE_KEYS.workspace(id)]} />
-      <AgentSidePanel context={agentContext}>
+      <AgentSidePanel
+        context={agentContext}
+        workspaceId={id}
+        person={{
+          userId: session.actor.userId,
+          name: session.person.name,
+          image: session.person.image ?? null,
+        }}
+      >
         <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12">
           {view.state === "ready" && (
             <>

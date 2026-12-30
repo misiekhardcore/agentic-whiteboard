@@ -80,6 +80,7 @@ describe("capabilityContext", () => {
       mediaRows: dependencies.mediaRows,
       activity: absentPorts.activity,
       help: absentPorts.help,
+      commentThreads: dependencies.commentThreads,
       audit: dependencies.audit,
       publishChanges: shared.publish,
     });
