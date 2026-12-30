@@ -1,6 +1,12 @@
 export const routes = {
-  home: "/dashboard",
+  landing: "/",
   pricing: "/pricing",
+  pricingOpenGraphImage: "/pricing/opengraph-image",
+  pricingTwitterImage: "/pricing/twitter-image",
+  sitemap: "/sitemap.xml",
+  api: "/api",
+
+  home: "/dashboard",
   signIn: "/sign-in",
   signUp: "/sign-up",
   forgotPassword: "/forgot-password",
@@ -18,8 +24,13 @@ export const routes = {
   workspace: (id: string) => `/workspaces/${encodeURIComponent(id)}`,
   workspaceActivity: (id: string) => `/workspaces/${encodeURIComponent(id)}/activity`,
 
-  invite: (id: string) => `/invite/${encodeURIComponent(id)}`,
+  inviteBase: "/invite",
+  invite: (id: string) => `${routes.inviteBase}/${encodeURIComponent(id)}`,
 } as const;
+
+export function landingSectionPath(id: string): string {
+  return `${routes.landing}#${id}`;
+}
 
 function withRedirect(page: string, redirectTo?: string): string {
   return redirectTo ? `${page}?redirectTo=${encodeURIComponent(redirectTo)}` : page;

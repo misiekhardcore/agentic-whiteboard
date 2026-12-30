@@ -2,7 +2,7 @@ import { plansFor } from "@v2/capabilities";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { PricingPage } from "./pricing-page";
+import PricingRoute from "./page";
 
 import { landing } from "@/app/_data/landing";
 import { planSignUpPath } from "@/src/billing/plan-choice";
@@ -17,7 +17,7 @@ function textOf(markup: string): string {
 
 describe("the pricing page", () => {
   it("reuses the pricing section and renders the catalog's personal plans", () => {
-    const markup = renderToStaticMarkup(<PricingPage />);
+    const markup = renderToStaticMarkup(<PricingRoute />);
     const text = textOf(markup);
 
     expect(text).toContain(landing.pricing.title);
@@ -29,7 +29,7 @@ describe("the pricing page", () => {
   });
 
   it("is linked from the header and the footer", () => {
-    const markup = renderToStaticMarkup(<PricingPage />);
+    const markup = renderToStaticMarkup(<PricingRoute />);
     const links = markup.match(new RegExp(`href="${routes.pricing}"`, "g")) ?? [];
 
     expect(links.length).toBeGreaterThanOrEqual(2);
