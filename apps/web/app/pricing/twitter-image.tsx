@@ -1,5 +1,6 @@
-import { OG_SIZE } from "../_components/og/BrandOgImage";
-import { PRICING_OG_ALT, renderPricingOgImage } from "../_components/og/PricingOgImage";
+import { renderPricingOgImage } from "../_components/og/PricingOgImage";
+
+import { OG_SIZE, PRICING_OG_ALT } from "@/src/og";
 
 export const alt = PRICING_OG_ALT;
 export const size = OG_SIZE;

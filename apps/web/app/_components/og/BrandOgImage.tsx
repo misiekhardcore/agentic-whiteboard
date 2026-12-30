@@ -3,10 +3,8 @@ import { join } from "node:path";
 
 import { ImageResponse } from "next/og";
 
-import { BRAND_COLORS, BRAND_DESCRIPTION, BRAND_HOME_TITLE, BRAND_OG_ALT } from "@/src/brand";
-
-export const OG_SIZE = { width: 1200, height: 630 };
-export const OG_ALT = BRAND_OG_ALT;
+import { BRAND_COLORS, BRAND_DESCRIPTION, BRAND_HOME_TITLE } from "@/src/brand";
+import { OG_SIZE } from "@/src/og";
 
 export function renderBrandOgImage() {
   const mark = readFileSync(join(process.cwd(), "public/brand/icons/icon-192.png")).toString(

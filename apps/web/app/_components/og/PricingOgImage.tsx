@@ -4,13 +4,10 @@ import { join } from "node:path";
 import { PLANS } from "@v2/capabilities";
 import { ImageResponse } from "next/og";
 
-import { OG_SIZE } from "./BrandOgImage";
-
 import { landing } from "@/app/_data/landing";
 import { BRAND_COLORS, BRAND_NAME } from "@/src/brand";
+import { OG_SIZE } from "@/src/og";
 import { formatPrice } from "@/src/ui/billing/formatPlan";
-
-export const PRICING_OG_ALT = landing.pricing.meta.ogAlt;
 
 export function renderPricingOgImage() {
   const mark = readFileSync(join(process.cwd(), "public/brand/icons/icon-192.png")).toString(

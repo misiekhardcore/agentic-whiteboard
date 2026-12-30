@@ -15,6 +15,7 @@ brand source, one metadata source, and an explicit indexing policy.
 | Pricing page metadata                  | `apps/web/app/metadata/pricingMetadata.ts`                                 |
 | Landing social card                    | `apps/web/app/_components/og/BrandOgImage.tsx` (Open Graph and Twitter)    |
 | Pricing social card                    | `apps/web/app/_components/og/PricingOgImage.tsx` (reads the plan catalog)  |
+| Social card size and alt text          | `apps/web/src/og.ts`                                                       |
 | Mark geometry                          | `apps/web/public/brand/mark.svg`, mirrored by `apps/web/app/icon.svg`     |
 | Install icons                          | `apps/web/public/brand/icons/`                                             |
 

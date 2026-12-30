@@ -1,4 +1,6 @@
-import { OG_ALT, OG_SIZE, renderBrandOgImage } from "./_components/og/BrandOgImage";
+import { renderBrandOgImage } from "./_components/og/BrandOgImage";
+
+import { OG_ALT, OG_SIZE } from "@/src/og";
 
 export const alt = OG_ALT;
 export const size = OG_SIZE;
