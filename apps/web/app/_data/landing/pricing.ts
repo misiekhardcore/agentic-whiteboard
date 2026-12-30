@@ -9,4 +9,12 @@ export const pricing = {
   },
   featuredId: "pro",
   note: "Monthly billing in USD. Change or cancel your plan any time from the billing portal.",
+  meta: {
+    title: "Pricing",
+    description:
+      "Compare WorkspAIce plans for personal boards and teams: agent credits, seats and workspace limits from Free to Enterprise.",
+    ogTitle: "WorkspAIce pricing — plans for every board",
+    ogAlt:
+      "WorkspAIce pricing: Free, Pro, Team and Enterprise plans read from the billing catalog.",
+  },
 } as const;

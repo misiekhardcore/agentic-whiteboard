@@ -1,7 +1,7 @@
 import { Button } from "@konopskidev/ui/components/button";
 import Link from "next/link";
 
-import { signInPath, signUpPath } from "@/src/routes";
+import { routes, signInPath, signUpPath } from "@/src/routes";
 import { BrandLockup } from "@/src/ui/BrandLockup";
 import { HeaderThemeSwitcher } from "@/src/ui/HeaderThemeSwitcher";
 
@@ -13,19 +13,19 @@ export function SiteHeader() {
 
         <nav aria-label="Sections" className="hidden items-center gap-5 text-sm sm:flex">
           <Link
-            href="#how-it-works"
+            href="/#how-it-works"
             className="text-muted-foreground transition-colors hover:text-foreground"
           >
             How it works
           </Link>
           <Link
-            href="#surfaces"
+            href="/#surfaces"
             className="text-muted-foreground transition-colors hover:text-foreground"
           >
             The workspace
           </Link>
           <Link
-            href="#pricing"
+            href={routes.pricing}
             className="text-muted-foreground transition-colors hover:text-foreground"
           >
             Pricing

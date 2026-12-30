@@ -9,5 +9,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 1,
     },
+    {
+      url: new URL("/pricing", publicSiteUrl()).toString(),
+      changeFrequency: "weekly",
+      priority: 0.8,
+    },
   ];
 }

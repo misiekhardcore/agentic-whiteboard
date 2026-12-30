@@ -11,8 +11,14 @@ describe("robots", () => {
     const { rules } = robots();
     const rule = Array.isArray(rules) ? rules[0] : rules;
 
-    expect(rule?.allow).toBe("/");
     expect(rule?.disallow).toEqual(["/workspaces", "/dashboard/", "/invite/", "/api/"]);
+  });
+
+  it("names both public routes as crawlable", () => {
+    const { rules } = robots();
+    const rule = Array.isArray(rules) ? rules[0] : rules;
+
+    expect(rule?.allow).toEqual(["/", "/pricing"]);
   });
 
   it("leaves the auth pages crawlable so their noindex is read", () => {
