@@ -1,13 +1,45 @@
 import { describe, expect, it } from "vitest";
 
-import { contentMediaUrl, contentReadOnly } from "./access";
+import { contentMediaUrl, contentPermission, contentReadOnly } from "./access";
 
 describe("workspace content access", () => {
-  it("keeps a member workspace read-only only when the workspace says so", () => {
-    expect(contentReadOnly({ kind: "workspace", workspaceId: "ws-1", readOnly: false })).toBe(
-      false,
-    );
-    expect(contentReadOnly({ kind: "workspace", workspaceId: "ws-1", readOnly: true })).toBe(true);
+  it("derives the permission from the access kind", () => {
+    expect(
+      contentPermission({
+        kind: "workspace",
+        workspaceId: "ws-1",
+        permission: "share",
+        archived: false,
+      }),
+    ).toBe("share");
+    expect(contentPermission({ kind: "share", workspaceId: "ws-1", token: "tok" })).toBe("view");
+  });
+
+  it("derives read-only state from the permission and archive state", () => {
+    expect(
+      contentReadOnly({
+        kind: "workspace",
+        workspaceId: "ws-1",
+        permission: "edit",
+        archived: false,
+      }),
+    ).toBe(false);
+    expect(
+      contentReadOnly({
+        kind: "workspace",
+        workspaceId: "ws-1",
+        permission: "share",
+        archived: false,
+      }),
+    ).toBe(true);
+    expect(
+      contentReadOnly({
+        kind: "workspace",
+        workspaceId: "ws-1",
+        permission: "edit",
+        archived: true,
+      }),
+    ).toBe(true);
   });
 
   it("always makes a share read-only", () => {
@@ -16,7 +48,10 @@ describe("workspace content access", () => {
 
   it("routes media through the workspace endpoint for members", () => {
     expect(
-      contentMediaUrl({ kind: "workspace", workspaceId: "ws-1", readOnly: false }, "media 1"),
+      contentMediaUrl(
+        { kind: "workspace", workspaceId: "ws-1", permission: "edit", archived: false },
+        "media 1",
+      ),
     ).toBe("/api/media/media%201");
   });
 

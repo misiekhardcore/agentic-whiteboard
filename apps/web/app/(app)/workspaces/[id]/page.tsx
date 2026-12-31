@@ -22,6 +22,7 @@ import type { WorkspaceView } from "@/src/server/workspace-view";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { AgentSidePanel } from "@/src/ui/chat/AgentSidePanel";
 import { CanvasActions } from "@/src/ui/chat/CanvasActions";
+import { ContentAccessProvider } from "@/src/ui/content/ContentAccessContext";
 
 export const dynamic = "force-dynamic";
 
@@ -69,7 +70,14 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
       >
         <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12">
           {view.state === "ready" && (
-            <>
+            <ContentAccessProvider
+              access={{
+                kind: "workspace",
+                workspaceId: id,
+                permission: view.permission,
+                archived: view.archived,
+              }}
+            >
               <header className="stack border-b border-border pb-6">
                 <div className="stack-tight.5">
                   <Link
@@ -104,9 +112,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 <section aria-label="Document">
                   <Card className="doc-shell overflow-hidden p-0">
                     {docService !== null && docServiceUp ? (
-                      <DocEditor
-                        access={{ kind: "workspace", workspaceId: id, readOnly: view.readOnly }}
-                      />
+                      <DocEditor />
                     ) : (
                       <DocNotice
                         title="The document is unavailable"
@@ -119,9 +125,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 <section aria-label="Canvas">
                   <Card className="doc-shell overflow-hidden p-0">
                     {canvasService !== null && canvasServiceUp ? (
-                      <WorkspaceCanvasBoard
-                        access={{ kind: "workspace", workspaceId: id, readOnly: view.readOnly }}
-                      />
+                      <WorkspaceCanvasBoard />
                     ) : (
                       <DocNotice
                         title="The canvas is unavailable"
@@ -131,7 +135,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                   </Card>
                 </section>
               </div>
-            </>
+            </ContentAccessProvider>
           )}
           {view.state !== "ready" && (
             <>

@@ -1,20 +1,12 @@
-import {
-  projectionReferencesMedia,
-  sharedWorkspaceAccess,
-  workspaceReadOnly,
-} from "@v2/capabilities";
+import { sharedMediaAllowed, sharedWorkspaceAccess, workspaceReadOnly } from "@v2/capabilities";
 import type { WorkspaceRecord } from "@v2/capabilities";
-import {
-  MediaStorageError,
-  mintRoomToken,
-  ROOM_TOKEN_TTL_SECONDS,
-  roomPermissionFor,
-} from "@v2/contracts";
+import { mintRoomToken, ROOM_TOKEN_TTL_SECONDS, roomPermissionFor } from "@v2/contracts";
 import { createApp } from "@v2/http/app";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
 import { getDependencies } from "@/src/server/dependencies";
 import { probeDocService, resolveDocService } from "@/src/server/doc-service";
+import { deliverStoredMedia, mediaNotFound } from "@/src/server/media-delivery";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 const SHARE_REFUSED = "That share link is no longer active.";
@@ -97,46 +89,30 @@ export function shareApp() {
       const id = c.req.param("id");
       const dependencies = getDependencies();
 
-      let referenced: boolean;
-      try {
-        const snapshot = await dependencies.rooms.snapshot({
+      const projection = await dependencies.rooms
+        .snapshot({
           kind: "doc",
           id: workspace.docRoomId,
           organizationId: workspace.organizationId,
-        });
-        referenced = projectionReferencesMedia(snapshot.content, id);
-      } catch {
-        referenced = false;
-      }
-
-      if (!referenced) return c.json({ error: "That image could not be found." }, 404, NO_STORE);
+        })
+        .then(
+          (snapshot) => snapshot.content,
+          () => null,
+        );
 
       const row = await dependencies.mediaRows.findById(id);
-      if (row === null || row.organizationId !== workspace.organizationId) {
-        return c.json({ error: "That image could not be found." }, 404, NO_STORE);
+      if (
+        row === null ||
+        !sharedMediaAllowed({
+          projection,
+          mediaId: id,
+          workspaceOrganizationId: workspace.organizationId,
+          mediaOrganizationId: row.organizationId,
+        })
+      ) {
+        return mediaNotFound();
       }
 
-      try {
-        const stored = await dependencies.media.read(row.storageKey);
-        if (stored === null) {
-          return c.json({ error: "That image could not be found." }, 404, NO_STORE);
-        }
-
-        return new Response(stored.body, {
-          headers: {
-            "content-type": row.contentType,
-            "content-disposition": "inline",
-            "content-security-policy": "default-src 'none'",
-            "x-content-type-options": "nosniff",
-            "cache-control": "private, max-age=0, must-revalidate",
-          },
-        });
-      } catch (error) {
-        const message =
-          error instanceof MediaStorageError
-            ? error.message
-            : "The image could not be stored right now.";
-        return c.json({ error: message }, 503, NO_STORE);
-      }
+      return deliverStoredMedia(dependencies.media, row);
     });
 }

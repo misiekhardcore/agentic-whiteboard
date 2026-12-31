@@ -19,7 +19,12 @@ describe("content token endpoints", () => {
       return Promise.resolve(Response.json({}));
     });
 
-    await docTokenRequest({ kind: "workspace", workspaceId: "ws 1", readOnly: false })();
+    await docTokenRequest({
+      kind: "workspace",
+      workspaceId: "ws 1",
+      permission: "edit",
+      archived: false,
+    })();
 
     expect(urls).toEqual(["/api/doc/ws%201/token"]);
   });
@@ -43,7 +48,12 @@ describe("content token endpoints", () => {
       return Promise.resolve(Response.json({}));
     });
 
-    await canvasTokenRequest({ kind: "workspace", workspaceId: "ws 1", readOnly: false })();
+    await canvasTokenRequest({
+      kind: "workspace",
+      workspaceId: "ws 1",
+      permission: "edit",
+      archived: false,
+    })();
 
     expect(urls).toEqual(["/api/workspaces/ws%201/canvas/token"]);
   });

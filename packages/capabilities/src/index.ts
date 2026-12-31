@@ -57,6 +57,9 @@ export type {
 export {
   ORGANIZATION_ACTIONS,
   BILLING_ACTIONS,
+  CANVAS_ACTIONS,
+  CONTENT_ACTIONS,
+  DOC_ACTIONS,
   can,
   MEDIA_ACTIONS,
   PERSON_ACTIONS,
@@ -65,6 +68,10 @@ export {
   workspaceReadOnly,
 } from "./can";
 export type {
+  CanvasAction,
+  ContentAction,
+  ContentResource,
+  DocAction,
   OrganizationAction,
   OrganizationResource,
   BillingAction,
@@ -151,6 +158,7 @@ export { mediaDelete } from "./capabilities/media-delete";
 export { mediaRead } from "./capabilities/media-read";
 export { mediaStorageRefusal, mediaUploadRefusal } from "./media/rules";
 export { projectionReferencesMedia } from "./media/references";
+export { sharedMediaAllowed } from "./media/share-access";
 export { memberChangeRole } from "./capabilities/member-change-role";
 export { memberInvite } from "./capabilities/member-invite";
 export { memberRemove } from "./capabilities/member-remove";

@@ -1,9 +1,20 @@
+import type { WorkspacePermission } from "@v2/contracts";
+
 export type ContentAccess =
-  | { kind: "workspace"; workspaceId: string; readOnly: boolean }
+  | {
+      kind: "workspace";
+      workspaceId: string;
+      permission: WorkspacePermission;
+      archived: boolean;
+    }
   | { kind: "share"; workspaceId: string; token: string };
 
+export function contentPermission(access: ContentAccess): WorkspacePermission {
+  return access.kind === "share" ? "view" : access.permission;
+}
+
 export function contentReadOnly(access: ContentAccess): boolean {
-  return access.kind === "share" || access.readOnly;
+  return access.kind === "share" || access.archived || access.permission !== "edit";
 }
 
 export function workspaceMediaUrl(mediaId: string): string {

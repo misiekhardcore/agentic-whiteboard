@@ -7,11 +7,25 @@ export const WORKSPACE_ACTIONS = ["workspace_read", "workspace_share", "workspac
 
 export type WorkspaceAction = (typeof WORKSPACE_ACTIONS)[number];
 
+export const DOC_ACTIONS = ["doc_read", "doc_write"] as const;
+
+export type DocAction = (typeof DOC_ACTIONS)[number];
+
+export const CANVAS_ACTIONS = ["canvas_read", "canvas_write"] as const;
+
+export type CanvasAction = (typeof CANVAS_ACTIONS)[number];
+
+export const CONTENT_ACTIONS = [...DOC_ACTIONS, ...CANVAS_ACTIONS] as const;
+
+export type ContentAction = (typeof CONTENT_ACTIONS)[number];
+
 export type WorkspaceResource = {
   organizationId: string;
   archived: boolean;
   permission: WorkspacePermission;
 };
+
+export type ContentResource = WorkspaceResource;
 
 export const ORGANIZATION_ACTIONS = [
   "member_read",
@@ -75,6 +89,7 @@ export type OrganizationResource = {
 };
 
 type Policy = (actor: Actor, resource: WorkspaceResource) => boolean;
+type ContentPolicy = (actor: Actor, resource: ContentResource) => boolean;
 type OrganizationPolicy = (actor: Actor, resource: OrganizationResource) => boolean;
 type PersonPolicy = (actor: Actor, resource: PersonResource) => boolean;
 type BillingPolicy = (actor: Actor, resource: BillingResource) => boolean;
@@ -99,6 +114,41 @@ const POLICY: Record<WorkspaceAction, Record<Caller, Policy>> = {
       workspacePermissionSatisfies(resource.permission, "share"),
   },
   workspace_write: {
+    user: (actor, resource) =>
+      actor.organizationId === resource.organizationId &&
+      workspacePermissionSatisfies(resource.permission, "edit"),
+    agent: (actor, resource) =>
+      actor.organizationId === resource.organizationId &&
+      workspacePermissionSatisfies(resource.permission, "edit"),
+  },
+};
+
+const CONTENT_POLICY: Record<ContentAction, Record<Caller, ContentPolicy>> = {
+  doc_read: {
+    user: (actor, resource) =>
+      actor.organizationId === resource.organizationId &&
+      workspacePermissionSatisfies(resource.permission, "view"),
+    agent: (actor, resource) =>
+      actor.organizationId === resource.organizationId &&
+      workspacePermissionSatisfies(resource.permission, "view"),
+  },
+  doc_write: {
+    user: (actor, resource) =>
+      actor.organizationId === resource.organizationId &&
+      workspacePermissionSatisfies(resource.permission, "edit"),
+    agent: (actor, resource) =>
+      actor.organizationId === resource.organizationId &&
+      workspacePermissionSatisfies(resource.permission, "edit"),
+  },
+  canvas_read: {
+    user: (actor, resource) =>
+      actor.organizationId === resource.organizationId &&
+      workspacePermissionSatisfies(resource.permission, "view"),
+    agent: (actor, resource) =>
+      actor.organizationId === resource.organizationId &&
+      workspacePermissionSatisfies(resource.permission, "view"),
+  },
+  canvas_write: {
     user: (actor, resource) =>
       actor.organizationId === resource.organizationId &&
       workspacePermissionSatisfies(resource.permission, "edit"),
@@ -220,6 +270,7 @@ const MEDIA_POLICY: Record<MediaAction, Record<Caller, MediaPolicy>> = {
 };
 
 export function can(actor: Actor, action: WorkspaceAction, resource: WorkspaceResource): boolean;
+export function can(actor: Actor, action: ContentAction, resource: ContentResource): boolean;
 export function can(actor: Actor, action: MediaAction, resource: MediaResource): boolean;
 export function can(
   actor: Actor,
@@ -233,6 +284,7 @@ export function can(
   actor: Actor,
   action:
     | WorkspaceAction
+    | ContentAction
     | OrganizationAction
     | BillingAction
     | ThreadAction
@@ -254,6 +306,10 @@ export function can(
 
   if ((MEDIA_ACTIONS as readonly string[]).includes(action)) {
     return MEDIA_POLICY[action as MediaAction][caller](actor, resource as MediaResource);
+  }
+
+  if ((CONTENT_ACTIONS as readonly string[]).includes(action)) {
+    return CONTENT_POLICY[action as ContentAction][caller](actor, resource as ContentResource);
   }
 
   if ((THREAD_ACTIONS as readonly string[]).includes(action)) {

@@ -17,7 +17,7 @@ import { CommentHighlight } from "@/src/ui/comments/comment-highlight";
 import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
 import { contentMediaUrl } from "@/src/ui/content/access";
-import type { ContentAccess } from "@/src/ui/content/access";
+import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
 import { MediaImage } from "@/src/ui/doc/media-image";
 import { useMediaImages } from "@/src/ui/doc/use-media-images";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
@@ -25,15 +25,14 @@ import { IconButton } from "@/src/ui/IconButton";
 
 export function DocSurface({
   ydoc,
-  access,
   readOnly,
   children,
 }: {
   ydoc: Y.Doc;
-  access: ContentAccess;
   readOnly: boolean;
   children: ReactNode;
 }) {
+  const access = useContentAccess();
   const workspaceId = access.workspaceId;
   const media = useMediaImages(workspaceId);
   const mediaImage = useMemo(

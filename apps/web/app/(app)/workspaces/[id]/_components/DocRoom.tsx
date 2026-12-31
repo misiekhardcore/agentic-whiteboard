@@ -14,15 +14,10 @@ import { DocToolbar } from "./DocToolbar";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
 import { contentReadOnly } from "@/src/ui/content/access";
-import type { ContentAccess } from "@/src/ui/content/access";
+import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
 
-export function DocRoom({
-  access,
-  initialConnection,
-}: {
-  access: ContentAccess;
-  initialConnection: DocConnection;
-}) {
+export function DocRoom({ initialConnection }: { initialConnection: DocConnection }) {
+  const access = useContentAccess();
   const workspaceId = access.workspaceId;
   const ydoc = useMemo(() => new Y.Doc(), []);
   const [status, setStatus] = useState<DocConnectionStatus>("connecting");
@@ -150,7 +145,7 @@ export function DocRoom({
   }
 
   return (
-    <DocSurface ydoc={ydoc} access={access} readOnly={connectionReadOnly}>
+    <DocSurface ydoc={ydoc} readOnly={connectionReadOnly}>
       {barSide}
     </DocSurface>
   );

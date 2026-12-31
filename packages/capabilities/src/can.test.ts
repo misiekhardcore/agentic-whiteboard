@@ -170,6 +170,32 @@ describe("can: workspace permission levels", () => {
   });
 });
 
+describe("can: content scopes", () => {
+  const workspace = { organizationId: "org-1", archived: false, permission: "edit" as const };
+
+  it("lets an editor read and write the document and canvas", () => {
+    for (const action of ["doc_read", "doc_write", "canvas_read", "canvas_write"] as const) {
+      expect(can(person("org-1"), action, workspace)).toBe(true);
+      expect(can(agent("org-1"), action, workspace)).toBe(true);
+    }
+  });
+
+  it("refuses a view-level actor writes on both surfaces", () => {
+    const viewed = { ...workspace, permission: "view" as const };
+
+    expect(can(person("org-1"), "doc_read", viewed)).toBe(true);
+    expect(can(person("org-1"), "canvas_read", viewed)).toBe(true);
+    expect(can(person("org-1"), "doc_write", viewed)).toBe(false);
+    expect(can(person("org-1"), "canvas_write", viewed)).toBe(false);
+  });
+
+  it("refuses every content action outside the organization", () => {
+    for (const action of ["doc_read", "doc_write", "canvas_read", "canvas_write"] as const) {
+      expect(can(person("org-2"), action, workspace)).toBe(false);
+    }
+  });
+});
+
 describe("can: thread ownership", () => {
   const thread = { memberId: "member-org-1" };
 

@@ -16,7 +16,13 @@ function isRoomUnavailable(error: unknown): boolean {
 
 export const readWorkspace = defineCapability<
   { workspaceId: string },
-  { title: string; revision: string | null; readOnly: boolean; permission: WorkspacePermission },
+  {
+    title: string;
+    revision: string | null;
+    readOnly: boolean;
+    permission: WorkspacePermission;
+    archived: boolean;
+  },
   WorkspaceAccess
 >({
   name: "workspace_read",
@@ -48,6 +54,7 @@ export const readWorkspace = defineCapability<
       revision,
       readOnly: workspaceReadOnly(workspace),
       permission: workspace.permission,
+      archived: workspace.archived,
     });
   },
 });

@@ -25,7 +25,12 @@ describe("requestDocConnection", () => {
     });
 
     await expect(
-      requestDocConnection({ kind: "workspace", workspaceId: "ws 1", readOnly: false }),
+      requestDocConnection({
+        kind: "workspace",
+        workspaceId: "ws 1",
+        permission: "edit",
+        archived: false,
+      }),
     ).resolves.toEqual(connection);
     expect(seenUrl).toBe("/api/doc/ws%201/token");
   });
@@ -51,7 +56,12 @@ describe("requestDocConnection", () => {
     );
 
     await expect(
-      requestDocConnection({ kind: "workspace", workspaceId: "ws-1", readOnly: false }),
+      requestDocConnection({
+        kind: "workspace",
+        workspaceId: "ws-1",
+        permission: "edit",
+        archived: false,
+      }),
     ).rejects.toThrow("status 401");
   });
 
@@ -59,7 +69,12 @@ describe("requestDocConnection", () => {
     vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ url: "ws://doc.test" })));
 
     await expect(
-      requestDocConnection({ kind: "workspace", workspaceId: "ws-1", readOnly: false }),
+      requestDocConnection({
+        kind: "workspace",
+        workspaceId: "ws-1",
+        permission: "edit",
+        archived: false,
+      }),
     ).rejects.toThrow("response was incomplete");
   });
 });

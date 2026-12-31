@@ -93,6 +93,7 @@ describe("loadWorkspaceView", () => {
       revision: "rev-1",
       readOnly: false,
       permission: "edit",
+      archived: false,
     });
   });
 
@@ -112,6 +113,7 @@ describe("loadWorkspaceView", () => {
       revision: null,
       readOnly: false,
       permission: "edit",
+      archived: false,
     });
   });
 

@@ -7,9 +7,10 @@ import type { DocConnection } from "./doc-connection";
 import { DocNotice } from "./DocNotice";
 import { DocRoom } from "./DocRoom";
 
-import type { ContentAccess } from "@/src/ui/content/access";
+import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
 
-export function DocEditor({ access }: { access: ContentAccess }) {
+export function DocEditor() {
+  const access = useContentAccess();
   const [connection, setConnection] = useState<DocConnection | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -48,5 +49,5 @@ export function DocEditor({ access }: { access: ContentAccess }) {
     );
   }
 
-  return <DocRoom access={access} initialConnection={connection} />;
+  return <DocRoom initialConnection={connection} />;
 }

@@ -82,6 +82,14 @@ authorization checks the reference without parsing URLs. Rendering derives the
 address from the surface's content access: a member views `/api/media/:id`, a
 shared view uses `/api/share/:token/media/:id`.
 
+Both media routes share one delivery path (`apps/web/src/server/media-delivery.ts`)
+for reading the stored object, building the response headers and mapping a
+missing object to 404 or a storage failure to 503. Member access is authorized by
+the `media_read` policy; share access is authorized by the `sharedMediaAllowed`
+rule, which combines the workspace organization check with the document
+reference check. The two URLs stay because a share URL carries its token in the
+path; their handlers are thin wrappers over the same delivery code.
+
 ## Deferred
 
 - Sweeping objects that no row names, after a storage write succeeds and the row

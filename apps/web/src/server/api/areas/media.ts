@@ -6,6 +6,7 @@ import { formBody } from "../body";
 
 import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
+import { mediaResponse } from "@/src/server/media-delivery";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 const MULTIPART_OVERHEAD_BYTES = 1024 * 1024;
@@ -74,15 +75,7 @@ export function mediaApp() {
         return c.json(reply.body, reply.status, NO_STORE);
       }
 
-      return new Response(result.body, {
-        headers: {
-          "content-type": result.contentType,
-          "content-disposition": "inline",
-          "content-security-policy": "default-src 'none'",
-          "x-content-type-options": "nosniff",
-          "cache-control": "private, max-age=0, must-revalidate",
-        },
-      });
+      return mediaResponse({ contentType: result.contentType, body: result.body });
     })
     .delete("/:id", async (c) => {
       const session = await requireActor();

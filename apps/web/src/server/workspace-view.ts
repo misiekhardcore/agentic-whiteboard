@@ -11,6 +11,7 @@ export type WorkspaceView =
       revision: string | null;
       readOnly: boolean;
       permission: WorkspacePermission;
+      archived: boolean;
     }
   | { state: "refused"; code: RefusalCode; message: string };
 
@@ -31,5 +32,6 @@ export async function loadWorkspaceView(
     revision: result.revision,
     readOnly: result.readOnly,
     permission: result.permission,
+    archived: result.archived,
   };
 }
