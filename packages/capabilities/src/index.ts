@@ -219,6 +219,7 @@ export type {
   NewWorkspaceRecord,
   PendingInvitation,
   UpdatedWorkspaceRecord,
+  WorkspaceAccess,
   WorkspaceReader,
   WorkspaceRecord,
   WorkspaceLimitReached,
@@ -237,6 +238,7 @@ export type { AppCapability, CapabilityCall, ModelSchema, RunSuppliedField } fro
 export { isPreparedCall, preparedCall } from "./authorize";
 export type { Authorization, PreparedCall } from "./authorize";
 export { approvalGatedCapabilities } from "./registry";
+export { sharedWorkspaceAccess, workspaceAccessFor } from "./workspace-access";
 export { auditSubjectOf, personOf, runOf } from "./audit";
 export { AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
 export { invoke } from "./invoke";

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { can } from "../can";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
+import { organizationWorkspaceResource } from "../workspace-access";
 
 export const DEFAULT_ACTIVITY_PAGE = 20;
 
@@ -40,10 +41,10 @@ export const listActivity = defineCapability<
     cursor: z.string().min(1).optional(),
   }),
   authorize: (context) => {
-    const organizationId = context.actor.organizationId;
-
-    const resource = { organizationId, archived: false, permission: "edit" as const };
-    return can(context.actor, "workspace_read", resource) ? { organizationId } : null;
+    const resource = organizationWorkspaceResource(context.actor);
+    return can(context.actor, "workspace_read", resource)
+      ? { organizationId: resource.organizationId }
+      : null;
   },
   run: async (context, input, scope) => {
     const reader = context.activity;

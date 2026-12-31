@@ -80,7 +80,6 @@ export function shareStores(database: ShareDatabase): ShareStores {
         docRoomId: row.docRoomId,
         canvasRoomId: row.canvasRoomId ?? undefined,
         archived: false,
-        permission: "view",
       };
     },
   };

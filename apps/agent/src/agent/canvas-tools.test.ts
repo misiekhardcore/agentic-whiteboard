@@ -184,7 +184,6 @@ function workspaceReader(): WorkspaceReader {
               organizationId: "org-1",
               docRoomId: "doc-1",
               archived: false,
-              permission: "edit" as const,
             }
           : null,
       ),

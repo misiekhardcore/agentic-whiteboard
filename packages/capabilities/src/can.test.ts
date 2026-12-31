@@ -25,7 +25,7 @@ const matrix: {
   action: WorkspaceAction;
   organizationId: string;
   archived: boolean;
-  permission?: "view" | "share" | "edit";
+  permission: "view" | "share" | "edit";
   allowed: boolean;
 }[] = [
   {
@@ -34,6 +34,7 @@ const matrix: {
     action: "workspace_read",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: true,
   },
   {
@@ -42,6 +43,7 @@ const matrix: {
     action: "workspace_read",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: false,
   },
   {
@@ -50,6 +52,7 @@ const matrix: {
     action: "workspace_read",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: true,
   },
   {
@@ -58,6 +61,7 @@ const matrix: {
     action: "workspace_read",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: false,
   },
   {
@@ -66,6 +70,7 @@ const matrix: {
     action: "workspace_read",
     organizationId: "org-1",
     archived: true,
+    permission: "edit",
     allowed: true,
   },
   {
@@ -74,6 +79,7 @@ const matrix: {
     action: "workspace_write",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: true,
   },
   {
@@ -82,6 +88,7 @@ const matrix: {
     action: "workspace_write",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: false,
   },
   {
@@ -90,6 +97,7 @@ const matrix: {
     action: "workspace_write",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: true,
   },
   {
@@ -98,6 +106,7 @@ const matrix: {
     action: "workspace_write",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: false,
   },
   {
@@ -106,15 +115,14 @@ const matrix: {
     action: "workspace_write",
     organizationId: "org-1",
     archived: true,
+    permission: "edit",
     allowed: true,
   },
 ];
 
 describe("can", () => {
   it.each(matrix)("$name", ({ actor, action, organizationId, archived, permission, allowed }) => {
-    expect(can(actor, action, { organizationId, archived, permission: permission ?? "edit" })).toBe(
-      allowed,
-    );
+    expect(can(actor, action, { organizationId, archived, permission })).toBe(allowed);
   });
 });
 

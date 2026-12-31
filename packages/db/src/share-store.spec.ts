@@ -69,7 +69,6 @@ describe("the share store", () => {
     expect(await store.resolve("token-1")).toMatchObject({
       id: "ws-1",
       archived: false,
-      permission: "view",
     });
     expect(await store.resolve("token-other")).toBeNull();
 

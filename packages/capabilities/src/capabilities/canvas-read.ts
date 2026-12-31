@@ -2,10 +2,10 @@ import { canvasShapeName, isCanvasContent, isCanvasGeo, sortCanvasShapes } from 
 import type { CanvasBinding, CanvasShape, FocusedShapeOrUnknown, Snapshot } from "@v2/contracts";
 import { z } from "zod";
 
-import { can } from "../can";
-import type { WorkspaceRecord } from "../context";
+import type { WorkspaceAccess } from "../context";
 import { defineCanvasCapability } from "../define";
 import { refusal, success } from "../result";
+import { authorizedWorkspace } from "../workspace-access";
 
 import { canvasRoomFor } from "./canvas-write";
 
@@ -108,16 +108,12 @@ function focusedOf(shape: CanvasShape, bindings: readonly CanvasBinding[]): Focu
 export const canvasRead = defineCanvasCapability<
   { workspaceId: string },
   CanvasReadOutput,
-  WorkspaceRecord
+  WorkspaceAccess
 >({
   name: "canvas_read",
   description: "Read canvas shapes in z-order with the ids the write verbs take.",
   input: z.object({ workspaceId: z.string().min(1) }),
-  authorize: async (context, input) => {
-    const workspace = await context.workspaces.findById(input.workspaceId);
-    if (workspace === null) return null;
-    return can(context.actor, "workspace_read", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_read"),
   run: async (context, _input, workspace) => {
     let snapshot: Snapshot;
     try {

@@ -75,9 +75,7 @@ vi.mock("@/src/server/canvas-service", () => ({
   resolveCanvasService: () => ({ wsUrl: "ws://canvas", httpUrl: "http://canvas", secret: "s" }),
 }));
 
-import { GET as getCanvasToken } from "../canvas/token/route";
-import { GET as getDocToken } from "../doc/token/route";
-import { GET as getMedia } from "../media/[id]/route";
+import { app } from "../app";
 
 beforeEach(() => {
   state.workspace = {
@@ -92,11 +90,11 @@ beforeEach(() => {
 
 describe("share token endpoints", () => {
   it("answer 404 for an unknown or revoked token", async () => {
-    const missingDoc = await getDocToken(new Request("http://app.test/api/share/gone/doc/token"));
-    const missingCanvas = await getCanvasToken(
+    const missingDoc = await app.fetch(new Request("http://app.test/api/share/gone/doc/token"));
+    const missingCanvas = await app.fetch(
       new Request("http://app.test/api/share/gone/canvas/token"),
     );
-    const missingMedia = await getMedia(
+    const missingMedia = await app.fetch(
       new Request("http://app.test/api/share/gone/media/media-1"),
     );
 
@@ -108,7 +106,7 @@ describe("share token endpoints", () => {
   it("answer 404 when the token names a revoked workspace", async () => {
     state.workspace = null;
 
-    const response = await getDocToken(
+    const response = await app.fetch(
       new Request("http://app.test/api/share/live-token/doc/token"),
     );
 
@@ -116,7 +114,7 @@ describe("share token endpoints", () => {
   });
 
   it("mint a short-lived read-only token only for the workspace document room", async () => {
-    const response = await getDocToken(
+    const response = await app.fetch(
       new Request("http://app.test/api/share/live-token/doc/token"),
     );
 
@@ -148,7 +146,7 @@ describe("share token endpoints", () => {
   });
 
   it("mint a read-only canvas token for the shared workspace", async () => {
-    const response = await getCanvasToken(
+    const response = await app.fetch(
       new Request("http://app.test/api/share/live-token/canvas/token"),
     );
 
@@ -165,7 +163,7 @@ describe("share token endpoints", () => {
   });
 
   it("serve media referenced by the shared document", async () => {
-    const response = await getMedia(
+    const response = await app.fetch(
       new Request("http://app.test/api/share/live-token/media/media-1"),
     );
 
@@ -177,7 +175,7 @@ describe("share token endpoints", () => {
   it("refuse media that the shared document does not reference", async () => {
     state.referenced = false;
 
-    const response = await getMedia(
+    const response = await app.fetch(
       new Request("http://app.test/api/share/live-token/media/media-1"),
     );
 

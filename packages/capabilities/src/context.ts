@@ -37,6 +37,9 @@ export type WorkspaceRecord = {
   docRoomId: string;
   canvasRoomId?: string;
   archived: boolean;
+};
+
+export type WorkspaceAccess = WorkspaceRecord & {
   permission: WorkspacePermission;
 };
 

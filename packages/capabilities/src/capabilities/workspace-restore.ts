@@ -2,28 +2,24 @@ import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { auditSubjectOf } from "../audit";
-import { can } from "../can";
-import type { WorkspaceRecord } from "../context";
+import type { WorkspaceAccess } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
+import { authorizedWorkspace } from "../workspace-access";
 
 import { limitReachedRefusal, workspaceLimitFor } from "./workspace-limit";
 
 export const restoreWorkspace = defineCapability<
   { workspaceId: string },
   { workspaceId: string; archived: false },
-  WorkspaceRecord
+  WorkspaceAccess
 >({
   name: "workspace_restore",
   description:
     "Restore an archived workspace so its document accepts writes again; it takes a workspace slot back.",
   ownerRecordsChange: true,
   input: z.object({ workspaceId: z.string().min(1) }),
-  authorize: async (context, input) => {
-    const workspace = await context.workspaces.findById(input.workspaceId);
-    if (workspace === null) return null;
-    return can(context.actor, "workspace_write", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_write"),
   run: async (context, _input, workspace) => {
     const actorUserId = context.actor.userId;
 

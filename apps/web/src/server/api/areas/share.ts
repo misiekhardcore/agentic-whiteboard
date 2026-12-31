@@ -1,6 +1,15 @@
-import { projectionReferencesMedia } from "@v2/capabilities";
+import {
+  projectionReferencesMedia,
+  sharedWorkspaceAccess,
+  workspaceReadOnly,
+} from "@v2/capabilities";
 import type { WorkspaceRecord } from "@v2/capabilities";
-import { MediaStorageError, mintRoomToken, ROOM_TOKEN_TTL_SECONDS } from "@v2/contracts";
+import {
+  MediaStorageError,
+  mintRoomToken,
+  ROOM_TOKEN_TTL_SECONDS,
+  roomPermissionFor,
+} from "@v2/contracts";
 import { createApp } from "@v2/http/app";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
@@ -12,9 +21,7 @@ const SHARE_REFUSED = "That share link is no longer active.";
 
 async function sharedWorkspace(token: string): Promise<WorkspaceRecord | null> {
   if (token.length === 0) return null;
-  const shares = getDependencies().shares;
-  if (shares === undefined) return null;
-  return shares.resolve(token);
+  return getDependencies().shares.resolve(token);
 }
 
 export function shareApp() {
@@ -32,14 +39,16 @@ export function shareApp() {
         return c.json({ error: "The document service is not answering right now." }, 503, NO_STORE);
       }
 
+      const access = sharedWorkspaceAccess(workspace);
+      const readOnly = workspaceReadOnly(access);
       const now = Date.now();
       const token = mintRoomToken({
         audience: "doc",
         userId: `share:${workspace.id}`,
         roomId: workspace.docRoomId,
         organizationId: workspace.organizationId,
-        permission: "read",
-        readOnly: true,
+        permission: roomPermissionFor(access.permission),
+        readOnly,
         secret: service.secret,
         now,
       });
@@ -49,7 +58,7 @@ export function shareApp() {
           url: service.wsUrl,
           token,
           documentName: workspace.docRoomId,
-          readOnly: true,
+          readOnly,
           expiresAt: Math.floor(now / 1000) + ROOM_TOKEN_TTL_SECONDS,
         },
         { headers: { "cache-control": "no-store" } },
@@ -64,18 +73,20 @@ export function shareApp() {
         return c.json({ error: "The canvas service is not configured." }, 503, NO_STORE);
       }
 
+      const access = sharedWorkspaceAccess(workspace);
+      const readOnly = workspaceReadOnly(access);
       const token = mintRoomToken({
         audience: "canvas",
         userId: `share:${workspace.id}`,
         roomId: workspace.id,
         organizationId: workspace.organizationId,
-        permission: "read",
-        readOnly: true,
+        permission: roomPermissionFor(access.permission),
+        readOnly,
         secret: service.secret,
       });
 
       return c.json(
-        { url: service.wsUrl, token, readOnly: true },
+        { url: service.wsUrl, token, readOnly },
         { headers: { "cache-control": "no-store" } },
       );
     })

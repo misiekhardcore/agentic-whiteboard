@@ -3,8 +3,7 @@ import type { WorkspaceStatus } from "@v2/contracts";
 import { z } from "zod";
 
 import { auditSubjectOf } from "../audit";
-import { workspaceReadOnly } from "../can";
-import type { WorkspaceRecord } from "../context";
+import type { WorkspaceAccess } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
 
@@ -18,7 +17,7 @@ export const moveWorkspace = defineCapability<
     nextId?: string | null;
   },
   { workspaceId: string; status: WorkspaceStatus; position: number },
-  WorkspaceRecord
+  WorkspaceAccess
 >({
   name: "workspace_move",
   description:
@@ -31,7 +30,7 @@ export const moveWorkspace = defineCapability<
   }),
   authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
   run: async (context, input, workspace) => {
-    if (workspaceReadOnly(workspace)) {
+    if (workspace.archived) {
       return refusal("read-only", "This workspace is archived, so its card cannot move.", {
         hint: "Restore the workspace before you move it.",
       });

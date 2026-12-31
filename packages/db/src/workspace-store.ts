@@ -168,8 +168,6 @@ function recordOf(row: WorkspaceRow): WorkspaceRecord {
     docRoomId: row.docRoomId,
     canvasRoomId: row.canvasRoomId ?? undefined,
     archived: row.archivedAt !== null,
-    // Every organization role currently grants edit access to its workspaces.
-    permission: "edit",
   };
 }
 

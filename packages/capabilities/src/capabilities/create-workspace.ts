@@ -6,6 +6,7 @@ import { can } from "../can";
 import type { NewWorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
+import { organizationWorkspaceResource } from "../workspace-access";
 
 import { WORKSPACE_DESCRIPTION_MAX, WORKSPACE_NAME_MAX } from "./workspace-fields";
 import { limitReachedRefusal, workspaceLimitFor } from "./workspace-limit";
@@ -26,11 +27,7 @@ export const createWorkspace = defineCapability<
     description: z.string().trim().max(WORKSPACE_DESCRIPTION_MAX).optional(),
   }),
   authorize: (context) => {
-    const resource = {
-      organizationId: context.actor.organizationId,
-      archived: false,
-      permission: "edit" as const,
-    };
+    const resource = organizationWorkspaceResource(context.actor);
     return can(context.actor, "workspace_write", resource)
       ? { organizationId: resource.organizationId }
       : null;

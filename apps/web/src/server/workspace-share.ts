@@ -21,10 +21,7 @@ export function shareLinkView(link: {
 }
 
 export async function loadWorkspaceShare(workspaceId: string): Promise<WorkspaceShareLink | null> {
-  const shares = getDependencies().shares;
-  if (shares === undefined) return null;
-
-  const link = await shares.find(workspaceId);
+  const link = await getDependencies().shares.find(workspaceId);
   if (link === null) return null;
 
   return shareLinkView(link);

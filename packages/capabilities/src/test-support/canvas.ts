@@ -13,7 +13,6 @@ export function contextFor(
     organizationId: "org-1",
     docRoomId: "doc-1",
     archived: options.archived ?? false,
-    permission: "edit" as const,
   };
 
   return {

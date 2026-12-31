@@ -42,7 +42,6 @@ const workspace: WorkspaceRecord = {
   organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
-  permission: "edit",
 };
 
 const inDays = (days: number): string =>
@@ -212,16 +211,9 @@ describe("workspace_share_create", () => {
     expect(shares.created).toEqual([]);
   });
 
-  it("refuses a non-member and a view-level actor as not-found", async () => {
+  it("refuses a non-member as not-found", async () => {
     expect(
       await invoke(workspaceShareCreate, context({ actor: outsider }), { workspaceId: "ws-1" }),
-    ).toMatchObject({ ok: false, code: "not-found" });
-    expect(
-      await invoke(
-        workspaceShareCreate,
-        context({ workspace: { ...workspace, permission: "view" } }),
-        { workspaceId: "ws-1" },
-      ),
     ).toMatchObject({ ok: false, code: "not-found" });
   });
 

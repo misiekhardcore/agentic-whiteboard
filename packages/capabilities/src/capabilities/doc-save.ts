@@ -2,8 +2,7 @@ import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
-import { workspaceReadOnly } from "../can";
-import type { WorkspaceRecord } from "../context";
+import type { WorkspaceAccess } from "../context";
 import { defineDocCapability } from "../define";
 import { refusal, roomRefusal, success } from "../result";
 
@@ -12,7 +11,7 @@ import { authorizeWorkspaceWrite } from "./workspace-write";
 export const docSave = defineDocCapability<
   { workspaceId: string },
   { revision: string; workspaceId: string },
-  WorkspaceRecord | typeof AGENT_CALL
+  WorkspaceAccess | typeof AGENT_CALL
 >({
   name: "doc_save",
   description: "Persist a workspace document now and return the revision it holds.",
@@ -26,7 +25,7 @@ export const docSave = defineDocCapability<
   run: async (context, _input, workspace) => {
     if (workspace === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["doc_save"]);
 
-    if (workspaceReadOnly(workspace)) {
+    if (workspace.archived) {
       return refusal("read-only", "This workspace is archived and the document refuses writes.");
     }
 

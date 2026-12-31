@@ -3,8 +3,7 @@ import type { CanvasAction, CanvasVerbPayload, ContentOp, Result, RoomRef } from
 import { z } from "zod";
 
 import type { ReadyContext } from "../absent-ports";
-import { workspaceReadOnly } from "../can";
-import type { WorkspaceRecord } from "../context";
+import type { WorkspaceAccess, WorkspaceRecord } from "../context";
 import { defineCanvasCapability } from "../define";
 import { refusal, roomRefusal, success } from "../result";
 
@@ -105,10 +104,10 @@ export function canvasRoomFor(workspace: WorkspaceRecord): RoomRef {
 
 async function applyCanvasVerb(
   context: ReadyContext,
-  workspace: WorkspaceRecord,
+  workspace: WorkspaceAccess,
   input: { idempotencyKey: string; payload: CanvasVerbPayload },
 ): Promise<Result<CanvasVerbOutcome>> {
-  if (workspaceReadOnly(workspace)) {
+  if (workspace.archived) {
     return refusal("read-only", "This workspace is archived and the canvas refuses writes.", {
       hint: "The workspace is archived; restore it before you change its canvas.",
     });
@@ -187,7 +186,7 @@ function writeVerb<Input extends VerbKeys, Shape extends z.ZodRawShape>(spec: {
   input: z.ZodObject<VerbShape<Shape>> & z.ZodType<Input>;
   shapeIds: (input: Input, result: CanvasVerbOutcome) => string[];
 }) {
-  return defineCanvasCapability<Input, CanvasVerbOutcome, WorkspaceRecord>({
+  return defineCanvasCapability<Input, CanvasVerbOutcome, WorkspaceAccess>({
     name: spec.name,
     description: spec.description,
     input: spec.input,

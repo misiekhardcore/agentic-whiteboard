@@ -1,12 +1,10 @@
 import type { ReadyContext } from "../absent-ports";
-import { can } from "../can";
-import type { WorkspaceRecord } from "../context";
+import type { WorkspaceAccess } from "../context";
+import { authorizedWorkspace } from "../workspace-access";
 
-export async function authorizeWorkspaceWrite(
+export function authorizeWorkspaceWrite(
   context: ReadyContext,
   workspaceId: string,
-): Promise<WorkspaceRecord | null> {
-  const workspace = await context.workspaces.findById(workspaceId);
-  if (workspace === null) return null;
-  return can(context.actor, "workspace_write", workspace) ? workspace : null;
+): Promise<WorkspaceAccess | null> {
+  return authorizedWorkspace(context, workspaceId, "workspace_write");
 }

@@ -24,7 +24,6 @@ const workspace: WorkspaceRecord = {
   organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
-  permission: "edit",
 };
 
 function context(actor: Actor, record: WorkspaceRecord = workspace): CapabilityContext {
@@ -61,21 +60,6 @@ describe("doc_connection", () => {
       documentName: "doc-1",
       readOnly: true,
       permission: "edit",
-    });
-  });
-
-  it("makes a view-level workspace read-only and names the level", async () => {
-    const viewed: WorkspaceRecord = { ...workspace, permission: "view" };
-
-    const result = await invoke(docConnection, context(person, viewed), {
-      workspaceId: "ws-1",
-    });
-
-    expect(result).toEqual({
-      ok: true,
-      documentName: "doc-1",
-      readOnly: true,
-      permission: "view",
     });
   });
 
