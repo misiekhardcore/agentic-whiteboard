@@ -62,7 +62,6 @@ export {
   PERSON_ACTIONS,
   THREAD_ACTIONS,
   WORKSPACE_ACTIONS,
-  workspacePermission,
   workspaceReadOnly,
 } from "./can";
 export type {

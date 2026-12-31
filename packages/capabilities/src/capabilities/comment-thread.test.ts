@@ -42,6 +42,7 @@ const workspace: WorkspaceRecord = {
   organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
+  permission: "edit",
 };
 
 const thread: CommentThreadRecord = {

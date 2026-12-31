@@ -2,7 +2,7 @@ import type { Actor } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
 import { absentPorts } from "../absent-ports";
-import type { CapabilityContext, WorkspaceReader } from "../context";
+import type { CapabilityContext, WorkspaceReader, WorkspaceRecord } from "../context";
 import { invoke, updateWorkspace } from "../index";
 import { auditMatching } from "../testing";
 
@@ -26,12 +26,13 @@ const agent: Actor = {
   userId: "user-1",
 };
 
-const workspace = {
+const workspace: WorkspaceRecord = {
   id: "ws-1",
   name: "Launch plan",
   organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
+  permission: "edit",
 };
 
 type WorkspaceUpdate = Parameters<WorkspaceReader["update"]>[0];

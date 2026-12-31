@@ -38,6 +38,7 @@ function workspaces(activeCount = 0) {
     organizationId: run.organizationId,
     docRoomId: "doc-1",
     archived: false,
+    permission: "edit" as const,
   };
   const archivals: { id: string; archived: boolean; actorUserId: string | null }[] = [];
   const creations: Parameters<WorkspaceReader["createWithinLimit"]>[0][] = [];
@@ -410,6 +411,7 @@ describe("the agent's tool catalog", () => {
             organizationId: run.organizationId,
             docRoomId: "doc-1",
             archived: false,
+            permission: "edit" as const,
           });
         },
         update: (input) => {
@@ -449,6 +451,7 @@ describe("the agent's tool catalog", () => {
       organizationId: run.organizationId,
       docRoomId: "doc-1",
       archived: false,
+      permission: "edit" as const,
     };
     const catalog = createToolCatalog({
       workspaces: {
@@ -494,6 +497,7 @@ describe("the agent's tool catalog", () => {
             organizationId: run.organizationId,
             docRoomId: "doc-1",
             archived: false,
+            permission: "edit" as const,
           }),
         list: () => Promise.reject(new Error("The agent does not list organizations.")),
         countActive: () => Promise.resolve(0),

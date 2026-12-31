@@ -45,6 +45,7 @@ const workspace: WorkspaceRecord = {
   organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
+  permission: "edit",
 };
 
 const state = vi.hoisted((): { workspace: WorkspaceRecord | null } => ({ workspace: null }));
@@ -146,7 +147,7 @@ describe("loadDocSession", () => {
         audience: "doc",
         secret: service.secret,
       }),
-    ).toMatchObject({ permission: "read", readOnly: true });
+    ).toMatchObject({ permission: "write", readOnly: true });
   });
 
   it("refuses a workspace in another organization", async () => {

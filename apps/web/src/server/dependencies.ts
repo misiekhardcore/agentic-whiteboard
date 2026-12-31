@@ -65,7 +65,7 @@ export function getDependencies(): AppDependencies {
   mediaStore = mediaRows;
 
   const activityStore = createActivityStore(databaseHandle);
-  const shares = createShareStore(databaseHandle);
+  const shareStore = createShareStore(databaseHandle);
 
   const workspaces: WorkspaceReader = workspaceStore;
 
@@ -87,7 +87,7 @@ export function getDependencies(): AppDependencies {
     media: mediaStorage(),
     mediaRows,
     activity: activityStore,
-    shares,
+    shares: shareStore,
     audit: workspaceStore.audit,
   };
   cached = dependencies;

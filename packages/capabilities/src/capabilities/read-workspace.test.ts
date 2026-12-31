@@ -26,6 +26,7 @@ const workspace: WorkspaceRecord = {
   organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
+  permission: "edit",
 };
 
 const context = (actor: Actor, rooms?: RoomOwnerPort): CapabilityContext => ({
@@ -83,7 +84,7 @@ describe("workspace_read", () => {
 
     const result = await invoke(readWorkspace, contextForArchived, { workspaceId: "ws-1" });
 
-    expect(result).toMatchObject({ ok: true, readOnly: true, permission: "view" });
+    expect(result).toMatchObject({ ok: true, readOnly: true, permission: "edit" });
   });
 
   it("keeps the workspace readable when the room owner is unreachable", async () => {

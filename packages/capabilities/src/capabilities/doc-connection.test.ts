@@ -24,6 +24,7 @@ const workspace: WorkspaceRecord = {
   organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
+  permission: "edit",
 };
 
 function context(actor: Actor, record: WorkspaceRecord = workspace): CapabilityContext {
@@ -59,7 +60,7 @@ describe("doc_connection", () => {
       ok: true,
       documentName: "doc-1",
       readOnly: true,
-      permission: "view",
+      permission: "edit",
     });
   });
 

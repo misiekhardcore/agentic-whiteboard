@@ -2,7 +2,7 @@ import { RoomOwnerError } from "@v2/contracts";
 import type { WorkspacePermission } from "@v2/contracts";
 import { z } from "zod";
 
-import { can, workspacePermission, workspaceReadOnly } from "../can";
+import { can, workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
@@ -50,7 +50,7 @@ export const readWorkspace = defineCapability<
       title: workspace.name,
       revision,
       readOnly: workspaceReadOnly(workspace),
-      permission: workspacePermission(workspace),
+      permission: workspace.permission,
     });
   },
 });

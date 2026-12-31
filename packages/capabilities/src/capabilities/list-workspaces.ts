@@ -24,7 +24,11 @@ export const listWorkspaces = defineCapability<
     cursor: z.string().min(1).optional(),
   }),
   authorize: (context) => {
-    const resource = { organizationId: context.actor.organizationId, archived: false };
+    const resource = {
+      organizationId: context.actor.organizationId,
+      archived: false,
+      permission: "edit" as const,
+    };
     return can(context.actor, "workspace_read", resource)
       ? { organizationId: resource.organizationId }
       : null;

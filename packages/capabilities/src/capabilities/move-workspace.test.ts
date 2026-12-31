@@ -33,6 +33,7 @@ const workspace: WorkspaceRecord = {
   docRoomId: "doc-1",
   canvasRoomId: "canvas-1",
   archived: false,
+  permission: "edit",
 };
 
 function context(

@@ -2,7 +2,7 @@ import type { WorkspacePermission } from "@v2/contracts";
 import { z } from "zod";
 
 import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
-import { can, workspacePermission, workspaceReadOnly } from "../can";
+import { can, workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { defineDocCapability } from "../define";
 import { refusal, success } from "../result";
@@ -28,6 +28,6 @@ export const docConnection = defineDocCapability<
       : success({
           documentName: workspace.docRoomId,
           readOnly: workspaceReadOnly(workspace),
-          permission: workspacePermission(workspace),
+          permission: workspace.permission,
         }),
 });

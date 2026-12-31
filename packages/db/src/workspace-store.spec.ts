@@ -78,6 +78,7 @@ describe("the workspace store's index read", () => {
       docRoomId: "doc-1",
       canvasRoomId: "canvas-1",
       archived: false,
+      permission: "edit",
     });
     await expect(store.findById("ws-archived")).resolves.toEqual({
       id: "ws-archived",
@@ -86,6 +87,7 @@ describe("the workspace store's index read", () => {
       docRoomId: "doc-1",
       canvasRoomId: undefined,
       archived: true,
+      permission: "edit",
     });
     await expect(store.findById("ws-missing")).resolves.toBeNull();
   });

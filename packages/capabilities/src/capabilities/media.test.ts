@@ -38,6 +38,7 @@ const workspace: WorkspaceRecord = {
   organizationId: "org-1",
   docRoomId: "doc-1",
   archived: false,
+  permission: "edit",
 };
 
 const archived: WorkspaceRecord = { ...workspace, id: "ws-archived", archived: true };

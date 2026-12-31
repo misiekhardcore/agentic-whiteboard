@@ -1,7 +1,7 @@
 import type { Actor } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
-import { can, workspacePermission, workspaceReadOnly } from "./can";
+import { can, workspaceReadOnly } from "./can";
 import type { WorkspaceAction } from "./can";
 
 const person = (organizationId: string, memberId = `member-${organizationId}`): Actor => ({
@@ -25,6 +25,7 @@ const matrix: {
   action: WorkspaceAction;
   organizationId: string;
   archived: boolean;
+  permission?: "view" | "share" | "edit";
   allowed: boolean;
 }[] = [
   {
@@ -110,13 +111,15 @@ const matrix: {
 ];
 
 describe("can", () => {
-  it.each(matrix)("$name", ({ actor, action, organizationId, archived, allowed }) => {
-    expect(can(actor, action, { organizationId, archived })).toBe(allowed);
+  it.each(matrix)("$name", ({ actor, action, organizationId, archived, permission, allowed }) => {
+    expect(can(actor, action, { organizationId, archived, permission: permission ?? "edit" })).toBe(
+      allowed,
+    );
   });
 });
 
 describe("can: workspace permission levels", () => {
-  const workspace = { organizationId: "org-1", archived: false };
+  const workspace = { organizationId: "org-1", archived: false, permission: "edit" as const };
 
   it("lets an editor share the workspace", () => {
     expect(can(person("org-1"), "workspace_share", workspace)).toBe(true);
@@ -145,18 +148,17 @@ describe("can: workspace permission levels", () => {
     expect(can(person("org-2"), "workspace_write", workspace)).toBe(false);
   });
 
-  it("reports an archived workspace as view-only", () => {
-    const archived = { organizationId: "org-1", archived: true };
+  it("treats an archived workspace as read-only while keeping its edit permission", () => {
+    const archived = { ...workspace, archived: true };
 
-    expect(workspacePermission(archived)).toBe("view");
     expect(workspaceReadOnly(archived)).toBe(true);
+    expect(can(person("org-1"), "workspace_write", archived)).toBe(true);
   });
 
-  it("keeps an active editor's permission and write access", () => {
-    const active = { organizationId: "org-1", archived: false };
-
-    expect(workspacePermission(active)).toBe("edit");
-    expect(workspaceReadOnly(active)).toBe(false);
+  it("treats a non-edit permission as read-only", () => {
+    expect(workspaceReadOnly({ ...workspace, permission: "view" })).toBe(true);
+    expect(workspaceReadOnly({ ...workspace, permission: "share" })).toBe(true);
+    expect(workspaceReadOnly(workspace)).toBe(false);
   });
 });
 

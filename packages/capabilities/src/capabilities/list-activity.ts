@@ -42,7 +42,7 @@ export const listActivity = defineCapability<
   authorize: (context) => {
     const organizationId = context.actor.organizationId;
 
-    const resource = { organizationId, archived: false };
+    const resource = { organizationId, archived: false, permission: "edit" as const };
     return can(context.actor, "workspace_read", resource) ? { organizationId } : null;
   },
   run: async (context, input, scope) => {

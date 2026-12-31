@@ -66,7 +66,11 @@ describe("the share store", () => {
 
     await store.create({ workspaceId: "ws-1", token: "token-1", createdByUserId: ada.id });
 
-    expect(await store.resolve("token-1")).toMatchObject({ id: "ws-1", archived: false });
+    expect(await store.resolve("token-1")).toMatchObject({
+      id: "ws-1",
+      archived: false,
+      permission: "view",
+    });
     expect(await store.resolve("token-other")).toBeNull();
 
     expect(await store.revoke("ws-1")).toBe(true);
