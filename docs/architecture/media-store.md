@@ -74,6 +74,14 @@ a description of the drawing.
   media does not. Nothing references them, and their uploader can still remove
   them by hand.
 
+## Revision 2026-12-31: document media references
+
+A document media block stores its `mediaId`, not an API address. The document
+projection carries `mediaId: string | null` on every block so share media
+authorization checks the reference without parsing URLs. Rendering derives the
+address from the surface's content access: a member views `/api/media/:id`, a
+shared view uses `/api/share/:token/media/:id`.
+
 ## Deferred
 
 - Sweeping objects that no row names, after a storage write succeeds and the row

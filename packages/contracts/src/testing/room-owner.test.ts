@@ -11,6 +11,7 @@ const seedBlock = {
   level: null,
   text: "Product brief",
   updatedBy: null,
+  mediaId: null,
 };
 
 const seed: DocProjection = { blocks: [seedBlock] };
@@ -65,6 +66,7 @@ describeRoomOwnerContract("the in-memory room owner", () => ({
         level: null,
         text: "Reviewed brief",
         updatedBy: "user:user-1",
+        mediaId: null,
       },
     ],
   },

@@ -1,6 +1,8 @@
 import { isRecord } from "@v2/contracts";
 
-import { apiClient, apiOutcome } from "@/src/api/client";
+import { apiOutcome } from "@/src/api/client";
+import type { ContentAccess } from "@/src/ui/content/access";
+import { docTokenRequest } from "@/src/ui/content/endpoints";
 
 export type DocConnection = {
   url: string;
@@ -37,25 +39,9 @@ function readConnection(body: unknown): DocConnection | null {
   };
 }
 
-export async function requestDocConnection(
-  workspaceId: string,
-  shareToken?: string,
-): Promise<DocConnection> {
-  const request =
-    shareToken === undefined
-      ? () =>
-          apiClient().api.doc[":workspaceId"].token.$get(
-            { param: { workspaceId: encodeURIComponent(workspaceId) } },
-            { init: { cache: "no-store" } },
-          )
-      : () =>
-          apiClient().api.share[":token"].doc.token.$get(
-            { param: { token: encodeURIComponent(shareToken) } },
-            { init: { cache: "no-store" } },
-          );
-
+export async function requestDocConnection(access: ContentAccess): Promise<DocConnection> {
   const outcome = await apiOutcome(
-    request,
+    docTokenRequest(access),
     readConnection,
     "document connection response was incomplete",
   );

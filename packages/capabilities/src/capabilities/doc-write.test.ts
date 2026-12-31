@@ -41,6 +41,7 @@ const seedBlock = {
   level: null,
   text: "Existing text",
   updatedBy: null,
+  mediaId: null,
 };
 
 function roomOwner(): RoomOwnerPort {
@@ -108,6 +109,7 @@ describe("doc_append", () => {
       level: null,
       text: "Inserted from template",
       updatedBy: "user:user-1",
+      mediaId: null,
     });
   });
 
@@ -127,6 +129,7 @@ describe("doc_append", () => {
       level: null,
       text: "Launch in March",
       updatedBy: "user:user-1",
+      mediaId: null,
     });
   });
 
@@ -287,6 +290,7 @@ describe("doc_replace", () => {
       level: 2,
       text: "Replaced from template",
       updatedBy: "user:user-1",
+      mediaId: null,
     });
   });
 

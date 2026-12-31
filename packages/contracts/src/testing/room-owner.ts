@@ -49,7 +49,7 @@ function projectOps(
 
   for (const step of planDocBatch(draft, ops)) {
     if (step.kind === "append") {
-      draft.blocks.push({ ...step.block, updatedBy: writtenBy });
+      draft.blocks.push({ ...step.block, updatedBy: writtenBy, mediaId: null });
       continue;
     }
 
@@ -58,7 +58,7 @@ function projectOps(
       throw new RoomOwnerError("invalid-input", `Block ${step.blockId} does not exist`);
     }
 
-    draft.blocks[index] = { ...step.block, updatedBy: writtenBy };
+    draft.blocks[index] = { ...step.block, updatedBy: writtenBy, mediaId: null };
   }
 
   return draft;

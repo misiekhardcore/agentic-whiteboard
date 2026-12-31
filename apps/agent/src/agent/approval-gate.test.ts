@@ -32,7 +32,16 @@ const run: AgentRunContext = {
 };
 
 const brief: DocProjection = {
-  blocks: [{ id: "block-1", kind: "paragraph", level: null, text: "Hello", updatedBy: null }],
+  blocks: [
+    {
+      id: "block-1",
+      kind: "paragraph",
+      level: null,
+      text: "Hello",
+      updatedBy: null,
+      mediaId: null,
+    },
+  ],
 };
 
 function textOf(content: unknown): string {

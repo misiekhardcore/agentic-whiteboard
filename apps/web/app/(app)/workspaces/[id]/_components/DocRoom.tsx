@@ -13,22 +13,21 @@ import { DocSurface } from "./DocSurface";
 import { DocToolbar } from "./DocToolbar";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
+import { contentReadOnly } from "@/src/ui/content/access";
+import type { ContentAccess } from "@/src/ui/content/access";
 
 export function DocRoom({
-  workspaceId,
-  readOnly,
+  access,
   initialConnection,
-  shareToken,
 }: {
-  workspaceId: string;
-  readOnly: boolean;
+  access: ContentAccess;
   initialConnection: DocConnection;
-  shareToken?: string;
 }) {
+  const workspaceId = access.workspaceId;
   const ydoc = useMemo(() => new Y.Doc(), []);
   const [status, setStatus] = useState<DocConnectionStatus>("connecting");
   const [connectionReadOnly, setConnectionReadOnly] = useState(
-    readOnly || initialConnection.readOnly,
+    contentReadOnly(access) || initialConnection.readOnly,
   );
   const [revision, setRevision] = useState<number | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "refused">("idle");
@@ -41,7 +40,7 @@ export function DocRoom({
       name: initialConnection.documentName,
       document: ydoc,
       token: async () => {
-        const connection = await requestDocConnection(workspaceId, shareToken);
+        const connection = await requestDocConnection(access);
         setConnectionReadOnly(connection.readOnly);
         return connection.token;
       },
@@ -53,7 +52,7 @@ export function DocRoom({
     return () => {
       provider.destroy();
     };
-  }, [initialConnection, shareToken, workspaceId, ydoc]);
+  }, [access, initialConnection, ydoc]);
 
   useEffect(() => {
     const read = () => {
@@ -151,12 +150,7 @@ export function DocRoom({
   }
 
   return (
-    <DocSurface
-      ydoc={ydoc}
-      workspaceId={workspaceId}
-      readOnly={connectionReadOnly}
-      shareToken={shareToken}
-    >
+    <DocSurface ydoc={ydoc} access={access} readOnly={connectionReadOnly}>
       {barSide}
     </DocSurface>
   );

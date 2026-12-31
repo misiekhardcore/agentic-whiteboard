@@ -37,6 +37,27 @@ describe("block identity", () => {
     document.destroy();
   });
 
+  it("projects a media id on every block and never reads one out of an address", () => {
+    const document = new Y.Doc();
+    const paragraph = createBlockElement(
+      { id: "block_text", kind: "paragraph", level: null, text: "Caption" },
+      null,
+    );
+    const media = new Y.XmlElement("mediaImage");
+    media.setAttribute("blockId", "block_media");
+    media.setAttribute("mediaId", "media-1");
+    media.setAttribute("src", "/api/media/media-legacy");
+    const legacyMedia = new Y.XmlElement("mediaImage");
+    legacyMedia.setAttribute("blockId", "block_legacy");
+    legacyMedia.setAttribute("src", "/api/media/media-legacy");
+    document.getXmlFragment(DOC_BLOCKS_FIELD).push([paragraph, media, legacyMedia]);
+
+    const blocks = projectDocContent(document).blocks;
+
+    expect(blocks.map((block) => block.mediaId)).toEqual([null, "media-1", null]);
+    document.destroy();
+  });
+
   it("keeps the text node so a relative position survives a replace", () => {
     const document = new Y.Doc();
     const element = createBlockElement(

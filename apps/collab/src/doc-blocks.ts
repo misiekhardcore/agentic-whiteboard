@@ -92,21 +92,9 @@ function blockIdOf(element: Y.XmlElement): string | null {
   return typeof explicit === "string" && explicit.length > 0 ? explicit : null;
 }
 
-const MEDIA_PATH_PREFIX = "/api/media/";
-
 function mediaIdOf(element: Y.XmlElement): string | null {
-  if (element.nodeName !== "mediaImage") return null;
-
   const mediaId: unknown = element.getAttribute("mediaId");
-  if (typeof mediaId === "string" && mediaId.length > 0) return mediaId;
-
-  const src: unknown = element.getAttribute("src");
-  if (typeof src === "string" && src.startsWith(MEDIA_PATH_PREFIX)) {
-    const id = src.slice(MEDIA_PATH_PREFIX.length);
-    return id.length > 0 ? id : null;
-  }
-
-  return null;
+  return typeof mediaId === "string" && mediaId.length > 0 ? mediaId : null;
 }
 
 function blockOf(element: Y.XmlElement): DocBlock {
@@ -116,16 +104,15 @@ function blockOf(element: Y.XmlElement): DocBlock {
   }
 
   const updatedBy: unknown = element.getAttribute("updatedBy");
-  const mediaId = mediaIdOf(element);
-  const block: DocBlock = {
+
+  return {
     id,
     kind: element.nodeName,
     level: element.nodeName === "heading" ? headingLevelOf(element) : null,
     text: textOf(element),
     updatedBy: typeof updatedBy === "string" && updatedBy.length > 0 ? updatedBy : null,
+    mediaId: mediaIdOf(element),
   };
-
-  return mediaId === null ? block : { ...block, mediaId };
 }
 
 export function projectBlocks(fragment: Y.XmlFragment): DocBlock[] {

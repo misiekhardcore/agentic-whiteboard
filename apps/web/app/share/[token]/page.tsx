@@ -46,7 +46,7 @@ export default async function SharedWorkspacePage(props: PageProps<"/share/[toke
           <section aria-label="Document">
             <Card className="doc-shell overflow-hidden p-0">
               {docService !== null && docServiceUp ? (
-                <DocEditor workspaceId={workspace.id} readOnly shareToken={token} />
+                <DocEditor access={{ kind: "share", workspaceId: workspace.id, token }} />
               ) : (
                 <DocNotice
                   title="The document is unavailable"
@@ -59,7 +59,7 @@ export default async function SharedWorkspacePage(props: PageProps<"/share/[toke
           <section aria-label="Canvas">
             <Card className="doc-shell overflow-hidden p-0">
               {canvasService !== null && canvasServiceUp ? (
-                <CanvasBoard workspaceId={workspace.id} readOnly shareToken={token} />
+                <CanvasBoard access={{ kind: "share", workspaceId: workspace.id, token }} />
               ) : (
                 <DocNotice
                   title="The canvas is unavailable"

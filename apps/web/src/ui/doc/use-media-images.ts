@@ -55,7 +55,6 @@ export function useMediaImages(workspaceId: string): {
         transaction.setNodeMarkup(pos, undefined, {
           ...node.attrs,
           mediaId: result.ok ? result.id : null,
-          src: result.ok ? result.url : null,
           state: result.ok ? "ready" : "refused",
           message: result.ok ? "" : result.error,
         });

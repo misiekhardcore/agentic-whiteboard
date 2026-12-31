@@ -16,35 +16,29 @@ import { useDocComments } from "./use-doc-comments";
 import { CommentHighlight } from "@/src/ui/comments/comment-highlight";
 import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
+import { contentMediaUrl } from "@/src/ui/content/access";
+import type { ContentAccess } from "@/src/ui/content/access";
 import { MediaImage } from "@/src/ui/doc/media-image";
-import { shareMediaUrl } from "@/src/ui/doc/share-media";
 import { useMediaImages } from "@/src/ui/doc/use-media-images";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { IconButton } from "@/src/ui/IconButton";
 
 export function DocSurface({
   ydoc,
-  workspaceId,
+  access,
   readOnly,
-  shareToken,
   children,
 }: {
   ydoc: Y.Doc;
-  workspaceId: string;
+  access: ContentAccess;
   readOnly: boolean;
-  shareToken?: string;
   children: ReactNode;
 }) {
+  const workspaceId = access.workspaceId;
   const media = useMediaImages(workspaceId);
   const mediaImage = useMemo(
-    () =>
-      MediaImage.configure({
-        resolveSrc:
-          shareToken === undefined
-            ? (src) => src
-            : (src) => (src === null ? null : shareMediaUrl(shareToken, src)),
-      }),
-    [shareToken],
+    () => MediaImage.configure({ mediaUrl: (mediaId) => contentMediaUrl(access, mediaId) }),
+    [access],
   );
 
   const editor = useEditor(
@@ -64,7 +58,7 @@ export function DocSurface({
         handleDrop: media.handleDrop,
       },
     },
-    [ydoc],
+    [mediaImage, ydoc],
   );
 
   const {

@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import type { Editor } from "tldraw";
 import { createBindingId, createShapeId } from "tldraw";
 
-import type { CanvasHandover } from "@/src/ui/chat/canvas-handover";
+import type { CanvasActionsValue } from "@/src/ui/chat/CanvasActions";
 
 const HINT_MS = 600;
 
@@ -13,14 +13,14 @@ export function useCanvasAgentActions(
   editor: Editor | null,
   container: HTMLDivElement | null,
   readOnly: boolean,
-  actions: CanvasHandover[],
-  ack: (id: string, revision: number) => void,
+  bridge: CanvasActionsValue | null,
 ): void {
   const applied = useRef(new Set<string>());
 
   useEffect(() => {
-    if (editor === null) return;
+    if (editor === null || bridge === null) return;
 
+    const { actions, ack } = bridge;
     if (actions.length === 0) applied.current.clear();
 
     for (const action of actions) {
@@ -65,5 +65,5 @@ export function useCanvasAgentActions(
         console.error("[canvas] the agent's action could not be applied", error);
       }
     }
-  }, [actions, ack, container, editor, readOnly]);
+  }, [bridge, container, editor, readOnly]);
 }

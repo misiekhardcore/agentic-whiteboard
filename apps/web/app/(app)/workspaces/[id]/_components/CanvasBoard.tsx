@@ -13,11 +13,13 @@ import "tldraw/tldraw.css";
 import { useCanvasAgentActions } from "./use-canvas-agent-actions";
 import { useCanvasComments } from "./use-canvas-comments";
 
-import { apiClient, apiOutcome } from "@/src/api/client";
-import type { CanvasHandover } from "@/src/ui/chat/canvas-handover";
-import { useOptionalCanvasActions } from "@/src/ui/chat/CanvasActions";
+import { apiOutcome } from "@/src/api/client";
+import type { CanvasActionsValue } from "@/src/ui/chat/CanvasActions";
 import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
+import { contentReadOnly } from "@/src/ui/content/access";
+import type { ContentAccess } from "@/src/ui/content/access";
+import { canvasTokenRequest } from "@/src/ui/content/endpoints";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { IconButton } from "@/src/ui/IconButton";
 
@@ -31,41 +33,23 @@ const assets: TLAssetStore = {
 };
 
 const assetUrls = getAssetUrls({ baseUrl: "/tldraw" });
-const EMPTY_ACTIONS: CanvasHandover[] = [];
-const NOOP_ACK = () => undefined;
 
 export function CanvasBoard({
-  workspaceId,
-  readOnly,
-  shareToken,
+  access,
+  agentActions = null,
 }: {
-  workspaceId: string;
-  readOnly: boolean;
-  shareToken?: string;
+  access: ContentAccess;
+  agentActions?: CanvasActionsValue | null;
 }) {
-  const canvasActions = useOptionalCanvasActions();
-  const actions = canvasActions?.actions ?? EMPTY_ACTIONS;
-  const ack = canvasActions?.ack ?? NOOP_ACK;
+  const workspaceId = access.workspaceId;
+  const readOnly = contentReadOnly(access);
   const { resolvedTheme } = useTheme();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
 
   const connect = useCallback(async () => {
-    const request =
-      shareToken === undefined
-        ? () =>
-            apiClient().api.workspaces[":workspaceId"].canvas.token.$get(
-              { param: { workspaceId: encodeURIComponent(workspaceId) } },
-              { init: { cache: "no-store" } },
-            )
-        : () =>
-            apiClient().api.share[":token"].canvas.token.$get(
-              { param: { token: encodeURIComponent(shareToken) } },
-              { init: { cache: "no-store" } },
-            );
-
     const outcome = await apiOutcome(
-      request,
+      canvasTokenRequest(access),
       (body) => (isRecord(body) ? { url: body.url, token: body.token } : null),
       "The canvas service did not answer.",
     );
@@ -77,10 +61,10 @@ export function CanvasBoard({
     }
 
     return `${url.replace(/\/+$/, "")}/connect/${encodeURIComponent(workspaceId)}?token=${encodeURIComponent(token)}`;
-  }, [shareToken, workspaceId]);
+  }, [access, workspaceId]);
 
   const store = useSync({ uri: connect, assets });
-  useCanvasAgentActions(editor, container, readOnly, actions, ack);
+  useCanvasAgentActions(editor, container, readOnly, agentActions);
   const comments = useCanvasComments({ workspaceId, editor, container });
 
   useEffect(() => {

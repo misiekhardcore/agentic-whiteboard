@@ -4,7 +4,14 @@ import { projectionReferencesMedia } from "./references";
 
 const projection = {
   blocks: [
-    { id: "b-1", kind: "paragraph", level: null, text: "Brief", updatedBy: null },
+    {
+      id: "b-1",
+      kind: "paragraph",
+      level: null,
+      text: "Brief",
+      updatedBy: null,
+      mediaId: null,
+    },
     {
       id: "b-2",
       kind: "mediaImage",

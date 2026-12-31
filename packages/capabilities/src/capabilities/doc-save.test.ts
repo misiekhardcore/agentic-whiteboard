@@ -34,6 +34,7 @@ const seedBlock = {
   level: null,
   text: "Existing text",
   updatedBy: null,
+  mediaId: null,
 };
 
 function roomOwner(): RoomOwnerPort {
