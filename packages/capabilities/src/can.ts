@@ -273,9 +273,10 @@ export function can(
 }
 
 export function workspacePermission(resource: WorkspaceResource): WorkspacePermission {
+  if (resource.archived) return "view";
   return resource.permission ?? "edit";
 }
 
 export function workspaceReadOnly(resource: WorkspaceResource): boolean {
-  return resource.archived || workspacePermission(resource) !== "edit";
+  return workspacePermission(resource) !== "edit";
 }

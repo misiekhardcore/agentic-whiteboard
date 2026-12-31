@@ -36,7 +36,7 @@ export function workspacesApp() {
         return c.json(reply.body, reply.status, NO_STORE);
       }
 
-      const permission = view.readOnly ? "read" : roomPermissionFor(view.permission ?? "edit");
+      const permission = roomPermissionFor(view.permission);
       const token = mintRoomToken({
         audience: "canvas",
         userId: session.actor.userId,

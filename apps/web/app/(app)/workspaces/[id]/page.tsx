@@ -1,6 +1,5 @@
 import { Alert, AlertDescription, AlertTitle } from "@konopskidev/ui/components/alert";
 import { Badge } from "@konopskidev/ui/components/badge";
-import { Button } from "@konopskidev/ui/components/button";
 import { Card } from "@konopskidev/ui/components/card";
 import { CHANGE_KEYS } from "@v2/contracts";
 import { headers } from "next/headers";
@@ -8,12 +7,9 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { CanvasBoard } from "./_components/CanvasBoardMount";
-import { DeleteWorkspaceForm } from "./_components/DeleteWorkspaceForm";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
-import { RenameWorkspaceForm } from "./_components/RenameWorkspaceForm";
-import { ShareWorkspaceControl } from "./_components/ShareWorkspaceControl";
-import { setArchivedAction } from "./actions";
+import { WorkspaceHeader } from "./_components/WorkspaceHeader";
 
 import { routes, signInPath } from "@/src/routes";
 import { readAgentHealth } from "@/src/server/agent-health";
@@ -45,14 +41,12 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
     message: "The workspace could not be read.",
   }));
 
-  const sharePromise = loadWorkspaceShare(id).catch(() => null);
-
   const [view, agent, docServiceUp, canvasServiceUp, shareLink] = await Promise.all([
     viewPromise,
     readAgentHealth(),
     probeDocService(docService),
     probeCanvasService(canvasService),
-    sharePromise,
+    loadWorkspaceShare(id),
   ]);
 
   if (view.state === "refused" && view.code === "not-found") notFound();
@@ -84,34 +78,15 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                   >
                     ← All workspaces
                   </Link>
-                  <h1 className="font-display text-h1">{view.title}</h1>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3">
                   {view.revision === null && (
                     <Badge variant="destructive">Document service unavailable</Badge>
                   )}
-
-                  <RenameWorkspaceForm
+                  <WorkspaceHeader
                     workspaceId={id}
-                    initialName={view.title}
+                    initialTitle={view.title}
                     readOnly={view.readOnly}
+                    shareLink={shareLink}
                   />
-
-                  {!view.readOnly && <ShareWorkspaceControl workspaceId={id} link={shareLink} />}
-
-                  <form action={setArchivedAction.bind(null, id, !view.readOnly)}>
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      size="sm"
-                      data-testid="workspace-archive"
-                    >
-                      {view.readOnly ? "Restore workspace" : "Archive workspace"}
-                    </Button>
-                  </form>
-
-                  <DeleteWorkspaceForm workspaceId={id} name={view.title} />
                 </div>
               </header>
 

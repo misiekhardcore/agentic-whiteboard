@@ -56,7 +56,9 @@ export async function deleteWorkspaceAction(workspaceId: string): Promise<void> 
   redirect(routes.workspaces);
 }
 
-export async function createShareLinkAction(workspaceId: string): Promise<ShareActionResult> {
+export async function createWorkspaceShareLinkAction(
+  workspaceId: string,
+): Promise<ShareActionResult> {
   const session = await requireActor();
   if (session === null) return { ok: false, error: "Sign in to share this workspace." };
 
@@ -70,7 +72,9 @@ export async function createShareLinkAction(workspaceId: string): Promise<ShareA
   return { ok: true, link: shareLinkView(result.link) };
 }
 
-export async function revokeShareLinkAction(workspaceId: string): Promise<ShareActionResult> {
+export async function revokeWorkspaceShareLinkAction(
+  workspaceId: string,
+): Promise<ShareActionResult> {
   const session = await requireActor();
   if (session === null) return { ok: false, error: "Sign in to share this workspace." };
 

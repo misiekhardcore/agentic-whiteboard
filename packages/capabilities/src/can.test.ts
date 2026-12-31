@@ -1,7 +1,7 @@
 import type { Actor } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
-import { can } from "./can";
+import { can, workspacePermission, workspaceReadOnly } from "./can";
 import type { WorkspaceAction } from "./can";
 
 const person = (organizationId: string, memberId = `member-${organizationId}`): Actor => ({
@@ -143,6 +143,20 @@ describe("can: workspace permission levels", () => {
     expect(can(person("org-2"), "workspace_share", workspace)).toBe(false);
     expect(can(person("org-2"), "workspace_read", workspace)).toBe(false);
     expect(can(person("org-2"), "workspace_write", workspace)).toBe(false);
+  });
+
+  it("reports an archived workspace as view-only", () => {
+    const archived = { organizationId: "org-1", archived: true };
+
+    expect(workspacePermission(archived)).toBe("view");
+    expect(workspaceReadOnly(archived)).toBe(true);
+  });
+
+  it("keeps an active editor's permission and write access", () => {
+    const active = { organizationId: "org-1", archived: false };
+
+    expect(workspacePermission(active)).toBe("edit");
+    expect(workspaceReadOnly(active)).toBe(false);
   });
 });
 

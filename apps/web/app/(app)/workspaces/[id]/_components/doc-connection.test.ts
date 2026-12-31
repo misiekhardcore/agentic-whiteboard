@@ -28,6 +28,19 @@ describe("requestDocConnection", () => {
     expect(seenUrl).toBe("/api/doc/ws%201/token");
   });
 
+  it("asks the typed share document token route when given a share token", async () => {
+    let seenUrl = "";
+    vi.stubGlobal("fetch", (input: string | URL | Request) => {
+      if (typeof input === "string") seenUrl = input;
+      else if (input instanceof URL) seenUrl = input.href;
+      else seenUrl = input.url;
+      return Promise.resolve(Response.json({ ...connection, readOnly: true }));
+    });
+
+    await expect(requestDocConnection("ws-1", "tok 1")).resolves.toMatchObject({ readOnly: true });
+    expect(seenUrl).toBe("/api/share/tok%201/doc/token");
+  });
+
   it("throws the status when the document token route refuses", async () => {
     vi.stubGlobal("fetch", () =>
       Promise.resolve(Response.json({ error: "Sign in." }, { status: 401 })),

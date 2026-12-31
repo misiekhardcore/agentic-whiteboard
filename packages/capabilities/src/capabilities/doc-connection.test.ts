@@ -59,7 +59,7 @@ describe("doc_connection", () => {
       ok: true,
       documentName: "doc-1",
       readOnly: true,
-      permission: "edit",
+      permission: "view",
     });
   });
 

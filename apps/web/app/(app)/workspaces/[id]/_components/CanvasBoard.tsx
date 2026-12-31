@@ -59,9 +59,10 @@ export function CanvasBoard({
               { init: { cache: "no-store" } },
             )
         : () =>
-            fetch(`/api/share/${encodeURIComponent(shareToken)}/canvas/token`, {
-              cache: "no-store",
-            });
+            apiClient().api.share[":token"].canvas.token.$get(
+              { param: { token: encodeURIComponent(shareToken) } },
+              { init: { cache: "no-store" } },
+            );
 
     const outcome = await apiOutcome(
       request,
@@ -90,7 +91,7 @@ export function CanvasBoard({
   }, [editor, resolvedTheme]);
 
   return (
-    <div ref={setContainer} className="relative h-[70dvh] min-h-[24rem] w-full">
+    <div ref={setContainer} className="relative isolate h-[70dvh] min-h-[24rem] w-full">
       <div className="absolute right-2 top-2 z-[600] flex items-center gap-1">
         <Button
           type="button"

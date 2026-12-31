@@ -83,7 +83,7 @@ describe("workspace_read", () => {
 
     const result = await invoke(readWorkspace, contextForArchived, { workspaceId: "ws-1" });
 
-    expect(result).toMatchObject({ ok: true, readOnly: true });
+    expect(result).toMatchObject({ ok: true, readOnly: true, permission: "view" });
   });
 
   it("keeps the workspace readable when the room owner is unreachable", async () => {

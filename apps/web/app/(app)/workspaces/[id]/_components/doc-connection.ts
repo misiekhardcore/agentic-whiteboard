@@ -49,9 +49,10 @@ export async function requestDocConnection(
             { init: { cache: "no-store" } },
           )
       : () =>
-          fetch(`/api/share/${encodeURIComponent(shareToken)}/doc/token`, {
-            cache: "no-store",
-          });
+          apiClient().api.share[":token"].doc.token.$get(
+            { param: { token: encodeURIComponent(shareToken) } },
+            { init: { cache: "no-store" } },
+          );
 
   const outcome = await apiOutcome(
     request,

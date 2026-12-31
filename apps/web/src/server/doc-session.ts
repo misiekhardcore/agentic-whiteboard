@@ -58,7 +58,7 @@ export async function loadDocSession({
   }
 
   const actor = session.actor;
-  const permission = result.readOnly ? "read" : roomPermissionFor(result.permission);
+  const permission = roomPermissionFor(result.permission);
   const token = mintRoomToken({
     audience: "doc",
     userId: userIdOf(actor),

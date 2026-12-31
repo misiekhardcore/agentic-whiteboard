@@ -17,7 +17,7 @@ import {
   createShareStore,
   createWorkspaceStore,
 } from "@v2/db";
-import type { ActivityStores, MediaStore, ShareStores, WorkspaceStore } from "@v2/db";
+import type { ActivityStores, MediaStore, WorkspaceStore } from "@v2/db";
 import { createRoomClient } from "@v2/room-client";
 import type { RoomService } from "@v2/room-client";
 
@@ -49,7 +49,6 @@ export type AppDependencies = {
 
 let store: WorkspaceStore | null = null;
 let mediaStore: MediaStore | null = null;
-let shareStore: ShareStores | null = null;
 let cached: AppDependencies | null = null;
 
 function asRoomService(service: { httpUrl: string; secret: string } | null): RoomService | null {
@@ -66,8 +65,7 @@ export function getDependencies(): AppDependencies {
   mediaStore = mediaRows;
 
   const activityStore = createActivityStore(databaseHandle);
-  const shares = shareStore ?? createShareStore(databaseHandle);
-  shareStore = shares;
+  const shares = createShareStore(databaseHandle);
 
   const workspaces: WorkspaceReader = workspaceStore;
 
