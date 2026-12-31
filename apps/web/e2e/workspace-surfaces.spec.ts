@@ -91,11 +91,13 @@ test("a workspace page keeps the agent panel on the right, acting on that worksp
   );
 
   const title = await page.getByRole("heading", { name: "Demo workspace" }).boundingBox();
-  const controls = await page.getByRole("button", { name: "Rename" }).boundingBox();
-  if (title === null || controls === null) throw new Error("the header has no boxes");
+  const menu = await page.getByRole("button", { name: "Workspace actions" }).boundingBox();
+  if (title === null || menu === null) throw new Error("the header has no boxes");
 
   expect(title.height).toBeLessThan(80);
-  expect(controls.y).toBeGreaterThan(title.y + title.height);
+  expect(menu.y).toBeLessThan(title.y + title.height);
+  expect(menu.y + menu.height).toBeGreaterThan(title.y);
+  expect(menu.x).toBeGreaterThan(title.x + title.width);
 
   await foldAndRestore(page);
   await keepScreenshot(page, "workspace-wide");
