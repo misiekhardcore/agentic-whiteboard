@@ -1,0 +1,40 @@
+name: docs-218-glossary
+
+on:
+  push:
+    paths:
+      - .github/workflows/docs-218-glossary.yml
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: docs/218-messages
+      - name: Add message terms
+        run: |
+          if ! grep -q '^## Messages$' docs/ubiquitous-language.md; then
+            cat >> docs/ubiquitous-language.md <<'EOF'
+
+## Messages
+
+| Term | Definition | Owner |
+| --- | --- | --- |
+| toast | A short-lived message for a one-time event, such as a success or a background refusal. A success closes after 4 seconds; an error stays until dismissed. | `apps/web` |
+| form error | An error tied to a form or one of its fields. It stays inline under the field or the form and never auto-dismisses. | `apps/web` |
+| banner | A message for a condition that is still true after a reload or blocks the page until the person acts. It stays until the condition changes. | `apps/web` |
+
+`notification` stays the name for #84's bell rows and is not a toast.
+EOF
+          fi
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/ubiquitous-language.md
+          git commit -m "docs: add message terms to ubiquitous language"
+          git push
