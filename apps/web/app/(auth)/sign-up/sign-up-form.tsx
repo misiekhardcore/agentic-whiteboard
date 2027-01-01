@@ -43,7 +43,7 @@ export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
             aria-describedby={nameError === undefined ? undefined : "name-error"}
             required
           />
-          {nameError !== undefined && <FieldError id="name-error">{nameError}</FieldError>}
+          <FieldError id="name-error">{nameError}</FieldError>
         </Field>
         <Field data-invalid={emailError !== undefined}>
           <FieldLabel htmlFor="email">Email</FieldLabel>
@@ -57,7 +57,7 @@ export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
             aria-describedby={emailError === undefined ? undefined : "email-error"}
             required
           />
-          {emailError !== undefined && <FieldError id="email-error">{emailError}</FieldError>}
+          <FieldError id="email-error">{emailError}</FieldError>
         </Field>
         <Field data-invalid={passwordError !== undefined}>
           <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -71,13 +71,11 @@ export function SignUpForm({ redirectTo }: { redirectTo?: string }) {
             required
           />
           <FieldDescription id="password-description">At least 8 characters.</FieldDescription>
-          {passwordError !== undefined && (
-            <FieldError id="password-error">{passwordError}</FieldError>
-          )}
+          <FieldError id="password-error">{passwordError}</FieldError>
         </Field>
       </FieldGroup>
 
-      {state.error !== null && <ErrorText>{state.error}</ErrorText>}
+      <ErrorText>{state.error}</ErrorText>
 
       <Button type="submit" disabled={pending} className="w-full">
         {!!pending && <Spinner />}

@@ -4,10 +4,10 @@ import { Button } from "@konopskidev/ui/components/button";
 import { toast } from "@konopskidev/ui/components/sonner";
 import { Spinner } from "@konopskidev/ui/components/spinner";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect } from "react";
+import { useActionState, useCallback } from "react";
 
 import { acceptInvitationAction } from "./actions";
-import { EMPTY_ACCEPT_INVITATION_FORM_STATE } from "./formState";
+import { EMPTY_ACCEPT_INVITATION_FORM_STATE, type AcceptInvitationFormState } from "./formState";
 
 import { routes } from "@/src/routes";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
@@ -20,24 +20,25 @@ export function AcceptInvitationForm({
   organizationName: string;
 }) {
   const router = useRouter();
-  const [state, formAction, pending] = useActionState(
-    acceptInvitationAction,
-    EMPTY_ACCEPT_INVITATION_FORM_STATE,
+  const submit = useCallback(
+    async (previous: AcceptInvitationFormState, formData: FormData) => {
+      const next = await acceptInvitationAction(previous, formData);
+      if (next.error === null) {
+        toast.success(`You joined ${organizationName}.`, {
+          id: `invite-accept:${invitationId}`,
+        });
+        router.push(routes.home);
+      }
+      return next;
+    },
+    [invitationId, organizationName, router],
   );
-
-  useEffect(() => {
-    if (state === EMPTY_ACCEPT_INVITATION_FORM_STATE || state.error !== null) return;
-
-    toast.success(`You joined ${organizationName}.`, {
-      id: `invite-accept:${invitationId}`,
-    });
-    router.push(routes.home);
-  }, [state, organizationName, invitationId, router]);
+  const [state, formAction, pending] = useActionState(submit, EMPTY_ACCEPT_INVITATION_FORM_STATE);
 
   return (
     <form action={formAction} className="stack">
       <input type="hidden" name="invitationId" value={invitationId} />
-      {state.error !== null && <ErrorText>{state.error}</ErrorText>}
+      <ErrorText>{state.error}</ErrorText>
       <Button type="submit" disabled={pending} className="w-full">
         {!!pending && <Spinner />}
         {pending ? "Joining…" : "Accept invitation"}

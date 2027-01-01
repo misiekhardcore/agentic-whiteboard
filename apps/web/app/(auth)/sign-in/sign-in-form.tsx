@@ -35,7 +35,7 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
             aria-describedby={emailError === undefined ? undefined : "email-error"}
             required
           />
-          {emailError !== undefined && <FieldError id="email-error">{emailError}</FieldError>}
+          <FieldError id="email-error">{emailError}</FieldError>
         </Field>
         <Field data-invalid={passwordError !== undefined}>
           <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -47,13 +47,11 @@ export function SignInForm({ redirectTo }: { redirectTo?: string }) {
             aria-describedby={passwordError === undefined ? undefined : "password-error"}
             required
           />
-          {passwordError !== undefined && (
-            <FieldError id="password-error">{passwordError}</FieldError>
-          )}
+          <FieldError id="password-error">{passwordError}</FieldError>
         </Field>
       </FieldGroup>
 
-      {state.error !== null && <ErrorText>{state.error}</ErrorText>}
+      <ErrorText>{state.error}</ErrorText>
 
       <Button type="submit" disabled={pending} className="w-full">
         {!!pending && <Spinner />}
