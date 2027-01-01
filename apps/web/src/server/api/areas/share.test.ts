@@ -106,17 +106,13 @@ describe("share token endpoints", () => {
   it("answer 404 when the token names a revoked workspace", async () => {
     state.workspace = null;
 
-    const response = await app.fetch(
-      new Request("http://app.test/api/share/live-token/doc/token"),
-    );
+    const response = await app.fetch(new Request("http://app.test/api/share/live-token/doc/token"));
 
     expect(response.status).toBe(404);
   });
 
   it("mint a short-lived read-only token only for the workspace document room", async () => {
-    const response = await app.fetch(
-      new Request("http://app.test/api/share/live-token/doc/token"),
-    );
+    const response = await app.fetch(new Request("http://app.test/api/share/live-token/doc/token"));
 
     expect(response.status).toBe(200);
     const body = (await response.json()) as {
