@@ -10,15 +10,14 @@ import {
   DialogTitle,
 } from "@konopskidev/ui/components/dialog";
 import { Copy, Link2, Trash2 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 
 import { createWorkspaceShareLinkAction, revokeWorkspaceShareLinkAction } from "../actions";
 
 import { ShareStateLine } from "./ShareStateLine";
 
 import type { WorkspaceShareLink } from "@/src/server/workspace-share";
-
-type ShareResult = { ok: true; link: WorkspaceShareLink | null } | { ok: false; error: string };
+import { useActionRunner } from "@/src/ui/useActionRunner";
 
 export function ShareWorkspaceDialog({
   workspaceId,
@@ -34,19 +33,21 @@ export function ShareWorkspaceDialog({
   const [current, setCurrent] = useState<WorkspaceShareLink | null>(link);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const { pending, run } = useActionRunner(setError);
 
-  function run(change: () => Promise<ShareResult>): void {
+  function applyLink(result: { link: WorkspaceShareLink | null }): void {
+    setCurrent(result.link);
+    setCopied(false);
+  }
+
+  function create(): void {
     setError(null);
-    startTransition(async () => {
-      const result = await change();
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setCurrent(result.link);
-      setCopied(false);
-    });
+    run(() => createWorkspaceShareLinkAction(workspaceId), applyLink);
+  }
+
+  function revoke(): void {
+    setError(null);
+    run(() => revokeWorkspaceShareLinkAction(workspaceId), applyLink);
   }
 
   function copy(): void {
@@ -81,28 +82,13 @@ export function ShareWorkspaceDialog({
                 <Copy aria-hidden />
                 Copy link
               </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={() => run(() => revokeWorkspaceShareLinkAction(workspaceId))}
-                disabled={pending}
-              >
+              <Button type="button" variant="destructive" onClick={revoke} disabled={pending}>
                 <Trash2 aria-hidden />
                 Revoke
               </Button>
             </>
           ) : (
-            <Button
-              type="button"
-              onClick={() =>
-                run(() =>
-                  createWorkspaceShareLinkAction(workspaceId).then((result) =>
-                    result.ok ? { ok: true, link: result.link } : result,
-                  ),
-                )
-              }
-              disabled={pending}
-            >
+            <Button type="button" onClick={create} disabled={pending}>
               <Link2 aria-hidden />
               Create link
             </Button>
