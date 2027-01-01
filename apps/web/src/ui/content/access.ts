@@ -1,3 +1,4 @@
+import { workspaceReadOnly } from "@v2/contracts";
 import type { WorkspacePermission } from "@v2/contracts";
 
 export type ContentAccess =
@@ -14,7 +15,10 @@ export function contentPermission(access: ContentAccess): WorkspacePermission {
 }
 
 export function contentReadOnly(access: ContentAccess): boolean {
-  return access.kind === "share" || access.archived || access.permission !== "edit";
+  return workspaceReadOnly({
+    permission: contentPermission(access),
+    archived: access.kind === "workspace" && access.archived,
+  });
 }
 
 export function workspaceMediaUrl(mediaId: string): string {

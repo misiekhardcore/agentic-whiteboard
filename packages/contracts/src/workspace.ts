@@ -36,3 +36,10 @@ export function workspacePermissionSatisfies(
 export function roomPermissionFor(permission: WorkspacePermission): "read" | "write" {
   return permission === "edit" ? "write" : "read";
 }
+
+export function workspaceReadOnly(resource: {
+  permission: WorkspacePermission;
+  archived: boolean;
+}): boolean {
+  return resource.archived || resource.permission !== "edit";
+}

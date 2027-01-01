@@ -51,7 +51,7 @@ export const docRead = defineDocCapability<
     limit: z.number().int().min(1).max(MAX_READ_PAGE).optional(),
     cursor: z.string().min(1).optional(),
   }),
-  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_read"),
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "doc_read"),
   run: async (context, input, workspace) => {
     let snapshot: Snapshot;
     try {

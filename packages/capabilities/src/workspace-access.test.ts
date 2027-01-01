@@ -1,7 +1,7 @@
 import type { Actor } from "@v2/contracts";
+import { workspaceReadOnly } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
-import { workspaceReadOnly } from "./can";
 import type { WorkspaceRecord } from "./context";
 import { sharedWorkspaceAccess, workspaceAccessFor } from "./workspace-access";
 

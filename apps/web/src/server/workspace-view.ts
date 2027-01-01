@@ -9,7 +9,6 @@ export type WorkspaceView =
       state: "ready";
       title: string;
       revision: string | null;
-      readOnly: boolean;
       permission: WorkspacePermission;
       archived: boolean;
     }
@@ -30,7 +29,6 @@ export async function loadWorkspaceView(
     state: "ready",
     title: result.title,
     revision: result.revision,
-    readOnly: result.readOnly,
     permission: result.permission,
     archived: result.archived,
   };

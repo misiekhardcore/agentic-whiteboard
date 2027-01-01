@@ -5,6 +5,7 @@ import {
   roomPermissionFor,
   WORKSPACE_PERMISSIONS,
   workspacePermissionSatisfies,
+  workspaceReadOnly,
 } from "./workspace";
 
 describe("workspace permissions", () => {
@@ -29,5 +30,12 @@ describe("workspace permissions", () => {
     expect(roomPermissionFor("edit")).toBe("write");
     expect(roomPermissionFor("share")).toBe("read");
     expect(roomPermissionFor("view")).toBe("read");
+  });
+
+  it("derives read-only state from the held permission and archive state", () => {
+    expect(workspaceReadOnly({ permission: "edit", archived: false })).toBe(false);
+    expect(workspaceReadOnly({ permission: "edit", archived: true })).toBe(true);
+    expect(workspaceReadOnly({ permission: "share", archived: false })).toBe(true);
+    expect(workspaceReadOnly({ permission: "view", archived: false })).toBe(true);
   });
 });

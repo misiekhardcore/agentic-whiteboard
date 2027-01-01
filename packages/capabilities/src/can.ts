@@ -3,17 +3,20 @@ import { workspacePermissionSatisfies } from "@v2/contracts";
 
 type Caller = Actor["type"];
 
+export type SharePrincipal = {
+  type: "share";
+  organizationId: string;
+};
+
+export type Principal = Actor | SharePrincipal;
+
 export const WORKSPACE_ACTIONS = ["workspace_read", "workspace_share", "workspace_write"] as const;
 
 export type WorkspaceAction = (typeof WORKSPACE_ACTIONS)[number];
 
 export const DOC_ACTIONS = ["doc_read", "doc_write"] as const;
 
-export type DocAction = (typeof DOC_ACTIONS)[number];
-
 export const CANVAS_ACTIONS = ["canvas_read", "canvas_write"] as const;
-
-export type CanvasAction = (typeof CANVAS_ACTIONS)[number];
 
 export const CONTENT_ACTIONS = [...DOC_ACTIONS, ...CANVAS_ACTIONS] as const;
 
@@ -24,8 +27,6 @@ export type WorkspaceResource = {
   archived: boolean;
   permission: WorkspacePermission;
 };
-
-export type ContentResource = WorkspaceResource;
 
 export const ORGANIZATION_ACTIONS = [
   "member_read",
@@ -88,81 +89,39 @@ export type OrganizationResource = {
   assignedRole?: Role;
 };
 
-type Policy = (actor: Actor, resource: WorkspaceResource) => boolean;
-type ContentPolicy = (actor: Actor, resource: ContentResource) => boolean;
-type OrganizationPolicy = (actor: Actor, resource: OrganizationResource) => boolean;
-type PersonPolicy = (actor: Actor, resource: PersonResource) => boolean;
-type BillingPolicy = (actor: Actor, resource: BillingResource) => boolean;
-type ThreadPolicy = (actor: Actor, resource: ThreadResource) => boolean;
-type MediaPolicy = (actor: Actor, resource: MediaResource) => boolean;
+type WorkspacePolicy = (principal: Principal, resource: WorkspaceResource) => boolean;
+type Policy<Resource> = (actor: Actor, resource: Resource) => boolean;
 
-const POLICY: Record<WorkspaceAction, Record<Caller, Policy>> = {
-  workspace_read: {
-    user: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "view"),
-    agent: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "view"),
-  },
-  workspace_share: {
-    user: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "share"),
-    agent: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "share"),
-  },
-  workspace_write: {
-    user: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "edit"),
-    agent: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "edit"),
-  },
+function workspacePermissionPolicy(required: WorkspacePermission): WorkspacePolicy {
+  return (principal, resource) =>
+    principal.organizationId === resource.organizationId &&
+    workspacePermissionSatisfies(
+      principal.type === "share" ? "view" : resource.permission,
+      required,
+    );
+}
+
+const WORKSPACE_POLICY: Record<WorkspaceAction, WorkspacePolicy> = {
+  workspace_read: workspacePermissionPolicy("view"),
+  workspace_share: workspacePermissionPolicy("share"),
+  workspace_write: workspacePermissionPolicy("edit"),
 };
 
-const CONTENT_POLICY: Record<ContentAction, Record<Caller, ContentPolicy>> = {
-  doc_read: {
-    user: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "view"),
-    agent: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "view"),
-  },
-  doc_write: {
-    user: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "edit"),
-    agent: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "edit"),
-  },
-  canvas_read: {
-    user: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "view"),
-    agent: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "view"),
-  },
-  canvas_write: {
-    user: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "edit"),
-    agent: (actor, resource) =>
-      actor.organizationId === resource.organizationId &&
-      workspacePermissionSatisfies(resource.permission, "edit"),
-  },
+const CONTENT_POLICY: Record<ContentAction, WorkspacePolicy> = {
+  doc_read: workspacePermissionPolicy("view"),
+  doc_write: workspacePermissionPolicy("edit"),
+  canvas_read: workspacePermissionPolicy("view"),
+  canvas_write: workspacePermissionPolicy("edit"),
 };
 
 function manager(role: Role): boolean {
   return role === "owner" || role === "admin";
 }
 
-const ORGANIZATION_POLICY: Record<OrganizationAction, Record<Caller, OrganizationPolicy>> = {
+const ORGANIZATION_POLICY: Record<
+  OrganizationAction,
+  Record<Caller, Policy<OrganizationResource>>
+> = {
   member_read: {
     user: (actor, resource) => actor.type === "user" && manager(resource.role),
     agent: () => false,
@@ -209,7 +168,7 @@ const ORGANIZATION_POLICY: Record<OrganizationAction, Record<Caller, Organizatio
   },
 };
 
-const PERSON_POLICY: Record<PersonAction, Record<Caller, PersonPolicy>> = {
+const PERSON_POLICY: Record<PersonAction, Record<Caller, Policy<PersonResource>>> = {
   profile_update: {
     user: (actor, resource) => actor.type === "user" && actor.userId === resource.userId,
     agent: () => false,
@@ -228,7 +187,7 @@ const PERSON_POLICY: Record<PersonAction, Record<Caller, PersonPolicy>> = {
   },
 };
 
-const BILLING_POLICY: Record<BillingAction, Record<Caller, BillingPolicy>> = {
+const BILLING_POLICY: Record<BillingAction, Record<Caller, Policy<BillingResource>>> = {
   billing_read: {
     user: (actor, resource) =>
       resource.ownerType === "person"
@@ -245,7 +204,7 @@ const BILLING_POLICY: Record<BillingAction, Record<Caller, BillingPolicy>> = {
   },
 };
 
-const THREAD_POLICY: Record<ThreadAction, Record<Caller, ThreadPolicy>> = {
+const THREAD_POLICY: Record<ThreadAction, Record<Caller, Policy<ThreadResource>>> = {
   thread_read: {
     user: (actor, resource) => actor.type === "user" && actor.memberId === resource.memberId,
     agent: () => false,
@@ -256,7 +215,7 @@ const THREAD_POLICY: Record<ThreadAction, Record<Caller, ThreadPolicy>> = {
   },
 };
 
-const MEDIA_POLICY: Record<MediaAction, Record<Caller, MediaPolicy>> = {
+const MEDIA_POLICY: Record<MediaAction, Record<Caller, Policy<MediaResource>>> = {
   media_read: {
     user: (actor, resource) =>
       actor.organizationId === resource.organizationId ||
@@ -269,8 +228,11 @@ const MEDIA_POLICY: Record<MediaAction, Record<Caller, MediaPolicy>> = {
   },
 };
 
-export function can(actor: Actor, action: WorkspaceAction, resource: WorkspaceResource): boolean;
-export function can(actor: Actor, action: ContentAction, resource: ContentResource): boolean;
+export function can(
+  principal: Principal,
+  action: WorkspaceAction | ContentAction,
+  resource: WorkspaceResource,
+): boolean;
 export function can(actor: Actor, action: MediaAction, resource: MediaResource): boolean;
 export function can(
   actor: Actor,
@@ -281,7 +243,7 @@ export function can(actor: Actor, action: BillingAction, resource: BillingResour
 export function can(actor: Actor, action: ThreadAction, resource: ThreadResource): boolean;
 export function can(actor: Actor, action: PersonAction, resource: PersonResource): boolean;
 export function can(
-  actor: Actor,
+  principal: Principal,
   action:
     | WorkspaceAction
     | ContentAction
@@ -298,6 +260,17 @@ export function can(
     | MediaResource
     | PersonResource,
 ): boolean {
+  if ((CONTENT_ACTIONS as readonly string[]).includes(action)) {
+    return CONTENT_POLICY[action as ContentAction](principal, resource as WorkspaceResource);
+  }
+
+  if ((WORKSPACE_ACTIONS as readonly string[]).includes(action)) {
+    return WORKSPACE_POLICY[action as WorkspaceAction](principal, resource as WorkspaceResource);
+  }
+
+  if (principal.type === "share") return false;
+
+  const actor = principal;
   const caller = actor.type;
 
   if ((PERSON_ACTIONS as readonly string[]).includes(action)) {
@@ -308,10 +281,6 @@ export function can(
     return MEDIA_POLICY[action as MediaAction][caller](actor, resource as MediaResource);
   }
 
-  if ((CONTENT_ACTIONS as readonly string[]).includes(action)) {
-    return CONTENT_POLICY[action as ContentAction][caller](actor, resource as ContentResource);
-  }
-
   if ((THREAD_ACTIONS as readonly string[]).includes(action)) {
     return THREAD_POLICY[action as ThreadAction][caller](actor, resource as ThreadResource);
   }
@@ -320,16 +289,8 @@ export function can(
     return BILLING_POLICY[action as BillingAction][caller](actor, resource as BillingResource);
   }
 
-  if ((ORGANIZATION_ACTIONS as readonly string[]).includes(action)) {
-    return ORGANIZATION_POLICY[action as OrganizationAction][caller](
-      actor,
-      resource as OrganizationResource,
-    );
-  }
-
-  return POLICY[action as WorkspaceAction][caller](actor, resource as WorkspaceResource);
-}
-
-export function workspaceReadOnly(resource: WorkspaceResource): boolean {
-  return resource.archived || resource.permission !== "edit";
+  return ORGANIZATION_POLICY[action as OrganizationAction][caller](
+    actor,
+    resource as OrganizationResource,
+  );
 }

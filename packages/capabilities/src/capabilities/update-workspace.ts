@@ -6,9 +6,9 @@ import { auditSubjectOf } from "../audit";
 import type { WorkspaceRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
+import { authorizedWorkspace } from "../workspace-access";
 
 import { WORKSPACE_DESCRIPTION_MAX, WORKSPACE_NAME_MAX } from "./workspace-fields";
-import { authorizeWorkspaceWrite } from "./workspace-write";
 
 export const updateWorkspace = defineCapability<
   {
@@ -29,7 +29,7 @@ export const updateWorkspace = defineCapability<
     description: z.string().trim().max(WORKSPACE_DESCRIPTION_MAX).nullable().optional(),
     status: z.enum(WORKSPACE_STATUSES).optional(),
   }),
-  authorize: async (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_write"),
   run: async (context, input, workspace) => {
     if (input.name === undefined && input.description === undefined && input.status === undefined) {
       return refusal("invalid-input", "Name a field to change: name, description or status.");

@@ -6,9 +6,9 @@ import type { ReadyContext } from "../absent-ports";
 import type { WorkspaceAccess, WorkspaceRecord } from "../context";
 import { defineCanvasCapability } from "../define";
 import { refusal, roomRefusal, success } from "../result";
+import { authorizedWorkspace } from "../workspace-access";
 
 import { idempotencyKeySchema } from "./doc-write";
-import { authorizeWorkspaceWrite } from "./workspace-write";
 
 export const shapeIdSchema = z.string().regex(/^(shape:)?[A-Za-z0-9_-]{1,120}$/);
 
@@ -190,7 +190,7 @@ function writeVerb<Input extends VerbKeys, Shape extends z.ZodRawShape>(spec: {
     name: spec.name,
     description: spec.description,
     input: spec.input,
-    authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
+    authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "canvas_write"),
     run: async (context, input, workspace) => {
       const result = await applyCanvasVerb(context, workspace, {
         idempotencyKey: input.idempotencyKey,

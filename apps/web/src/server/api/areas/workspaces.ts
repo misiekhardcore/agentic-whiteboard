@@ -1,5 +1,5 @@
 import type { CanvasAppType } from "@v2/collab/app-type";
-import { IDEMPOTENCY_KEY_PATTERN, isRecord, mintRoomToken, roomPermissionFor } from "@v2/contracts";
+import { IDEMPOTENCY_KEY_PATTERN, isRecord } from "@v2/contracts";
 import { createApp, refusalHttp } from "@v2/http/app";
 import { createClient } from "@v2/http/client";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -8,6 +8,7 @@ import { jsonBody } from "../body";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
 import { requireActor } from "@/src/server/identity/actor";
+import { mintWorkspaceRoomToken } from "@/src/server/room-token";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
@@ -36,19 +37,18 @@ export function workspacesApp() {
         return c.json(reply.body, reply.status, NO_STORE);
       }
 
-      const permission = roomPermissionFor(view.permission);
-      const token = mintRoomToken({
+      const { token, readOnly } = mintWorkspaceRoomToken({
         audience: "canvas",
+        secret: canvasService.secret,
         userId: session.actor.userId,
         roomId: workspaceId,
         organizationId: session.actor.organizationId,
-        permission,
-        readOnly: view.readOnly,
-        secret: canvasService.secret,
+        permission: view.permission,
+        archived: view.archived,
       });
 
       return c.json(
-        { url: canvasService.wsUrl, token, readOnly: view.readOnly },
+        { url: canvasService.wsUrl, token, readOnly },
         { headers: { "cache-control": "no-store" } },
       );
     })

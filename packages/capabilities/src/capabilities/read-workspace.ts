@@ -2,7 +2,6 @@ import { RoomOwnerError } from "@v2/contracts";
 import type { WorkspacePermission } from "@v2/contracts";
 import { z } from "zod";
 
-import { workspaceReadOnly } from "../can";
 import type { WorkspaceAccess } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
@@ -19,14 +18,13 @@ export const readWorkspace = defineCapability<
   {
     title: string;
     revision: string | null;
-    readOnly: boolean;
     permission: WorkspacePermission;
     archived: boolean;
   },
   WorkspaceAccess
 >({
   name: "workspace_read",
-  description: "Read a workspace's name, document revision and read-only state.",
+  description: "Read a workspace's name, document revision, permission and archive state.",
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_read"),
   run: async (context, _input, workspace) => {
@@ -52,7 +50,6 @@ export const readWorkspace = defineCapability<
     return success({
       title: workspace.name,
       revision,
-      readOnly: workspaceReadOnly(workspace),
       permission: workspace.permission,
       archived: workspace.archived,
     });

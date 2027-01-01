@@ -5,8 +5,7 @@ import { AGENT_ANSWERS, AGENT_CALL } from "../agent-answer";
 import type { WorkspaceAccess } from "../context";
 import { defineDocCapability } from "../define";
 import { refusal, roomRefusal, success } from "../result";
-
-import { authorizeWorkspaceWrite } from "./workspace-write";
+import { authorizedWorkspace } from "../workspace-access";
 
 export const docSave = defineDocCapability<
   { workspaceId: string },
@@ -21,7 +20,7 @@ export const docSave = defineDocCapability<
   authorize: (context, input) =>
     context.actor.type === "agent"
       ? AGENT_CALL
-      : authorizeWorkspaceWrite(context, input.workspaceId),
+      : authorizedWorkspace(context, input.workspaceId, "doc_write"),
   run: async (context, _input, workspace) => {
     if (workspace === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS["doc_save"]);
 

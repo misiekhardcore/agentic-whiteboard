@@ -65,15 +65,13 @@ export {
   PERSON_ACTIONS,
   THREAD_ACTIONS,
   WORKSPACE_ACTIONS,
-  workspaceReadOnly,
 } from "./can";
 export type {
-  CanvasAction,
   ContentAction,
-  ContentResource,
-  DocAction,
   OrganizationAction,
   OrganizationResource,
+  Principal,
+  SharePrincipal,
   BillingAction,
   BillingResource,
   MediaAction,

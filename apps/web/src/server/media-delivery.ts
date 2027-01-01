@@ -3,12 +3,12 @@ import type { MediaStoragePort } from "@v2/contracts";
 
 const NO_STORE = { "cache-control": "no-store" } as const;
 
-export type StoredMedia = {
+type StoredMedia = {
   contentType: string;
   body: ReadableStream<Uint8Array>;
 };
 
-export function mediaResponse(media: StoredMedia): Response {
+function mediaResponse(media: StoredMedia): Response {
   return new Response(media.body, {
     headers: {
       "content-type": media.contentType,
@@ -20,17 +20,19 @@ export function mediaResponse(media: StoredMedia): Response {
   });
 }
 
-export function mediaNotFound(): Response {
+function mediaNotFound(): Response {
   return Response.json(
     { error: "That image could not be found." },
     { status: 404, headers: NO_STORE },
   );
 }
 
-export async function deliverStoredMedia(
+export async function deliverMedia(
   media: MediaStoragePort | undefined,
-  row: { storageKey: string; contentType: string },
+  row: { storageKey: string; contentType: string } | null,
 ): Promise<Response> {
+  if (row === null) return mediaNotFound();
+
   if (media === undefined) {
     return Response.json(
       { error: "This deployment does not store media." },

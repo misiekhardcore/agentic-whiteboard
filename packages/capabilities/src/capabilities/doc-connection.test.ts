@@ -43,8 +43,8 @@ describe("doc_connection", () => {
     expect(result).toEqual({
       ok: true,
       documentName: "doc-1",
-      readOnly: false,
       permission: "edit",
+      archived: false,
     });
   });
 
@@ -58,8 +58,8 @@ describe("doc_connection", () => {
     expect(result).toEqual({
       ok: true,
       documentName: "doc-1",
-      readOnly: true,
       permission: "edit",
+      archived: true,
     });
   });
 

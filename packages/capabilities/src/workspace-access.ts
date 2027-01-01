@@ -2,7 +2,7 @@ import type { Actor } from "@v2/contracts";
 
 import type { ReadyContext } from "./absent-ports";
 import { can } from "./can";
-import type { WorkspaceAction, WorkspaceResource } from "./can";
+import type { ContentAction, WorkspaceAction, WorkspaceResource } from "./can";
 import type { WorkspaceAccess, WorkspaceRecord } from "./context";
 
 export function workspaceAccessFor(
@@ -25,7 +25,7 @@ export function organizationWorkspaceResource(actor: Actor): WorkspaceResource {
 export async function authorizedWorkspace(
   context: ReadyContext,
   workspaceId: string,
-  action: WorkspaceAction,
+  action: WorkspaceAction | ContentAction,
 ): Promise<WorkspaceAccess | null> {
   const workspace = await context.workspaces.findById(workspaceId);
   if (workspace === null) return null;

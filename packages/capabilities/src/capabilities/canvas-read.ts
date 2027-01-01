@@ -113,7 +113,7 @@ export const canvasRead = defineCanvasCapability<
   name: "canvas_read",
   description: "Read canvas shapes in z-order with the ids the write verbs take.",
   input: z.object({ workspaceId: z.string().min(1) }),
-  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_read"),
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "canvas_read"),
   run: async (context, _input, workspace) => {
     let snapshot: Snapshot;
     try {

@@ -195,6 +195,7 @@ export {
   WORKSPACE_STATUSES,
   WORKSPACE_SURFACES,
   workspacePermissionSatisfies,
+  workspaceReadOnly,
 } from "./workspace";
 export type { WorkspacePermission, WorkspaceStatus, WorkspaceSurface } from "./workspace";
 export type { RoomAudience, RoomPermission, RoomTokenClaims } from "./room-token";

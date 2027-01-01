@@ -6,8 +6,7 @@ import { auditSubjectOf } from "../audit";
 import type { WorkspaceAccess } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
-
-import { authorizeWorkspaceWrite } from "./workspace-write";
+import { authorizedWorkspace } from "../workspace-access";
 
 export const moveWorkspace = defineCapability<
   {
@@ -28,7 +27,7 @@ export const moveWorkspace = defineCapability<
     previousId: z.string().min(1).nullable().optional(),
     nextId: z.string().min(1).nullable().optional(),
   }),
-  authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_write"),
   run: async (context, input, workspace) => {
     if (workspace.archived) {
       return refusal("read-only", "This workspace is archived, so its card cannot move.", {

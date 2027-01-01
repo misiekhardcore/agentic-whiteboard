@@ -1,7 +1,7 @@
 import { Alert, AlertDescription, AlertTitle } from "@konopskidev/ui/components/alert";
 import { Badge } from "@konopskidev/ui/components/badge";
 import { Card } from "@konopskidev/ui/components/card";
-import { CHANGE_KEYS } from "@v2/contracts";
+import { CHANGE_KEYS, workspaceReadOnly } from "@v2/contracts";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -54,6 +54,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
 
   const agentContext =
     view.state === "ready" ? { workspaceId: id, workspaceName: view.title } : null;
+  const readOnly = view.state === "ready" ? workspaceReadOnly(view) : false;
   const agentLine = agent.status === "up" ? `up · ${agent.service}` : `down · ${agent.detail}`;
 
   return (
@@ -92,14 +93,14 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                   <WorkspaceHeader
                     workspaceId={id}
                     initialTitle={view.title}
-                    readOnly={view.readOnly}
+                    readOnly={readOnly}
                     shareLink={shareLink}
                   />
                 </div>
               </header>
 
               <div className="stack pt-6">
-                {!!view.readOnly && (
+                {!!readOnly && (
                   <Alert variant="destructive" className="banner">
                     <AlertTitle>This workspace is archived</AlertTitle>
                     <AlertDescription>
