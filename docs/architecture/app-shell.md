@@ -12,13 +12,14 @@ for the shell every other surface renders inside, and for the index that answers
 "what do I have".
 
 v2's workspace row carried only its name, document room and archive time, so the
-index had no stage, preview text and no activity to show. The board (#87) is
+index had no stage, no preview text and no activity to show. The board (#87) is
 the same data in stage columns; the bell (#84), tasks (#84), billing (#96),
 profile and the organization switcher (#95) and live delivery (#104) are separate
 slices. This slice must leave the seams each one mounts into without pretending
 to ship them.
 
 ## Decisions
+
 | Area              | Decision                                                                                                                                            | Why                                                                                                                                              |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | One layout        | `app/(app)/layout.tsx` resolves the actor and mounts `AppShell`; no page renders a header, navigation or organization                                     | A container each page opts into drifts; the shell is one edit and every new route inherits it.                                                   |
@@ -38,15 +39,16 @@ Nothing adds or removes a surface, so the index never reads a content room to an
 | Search            | Client-side over the page's rows, with a pure matcher that folds case, combining marks and non-decomposing letters (Polish `ł`, Nordic `ø`)          | Typing should not cost a request, and "café" must find "cafe"; the matcher is a unit, not a query the database has to reproduce.                  |
 | Missing and error | `notFound()` renders a workspace not-found page with a link to the index; `(app)/error.tsx` retries from inside the shell                           | A missing id is a page, not an exception, and retrying must not lose the session the shell already resolved.                                      |
 | Loading           | `workspaces/[id]/loading.tsx` renders the page's real frame                                                                                          | A skeleton of the thing that is arriving is orientation; a spinner on a blank screen is not.                                                      |
-| Keyboard          | A skip link first in the tab order, `main` as the focus target, a global `:focus-visible` ring, one tab stop per card                                 | The shell is reachable without a pointer, and no overlay is open to trap focus.                                                                   |
+| Keyboard          | A skip link first in the tab order, `main` as the focus target, a global `:focus-visible` ring, one tab stop per card                                | The shell is reachable without a pointer, and no overlay is open to trap focus.                                                                   |
 
 ## Consequences
+
 - A new signed-in route is a page and a routes-table entry; it does not grow the
   shell.
 - The navigation cannot show a link a role may not follow, and the capability
   still refuses the URL if it is typed.
 - `workspace.status`, `workspace.description` and `workspace_activity` are the
-board's and activity slice's starting point; neither has to invent a second
+  board's and activity slice's starting point; neither has to invent a second
   index or a second timestamp.
 - The index's newest-activity query is one extra statement per page, not one per
   card.
@@ -54,6 +56,7 @@ board's and activity slice's starting point; neither has to invent a second
   decision, not a hidden query parameter.
 
 ## Deferred
+
 - Tasks, Activity (the page) and Billing navigation items and their routes:
   #84, #87 and #96 own those surfaces, and the shell never links a page that
   would 404.
@@ -66,8 +69,7 @@ board's and activity slice's starting point; neither has to invent a second
 
 The index first answered `surfaces: ["doc"]` as a placeholder until the canvas
 slice existed. The canvas now ships: its room is the workspace id, on demand, so
-there is no row that could add or remove it.
-Every workspace therefore reports
+there is no row that could add or remove it. Every workspace therefore reports
 both `doc` and `canvas`, and the rule lives in `@v2/db` beside the index read
 rather than in a literal another surface has to remember.
 
@@ -84,8 +86,7 @@ still gets the default name, because a run names a workspace for its own reason.
 ## Revision 2026-12-10: the agent panel keeps its place while the page scrolls
 
 The panel first sat in the scrolling `main` with `position: sticky` and the
-viewport's height.
-But the row that holds it was clamped to the height of
+viewport's height. But the row that holds it was clamped to the height of
 `main`, and the page inside it overflowed, so the sticky box had no room to
 move and scrolled away with the content: at the end of a workspace the panel's
 composer sat below the fold.
