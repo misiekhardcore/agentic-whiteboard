@@ -10,15 +10,15 @@ import {
 } from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
 import { Spinner } from "@konopskidev/ui/components/spinner";
-import { useActionState } from "react";
 
 import { resetPasswordAction } from "../actions";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function ResetPasswordForm({ token }: { token: string }) {
-  const [state, formAction, pending] = useActionState(
+  const [state, formAction, pending] = useFormAction(
     resetPasswordAction,
     initialFormState({ password: "" }),
   );

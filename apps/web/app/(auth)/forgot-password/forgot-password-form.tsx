@@ -7,18 +7,15 @@ import { toast } from "@konopskidev/ui/components/sonner";
 import { Spinner } from "@konopskidev/ui/components/spinner";
 
 import { requestPasswordResetAction } from "../actions";
-import type { RequestPasswordResetFormState } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
 import { useFormAction } from "@/src/ui/forms/useFormAction";
 
-const INITIAL_STATE: RequestPasswordResetFormState = initialFormState({ email: "" });
-
 export function ForgotPasswordForm() {
   const [state, formAction, pending] = useFormAction(
     requestPasswordResetAction,
-    INITIAL_STATE,
+    initialFormState({ email: "" }),
     (result) => {
       toast.success("If that address has an account, a reset link is on its way.", {
         id: `password-reset:${result.values.email}`,

@@ -6,10 +6,10 @@ import { Spinner } from "@konopskidev/ui/components/spinner";
 import { useRouter } from "next/navigation";
 
 import { acceptInvitationAction } from "./actions";
-import { EMPTY_ACCEPT_INVITATION_FORM_STATE } from "./formState";
 
 import { routes } from "@/src/routes";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { initialFormState } from "@/src/ui/forms/formState";
 import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function AcceptInvitationForm({
@@ -22,7 +22,7 @@ export function AcceptInvitationForm({
   const router = useRouter();
   const [state, formAction, pending] = useFormAction(
     acceptInvitationAction,
-    EMPTY_ACCEPT_INVITATION_FORM_STATE,
+    initialFormState({ invitationId: "" }),
     () => {
       toast.success(`You joined ${organizationName}.`, {
         id: `invite-accept:${invitationId}`,
