@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { enterDemoWorkspace, queryDb, signUpWithEmail } from "./support";
+import { enterDemoWorkspace, queryDb, signUpWithEmail, toast } from "./support";
 
 test("the invited person joins once and a second acceptance is refused", async ({
   page,
@@ -32,6 +32,7 @@ test("the invited person joins once and a second acceptance is refused", async (
 
     await inviteePage.getByRole("button", { name: "Accept invitation" }).click();
     await inviteePage.waitForURL((url) => url.pathname === "/dashboard");
+    await expect(toast(inviteePage, "You joined Demo organization.")).toBeVisible();
 
     const members = await queryDb<{ role: string }>(
       `select m.role from member m

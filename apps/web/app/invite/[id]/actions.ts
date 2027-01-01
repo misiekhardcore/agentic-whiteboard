@@ -8,6 +8,7 @@ import type { AcceptInvitationFormState } from "./formState";
 import { routes, signInPath } from "@/src/routes";
 import { requireActor } from "@/src/server/identity/actor";
 import { acceptInvitation } from "@/src/server/identity/invitations";
+import { failedFormState, initialFormState } from "@/src/ui/forms/formState";
 
 export async function acceptInvitationAction(
   _previous: AcceptInvitationFormState,
@@ -15,7 +16,7 @@ export async function acceptInvitationAction(
 ): Promise<AcceptInvitationFormState> {
   const invitationId = formData.get("invitationId");
   if (typeof invitationId !== "string" || invitationId.length === 0) {
-    return { error: "That invitation link is incomplete." };
+    return failedFormState({ invitationId: "" }, "That invitation link is incomplete.");
   }
 
   const session = await requireActor();
@@ -27,7 +28,7 @@ export async function acceptInvitationAction(
     headers: await headers(),
   });
 
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return failedFormState({ invitationId }, result.error);
 
-  redirect(routes.home);
+  return initialFormState({ invitationId });
 }
