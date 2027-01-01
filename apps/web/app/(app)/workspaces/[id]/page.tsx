@@ -6,9 +6,9 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { CanvasBoard } from "./_components/CanvasBoardMount";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
-import { WorkspaceCanvasBoard } from "./_components/WorkspaceCanvasBoard";
 import { WorkspaceHeader } from "./_components/WorkspaceHeader";
 
 import { routes, signInPath } from "@/src/routes";
@@ -126,7 +126,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 <section aria-label="Canvas">
                   <Card className="doc-shell overflow-hidden p-0">
                     {canvasService !== null && canvasServiceUp ? (
-                      <WorkspaceCanvasBoard />
+                      <CanvasBoard />
                     ) : (
                       <DocNotice
                         title="The canvas is unavailable"

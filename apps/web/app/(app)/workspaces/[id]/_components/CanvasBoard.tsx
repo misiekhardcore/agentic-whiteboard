@@ -14,7 +14,7 @@ import { useCanvasAgentActions } from "./use-canvas-agent-actions";
 import { useCanvasComments } from "./use-canvas-comments";
 
 import { apiOutcome } from "@/src/api/client";
-import type { CanvasActionsValue } from "@/src/ui/chat/CanvasActions";
+import { useOptionalCanvasActions } from "@/src/ui/chat/CanvasActions";
 import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
 import { contentReadOnly } from "@/src/ui/content/access";
@@ -34,8 +34,9 @@ const assets: TLAssetStore = {
 
 const assetUrls = getAssetUrls({ baseUrl: "/tldraw" });
 
-export function CanvasBoard({ agentActions = null }: { agentActions?: CanvasActionsValue | null }) {
+export function CanvasBoard() {
   const access = useContentAccess();
+  const agentActions = useOptionalCanvasActions();
   const workspaceId = access.workspaceId;
   const readOnly = contentReadOnly(access);
   const { resolvedTheme } = useTheme();
