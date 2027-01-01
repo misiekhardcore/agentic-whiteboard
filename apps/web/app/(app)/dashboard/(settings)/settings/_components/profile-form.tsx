@@ -1,27 +1,39 @@
 "use client";
 
-import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@konopskidev/ui/components/avatar";
 import { Button } from "@konopskidev/ui/components/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
+import { toast } from "@konopskidev/ui/components/sonner";
 import { AVATAR_SIZE_LIMIT_LABEL, PROFILE_NAME_MAX } from "@v2/capabilities";
 import type { PersonProfile } from "@v2/capabilities";
 import { MEDIA_TYPE_LIST_LABEL } from "@v2/contracts";
-import { useActionState } from "react";
+import { useActionState, useCallback } from "react";
 
 import { updateProfileAction } from "../actions";
-import { EMPTY_UPDATE_PROFILE_FORM_STATE } from "../formState";
+import { EMPTY_UPDATE_PROFILE_FORM_STATE, type UpdateProfileFormState } from "../formState";
 
+import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialsOf } from "@/src/ui/initials";
 import { useSyncedState } from "@/src/ui/useSyncedState";
 
 export function ProfileForm({ profile }: { profile: PersonProfile }) {
-  const [state, formAction, pending] = useActionState(
-    updateProfileAction,
-    EMPTY_UPDATE_PROFILE_FORM_STATE,
-  );
+  const submit = useCallback(async (previous: UpdateProfileFormState, formData: FormData) => {
+    const next = await updateProfileAction(previous, formData);
+    if (next.error === null) {
+      toast.success("Profile saved.", { id: "profile-save" });
+    }
+    return next;
+  }, []);
+  const [state, formAction, pending] = useActionState(submit, EMPTY_UPDATE_PROFILE_FORM_STATE);
   const [name, setName] = useSyncedState(profile.name, undefined);
+  const nameError = state.fieldErrors.name;
 
   return (
     <form action={formAction} className="stack">
@@ -38,7 +50,7 @@ export function ProfileForm({ profile }: { profile: PersonProfile }) {
       </div>
 
       <FieldGroup>
-        <Field>
+        <Field data-invalid={nameError !== undefined}>
           <FieldLabel htmlFor="profile-name">Display name</FieldLabel>
           <Input
             id="profile-name"
@@ -47,8 +59,10 @@ export function ProfileForm({ profile }: { profile: PersonProfile }) {
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={PROFILE_NAME_MAX}
+            aria-describedby={nameError === undefined ? undefined : "profile-name-error"}
             required
           />
+          <FieldError id="profile-name-error">{nameError}</FieldError>
         </Field>
 
         <Field>
@@ -72,16 +86,7 @@ export function ProfileForm({ profile }: { profile: PersonProfile }) {
         </Field>
       </FieldGroup>
 
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
-      {!!state.notice && (
-        <Alert>
-          <AlertDescription>{state.notice}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
 
       <Button type="submit" disabled={pending} className="self-start">
         {pending ? "Saving…" : "Save profile"}

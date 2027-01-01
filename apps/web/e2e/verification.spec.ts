@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { enterDemoWorkspace, queryDb, readVerificationLink, signUpUnverified } from "./support";
+import {
+  enterDemoWorkspace,
+  queryDb,
+  readVerificationLink,
+  signUpUnverified,
+  toast,
+} from "./support";
 
 function address(prefix: string): string {
   return `${prefix}-${randomUUID()}@example.com`;
@@ -26,6 +32,16 @@ test("the sign-up mail carries a link that verifies the address", async ({ page 
   await page.waitForURL((url) => url.pathname === "/dashboard");
 
   await expect.poll(() => verifiedAt(email)).toBe(true);
+});
+
+test("an unverified person resends the verification link and sees a toast", async ({ page }) => {
+  const email = address("resend");
+  await signUpUnverified(page, { name: "Rita Resend", email });
+
+  await page.goto("/dashboard/organization");
+  await page.getByRole("button", { name: "Resend verification email" }).click();
+
+  await expect(toast(page, "Verification link sent. Check that inbox.")).toBeVisible();
 });
 
 test("a verification link verifies the address and gives a fresh browser no session", async ({

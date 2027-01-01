@@ -1,40 +1,22 @@
-export type CreateOrganizationFormState = {
-  error: string | null;
-  notice?: string | null;
-  values: { name?: string };
-};
+import type { FormState } from "@/src/ui/forms/formState";
 
-export type InviteMemberFormState = {
-  error: string | null;
-  notice?: string | null;
-  values: { email?: string };
-};
+export type CreateOrganizationFormState = FormState<{ name?: string }>;
 
-export type RemoveMemberFormState = {
-  error: string | null;
-  notice?: string | null;
-};
+export type InviteMemberFormState = FormState<{ email?: string; role?: string }>;
 
-export type ChangeMemberRoleFormState = {
-  error: string | null;
-  notice?: string | null;
-};
+export type RemoveMemberFormState = FormState<{ memberId?: string }>;
 
-export type SwitchOrganizationFormState = {
-  error: string | null;
-};
+export type ChangeMemberRoleFormState = FormState<{ memberId?: string; role?: string }>;
 
-export type ResendVerificationFormState = {
-  error: string | null;
-  notice?: string | null;
-};
+export type SwitchOrganizationFormState = FormState<{ organizationId?: string }>;
 
-export type UpdateOrganizationFormState = {
-  error: string | null;
-  notice?: string | null;
-};
+export type ResendVerificationFormState = FormState<Record<string, never>>;
 
-export type UpdateSecretFormState = {
-  error: string | null;
-  notice?: string | null;
-};
+export type UpdateOrganizationFormState = FormState<{ name?: string }>;
+
+export type UpdateSecretFormState = FormState<{
+  useCase?: string;
+  provider?: string;
+  baseUrl?: string;
+  modelName?: string;
+}>;

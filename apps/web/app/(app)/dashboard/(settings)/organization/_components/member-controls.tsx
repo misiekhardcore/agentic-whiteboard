@@ -1,18 +1,39 @@
 "use client";
 
-import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
-import { useActionState } from "react";
+import { toast } from "@konopskidev/ui/components/sonner";
+import { useActionState, useCallback } from "react";
 
 import { changeMemberRoleAction, removeMemberAction } from "../actions";
+import type { ChangeMemberRoleFormState, RemoveMemberFormState } from "../formState";
 
+import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
 
-export function ChangeRoleForm({ memberId, role }: { memberId: string; role: "admin" | "member" }) {
-  const [state, formAction, pending] = useActionState(
-    changeMemberRoleAction,
-    initialFormState({ memberId, role }),
+export function ChangeRoleForm({
+  memberId,
+  email,
+  role,
+}: {
+  memberId: string;
+  email: string;
+  role: "admin" | "member";
+}) {
+  const submit = useCallback(
+    async (previous: ChangeMemberRoleFormState, formData: FormData) => {
+      const next = await changeMemberRoleAction(previous, formData);
+      if (next.error === null) {
+        const value = formData.get("role");
+        const nextRole = typeof value === "string" ? value : "";
+        toast.success(`Changed ${email} to ${nextRole}.`, {
+          id: `member-role:${memberId}`,
+        });
+      }
+      return next;
+    },
+    [email, memberId],
   );
+  const [state, formAction, pending] = useActionState(submit, initialFormState({ memberId, role }));
 
   return (
     <form action={formAction} className="flex items-center gap-2">
@@ -29,25 +50,23 @@ export function ChangeRoleForm({ memberId, role }: { memberId: string; role: "ad
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         {pending ? "Saving…" : "Save"}
       </Button>
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
-      {!!state.notice && (
-        <Alert>
-          <AlertDescription>{state.notice}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
     </form>
   );
 }
 
-export function RemoveMemberForm({ memberId }: { memberId: string }) {
-  const [state, formAction, pending] = useActionState(
-    removeMemberAction,
-    initialFormState({ memberId }),
+export function RemoveMemberForm({ memberId, email }: { memberId: string; email: string }) {
+  const submit = useCallback(
+    async (previous: RemoveMemberFormState, formData: FormData) => {
+      const next = await removeMemberAction(previous, formData);
+      if (next.error === null) {
+        toast.success(`Removed ${email}.`, { id: `member-remove:${memberId}` });
+      }
+      return next;
+    },
+    [email, memberId],
   );
+  const [state, formAction, pending] = useActionState(submit, initialFormState({ memberId }));
 
   return (
     <form action={formAction} className="flex items-center gap-2">
@@ -55,16 +74,7 @@ export function RemoveMemberForm({ memberId }: { memberId: string }) {
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         {pending ? "Removing…" : "Remove"}
       </Button>
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
-      {!!state.notice && (
-        <Alert>
-          <AlertDescription>{state.notice}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
     </form>
   );
 }

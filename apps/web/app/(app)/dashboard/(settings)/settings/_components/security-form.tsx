@@ -1,40 +1,63 @@
 "use client";
 
-import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
+import { toast } from "@konopskidev/ui/components/sonner";
 import { PASSWORD_MIN_LENGTH } from "@v2/capabilities";
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useCallback } from "react";
 
 import { changePasswordAction, signOutEverywhereAction } from "../actions";
-import { EMPTY_CHANGE_PASSWORD_FORM_STATE } from "../formState";
+import { EMPTY_CHANGE_PASSWORD_FORM_STATE, type ChangePasswordFormState } from "../formState";
 
 import { routes } from "@/src/routes";
+import { ErrorText } from "@/src/ui/errors/ErrorText";
 
 export function SecurityForm({ hasPassword }: { hasPassword: boolean }) {
-  const [state, formAction, pending] = useActionState(
-    changePasswordAction,
-    EMPTY_CHANGE_PASSWORD_FORM_STATE,
-  );
+  const submit = useCallback(async (previous: ChangePasswordFormState, formData: FormData) => {
+    const next = await changePasswordAction(previous, formData);
+    if (next.error === null) {
+      toast.success("Password changed. Every other session has ended.", {
+        id: "password-change",
+      });
+    }
+    return next;
+  }, []);
+  const [state, formAction, pending] = useActionState(submit, EMPTY_CHANGE_PASSWORD_FORM_STATE);
+  const currentPasswordError = state.fieldErrors.currentPassword;
+  const newPasswordError = state.fieldErrors.newPassword;
+  const newPasswordDescribedBy =
+    newPasswordError === undefined
+      ? "new-password-description"
+      : "new-password-description new-password-error";
 
   return (
     <div className="stack">
       {hasPassword ? (
         <form action={formAction} className="stack">
           <FieldGroup>
-            <Field>
+            <Field data-invalid={currentPasswordError !== undefined}>
               <FieldLabel htmlFor="current-password">Current password</FieldLabel>
               <Input
                 id="current-password"
                 name="currentPassword"
                 type="password"
                 autoComplete="current-password"
+                aria-describedby={
+                  currentPasswordError === undefined ? undefined : "current-password-error"
+                }
                 required
               />
+              <FieldError id="current-password-error">{currentPasswordError}</FieldError>
             </Field>
-            <Field>
+            <Field data-invalid={newPasswordError !== undefined}>
               <FieldLabel htmlFor="new-password">New password</FieldLabel>
               <Input
                 id="new-password"
@@ -42,9 +65,13 @@ export function SecurityForm({ hasPassword }: { hasPassword: boolean }) {
                 type="password"
                 autoComplete="new-password"
                 minLength={PASSWORD_MIN_LENGTH}
+                aria-describedby={newPasswordDescribedBy}
                 required
               />
-              <FieldDescription>At least {PASSWORD_MIN_LENGTH} characters.</FieldDescription>
+              <FieldDescription id="new-password-description">
+                At least {PASSWORD_MIN_LENGTH} characters.
+              </FieldDescription>
+              <FieldError id="new-password-error">{newPasswordError}</FieldError>
             </Field>
             <Field>
               <FieldLabel htmlFor="confirm-password">Confirm the new password</FieldLabel>
@@ -59,16 +86,7 @@ export function SecurityForm({ hasPassword }: { hasPassword: boolean }) {
             </Field>
           </FieldGroup>
 
-          {state.error !== null && (
-            <Alert variant="destructive">
-              <AlertDescription>{state.error}</AlertDescription>
-            </Alert>
-          )}
-          {!!state.notice && (
-            <Alert>
-              <AlertDescription>{state.notice}</AlertDescription>
-            </Alert>
-          )}
+          <ErrorText>{state.error}</ErrorText>
 
           <Button type="submit" disabled={pending} className="self-start">
             {pending ? "Changing…" : "Change password"}

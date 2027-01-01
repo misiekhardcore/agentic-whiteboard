@@ -1,11 +1,13 @@
 "use client";
 
-import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
-import { useActionState } from "react";
+import { toast } from "@konopskidev/ui/components/sonner";
+import { useActionState, useCallback } from "react";
 
 import { resendVerificationAction, switchOrganizationAction } from "../actions";
+import type { ResendVerificationFormState } from "../formState";
 
+import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
 
 export function SwitchOrganizationForm({
@@ -27,19 +29,24 @@ export function SwitchOrganizationForm({
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         {buttonLabel}
       </Button>
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
     </form>
   );
 }
 
 export function ResendVerificationForm() {
+  const submit = useCallback(async (previous: ResendVerificationFormState, formData: FormData) => {
+    const next = await resendVerificationAction(previous, formData);
+    if (next.error === null) {
+      toast.success("Verification link sent. Check that inbox.", {
+        id: "verification-resend",
+      });
+    }
+    return next;
+  }, []);
   const [state, formAction, pending] = useActionState(
-    resendVerificationAction,
-    initialFormState({}),
+    submit,
+    initialFormState<Record<string, never>>({}),
   );
 
   return (
@@ -47,16 +54,7 @@ export function ResendVerificationForm() {
       <Button type="submit" variant="outline" size="sm" disabled={pending} className="self-start">
         {pending ? "Sending…" : "Resend verification email"}
       </Button>
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
-      {!!state.notice && (
-        <Alert>
-          <AlertDescription>{state.notice}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
     </form>
   );
 }

@@ -28,6 +28,7 @@ import {
   updateSecret,
 } from "@/src/server/identity/organizations";
 import { resendVerification } from "@/src/server/identity/verification";
+import { failedFormState, initialFormState } from "@/src/ui/forms/formState";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -48,10 +49,10 @@ export async function createOrganizationAction(
     headers: await headers(),
   });
 
-  if (!result.ok) return { error: result.error, values: { name } };
+  if (!result.ok) return failedFormState({ name }, result.error, result.fieldErrors);
 
   refresh();
-  return { error: null, notice: result.notice, values: { name } };
+  return initialFormState({ name: "" });
 }
 
 export async function inviteMemberAction(
@@ -64,7 +65,7 @@ export async function inviteMemberAction(
   if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
   if (!isRole(role)) {
-    return { error: "Choose a role.", values: { email } };
+    return failedFormState({ email, role }, "Choose a role.");
   }
 
   const result = await inviteMember({
@@ -74,10 +75,10 @@ export async function inviteMemberAction(
     headers: await headers(),
   });
 
-  if (!result.ok) return { error: result.error, values: { email } };
+  if (!result.ok) return failedFormState({ email, role }, result.error, result.fieldErrors);
 
   refresh();
-  return { error: null, notice: result.notice, values: { email } };
+  return initialFormState({ email: "", role });
 }
 
 export async function removeMemberAction(
@@ -88,13 +89,15 @@ export async function removeMemberAction(
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
-  if (memberId.length === 0) return { error: "That member could not be found." };
+  if (memberId.length === 0) {
+    return failedFormState({ memberId }, "That member could not be found.");
+  }
 
   const result = await removeMember({ memberId, session, headers: await headers() });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return failedFormState({ memberId }, result.error, result.fieldErrors);
 
   refresh();
-  return { error: null, notice: result.notice };
+  return initialFormState({ memberId });
 }
 
 export async function changeMemberRoleAction(
@@ -106,8 +109,10 @@ export async function changeMemberRoleAction(
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
-  if (memberId.length === 0) return { error: "That member could not be found." };
-  if (!isRole(role)) return { error: "Choose a role." };
+  if (memberId.length === 0) {
+    return failedFormState({ memberId, role }, "That member could not be found.");
+  }
+  if (!isRole(role)) return failedFormState({ memberId, role }, "Choose a role.");
 
   const result = await changeMemberRole({
     memberId,
@@ -115,10 +120,10 @@ export async function changeMemberRoleAction(
     session,
     headers: await headers(),
   });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return failedFormState({ memberId, role }, result.error, result.fieldErrors);
 
   refresh();
-  return { error: null, notice: result.notice };
+  return initialFormState({ memberId, role });
 }
 
 export async function switchOrganizationAction(
@@ -129,13 +134,16 @@ export async function switchOrganizationAction(
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
-  if (organizationId.length === 0) return { error: "That organization could not be found." };
+  if (organizationId.length === 0) {
+    return failedFormState({ organizationId }, "That organization could not be found.");
+  }
 
   const result = await switchOrganization({ organizationId, headers: await headers() });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) {
+    return failedFormState({ organizationId }, result.error, result.fieldErrors);
+  }
 
-  refresh();
-  return { error: null };
+  redirect(routes.dashboardOrganization);
 }
 
 export async function resendVerificationAction(
@@ -148,7 +156,7 @@ export async function resendVerificationAction(
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardOrganization));
   if (session.person.emailVerified) {
-    return { error: "Your address is already verified." };
+    return failedFormState<Record<string, never>>({}, "Your address is already verified.");
   }
 
   const result = await resendVerification({
@@ -156,9 +164,11 @@ export async function resendVerificationAction(
     headers: await headers(),
   });
 
-  return result.ok
-    ? { error: null, notice: "Verification link sent. Check that inbox." }
-    : { error: result.error };
+  if (!result.ok) {
+    return failedFormState<Record<string, never>>({}, result.error);
+  }
+
+  return initialFormState<Record<string, never>>({});
 }
 
 export async function updateOrganizationAction(
@@ -168,20 +178,21 @@ export async function updateOrganizationAction(
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
+  const name = field(formData, "name");
   const logo = formData.get("logo");
   const file = logo instanceof File && logo.size > 0 ? logo : null;
 
   const result = await updateOrganization({
-    name: field(formData, "name"),
+    name,
     logo: file === null ? undefined : { contentType: file.type, bytes: await file.arrayBuffer() },
     session,
     headers: await headers(),
   });
 
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return failedFormState({ name }, result.error, result.fieldErrors);
 
   refresh();
-  return { error: null, notice: result.notice };
+  return initialFormState({ name });
 }
 
 export async function updateSecretAction(
@@ -191,26 +202,31 @@ export async function updateSecretAction(
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardOrganization));
 
-  const useCaseValue = field(formData, "useCase");
-  const useCase = SECRET_USE_CASES.find((option) => option === useCaseValue);
-  if (useCase === undefined) return { error: "Choose a secret." };
+  const values = {
+    useCase: field(formData, "useCase"),
+    provider: field(formData, "provider"),
+    baseUrl: field(formData, "baseUrl"),
+    modelName: field(formData, "modelName"),
+  };
 
-  const providerValue = field(formData, "provider");
-  const provider = MODEL_PROVIDERS.find((option) => option === providerValue);
-  if (provider === undefined) return { error: "Choose a provider." };
+  const useCase = SECRET_USE_CASES.find((option) => option === values.useCase);
+  if (useCase === undefined) return failedFormState(values, "Choose a secret.");
+
+  const provider = MODEL_PROVIDERS.find((option) => option === values.provider);
+  if (provider === undefined) return failedFormState(values, "Choose a provider.");
 
   const result = await updateSecret({
     useCase,
     provider,
-    baseUrl: field(formData, "baseUrl") || null,
-    modelName: field(formData, "modelName"),
+    baseUrl: values.baseUrl || null,
+    modelName: values.modelName,
     key: field(formData, "key"),
     session,
     headers: await headers(),
   });
 
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return failedFormState(values, result.error, result.fieldErrors);
 
   refresh();
-  return { error: null, notice: result.notice };
+  return initialFormState(values);
 }

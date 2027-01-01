@@ -1,8 +1,13 @@
 "use client";
 
-import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
 import { Label } from "@konopskidev/ui/components/label";
 import {
@@ -12,13 +17,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@konopskidev/ui/components/select";
+import { toast } from "@konopskidev/ui/components/sonner";
 import { Switch } from "@konopskidev/ui/components/switch";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import type { Preferences, Theme } from "@v2/capabilities";
-import { useEffect, useMemo, useRef, useActionState } from "react";
+import { useEffect, useMemo, useRef, useActionState, useCallback } from "react";
 
 import { updatePreferencesAction } from "../actions";
+import type { UpdatePreferencesFormState } from "../formState";
 
+import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { initialFormState } from "@/src/ui/forms/formState";
 import {
   BROWSER_DEFAULT_VOICE,
   READ_ALOUD_LANGUAGE,
@@ -35,13 +44,22 @@ const THEME_OPTIONS: readonly { value: Theme; label: string }[] = [
 
 export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   const { setTheme } = useTheme();
-  const [state, formAction, pending] = useActionState(updatePreferencesAction, {
-    error: null,
-    values: preferences,
-  });
+  const submit = useCallback(async (previous: UpdatePreferencesFormState, formData: FormData) => {
+    const next = await updatePreferencesAction(previous, formData);
+    if (next.error === null) {
+      toast.success("Preferences saved.", { id: "preferences-save" });
+    }
+    return next;
+  }, []);
+  const [state, formAction, pending] = useActionState(submit, initialFormState(preferences));
   const voices = useSpeechVoices();
   const [values, setValues] = useSyncedState(preferences, state.values);
   const appliedTheme = useRef(preferences.theme);
+  const timeZoneError = state.fieldErrors.timeZone;
+  const timeZoneDescribedBy =
+    timeZoneError === undefined
+      ? "preferences-time-zone-description"
+      : "preferences-time-zone-description preferences-time-zone-error";
 
   useEffect(() => {
     if (preferences.theme === appliedTheme.current) return;
@@ -86,7 +104,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
           </FieldDescription>
         </Field>
 
-        <Field>
+        <Field data-invalid={timeZoneError !== undefined}>
           <FieldLabel htmlFor="preferences-time-zone">Time zone</FieldLabel>
           <Input
             id="preferences-time-zone"
@@ -96,9 +114,13 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
               setValues((current) => ({ ...current, timeZone: event.target.value }))
             }
             placeholder="Europe/Warsaw"
+            aria-describedby={timeZoneDescribedBy}
             disabled={pending}
           />
-          <FieldDescription>Dates and times in the product use this zone.</FieldDescription>
+          <FieldDescription id="preferences-time-zone-description">
+            Dates and times in the product use this zone.
+          </FieldDescription>
+          <FieldError id="preferences-time-zone-error">{timeZoneError}</FieldError>
         </Field>
       </FieldGroup>
 
@@ -166,16 +188,7 @@ export function PreferencesForm({ preferences }: { preferences: Preferences }) {
         </div>
       </div>
 
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
-      {!!state.notice && (
-        <Alert>
-          <AlertDescription>{state.notice}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
 
       <Button type="submit" disabled={pending} className="self-start">
         {pending ? "Saving…" : "Save preferences"}

@@ -3,14 +3,23 @@
 import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Badge } from "@konopskidev/ui/components/badge";
 import { Button } from "@konopskidev/ui/components/button";
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
+import { toast } from "@konopskidev/ui/components/sonner";
 import { MODEL_PROVIDERS, SECRET_USE_CASES } from "@v2/contracts";
 import type { OrganizationSecretsView, SecretUseCase, SecretView } from "@v2/contracts";
-import { useActionState } from "react";
+import { useActionState, useCallback } from "react";
 
 import { updateSecretAction } from "../actions";
+import type { UpdateSecretFormState } from "../formState";
 
+import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
 
 const UNCONFIGURED: SecretView = {
@@ -48,14 +57,25 @@ function SecretSection({
   secret: SecretView;
   canEdit: boolean;
 }) {
+  const submit = useCallback(
+    async (previous: UpdateSecretFormState, formData: FormData) => {
+      const next = await updateSecretAction(previous, formData);
+      if (next.error === null) {
+        toast.success(useCase === "chat" ? "Chat secret saved." : "Title secret saved.", {
+          id: `secret-save:${useCase}`,
+        });
+      }
+      return next;
+    },
+    [useCase],
+  );
   const [state, formAction, pending] = useActionState(
-    updateSecretAction,
+    submit,
     initialFormState({
       useCase,
       provider: secret.provider,
       baseUrl: secret.baseUrl ?? "",
       modelName: secret.modelName,
-      key: "",
     }),
   );
   const copy = SECTION_COPY[useCase];
@@ -84,6 +104,15 @@ function SecretSection({
       </section>
     );
   }
+
+  const modelNameError = state.fieldErrors.modelName;
+  const modelNameDescribedBy =
+    modelNameError === undefined ? undefined : `${useCase}-model-name-error`;
+  const keyError = state.fieldErrors.key;
+  const keyDescribedBy =
+    keyError === undefined
+      ? `${useCase}-key-description`
+      : `${useCase}-key-description ${useCase}-key-error`;
 
   return (
     <form action={formAction} className="stack">
@@ -115,16 +144,18 @@ function SecretSection({
             placeholder="https://api.openai.com/v1"
           />
         </Field>
-        <Field>
+        <Field data-invalid={modelNameError !== undefined}>
           <FieldLabel htmlFor={`${useCase}-model-name`}>Model name</FieldLabel>
           <Input
             id={`${useCase}-model-name`}
             name="modelName"
             defaultValue={secret.modelName}
+            aria-describedby={modelNameDescribedBy}
             required
           />
+          <FieldError id={`${useCase}-model-name-error`}>{modelNameError}</FieldError>
         </Field>
-        <Field>
+        <Field data-invalid={keyError !== undefined}>
           <FieldLabel htmlFor={`${useCase}-key`}>API key</FieldLabel>
           <Input
             id={`${useCase}-key`}
@@ -132,12 +163,14 @@ function SecretSection({
             type="password"
             autoComplete="off"
             placeholder={secret.configured ? secret.mask : "sk-..."}
+            aria-describedby={keyDescribedBy}
           />
-          <FieldDescription>
+          <FieldDescription id={`${useCase}-key-description`}>
             {secret.configured
               ? `A key is stored (${secret.mask}). Leave this field empty to keep it.`
               : "The key is encrypted before it is stored and never shown again."}
           </FieldDescription>
+          <FieldError id={`${useCase}-key-error`}>{keyError}</FieldError>
         </Field>
       </FieldGroup>
 
@@ -147,16 +180,7 @@ function SecretSection({
         </Alert>
       )}
 
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
-      {!!state.notice && (
-        <Alert>
-          <AlertDescription>{state.notice}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
 
       <Button type="submit" disabled={pending} className="self-start">
         {saveLabel}

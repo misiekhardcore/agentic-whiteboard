@@ -1,21 +1,18 @@
 import type { Preferences } from "@v2/capabilities";
 
-export type UpdateProfileFormState = {
-  error: string | null;
-  notice?: string | null;
-};
+import { initialFormState } from "@/src/ui/forms/formState";
+import type { FormState } from "@/src/ui/forms/formState";
 
-export const EMPTY_UPDATE_PROFILE_FORM_STATE: UpdateProfileFormState = { error: null };
+export type UpdateProfileFormState = FormState<{ name?: string }>;
 
-export type UpdatePreferencesFormState = {
-  error: string | null;
-  notice?: string | null;
-  values: Preferences;
-};
+export const EMPTY_UPDATE_PROFILE_FORM_STATE: UpdateProfileFormState = initialFormState({
+  name: "",
+});
 
-export type ChangePasswordFormState = {
-  error: string | null;
-  notice?: string | null;
-};
+export type UpdatePreferencesFormState = FormState<Preferences>;
 
-export const EMPTY_CHANGE_PASSWORD_FORM_STATE: ChangePasswordFormState = { error: null };
+export type ChangePasswordFormState = FormState<Record<string, never>>;
+
+export const EMPTY_CHANGE_PASSWORD_FORM_STATE: ChangePasswordFormState = initialFormState<
+  Record<string, never>
+>({});
