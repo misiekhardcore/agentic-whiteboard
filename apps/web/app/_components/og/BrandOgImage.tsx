@@ -1,0 +1,79 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { ImageResponse } from "next/og";
+
+import { BRAND_COLORS, BRAND_DESCRIPTION, BRAND_HOME_TITLE } from "@/src/brand";
+import { OG_SIZE } from "@/src/og";
+
+export function renderBrandOgImage() {
+  const mark = readFileSync(join(process.cwd(), "public/brand/icons/icon-192.png")).toString(
+    "base64",
+  );
+
+  return new ImageResponse(
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "space-between",
+        backgroundColor: BRAND_COLORS.paper,
+        padding: 72,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 28 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- Satori renders this, not the DOM */}
+        <img src={`data:image/png;base64,${mark}`} alt="" width={104} height={104} />
+        <div
+          style={{
+            display: "flex",
+            fontSize: 60,
+            fontWeight: 700,
+            letterSpacing: -1,
+            color: BRAND_COLORS.ink,
+          }}
+        >
+          WorkspAIce
+        </div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        <div
+          style={{
+            display: "flex",
+            fontSize: 50,
+            fontWeight: 700,
+            lineHeight: 1.15,
+            maxWidth: 920,
+            color: BRAND_COLORS.ink,
+          }}
+        >
+          {BRAND_HOME_TITLE}
+        </div>
+        <div
+          style={{
+            display: "flex",
+            fontSize: 27,
+            lineHeight: 1.45,
+            maxWidth: 880,
+            color: "#5d6670",
+          }}
+        >
+          {BRAND_DESCRIPTION}
+        </div>
+      </div>
+      <div
+        style={{
+          display: "flex",
+          fontSize: 22,
+          letterSpacing: 7,
+          color: "#5d6670",
+        }}
+      >
+        An agentic WorkspAIce
+      </div>
+    </div>,
+    OG_SIZE,
+  );
+}

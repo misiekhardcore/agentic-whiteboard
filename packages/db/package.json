@@ -1,0 +1,43 @@
+{
+  "name": "@v2/db",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./demo": "./src/demo.ts",
+    "./doc-room": "./src/doc-room.ts",
+    "./room-lease": "./src/room-lease.ts",
+    "./canvas-room-state": "./src/canvas-room-state.ts",
+    "./canvas-room": "./src/canvas-room.ts"
+  },
+  "scripts": {
+    "generate": "drizzle-kit generate",
+    "migrate": "tsx src/migrate.ts",
+    "seed": "tsx src/seed.ts",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "pnpm run test:unit && pnpm run test:int",
+    "test:unit": "vitest run",
+    "test:int": "vitest run --config vitest.int.config.mts",
+    "test:coverage": "vitest run --coverage --config vitest.int.config.mts"
+  },
+  "dependencies": {
+    "@langchain/langgraph-checkpoint-postgres": "^1.1.4",
+    "@v2/capabilities": "workspace:*",
+    "@v2/contracts": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1",
+    "redis": "^6.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/pg": "^8.23.1",
+    "@v2/config": "workspace:*",
+    "@vitest/coverage-v8": "^5.1.0",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.15.0",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.0"
+  }
+}

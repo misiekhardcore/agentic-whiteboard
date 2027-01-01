@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@import "@konopskidev/ui/styles.css";
+@import "@konopskidev/ui/streamdown.css";
+@source "../node_modules/streamdown/dist/*.js";
+
+@layer base {
+  :root {
+    /* The AI gradient is the brand's one synthetic accent, used by the landing
+       page's headline. Light and dark values follow the tokens. */
+    --brand-ai-from: #db7616;
+    --brand-ai-to: #c02a8b;
+    --app-header-height: 3.625rem;
+  }
+
+  .dark {
+    --brand-ai-from: #ffab4d;
+    --brand-ai-to: #ff6cc0;
+  }
+
+  html {
+    @apply scroll-smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+}
+
+@layer components {
+  .doc-body {
+    @apply min-h-80 px-5 py-5 outline-none sm:px-7 sm:py-6;
+  }
+
+  .doc-body > *:first-child {
+    @apply mt-0;
+  }
+
+  .doc-body > *:last-child {
+    @apply mb-0;
+  }
+
+  .doc-image {
+    @apply my-4 stack-tight;
+  }
+
+  .doc-image img {
+    @apply max-h-96 max-w-full rounded-md border border-border object-contain;
+  }
+
+  .doc-image-status,
+  .doc-image-placeholder {
+    @apply rounded-md border border-dashed border-border bg-muted/40 px-4 py-6 text-center text-sm text-muted-foreground;
+  }
+
+  .comment-highlight {
+    @apply rounded-sm bg-yellow-200/60 dark:bg-yellow-500/30;
+  }
+}
+
+/* Topographic contours: the landing page's background identity, a nod to
+   mapping unknown territory. Opt-in per section, never over an editor. */
+@utility topo-bg {
+  position: relative;
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse 40% 50% at 50% 42%,
+      oklch(0.78 0.16 60),
+      oklch(0.74 0.16 55 / 0.55) 45%,
+      oklch(1 0 0 / 0.45) 75%
+    );
+    mask-image:
+      url("/textures/topo.svg"),
+      radial-gradient(ellipse 75% 70% at 50% 45%, black 30%, transparent 85%);
+    mask-size:
+      cover,
+      100% 100%;
+    mask-position: center;
+    mask-repeat: no-repeat;
+    mask-composite: intersect;
+    opacity: 0.55;
+  }
+}
+
+/*
+ * One visible focus ring for every interactive element, including the skip link,
+ * the links inside cards and the plan tabs' panel.
+ *
+ * Deliberately unlayered and an outline rather than a ring: a component utility
+ * (`outline-none` on a panel, a `shadow-*` on a raised button) lives in the
+ * utilities layer and would otherwise win, which left several controls with no
+ * visible focus at all. Unlayered rules beat every layer, and an outline is not
+ * a box-shadow a component can replace.
+ */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The wordmark's gradient, reused on the one accented word of a headline. */
+@utility brand-gradient {
+  @apply bg-linear-to-r from-(--brand-ai-from) to-(--brand-ai-to) bg-clip-text text-transparent;
+}

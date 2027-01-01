@@ -1,7 +1,8 @@
 # Workspace activity: an append-only record of what happened
 
-Status: accepted
+Status: superseded for the row shape and writers by [audit-log](audit-log.md)
 Date: 2026-11-21
+Revised: 2026-12-09
 
 ## Context
 

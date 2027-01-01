@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import { defineCapability, success } from "./index";
+
+const shape = {
+  input: z.object({ query: z.string().min(1) }),
+  run: () => success({ ok: true }),
+};
+
+describe("defineCapability's tool projection", () => {
+  it("derives the model's schema from the input `invoke` validates", () => {
+    const capability = defineCapability({
+      ...shape,
+      name: "test.tool",
+      description: "Read something.",
+    });
+
+    expect(z.toJSONSchema(capability.modelSchema)).toMatchObject({
+      type: "object",
+      required: ["query"],
+      properties: { query: { type: "string" } },
+    });
+  });
+
+  it("leaves the replay key out of the model's schema, without a declaration", () => {
+    const capability = defineCapability({
+      input: z.object({
+        workspaceId: z.string(),
+        idempotencyKey: z.string(),
+        view: z.string(),
+      }),
+      run: () => success({ ok: true }),
+      name: "test.supplied",
+      description: "Read a workspace.",
+    });
+
+    expect(Object.keys(capability.modelSchema.shape)).toEqual(["workspaceId", "view"]);
+  });
+
+  it("keeps a limit the model can read on the model's schema", () => {
+    const capability = defineCapability({
+      input: z.object({ text: z.string().max(40) }),
+      run: () => success({ ok: true }),
+      name: "test.limited",
+      description: "Write something short.",
+    });
+
+    expect(z.toJSONSchema(capability.modelSchema, { io: "input" })).toMatchObject({
+      properties: { text: { maxLength: 40 } },
+    });
+  });
+});

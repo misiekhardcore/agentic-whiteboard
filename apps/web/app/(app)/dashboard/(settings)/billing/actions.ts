@@ -1,0 +1,57 @@
+"use server";
+
+import { PLAN_IDS } from "@v2/capabilities";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+
+import { routes, signInPath } from "@/src/routes";
+import { openPortal, startCheckout } from "@/src/server/billing/mutations";
+import { requireActor } from "@/src/server/identity/actor";
+
+export type BillingFormState = { error: string | null; clientSecret: string | null };
+
+function field(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export async function checkoutAction(
+  _previous: BillingFormState,
+  formData: FormData,
+): Promise<BillingFormState> {
+  const chosen = field(formData, "planId");
+  const planId = PLAN_IDS.find((plan) => plan === chosen);
+
+  if (planId === undefined) {
+    return { error: "Choose a plan.", clientSecret: null };
+  }
+
+  const session = await requireActor();
+  if (session === null) redirect(signInPath(routes.dashboardBilling));
+
+  const result = await startCheckout({
+    planId,
+    session,
+    headers: await headers(),
+  });
+
+  if (!result.ok) return { error: result.error, clientSecret: null };
+
+  return { error: null, clientSecret: result.clientSecret };
+}
+
+export async function portalAction(
+  _previous: BillingFormState,
+  _formData: FormData,
+): Promise<BillingFormState> {
+  void _previous;
+  void _formData;
+
+  const session = await requireActor();
+  if (session === null) redirect(signInPath(routes.dashboardBilling));
+
+  const result = await openPortal({ session, headers: await headers() });
+  if (!result.ok) return { error: result.error, clientSecret: null };
+
+  redirect(result.url);
+}

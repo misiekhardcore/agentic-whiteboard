@@ -1,8 +1,7 @@
 # AI and realtime collaboration architecture
 
-Status: accepted for the foundation slice; superseded for the canvas
+Status: accepted for the foundation slice
 Date: 2026-11-11
-Revised: 2026-11-23
 
 ## Context
 
@@ -87,12 +86,9 @@ Canvas root:
 
 Rules:
 
-- `doc.yjsState` is the source of truth; `doc.content` is its projection,
-  written in the same store transaction. If they ever disagree, rebuild from
-  Yjs.
-- The canvas is not a Yjs document. Its engine owns the records, one room per
-  canvas is the source of truth, and `canvas.content` is that room's snapshot
-  ([canvas-surface](canvas-surface.md)).
+- `doc.yjsState` / `canvas.yjsState` are the source of truth.
+- `doc.content` / `canvas.content` are materialized projections written in the
+  same store transaction. If they ever disagree, rebuild from Yjs.
 - Agent edits are semantic operations (`addShape`, `updateBlock`, ...), never a
   regenerated document.
 - Per-user `UndoManager` tracks `user:<id>` origins only. Agent transactions use
@@ -100,12 +96,12 @@ Rules:
 - Attribution is block/shape-level for now. Character-level attribution is
   deferred.
 
-The canvas keeps no Yjs state: see [canvas-surface](canvas-surface.md).
+`canvas.yjsState` does not exist yet; it is added in Phase 1.
 
 ### Prompts and messages
 
 `agentPrompt` is one accepted prompt: the execution record and the row the plan
-allowance counts. It records `organizationId` (the paying account's organization,
+allowance counts. It records `organizationId` (the paying organization's id,
 or null when the person pays), `userId` (the member whose allowance it consumes), the
 provider/model, status, usage, error and timestamps. One row per prompt means a
 queued prompt is a status, a rejected prompt writes nothing, and the quota count
@@ -139,7 +135,7 @@ The dashboard flow that uses this model is recorded in
    an active prompt, the request is queued or rejected with `409`.
 3. The server resolves the provider/model, loads a snapshot + recent messages,
    and builds tools bound to:
-   `{ type: "agent", promptId, requestedByUserId }`.
+   `{ type: "agent", promptId, userId }`.
 4. Each tool calls `gateway.mutate(...)` with an idempotency key of
    `promptId:toolCallId`. The gateway applies the batch in one Yjs transaction,
    persists it, and Hocuspocus broadcasts it to every editor.
@@ -197,11 +193,9 @@ rewrite document history; an explicit "undo this prompt" feature is future work.
 
 1. **Foundation (this slice):** env-driven provider registry, agent factory,
    collaboration contracts, run/message schema, architecture record.
-2. **Collaboration substrate:** Hocuspocus service for the document, token
-   endpoint, persistence hooks, two-client integration test. The canvas shipped
-   ahead of this step on its own engine and service
-   ([canvas-surface](canvas-surface.md)).
-3. **Surfaces and Realtime:** the document editor, Hocuspocus awareness, restore
+2. **Collaboration substrate:** Hocuspocus service, `canvas.yjsState`, token
+   endpoint, persistence hooks, two-client integration test.
+3. **Surfaces and Realtime:** doc/canvas editors, Hocuspocus awareness, restore
    self-hosted Supabase Realtime, private channels/JWT/RLS, shared chat history.
 4. **Agent tools and UI:** the dashboard prompt thread, the workspace tool
    catalog (create, list, read, update, restore), `useChat` streaming,
@@ -213,7 +207,9 @@ rewrite document history; an explicit "undo this prompt" feature is future work.
 
 ## Deferred decisions
 
-- Block editor library.
+- Block editor and canvas rendering libraries.
+- Whether the canvas is a custom Yjs model or adapts an editor library's sync
+  model.
 - Read-only versus editable share links.
 - Per-workspace model selection (the `createAgent({ model })` override is the
   extension point).

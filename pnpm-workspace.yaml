@@ -1,6 +1,17 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# esbuild ships a native binary and its install script must run.
 allowBuilds:
   esbuild: true
-  unrs-resolver: true
-  workerd: true
+
 minimumReleaseAgeExclude:
-  - "@konopskidev/ui@0.3.0 || 0.7.0"
+  - "@konopskidev/ui"
+  - "@ai-sdk/gateway@4.0.169"
+  - "@ai-sdk/langchain@3.0.198"
+  - "@ai-sdk/provider-utils@5.0.93"
+  - "@ai-sdk/provider@4.0.41"
+  - "@langchain/google-genai@2.3.10"
+  - ai@7.1.7
+  - hono@5.0.5

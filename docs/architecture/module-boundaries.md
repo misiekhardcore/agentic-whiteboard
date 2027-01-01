@@ -8,8 +8,8 @@ Date: 2026-11-15
 The app grew a capability registry ([capabilities](capabilities.md)) so the
 dashboard and the agent could share one definition of a workspace operation. It
 worked: validation, authorization, the result contract and the revalidation
-paths cannot drift between the tool and the form, and the model only sees what
-`callers` allows.
+paths cannot drift between the tool and the form, and every tool is the same
+record a person's click uses.
 
 Around that kernel the rest of `lib/` accumulated by feature instead of by
 bounded context. `lib/workspace-service.ts` (494 lines) mixed validation,
@@ -33,7 +33,7 @@ which this app has. The question was which parts are worth adopting.
 | Contexts             | One folder per bounded context under `lib/<context>/`: `identity`, `organizations`, `workspace`, `collab`, `ai`, `billing`, `notifications`            | `lib/<context>` is already the documented layout; a second `modules/` tree would give one concept two homes                                                                  |
 | Layering             | Layers are folders inside a context: `status`/`forms`/`contracts`/`presentation` → `rules` → `queries`/`access`/`service` → `capabilities` → `actions` | The order is what matters and it stays enforced; [module-layout](module-layout.md) records the move to one behaviour per file and the barrels that keep the lint zones valid |
 | No `src/` move       | The repo root stays the Next app                                                                                                                       | A move rewrites every import and gains nothing; Next's file conventions are already satisfied                                                                                |
-| Mutations            | Every user-facing mutation is a capability, including ones the agent must never call (`callers: ["human"]`)                                            | One validation/authorization/revalidation pipeline; letting the agent do it later is a one-line change and a review question instead of a refactor                           |
+| Mutations            | Every user-facing mutation is a capability, including the organization-owned ones the agent answers instead of acting                        | One validation/authorization/revalidation pipeline; the agent and the person reach the same record, and only the answer differs                                              |
 | Pre-auth flows       | Sign-in, sign-up, password reset and OAuth stay thin server actions over `identity/authentication.ts`                                                  | A capability is invoked with an authenticated actor; there is no actor before sign-in, so forcing them through `humanContext()` would fake one                               |
 | Result contract      | Domain services return the kernel's failure shape; capabilities add the success payload                                                                | One refusal shape removes a translation layer per context and keeps `{ ok: false, error, hint?, fieldErrors?, limitReached? }` as the only refusal a caller handles          |
 | One rule, one module | Quota copy, roles, slugs and lifecycle invariants each live in one module and are imported                                                             | Three copies of the slug rule and two role checks is how a permissive path appears                                                                                           |
@@ -43,15 +43,14 @@ which this app has. The question was which parts are worth adopting.
 | Settings ownership   | Person settings in `identity`, organization settings in `organizations`; the meaning of a value stays with the context that consumes it                | A setting is an attribute of the person or the team that owns the row, not of the feature that happens to read it; one owner per row is what stops a `settings/` grab bag    |
 | Client safety        | Presentation, form state, DTOs and status vocabulary import no server module                                                                           | The thread is a client component; a presenter that reaches for `db` pulls `pg` into the browser bundle — the reason presentation was separated in the first place            |
 | Enforcement          | Lint zones plus `lib/architecture.test.ts` and a presenter-map drift test                                                                              | A dependency rule nobody can fail is a convention; these gates fail a build                                                                                                  |
-| Deferred layers      | No container, command bus, repository interfaces, event bus/outbox, `workers/` or `platform/` split                                                    | Nothing dispatches them today; the composition root is per request (`action(capability)`, `createWorkspaceTools(actor)`), and Hocuspocus will be its own service             |
+| Deferred layers      | No container, command bus, repository interfaces, general event bus, `workers/` or `platform/` split                                                    | The change outbox is the one narrow queue, only for realtime freshness. The composition root is per request (`action(capability)`, `createWorkspaceTools(actor)`), and Hocuspocus is its own service |
 
 ### Why capabilities, not commands and queries
 
 The reference splits commands from queries and dispatches them through an
 application service. This app has no dispatcher to justify the classes: a
 capability record already carries the input schema, the authorization that loads
-and returns the row, the handler, the output schema, the presentation and the
-paths to revalidate. Those are the command and the application service in one
+and returns the row, the handler, the presentation and the paths to revalidate. Those are the command and the application service in one
 declaration, and `invoke()` is the single pipeline that cannot be skipped. A
 command class would add a second description of the same operation.
 
@@ -59,13 +58,14 @@ Queries do not need a record because nothing about them is shared between the
 model and the browser: a read is a plain exported function that the page, the
 route or a capability handler calls.
 
-### Why the agent gets a `callers` list instead of a separate surface
+### Why both actors share one capability
 
-Exposure is a decision per operation, not a property of the code that implements
-it. `callers: ["human"]` says the interface may do this and the agent may not;
-adding `"agent"` later is the review that promotes it. Keeping the same handler
-means the promoted operation still validates, authorizes and revalidates
-identically on both paths.
+Handling the two actors is a property of the operation, not of a second
+surface. Every capability is a tool; the capability's own `authorize` and `run`
+decide what the agent is answered instead of acting, while a person's click
+performs the operation. There is no `callers` list and no declaration to
+promote: the programmer writes the behaviour for each actor, and the same
+handler still validates, authorizes and revalidates identically on both paths.
 
 ### Why settings live with the owner, not with the feature
 
@@ -98,7 +98,7 @@ adapter. That is narrower than "actions may contain logic" and it is testable.
 ```text
 lib/
   capabilities/     kernel: define, invoke, action, registry, presentations
-  identity/         actor, session → account, roles, better-auth adapter, auth actions
+  identity/         actor, session → organization, roles, better-auth adapter, auth actions
   organizations/    membership, slugs, invitations, organization settings
   workspace/        the reference context: rules, access, queries, surfaces, capabilities
   billing/          plans, entitlements, usage rules, subscriptions, checkout
@@ -106,7 +106,6 @@ lib/
                     allowance, orphans, live, conversations, branches, turn),
                     capabilities and actions, tools
   collab/           Yjs/realtime contracts and topic names
-  canvas/           connection tokens, snapshot contract, service client, service credential
   media/            stored files: upload validation, access rule, object-store adapter, services
   notifications/    outbound email
   db/               pool, schema, migrations input
@@ -144,17 +143,16 @@ lib/capabilities (kernel)        other contexts' published functions
 
 ## Deferred
 
-- The document's mutation family. The workspace context reads the content
-  surfaces' tables ([content-surfaces](content-surfaces.md)); `create`/`update`/
-  `delete` land with the document editor and the Hocuspocus gateway
+- The content surfaces' mutation family. The workspace context reads their
+  tables ([content-surfaces](content-surfaces.md)); their `create`/`update`/
+  `delete` capabilities land with the editor and the Hocuspocus gateway
   ([ai-collaboration](ai-collaboration.md)).
-- The canvas service is a second process, not a folder in the app
-  ([canvas-surface](canvas-surface.md)); the architecture test's boundary is the
-  app side, `lib/canvas`.
-- Media objects outlive their rows only by accident: deleting a workspace
-  cascades its media rows, and sweeping the unreferenced objects in the bucket
-  is deferred ([media-store](media-store.md)).
-- An event bus or outbox. The first genuine cross-context side effect beyond a
-  direct call gets its own record.
+- Media objects outlive their rows only by accident: a file is reachable through
+  its row and nothing sweeps the bucket, so removing a row leaves its object
+  ([media-store](media-store.md)).
+- A general event bus. The change outbox carries only realtime dataset keys;
+  the first genuine cross-context side effect beyond a direct call gets its own
+  record.
 - Per-workspace RBAC. `workspace/access.ts` is the one place it will narrow.
-- Share links as a capability with `callers: ["human"]` and a narrower token.
+- Share links as a capability the agent answers instead of acting, and a
+  narrower token.

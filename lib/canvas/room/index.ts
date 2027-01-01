@@ -1,1 +1,0 @@
-export { canvasConnectionUri } from "./canvasConnectionUri";

@@ -1,0 +1,54 @@
+"use client";
+
+import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
+import { Button } from "@konopskidev/ui/components/button";
+import { Field, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
+import { Input } from "@konopskidev/ui/components/input";
+import { Spinner } from "@konopskidev/ui/components/spinner";
+import { useActionState } from "react";
+
+import { createOrganizationAction } from "../actions";
+
+import { initialFormState } from "@/src/ui/forms/formState";
+
+export function CreateOrganizationForm() {
+  const [state, formAction, pending] = useActionState(
+    createOrganizationAction,
+    initialFormState({ name: "" }),
+  );
+
+  return (
+    <form action={formAction} className="stack">
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="organization-name">Organization name</FieldLabel>
+          <Input
+            id="organization-name"
+            name="name"
+            autoComplete="organization"
+            placeholder="Product design"
+            maxLength={60}
+            defaultValue={state.values.name}
+            required
+          />
+        </Field>
+      </FieldGroup>
+
+      {state.error !== null && (
+        <Alert variant="destructive">
+          <AlertDescription>{state.error}</AlertDescription>
+        </Alert>
+      )}
+      {!!state.notice && (
+        <Alert>
+          <AlertDescription>{state.notice}</AlertDescription>
+        </Alert>
+      )}
+
+      <Button type="submit" disabled={pending} className="self-start">
+        {!!pending && <Spinner />}
+        {pending ? "Creating…" : "Create organization"}
+      </Button>
+    </form>
+  );
+}

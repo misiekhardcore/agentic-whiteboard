@@ -1,0 +1,113 @@
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+} from "@konopskidev/ui/components/sidebar";
+import { Archive, CreditCard, LayoutDashboard, LayoutGrid, Settings, Users } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+
+import { CreateWorkspaceDialog } from "../../../app/(app)/_components/create-workspace-dialog";
+import { CreditMeter } from "../billing/CreditMeter";
+import { UpgradeControl } from "../billing/UpgradeControl";
+import type { ShellUsage } from "../usage";
+
+import type { Navigation } from "./navigationItems";
+import { SidebarMenuLink } from "./SidebarMenuLink";
+
+import { routes } from "@/src/routes";
+
+const ICONS: Readonly<Record<string, LucideIcon>> = {
+  [routes.dashboard]: LayoutDashboard,
+  [routes.workspaces]: LayoutGrid,
+  [routes.workspacesArchive]: Archive,
+  [routes.dashboardOrganization]: Users,
+  [routes.dashboardBilling]: CreditCard,
+  [routes.dashboardSettings]: Settings,
+};
+
+export function DashboardSidebar({
+  navigation,
+  usage,
+}: {
+  navigation: Navigation;
+  usage: ShellUsage | null;
+}) {
+  const group = navigation.sidebar[0];
+
+  return (
+    <Sidebar
+      id="dashboard"
+      shortcut="b"
+      className="top-(--app-header-height) h-[calc(100svh-var(--app-header-height))]"
+      variant="sidebar"
+    >
+      <SidebarHeader>Dashboard</SidebarHeader>
+
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <CreateWorkspaceDialog size="sm" className="w-full">
+              Create new workspace
+            </CreateWorkspaceDialog>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {group !== undefined && (
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {group.items.map((item) => {
+                  const Icon = ICONS[item.href];
+                  return (
+                    <SidebarMenuLink key={item.href} href={item.href} exact>
+                      {Icon !== undefined && <Icon aria-hidden />}
+                      {item.label}
+                    </SidebarMenuLink>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+
+        {navigation.sidebar.slice(1).map((sidebarGroup) => (
+          <SidebarGroup key={sidebarGroup.label ?? ""}>
+            {sidebarGroup.label !== null && (
+              <SidebarGroupLabel>{sidebarGroup.label}</SidebarGroupLabel>
+            )}
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {sidebarGroup.items.map((item) => {
+                  const Icon = ICONS[item.href];
+                  return (
+                    <SidebarMenuLink key={item.href} href={item.href} exclude={item.exclude}>
+                      {Icon !== undefined && <Icon aria-hidden />}
+                      {item.label}
+                    </SidebarMenuLink>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ))}
+
+        {usage !== null && (
+          <SidebarGroup>
+            <SidebarGroupContent className="stack-tight px-2">
+              <p className="text-sm">
+                <span className="font-medium">{usage.planName}</span>{" "}
+                <span className="text-muted-foreground">plan</span>
+              </p>
+              <CreditMeter usage={usage} />
+              <UpgradeControl usage={usage} variant="button" className="w-full" />
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
+      </SidebarContent>
+    </Sidebar>
+  );
+}

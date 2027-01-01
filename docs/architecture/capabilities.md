@@ -27,12 +27,15 @@ agent may propose removing a workspace, but _who answers for it_.
 
 | Area                  | Decision                                                                                                                    | Why                                                                                                                                                                                                   |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One definition        | A capability declares name, description, Zod input/output, callers, authorization, handler, change keys and presentation    | The model, the form and the thread read one record; a schema cannot drift between them.                                                                                                               |
-| Single entry          | `invoke(capability, ctx, raw)` is the only way a capability runs                                                            | Validation, authorization and the result contract cannot be skipped by a new caller.                                                                                                                  |
-| Authorization         | `authorize(ctx, input)` loads and returns the row the handler uses; `null` reports it as missing                            | The permission check and the write share one read, so there is no second fetch and no gap between them. Missing, not forbidden, keeps an id from confirming itself.                                   |
-| Id shape              | A declared id is validated against the shape the table stores before authorization runs                                     | A mangled argument (a description, a quoted reasoning trace) fails with a field message the caller can act on, instead of a lookup that reads as a missing row.                                       |
-| Results               | Every output is `{ ok: true, … }                                                                                            | { ok: false, error, hint? }`                                                                                                                                                                          | A refusal is a value the model can act on and a person can read, not an exception. Only a handler returning the wrong shape throws. |
-| Exposure vs approval  | `callers` says who may call it; `approval: "always"` says an agent call waits for a person                                  | Removing a capability and asking about one are different decisions, and conflating them is how a "risk" flag ends up gating the wrong thing.                                                          |
+| One definition        | A capability declares name, description, a Zod input, authorization, handler, change keys and presentation | The model, the form and the thread read one record; the input schema cannot drift between them.                                                                                                          |
+| No output schema      | A capability states its result in its TypeScript type; `invoke` returns the handler's answer as it is | The input is the only schema a provider receives. A second schema per capability re-checked types the compiler already held, and parsed every call for nothing.                                      |
+| Single entry          | `invoke(capability, ctx, raw)` is the only way a capability runs; it also accepts a prepared call so a caller never authorizes twice | Validation, authorization and the result contract cannot be skipped by a new caller, and the path that already authorized keeps that answer.                                                            |
+| Authorization         | `call.authorize(ctx, input)` loads the row and returns it with the parsed input as a prepared call, or returns a refusal      | The permission check and the write share one read, so there is no second fetch and no gap between them. The caller keeps the prepared call and hands it to `invoke`.                                 |
+| Prepared call         | A refused authorize is a value: `invalid-input` with field errors, or `not-found`. It is never `null`-as-missing               | `null` cannot tell a mangled argument from a row that is gone, and the catalog reported both as "That item could not be found." A refusal names what to fix.                                            |
+| Whole context         | `authorize` and `run` receive the caller's whole context. The kernel fills any port the caller left out with one that throws when touched | A handler reads its ports directly, and a new port forces no edit in every caller. A caller that lacks a gateway omits it and hears about it only if a handler wrongly reaches it.                     |
+| Id shape              | A declared id is validated against the shape the table stores before authorization runs                                     | A mangled argument (a description, a quoted reasoning trace) fails with an `invalid-input` refusal and a field message the caller can act on, instead of a lookup that reads as a missing row.        |
+| Results               | Every output is an [`Outcome`](outcome.md): `{ ok: true, … }` or a capability `Refusal` with `code`, `error` and optional `hint` and `fieldErrors` | A refusal is a value the model can act on and a person can read, not an exception, and every package narrows results the same way. |
+| Answer vs approval   | Every capability is a tool. A capability the agent may not perform returns its answer from its own `run`; `approval` says an agent call that it may perform waits for a person | Acting, answering and asking are three different decisions, and the handler that knows the operation is the place to write two of them. |
 | Approval transport    | `toolApproval: "user-approval"` plus `toolApprovalSecret`                                                                   | Approval answers travel through the browser. The SDK signs each request, so an answer the client was never shown is rejected instead of executing the tool.                                           |
 | Unconfigured approval | Without `AI_TOOL_APPROVAL_SECRET`, gated tools are not offered at all                                                       | The degradation is "the agent cannot archive", never "the agent can be told to archive".                                                                                                              |
 | Prompt accounting     | An approval answer continues the prompt that is waiting; it does not open one                                               | The allowance counts prompts that ran. Answering a question is not a new request, and billing it as one would punish the safety feature.                                                              |
@@ -73,8 +76,8 @@ prompt's usage rather than replacing it.
 
 The thread such a continuation streams is the browser's own, not a re-read of
 the stored turn: the answer is the client's history, and every tool call it
-carries is authorized again by `invoke` when it runs, so a replayed answer can
-only ever repeat work the replayer is already allowed to do. What the server
+carries is prepared and authorized again before it runs, so a replayed answer
+can only ever repeat work the replayer is already allowed to do. What the server
 still decides is whether anything runs — the signature says the request was
 ours, and the conversation's `AWAITING_APPROVAL` row says it is still owed.
 
@@ -95,11 +98,13 @@ person types ──► POST /api/agent/prompts ──► open prompt (QUEUED →
                                              │         └─ thread shows Approve / Deny
                                              │
                                              └─ tool call without approval
-                                                  └─ invoke() → authorize → handler
+                                                  └─ prepare() → authorize → prepared call
+                                                       └─ invoke(prepared) → handler
 
 Approve ──► POST (continuation) ──► same prompt back to RUNNING
                                    └─ signed answer verified
-                                   └─ invoke() → authorize → handler
+                                   └─ authorize as the approver → prepared call
+                                   └─ invoke(prepared) → handler
                                    └─ usage accrued, prompt → COMPLETED
 ```
 
@@ -114,9 +119,9 @@ once.
   thread's labels derive from the registry, and a registry test fails if a
   capability loses its description or gates approval on something the agent
   cannot call.
-- The model sees exactly what `callers` allows. Archive and permanent delete are
-  agent-callable now, but only behind a decision, and deletion still requires the
-  workspace to be archived first — the catalog keeps that invariant.
+- The model sees every capability. Archive and permanent delete are reachable now,
+  but only behind a decision, and deletion still requires the workspace to be
+  archived first — the catalog keeps that invariant.
 - Approval answers are only as good as `AI_TOOL_APPROVAL_SECRET`; production must
   set it, or the two removal tools simply do not exist.
 - A parked approval survives a reload because its request is stored with the
@@ -127,6 +132,6 @@ once.
 
 ## Deferred
 
-- A queryable per-account action log (tool calls are only message parts today).
+- A queryable per-organization action log (tool calls are only message parts today).
 - Client tools beyond navigation, and returning their result into the run.
 - Per-capability rate limits and cost budgets.

@@ -1,0 +1,163 @@
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+
+import { createBillingStore } from "./billing-store";
+import type { DatabaseSource } from "./database";
+import { entitlement, member, organization, user } from "./schema";
+import {
+  migrationsFolder,
+  type TestClient,
+  testClient,
+  testDatabase,
+  type TestDatabase,
+} from "./test-support/database";
+
+const people = [
+  { id: "user-ada", name: "Ada", email: "ada@example.com" },
+  { id: "user-bob", name: "Bob", email: "bob@example.com" },
+];
+
+async function statements(file: string): Promise<string[]> {
+  const sql = await readFile(join(migrationsFolder, file), "utf8");
+  return sql
+    .split("--> statement-breakpoint")
+    .map((statement) => statement.trim())
+    .filter((statement) => statement.length > 0);
+}
+
+async function apply(client: TestClient, files: string[]): Promise<void> {
+  for (const file of files) {
+    for (const statement of await statements(file)) {
+      await client.exec(statement);
+    }
+  }
+}
+
+async function migrations(): Promise<string[]> {
+  return (await readdir(migrationsFolder)).filter((name) => name.endsWith(".sql")).sort();
+}
+
+async function personalMigration(): Promise<string> {
+  const found = (await migrations()).find((name) => name.startsWith("0015_membership"));
+  if (found === undefined) throw new Error("the membership history migration is missing");
+  return found;
+}
+
+async function open(): Promise<{ database: TestDatabase }> {
+  const database = await testDatabase();
+  return { database };
+}
+
+function source(database: TestDatabase): DatabaseSource {
+  return { database: database as never, pool: { end: () => Promise.resolve() } as never };
+}
+
+function firstPerson() {
+  const person = people[0];
+  if (person === undefined) throw new Error("The test people list is empty.");
+  return person;
+}
+
+async function plansOf(database: TestDatabase, ownerId: string): Promise<string[]> {
+  const rows = await database.select().from(entitlement).where(eq(entitlement.ownerId, ownerId));
+  return rows.map((row) => `${row.ownerType}:${row.planId}`).sort();
+}
+
+describe("a personal organization", () => {
+  it("creates the organization and its owner membership with the person", async () => {
+    const { database } = await open();
+
+    await database.insert(user).values(firstPerson());
+
+    expect(
+      await database.select().from(organization).where(eq(organization.id, "user-ada")),
+    ).toMatchObject([{ id: "user-ada", name: "Ada", slug: "user-ada", personal: true }]);
+
+    expect(await database.select().from(member)).toMatchObject([
+      { organizationId: "user-ada", userId: "user-ada", role: "owner" },
+    ]);
+
+    expect(await plansOf(database, "user-ada")).toEqual(["person:free"]);
+  });
+
+  it("gives one organization and one plan row per person", async () => {
+    const { database } = await open();
+
+    await database.insert(user).values(people);
+
+    const rows = await database.select().from(organization);
+    expect(rows.map((row) => row.id).sort()).toEqual(["user-ada", "user-bob"]);
+    expect(await database.select().from(member)).toHaveLength(2);
+    expect(await plansOf(database, "user-ada")).toEqual(["person:free"]);
+    expect(await plansOf(database, "user-bob")).toEqual(["person:free"]);
+  });
+
+  it("leaves a shared organization on its own plan", async () => {
+    const { database } = await open();
+
+    await database.insert(user).values(firstPerson());
+    await database.insert(organization).values({ id: "org-1", name: "Demo", slug: "demo" });
+
+    expect(await plansOf(database, "org-1")).toEqual(["organization:free"]);
+    expect(await plansOf(database, "user-ada")).toEqual(["person:free"]);
+  });
+
+  it("backfills the organization and the membership for a person who predates it", async () => {
+    const client = testClient();
+    const migration = await personalMigration();
+    const before = (await migrations()).filter((name) => name < migration);
+    await apply(client, before);
+
+    await client.exec(
+      `insert into "user" (id, name, email) values ('user-old', 'Old person', 'old@example.com')`,
+    );
+
+    await apply(client, [migration]);
+
+    const organizations = await client.query<{ id: string; personal: boolean; slug: string }>(
+      "select id, slug, personal from organization where id = 'user-old'",
+    );
+    expect(organizations.rows).toEqual([{ id: "user-old", slug: "user-old", personal: true }]);
+
+    const members = await client.query<{ organization_id: string; role: string }>(
+      "select organization_id, role from member where user_id = 'user-old'",
+    );
+    expect(members.rows).toEqual([{ organization_id: "user-old", role: "owner" }]);
+
+    const plans = await client.query<{ owner_type: string }>(
+      "select owner_type from entitlement where owner_id = 'user-old' order by owner_type",
+    );
+    expect(plans.rows).toEqual([{ owner_type: "person" }]);
+  });
+});
+
+describe("the billing owner of a personal organization", () => {
+  it("reads the personal organization as the person's own plan", async () => {
+    const { database } = await open();
+    await database.insert(user).values(firstPerson());
+
+    const store = createBillingStore(source(database));
+    expect(await store.context({ memberId: "member_personal_user-ada" })).toEqual({
+      organizationId: "user-ada",
+      organizationName: "Ada",
+      ownerType: "person",
+      ownerId: "user-ada",
+      personal: true,
+      role: null,
+      activeMembers: 1,
+      memberId: "member_personal_user-ada",
+    });
+  });
+
+  it("finds no billing context for a missing membership", async () => {
+    const { database } = await open();
+    await database.insert(user).values(firstPerson());
+    await database.insert(organization).values({ id: "org-1", name: "Demo", slug: "demo" });
+
+    const store = createBillingStore(source(database));
+    expect(await store.context({ memberId: "member-missing" })).toBeNull();
+  });
+});

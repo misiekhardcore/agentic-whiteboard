@@ -1,0 +1,74 @@
+import { z } from "zod";
+
+import { AGENT_CALL } from "../agent-answer";
+import type { WorkspaceAccess } from "../context";
+import { defineCapability } from "../define";
+import { mediaStorageRefusal, mediaUploadRefusal } from "../media/rules";
+import { refusal, success } from "../result";
+import { authorizedWorkspace } from "../workspace-access";
+
+export const mediaCreate = defineCapability<
+  { workspaceId: string; contentType: string; bytes: ArrayBuffer },
+  { id: string },
+  WorkspaceAccess | typeof AGENT_CALL
+>({
+  name: "media_create",
+  description: "Store one image for a workspace when its declared type is on the list.",
+  input: z.object({
+    workspaceId: z.string().min(1),
+    contentType: z.string().min(1),
+    bytes: z.any(),
+  }),
+  authorize: (context, input) =>
+    context.actor.type === "agent"
+      ? AGENT_CALL
+      : authorizedWorkspace(context, input.workspaceId, "workspace_write"),
+  run: async (context, input, workspace) => {
+    if (workspace === AGENT_CALL || context.actor.type !== "user") {
+      return refusal(
+        "forbidden",
+        "I cannot upload a file. The bytes are the person's to choose, so paste or drop the image into the document and I will use what it stores.",
+      );
+    }
+
+    if (workspace.archived) {
+      return refusal("read-only", "This workspace is archived and it refuses new files.");
+    }
+
+    if (context.media === undefined || context.mediaRows === undefined) {
+      return refusal("unavailable", "This deployment does not store media.");
+    }
+
+    if (!(input.bytes instanceof ArrayBuffer)) {
+      return refusal("invalid-input", "Attach the bytes of the file to store.");
+    }
+
+    const rejected = mediaUploadRefusal({ declaredType: input.contentType, bytes: input.bytes });
+    if (rejected !== null) return rejected;
+
+    const id = crypto.randomUUID();
+    const contentType = input.contentType;
+
+    try {
+      await context.media.put({ key: id, body: input.bytes, contentType });
+    } catch (error) {
+      return mediaStorageRefusal(error);
+    }
+
+    try {
+      await context.mediaRows.insert({
+        id,
+        uploadedByUserId: context.actor.userId,
+        organizationId: workspace.organizationId,
+        contentType,
+        byteSize: input.bytes.byteLength,
+        storageKey: id,
+      });
+    } catch {
+      await context.media.remove(id).catch(() => undefined);
+      return refusal("unavailable", "The file could not be saved. Nothing was stored; try again.");
+    }
+
+    return success({ id });
+  },
+});

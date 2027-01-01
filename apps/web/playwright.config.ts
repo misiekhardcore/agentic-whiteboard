@@ -1,0 +1,104 @@
+import { fileURLToPath } from "node:url";
+
+import { defineConfig, devices } from "@playwright/test";
+import { loadEnvironment } from "@v2/config/env";
+
+import { E2E_PRICE_IDS, E2E_STRIPE_WEBHOOK_SECRET } from "./e2e/billing-webhook";
+
+loadEnvironment(fileURLToPath(new URL("../../", import.meta.url)));
+
+const webPort = process.env.E2E_WEB_PORT ?? "3100";
+const docPort = process.env.E2E_DOC_PORT ?? "3103";
+const canvasPort = process.env.E2E_CANVAS_PORT ?? "3104";
+const agentPort = process.env.E2E_AGENT_PORT ?? "3200";
+const baseURL = process.env.E2E_BASE_URL ?? `http://localhost:${webPort}`;
+const agentUrl = `http://127.0.0.1:${agentPort}`;
+const databaseUrl =
+  process.env.DATABASE_URL ??
+  "postgresql://postgres:postgres@localhost:54322/agentic_whiteboard_v2";
+const documentSecret = process.env.DOC_SERVICE_SECRET ?? "development-only-document-secret";
+const canvasSecret = process.env.CANVAS_SERVICE_SECRET ?? "development-only-canvas-secret";
+const agentSecret = process.env.AGENT_SERVICE_SECRET ?? "development-only-agent-secret";
+const mediaStorageUrl = process.env.MEDIA_STORAGE_URL ?? process.env.SUPABASE_URL ?? "";
+const mediaBucket = process.env.MEDIA_BUCKET ?? "media";
+const mediaServiceKey =
+  process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "e2e-service-key";
+const chromiumExecutable = process.env.E2E_CHROMIUM_EXECUTABLE;
+const skipWebServer = !!process.env.E2E_SKIP_WEB_SERVER;
+
+process.env.CANVAS_SERVICE_INTERNAL_URL = `http://127.0.0.1:${canvasPort}`;
+process.env.CANVAS_SERVICE_SECRET = canvasSecret;
+
+const serviceEnv = {
+  DATABASE_URL: databaseUrl,
+  DOC_SERVICE_SECRET: documentSecret,
+  DOC_SERVICE_URL: `ws://127.0.0.1:${docPort}`,
+  DOC_SERVICE_INTERNAL_URL: `http://127.0.0.1:${docPort}`,
+  DOC_PORT: docPort,
+  CANVAS_PORT: canvasPort,
+  CANVAS_SERVICE_SECRET: canvasSecret,
+  CANVAS_SERVICE_URL: `ws://127.0.0.1:${canvasPort}`,
+  CANVAS_SERVICE_INTERNAL_URL: `http://127.0.0.1:${canvasPort}`,
+  CANVAS_SYNC_DATA_DIR: process.env.CANVAS_SYNC_DATA_DIR ?? ".canvas-e2e",
+  BETTER_AUTH_SECRET:
+    process.env.BETTER_AUTH_SECRET ?? "e2e-only-better-auth-secret-0123456789abcdef",
+  WEB_URL: baseURL,
+  AGENT_URL: agentUrl,
+  AGENT_SERVICE_SECRET: agentSecret,
+  STRIPE_SECRET_KEY: "sk_test_e2e_webhook_only",
+  STRIPE_WEBHOOK_SECRET: E2E_STRIPE_WEBHOOK_SECRET,
+  STRIPE_PRICE_PRO: E2E_PRICE_IDS.pro,
+  STRIPE_PRICE_TEAM: E2E_PRICE_IDS.team,
+  STRIPE_PRICE_ENTERPRISE: E2E_PRICE_IDS.enterprise,
+  MEDIA_STORAGE_URL: mediaStorageUrl,
+  MEDIA_BUCKET: mediaBucket,
+  REDIS_URL: process.env.REDIS_URL ?? "redis://127.0.0.1:63790",
+  SUPABASE_URL: process.env.SUPABASE_URL ?? "",
+  REALTIME_BROADCAST_URL: process.env.REALTIME_BROADCAST_URL ?? process.env.SUPABASE_URL ?? "",
+  SUPABASE_SECRET_KEY: mediaServiceKey,
+};
+
+export default defineConfig({
+  testDir: "./e2e",
+  testIgnore: /(usage-events|agent-flows)\.spec\.ts/,
+  workers: 1,
+  fullyParallel: false,
+  retries: process.env.CI ? 1 : 0,
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : [["list"]],
+  use: {
+    baseURL,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+    launchOptions: chromiumExecutable
+      ? { executablePath: chromiumExecutable, args: ["--no-sandbox"] }
+      : undefined,
+  },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: skipWebServer
+    ? undefined
+    : [
+        {
+          command: "../../node_modules/.bin/tsx e2e/agent-stub.ts",
+          url: `${agentUrl}/health`,
+          env: { ...serviceEnv, E2E_AGENT_PORT: agentPort },
+          reuseExistingServer: false,
+          timeout: 30_000,
+        },
+        {
+          command: "pnpm --filter @v2/collab start",
+          url: `http://127.0.0.1:${docPort}/health`,
+          env: serviceEnv,
+          reuseExistingServer: false,
+          timeout: 120_000,
+        },
+        {
+          command: `pnpm --filter @v2/web exec next start --hostname 0.0.0.0 --port ${webPort}`,
+          url: `${baseURL}/sign-in`,
+          env: serviceEnv,
+          reuseExistingServer: false,
+          timeout: 180_000,
+        },
+      ],
+});

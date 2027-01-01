@@ -1,0 +1,57 @@
+import { RoomOwnerError } from "@v2/contracts";
+import type { WorkspacePermission } from "@v2/contracts";
+import { z } from "zod";
+
+import type { WorkspaceAccess } from "../context";
+import { defineCapability } from "../define";
+import { success } from "../result";
+import { authorizedWorkspace } from "../workspace-access";
+
+function isRoomUnavailable(error: unknown): boolean {
+  return (
+    error instanceof RoomOwnerError && (error.code === "not-found" || error.code === "unavailable")
+  );
+}
+
+export const readWorkspace = defineCapability<
+  { workspaceId: string },
+  {
+    title: string;
+    revision: string | null;
+    permission: WorkspacePermission;
+    archived: boolean;
+  },
+  WorkspaceAccess
+>({
+  name: "workspace_read",
+  description: "Read a workspace's name, document revision, permission and archive state.",
+  input: z.object({ workspaceId: z.string().min(1) }),
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_read"),
+  run: async (context, _input, workspace) => {
+    let revision: string | null;
+    try {
+      const snapshot = await context.rooms.snapshot({
+        kind: "doc",
+        id: workspace.docRoomId,
+        organizationId: workspace.organizationId,
+      });
+      revision = snapshot.revision;
+    } catch (error) {
+      if (!isRoomUnavailable(error)) {
+        console.error(
+          "[workspace] the room owner failed unexpectedly while reading the workspace",
+          error,
+        );
+        throw error;
+      }
+      revision = null;
+    }
+
+    return success({
+      title: workspace.name,
+      revision,
+      permission: workspace.permission,
+      archived: workspace.archived,
+    });
+  },
+});

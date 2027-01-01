@@ -1,0 +1,7 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["env", "eslint", "security", "stack", "test", "vitest", "vitest.config.mts"]
+}
