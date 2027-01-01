@@ -28,7 +28,7 @@ import {
   updateSecret,
 } from "@/src/server/identity/organizations";
 import { resendVerification } from "@/src/server/identity/verification";
-import { failedFormState, initialFormState } from "@/src/ui/forms/formState";
+import { EMPTY_FORM_VALUES, failedFormState, initialFormState } from "@/src/ui/forms/formState";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -52,7 +52,7 @@ export async function createOrganizationAction(
   if (!result.ok) return failedFormState({ name }, result.error, result.fieldErrors);
 
   refresh();
-  return initialFormState({ name: "" });
+  return initialFormState({ name });
 }
 
 export async function inviteMemberAction(
@@ -78,7 +78,7 @@ export async function inviteMemberAction(
   if (!result.ok) return failedFormState({ email, role }, result.error, result.fieldErrors);
 
   refresh();
-  return initialFormState({ email: "", role });
+  return initialFormState({ email, role });
 }
 
 export async function removeMemberAction(
@@ -146,17 +146,11 @@ export async function switchOrganizationAction(
   redirect(routes.dashboardOrganization);
 }
 
-export async function resendVerificationAction(
-  _previous: ResendVerificationFormState,
-  _formData: FormData,
-): Promise<ResendVerificationFormState> {
-  void _previous;
-  void _formData;
-
+export async function resendVerificationAction(): Promise<ResendVerificationFormState> {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.dashboardOrganization));
   if (session.person.emailVerified) {
-    return failedFormState<Record<string, never>>({}, "Your address is already verified.");
+    return failedFormState(EMPTY_FORM_VALUES, "Your address is already verified.");
   }
 
   const result = await resendVerification({
@@ -165,10 +159,10 @@ export async function resendVerificationAction(
   });
 
   if (!result.ok) {
-    return failedFormState<Record<string, never>>({}, result.error);
+    return failedFormState(EMPTY_FORM_VALUES, result.error);
   }
 
-  return initialFormState<Record<string, never>>({});
+  return initialFormState(EMPTY_FORM_VALUES);
 }
 
 export async function updateOrganizationAction(

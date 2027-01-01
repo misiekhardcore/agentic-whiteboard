@@ -23,7 +23,7 @@ describe("useFormAction", () => {
     react.action = null;
   });
 
-  it("calls onSuccess with the result and form data after a success", async () => {
+  it("calls onSuccess with the result after a success", async () => {
     const result = initialFormState({ name: "Ada" });
     const onSuccess = vi.fn();
     const formData = new FormData();
@@ -31,7 +31,7 @@ describe("useFormAction", () => {
     useFormAction(() => Promise.resolve(result), initialFormState({ name: "" }), onSuccess);
 
     await expect(react.action?.(initialFormState({ name: "" }), formData)).resolves.toEqual(result);
-    expect(onSuccess).toHaveBeenCalledWith(result, formData);
+    expect(onSuccess).toHaveBeenCalledWith(result);
   });
 
   it("does not call onSuccess when the action returns a form error", async () => {

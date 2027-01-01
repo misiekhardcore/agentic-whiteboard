@@ -16,10 +16,8 @@ export function CreateOrganizationForm() {
   const [state, formAction, pending] = useFormAction(
     createOrganizationAction,
     initialFormState({ name: "" }),
-    (_result, formData) => {
-      const value = formData.get("name");
-      const name = typeof value === "string" ? value.trim() : "";
-      toast.success("Organization created.", { id: `organization-create:${name}` });
+    (result) => {
+      toast.success("Organization created.", { id: `organization-create:${result.values.name}` });
     },
   );
   const nameError = state.fieldErrors.name;

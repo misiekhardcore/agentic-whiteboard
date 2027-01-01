@@ -16,9 +16,8 @@ export function InviteMemberForm({ canInviteOwner }: { canInviteOwner: boolean }
   const [state, formAction, pending] = useFormAction(
     inviteMemberAction,
     initialFormState({ email: "", role: "member" }),
-    (_result, formData) => {
-      const value = formData.get("email");
-      const email = (typeof value === "string" ? value.trim() : "").toLowerCase();
+    (result) => {
+      const email = result.values.email.toLowerCase();
       toast.success(`Invitation sent to ${email}.`, {
         id: `member-invite:${email}`,
       });

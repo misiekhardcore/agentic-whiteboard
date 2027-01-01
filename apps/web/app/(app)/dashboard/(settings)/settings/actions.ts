@@ -20,7 +20,7 @@ import {
   updatePreferences,
   updateProfile,
 } from "@/src/server/settings";
-import { failedFormState, initialFormState } from "@/src/ui/forms/formState";
+import { EMPTY_FORM_VALUES, failedFormState, initialFormState } from "@/src/ui/forms/formState";
 import { BROWSER_DEFAULT_VOICE } from "@/src/ui/speech/read-aloud";
 
 function field(formData: FormData, name: string): string {
@@ -96,11 +96,11 @@ export async function changePasswordAction(
   const confirmPassword = field(formData, "confirmPassword");
 
   if (currentPassword.length === 0 || newPassword.length === 0) {
-    return failedFormState<Record<string, never>>({}, "Enter your current password and a new one.");
+    return failedFormState(EMPTY_FORM_VALUES, "Enter your current password and a new one.");
   }
   if (newPassword !== confirmPassword) {
-    return failedFormState<Record<string, never>>(
-      {},
+    return failedFormState(
+      EMPTY_FORM_VALUES,
       "The new password and its confirmation do not match.",
     );
   }
@@ -113,10 +113,10 @@ export async function changePasswordAction(
   });
 
   if (!result.ok) {
-    return failedFormState<Record<string, never>>({}, result.error, result.fieldErrors);
+    return failedFormState(EMPTY_FORM_VALUES, result.error, result.fieldErrors);
   }
 
-  return initialFormState<Record<string, never>>({});
+  return initialFormState(EMPTY_FORM_VALUES);
 }
 
 export async function signOutEverywhereAction(): Promise<void> {

@@ -14,16 +14,16 @@ import { PASSWORD_MIN_LENGTH } from "@v2/capabilities";
 import Link from "next/link";
 
 import { changePasswordAction, signOutEverywhereAction } from "../actions";
-import { EMPTY_CHANGE_PASSWORD_FORM_STATE } from "../formState";
 
 import { routes } from "@/src/routes";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { EMPTY_FORM_VALUES, initialFormState } from "@/src/ui/forms/formState";
 import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function SecurityForm({ hasPassword }: { hasPassword: boolean }) {
   const [state, formAction, pending] = useFormAction(
     changePasswordAction,
-    EMPTY_CHANGE_PASSWORD_FORM_STATE,
+    initialFormState(EMPTY_FORM_VALUES),
     () => {
       toast.success("Password changed. Every other session has ended.", {
         id: "password-change",

@@ -4,6 +4,8 @@ export type FormState<T> = {
   values: T;
 };
 
+export const EMPTY_FORM_VALUES: Record<string, never> = {};
+
 export function initialFormState<T extends Record<string, unknown>>(values: T): FormState<T> {
   return { error: null, fieldErrors: {}, values };
 }

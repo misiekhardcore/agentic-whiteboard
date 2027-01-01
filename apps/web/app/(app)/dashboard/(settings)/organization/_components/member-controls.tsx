@@ -21,10 +21,8 @@ export function ChangeRoleForm({
   const [state, formAction, pending] = useFormAction(
     changeMemberRoleAction,
     initialFormState({ memberId, role }),
-    (_result, formData) => {
-      const value = formData.get("role");
-      const nextRole = typeof value === "string" ? value : "";
-      toast.success(`Changed ${email} to ${nextRole}.`, {
+    (result) => {
+      toast.success(`Changed ${email} to ${result.values.role}.`, {
         id: `member-role:${memberId}`,
       });
     },

@@ -16,9 +16,9 @@ import type { PersonProfile } from "@v2/capabilities";
 import { MEDIA_TYPE_LIST_LABEL } from "@v2/contracts";
 
 import { updateProfileAction } from "../actions";
-import { EMPTY_UPDATE_PROFILE_FORM_STATE } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { initialFormState } from "@/src/ui/forms/formState";
 import { useFormAction } from "@/src/ui/forms/useFormAction";
 import { initialsOf } from "@/src/ui/initials";
 import { useSyncedState } from "@/src/ui/useSyncedState";
@@ -26,7 +26,7 @@ import { useSyncedState } from "@/src/ui/useSyncedState";
 export function ProfileForm({ profile }: { profile: PersonProfile }) {
   const [state, formAction, pending] = useFormAction(
     updateProfileAction,
-    EMPTY_UPDATE_PROFILE_FORM_STATE,
+    initialFormState({ name: "" }),
     () => {
       toast.success("Profile saved.", { id: "profile-save" });
     },
