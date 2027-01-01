@@ -12,25 +12,24 @@ import { Input } from "@konopskidev/ui/components/input";
 import { toast } from "@konopskidev/ui/components/sonner";
 import { PASSWORD_MIN_LENGTH } from "@v2/capabilities";
 import Link from "next/link";
-import { useActionState, useCallback } from "react";
 
 import { changePasswordAction, signOutEverywhereAction } from "../actions";
-import { EMPTY_CHANGE_PASSWORD_FORM_STATE, type ChangePasswordFormState } from "../formState";
+import { EMPTY_CHANGE_PASSWORD_FORM_STATE } from "../formState";
 
 import { routes } from "@/src/routes";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function SecurityForm({ hasPassword }: { hasPassword: boolean }) {
-  const submit = useCallback(async (previous: ChangePasswordFormState, formData: FormData) => {
-    const next = await changePasswordAction(previous, formData);
-    if (next.error === null) {
+  const [state, formAction, pending] = useFormAction(
+    changePasswordAction,
+    EMPTY_CHANGE_PASSWORD_FORM_STATE,
+    () => {
       toast.success("Password changed. Every other session has ended.", {
         id: "password-change",
       });
-    }
-    return next;
-  }, []);
-  const [state, formAction, pending] = useActionState(submit, EMPTY_CHANGE_PASSWORD_FORM_STATE);
+    },
+  );
   const currentPasswordError = state.fieldErrors.currentPassword;
   const newPasswordError = state.fieldErrors.newPassword;
   const newPasswordDescribedBy =

@@ -2,13 +2,12 @@
 
 import { Button } from "@konopskidev/ui/components/button";
 import { toast } from "@konopskidev/ui/components/sonner";
-import { useActionState, useCallback } from "react";
 
 import { changeMemberRoleAction, removeMemberAction } from "../actions";
-import type { ChangeMemberRoleFormState, RemoveMemberFormState } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function ChangeRoleForm({
   memberId,
@@ -19,21 +18,17 @@ export function ChangeRoleForm({
   email: string;
   role: "admin" | "member";
 }) {
-  const submit = useCallback(
-    async (previous: ChangeMemberRoleFormState, formData: FormData) => {
-      const next = await changeMemberRoleAction(previous, formData);
-      if (next.error === null) {
-        const value = formData.get("role");
-        const nextRole = typeof value === "string" ? value : "";
-        toast.success(`Changed ${email} to ${nextRole}.`, {
-          id: `member-role:${memberId}`,
-        });
-      }
-      return next;
+  const [state, formAction, pending] = useFormAction(
+    changeMemberRoleAction,
+    initialFormState({ memberId, role }),
+    (_result, formData) => {
+      const value = formData.get("role");
+      const nextRole = typeof value === "string" ? value : "";
+      toast.success(`Changed ${email} to ${nextRole}.`, {
+        id: `member-role:${memberId}`,
+      });
     },
-    [email, memberId],
   );
-  const [state, formAction, pending] = useActionState(submit, initialFormState({ memberId, role }));
 
   return (
     <form action={formAction} className="flex items-center gap-2">
@@ -56,17 +51,13 @@ export function ChangeRoleForm({
 }
 
 export function RemoveMemberForm({ memberId, email }: { memberId: string; email: string }) {
-  const submit = useCallback(
-    async (previous: RemoveMemberFormState, formData: FormData) => {
-      const next = await removeMemberAction(previous, formData);
-      if (next.error === null) {
-        toast.success(`Removed ${email}.`, { id: `member-remove:${memberId}` });
-      }
-      return next;
+  const [state, formAction, pending] = useFormAction(
+    removeMemberAction,
+    initialFormState({ memberId }),
+    () => {
+      toast.success(`Removed ${email}.`, { id: `member-remove:${memberId}` });
     },
-    [email, memberId],
   );
-  const [state, formAction, pending] = useActionState(submit, initialFormState({ memberId }));
 
   return (
     <form action={formAction} className="flex items-center gap-2">

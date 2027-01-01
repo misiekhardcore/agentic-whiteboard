@@ -14,24 +14,23 @@ import { toast } from "@konopskidev/ui/components/sonner";
 import { AVATAR_SIZE_LIMIT_LABEL, PROFILE_NAME_MAX } from "@v2/capabilities";
 import type { PersonProfile } from "@v2/capabilities";
 import { MEDIA_TYPE_LIST_LABEL } from "@v2/contracts";
-import { useActionState, useCallback } from "react";
 
 import { updateProfileAction } from "../actions";
-import { EMPTY_UPDATE_PROFILE_FORM_STATE, type UpdateProfileFormState } from "../formState";
+import { EMPTY_UPDATE_PROFILE_FORM_STATE } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 import { initialsOf } from "@/src/ui/initials";
 import { useSyncedState } from "@/src/ui/useSyncedState";
 
 export function ProfileForm({ profile }: { profile: PersonProfile }) {
-  const submit = useCallback(async (previous: UpdateProfileFormState, formData: FormData) => {
-    const next = await updateProfileAction(previous, formData);
-    if (next.error === null) {
+  const [state, formAction, pending] = useFormAction(
+    updateProfileAction,
+    EMPTY_UPDATE_PROFILE_FORM_STATE,
+    () => {
       toast.success("Profile saved.", { id: "profile-save" });
-    }
-    return next;
-  }, []);
-  const [state, formAction, pending] = useActionState(submit, EMPTY_UPDATE_PROFILE_FORM_STATE);
+    },
+  );
   const [name, setName] = useSyncedState(profile.name, undefined);
   const nameError = state.fieldErrors.name;
 

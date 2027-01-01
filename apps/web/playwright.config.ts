@@ -25,6 +25,7 @@ const mediaServiceKey =
   process.env.SUPABASE_SECRET_KEY ?? process.env.SUPABASE_SERVICE_ROLE_KEY ?? "e2e-service-key";
 const chromiumExecutable = process.env.E2E_CHROMIUM_EXECUTABLE;
 const skipWebServer = !!process.env.E2E_SKIP_WEB_SERVER;
+const e2eModelKeyKek = Buffer.alloc(32, 7).toString("base64");
 
 process.env.CANVAS_SERVICE_INTERNAL_URL = `http://127.0.0.1:${canvasPort}`;
 process.env.CANVAS_SERVICE_SECRET = canvasSecret;
@@ -52,7 +53,7 @@ const serviceEnv = {
   STRIPE_PRICE_ENTERPRISE: E2E_PRICE_IDS.enterprise,
   MEDIA_STORAGE_URL: mediaStorageUrl,
   MEDIA_BUCKET: mediaBucket,
-  MODEL_KEY_KEK: process.env.MODEL_KEY_KEK ?? "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+  MODEL_KEY_KEK: process.env.MODEL_KEY_KEK ?? e2eModelKeyKek,
   REDIS_URL: process.env.REDIS_URL ?? "redis://127.0.0.1:63790",
   SUPABASE_URL: process.env.SUPABASE_URL ?? "",
   REALTIME_BROADCAST_URL: process.env.REALTIME_BROADCAST_URL ?? process.env.SUPABASE_URL ?? "",

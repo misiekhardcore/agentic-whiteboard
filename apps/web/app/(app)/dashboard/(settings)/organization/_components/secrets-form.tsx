@@ -14,13 +14,12 @@ import { Input } from "@konopskidev/ui/components/input";
 import { toast } from "@konopskidev/ui/components/sonner";
 import { MODEL_PROVIDERS, SECRET_USE_CASES } from "@v2/contracts";
 import type { OrganizationSecretsView, SecretUseCase, SecretView } from "@v2/contracts";
-import { useActionState, useCallback } from "react";
 
 import { updateSecretAction } from "../actions";
-import type { UpdateSecretFormState } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 const UNCONFIGURED: SecretView = {
   mask: "",
@@ -57,26 +56,19 @@ function SecretSection({
   secret: SecretView;
   canEdit: boolean;
 }) {
-  const submit = useCallback(
-    async (previous: UpdateSecretFormState, formData: FormData) => {
-      const next = await updateSecretAction(previous, formData);
-      if (next.error === null) {
-        toast.success(useCase === "chat" ? "Chat secret saved." : "Title secret saved.", {
-          id: `secret-save:${useCase}`,
-        });
-      }
-      return next;
-    },
-    [useCase],
-  );
-  const [state, formAction, pending] = useActionState(
-    submit,
+  const [state, formAction, pending] = useFormAction(
+    updateSecretAction,
     initialFormState({
       useCase,
       provider: secret.provider,
       baseUrl: secret.baseUrl ?? "",
       modelName: secret.modelName,
     }),
+    () => {
+      toast.success(useCase === "chat" ? "Chat secret saved." : "Title secret saved.", {
+        id: `secret-save:${useCase}`,
+      });
+    },
   );
   const copy = SECTION_COPY[useCase];
   const saveLabel = pending ? "Saving…" : `Save ${useCase} secret`;

@@ -2,13 +2,13 @@
 
 import { Button } from "@konopskidev/ui/components/button";
 import { toast } from "@konopskidev/ui/components/sonner";
-import { useActionState, useCallback } from "react";
+import { useActionState } from "react";
 
 import { resendVerificationAction, switchOrganizationAction } from "../actions";
-import type { ResendVerificationFormState } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function SwitchOrganizationForm({
   organizationId,
@@ -35,18 +35,14 @@ export function SwitchOrganizationForm({
 }
 
 export function ResendVerificationForm() {
-  const submit = useCallback(async (previous: ResendVerificationFormState, formData: FormData) => {
-    const next = await resendVerificationAction(previous, formData);
-    if (next.error === null) {
+  const [state, formAction, pending] = useFormAction(
+    resendVerificationAction,
+    initialFormState<Record<string, never>>({}),
+    () => {
       toast.success("Verification link sent. Check that inbox.", {
         id: "verification-resend",
       });
-    }
-    return next;
-  }, []);
-  const [state, formAction, pending] = useActionState(
-    submit,
-    initialFormState<Record<string, never>>({}),
+    },
   );
 
   return (

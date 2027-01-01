@@ -21,13 +21,13 @@ import { toast } from "@konopskidev/ui/components/sonner";
 import { Switch } from "@konopskidev/ui/components/switch";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import type { Preferences, Theme } from "@v2/capabilities";
-import { useEffect, useMemo, useRef, useActionState, useCallback } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 import { updatePreferencesAction } from "../actions";
-import type { UpdatePreferencesFormState } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 import {
   BROWSER_DEFAULT_VOICE,
   READ_ALOUD_LANGUAGE,
@@ -44,14 +44,13 @@ const THEME_OPTIONS: readonly { value: Theme; label: string }[] = [
 
 export function PreferencesForm({ preferences }: { preferences: Preferences }) {
   const { setTheme } = useTheme();
-  const submit = useCallback(async (previous: UpdatePreferencesFormState, formData: FormData) => {
-    const next = await updatePreferencesAction(previous, formData);
-    if (next.error === null) {
+  const [state, formAction, pending] = useFormAction(
+    updatePreferencesAction,
+    initialFormState(preferences),
+    () => {
       toast.success("Preferences saved.", { id: "preferences-save" });
-    }
-    return next;
-  }, []);
-  const [state, formAction, pending] = useActionState(submit, initialFormState(preferences));
+    },
+  );
   const voices = useSpeechVoices();
   const [values, setValues] = useSyncedState(preferences, state.values);
   const appliedTheme = useRef(preferences.theme);

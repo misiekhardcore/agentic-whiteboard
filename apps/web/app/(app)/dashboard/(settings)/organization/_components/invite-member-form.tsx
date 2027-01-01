@@ -5,29 +5,24 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@konopskidev/ui/compo
 import { Input } from "@konopskidev/ui/components/input";
 import { toast } from "@konopskidev/ui/components/sonner";
 import { Spinner } from "@konopskidev/ui/components/spinner";
-import { useActionState, useCallback } from "react";
 
 import { inviteMemberAction } from "../actions";
-import type { InviteMemberFormState } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function InviteMemberForm({ canInviteOwner }: { canInviteOwner: boolean }) {
-  const submit = useCallback(async (previous: InviteMemberFormState, formData: FormData) => {
-    const next = await inviteMemberAction(previous, formData);
-    if (next.error === null) {
+  const [state, formAction, pending] = useFormAction(
+    inviteMemberAction,
+    initialFormState({ email: "", role: "member" }),
+    (_result, formData) => {
       const value = formData.get("email");
       const email = (typeof value === "string" ? value.trim() : "").toLowerCase();
       toast.success(`Invitation sent to ${email}.`, {
         id: `member-invite:${email}`,
       });
-    }
-    return next;
-  }, []);
-  const [state, formAction, pending] = useActionState(
-    submit,
-    initialFormState({ email: "", role: "member" }),
+    },
   );
   const emailError = state.fieldErrors.email;
   const roleError = state.fieldErrors.role;

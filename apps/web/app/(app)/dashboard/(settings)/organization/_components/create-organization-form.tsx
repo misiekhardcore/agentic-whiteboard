@@ -5,25 +5,23 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@konopskidev/ui/compo
 import { Input } from "@konopskidev/ui/components/input";
 import { toast } from "@konopskidev/ui/components/sonner";
 import { Spinner } from "@konopskidev/ui/components/spinner";
-import { useActionState, useCallback } from "react";
 
 import { createOrganizationAction } from "../actions";
-import type { CreateOrganizationFormState } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function CreateOrganizationForm() {
-  const submit = useCallback(async (previous: CreateOrganizationFormState, formData: FormData) => {
-    const next = await createOrganizationAction(previous, formData);
-    if (next.error === null) {
+  const [state, formAction, pending] = useFormAction(
+    createOrganizationAction,
+    initialFormState({ name: "" }),
+    (_result, formData) => {
       const value = formData.get("name");
       const name = typeof value === "string" ? value.trim() : "";
       toast.success("Organization created.", { id: `organization-create:${name}` });
-    }
-    return next;
-  }, []);
-  const [state, formAction, pending] = useActionState(submit, initialFormState({ name: "" }));
+    },
+  );
   const nameError = state.fieldErrors.name;
 
   return (

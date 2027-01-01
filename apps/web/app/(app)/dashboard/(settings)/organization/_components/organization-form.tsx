@@ -13,13 +13,12 @@ import { Input } from "@konopskidev/ui/components/input";
 import { toast } from "@konopskidev/ui/components/sonner";
 import { AVATAR_SIZE_LIMIT_LABEL, ORGANIZATION_NAME_MAX } from "@v2/capabilities";
 import { MEDIA_TYPE_LIST_LABEL } from "@v2/contracts";
-import { useActionState, useCallback } from "react";
 
 import { updateOrganizationAction } from "../actions";
-import type { UpdateOrganizationFormState } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 import { initialsOf } from "@/src/ui/initials";
 
 export function OrganizationForm({
@@ -37,17 +36,13 @@ export function OrganizationForm({
   canRename: boolean;
   canEditLogo: boolean;
 }) {
-  const submit = useCallback(
-    async (previous: UpdateOrganizationFormState, formData: FormData) => {
-      const next = await updateOrganizationAction(previous, formData);
-      if (next.error === null) {
-        toast.success("Organization saved.", { id: `organization-update:${organizationId}` });
-      }
-      return next;
+  const [state, formAction, pending] = useFormAction(
+    updateOrganizationAction,
+    initialFormState({ name }),
+    () => {
+      toast.success("Organization saved.", { id: `organization-update:${organizationId}` });
     },
-    [organizationId],
   );
-  const [state, formAction, pending] = useActionState(submit, initialFormState({ name }));
   const nameFieldId = canRename ? "organization-name" : undefined;
   const nameError = state.fieldErrors.name;
 
