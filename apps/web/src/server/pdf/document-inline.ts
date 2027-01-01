@@ -35,7 +35,7 @@ export function inlineRuns(node: DocNode): InlineRun[] {
   return node.content.flatMap(inlineRuns);
 }
 
-export function plainText(node: DocNode): string {
+function plainText(node: DocNode): string {
   if (node.type === "text") return node.text ?? "";
   if (node.type === "hardBreak") return "\n";
   if (node.content === undefined) return "";
@@ -54,7 +54,7 @@ export function blockText(node: DocNode): string {
     .join(" ");
 }
 
-export function fontFor(run: Pick<InlineRun, "bold" | "italic" | "code">): string {
+function fontFor(run: Pick<InlineRun, "bold" | "italic" | "code">): string {
   if (run.code) {
     if (run.bold) return "Courier-Bold";
     if (run.italic) return "Courier-Oblique";
@@ -69,7 +69,7 @@ export function fontFor(run: Pick<InlineRun, "bold" | "italic" | "code">): strin
 export function drawInline(
   doc: PdfDoc,
   runs: readonly InlineRun[],
-  options: { size: number; indent?: number; prefix?: string; width?: number } = { size: 11 },
+  options: { size: number; indent?: number; prefix?: string },
 ): void {
   const visible = runs.filter((run) => run.text.length > 0);
   if (visible.length === 0) {
@@ -87,14 +87,11 @@ export function drawInline(
     doc.font(fontFor(run));
     const last = index === all.length - 1;
     const first = index === 0;
-    const textOptions: {
-      continued: boolean;
-      lineGap: number;
-      indent?: number;
-      width?: number;
-    } = { continued: !last, lineGap: 2 };
+    const textOptions: { continued: boolean; lineGap: number; indent?: number } = {
+      continued: !last,
+      lineGap: 2,
+    };
     if (first && options.indent !== undefined) textOptions.indent = options.indent;
-    if (options.width !== undefined) textOptions.width = options.width;
     doc.text(run.text, textOptions);
   });
 }

@@ -41,13 +41,13 @@ function drawTable(doc: PdfDoc, node: DocNode): void {
   const width = contentWidth(doc);
   const columnWidth = width / columns;
   const left = doc.page.margins.left;
+  const bottom = doc.page.height - doc.page.margins.bottom;
 
   for (const row of rows) {
     const cells = row.content ?? [];
     const texts = cells.map(blockText);
     const heights = texts.map((text) => doc.heightOfString(text, { width: columnWidth - 12 }) + 10);
     const rowHeight = Math.max(18, ...heights) + 2;
-    const bottom = doc.page.height - doc.page.margins.bottom;
 
     if (doc.y + rowHeight > bottom) {
       doc.addPage();
@@ -191,21 +191,20 @@ async function drawImage(doc: PdfDoc, node: DocNode, input: PdfDocumentInput): P
       ? null
       : await input.loadImage(mediaId).catch(() => null);
 
+  const placeholder = () =>
+    doc.font("Helvetica-Oblique").fontSize(10).fillColor(MUTED).text(`[Image unavailable: ${alt}]`);
+
   doc.x = doc.page.margins.left;
-  if (image !== null) {
+  if (image === null) {
+    placeholder();
+  } else {
     try {
       doc.image(Buffer.from(image.bytes), { fit: [contentWidth(doc), 360] });
       doc.x = doc.page.margins.left;
       doc.moveDown(0.4);
     } catch {
-      doc
-        .font("Helvetica-Oblique")
-        .fontSize(10)
-        .fillColor(MUTED)
-        .text(`[Image unavailable: ${alt}]`);
+      placeholder();
     }
-  } else {
-    doc.font("Helvetica-Oblique").fontSize(10).fillColor(MUTED).text(`[Image unavailable: ${alt}]`);
   }
 
   doc.moveDown(0.6);
@@ -218,7 +217,6 @@ export function renderDocumentPdf(input: PdfDocumentInput): ReadableStream<Uint8
     {
       size: "A4",
       margins: { top: 56, bottom: 56, left: 56, right: 56 },
-      bufferPages: false,
       info: { Title: input.title },
     },
     async (doc, checkpoint) => {

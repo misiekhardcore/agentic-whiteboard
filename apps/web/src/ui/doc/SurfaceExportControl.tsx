@@ -27,13 +27,11 @@ export function SurfaceExportControl({
   state,
   onExport,
   onCancel,
-  onRetry,
 }: {
   surface: ExportSurface;
   state: ExportViewState;
   onExport: () => void;
   onCancel: () => void;
-  onRetry: () => void;
 }) {
   const label = surface === "document" ? "Document" : "Canvas";
 
@@ -78,7 +76,7 @@ export function SurfaceExportControl({
         className="flex flex-wrap items-center gap-2 text-sm text-destructive"
       >
         <span>{state.message}</span>
-        <Button type="button" variant="ghost" size="xs" onClick={onRetry}>
+        <Button type="button" variant="ghost" size="xs" onClick={onExport}>
           Try again
         </Button>
       </div>

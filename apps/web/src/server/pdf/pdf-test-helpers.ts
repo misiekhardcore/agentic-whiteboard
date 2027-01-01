@@ -46,7 +46,7 @@ export async function pdfBytes(stream: ReadableStream<Uint8Array>): Promise<Uint
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-export const ONE_PIXEL_PNG = Uint8Array.from(
+const ONE_PIXEL_PNG = Uint8Array.from(
   Buffer.from(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
     "base64",

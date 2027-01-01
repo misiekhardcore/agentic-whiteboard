@@ -8,8 +8,8 @@ import { defineCanvasCapability } from "../define";
 import { refusal, success } from "../result";
 
 import { canvasRoomFor } from "./canvas-write";
-import type { PdfExportOutput } from "./export-document";
 import { authorizeExportRead, exportFilename, imageLoaderFor, pdfExportGate } from "./pdf-export";
+import type { PdfExportOutput } from "./pdf-export";
 
 export const exportCanvas = defineCanvasCapability<
   { workspaceId: string },
@@ -38,7 +38,7 @@ export const exportCanvas = defineCanvasCapability<
     }
 
     try {
-      const body = await context.pdf.canvas({
+      const body = context.pdf.canvas({
         title: workspace.name,
         archived: workspace.archived,
         canvas: snapshot.content,

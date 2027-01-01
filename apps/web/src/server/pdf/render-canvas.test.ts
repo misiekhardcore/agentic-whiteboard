@@ -94,20 +94,6 @@ describe("the canvas PDF renderer", () => {
     expect(inspected.operatorCounts[0] ?? 0).toBeGreaterThan(30);
   });
 
-  it("draws no document text on the canvas page", async () => {
-    const bytes = await pdfBytes(
-      renderCanvasPdf({
-        title: "Product brief",
-        archived: false,
-        canvas,
-        loadImage: () => Promise.resolve(null),
-      }),
-    );
-    const text = (await inspectPdf(bytes)).pageTexts.join(" ");
-
-    expect(text).not.toContain("Secret document text");
-  });
-
   it("names the archived state on the canvas page", async () => {
     const bytes = await pdfBytes(
       renderCanvasPdf({

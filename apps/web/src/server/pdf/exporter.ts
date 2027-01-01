@@ -4,6 +4,6 @@ import { renderCanvasPdf } from "./render-canvas";
 import { renderDocumentPdf } from "./render-document";
 
 export const pdfExporter: PdfExporterPort = {
-  document: (input) => Promise.resolve(renderDocumentPdf(input)),
-  canvas: (input) => Promise.resolve(renderCanvasPdf(input)),
+  document: renderDocumentPdf,
+  canvas: renderCanvasPdf,
 };

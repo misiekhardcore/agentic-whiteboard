@@ -82,11 +82,11 @@ vi.mock("@/src/server/dependencies", () => ({
     pdf: {
       document: (input: PdfDocumentInput) => {
         state.calls.push({ surface: "document", input });
-        return Promise.resolve(state.stream ?? streamOf([1, 2, 3]));
+        return state.stream ?? streamOf([1, 2, 3]);
       },
       canvas: (input: PdfCanvasInput) => {
         state.calls.push({ surface: "canvas", input });
-        return Promise.resolve(state.stream ?? streamOf([4, 5, 6]));
+        return state.stream ?? streamOf([4, 5, 6]);
       },
     },
     media: {},

@@ -11,8 +11,6 @@ export type ExportOutcome =
 type ExportSend = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 type ExportSave = (blob: Blob, filename: string) => void;
 
-const DEFAULT_FILENAME = "workspace";
-
 const UNAVAILABLE = "The PDF could not be exported right now.";
 const CONNECTION_REFUSED = "The PDF could not be exported. Check the connection and try again.";
 
@@ -33,17 +31,7 @@ function messageOf(body: unknown, fallback: string): string {
     : fallback;
 }
 
-function isAbort(error: unknown, signal?: AbortSignal): boolean {
-  if (signal?.aborted === true) return true;
-  return (
-    (error instanceof DOMException && error.name === "AbortError") ||
-    (isRecord(error) && error.name === "AbortError")
-  );
-}
-
 function saveBlob(blob: Blob, filename: string): void {
-  if (typeof document === "undefined") return;
-
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
@@ -76,8 +64,8 @@ export async function downloadExport({
       cache: "no-store",
       signal,
     });
-  } catch (error) {
-    if (isAbort(error, signal)) return { state: "cancelled" };
+  } catch {
+    if (signal?.aborted === true) return { state: "cancelled" };
     return { state: "failed", message: CONNECTION_REFUSED };
   }
 
@@ -98,14 +86,14 @@ export async function downloadExport({
   let blob: Blob;
   try {
     blob = await response.blob();
-  } catch (error) {
-    if (isAbort(error, signal)) return { state: "cancelled" };
+  } catch {
+    if (signal?.aborted === true) return { state: "cancelled" };
     return { state: "failed", message: CONNECTION_REFUSED };
   }
 
   const filename =
     filenameFromDisposition(response.headers.get("content-disposition")) ??
-    `${DEFAULT_FILENAME}-${surface}.pdf`;
+    `workspace-${surface}.pdf`;
   save(blob, filename);
   return { state: "downloaded", filename };
 }

@@ -13,7 +13,6 @@ function textOf(markup: string): string {
 const handlers = {
   onExport: () => {},
   onCancel: () => {},
-  onRetry: () => {},
 };
 
 describe("the surface export control", () => {

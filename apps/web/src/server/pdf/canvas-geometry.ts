@@ -1,11 +1,13 @@
-import { isRecord, sortCanvasShapes } from "@v2/contracts";
+import { isRecord } from "@v2/contracts";
 import type { CanvasBinding, CanvasContent, CanvasShape } from "@v2/contracts";
 
 export type Box = { minX: number; minY: number; maxX: number; maxY: number };
 export type Point = { x: number; y: number };
 
+const DEFAULT_COLOR = "#1d1d1f";
+
 const COLORS: Record<string, string> = {
-  black: "#1d1d1f",
+  black: DEFAULT_COLOR,
   grey: "#6b7280",
   "light-violet": "#8b5cf6",
   violet: "#6d28d9",
@@ -20,7 +22,7 @@ const COLORS: Record<string, string> = {
   white: "#9ca3af",
 };
 
-export function numberProp(props: Record<string, unknown>, key: string, fallback: number): number {
+function numberProp(props: Record<string, unknown>, key: string, fallback: number): number {
   const value = props[key];
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
@@ -31,8 +33,7 @@ export function stringProp(props: Record<string, unknown>, key: string): string 
 }
 
 export function colorOf(name: string | null): string {
-  if (name === null) return COLORS.black ?? "#1d1d1f";
-  return COLORS[name] ?? COLORS.black ?? "#1d1d1f";
+  return (name === null ? undefined : COLORS[name]) ?? DEFAULT_COLOR;
 }
 
 function pointOf(value: unknown): Point | null {
@@ -44,7 +45,7 @@ function pointOf(value: unknown): Point | null {
   return { x, y };
 }
 
-export function pointsOf(value: unknown): Point[] {
+function pointsOf(value: unknown): Point[] {
   if (Array.isArray(value)) {
     return value.map(pointOf).filter((point): point is Point => point !== null);
   }
@@ -57,7 +58,7 @@ export function pointsOf(value: unknown): Point[] {
     .map((entry) => entry.point);
 }
 
-export function richTextText(value: unknown): string {
+function richTextText(value: unknown): string {
   if (!isRecord(value)) return "";
   if (typeof value.text === "string") return value.text;
   if (!Array.isArray(value.content)) return "";
@@ -70,8 +71,8 @@ export function richTextText(value: unknown): string {
     .join("");
 }
 
-export function labelOf(shape: CanvasShape, key = "richText"): string {
-  const rich = richTextText(shape.props[key]);
+export function labelOf(shape: CanvasShape): string {
+  const rich = richTextText(shape.props.richText);
   if (rich.trim().length > 0) return rich.trim();
   return stringProp(shape.props, "text")?.trim() ?? "";
 }
@@ -107,21 +108,23 @@ function arrowPointsOf(
   };
 }
 
+export function segmentsOf(shape: CanvasShape): Point[][] {
+  if (shape.type === "line") return [pointsOf(shape.props.points)];
+  if (shape.type !== "draw") return [];
+  const segments = shape.props.segments;
+  if (!Array.isArray(segments)) return [];
+  return segments.map((segment) => (isRecord(segment) ? pointsOf(segment.points) : []));
+}
+
 function localPoints(shape: CanvasShape): Point[] {
   if (shape.type === "arrow") {
     const arrow = arrowPointsOf(shape, shape.props);
     return [arrow.start, arrow.end];
   }
-  if (shape.type === "line") return pointsOf(shape.props.points);
-  if (shape.type === "draw") {
-    const segments = shape.props.segments;
-    if (!Array.isArray(segments)) return [];
-    return segments.flatMap((segment) => (isRecord(segment) ? pointsOf(segment.points) : []));
-  }
-  return [];
+  return segmentsOf(shape).flat();
 }
 
-export function extentOf(shape: CanvasShape): Box {
+function extentOf(shape: CanvasShape): Box {
   if (shape.type === "arrow" || shape.type === "line" || shape.type === "draw") {
     const points = localPoints(shape);
     if (points.length > 0) {
@@ -145,10 +148,9 @@ export function extentOf(shape: CanvasShape): Box {
 }
 
 export function boundsOf(content: CanvasContent): Box | null {
-  const shapes = sortCanvasShapes(content.shapes);
-  if (shapes.length === 0) return null;
+  if (content.shapes.length === 0) return null;
 
-  const boxes = shapes.map(extentOf);
+  const boxes = content.shapes.map(extentOf);
   return {
     minX: Math.min(...boxes.map((box) => box.minX)),
     minY: Math.min(...boxes.map((box) => box.minY)),

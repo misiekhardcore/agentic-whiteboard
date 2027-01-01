@@ -15,6 +15,7 @@ import type {
   CapabilityContext,
   PdfDocumentInput,
   PdfExporterPort,
+  PlanId,
   WorkspaceRecord,
 } from "../index";
 import { exportCanvas, exportDocument, invoke } from "../index";
@@ -90,13 +91,7 @@ const canvasContent: CanvasContent = {
 const inDays = (days: number): string =>
   new Date(Date.now() + days * 24 * 60 * 60 * 1_000).toISOString();
 
-function recordsFor(
-  planId: BillingRecords["entitlement"] extends infer E
-    ? E extends { planId: infer P }
-      ? P
-      : never
-    : never,
-): BillingRecords {
+function recordsFor(planId: PlanId): BillingRecords {
   return {
     entitlement: { planId, seats: 1, periodStart: inDays(-10), periodEnd: inDays(20) },
     credits: { used: 0, reserved: 0 },
@@ -149,9 +144,9 @@ function exporter(overrides: Partial<PdfExporterPort> = {}): {
   const port: PdfExporterPort = {
     document: vi.fn((input: PdfDocumentInput) => {
       documents.push(input);
-      return Promise.resolve(pdfStream());
+      return pdfStream();
     }),
-    canvas: vi.fn(() => Promise.resolve(pdfStream())),
+    canvas: vi.fn(() => pdfStream()),
     ...overrides,
   };
 
@@ -365,11 +360,11 @@ describe("export_canvas", () => {
     const port: PdfExporterPort = {
       document: vi.fn((input: PdfDocumentInput) => {
         documents.push(input);
-        return Promise.resolve(pdfStream());
+        return pdfStream();
       }),
       canvas: vi.fn((input) => {
         canvases.push(input);
-        return Promise.resolve(pdfStream());
+        return pdfStream();
       }),
     };
 

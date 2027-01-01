@@ -9,7 +9,7 @@ function responseOf(
   body: BodyInit | null,
   headers: Record<string, string> = {},
 ): Response {
-  return new Response(status === 204 ? null : body, { status, headers });
+  return new Response(body, { status, headers });
 }
 
 describe("export downloads", () => {

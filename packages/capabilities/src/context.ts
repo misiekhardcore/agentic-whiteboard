@@ -480,8 +480,8 @@ export type PdfCanvasInput = {
 };
 
 export type PdfExporterPort = {
-  document(input: PdfDocumentInput): Promise<ReadableStream<Uint8Array>>;
-  canvas(input: PdfCanvasInput): Promise<ReadableStream<Uint8Array>>;
+  document(input: PdfDocumentInput): ReadableStream<Uint8Array>;
+  canvas(input: PdfCanvasInput): ReadableStream<Uint8Array>;
 };
 
 export type CapabilityContext = {

@@ -8,12 +8,7 @@ import { defineDocCapability } from "../define";
 import { refusal, success } from "../result";
 
 import { authorizeExportRead, exportFilename, imageLoaderFor, pdfExportGate } from "./pdf-export";
-
-export type PdfExportOutput = {
-  filename: string;
-  contentType: "application/pdf";
-  body: ReadableStream<Uint8Array>;
-};
+import type { PdfExportOutput } from "./pdf-export";
 
 export const exportDocument = defineDocCapability<
   { workspaceId: string },
@@ -46,7 +41,7 @@ export const exportDocument = defineDocCapability<
     }
 
     try {
-      const body = await context.pdf.document({
+      const body = context.pdf.document({
         title: workspace.name,
         archived: workspace.archived,
         document: snapshot.content,

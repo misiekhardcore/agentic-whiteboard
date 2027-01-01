@@ -62,9 +62,6 @@ export function SurfaceExportMenu({
         void run();
       }}
       onCancel={cancel}
-      onRetry={() => {
-        void run();
-      }}
     />
   );
 }
