@@ -15,6 +15,7 @@ import { DocToolbar } from "./DocToolbar";
 import { apiClient, apiOutcome } from "@/src/api/client";
 import { contentReadOnly } from "@/src/ui/content/access";
 import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
+import { SurfaceExportMenu } from "@/src/ui/doc/SurfaceExportMenu";
 
 export function DocRoom({ initialConnection }: { initialConnection: DocConnection }) {
   const access = useContentAccess();
@@ -128,6 +129,7 @@ export function DocRoom({ initialConnection }: { initialConnection: DocConnectio
           The save was refused.
         </p>
       )}
+      <SurfaceExportMenu workspaceId={workspaceId} surface="document" />
       <DocConnectionLine
         status={status}
         readOnly={connectionReadOnly}

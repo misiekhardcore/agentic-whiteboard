@@ -2,6 +2,7 @@
 
 import { Button } from "@konopskidev/ui/components/button";
 import Collaboration from "@tiptap/extension-collaboration";
+import { TableKit } from "@tiptap/extension-table";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { MessageCircle } from "lucide-react";
@@ -44,6 +45,7 @@ export function DocSurface({
     {
       extensions: [
         StarterKit.configure({ undoRedo: false }),
+        TableKit,
         BlockIdentity,
         mediaImage,
         CommentHighlight,

@@ -341,4 +341,22 @@ Open [Workspaces](/workspaces).`,
     "Opening a document socket is the browser's handshake with the room owner. The agent reads and writes the document through the capabilities, never by holding a socket of its own.",
   doc_save:
     "Saving now is the editor's own affordance (Ctrl+S). The agent's writes go through doc_append and doc_replace, which the room persists without asking the person to save.",
+
+  export_document: `I cannot export a PDF for you. The file downloads into the browser that asks for it, and I do not control a browser or hand back files.
+
+What you can do:
+
+1. Open the document's surface menu and press **Export as PDF**.
+2. Choose where the browser saves the file; it downloads as a PDF named after the workspace.
+
+Open [Document](/workspaces).`,
+
+  export_canvas: `I cannot export a PDF for you. The file downloads into the browser that asks for it, and I do not control a browser or hand back files.
+
+What you can do:
+
+1. Open the canvas's surface menu and press **Export as PDF**.
+2. Choose where the browser saves the file; it downloads as a PDF named after the workspace.
+
+Open [Canvas](/workspaces).`,
 } as const;

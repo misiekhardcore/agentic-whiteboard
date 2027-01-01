@@ -2,6 +2,7 @@ import type {
   ApplyInput,
   ApplyResult,
   ContentOp,
+  DocNode,
   DocProjection,
   JsonValue,
   RoomOwnerErrorCode,
@@ -53,7 +54,23 @@ const seedBlock = {
   mediaId: null,
 };
 
-const seedContent: DocProjection = { blocks: [seedBlock] };
+const documentOf = (
+  blocks: readonly { id: string; text: string; updatedBy?: string | null }[],
+): DocNode[] =>
+  blocks.map((block): DocNode => {
+    const attrs: NonNullable<DocNode["attrs"]> = { blockId: block.id };
+    if (typeof block.updatedBy === "string") attrs.updatedBy = block.updatedBy;
+    return {
+      type: "paragraph",
+      attrs,
+      content: [{ type: "text", text: block.text }],
+    };
+  });
+
+const seedContent: DocProjection = {
+  blocks: [seedBlock],
+  document: documentOf([seedBlock]),
+};
 
 function seedState(): Uint8Array {
   const document = new Y.Doc();
@@ -199,6 +216,10 @@ describeRoomOwnerContract("the document room owner", () => {
           mediaId: null,
         },
       ],
+      document: documentOf([
+        seedBlock,
+        { id: "block-2", text: "Reviewed brief", updatedBy: "user:user-1" },
+      ]),
     },
     duplicateOps: [replaceBlock("First write"), replaceBlock("Second write")],
     invalidOps,

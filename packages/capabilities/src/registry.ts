@@ -49,6 +49,8 @@ import { docConnection } from "./capabilities/doc-connection";
 import { docRead } from "./capabilities/doc-read";
 import { docReplace } from "./capabilities/doc-replace";
 import { docSave } from "./capabilities/doc-save";
+import { exportCanvas } from "./capabilities/export-canvas";
+import { exportDocument } from "./capabilities/export-document";
 import { helpSearch } from "./capabilities/help-search";
 import { listActivity } from "./capabilities/list-activity";
 import { listWorkspaces } from "./capabilities/list-workspaces";
@@ -106,6 +108,8 @@ export const capabilities = [
   docAppend,
   docReplace,
   docSave,
+  exportDocument,
+  exportCanvas,
   helpSearch,
   mediaRead,
   mediaCreate,

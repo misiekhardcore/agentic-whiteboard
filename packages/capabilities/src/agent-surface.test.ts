@@ -72,6 +72,8 @@ const argsFor: Record<string, unknown> = {
   doc_save: { workspaceId: "ws-1" },
   workspace_share_create: { workspaceId: "ws-1" },
   workspace_share_revoke: { workspaceId: "ws-1" },
+  export_document: { workspaceId: "ws-1" },
+  export_canvas: { workspaceId: "ws-1" },
   chat_thread_create: { workspaceId: "ws-1" },
   chat_thread_list: {},
   chat_thread_read: { threadId: "thread-1" },

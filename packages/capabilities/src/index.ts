@@ -32,7 +32,7 @@ export {
   planDifference,
   plansFor,
 } from "./billing/plans";
-export type { Plan, PlanAudience, PlanDifference, PlanId } from "./billing/plans";
+export type { Plan, PlanAudience, PlanCapabilities, PlanDifference, PlanId } from "./billing/plans";
 export { resolveSeats } from "./billing/seats";
 export type { SeatDecision } from "./billing/seats";
 export { customerOf, subscriptionIsLive } from "./billing/subscription";
@@ -143,6 +143,10 @@ export { docConnection } from "./capabilities/doc-connection";
 export { docRead } from "./capabilities/doc-read";
 export { docReplace } from "./capabilities/doc-replace";
 export { docSave } from "./capabilities/doc-save";
+export { exportCanvas } from "./capabilities/export-canvas";
+export { exportDocument } from "./capabilities/export-document";
+export type { PdfExportOutput } from "./capabilities/export-document";
+export { exportFilename } from "./capabilities/pdf-export";
 export { helpSearch, HELP_RESULT_LIMIT, HELP_SIMILARITY_FLOOR } from "./capabilities/help-search";
 export type { HelpPassage } from "./capabilities/help-search";
 export { listWorkspaces } from "./capabilities/list-workspaces";
@@ -217,6 +221,10 @@ export type {
   OrganizationGateway,
   PersonGateway,
   PersonProfile,
+  PdfCanvasInput,
+  PdfDocumentInput,
+  PdfExporterPort,
+  PdfImage,
   Preferences,
   Theme,
   OrganizationView,

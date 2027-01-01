@@ -5,6 +5,7 @@ import type {
   CommentThreadStore,
   MediaRowStore,
   OrganizationGateway,
+  PdfExporterPort,
   PersonGateway,
   WorkspaceReader,
   WorkspaceShareReader,
@@ -28,6 +29,7 @@ import { resolveDocService } from "./doc-service";
 import { organizationGateway } from "./identity/organization-gateway";
 import { peopleGateway } from "./identity/people-gateway";
 import { mediaStorage } from "./media";
+import { pdfExporter } from "./pdf/exporter";
 import { queueGateway } from "./queue-gateway";
 import { threadGateway } from "./thread-gateway";
 
@@ -42,6 +44,7 @@ export type AppDependencies = {
   commentThreads: CommentThreadStore;
   media: MediaStoragePort;
   mediaRows: MediaRowStore;
+  pdf?: PdfExporterPort;
   activity?: ActivityStores;
   shares: WorkspaceShareReader;
   audit?: AuditRecorder;
@@ -86,6 +89,7 @@ export function getDependencies(): AppDependencies {
     commentThreads: createCommentThreadStore(databaseHandle),
     media: mediaStorage(),
     mediaRows,
+    pdf: pdfExporter,
     activity: activityStore,
     shares: shareStore,
     audit: workspaceStore.audit,

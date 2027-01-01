@@ -23,7 +23,20 @@ export type DocBlockWrite = {
   text: string;
 };
 
-export type DocProjection = { blocks: DocBlock[] };
+export type DocMark = {
+  type: string;
+  attrs?: Record<string, string | number | boolean | null>;
+};
+
+export type DocNode = {
+  type: string;
+  attrs?: Record<string, string | number | boolean | null>;
+  text?: string;
+  marks?: DocMark[];
+  content?: DocNode[];
+};
+
+export type DocProjection = { blocks: DocBlock[]; document?: DocNode[] };
 
 export type AppendBlockOp = {
   kind: "append-block";
@@ -144,10 +157,45 @@ function isDocBlock(value: unknown): value is DocBlock {
   );
 }
 
+function isDocAttrs(value: unknown): value is Record<string, string | number | boolean | null> {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (entry) =>
+        entry === null ||
+        typeof entry === "string" ||
+        typeof entry === "number" ||
+        typeof entry === "boolean",
+    )
+  );
+}
+
+function isDocMark(value: unknown): value is DocMark {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.type) &&
+    (value.attrs === undefined || isDocAttrs(value.attrs))
+  );
+}
+
+export function isDocNode(value: unknown): value is DocNode {
+  return (
+    isRecord(value) &&
+    isNonEmptyString(value.type) &&
+    (value.attrs === undefined || isDocAttrs(value.attrs)) &&
+    (value.text === undefined || typeof value.text === "string") &&
+    (value.marks === undefined || (Array.isArray(value.marks) && value.marks.every(isDocMark))) &&
+    (value.content === undefined ||
+      (Array.isArray(value.content) && value.content.every(isDocNode)))
+  );
+}
+
 export function isDocProjection(value: unknown): value is DocProjection {
   return (
     isRecord(value) &&
     Array.isArray(value.blocks) &&
-    value.blocks.every((block) => isDocBlock(block))
+    value.blocks.every((block) => isDocBlock(block)) &&
+    (value.document === undefined ||
+      (Array.isArray(value.document) && value.document.every(isDocNode)))
   );
 }

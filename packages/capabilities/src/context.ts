@@ -4,7 +4,9 @@ import type {
   AuditActorType,
   AuditRecorder,
   ChangeBatch,
+  CanvasContent,
   ChatThreadContext,
+  DocProjection,
   MediaStoragePort,
   ModelProvider,
   Outcome,
@@ -458,6 +460,30 @@ export type CommentThreadStore = {
   deleteComment(id: string): Promise<void>;
 };
 
+export type PdfImage = {
+  bytes: ArrayBuffer;
+  contentType: string;
+};
+
+export type PdfDocumentInput = {
+  title: string;
+  archived: boolean;
+  document: DocProjection;
+  loadImage: (mediaId: string) => Promise<PdfImage | null>;
+};
+
+export type PdfCanvasInput = {
+  title: string;
+  archived: boolean;
+  canvas: CanvasContent;
+  loadImage: (mediaId: string) => Promise<PdfImage | null>;
+};
+
+export type PdfExporterPort = {
+  document(input: PdfDocumentInput): Promise<ReadableStream<Uint8Array>>;
+  canvas(input: PdfCanvasInput): Promise<ReadableStream<Uint8Array>>;
+};
+
 export type CapabilityContext = {
   actor: Actor;
   workspaces?: WorkspaceReader;
@@ -470,6 +496,7 @@ export type CapabilityContext = {
   media?: MediaStoragePort;
   mediaRows?: MediaRowStore;
   shares?: WorkspaceShareReader;
+  pdf?: PdfExporterPort;
   help?: HelpSearchPort;
   commentThreads?: CommentThreadStore;
   audit?: AuditRecorderPort;

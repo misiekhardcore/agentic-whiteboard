@@ -20,6 +20,7 @@ import { CommentComposer } from "@/src/ui/comments/CommentComposer";
 import { contentReadOnly } from "@/src/ui/content/access";
 import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
 import { canvasTokenRequest } from "@/src/ui/content/endpoints";
+import { SurfaceExportMenu } from "@/src/ui/doc/SurfaceExportMenu";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { IconButton } from "@/src/ui/IconButton";
 
@@ -93,67 +94,75 @@ export function CanvasBoard() {
   }, [editor, resolvedTheme]);
 
   return (
-    <div ref={setContainer} className="relative isolate h-[70dvh] min-h-[24rem] w-full">
-      {!!comments.commentsMode && (
-        <div
-          className="canvas-comments-overlay absolute inset-0 z-[260] cursor-crosshair"
-          data-testid="canvas-comments-overlay"
-          onClick={(event) =>
-            comments.openDraft({ clientX: event.clientX, clientY: event.clientY })
-          }
-        />
-      )}
-      {editor !== null &&
-        comments.pins.map((pin) => (
-          <IconButton
-            key={pin.threadId}
-            type="button"
-            className={
-              comments.activeThreadId === pin.threadId
-                ? "canvas-comment-pin absolute z-[550] flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow ring-2 ring-ring"
-                : "canvas-comment-pin absolute z-[550] flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow"
-            }
-            style={{ left: pin.left, top: pin.top }}
-            label={`Open comment: ${pin.quote}`}
-            data-testid="comment-pin"
-            data-thread-id={pin.threadId}
-            onClick={(event) => {
-              event.stopPropagation();
-              comments.setActiveThreadId(pin.threadId);
-              focusCommentThread(pin.threadId);
-            }}
-          >
-            <MessageCircle className="size-3.5" />
-          </IconButton>
-        ))}
-      {comments.draft !== null && (
-        <CommentComposer
-          className="canvas-comment-composer absolute z-[600] w-72 rounded-md border border-border bg-background p-3 shadow-lg"
-          style={{
-            left: Math.min(comments.draft.left, 400),
-            top: Math.min(comments.draft.top + 8, 320),
-          }}
-          quote={comments.draft.quote}
-          value={comments.draftBody}
-          onChange={comments.setDraftBody}
-          onSubmit={() => void comments.submitDraft()}
-          onCancel={comments.cancelDraft}
-        />
-      )}
-      {comments.commentError !== null && (
-        <div className="absolute bottom-2 left-2 z-[600] rounded bg-background/90 px-2 py-1 shadow">
-          <ErrorText>{comments.commentError}</ErrorText>
+    <div className="flex flex-col">
+      <div className="doc-bar flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+        <p className="text-sm font-medium">Canvas</p>
+        <div className="doc-bar-side">
+          <SurfaceExportMenu workspaceId={workspaceId} surface="canvas" />
         </div>
-      )}
-      <Tldraw
-        store={store}
-        assetUrls={assetUrls}
-        components={toolbarComponents}
-        onMount={(mounted) => {
-          mounted.updateInstanceState({ isReadonly: readOnly });
-          setEditor(mounted);
-        }}
-      />
+      </div>
+      <div ref={setContainer} className="relative isolate h-[70dvh] min-h-[24rem] w-full">
+        {!!comments.commentsMode && (
+          <div
+            className="canvas-comments-overlay absolute inset-0 z-[260] cursor-crosshair"
+            data-testid="canvas-comments-overlay"
+            onClick={(event) =>
+              comments.openDraft({ clientX: event.clientX, clientY: event.clientY })
+            }
+          />
+        )}
+        {editor !== null &&
+          comments.pins.map((pin) => (
+            <IconButton
+              key={pin.threadId}
+              type="button"
+              className={
+                comments.activeThreadId === pin.threadId
+                  ? "canvas-comment-pin absolute z-[550] flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow ring-2 ring-ring"
+                  : "canvas-comment-pin absolute z-[550] flex size-6 -translate-x-1/2 -translate-y-full items-center justify-center rounded-full rounded-bl-none bg-primary text-xs font-semibold text-primary-foreground shadow"
+              }
+              style={{ left: pin.left, top: pin.top }}
+              label={`Open comment: ${pin.quote}`}
+              data-testid="comment-pin"
+              data-thread-id={pin.threadId}
+              onClick={(event) => {
+                event.stopPropagation();
+                comments.setActiveThreadId(pin.threadId);
+                focusCommentThread(pin.threadId);
+              }}
+            >
+              <MessageCircle className="size-3.5" />
+            </IconButton>
+          ))}
+        {comments.draft !== null && (
+          <CommentComposer
+            className="canvas-comment-composer absolute z-[600] w-72 rounded-md border border-border bg-background p-3 shadow-lg"
+            style={{
+              left: Math.min(comments.draft.left, 400),
+              top: Math.min(comments.draft.top + 8, 320),
+            }}
+            quote={comments.draft.quote}
+            value={comments.draftBody}
+            onChange={comments.setDraftBody}
+            onSubmit={() => void comments.submitDraft()}
+            onCancel={comments.cancelDraft}
+          />
+        )}
+        {comments.commentError !== null && (
+          <div className="absolute bottom-2 left-2 z-[600] rounded bg-background/90 px-2 py-1 shadow">
+            <ErrorText>{comments.commentError}</ErrorText>
+          </div>
+        )}
+        <Tldraw
+          store={store}
+          assetUrls={assetUrls}
+          components={toolbarComponents}
+          onMount={(mounted) => {
+            mounted.updateInstanceState({ isReadonly: readOnly });
+            setEditor(mounted);
+          }}
+        />
+      </div>
     </div>
   );
 }

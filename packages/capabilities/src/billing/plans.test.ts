@@ -38,6 +38,22 @@ describe("the plan catalog", () => {
     }
   });
 
+  it("gates PDF export on the paid plans only", () => {
+    expect(planById("free")?.capabilities.pdfExport).toBe(false);
+
+    for (const id of ["pro", "team", "enterprise"] as const) {
+      expect(planById(id)?.capabilities.pdfExport, id).toBe(true);
+    }
+  });
+
+  it("advertises PDF export on every paid plan and never on Free", () => {
+    expect(planById("free")?.features).not.toContain("PDF export");
+
+    for (const id of ["pro", "team", "enterprise"] as const) {
+      expect(planById(id)?.features, id).toContain("PDF export");
+    }
+  });
+
   it("answers no plan for an unknown id rather than inventing one", () => {
     expect(planById("platinum")).toBeNull();
   });
