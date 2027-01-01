@@ -351,12 +351,12 @@ What you can do:
 
 Open [Document](/workspaces).`,
 
-  export_canvas: `I cannot export a PDF for you. The file downloads into the browser that asks for it, and I do not control a browser or hand back files.
+  export_canvas: `I cannot export an SVG for you. The file downloads into the browser that asks for it, and I do not control a browser or hand back files.
 
 What you can do:
 
-1. Open the canvas's surface menu and press **Export as PDF**.
-2. Choose where the browser saves the file; it downloads as a PDF named after the workspace.
+1. Open the canvas's surface menu and press **Export as SVG**.
+2. Choose where the browser saves the file; it downloads as an SVG named after the workspace.
 
 Open [Canvas](/workspaces).`,
 } as const;

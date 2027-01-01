@@ -11,8 +11,18 @@ export type ExportOutcome =
 type ExportSend = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 type ExportSave = (blob: Blob, filename: string) => void;
 
-const UNAVAILABLE = "The PDF could not be exported right now.";
-const CONNECTION_REFUSED = "The PDF could not be exported. Check the connection and try again.";
+const UNAVAILABLE = "The file could not be exported right now.";
+const CONNECTION_REFUSED = "The file could not be exported. Check the connection and try again.";
+
+function formatOf(surface: ExportSurface): {
+  accept: string;
+  extension: "pdf" | "svg";
+  label: "PDF" | "SVG";
+} {
+  return surface === "document"
+    ? { accept: "application/pdf", extension: "pdf", label: "PDF" }
+    : { accept: "image/svg+xml", extension: "svg", label: "SVG" };
+}
 
 export function exportUrl(workspaceId: string, surface: ExportSurface): string {
   return `/api/workspaces/${encodeURIComponent(workspaceId)}/export/${surface}`;
@@ -56,11 +66,12 @@ export async function downloadExport({
   send?: ExportSend;
   save?: ExportSave;
 }): Promise<ExportOutcome> {
+  const format = formatOf(surface);
   let response: Response;
   try {
     response = await send(exportUrl(workspaceId, surface), {
       method: "GET",
-      headers: { accept: "application/pdf" },
+      headers: { accept: format.accept },
       cache: "no-store",
       signal,
     });
@@ -76,7 +87,7 @@ export async function downloadExport({
         state: "refused",
         message: messageOf(
           body,
-          "PDF export is not included in this plan. Open Billing to upgrade.",
+          `${format.label} export is not included in this plan. Open Billing to upgrade.`,
         ),
       };
     }
@@ -93,7 +104,7 @@ export async function downloadExport({
 
   const filename =
     filenameFromDisposition(response.headers.get("content-disposition")) ??
-    `workspace-${surface}.pdf`;
+    `workspace-${surface}.${format.extension}`;
   save(blob, filename);
   return { state: "downloaded", filename };
 }

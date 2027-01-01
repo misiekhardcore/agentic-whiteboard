@@ -1,11 +1,12 @@
-import type { PdfCanvasInput, PdfDocumentInput, WorkspaceRecord } from "@v2/capabilities";
+import type { CanvasExportInput, PdfDocumentInput, WorkspaceRecord } from "@v2/capabilities";
 import type { CanvasContent, DocProjection } from "@v2/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionActor } from "@/src/server/identity/types";
 
 type ExportCall =
-  { surface: "document"; input: PdfDocumentInput } | { surface: "canvas"; input: PdfCanvasInput };
+  | { surface: "document"; input: PdfDocumentInput }
+  | { surface: "canvas"; input: CanvasExportInput };
 
 type RouteState = {
   session: SessionActor | null;
@@ -79,14 +80,14 @@ vi.mock("@/src/server/dependencies", () => ({
           invoices: [],
         }),
     },
-    pdf: {
+    exporter: {
       document: (input: PdfDocumentInput) => {
         state.calls.push({ surface: "document", input });
         return state.stream ?? streamOf([1, 2, 3]);
       },
-      canvas: (input: PdfCanvasInput) => {
+      canvas: (input: CanvasExportInput) => {
         state.calls.push({ surface: "canvas", input });
-        return state.stream ?? streamOf([4, 5, 6]);
+        return Promise.resolve(state.stream ?? streamOf([4, 5, 6]));
       },
     },
     media: {},
@@ -194,7 +195,7 @@ beforeEach(() => {
   state.calls = [];
 });
 
-describe("the PDF export route", () => {
+describe("the surface export route", () => {
   it("answers 401 when signed out", async () => {
     state.session = null;
 
@@ -234,12 +235,13 @@ describe("the PDF export route", () => {
     });
   });
 
-  it("streams the canvas PDF separately from the document", async () => {
+  it("streams the canvas SVG separately from the document", async () => {
     const response = await GET(new Request(exportUrl("canvas")));
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/svg+xml");
     expect(response.headers.get("content-disposition")).toBe(
-      'attachment; filename="launch-plan-q1-q2-canvas.pdf"',
+      'attachment; filename="launch-plan-q1-q2-canvas.svg"',
     );
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(Uint8Array.from([4, 5, 6]));
     expect(state.calls.map((call) => call.surface)).toEqual(["canvas"]);

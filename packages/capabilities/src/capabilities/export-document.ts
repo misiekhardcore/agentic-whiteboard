@@ -7,12 +7,17 @@ import type { WorkspaceRecord } from "../context";
 import { defineDocCapability } from "../define";
 import { refusal, success } from "../result";
 
-import { authorizeExportRead, exportFilename, imageLoaderFor, pdfExportGate } from "./pdf-export";
-import type { PdfExportOutput } from "./pdf-export";
+import {
+  authorizeExportRead,
+  exportFilename,
+  imageLoaderFor,
+  surfaceExportGate,
+} from "./surface-export";
+import type { SurfaceExportOutput } from "./surface-export";
 
 export const exportDocument = defineDocCapability<
   { workspaceId: string },
-  PdfExportOutput,
+  SurfaceExportOutput,
   WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "export_document",
@@ -22,7 +27,7 @@ export const exportDocument = defineDocCapability<
   run: async (context, _input, workspace) => {
     if (workspace === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS.export_document);
 
-    const gated = await pdfExportGate(context, context.actor.memberId);
+    const gated = await surfaceExportGate(context, context.actor.memberId, "PDF");
     if (gated !== null) return gated;
 
     let snapshot: Snapshot;
@@ -41,14 +46,14 @@ export const exportDocument = defineDocCapability<
     }
 
     try {
-      const body = context.pdf.document({
+      const body = context.exporter.document({
         title: workspace.name,
         archived: workspace.archived,
         document: snapshot.content,
         loadImage: imageLoaderFor(context),
       });
 
-      return success<PdfExportOutput>({
+      return success<SurfaceExportOutput>({
         filename: exportFilename(workspace.name, "document"),
         contentType: "application/pdf",
         body,

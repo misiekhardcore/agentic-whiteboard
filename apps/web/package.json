@@ -44,6 +44,7 @@
     "@v2/room-client": "workspace:*",
     "ai": "^7.0.184",
     "better-auth": "^1.7.28",
+    "happy-dom": "^21.0.4",
     "hono": "5.0.5",
     "lucide-react": "^1.81.0",
     "next": "16.4.6",

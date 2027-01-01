@@ -24,7 +24,7 @@ export function callContext(context: CapabilityContext): ReadyContext {
     queues: context.queues ?? absentPorts.queues,
     media: context.media ?? absentPorts.media,
     mediaRows: context.mediaRows ?? absentPorts.mediaRows,
-    pdf: context.pdf ?? absentPorts.pdf,
+    exporter: context.exporter ?? absentPorts.exporter,
     activity: context.activity ?? absentPorts.activity,
     shares: context.shares ?? absentPorts.shares,
     help: context.help ?? absentPorts.help,
@@ -121,7 +121,7 @@ export const absentPorts = {
     revoke: absent,
     resolve: absent,
   },
-  pdf: {
+  exporter: {
     document: absent,
     canvas: absent,
   },

@@ -34,7 +34,7 @@ describe("the surface export control", () => {
     expect(markup).not.toContain("Document menu");
   });
 
-  it("shows progress and a cancel action while the render runs", () => {
+  it("shows progress and a cancel action while the document render runs", () => {
     const markup = renderToStaticMarkup(
       <SurfaceExportControl surface="document" state={{ kind: "exporting" }} {...handlers} />,
     );
@@ -44,6 +44,17 @@ describe("the surface export control", () => {
     expect(text).toContain("Rendering PDF");
     expect(text).toContain("Cancel");
     expect(markup).not.toContain('aria-label="Document menu"');
+  });
+
+  it("names SVG progress for the canvas", () => {
+    const markup = renderToStaticMarkup(
+      <SurfaceExportControl surface="canvas" state={{ kind: "exporting" }} {...handlers} />,
+    );
+    const text = textOf(markup);
+
+    expect(markup).toContain('role="status"');
+    expect(text).toContain("Rendering SVG");
+    expect(text).toContain("Cancel");
   });
 
   it("renders a refusal inline where the menu was, with the upgrade path", () => {

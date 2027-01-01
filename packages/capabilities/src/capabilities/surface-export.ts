@@ -10,9 +10,11 @@ import { authorizedWorkspace } from "../workspace-access";
 
 import { workspacePlanFor } from "./workspace-plan";
 
-export type PdfExportOutput = {
+export type ExportFormat = "PDF" | "SVG";
+
+export type SurfaceExportOutput = {
   filename: string;
-  contentType: "application/pdf";
+  contentType: "application/pdf" | "image/svg+xml";
   body: ReadableStream<Uint8Array>;
 };
 
@@ -25,23 +27,29 @@ export async function authorizeExportRead(
   return authorizedWorkspace(context, workspaceId, "workspace_read");
 }
 
-export async function pdfExportGate(
+export async function surfaceExportGate(
   context: ReadyContext,
   memberId: string,
+  format: ExportFormat,
 ): Promise<Refusal | null> {
   const { plan, audience } = await workspacePlanFor(context, { memberId });
 
   if (plan.capabilities.pdfExport) return null;
 
   const upgrade = upgradePath(plan, audience);
-  const wayOut = upgrade === null ? "" : ` Upgrade to ${upgrade.name} to export PDFs.`;
+  const plural = format === "PDF" ? "PDFs" : "SVGs";
+  const wayOut = upgrade === null ? "" : ` Upgrade to ${upgrade.name} to export ${plural}.`;
 
-  return refusal("forbidden", `PDF export is not included in the ${plan.name} plan.${wayOut}`, {
-    hint:
-      upgrade === null
-        ? "Open Billing to change the plan."
-        : `Open Billing and upgrade to ${upgrade.name} to export PDFs.`,
-  });
+  return refusal(
+    "forbidden",
+    `${format} export is not included in the ${plan.name} plan.${wayOut}`,
+    {
+      hint:
+        upgrade === null
+          ? "Open Billing to change the plan."
+          : `Open Billing and upgrade to ${upgrade.name} to export ${plural}.`,
+    },
+  );
 }
 
 export function exportFilename(workspaceName: string, surface: "document" | "canvas"): string {
@@ -54,7 +62,8 @@ export function exportFilename(workspaceName: string, surface: "document" | "can
     .slice(0, 80)
     .replace(/-+$/g, "");
 
-  return `${slug.length === 0 ? "workspace" : slug}-${surface}.pdf`;
+  const extension = surface === "document" ? "pdf" : "svg";
+  return `${slug.length === 0 ? "workspace" : slug}-${surface}.${extension}`;
 }
 
 export function imageLoaderFor(

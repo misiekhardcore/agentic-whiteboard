@@ -8,22 +8,22 @@ import { defineCanvasCapability } from "../define";
 import { refusal, success } from "../result";
 
 import { canvasRoomFor } from "./canvas-write";
-import { authorizeExportRead, exportFilename, imageLoaderFor, pdfExportGate } from "./pdf-export";
-import type { PdfExportOutput } from "./pdf-export";
+import { authorizeExportRead, exportFilename, surfaceExportGate } from "./surface-export";
+import type { SurfaceExportOutput } from "./surface-export";
 
 export const exportCanvas = defineCanvasCapability<
   { workspaceId: string },
-  PdfExportOutput,
+  SurfaceExportOutput,
   WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "export_canvas",
-  description: "Export the workspace canvas to a PDF, when the plan includes PDF export.",
+  description: "Export the workspace canvas to an SVG, when the plan includes export.",
   input: z.object({ workspaceId: z.string().min(1) }),
   authorize: (context, input) => authorizeExportRead(context, input.workspaceId),
   run: async (context, _input, workspace) => {
     if (workspace === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS.export_canvas);
 
-    const gated = await pdfExportGate(context, context.actor.memberId);
+    const gated = await surfaceExportGate(context, context.actor.memberId, "SVG");
     if (gated !== null) return gated;
 
     let snapshot: Snapshot;
@@ -38,16 +38,15 @@ export const exportCanvas = defineCanvasCapability<
     }
 
     try {
-      const body = context.pdf.canvas({
+      const body = await context.exporter.canvas({
         title: workspace.name,
         archived: workspace.archived,
         canvas: snapshot.content,
-        loadImage: imageLoaderFor(context),
       });
 
-      return success<PdfExportOutput>({
+      return success<SurfaceExportOutput>({
         filename: exportFilename(workspace.name, "canvas"),
-        contentType: "application/pdf",
+        contentType: "image/svg+xml",
         body,
       });
     } catch {

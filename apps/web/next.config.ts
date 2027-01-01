@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
     "@v2/help-docs",
     "@v2/secrets",
   ],
-  serverExternalPackages: ["pg", "pdfkit", "tldraw"],
+  serverExternalPackages: ["pg", "pdfkit", "tldraw", "happy-dom"],
   turbopack: {
     rules: {
       "*.css": {

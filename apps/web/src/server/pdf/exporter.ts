@@ -1,9 +1,9 @@
-import type { PdfExporterPort } from "@v2/capabilities";
+import type { SurfaceExporterPort } from "@v2/capabilities";
 
-import { renderCanvasPdf } from "./render-canvas";
+import { renderCanvasSvg } from "./render-canvas";
 import { renderDocumentPdf } from "./render-document";
 
-export const pdfExporter: PdfExporterPort = {
+export const surfaceExporter: SurfaceExporterPort = {
   document: renderDocumentPdf,
-  canvas: renderCanvasPdf,
+  canvas: renderCanvasSvg,
 };

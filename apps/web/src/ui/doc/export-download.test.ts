@@ -20,8 +20,8 @@ describe("export downloads", () => {
 
   it("reads the file name the server chose", () => {
     expect(filenameFromDisposition(disposition)).toBe("launch-plan-document.pdf");
-    expect(filenameFromDisposition("attachment; filename=launch-canvas.pdf")).toBe(
-      "launch-canvas.pdf",
+    expect(filenameFromDisposition("attachment; filename=launch-canvas.svg")).toBe(
+      "launch-canvas.svg",
     );
     expect(filenameFromDisposition(null)).toBeNull();
     expect(filenameFromDisposition("inline")).toBeNull();
@@ -54,6 +54,7 @@ describe("export downloads", () => {
 
     expect(outcome).toEqual({ state: "downloaded", filename: "launch-plan-document.pdf" });
     expect(requestedUrl).toBe("/api/workspaces/ws-1/export/document");
+    expect(requestedInit?.headers).toEqual({ accept: "application/pdf" });
     expect(requestedInit?.cache).toBe("no-store");
     expect(requestedInit?.signal).toBeInstanceOf(AbortSignal);
     expect(saved).toHaveLength(1);
@@ -63,27 +64,33 @@ describe("export downloads", () => {
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(Uint8Array.from([1, 2, 3]));
   });
 
-  it("falls back to a workspace file name when the response names none", async () => {
+  it("asks the canvas route for an SVG and falls back to a canvas SVG name", async () => {
     const save = vi.fn();
+    let accept: string | null = null;
+    const send = (_input: RequestInfo | URL, init?: RequestInit) => {
+      accept = new Headers(init?.headers).get("accept");
+      return Promise.resolve(responseOf(200, Uint8Array.from([4])));
+    };
 
     const outcome = await downloadExport({
       workspaceId: "ws-1",
       surface: "canvas",
-      send: () => Promise.resolve(responseOf(200, Uint8Array.from([4]))),
+      send,
       save,
     });
 
-    expect(outcome).toEqual({ state: "downloaded", filename: "workspace-canvas.pdf" });
-    expect(save.mock.calls[0]?.[1]).toBe("workspace-canvas.pdf");
+    expect(accept).toBe("image/svg+xml");
+    expect(outcome).toEqual({ state: "downloaded", filename: "workspace-canvas.svg" });
+    expect(save.mock.calls[0]?.[1]).toBe("workspace-canvas.svg");
   });
 
   it("returns the capability's upgrade refusal without saving a file", async () => {
     const save = vi.fn();
-    const message = "PDF export is not included in the Free plan. Upgrade to Pro to export PDFs.";
+    const message = "SVG export is not included in the Free plan. Upgrade to Pro to export SVGs.";
 
     const outcome = await downloadExport({
       workspaceId: "ws-1",
-      surface: "document",
+      surface: "canvas",
       send: () =>
         Promise.resolve(responseOf(403, JSON.stringify({ code: "forbidden", error: message }))),
       save,

@@ -472,16 +472,15 @@ export type PdfDocumentInput = {
   loadImage: (mediaId: string) => Promise<PdfImage | null>;
 };
 
-export type PdfCanvasInput = {
+export type CanvasExportInput = {
   title: string;
   archived: boolean;
   canvas: CanvasContent;
-  loadImage: (mediaId: string) => Promise<PdfImage | null>;
 };
 
-export type PdfExporterPort = {
+export type SurfaceExporterPort = {
   document(input: PdfDocumentInput): ReadableStream<Uint8Array>;
-  canvas(input: PdfCanvasInput): ReadableStream<Uint8Array>;
+  canvas(input: CanvasExportInput): Promise<ReadableStream<Uint8Array>>;
 };
 
 export type CapabilityContext = {
@@ -496,7 +495,7 @@ export type CapabilityContext = {
   media?: MediaStoragePort;
   mediaRows?: MediaRowStore;
   shares?: WorkspaceShareReader;
-  pdf?: PdfExporterPort;
+  exporter?: SurfaceExporterPort;
   help?: HelpSearchPort;
   commentThreads?: CommentThreadStore;
   audit?: AuditRecorderPort;

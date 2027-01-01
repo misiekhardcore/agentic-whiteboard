@@ -34,6 +34,7 @@ export function SurfaceExportControl({
   onCancel: () => void;
 }) {
   const label = surface === "document" ? "Document" : "Canvas";
+  const format = surface === "document" ? "PDF" : "SVG";
 
   if (state.kind === "exporting") {
     return (
@@ -44,7 +45,7 @@ export function SurfaceExportControl({
         className="flex items-center gap-2 text-sm text-muted-foreground"
       >
         <Spinner aria-hidden />
-        <span>Rendering PDF…</span>
+        <span>Rendering {format}…</span>
         <Button type="button" variant="outline" size="xs" onClick={onCancel}>
           Cancel
         </Button>
@@ -94,7 +95,7 @@ export function SurfaceExportControl({
         <DropdownMenuContent align="end">
           <DropdownMenuItem onSelect={onExport}>
             <FileDown aria-hidden />
-            Export as PDF
+            Export as {format}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

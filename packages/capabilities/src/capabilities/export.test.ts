@@ -12,10 +12,11 @@ import { describe, expect, it, vi } from "vitest";
 import { absentPorts } from "../absent-ports";
 import type { BillingContext, BillingGateway, BillingRecords } from "../billing/types";
 import type {
+  CanvasExportInput,
   CapabilityContext,
   PdfDocumentInput,
-  PdfExporterPort,
   PlanId,
+  SurfaceExporterPort,
   WorkspaceRecord,
 } from "../index";
 import { exportCanvas, exportDocument, invoke } from "../index";
@@ -127,7 +128,7 @@ function billingFor(
   };
 }
 
-function pdfStream(): ReadableStream<Uint8Array> {
+function exportStream(): ReadableStream<Uint8Array> {
   return new ReadableStream({
     start(controller) {
       controller.enqueue(Uint8Array.from([1, 2, 3]));
@@ -136,17 +137,17 @@ function pdfStream(): ReadableStream<Uint8Array> {
   });
 }
 
-function exporter(overrides: Partial<PdfExporterPort> = {}): {
-  port: PdfExporterPort;
+function exporter(overrides: Partial<SurfaceExporterPort> = {}): {
+  port: SurfaceExporterPort;
   documents: PdfDocumentInput[];
 } {
   const documents: PdfDocumentInput[] = [];
-  const port: PdfExporterPort = {
+  const port: SurfaceExporterPort = {
     document: vi.fn((input: PdfDocumentInput) => {
       documents.push(input);
-      return pdfStream();
+      return exportStream();
     }),
-    canvas: vi.fn(() => pdfStream()),
+    canvas: vi.fn(() => Promise.resolve(exportStream())),
     ...overrides,
   };
 
@@ -159,7 +160,7 @@ function context(
     record?: WorkspaceRecord;
     planId?: "free" | "pro" | "team";
     ownerType?: BillingContext["owner"]["ownerType"];
-    pdf?: PdfExporterPort;
+    exporter?: SurfaceExporterPort;
     rooms?: RoomOwnerPort;
     media?: MediaStoragePort;
     mediaRows?: CapabilityContext["mediaRows"];
@@ -195,7 +196,7 @@ function context(
         ],
       }),
     billing: billingFor(options.planId ?? "pro", options.ownerType ?? "person"),
-    pdf: options.pdf ?? exporter().port,
+    exporter: options.exporter ?? exporter().port,
     media: options.media,
     mediaRows: options.mediaRows,
   };
@@ -205,7 +206,7 @@ describe("export_document", () => {
   it("refuses the free plan with the upgrade path in the answer", async () => {
     const { port, documents } = exporter();
 
-    const result = await invoke(exportDocument, context({ planId: "free", pdf: port }), {
+    const result = await invoke(exportDocument, context({ planId: "free", exporter: port }), {
       workspaceId: "ws-1",
     });
 
@@ -219,7 +220,9 @@ describe("export_document", () => {
   it("sends the document snapshot and the workspace to the renderer on a paid plan", async () => {
     const { port, documents } = exporter();
 
-    const result = await invoke(exportDocument, context({ pdf: port }), { workspaceId: "ws-1" });
+    const result = await invoke(exportDocument, context({ exporter: port }), {
+      workspaceId: "ws-1",
+    });
 
     expect(result).toMatchObject({
       ok: true,
@@ -243,7 +246,7 @@ describe("export_document", () => {
 
     const result = await invoke(
       exportDocument,
-      context({ record: { ...workspace, archived: true }, pdf: port }),
+      context({ record: { ...workspace, archived: true }, exporter: port }),
       { workspaceId: "ws-1" },
     );
 
@@ -254,7 +257,7 @@ describe("export_document", () => {
   it("refuses a reader outside the organization", async () => {
     const { port, documents } = exporter();
 
-    const result = await invoke(exportDocument, context({ actor: outsider, pdf: port }), {
+    const result = await invoke(exportDocument, context({ actor: outsider, exporter: port }), {
       workspaceId: "ws-1",
     });
 
@@ -265,7 +268,7 @@ describe("export_document", () => {
   it("refuses the agent and names the surface action", async () => {
     const { port, documents } = exporter();
 
-    const result = await invoke(exportDocument, context({ actor: agent, pdf: port }), {
+    const result = await invoke(exportDocument, context({ actor: agent, exporter: port }), {
       workspaceId: "ws-1",
     });
 
@@ -318,7 +321,7 @@ describe("export_document", () => {
     const result = await invoke(
       exportDocument,
       context({
-        pdf: port,
+        exporter: port,
         media: storage,
         mediaRows: {
           ...absentPorts.mediaRows,
@@ -354,30 +357,30 @@ describe("export_document", () => {
 });
 
 describe("export_canvas", () => {
-  it("sends only the canvas snapshot to the canvas renderer", async () => {
+  it("sends only the canvas snapshot to the SVG renderer", async () => {
     const documents: unknown[] = [];
     const canvases: unknown[] = [];
-    const port: PdfExporterPort = {
+    const port: SurfaceExporterPort = {
       document: vi.fn((input: PdfDocumentInput) => {
         documents.push(input);
-        return pdfStream();
+        return exportStream();
       }),
-      canvas: vi.fn((input) => {
+      canvas: vi.fn((input: CanvasExportInput) => {
         canvases.push(input);
-        return pdfStream();
+        return Promise.resolve(exportStream());
       }),
     };
 
     const result = await invoke(
       exportCanvas,
-      context({ pdf: port, ownerType: "organization", planId: "team" }),
+      context({ exporter: port, ownerType: "organization", planId: "team" }),
       { workspaceId: "ws-1" },
     );
 
     expect(result).toMatchObject({
       ok: true,
-      filename: "launch-plan-q1-q2-canvas.pdf",
-      contentType: "application/pdf",
+      filename: "launch-plan-q1-q2-canvas.svg",
+      contentType: "image/svg+xml",
     });
     expect(documents).toEqual([]);
     expect(canvases).toHaveLength(1);
@@ -386,7 +389,25 @@ describe("export_canvas", () => {
       archived: false,
       canvas: canvasContent,
     });
+    expect(canvases[0]).not.toHaveProperty("loadImage");
     expect(JSON.stringify(canvases[0])).not.toContain("Secret document text");
+  });
+
+  it("refuses when the canvas renderer fails", async () => {
+    const port: SurfaceExporterPort = {
+      document: () => exportStream(),
+      canvas: () => Promise.reject(new Error("render failed")),
+    };
+
+    const result = await invoke(
+      exportCanvas,
+      context({ exporter: port, ownerType: "organization", planId: "team" }),
+      { workspaceId: "ws-1" },
+    );
+
+    expect(result).toMatchObject({ ok: false, code: "unavailable" });
+    if (result.ok) throw new Error("expected a refusal");
+    expect(result.error).toBe("The canvas could not be exported right now.");
   });
 
   it("refuses the free organization plan and names the organization upgrade", async () => {
@@ -402,6 +423,7 @@ describe("export_canvas", () => {
 
     expect(result).toMatchObject({ ok: false, code: "forbidden" });
     if (result.ok) throw new Error("expected a refusal");
+    expect(result.error).toContain("SVG export");
     expect(result.error).toContain("Upgrade to Team");
   });
 

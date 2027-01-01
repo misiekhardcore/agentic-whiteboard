@@ -1,8 +1,7 @@
 import type { CanvasContent } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
-import { inspectPdf, pdfBytes } from "./pdf-test-helpers";
-import { renderCanvasPdf } from "./render-canvas";
+import { renderCanvasSvg } from "./render-canvas";
 
 function shape(
   id: string,
@@ -34,16 +33,25 @@ const canvas: CanvasContent = {
       h: 80,
       geo: "rectangle",
       color: "blue",
-      richText: { content: [{ content: [{ text: "Start here" }] }] },
+      richText: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Start here" }] }],
+      },
     }),
     shape("note", "note", 260, 20, {
       color: "yellow",
-      richText: { content: [{ content: [{ text: "Remember this" }] }] },
+      richText: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Remember this" }] }],
+      },
     }),
     shape("label", "text", 40, 180, {
       w: 220,
       color: "black",
-      richText: { content: [{ content: [{ text: "Hello board" }] }] },
+      richText: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "Hello board" }] }],
+      },
     }),
     shape("arrow", "arrow", 180, 60, {
       color: "black",
@@ -73,67 +81,116 @@ const canvas: CanvasContent = {
   bindings: [],
 };
 
-describe("the canvas PDF renderer", () => {
-  it("renders the stored shapes with their labels on one page", async () => {
-    const bytes = await pdfBytes(
-      renderCanvasPdf({
+async function svgOf(stream: ReadableStream<Uint8Array>): Promise<string> {
+  return new Response(stream).text();
+}
+
+describe("the canvas SVG renderer", () => {
+  it("renders the stored shapes with tldraw's own SVG", async () => {
+    const svg = await svgOf(
+      await renderCanvasSvg({
         title: "Product brief",
         archived: false,
         canvas,
-        loadImage: () => Promise.resolve(null),
       }),
     );
-    const inspected = await inspectPdf(bytes);
-    const text = inspected.pageTexts.join(" ");
 
-    expect(inspected.pages).toBe(1);
-    expect(text).toContain("Product brief");
-    expect(text).toContain("Start here");
-    expect(text).toContain("Remember this");
-    expect(text).toContain("Hello board");
-    expect(inspected.operatorCounts[0] ?? 0).toBeGreaterThan(30);
-  });
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
+    expect(svg).toContain('class="tl-container');
+    expect(svg).toContain('data-color-mode="light"');
+    expect(svg).toContain("<foreignObject");
+    expect(svg).toContain("@font-face");
+    expect(svg).toContain('font-family: "tldraw_draw"');
+    expect(svg).toContain("note-shadow-");
+    expect(svg).toContain("Product brief");
+    expect(svg).toContain("Canvas");
+    expect(svg).toContain("Start here");
+    expect(svg).toContain("Remember this");
+    expect(svg).toContain("Hello board");
+  }, 30_000);
 
-  it("names the archived state on the canvas page", async () => {
-    const bytes = await pdfBytes(
-      renderCanvasPdf({
+  it("names the archived state in the exported SVG", async () => {
+    const svg = await svgOf(
+      await renderCanvasSvg({
         title: "Old board",
         archived: true,
         canvas,
-        loadImage: () => Promise.resolve(null),
       }),
     );
 
-    expect((await inspectPdf(bytes)).pageTexts.join(" ")).toContain("Archived");
-  });
+    expect(svg).toContain("Old board");
+    expect(svg).toContain("Archived — read-only copy");
+  }, 30_000);
 
-  it("still makes one page for an empty canvas", async () => {
-    const bytes = await pdfBytes(
-      renderCanvasPdf({
+  it("still makes a titled SVG for an empty canvas", async () => {
+    const svg = await svgOf(
+      await renderCanvasSvg({
         title: "Empty board",
         archived: false,
         canvas: { shapes: [], bindings: [] },
-        loadImage: () => Promise.resolve(null),
       }),
     );
-    const inspected = await inspectPdf(bytes);
 
-    expect(inspected.pages).toBe(1);
-    expect(inspected.pageTexts[0]).toContain("Empty board");
-  });
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
+    expect(svg).toContain("Empty board");
+    expect(svg).not.toContain('class="tl-container');
+  }, 30_000);
 
-  it("makes the same page content for unchanged shapes", async () => {
+  it("uses stored arrow bindings when tldraw draws the snapshot", async () => {
+    const bound: CanvasContent = {
+      shapes: [
+        shape("box", "geo", 10, 20, {
+          w: 160,
+          h: 80,
+          geo: "rectangle",
+          color: "blue",
+          richText: {
+            type: "doc",
+            content: [{ type: "paragraph", content: [{ type: "text", text: "Box label" }] }],
+          },
+        }),
+        shape("link", "arrow", 200, 60, {
+          color: "black",
+          start: { x: 0, y: 0 },
+          end: { x: 80, y: 0 },
+        }),
+      ],
+      bindings: [
+        {
+          id: "binding:link-start",
+          typeName: "binding",
+          type: "arrow",
+          fromId: "shape:link",
+          toId: "shape:box",
+          meta: {},
+          props: { terminal: "start" },
+        },
+      ],
+    };
+
+    const svg = await svgOf(
+      await renderCanvasSvg({
+        title: "Bound board",
+        archived: false,
+        canvas: bound,
+      }),
+    );
+
+    expect(svg).toContain('class="tl-container');
+    expect(svg).toContain("Box label");
+    expect(svg).toContain("<path");
+  }, 30_000);
+
+  it("produces the same file bytes for unchanged shapes", async () => {
     const input = {
       title: "Product brief",
       archived: false,
       canvas,
-      loadImage: () => Promise.resolve(null),
     };
 
-    const first = await inspectPdf(await pdfBytes(renderCanvasPdf(input)));
-    const second = await inspectPdf(await pdfBytes(renderCanvasPdf(input)));
+    const first = await svgOf(await renderCanvasSvg(input));
+    const second = await svgOf(await renderCanvasSvg(input));
 
-    expect(second.pageTexts).toEqual(first.pageTexts);
-    expect(second.operatorCounts).toEqual(first.operatorCounts);
-  });
+    expect(second).toBe(first);
+  }, 30_000);
 });
