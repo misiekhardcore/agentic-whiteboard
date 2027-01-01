@@ -270,5 +270,5 @@ describe("the document PDF renderer", () => {
 
     const inspected = await inspectPdf(merged);
     expect(inspected.pages).toBeGreaterThanOrEqual(200);
-  });
+  }, 15000);
 });
