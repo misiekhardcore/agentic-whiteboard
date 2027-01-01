@@ -111,6 +111,17 @@ function chooseCall(input: {
     };
   }
 
+  if (/share/i.test(input.lastHuman) && names.has("workspace_share_create")) {
+    return {
+      id: "call_workspace_share_create",
+      type: "function" as const,
+      function: {
+        name: "workspace_share_create",
+        arguments: JSON.stringify({ workspaceId: workspaceIdOf(input.messages) }),
+      },
+    };
+  }
+
   if (!names.has("update_plan")) return null;
   return {
     id: "call_update_plan",
@@ -148,6 +159,17 @@ function replyOverride(messages: readonly ChatMessage[], lastHuman: string): str
     return tools.some((content) => content.includes("did not approve"))
       ? "I did not archive it."
       : "Archived.";
+  }
+
+  if (/share/i.test(lastHuman)) {
+    for (const content of tools) {
+      try {
+        const parsed = JSON.parse(content) as { error?: unknown };
+        if (typeof parsed.error === "string") return parsed.error;
+      } catch {
+        continue;
+      }
+    }
   }
 
   return undefined;
