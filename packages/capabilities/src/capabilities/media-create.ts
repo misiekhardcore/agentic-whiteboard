@@ -1,16 +1,16 @@
 import { z } from "zod";
 
 import { AGENT_CALL } from "../agent-answer";
-import { can, workspaceReadOnly } from "../can";
-import type { WorkspaceRecord } from "../context";
+import type { WorkspaceAccess } from "../context";
 import { defineCapability } from "../define";
 import { mediaStorageRefusal, mediaUploadRefusal } from "../media/rules";
 import { refusal, success } from "../result";
+import { authorizedWorkspace } from "../workspace-access";
 
 export const mediaCreate = defineCapability<
   { workspaceId: string; contentType: string; bytes: ArrayBuffer },
   { id: string },
-  WorkspaceRecord | typeof AGENT_CALL
+  WorkspaceAccess | typeof AGENT_CALL
 >({
   name: "media_create",
   description: "Store one image for a workspace when its declared type is on the list.",
@@ -19,14 +19,10 @@ export const mediaCreate = defineCapability<
     contentType: z.string().min(1),
     bytes: z.any(),
   }),
-  authorize: async (context, input) => {
-    if (context.actor.type === "agent") return AGENT_CALL;
-
-    const workspace = await context.workspaces.findById(input.workspaceId);
-    if (workspace === null) return null;
-
-    return can(context.actor, "workspace_write", workspace) ? workspace : null;
-  },
+  authorize: (context, input) =>
+    context.actor.type === "agent"
+      ? AGENT_CALL
+      : authorizedWorkspace(context, input.workspaceId, "workspace_write"),
   run: async (context, input, workspace) => {
     if (workspace === AGENT_CALL || context.actor.type !== "user") {
       return refusal(
@@ -35,7 +31,7 @@ export const mediaCreate = defineCapability<
       );
     }
 
-    if (workspaceReadOnly(workspace)) {
+    if (workspace.archived) {
       return refusal("read-only", "This workspace is archived and it refuses new files.");
     }
 

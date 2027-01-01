@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { WorkspaceRecord } from "../context";
 import { defineDocCapability } from "../define";
+import { authorizedWorkspace } from "../workspace-access";
 
 import {
   blockIdFor,
@@ -10,7 +11,6 @@ import {
   idempotencyKeySchema,
   writeDoc,
 } from "./doc-write";
-import { authorizeWorkspaceWrite } from "./workspace-write";
 
 export const docAppend = defineDocCapability<
   {
@@ -29,7 +29,7 @@ export const docAppend = defineDocCapability<
     idempotencyKey: idempotencyKeySchema,
     block: blockWriteSchema,
   }),
-  authorize: (context, input) => authorizeWorkspaceWrite(context, input.workspaceId),
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "doc_write"),
   run: (context, input, workspace) => {
     const block = docBlockOf(blockIdFor(input.idempotencyKey), input.block);
 

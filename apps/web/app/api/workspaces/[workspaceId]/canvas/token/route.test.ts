@@ -1,3 +1,4 @@
+import { verifyRoomToken } from "@v2/contracts";
 import { describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted<{
@@ -7,7 +8,7 @@ const state = vi.hoisted<{
 }>(() => ({
   session: null,
   service: null,
-  view: { state: "ready", title: "w", revision: "r", readOnly: false },
+  view: { state: "ready", title: "w", revision: "r", permission: "edit", archived: false },
 }));
 
 vi.mock("@/src/server/identity/actor", () => ({
@@ -56,21 +57,29 @@ describe("canvas token route", () => {
   it("mints a read-only token for a read-only workspace", async () => {
     state.session = ada;
     state.service = { wsUrl: "ws://x", httpUrl: "http://x", secret: "s" };
-    state.view = { state: "ready", title: "w", revision: "r", readOnly: true };
+    state.view = { state: "ready", title: "w", revision: "r", permission: "view", archived: false };
     const res = await GET(new Request("http://app.test/api/workspaces/w1/canvas/token"));
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { url: string; readOnly: boolean };
+    const body = (await res.json()) as { url: string; token: string; readOnly: boolean };
     expect(body.url).toBe("ws://x");
     expect(body.readOnly).toBe(true);
+    expect(verifyRoomToken({ token: body.token, audience: "canvas", secret: "s" })).toMatchObject({
+      roomId: "w1",
+      permission: "read",
+    });
   });
 
   it("mints a write token for a writable workspace", async () => {
     state.session = ada;
     state.service = { wsUrl: "ws://x", httpUrl: "http://x", secret: "s" };
-    state.view = { state: "ready", title: "w", revision: "r", readOnly: false };
+    state.view = { state: "ready", title: "w", revision: "r", permission: "edit", archived: false };
     const res = await GET(new Request("http://app.test/api/workspaces/w1/canvas/token"));
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { readOnly: boolean };
+    const body = (await res.json()) as { token: string; readOnly: boolean };
     expect(body.readOnly).toBe(false);
+    expect(verifyRoomToken({ token: body.token, audience: "canvas", secret: "s" })).toMatchObject({
+      roomId: "w1",
+      permission: "write",
+    });
   });
 });

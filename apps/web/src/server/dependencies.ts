@@ -7,12 +7,14 @@ import type {
   OrganizationGateway,
   PersonGateway,
   WorkspaceReader,
+  WorkspaceShareReader,
 } from "@v2/capabilities";
 import type { AuditRecorder, MediaStoragePort, RoomOwnerPort } from "@v2/contracts";
 import {
   createActivityStore,
   createCommentThreadStore,
   createMediaStore,
+  createShareStore,
   createWorkspaceStore,
 } from "@v2/db";
 import type { ActivityStores, MediaStore, WorkspaceStore } from "@v2/db";
@@ -41,6 +43,7 @@ export type AppDependencies = {
   media: MediaStoragePort;
   mediaRows: MediaRowStore;
   activity?: ActivityStores;
+  shares: WorkspaceShareReader;
   audit?: AuditRecorder;
 };
 
@@ -62,6 +65,7 @@ export function getDependencies(): AppDependencies {
   mediaStore = mediaRows;
 
   const activityStore = createActivityStore(databaseHandle);
+  const shareStore = createShareStore(databaseHandle);
 
   const workspaces: WorkspaceReader = workspaceStore;
 
@@ -83,6 +87,7 @@ export function getDependencies(): AppDependencies {
     media: mediaStorage(),
     mediaRows,
     activity: activityStore,
+    shares: shareStore,
     audit: workspaceStore.audit,
   };
   cached = dependencies;

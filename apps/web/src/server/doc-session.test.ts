@@ -146,7 +146,7 @@ describe("loadDocSession", () => {
         audience: "doc",
         secret: service.secret,
       }),
-    ).toMatchObject({ permission: "read", readOnly: true });
+    ).toMatchObject({ permission: "write", readOnly: true });
   });
 
   it("refuses a workspace in another organization", async () => {

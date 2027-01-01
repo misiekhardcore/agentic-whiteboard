@@ -57,16 +57,21 @@ export type {
 export {
   ORGANIZATION_ACTIONS,
   BILLING_ACTIONS,
+  CANVAS_ACTIONS,
+  CONTENT_ACTIONS,
+  DOC_ACTIONS,
   can,
   MEDIA_ACTIONS,
   PERSON_ACTIONS,
   THREAD_ACTIONS,
   WORKSPACE_ACTIONS,
-  workspaceReadOnly,
 } from "./can";
 export type {
+  ContentAction,
   OrganizationAction,
   OrganizationResource,
+  Principal,
+  SharePrincipal,
   BillingAction,
   BillingResource,
   MediaAction,
@@ -150,6 +155,8 @@ export { mediaCreate } from "./capabilities/media-create";
 export { mediaDelete } from "./capabilities/media-delete";
 export { mediaRead } from "./capabilities/media-read";
 export { mediaStorageRefusal, mediaUploadRefusal } from "./media/rules";
+export { projectionReferencesMedia } from "./media/references";
+export { sharedMediaAllowed } from "./media/share-access";
 export { memberChangeRole } from "./capabilities/member-change-role";
 export { memberInvite } from "./capabilities/member-invite";
 export { memberRemove } from "./capabilities/member-remove";
@@ -174,6 +181,8 @@ export { updateWorkspace } from "./capabilities/update-workspace";
 export { WORKSPACE_DESCRIPTION_MAX, WORKSPACE_NAME_MAX } from "./capabilities/workspace-fields";
 export { archiveWorkspace } from "./capabilities/workspace-archive";
 export { deleteWorkspace } from "./capabilities/workspace-delete";
+export { workspaceShareCreate } from "./capabilities/workspace-share-create";
+export { workspaceShareRevoke } from "./capabilities/workspace-share-revoke";
 export { limitReachedRefusal, workspaceLimitFor } from "./capabilities/workspace-limit";
 export type { WorkspaceLimit } from "./capabilities/workspace-limit";
 export { restoreWorkspace } from "./capabilities/workspace-restore";
@@ -216,9 +225,12 @@ export type {
   NewWorkspaceRecord,
   PendingInvitation,
   UpdatedWorkspaceRecord,
+  WorkspaceAccess,
   WorkspaceReader,
   WorkspaceRecord,
   WorkspaceLimitReached,
+  WorkspaceShareLinkRecord,
+  WorkspaceShareReader,
   WorkspaceSummaryRecord,
   WorkspaceUpdateRecord,
 } from "./context";
@@ -232,6 +244,7 @@ export type { AppCapability, CapabilityCall, ModelSchema, RunSuppliedField } fro
 export { isPreparedCall, preparedCall } from "./authorize";
 export type { Authorization, PreparedCall } from "./authorize";
 export { approvalGatedCapabilities } from "./registry";
+export { sharedWorkspaceAccess, workspaceAccessFor } from "./workspace-access";
 export { auditSubjectOf, personOf, runOf } from "./audit";
 export { AGENT_ANSWERS, AGENT_CALL } from "./agent-answer";
 export { invoke } from "./invoke";

@@ -40,7 +40,12 @@ describe("doc_connection", () => {
   it("names the document room and allows a write on an active workspace", async () => {
     const result = await invoke(docConnection, context(person), { workspaceId: "ws-1" });
 
-    expect(result).toEqual({ ok: true, documentName: "doc-1", readOnly: false });
+    expect(result).toEqual({
+      ok: true,
+      documentName: "doc-1",
+      permission: "edit",
+      archived: false,
+    });
   });
 
   it("makes an archived workspace read-only", async () => {
@@ -50,7 +55,12 @@ describe("doc_connection", () => {
       workspaceId: "ws-1",
     });
 
-    expect(result).toEqual({ ok: true, documentName: "doc-1", readOnly: true });
+    expect(result).toEqual({
+      ok: true,
+      documentName: "doc-1",
+      permission: "edit",
+      archived: true,
+    });
   });
 
   it("reports another organization's workspace as not found", async () => {

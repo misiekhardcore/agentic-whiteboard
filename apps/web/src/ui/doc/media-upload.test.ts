@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { mediaUrl, uploadImage } from "./media-upload";
+import { uploadImage } from "./media-upload";
 
 const png = (): Uint8Array<ArrayBuffer> =>
   new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -25,7 +25,7 @@ describe("uploading an image from the editor", () => {
 
     const result = await uploadImage({ file: file(), workspaceId: "ws-1", send });
 
-    expect(result).toEqual({ ok: true, id: "media-1", url: "/api/media/media-1" });
+    expect(result).toEqual({ ok: true, id: "media-1" });
 
     const form = await calls[0]?.formData();
     expect(calls[0]?.method).toBe("POST");
@@ -67,9 +67,5 @@ describe("uploading an image from the editor", () => {
     });
 
     expect(result).toEqual({ ok: false, error: "The image could not be uploaded." });
-  });
-
-  it("builds one address for every stored image", () => {
-    expect(mediaUrl("media-1")).toBe("/api/media/media-1");
   });
 });

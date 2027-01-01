@@ -79,6 +79,7 @@ describe("capabilityContext", () => {
       media: dependencies.media,
       mediaRows: dependencies.mediaRows,
       activity: absentPorts.activity,
+      shares: dependencies.shares,
       help: absentPorts.help,
       commentThreads: dependencies.commentThreads,
       audit: dependencies.audit,

@@ -14,6 +14,24 @@ const entitlement = (planId: Entitlement["planId"]): Entitlement => ({
   periodEnd: inDays(20),
 });
 
+describe("the plan's share links limit", () => {
+  it("turns share links off on Free and on for every paid plan", () => {
+    expect(defaultPlan().shareLinks).toBe(false);
+    for (const id of ["pro", "team", "enterprise"] as const) {
+      expect(planById(id)?.shareLinks, id).toBe(true);
+    }
+  });
+
+  it("advertises share links in Pro's feature copy", () => {
+    expect(planById("pro")?.features).toContain("Share links");
+  });
+
+  it("reads the share limit from the plan in effect", () => {
+    expect(planInEffect(entitlement("pro")).shareLinks).toBe(true);
+    expect(planInEffect(entitlement("free")).shareLinks).toBe(false);
+  });
+});
+
 describe("the plan's workspace limit", () => {
   it("allows three workspaces on the free plan", () => {
     expect(defaultPlan().maxWorkspaces).toBe(3);

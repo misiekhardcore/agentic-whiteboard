@@ -37,14 +37,22 @@ const workspace: WorkspaceRecord = {
 
 const projection: DocProjection = {
   blocks: [
-    { id: "block-1", kind: "paragraph", level: null, text: "Product brief", updatedBy: null },
-    { id: "block-2", kind: "heading", level: 2, text: "Risks", updatedBy: null },
+    {
+      id: "block-1",
+      kind: "paragraph",
+      level: null,
+      text: "Product brief",
+      updatedBy: null,
+      mediaId: null,
+    },
+    { id: "block-2", kind: "heading", level: 2, text: "Risks", updatedBy: null, mediaId: null },
     {
       id: "block-3",
       kind: "paragraph",
       level: null,
       text: "Budget and delivery risks",
       updatedBy: null,
+      mediaId: null,
     },
   ],
 };
@@ -81,6 +89,7 @@ const longProjection: DocProjection = {
     level: null,
     text: `Paragraph ${index + 1}`,
     updatedBy: null,
+    mediaId: null,
   })),
 };
 

@@ -4,6 +4,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { type Page } from "@playwright/test";
 import { createDatabase } from "@v2/db";
 
+import { deliverWebhook, E2E_PRICE_IDS, subscriptionUpdatedEvent } from "./billing-webhook";
+
 export const PASSWORD = "e2e-password-123";
 
 const DATABASE_URL =
@@ -174,4 +176,67 @@ export async function enterDemoWorkspace(page: Page): Promise<E2EPerson> {
   await joinDemoOrganization(person.email);
   await setActiveDemoOrganization(page);
   return person;
+}
+
+export async function createWorkspaceFromIndex(page: Page, name: string): Promise<string> {
+  await page.goto("/workspaces");
+  const first = page.getByRole("button", { name: "Create your first workspace", exact: true });
+
+  if (await first.isVisible()) {
+    await first.click();
+  } else {
+    await page.getByRole("button", { name: "New workspace", exact: true }).click();
+  }
+
+  const dialog = page.getByRole("dialog", { name: "Create a new workspace" });
+  await dialog.getByLabel("Workspace name").fill(name);
+  await dialog.getByRole("button", { name: "Create workspace" }).click();
+  await page.waitForURL(/\/workspaces\/[^/]+$/);
+
+  const id = new URL(page.url()).pathname.split("/").at(-1);
+  if (id === undefined || id.length === 0) throw new Error("The workspace URL has no id.");
+  return id;
+}
+
+export async function personMembership(
+  email: string,
+): Promise<{ userId: string; memberId: string }> {
+  const rows = await queryDb<{ userId: string; memberId: string }>(
+    `select u.id as "userId", m.id as "memberId"
+       from "user" u
+       join member m on m.user_id = u.id and m.organization_id = u.id
+      where u.email = $1`,
+    [email],
+  );
+  const row = rows[0];
+  if (row === undefined) throw new Error("The person's personal membership was not written.");
+  return row;
+}
+
+export async function upgradePersonalToPro(
+  page: Page,
+  email: string,
+): Promise<{ userId: string; memberId: string }> {
+  const membership = await personMembership(email);
+  await deliverWebhook(
+    page,
+    subscriptionUpdatedEvent({
+      ownerType: "person",
+      ownerId: membership.userId,
+      priceId: E2E_PRICE_IDS.pro,
+    }),
+  );
+  return membership;
+}
+
+export async function upgradeOrganizationToPro(page: Page, organizationId: string): Promise<void> {
+  await deliverWebhook(
+    page,
+    subscriptionUpdatedEvent({
+      ownerType: "organization",
+      ownerId: organizationId,
+      priceId: E2E_PRICE_IDS.pro,
+      seats: 10,
+    }),
+  );
 }

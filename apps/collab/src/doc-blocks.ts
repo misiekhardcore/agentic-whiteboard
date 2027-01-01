@@ -92,6 +92,11 @@ function blockIdOf(element: Y.XmlElement): string | null {
   return typeof explicit === "string" && explicit.length > 0 ? explicit : null;
 }
 
+function mediaIdOf(element: Y.XmlElement): string | null {
+  const mediaId: unknown = element.getAttribute("mediaId");
+  return typeof mediaId === "string" && mediaId.length > 0 ? mediaId : null;
+}
+
 function blockOf(element: Y.XmlElement): DocBlock {
   const id = blockIdOf(element);
   if (id === null) {
@@ -106,6 +111,7 @@ function blockOf(element: Y.XmlElement): DocBlock {
     level: element.nodeName === "heading" ? headingLevelOf(element) : null,
     text: textOf(element),
     updatedBy: typeof updatedBy === "string" && updatedBy.length > 0 ? updatedBy : null,
+    mediaId: mediaIdOf(element),
   };
 }
 

@@ -13,20 +13,16 @@ import { DocSurface } from "./DocSurface";
 import { DocToolbar } from "./DocToolbar";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
+import { contentReadOnly } from "@/src/ui/content/access";
+import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
 
-export function DocRoom({
-  workspaceId,
-  readOnly,
-  initialConnection,
-}: {
-  workspaceId: string;
-  readOnly: boolean;
-  initialConnection: DocConnection;
-}) {
+export function DocRoom({ initialConnection }: { initialConnection: DocConnection }) {
+  const access = useContentAccess();
+  const workspaceId = access.workspaceId;
   const ydoc = useMemo(() => new Y.Doc(), []);
   const [status, setStatus] = useState<DocConnectionStatus>("connecting");
   const [connectionReadOnly, setConnectionReadOnly] = useState(
-    readOnly || initialConnection.readOnly,
+    contentReadOnly(access) || initialConnection.readOnly,
   );
   const [revision, setRevision] = useState<number | null>(null);
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "refused">("idle");
@@ -39,7 +35,7 @@ export function DocRoom({
       name: initialConnection.documentName,
       document: ydoc,
       token: async () => {
-        const connection = await requestDocConnection(workspaceId);
+        const connection = await requestDocConnection(access);
         setConnectionReadOnly(connection.readOnly);
         return connection.token;
       },
@@ -51,7 +47,7 @@ export function DocRoom({
     return () => {
       provider.destroy();
     };
-  }, [initialConnection, workspaceId, ydoc]);
+  }, [access, initialConnection, ydoc]);
 
   useEffect(() => {
     const read = () => {
@@ -132,7 +128,11 @@ export function DocRoom({
           The save was refused.
         </p>
       )}
-      <DocConnectionLine status={status} readOnly={connectionReadOnly} />
+      <DocConnectionLine
+        status={status}
+        readOnly={connectionReadOnly}
+        shared={access.kind === "share"}
+      />
     </>
   );
 
@@ -149,7 +149,7 @@ export function DocRoom({
   }
 
   return (
-    <DocSurface ydoc={ydoc} workspaceId={workspaceId} readOnly={connectionReadOnly}>
+    <DocSurface ydoc={ydoc} readOnly={connectionReadOnly}>
       {barSide}
     </DocSurface>
   );

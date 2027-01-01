@@ -4,6 +4,7 @@ import { can } from "../can";
 import type { WorkspaceSummaryRecord } from "../context";
 import { defineCapability } from "../define";
 import { refusal, success } from "../result";
+import { organizationWorkspaceResource } from "../workspace-access";
 
 export const DEFAULT_LIST_PAGE = 20;
 
@@ -24,7 +25,7 @@ export const listWorkspaces = defineCapability<
     cursor: z.string().min(1).optional(),
   }),
   authorize: (context) => {
-    const resource = { organizationId: context.actor.organizationId, archived: false };
+    const resource = organizationWorkspaceResource(context.actor);
     return can(context.actor, "workspace_read", resource)
       ? { organizationId: resource.organizationId }
       : null;

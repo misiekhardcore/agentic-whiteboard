@@ -1,12 +1,13 @@
 import { mergeAttributes, Node } from "@tiptap/core";
 
+import { workspaceMediaUrl } from "@/src/ui/content/access";
+
 export type MediaImageState = "uploading" | "ready" | "refused";
 
 export type MediaImageAttributes = {
   blockId: string | null;
   uploadId: string | null;
   mediaId: string | null;
-  src: string | null;
   alt: string;
   state: MediaImageState;
   message: string;
@@ -28,14 +29,13 @@ function attributesOf(value: Record<string, unknown>): MediaImageAttributes {
     blockId: typeof value.blockId === "string" ? value.blockId : null,
     uploadId: typeof value.uploadId === "string" ? value.uploadId : null,
     mediaId: typeof value.mediaId === "string" ? value.mediaId : null,
-    src: typeof value.src === "string" ? value.src : null,
     alt: typeof value.alt === "string" ? value.alt : "Image",
     state,
     message: typeof value.message === "string" ? value.message : "",
   };
 }
 
-export function mediaImageDom(attributes: MediaImageAttributes): HTMLElement {
+export function mediaImageDom(attributes: MediaImageAttributes, src: string | null): HTMLElement {
   const figure = document.createElement("figure");
   figure.className = "doc-image";
   figure.dataset.mediaId = attributes.mediaId ?? "";
@@ -59,7 +59,7 @@ export function mediaImageDom(attributes: MediaImageAttributes): HTMLElement {
   }
 
   const image = document.createElement("img");
-  image.src = attributes.src ?? "";
+  image.src = src ?? "";
   image.alt = textOf(attributes);
   image.loading = "lazy";
   image.dataset.mediaId = attributes.mediaId ?? "";
@@ -78,19 +78,26 @@ export function mediaImageDom(attributes: MediaImageAttributes): HTMLElement {
   return figure;
 }
 
-export const MediaImage = Node.create({
+export type MediaImageOptions = {
+  mediaUrl: (mediaId: string) => string;
+};
+
+export const MediaImage = Node.create<MediaImageOptions>({
   name: "mediaImage",
   group: "block",
   atom: true,
   draggable: true,
   isolating: true,
 
+  addOptions() {
+    return { mediaUrl: workspaceMediaUrl };
+  },
+
   addAttributes() {
     return {
       blockId: { default: null },
       uploadId: { default: null },
       mediaId: { default: null },
-      src: { default: null },
       alt: { default: "Image" },
       state: { default: "ready" },
       message: { default: "" },
@@ -103,11 +110,12 @@ export const MediaImage = Node.create({
 
   renderHTML({ HTMLAttributes }) {
     const attributes = attributesOf(HTMLAttributes);
+    const src = attributes.mediaId === null ? null : this.options.mediaUrl(attributes.mediaId);
 
     return [
       "img",
       mergeAttributes(HTMLAttributes, {
-        src: attributes.src,
+        src,
         alt: attributes.alt,
         "data-media-id": attributes.mediaId,
       }),
@@ -119,8 +127,10 @@ export const MediaImage = Node.create({
       const host = document.createElement("div");
       host.className = "doc-image-host";
 
+      const mediaUrl = this.options.mediaUrl;
       const render = (attributes: MediaImageAttributes): void => {
-        host.replaceChildren(mediaImageDom(attributes));
+        const src = attributes.mediaId === null ? null : mediaUrl(attributes.mediaId);
+        host.replaceChildren(mediaImageDom(attributes, src));
       };
 
       render(attributesOf(node.attrs));

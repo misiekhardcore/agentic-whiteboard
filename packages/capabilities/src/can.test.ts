@@ -2,7 +2,7 @@ import type { Actor } from "@v2/contracts";
 import { describe, expect, it } from "vitest";
 
 import { can } from "./can";
-import type { WorkspaceAction } from "./can";
+import type { SharePrincipal, WorkspaceAction } from "./can";
 
 const person = (organizationId: string, memberId = `member-${organizationId}`): Actor => ({
   type: "user",
@@ -25,6 +25,7 @@ const matrix: {
   action: WorkspaceAction;
   organizationId: string;
   archived: boolean;
+  permission: "view" | "share" | "edit";
   allowed: boolean;
 }[] = [
   {
@@ -33,6 +34,7 @@ const matrix: {
     action: "workspace_read",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: true,
   },
   {
@@ -41,6 +43,7 @@ const matrix: {
     action: "workspace_read",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: false,
   },
   {
@@ -49,6 +52,7 @@ const matrix: {
     action: "workspace_read",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: true,
   },
   {
@@ -57,6 +61,7 @@ const matrix: {
     action: "workspace_read",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: false,
   },
   {
@@ -65,6 +70,7 @@ const matrix: {
     action: "workspace_read",
     organizationId: "org-1",
     archived: true,
+    permission: "edit",
     allowed: true,
   },
   {
@@ -73,6 +79,7 @@ const matrix: {
     action: "workspace_write",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: true,
   },
   {
@@ -81,6 +88,7 @@ const matrix: {
     action: "workspace_write",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: false,
   },
   {
@@ -89,6 +97,7 @@ const matrix: {
     action: "workspace_write",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: true,
   },
   {
@@ -97,6 +106,7 @@ const matrix: {
     action: "workspace_write",
     organizationId: "org-1",
     archived: false,
+    permission: "edit",
     allowed: false,
   },
   {
@@ -105,13 +115,108 @@ const matrix: {
     action: "workspace_write",
     organizationId: "org-1",
     archived: true,
+    permission: "edit",
     allowed: true,
   },
 ];
 
 describe("can", () => {
-  it.each(matrix)("$name", ({ actor, action, organizationId, archived, allowed }) => {
-    expect(can(actor, action, { organizationId, archived })).toBe(allowed);
+  it.each(matrix)("$name", ({ actor, action, organizationId, archived, permission, allowed }) => {
+    expect(can(actor, action, { organizationId, archived, permission })).toBe(allowed);
+  });
+});
+
+describe("can: workspace permission levels", () => {
+  const workspace = { organizationId: "org-1", archived: false, permission: "edit" as const };
+
+  it("lets an editor share the workspace", () => {
+    expect(can(person("org-1"), "workspace_share", workspace)).toBe(true);
+    expect(can(agent("org-1"), "workspace_share", workspace)).toBe(true);
+  });
+
+  it("refuses a view-level actor the share and write actions", () => {
+    const viewed = { ...workspace, permission: "view" as const };
+
+    expect(can(person("org-1"), "workspace_read", viewed)).toBe(true);
+    expect(can(person("org-1"), "workspace_share", viewed)).toBe(false);
+    expect(can(person("org-1"), "workspace_write", viewed)).toBe(false);
+  });
+
+  it("lets a share-level actor share and read but not write", () => {
+    const shared = { ...workspace, permission: "share" as const };
+
+    expect(can(person("org-1"), "workspace_read", shared)).toBe(true);
+    expect(can(person("org-1"), "workspace_share", shared)).toBe(true);
+    expect(can(person("org-1"), "workspace_write", shared)).toBe(false);
+  });
+
+  it("refuses a non-member every workspace action", () => {
+    expect(can(person("org-2"), "workspace_share", workspace)).toBe(false);
+    expect(can(person("org-2"), "workspace_read", workspace)).toBe(false);
+    expect(can(person("org-2"), "workspace_write", workspace)).toBe(false);
+  });
+
+  it("keeps the edit permission of an archived workspace", () => {
+    expect(can(person("org-1"), "workspace_write", { ...workspace, archived: true })).toBe(true);
+  });
+});
+
+describe("can: content scopes", () => {
+  const workspace = { organizationId: "org-1", archived: false, permission: "edit" as const };
+
+  it("lets an editor read and write the document and canvas", () => {
+    for (const action of ["doc_read", "doc_write", "canvas_read", "canvas_write"] as const) {
+      expect(can(person("org-1"), action, workspace)).toBe(true);
+      expect(can(agent("org-1"), action, workspace)).toBe(true);
+    }
+  });
+
+  it("refuses a view-level actor writes on both surfaces", () => {
+    const viewed = { ...workspace, permission: "view" as const };
+
+    expect(can(person("org-1"), "doc_read", viewed)).toBe(true);
+    expect(can(person("org-1"), "canvas_read", viewed)).toBe(true);
+    expect(can(person("org-1"), "doc_write", viewed)).toBe(false);
+    expect(can(person("org-1"), "canvas_write", viewed)).toBe(false);
+  });
+
+  it("refuses every content action outside the organization", () => {
+    for (const action of ["doc_read", "doc_write", "canvas_read", "canvas_write"] as const) {
+      expect(can(person("org-2"), action, workspace)).toBe(false);
+    }
+  });
+});
+
+describe("can: share link principal", () => {
+  const share = (organizationId: string): SharePrincipal => ({ type: "share", organizationId });
+  const viewed = { organizationId: "org-1", archived: false, permission: "view" as const };
+
+  it("lets a share link read the workspace, document and canvas", () => {
+    for (const action of ["workspace_read", "doc_read", "canvas_read"] as const) {
+      expect(can(share("org-1"), action, viewed)).toBe(true);
+    }
+  });
+
+  it("refuses every share and write action", () => {
+    for (const action of [
+      "workspace_share",
+      "workspace_write",
+      "doc_write",
+      "canvas_write",
+    ] as const) {
+      expect(can(share("org-1"), action, viewed)).toBe(false);
+    }
+  });
+
+  it("keeps a share link read-only even when the resource carries edit", () => {
+    const editable = { ...viewed, permission: "edit" as const };
+
+    expect(can(share("org-1"), "doc_read", editable)).toBe(true);
+    expect(can(share("org-1"), "doc_write", editable)).toBe(false);
+  });
+
+  it("refuses a share link from another organization", () => {
+    expect(can(share("org-2"), "doc_read", viewed)).toBe(false);
   });
 });
 

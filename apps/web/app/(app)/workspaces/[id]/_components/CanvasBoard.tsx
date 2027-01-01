@@ -1,22 +1,25 @@
 "use client";
 
-import { Button } from "@konopskidev/ui/components/button";
 import { useTheme } from "@konopskidev/ui/components/theme-provider";
 import { getAssetUrls } from "@tldraw/assets/selfHosted";
 import { useSync } from "@tldraw/sync";
 import { isRecord } from "@v2/contracts";
 import { MessageCircle } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Tldraw, type Editor, type TLAssetStore } from "tldraw";
 import "tldraw/tldraw.css";
 
+import { CanvasToolbar } from "./CanvasToolbar";
 import { useCanvasAgentActions } from "./use-canvas-agent-actions";
 import { useCanvasComments } from "./use-canvas-comments";
 
-import { apiClient, apiOutcome } from "@/src/api/client";
-import { useCanvasActions } from "@/src/ui/chat/CanvasActions";
+import { apiOutcome } from "@/src/api/client";
+import { useOptionalCanvasActions } from "@/src/ui/chat/CanvasActions";
 import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
+import { contentReadOnly } from "@/src/ui/content/access";
+import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
+import { canvasTokenRequest } from "@/src/ui/content/endpoints";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { IconButton } from "@/src/ui/IconButton";
 
@@ -31,19 +34,18 @@ const assets: TLAssetStore = {
 
 const assetUrls = getAssetUrls({ baseUrl: "/tldraw" });
 
-export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; readOnly: boolean }) {
-  const { actions, ack } = useCanvasActions();
+export function CanvasBoard() {
+  const access = useContentAccess();
+  const agentActions = useOptionalCanvasActions();
+  const workspaceId = access.workspaceId;
+  const readOnly = contentReadOnly(access);
   const { resolvedTheme } = useTheme();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [container, setContainer] = useState<HTMLDivElement | null>(null);
 
   const connect = useCallback(async () => {
     const outcome = await apiOutcome(
-      () =>
-        apiClient().api.workspaces[":workspaceId"].canvas.token.$get(
-          { param: { workspaceId: encodeURIComponent(workspaceId) } },
-          { init: { cache: "no-store" } },
-        ),
+      canvasTokenRequest(access),
       (body) => (isRecord(body) ? { url: body.url, token: body.token } : null),
       "The canvas service did not answer.",
     );
@@ -55,11 +57,33 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
     }
 
     return `${url.replace(/\/+$/, "")}/connect/${encodeURIComponent(workspaceId)}?token=${encodeURIComponent(token)}`;
-  }, [workspaceId]);
+  }, [access, workspaceId]);
 
   const store = useSync({ uri: connect, assets });
-  useCanvasAgentActions(editor, container, readOnly, actions, ack);
+  useCanvasAgentActions(editor, container, readOnly, agentActions);
   const comments = useCanvasComments({ workspaceId, editor, container });
+  const commentsRef = useRef(comments);
+  const commentsMode = comments.commentsMode;
+
+  useEffect(() => {
+    commentsRef.current = comments;
+  });
+
+  const toolbarComponents = useMemo(
+    () => ({
+      Toolbar: function CanvasCommentsToolbar() {
+        return (
+          <CanvasToolbar
+            commentsMode={commentsMode}
+            readOnly={readOnly}
+            onToggleComments={() => commentsRef.current.toggleCommentsMode()}
+            onAddComment={() => commentsRef.current.startCommentFromSelection()}
+          />
+        );
+      },
+    }),
+    [commentsMode, readOnly],
+  );
 
   useEffect(() => {
     if (editor === null) return;
@@ -69,35 +93,10 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
   }, [editor, resolvedTheme]);
 
   return (
-    <div ref={setContainer} className="relative h-[70dvh] min-h-[24rem] w-full">
-      <div className="absolute right-2 top-2 z-[600] flex items-center gap-1">
-        <Button
-          type="button"
-          variant={comments.commentsMode ? "secondary" : "ghost"}
-          size="sm"
-          className="h-7 bg-background/80 px-2 text-xs shadow"
-          aria-pressed={comments.commentsMode}
-          data-testid="canvas-comments-mode-toggle"
-          onClick={comments.toggleCommentsMode}
-        >
-          Comments
-        </Button>
-        {!readOnly && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 bg-background/80 px-2 text-xs shadow"
-            data-testid="canvas-add-comment"
-            onClick={comments.startCommentFromSelection}
-          >
-            Comment
-          </Button>
-        )}
-      </div>
+    <div ref={setContainer} className="relative isolate h-[70dvh] min-h-[24rem] w-full">
       {!!comments.commentsMode && (
         <div
-          className="canvas-comments-overlay absolute inset-0 z-[350] cursor-crosshair"
+          className="canvas-comments-overlay absolute inset-0 z-[260] cursor-crosshair"
           data-testid="canvas-comments-overlay"
           onClick={(event) =>
             comments.openDraft({ clientX: event.clientX, clientY: event.clientY })
@@ -149,6 +148,7 @@ export function CanvasBoard({ workspaceId, readOnly }: { workspaceId: string; re
       <Tldraw
         store={store}
         assetUrls={assetUrls}
+        components={toolbarComponents}
         onMount={(mounted) => {
           mounted.updateInstanceState({ isReadonly: readOnly });
           setEditor(mounted);

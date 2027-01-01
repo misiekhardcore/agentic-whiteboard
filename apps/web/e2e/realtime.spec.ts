@@ -188,6 +188,8 @@ test.describe("live changes over a real stack", () => {
     await second.goto(page.url());
     await expect(second.getByRole("heading", { name: "Realtime room" })).toBeVisible();
 
+    await page.getByRole("button", { name: "Workspace actions" }).click();
+    await page.getByRole("menuitem", { name: "Rename" }).click();
     await page.getByLabel("Workspace name").fill("Realtime room renamed");
     await page.getByRole("button", { name: "Rename" }).click();
     await expect(page.getByRole("heading", { name: "Realtime room renamed" })).toBeVisible();
@@ -195,6 +197,7 @@ test.describe("live changes over a real stack", () => {
       timeout: 20_000,
     });
 
+    await page.getByRole("button", { name: "Workspace actions" }).click();
     await page.getByTestId("workspace-archive").click();
     await expect(page.getByText("This workspace is archived")).toBeVisible();
     await expect(second.getByText("This workspace is archived")).toBeVisible({ timeout: 20_000 });

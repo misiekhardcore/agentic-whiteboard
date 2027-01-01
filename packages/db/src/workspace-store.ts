@@ -10,7 +10,14 @@ import { recordChange } from "./audit-store";
 import { resolveDatabase } from "./database";
 import type { DatabaseSource } from "./database";
 import { ensureDocRoom } from "./doc-room";
-import { docRoom, docRoomLease, user, workspace, workspaceActivity } from "./schema";
+import {
+  docRoom,
+  docRoomLease,
+  user,
+  workspace,
+  workspaceActivity,
+  workspaceShareLink,
+} from "./schema";
 import type { WorkspaceRow } from "./schema";
 
 export type WorkspaceDatabase = NodePgDatabase<Record<string, unknown>>;
@@ -485,6 +492,9 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
         const [current] = await tx.select().from(workspace).where(eq(workspace.id, id)).limit(1);
 
         if (current === undefined) throw new Error(`No workspace has the id ${id}.`);
+        if (archived) {
+          await tx.delete(workspaceShareLink).where(eq(workspaceShareLink.workspaceId, id));
+        }
         if ((current.archivedAt !== null) === archived) return;
 
         await tx
@@ -730,6 +740,7 @@ export function workspaceStores(database: WorkspaceDatabase): WorkspaceStores {
 
         await tx.delete(docRoomLease).where(eq(docRoomLease.roomId, current.docRoomId));
         await tx.delete(docRoom).where(eq(docRoom.roomId, current.docRoomId));
+        await tx.delete(workspaceShareLink).where(eq(workspaceShareLink.workspaceId, id));
         await tx.delete(workspace).where(eq(workspace.id, id));
 
         await recordChange(

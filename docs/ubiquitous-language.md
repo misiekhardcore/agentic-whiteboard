@@ -88,6 +88,8 @@ is a defect.
 | Term            | Definition                                                                                                                                              | Owner           |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
 | content surface | One of a workspace's two content containers, `doc` or `canvas`. Every workspace has both from creation; each holds at most one document or canvas, and neither has a name, status or description of its own. | `lib/workspace` |
+| share link | The one opaque, revocable link that opens a workspace's document and canvas read-only at `/share/<token>` without a session. It names its creator, never grants a write, and is deleted by revoke, archive and delete. The agent never receives its token. | `packages/capabilities` |
+| share permission | The `share` level of a workspace permission, between `view` and `edit`. A person who can edit holds it; it authorizes minting and revoking the workspace's share link. | `packages/contracts` |
 | document        | The workspace's text surface. Its Yjs state is authoritative and the stored content is that state's projection.                                         | `lib/collab`    |
 | canvas          | The workspace's shapes surface.                                                                                                                         | `lib/collab`    |
 | arrow binding   | A tldraw record that attaches one arrow end to a shape, so the arrow follows the shape instead of floating over it. Its id is the arrow and the end.       | `lib/collab`    |

@@ -1,10 +1,11 @@
 import { RoomOwnerError } from "@v2/contracts";
+import type { WorkspacePermission } from "@v2/contracts";
 import { z } from "zod";
 
-import { can, workspaceReadOnly } from "../can";
-import type { WorkspaceRecord } from "../context";
+import type { WorkspaceAccess } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
+import { authorizedWorkspace } from "../workspace-access";
 
 function isRoomUnavailable(error: unknown): boolean {
   return (
@@ -14,17 +15,18 @@ function isRoomUnavailable(error: unknown): boolean {
 
 export const readWorkspace = defineCapability<
   { workspaceId: string },
-  { title: string; revision: string | null; readOnly: boolean },
-  WorkspaceRecord
+  {
+    title: string;
+    revision: string | null;
+    permission: WorkspacePermission;
+    archived: boolean;
+  },
+  WorkspaceAccess
 >({
   name: "workspace_read",
-  description: "Read a workspace's name, document revision and read-only state.",
+  description: "Read a workspace's name, document revision, permission and archive state.",
   input: z.object({ workspaceId: z.string().min(1) }),
-  authorize: async (context, input) => {
-    const workspace = await context.workspaces.findById(input.workspaceId);
-    if (workspace === null) return null;
-    return can(context.actor, "workspace_read", workspace) ? workspace : null;
-  },
+  authorize: (context, input) => authorizedWorkspace(context, input.workspaceId, "workspace_read"),
   run: async (context, _input, workspace) => {
     let revision: string | null;
     try {
@@ -48,7 +50,8 @@ export const readWorkspace = defineCapability<
     return success({
       title: workspace.name,
       revision,
-      readOnly: workspaceReadOnly(workspace),
+      permission: workspace.permission,
+      archived: workspace.archived,
     });
   },
 });

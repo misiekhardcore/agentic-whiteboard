@@ -13,6 +13,7 @@ export type DocBlock = {
   level: number | null;
   text: string;
   updatedBy: string | null;
+  mediaId: string | null;
 };
 
 export type DocBlockWrite = {
@@ -138,7 +139,8 @@ function isDocBlock(value: unknown): value is DocBlock {
     isNonEmptyString(value.kind) &&
     (value.level === null || headingLevel(value.level) !== null) &&
     typeof value.text === "string" &&
-    (value.updatedBy === null || isNonEmptyString(value.updatedBy))
+    (value.updatedBy === null || isNonEmptyString(value.updatedBy)) &&
+    (value.mediaId === null || isNonEmptyString(value.mediaId))
   );
 }
 

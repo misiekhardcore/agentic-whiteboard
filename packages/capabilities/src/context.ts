@@ -11,6 +11,7 @@ import type {
   Role,
   SecretUseCase,
   RoomOwnerPort,
+  WorkspacePermission,
   WorkspaceStatus,
   WorkspaceSurface,
 } from "@v2/contracts";
@@ -36,6 +37,29 @@ export type WorkspaceRecord = {
   docRoomId: string;
   canvasRoomId?: string;
   archived: boolean;
+};
+
+export type WorkspaceAccess = WorkspaceRecord & {
+  permission: WorkspacePermission;
+};
+
+export type WorkspaceShareLinkRecord = {
+  workspaceId: string;
+  token: string;
+  createdByUserId: string;
+  createdBy: string | null;
+  createdAt: string;
+};
+
+export type WorkspaceShareReader = {
+  find(workspaceId: string): Promise<WorkspaceShareLinkRecord | null>;
+  create(input: {
+    workspaceId: string;
+    token: string;
+    createdByUserId: string;
+  }): Promise<WorkspaceShareLinkRecord>;
+  revoke(workspaceId: string): Promise<boolean>;
+  resolve(token: string): Promise<WorkspaceRecord | null>;
 };
 
 export type WorkspaceSummaryRecord = {
@@ -445,6 +469,7 @@ export type CapabilityContext = {
   queues?: ChatQueueStore;
   media?: MediaStoragePort;
   mediaRows?: MediaRowStore;
+  shares?: WorkspaceShareReader;
   help?: HelpSearchPort;
   commentThreads?: CommentThreadStore;
   audit?: AuditRecorderPort;

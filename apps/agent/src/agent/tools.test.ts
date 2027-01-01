@@ -27,6 +27,7 @@ const brief: DocProjection = {
       level: 1,
       text: "Release codename is NIGHTJAR-7.",
       updatedBy: null,
+      mediaId: null,
     },
   ],
 };

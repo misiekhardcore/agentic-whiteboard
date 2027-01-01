@@ -1,48 +1,40 @@
 import { CHANGE_KEYS } from "@v2/contracts";
 import { z } from "zod";
 
-import { can, type WorkspaceAction } from "../can";
+import type { ReadyContext } from "../absent-ports";
+import type { WorkspaceAction } from "../can";
 import type {
-  CapabilityContext,
   CommentRecord,
   CommentThreadRecord,
   CommentThreadWithComments,
+  WorkspaceAccess,
   WorkspaceRecord,
 } from "../context";
 import { defineCapability } from "../define";
 import { success } from "../result";
+import { authorizedWorkspace } from "../workspace-access";
 
 const surfaceSchema = z.enum(["document", "canvas"]);
 
 const commentChanges = () => [{ key: CHANGE_KEYS.comments, scope: "organization" as const }];
 
-async function authorizedWorkspace(
-  context: CapabilityContext,
-  workspaceId: string,
-  action: WorkspaceAction,
-): Promise<WorkspaceRecord | null> {
-  const workspace = await context.workspaces?.findById(workspaceId);
-  if (workspace === null || workspace === undefined) return null;
-  return can(context.actor, action, workspace) ? workspace : null;
-}
-
 async function threadWorkspace(
-  context: CapabilityContext,
+  context: ReadyContext,
   threadId: string,
   action: WorkspaceAction,
-): Promise<WorkspaceRecord | null> {
-  const thread = await context.commentThreads?.findThread(threadId);
-  if (thread === null || thread === undefined) return null;
+): Promise<WorkspaceAccess | null> {
+  const thread = await context.commentThreads.findThread(threadId);
+  if (thread === null) return null;
   return authorizedWorkspace(context, thread.workspaceId, action);
 }
 
 async function commentWorkspace(
-  context: CapabilityContext,
+  context: ReadyContext,
   commentId: string,
   action: WorkspaceAction,
-): Promise<WorkspaceRecord | null> {
-  const found = await context.commentThreads?.findComment(commentId);
-  if (found === null || found === undefined) return null;
+): Promise<WorkspaceAccess | null> {
+  const found = await context.commentThreads.findComment(commentId);
+  if (found === null) return null;
   return threadWorkspace(context, found.threadId, action);
 }
 

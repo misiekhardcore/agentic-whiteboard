@@ -5,7 +5,7 @@ import Collaboration from "@tiptap/extension-collaboration";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { MessageCircle } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import type { ReactNode } from "react";
 import type * as Y from "yjs";
 
@@ -16,6 +16,8 @@ import { useDocComments } from "./use-doc-comments";
 import { CommentHighlight } from "@/src/ui/comments/comment-highlight";
 import { focusCommentThread } from "@/src/ui/comments/comment-store";
 import { CommentComposer } from "@/src/ui/comments/CommentComposer";
+import { contentMediaUrl } from "@/src/ui/content/access";
+import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
 import { MediaImage } from "@/src/ui/doc/media-image";
 import { useMediaImages } from "@/src/ui/doc/use-media-images";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
@@ -23,23 +25,27 @@ import { IconButton } from "@/src/ui/IconButton";
 
 export function DocSurface({
   ydoc,
-  workspaceId,
   readOnly,
   children,
 }: {
   ydoc: Y.Doc;
-  workspaceId: string;
   readOnly: boolean;
   children: ReactNode;
 }) {
+  const access = useContentAccess();
+  const workspaceId = access.workspaceId;
   const media = useMediaImages(workspaceId);
+  const mediaImage = useMemo(
+    () => MediaImage.configure({ mediaUrl: (mediaId) => contentMediaUrl(access, mediaId) }),
+    [access],
+  );
 
   const editor = useEditor(
     {
       extensions: [
         StarterKit.configure({ undoRedo: false }),
         BlockIdentity,
-        MediaImage,
+        mediaImage,
         CommentHighlight,
         Collaboration.configure({ document: ydoc }),
       ],
@@ -51,7 +57,7 @@ export function DocSurface({
         handleDrop: media.handleDrop,
       },
     },
-    [ydoc],
+    [mediaImage, ydoc],
   );
 
   const {
@@ -90,6 +96,7 @@ export function DocSurface({
             className="doc-tool"
             aria-pressed={commentsMode}
             data-testid="comments-mode-toggle"
+            disabled={readOnly || editor === null}
             onClick={toggleCommentsMode}
           >
             Comments

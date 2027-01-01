@@ -2,12 +2,7 @@ import { isRecord } from "@v2/contracts";
 
 import { apiClient, apiOutcome } from "@/src/api/client";
 
-export type MediaUploadResult =
-  { ok: true; id: string; url: string } | { ok: false; error: string };
-
-export function mediaUrl(id: string): string {
-  return `/api/media/${encodeURIComponent(id)}`;
-}
+export type MediaUploadResult = { ok: true; id: string } | { ok: false; error: string };
 
 const CONNECTION_REFUSED = "The image could not be uploaded. Check the connection and try again.";
 
@@ -47,5 +42,5 @@ export async function uploadImage({
     };
   }
 
-  return { ok: true, id: outcome.id, url: mediaUrl(outcome.id) };
+  return { ok: true, id: outcome.id };
 }

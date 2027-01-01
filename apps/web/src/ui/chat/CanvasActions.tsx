@@ -7,7 +7,7 @@ import type { CanvasHandover } from "./canvas-handover";
 
 import { apiClient } from "@/src/api/client";
 
-type CanvasActionsValue = {
+export type CanvasActionsValue = {
   actions: CanvasHandover[];
   publish: (action: CanvasHandover) => void;
   ack: (actionId: string, revision?: number) => void;

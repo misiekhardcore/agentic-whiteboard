@@ -317,6 +317,26 @@ What you can do:
 
 Open [Billing](/dashboard/billing).`,
 
+  workspace_share_create: `I cannot do this for you. A share link grants read-only access to anyone who holds it, and I cannot hand out authority for the person I act for.
+
+What you can do:
+
+1. Open the workspace from [Workspaces](/workspaces).
+2. Press **Share** beside **Rename** on the workspace page.
+3. Press **Create link**, then **Copy** to copy the public link.
+
+Open [Workspaces](/workspaces).`,
+
+  workspace_share_revoke: `I cannot do this for you. Revoking a share link changes who can reach the workspace, and I cannot withdraw access on the person's behalf.
+
+What you can do:
+
+1. Open the workspace from [Workspaces](/workspaces).
+2. Press **Share** beside **Rename** on the workspace page.
+3. Press **Revoke** to end the link; the next visit answers not found.
+
+Open [Workspaces](/workspaces).`,
+
   doc_connection:
     "Opening a document socket is the browser's handshake with the room owner. The agent reads and writes the document through the capabilities, never by holding a socket of its own.",
   doc_save:

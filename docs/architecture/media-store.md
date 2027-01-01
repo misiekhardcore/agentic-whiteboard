@@ -74,6 +74,24 @@ a description of the drawing.
   media does not. Nothing references them, and their uploader can still remove
   them by hand.
 
+## Revision 2026-12-31: document media references
+
+A document media block stores its `mediaId`, not an API address. The document
+projection carries `mediaId: string | null` on every block so share media
+authorization checks the reference without parsing URLs. Rendering derives the
+address from the surface's content access: a member views `/api/media/:id`, a
+shared view uses `/api/share/:token/media/:id`.
+
+Both media routes call one delivery function (`deliverMedia` in
+`apps/web/src/server/media-delivery.ts`) for reading the stored object, building
+the response headers and mapping a missing row or object to 404 and a storage
+failure to 503. Member access is authorized by the `media_read` capability,
+which resolves the row; share access is authorized by the `sharedMediaAllowed`
+rule, which combines the workspace organization check with the document
+reference check. The two URLs stay because a share URL carries its token in the
+path; their handlers authorize and resolve a row, then hand it to the same
+delivery function.
+
 ## Deferred
 
 - Sweeping objects that no row names, after a storage write succeeds and the row

@@ -91,7 +91,8 @@ describe("loadWorkspaceView", () => {
       state: "ready",
       title: "Product brief",
       revision: "rev-1",
-      readOnly: false,
+      permission: "edit",
+      archived: false,
     });
   });
 
@@ -109,7 +110,8 @@ describe("loadWorkspaceView", () => {
       state: "ready",
       title: "Product brief",
       revision: null,
-      readOnly: false,
+      permission: "edit",
+      archived: false,
     });
   });
 

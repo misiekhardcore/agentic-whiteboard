@@ -225,16 +225,15 @@ describe("media_read", () => {
     return { id: result.id, driven };
   }
 
-  it("returns the bytes and the row's type to its organization", async () => {
+  it("returns the row for delivery to its organization", async () => {
     const { id, driven } = await uploaded();
 
     const result = await invoke(mediaRead, context(teammate, driven), { id });
 
-    expect(result).toMatchObject({ ok: true, contentType: "image/png" });
-    if (!result.ok) throw new Error("expected the read to succeed");
-    expect(new Uint8Array(await new Response(result.body).arrayBuffer())).toEqual(
-      new Uint8Array(pngBytes()),
-    );
+    expect(result).toMatchObject({
+      ok: true,
+      row: { id, organizationId: "org-1", contentType: "image/png", storageKey: id },
+    });
   });
 
   it("answers another organization's id as not found", async () => {
@@ -246,36 +245,12 @@ describe("media_read", () => {
     });
   });
 
-  it("answers a row whose object is gone as not found, not unavailable", async () => {
-    const { id, driven } = await uploaded();
-    await driven.storage.remove(id);
-
-    await expect(invoke(mediaRead, context(person, driven), { id })).resolves.toMatchObject({
-      ok: false,
-      code: "not-found",
-    });
-  });
-
-  it("answers an unconfigured deployment as unavailable", async () => {
-    const { id, driven } = await uploaded();
-    const unconfigured: MediaStoragePort = {
-      ...driven.storage,
-      read: () =>
-        Promise.reject(
-          new MediaStorageError("not-configured", "This deployment does not store media."),
-        ),
-    };
-
-    await expect(
-      invoke(mediaRead, { ...context(person, driven), media: unconfigured }, { id }),
-    ).resolves.toMatchObject({ ok: false, code: "unavailable" });
-  });
-
-  it("lets the agent read an image its organization holds", async () => {
+  it("lets the agent resolve an image its organization holds", async () => {
     const { id, driven } = await uploaded();
 
     await expect(invoke(mediaRead, context(agent, driven), { id })).resolves.toMatchObject({
       ok: true,
+      row: { id, organizationId: "org-1" },
     });
   });
 });

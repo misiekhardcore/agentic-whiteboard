@@ -1,29 +1,28 @@
 import { Alert, AlertDescription, AlertTitle } from "@konopskidev/ui/components/alert";
 import { Badge } from "@konopskidev/ui/components/badge";
-import { Button } from "@konopskidev/ui/components/button";
 import { Card } from "@konopskidev/ui/components/card";
-import { CHANGE_KEYS } from "@v2/contracts";
+import { CHANGE_KEYS, workspaceReadOnly } from "@v2/contracts";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { CanvasBoard } from "./_components/CanvasBoardMount";
-import { DeleteWorkspaceForm } from "./_components/DeleteWorkspaceForm";
 import { DocEditor } from "./_components/DocEditor";
 import { DocNotice } from "./_components/DocNotice";
-import { RenameWorkspaceForm } from "./_components/RenameWorkspaceForm";
-import { setArchivedAction } from "./actions";
+import { WorkspaceHeader } from "./_components/WorkspaceHeader";
 
 import { routes, signInPath } from "@/src/routes";
 import { readAgentHealth } from "@/src/server/agent-health";
 import { probeCanvasService, resolveCanvasService } from "@/src/server/canvas-service";
 import { probeDocService, resolveDocService } from "@/src/server/doc-service";
 import { requireActor } from "@/src/server/identity/actor";
+import { loadWorkspaceShare } from "@/src/server/workspace-share";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
 import type { WorkspaceView } from "@/src/server/workspace-view";
 import { RefreshOnChanges } from "@/src/ui/changes/ChangesProvider";
 import { AgentSidePanel } from "@/src/ui/chat/AgentSidePanel";
 import { CanvasActions } from "@/src/ui/chat/CanvasActions";
+import { ContentAccessProvider } from "@/src/ui/content/ContentAccessContext";
 
 export const dynamic = "force-dynamic";
 
@@ -43,17 +42,19 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
     message: "The workspace could not be read.",
   }));
 
-  const [view, agent, docServiceUp, canvasServiceUp] = await Promise.all([
+  const [view, agent, docServiceUp, canvasServiceUp, shareLink] = await Promise.all([
     viewPromise,
     readAgentHealth(),
     probeDocService(docService),
     probeCanvasService(canvasService),
+    loadWorkspaceShare(id),
   ]);
 
   if (view.state === "refused" && view.code === "not-found") notFound();
 
   const agentContext =
     view.state === "ready" ? { workspaceId: id, workspaceName: view.title } : null;
+  const readOnly = view.state === "ready" ? workspaceReadOnly(view) : false;
   const agentLine = agent.status === "up" ? `up · ${agent.service}` : `down · ${agent.detail}`;
 
   return (
@@ -70,7 +71,14 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
       >
         <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col px-4 py-8 sm:px-6 lg:py-12">
           {view.state === "ready" && (
-            <>
+            <ContentAccessProvider
+              access={{
+                kind: "workspace",
+                workspaceId: id,
+                permission: view.permission,
+                archived: view.archived,
+              }}
+            >
               <header className="stack border-b border-border pb-6">
                 <div className="stack-tight.5">
                   <Link
@@ -79,37 +87,20 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                   >
                     ← All workspaces
                   </Link>
-                  <h1 className="font-display text-h1">{view.title}</h1>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3">
                   {view.revision === null && (
                     <Badge variant="destructive">Document service unavailable</Badge>
                   )}
-
-                  <RenameWorkspaceForm
+                  <WorkspaceHeader
                     workspaceId={id}
-                    initialName={view.title}
-                    readOnly={view.readOnly}
+                    initialTitle={view.title}
+                    readOnly={readOnly}
+                    shareLink={shareLink}
                   />
-
-                  <form action={setArchivedAction.bind(null, id, !view.readOnly)}>
-                    <Button
-                      type="submit"
-                      variant="outline"
-                      size="sm"
-                      data-testid="workspace-archive"
-                    >
-                      {view.readOnly ? "Restore workspace" : "Archive workspace"}
-                    </Button>
-                  </form>
-
-                  <DeleteWorkspaceForm workspaceId={id} name={view.title} />
                 </div>
               </header>
 
               <div className="stack pt-6">
-                {!!view.readOnly && (
+                {!!readOnly && (
                   <Alert variant="destructive" className="banner">
                     <AlertTitle>This workspace is archived</AlertTitle>
                     <AlertDescription>
@@ -122,7 +113,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 <section aria-label="Document">
                   <Card className="doc-shell overflow-hidden p-0">
                     {docService !== null && docServiceUp ? (
-                      <DocEditor workspaceId={id} readOnly={view.readOnly} />
+                      <DocEditor />
                     ) : (
                       <DocNotice
                         title="The document is unavailable"
@@ -135,7 +126,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 <section aria-label="Canvas">
                   <Card className="doc-shell overflow-hidden p-0">
                     {canvasService !== null && canvasServiceUp ? (
-                      <CanvasBoard workspaceId={id} readOnly={view.readOnly} />
+                      <CanvasBoard />
                     ) : (
                       <DocNotice
                         title="The canvas is unavailable"
@@ -145,7 +136,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                   </Card>
                 </section>
               </div>
-            </>
+            </ContentAccessProvider>
           )}
           {view.state !== "ready" && (
             <>

@@ -3,16 +3,11 @@ import { z } from "zod";
 import { can } from "../can";
 import type { MediaRow } from "../context";
 import { defineCapability } from "../define";
-import { mediaStorageRefusal } from "../media/rules";
-import { refusal, success } from "../result";
+import { success } from "../result";
 
-export const mediaRead = defineCapability<
-  { id: string },
-  { contentType: string; body: ReadableStream<Uint8Array> },
-  MediaRow
->({
+export const mediaRead = defineCapability<{ id: string }, { row: MediaRow }, MediaRow>({
   name: "media_read",
-  description: "Read one stored image as bytes, if the actor's organization holds it.",
+  description: "Resolve one stored image the actor may read, for the media delivery path.",
   input: z.object({ id: z.string().min(1) }),
   authorize: async (context, input) => {
     if (context.mediaRows === undefined) return null;
@@ -22,20 +17,5 @@ export const mediaRead = defineCapability<
 
     return can(context.actor, "media_read", row) ? row : null;
   },
-  run: async (context, _input, row) => {
-    if (context.media === undefined) {
-      return refusal("unavailable", "This deployment does not store media.");
-    }
-
-    try {
-      const stored = await context.media.read(row.storageKey);
-      if (stored === null) {
-        return refusal("not-found", "That image could not be found.");
-      }
-
-      return success({ contentType: row.contentType, body: stored.body });
-    } catch (error) {
-      return mediaStorageRefusal(error);
-    }
-  },
+  run: (_context, _input, row) => Promise.resolve(success({ row })),
 });

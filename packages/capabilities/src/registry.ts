@@ -77,6 +77,8 @@ import { updateWorkspace } from "./capabilities/update-workspace";
 import { archiveWorkspace } from "./capabilities/workspace-archive";
 import { deleteWorkspace } from "./capabilities/workspace-delete";
 import { restoreWorkspace } from "./capabilities/workspace-restore";
+import { workspaceShareCreate } from "./capabilities/workspace-share-create";
+import { workspaceShareRevoke } from "./capabilities/workspace-share-revoke";
 
 export const capabilities = [
   billingRead,
@@ -121,6 +123,8 @@ export const capabilities = [
   archiveWorkspace,
   restoreWorkspace,
   deleteWorkspace,
+  workspaceShareCreate,
+  workspaceShareRevoke,
   organizationRead,
   organizationCreate,
   organizationUpdate,

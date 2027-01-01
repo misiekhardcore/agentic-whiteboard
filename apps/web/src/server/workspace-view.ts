@@ -1,11 +1,17 @@
 import { invoke, readWorkspace } from "@v2/capabilities";
-import type { RefusalCode } from "@v2/contracts";
+import type { RefusalCode, WorkspacePermission } from "@v2/contracts";
 
 import { capabilityContext } from "./capability-context";
 import type { SessionActor } from "./identity/types";
 
 export type WorkspaceView =
-  | { state: "ready"; title: string; revision: string | null; readOnly: boolean }
+  | {
+      state: "ready";
+      title: string;
+      revision: string | null;
+      permission: WorkspacePermission;
+      archived: boolean;
+    }
   | { state: "refused"; code: RefusalCode; message: string };
 
 export async function loadWorkspaceView(
@@ -23,6 +29,7 @@ export async function loadWorkspaceView(
     state: "ready",
     title: result.title,
     revision: result.revision,
-    readOnly: result.readOnly,
+    permission: result.permission,
+    archived: result.archived,
   };
 }

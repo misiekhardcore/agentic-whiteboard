@@ -9,7 +9,7 @@ const state = vi.hoisted<{
 }>(() => ({
   session: null,
   service: null,
-  view: { state: "ready", title: "w", revision: "r", readOnly: false },
+  view: { state: "ready", title: "w", revision: "r", permission: "edit", archived: false },
   upstream: null,
   threw: false,
 }));
@@ -103,7 +103,7 @@ describe("canvas ack route", () => {
   it("answers 502 when the upstream canvas service is unreachable", async () => {
     state.session = ada;
     state.service = { wsUrl: "ws://x", httpUrl: "http://x", secret: "s" };
-    state.view = { state: "ready", title: "w", revision: "r", readOnly: false };
+    state.view = { state: "ready", title: "w", revision: "r", permission: "edit", archived: false };
     state.threw = true;
     state.upstream = null;
     const res = await POST(post({ actionId: "a-1", revision: 1 }));
@@ -114,7 +114,7 @@ describe("canvas ack route", () => {
   it("answers 502 when upstream is null", async () => {
     state.session = ada;
     state.service = { wsUrl: "ws://x", httpUrl: "http://x", secret: "s" };
-    state.view = { state: "ready", title: "w", revision: "r", readOnly: false };
+    state.view = { state: "ready", title: "w", revision: "r", permission: "edit", archived: false };
     state.threw = false;
     state.upstream = null;
     const res = await POST(post({ actionId: "a-1", revision: 1 }));
@@ -124,7 +124,7 @@ describe("canvas ack route", () => {
   it("forwards the upstream status and payload on success", async () => {
     state.session = ada;
     state.service = { wsUrl: "ws://x", httpUrl: "http://x", secret: "s" };
-    state.view = { state: "ready", title: "w", revision: "r", readOnly: false };
+    state.view = { state: "ready", title: "w", revision: "r", permission: "edit", archived: false };
     state.threw = false;
     state.upstream = new Response(JSON.stringify({ ok: true }), { status: 200 });
     const res = await POST(post({ actionId: "a-1", revision: 1 }));
@@ -136,7 +136,7 @@ describe("canvas ack route", () => {
   it("handles a body that is not json", async () => {
     state.session = ada;
     state.service = { wsUrl: "ws://x", httpUrl: "http://x", secret: "s" };
-    state.view = { state: "ready", title: "w", revision: "r", readOnly: false };
+    state.view = { state: "ready", title: "w", revision: "r", permission: "edit", archived: false };
     const req = new Request("http://app.test/api/workspaces/w1/canvas/ack", {
       method: "POST",
       headers: { "content-type": "application/json" },

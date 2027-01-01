@@ -81,6 +81,7 @@ describe("createRoomClient", () => {
               level: null,
               text: "Product brief",
               updatedBy: null,
+              mediaId: null,
             },
           ],
         },

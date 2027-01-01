@@ -3,7 +3,6 @@ import type { ContentOp, DocBlockWrite, Result } from "@v2/contracts";
 import { z } from "zod";
 
 import type { ReadyContext } from "../absent-ports";
-import { workspaceReadOnly } from "../can";
 import type { WorkspaceRecord } from "../context";
 import { refusal, roomRefusal, success } from "../result";
 
@@ -45,7 +44,7 @@ export async function writeDoc(
     op: ContentOp;
   },
 ): Promise<Result<DocWriteOutcome>> {
-  if (workspaceReadOnly(workspace)) {
+  if (workspace.archived) {
     return refusal("read-only", "This workspace is archived and the document refuses writes.");
   }
 

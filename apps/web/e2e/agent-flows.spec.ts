@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { queryDb, signUp } from "./support";
+import { queryDb, signUp, upgradePersonalToPro } from "./support";
 
 const HELP_PASSAGE =
   "Every workspace starts with an empty document and an empty canvas, and both surfaces are ready immediately.";
@@ -115,6 +115,32 @@ test("a signed-in person opens the help pages and the agent's help search cites 
   await cited.waitForURL(new RegExp(`${HELP_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
   await expect(cited.getByRole("heading", { name: "Getting started" })).toBeVisible();
   await expect(cited.getByText(HELP_PASSAGE)).toBeVisible();
+});
+
+test("an agent asked to share answers with the Share steps and mints no link", async ({ page }) => {
+  test.setTimeout(180_000);
+
+  const person = await signUp(page, "Sam Sharer");
+  const workspaceId = await createWorkspace(page, "Agent share");
+  await upgradePersonalToPro(page, person.email);
+  await sendPrompt(page, "Share this with the client.");
+
+  const panel = page.getByTestId("chat-panel");
+  await expect(panel).toContainText("A share link grants read-only access", {
+    timeout: 120_000,
+  });
+  await expect(panel).toContainText("Press Share beside Rename");
+  await expect(panel.getByRole("link", { name: "Workspaces" }).first()).toHaveAttribute(
+    "href",
+    "/workspaces",
+  );
+  await expect(page.getByRole("button", { name: "Approve" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reject" })).toHaveCount(0);
+  expect(
+    await queryDb("select workspace_id from workspace_share_link where workspace_id = $1", [
+      workspaceId,
+    ]),
+  ).toEqual([]);
 });
 
 test("a gated agent call parks, shows the capability description, and approval runs it once", async ({
