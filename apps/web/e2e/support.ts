@@ -1,12 +1,28 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { createDatabase } from "@v2/db";
 
 import { deliverWebhook, E2E_PRICE_IDS, subscriptionUpdatedEvent } from "./billing-webhook";
 
 export const PASSWORD = "e2e-password-123";
+
+export function toast(page: Page, message: string | RegExp): Locator {
+  return page.getByRole("region", { name: /Notifications/i }).getByText(message);
+}
+
+export function formError(form: Locator): Locator {
+  return form.getByRole("alert");
+}
+
+export async function expectFieldError(
+  page: Page,
+  label: string,
+  message: string | RegExp,
+): Promise<void> {
+  await expect(page.getByLabel(label)).toHaveAccessibleDescription(message);
+}
 
 const DATABASE_URL =
   process.env.DATABASE_URL ??

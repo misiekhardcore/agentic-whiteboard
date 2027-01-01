@@ -19,6 +19,7 @@ import {
 } from "@/src/server/identity/authentication";
 import { isOAuthProvider, startProviderSignIn } from "@/src/server/identity/providerSignIn";
 import { safeRedirectTo } from "@/src/server/identity/safeRedirectTo";
+import { failedFormState, initialFormState } from "@/src/ui/forms/formState";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -34,12 +35,12 @@ export async function signInAction(
   const redirectTo = safeRedirectTo(formData.get("redirectTo"));
 
   if (!email || !password) {
-    return { error: "Enter your email and password.", values: { email } };
+    return failedFormState({ email }, "Enter your email and password.");
   }
 
   const requestHeaders = await headers();
   const result = await signIn({ email, password, headers: requestHeaders });
-  if (!result.ok) return { error: result.error, values: { email } };
+  if (!result.ok) return failedFormState({ email }, result.error);
 
   redirect(redirectTo ?? routes.home);
 }
@@ -54,11 +55,11 @@ export async function signUpAction(
   const redirectTo = safeRedirectTo(formData.get("redirectTo"));
 
   if (!name || !email || !password) {
-    return { error: "Fill in your name, email, and password.", values: { name, email } };
+    return failedFormState({ name, email }, "Fill in your name, email, and password.");
   }
 
   const result = await signUp({ name, email, password, headers: await headers() });
-  if (!result.ok) return { error: result.error, values: { name, email } };
+  if (!result.ok) return failedFormState({ name, email }, result.error);
 
   redirect(redirectTo ?? routes.home);
 }
@@ -69,16 +70,12 @@ export async function requestPasswordResetAction(
 ): Promise<RequestPasswordResetFormState> {
   const email = field(formData, "email").trim();
 
-  if (!email) return { error: "Enter your email address.", values: { email } };
+  if (!email) return failedFormState({ email }, "Enter your email address.");
 
   const result = await requestPasswordReset({ email, headers: await headers() });
-  if (!result.ok) return { error: result.error, values: { email } };
+  if (!result.ok) return failedFormState({ email }, result.error);
 
-  return {
-    error: null,
-    notice: "If that address has an account, a reset link is on its way.",
-    values: { email },
-  };
+  return initialFormState({ email });
 }
 
 export async function resetPasswordAction(
@@ -88,11 +85,16 @@ export async function resetPasswordAction(
   const token = field(formData, "token");
   const password = field(formData, "password");
 
-  if (!token) return { error: "That link is invalid or has expired. Request a new one." };
-  if (!password) return { error: "Enter a new password." };
+  if (!token) {
+    return failedFormState(
+      { password: "" },
+      "That link is invalid or has expired. Request a new one.",
+    );
+  }
+  if (!password) return failedFormState({ password: "" }, "Enter a new password.");
 
   const result = await resetPassword({ token, password });
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return failedFormState({ password: "" }, result.error);
 
   redirect(`${signInPath()}?reset=1`);
 }
