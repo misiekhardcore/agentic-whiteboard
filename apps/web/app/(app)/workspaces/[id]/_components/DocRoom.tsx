@@ -128,7 +128,11 @@ export function DocRoom({ initialConnection }: { initialConnection: DocConnectio
           The save was refused.
         </p>
       )}
-      <DocConnectionLine status={status} readOnly={connectionReadOnly} />
+      <DocConnectionLine
+        status={status}
+        readOnly={connectionReadOnly}
+        shared={access.kind === "share"}
+      />
     </>
   );
 

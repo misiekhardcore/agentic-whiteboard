@@ -65,6 +65,8 @@ test("an archived workspace is read-only in the editor and toolbar", async ({ pa
     await expect(toolbar.getByRole("button", { name })).toBeDisabled();
   }
 
+  await expect(page.getByTestId("comments-mode-toggle")).toBeDisabled();
+
   const editor = page.locator(".ProseMirror");
   await expect(editor).toHaveAttribute("contenteditable", "false");
 

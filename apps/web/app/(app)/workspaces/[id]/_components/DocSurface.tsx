@@ -96,6 +96,7 @@ export function DocSurface({
             className="doc-tool"
             aria-pressed={commentsMode}
             data-testid="comments-mode-toggle"
+            disabled={readOnly || editor === null}
             onClick={toggleCommentsMode}
           >
             Comments

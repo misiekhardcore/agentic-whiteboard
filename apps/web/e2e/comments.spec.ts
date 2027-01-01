@@ -218,8 +218,11 @@ test("a canvas pin on empty canvas and on a shape survives reload, and deleting 
   const stamp = Date.now();
   await page.getByTestId("comments-tab").click();
   const panel = page.getByTestId("comments-panel-canvas");
+  const canvasToolbar = page.locator(".tlui-main-toolbar");
+  await expect(canvasToolbar.getByTestId("canvas-comments-mode-toggle")).toBeVisible();
+  await expect(canvasToolbar.getByTestId("canvas-add-comment")).toBeVisible();
 
-  await page.getByTestId("canvas-comments-mode-toggle").click();
+  await canvasToolbar.getByTestId("canvas-comments-mode-toggle").click();
   await expect(page.getByTestId("canvas-comments-overlay")).toBeVisible();
   await canvas.scrollIntoViewIfNeeded();
   const pointBox = await canvas.boundingBox();

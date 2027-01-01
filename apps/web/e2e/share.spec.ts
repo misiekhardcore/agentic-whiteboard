@@ -240,6 +240,8 @@ test("a signed-out visitor reads the shared document and canvas read-only, and o
     await expect(sharedEditor).toBeVisible({ timeout: 30_000 });
     await expect(sharedEditor).toHaveAttribute("contenteditable", "false");
     await expect(sharedEditor).toContainText(stamp);
+    await expect(visitor.locator(".doc-status")).toHaveText("Read-only — shared view");
+    await expect(visitor.getByTestId("comments-mode-toggle")).toBeDisabled();
     const toolbar = visitor.getByRole("toolbar", { name: "Formatting" });
     await expect(toolbar).toHaveAttribute("aria-disabled", "true");
     await expect(toolbar.getByRole("button", { name: "Bold" })).toBeDisabled();
@@ -259,6 +261,9 @@ test("a signed-out visitor reads the shared document and canvas read-only, and o
       .toBe(true);
 
     await expect(visitor.locator(".tl-container")).toBeVisible({ timeout: 60_000 });
+    await expect(
+      visitor.locator(".tlui-main-toolbar").getByTestId("canvas-comments-mode-toggle"),
+    ).toBeDisabled();
     await expect(visitor.locator(`.tl-shape[data-shape-id="${shapeId}"]`)).toBeVisible({
       timeout: 30_000,
     });
