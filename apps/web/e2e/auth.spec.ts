@@ -5,10 +5,12 @@ import type { Page } from "@playwright/test";
 
 import {
   enterDemoWorkspace,
+  formError,
   joinDemoOrganization,
   queryDb,
   setActiveDemoOrganization,
   signUp,
+  toast,
 } from "./support";
 
 async function openOrganizationMenu(page: Page): Promise<void> {
@@ -42,11 +44,13 @@ test("a wrong password and an unknown address answer the same sentence", async (
   await signOut(page);
   await page.waitForURL((url) => url.pathname === "/sign-in");
 
+  const form = page.locator("form").filter({ has: page.getByLabel("Email") });
+
   async function attempt(email: string) {
     await page.getByLabel("Email").fill(email);
     await page.getByLabel("Password").fill("definitely-wrong");
     await page.getByRole("button", { name: "Sign in" }).click();
-    const alert = page.getByRole("alert").filter({ hasText: "Incorrect email or password." });
+    const alert = formError(form).filter({ hasText: "Incorrect email or password." });
     await expect(alert).toBeVisible();
     return alert.innerText();
   }
@@ -114,7 +118,7 @@ test("a reset link sets a new password and ends the sessions opened before it", 
     await resetPage.goto("/forgot-password");
     await resetPage.getByLabel("Email").fill(person.email);
     await resetPage.getByRole("button", { name: "Send reset link" }).click();
-    await expect(resetPage.getByText(/If that address has an account/)).toBeVisible();
+    await expect(toast(resetPage, /If that address has an account/)).toBeVisible();
 
     const rows = await queryDb<{ identifier: string }>(
       `select identifier from verification
