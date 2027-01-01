@@ -80,7 +80,12 @@ export default async function InvitationPage({ params }: PageProps<"/invite/[id]
       </Alert>
     );
   } else {
-    content = <AcceptInvitationForm invitationId={invitation.id} />;
+    content = (
+      <AcceptInvitationForm
+        invitationId={invitation.id}
+        organizationName={invitation.organizationName}
+      />
+    );
   }
 
   const body = (

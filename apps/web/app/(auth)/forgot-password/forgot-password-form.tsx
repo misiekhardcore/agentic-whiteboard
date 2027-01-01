@@ -1,26 +1,36 @@
 "use client";
 
-import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
-import { Field, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
+import { toast } from "@konopskidev/ui/components/sonner";
 import { Spinner } from "@konopskidev/ui/components/spinner";
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 
 import { requestPasswordResetAction } from "../actions";
+import type { RequestPasswordResetFormState } from "../formState";
 
+import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
 
+const INITIAL_STATE: RequestPasswordResetFormState = initialFormState({ email: "" });
+
 export function ForgotPasswordForm() {
-  const [state, formAction, pending] = useActionState(
-    requestPasswordResetAction,
-    initialFormState({ email: "" }),
-  );
+  const [state, formAction, pending] = useActionState(requestPasswordResetAction, INITIAL_STATE);
+  const emailError = state.fieldErrors.email;
+
+  useEffect(() => {
+    if (state === INITIAL_STATE || state.error !== null) return;
+
+    toast.success("If that address has an account, a reset link is on its way.", {
+      id: `password-reset:${state.values.email ?? ""}`,
+    });
+  }, [state]);
 
   return (
     <form action={formAction} className="stack">
       <FieldGroup>
-        <Field>
+        <Field data-invalid={emailError !== undefined}>
           <FieldLabel htmlFor="email">Email</FieldLabel>
           <Input
             id="email"
@@ -29,22 +39,14 @@ export function ForgotPasswordForm() {
             autoComplete="email"
             placeholder="you@example.com"
             defaultValue={state.values.email}
+            aria-describedby={emailError === undefined ? undefined : "email-error"}
             required
           />
+          {emailError !== undefined && <FieldError id="email-error">{emailError}</FieldError>}
         </Field>
       </FieldGroup>
 
-      {!!state.notice && (
-        <Alert>
-          <AlertDescription>{state.notice}</AlertDescription>
-        </Alert>
-      )}
-
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
+      {state.error !== null && <ErrorText>{state.error}</ErrorText>}
 
       <Button type="submit" disabled={pending} className="w-full">
         {!!pending && <Spinner />}
