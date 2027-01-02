@@ -83,8 +83,8 @@ subject. For generic text such as "Member removed.", add the target, for example
 
 The document bar keeps `Saving…` and `Saved · rev-N`. Automatic saves do not
 raise a toast. An explicit save shows one success toast after the commit lands.
-A refused save stays in the bar and shows one error toast. Chat errors and
-approval-unavailable messages stay inline.
+A refused save shows one error toast; the bar does not repeat the refusal. Chat
+errors and approval-unavailable messages stay inline.
 
 ## Tests
 

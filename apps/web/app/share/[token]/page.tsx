@@ -48,7 +48,7 @@ export default async function SharedWorkspacePage(props: PageProps<"/share/[toke
             <section aria-label="Document">
               <Card className="doc-shell overflow-hidden p-0">
                 {docService !== null && docServiceUp ? (
-                  <DocEditor />
+                  <DocEditor documentName={workspace.name} />
                 ) : (
                   <DocNotice
                     title="The document is unavailable"

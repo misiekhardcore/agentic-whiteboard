@@ -9,7 +9,7 @@ import { DocRoom } from "./DocRoom";
 
 import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
 
-export function DocEditor() {
+export function DocEditor({ documentName }: { documentName: string }) {
   const access = useContentAccess();
   const [connection, setConnection] = useState<DocConnection | null>(null);
   const [failed, setFailed] = useState(false);
@@ -49,5 +49,5 @@ export function DocEditor() {
     );
   }
 
-  return <DocRoom initialConnection={connection} />;
+  return <DocRoom initialConnection={connection} documentName={documentName} />;
 }
