@@ -306,3 +306,13 @@ is a defect.
 - **Derived title, generated title.** The derived title is cut from the first
   prompt and exists immediately. The generated title replaces it once, in the
   background, and is what the conversation keeps.
+
+## Messages
+
+| Term | Definition | Owner |
+| --- | --- | --- |
+| toast | A short-lived message for a one-time event, such as a success or a background refusal. A success closes after 4 seconds; an error stays until dismissed. | `apps/web` |
+| form error | An error tied to a form or one of its fields. It stays inline under the field or the form and never auto-dismisses. | `apps/web` |
+| banner | A message for a condition that is still true after a reload or blocks the page until the person acts. It stays until the condition changes. | `apps/web` |
+
+`notification` stays the name for #84 bell rows and is not a toast.
