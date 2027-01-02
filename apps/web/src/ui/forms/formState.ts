@@ -13,10 +13,20 @@ export function initialFormState<T extends Record<string, unknown>>(values: T): 
 export function failedFormState<T extends Record<string, unknown>>(
   values: T,
   error: string,
-  fieldErrors: Record<string, string> = {},
 ): FormState<T> {
-  const duplicatesFieldError = Object.values(fieldErrors).includes(error);
-  return { error: duplicatesFieldError ? null : error, fieldErrors, values };
+  return { error, fieldErrors: {}, values };
+}
+
+export function refusedFormState<T extends Record<string, unknown>>(
+  values: T,
+  refusal: { error: string; fieldErrors?: Record<string, string> | undefined },
+): FormState<T> {
+  const fieldErrors = refusal.fieldErrors ?? {};
+  if (Object.keys(fieldErrors).length > 0) {
+    return { error: null, fieldErrors, values };
+  }
+
+  return { error: refusal.error, fieldErrors: {}, values };
 }
 
 export function isFormSuccess<T>(state: FormState<T>): boolean {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { failedFormState, initialFormState } from "./formState";
+import { failedFormState, initialFormState, refusedFormState } from "./formState";
 import type { FormState } from "./formState";
 import { useFormAction } from "./useFormAction";
 
@@ -46,9 +46,13 @@ describe("useFormAction", () => {
   });
 
   it("does not call onSuccess when the action returns only a field error", async () => {
-    const result = failedFormState({ name: "" }, "Give yourself a display name.", {
-      name: "Give yourself a display name.",
-    });
+    const result = refusedFormState(
+      { name: "" },
+      {
+        error: "Give yourself a display name.",
+        fieldErrors: { name: "Give yourself a display name." },
+      },
+    );
     const onSuccess = vi.fn();
     const formData = new FormData();
 

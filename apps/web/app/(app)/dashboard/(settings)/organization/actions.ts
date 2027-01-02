@@ -28,7 +28,12 @@ import {
   updateSecret,
 } from "@/src/server/identity/organizations";
 import { resendVerification } from "@/src/server/identity/verification";
-import { EMPTY_FORM_VALUES, failedFormState, initialFormState } from "@/src/ui/forms/formState";
+import {
+  EMPTY_FORM_VALUES,
+  failedFormState,
+  initialFormState,
+  refusedFormState,
+} from "@/src/ui/forms/formState";
 
 function field(formData: FormData, name: string): string {
   const value = formData.get(name);
@@ -49,7 +54,7 @@ export async function createOrganizationAction(
     headers: await headers(),
   });
 
-  if (!result.ok) return failedFormState({ name }, result.error, result.fieldErrors);
+  if (!result.ok) return refusedFormState({ name }, result);
 
   refresh();
   return initialFormState({ name });
@@ -75,7 +80,7 @@ export async function inviteMemberAction(
     headers: await headers(),
   });
 
-  if (!result.ok) return failedFormState({ email, role }, result.error, result.fieldErrors);
+  if (!result.ok) return refusedFormState({ email, role }, result);
 
   refresh();
   return initialFormState({ email, role });
@@ -94,7 +99,7 @@ export async function removeMemberAction(
   }
 
   const result = await removeMember({ memberId, session, headers: await headers() });
-  if (!result.ok) return failedFormState({ memberId }, result.error, result.fieldErrors);
+  if (!result.ok) return refusedFormState({ memberId }, result);
 
   refresh();
   return initialFormState({ memberId });
@@ -120,7 +125,7 @@ export async function changeMemberRoleAction(
     session,
     headers: await headers(),
   });
-  if (!result.ok) return failedFormState({ memberId, role }, result.error, result.fieldErrors);
+  if (!result.ok) return refusedFormState({ memberId, role }, result);
 
   refresh();
   return initialFormState({ memberId, role });
@@ -140,7 +145,7 @@ export async function switchOrganizationAction(
 
   const result = await switchOrganization({ organizationId, headers: await headers() });
   if (!result.ok) {
-    return failedFormState({ organizationId }, result.error, result.fieldErrors);
+    return refusedFormState({ organizationId }, result);
   }
 
   redirect(routes.dashboardOrganization);
@@ -183,7 +188,7 @@ export async function updateOrganizationAction(
     headers: await headers(),
   });
 
-  if (!result.ok) return failedFormState({ name }, result.error, result.fieldErrors);
+  if (!result.ok) return refusedFormState({ name }, result);
 
   refresh();
   return initialFormState({ name });
@@ -219,7 +224,7 @@ export async function updateSecretAction(
     headers: await headers(),
   });
 
-  if (!result.ok) return failedFormState(values, result.error, result.fieldErrors);
+  if (!result.ok) return refusedFormState(values, result);
 
   refresh();
   return initialFormState(values);
