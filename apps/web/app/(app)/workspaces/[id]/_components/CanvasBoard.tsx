@@ -95,9 +95,9 @@ export function CanvasBoard() {
 
   return (
     <div className="flex flex-col">
-      <div className="doc-bar flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+      <div className="doc-bar flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2 sm:flex-nowrap">
         <p className="text-sm font-medium">Canvas</p>
-        <div className="doc-bar-side">
+        <div className="doc-bar-side flex shrink-0 items-center gap-3">
           <SurfaceExportMenu workspaceId={workspaceId} surface="canvas" />
         </div>
       </div>
