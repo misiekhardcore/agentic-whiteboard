@@ -4,7 +4,7 @@ import type { PdfDocumentInput } from "@v2/capabilities";
 import type { DocBlock, DocNode, DocProjection } from "@v2/contracts";
 import PDFDocument from "pdfkit";
 
-import { BRAND_COLORS, BRAND_NAME, BRAND_PUBLISHER } from "@/src/brand";
+import { BRAND_COLORS, BRAND_HEADING_SIZES, BRAND_NAME, BRAND_PUBLISHER } from "@/src/brand";
 
 type PdfDoc = PDFKit.PDFDocument;
 
@@ -18,7 +18,6 @@ type InlineRun = {
 };
 
 const BUFFER_LIMIT = 64 * 1024;
-const HEADING_SIZES: Record<number, number> = { 1: 20, 2: 16, 3: 14, 4: 12.5, 5: 12, 6: 11 };
 const INK = BRAND_COLORS.ink;
 const MUTED = BRAND_COLORS.muted;
 
@@ -257,7 +256,7 @@ function drawBlock(doc: PdfDoc, node: DocNode): void {
   switch (node.type) {
     case "heading": {
       const level = typeof node.attrs?.level === "number" ? node.attrs.level : 2;
-      const size = HEADING_SIZES[level] ?? 12;
+      const size = BRAND_HEADING_SIZES[level] ?? 12;
       doc.x = doc.page.margins.left;
       doc.moveDown(level === 1 ? 0.4 : 0.8);
       doc.font("Helvetica-Bold").fontSize(size).fillColor(INK).text(blockText(node));

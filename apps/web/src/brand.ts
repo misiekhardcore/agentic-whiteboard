@@ -24,6 +24,15 @@ export const BRAND_COLORS = {
   aiTo: "#c02a8b",
 } as const;
 
+export const BRAND_HEADING_SIZES: Record<number, number> = {
+  1: 20,
+  2: 16,
+  3: 14,
+  4: 12.5,
+  5: 12,
+  6: 11,
+};
+
 const DEVELOPMENT_ORIGIN = "http://localhost:3000";
 
 export function publicSiteUrl(): string {
