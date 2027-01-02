@@ -125,5 +125,4 @@ lists name PDF export beside Enterprise's existing entry.
 | One surface | Each export capability checks only its own surface: the document reads its stored snapshot and the canvas answers with its file facts for the browser renderer. | The document and the canvas have different renderers and authorization stays per surface. |
 
 The document exports as a PDF and the canvas as an SVG, both gated by the same
-paid flag. See [pdf-export](pdf-export.md) for the renderers, streaming route
-and UI.
+paid flag. See [pdf-export](pdf-export.md) for the capabilities, route and UI.

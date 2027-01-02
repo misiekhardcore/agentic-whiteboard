@@ -24,14 +24,13 @@ export function composeCanvasSvg(input: {
   archived: boolean;
   canvas: CanvasSvg | null;
 }): string {
+  const canvas = input.canvas;
   const canvasSvg =
-    input.canvas === null
+    canvas === null
       ? null
-      : input.canvas.svg.replaceAll(/export_[A-Za-z0-9]+_[rR]_[A-Za-z0-9]+_/g, "export_");
-  const contentWidth =
-    canvasSvg === null ? EMPTY_WIDTH : Math.max(1, Math.ceil(input.canvas?.width ?? 0));
-  const contentHeight =
-    canvasSvg === null ? EMPTY_HEIGHT : Math.max(1, Math.ceil(input.canvas?.height ?? 0));
+      : canvas.svg.replaceAll(/export_[A-Za-z0-9]+_[rR]_[A-Za-z0-9]+_/g, "export_");
+  const contentWidth = canvas === null ? EMPTY_WIDTH : Math.max(1, Math.ceil(canvas.width));
+  const contentHeight = canvas === null ? EMPTY_HEIGHT : Math.max(1, Math.ceil(canvas.height));
   const titleWidth = Math.ceil(input.title.length * 10.5) + MARGIN * 2;
   const width = Math.max(contentWidth + MARGIN * 2, titleWidth);
   const contentTop = input.archived ? 78 : 60;

@@ -29,7 +29,7 @@ import { resolveDocService } from "./doc-service";
 import { organizationGateway } from "./identity/organization-gateway";
 import { peopleGateway } from "./identity/people-gateway";
 import { mediaStorage } from "./media";
-import { surfaceExporter } from "./pdf/exporter";
+import { pdfExporter } from "./pdf/exporter";
 import { queueGateway } from "./queue-gateway";
 import { threadGateway } from "./thread-gateway";
 
@@ -89,7 +89,7 @@ export function getDependencies(): AppDependencies {
     commentThreads: createCommentThreadStore(databaseHandle),
     media: mediaStorage(),
     mediaRows,
-    exporter: surfaceExporter,
+    exporter: pdfExporter,
     activity: activityStore,
     shares: shareStore,
     audit: workspaceStore.audit,

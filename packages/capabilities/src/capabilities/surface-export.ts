@@ -10,7 +10,7 @@ import { authorizedWorkspace } from "../workspace-access";
 
 import { workspacePlanFor } from "./workspace-plan";
 
-export type ExportFormat = "PDF" | "SVG";
+type ExportFormat = "PDF" | "SVG";
 
 export type DocumentExportOutput = {
   filename: string;

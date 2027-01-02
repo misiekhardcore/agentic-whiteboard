@@ -2,7 +2,7 @@ import type { DocNode } from "@v2/contracts";
 
 import type { PdfDoc } from "./pdf-stream";
 
-export type InlineRun = {
+type InlineRun = {
   text: string;
   bold: boolean;
   italic: boolean;
