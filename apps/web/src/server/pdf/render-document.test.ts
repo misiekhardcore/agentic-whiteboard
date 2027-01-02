@@ -124,6 +124,7 @@ describe("the document PDF renderer", () => {
     const bytes = await pdfBytes(
       renderDocumentPdf({
         title: "Product brief",
+        organizationName: "Acme",
         archived: false,
         document: richDocument,
         loadImage: () => Promise.resolve({ bytes: pngBytes(), contentType: "image/png" }),
@@ -134,6 +135,13 @@ describe("the document PDF renderer", () => {
 
     expect(inspected.pages).toBeGreaterThanOrEqual(1);
     expect(inspected.hasImage).toBe(true);
+
+    expect(inspected.info).toMatchObject({
+      Title: "Product brief",
+      Author: "Acme",
+      Creator: "WorkspAIce",
+      Producer: "WorkspAIce",
+    });
 
     const order = orderedIndex(text, [
       "Product brief",
@@ -170,6 +178,7 @@ describe("the document PDF renderer", () => {
     const bytes = await pdfBytes(
       renderDocumentPdf({
         title: "Old plan",
+        organizationName: "Acme",
         archived: true,
         document: { blocks: [], document: [] },
         loadImage: () => Promise.resolve(null),
@@ -183,6 +192,7 @@ describe("the document PDF renderer", () => {
   it("renders the same page content for unchanged input", async () => {
     const input = {
       title: "Product brief",
+      organizationName: "Acme",
       archived: false,
       document: richDocument,
       loadImage: () => Promise.resolve({ bytes: pngBytes(), contentType: "image/png" }),
@@ -200,6 +210,7 @@ describe("the document PDF renderer", () => {
     const bytes = await pdfBytes(
       renderDocumentPdf({
         title: "Legacy brief",
+        organizationName: "Acme",
         archived: false,
         document: {
           blocks: [
@@ -244,6 +255,7 @@ describe("the document PDF renderer", () => {
 
     const stream = renderDocumentPdf({
       title: "Long brief",
+      organizationName: "Acme",
       archived: false,
       document: { blocks: [], document: paragraphs },
       loadImage: () => Promise.resolve(null),

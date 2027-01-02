@@ -229,6 +229,7 @@ describe("export_document", () => {
     expect(documents).toHaveLength(1);
     expect(documents[0]).toMatchObject({
       title: workspace.name,
+      organizationName: "Ada",
       archived: false,
       document: documentContent,
     });

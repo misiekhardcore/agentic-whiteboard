@@ -24,6 +24,11 @@ export type CanvasExportOutput = {
   archived: boolean;
 };
 
+export type SurfaceExportGate = {
+  refusal: Refusal | null;
+  organizationName: string | null;
+};
+
 export async function authorizeExportRead(
   context: ReadyContext,
   workspaceId: string,
@@ -37,25 +42,28 @@ export async function surfaceExportGate(
   context: ReadyContext,
   memberId: string,
   format: ExportFormat,
-): Promise<Refusal | null> {
-  const { plan, audience } = await workspacePlanFor(context, { memberId });
+): Promise<SurfaceExportGate> {
+  const { plan, audience, organizationName } = await workspacePlanFor(context, { memberId });
 
-  if (plan.capabilities.pdfExport) return null;
+  if (plan.capabilities.pdfExport) return { refusal: null, organizationName };
 
   const upgrade = upgradePath(plan, audience);
   const plural = format === "PDF" ? "PDFs" : "SVGs";
   const wayOut = upgrade === null ? "" : ` Upgrade to ${upgrade.name} to export ${plural}.`;
 
-  return refusal(
-    "forbidden",
-    `${format} export is not included in the ${plan.name} plan.${wayOut}`,
-    {
-      hint:
-        upgrade === null
-          ? "Open Billing to change the plan."
-          : `Open Billing and upgrade to ${upgrade.name} to export ${plural}.`,
-    },
-  );
+  return {
+    refusal: refusal(
+      "forbidden",
+      `${format} export is not included in the ${plan.name} plan.${wayOut}`,
+      {
+        hint:
+          upgrade === null
+            ? "Open Billing to change the plan."
+            : `Open Billing and upgrade to ${upgrade.name} to export ${plural}.`,
+      },
+    ),
+    organizationName,
+  };
 }
 
 export function exportFilename(workspaceName: string, surface: "document" | "canvas"): string {

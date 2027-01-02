@@ -4,6 +4,8 @@ import type { PdfDocumentInput } from "@v2/capabilities";
 import type { DocBlock, DocNode, DocProjection } from "@v2/contracts";
 import PDFDocument from "pdfkit";
 
+import { BRAND_COLORS, BRAND_NAME, BRAND_PUBLISHER } from "@/src/brand";
+
 type PdfDoc = PDFKit.PDFDocument;
 
 type PdfCheckpoint = () => Promise<boolean>;
@@ -17,8 +19,8 @@ type InlineRun = {
 
 const BUFFER_LIMIT = 64 * 1024;
 const HEADING_SIZES: Record<number, number> = { 1: 20, 2: 16, 3: 14, 4: 12.5, 5: 12, 6: 11 };
-const INK = "#111827";
-const MUTED = "#4b5563";
+const INK = BRAND_COLORS.ink;
+const MUTED = BRAND_COLORS.muted;
 
 function renderPdf(
   options: PDFKit.PDFDocumentOptions,
@@ -27,8 +29,8 @@ function renderPdf(
   const doc = new PDFDocument({
     ...options,
     info: {
-      Producer: "WorkspAIce",
-      Creator: "WorkspAIce",
+      Producer: BRAND_NAME,
+      Creator: BRAND_PUBLISHER,
       ...options.info,
     },
   });
@@ -161,7 +163,11 @@ function drawTitle(doc: PdfDoc, input: PdfDocumentInput): void {
   doc.font("Helvetica-Bold").fontSize(22).fillColor(INK).text(input.title);
   if (input.archived) {
     doc.moveDown(0.2);
-    doc.font("Helvetica-Bold").fontSize(10).fillColor("#b42318").text("Archived — read-only copy");
+    doc
+      .font("Helvetica-Bold")
+      .fontSize(10)
+      .fillColor(BRAND_COLORS.danger)
+      .text("Archived — read-only copy");
   }
   doc.moveDown(1);
 }
@@ -188,7 +194,11 @@ function drawTable(doc: PdfDoc, node: DocNode): void {
     cells.forEach((cell, index) => {
       const x = left + index * columnWidth;
       const header = cell.type === "tableHeader";
-      doc.rect(x, top, columnWidth, rowHeight).lineWidth(0.5).strokeColor("#9ca3af").stroke();
+      doc
+        .rect(x, top, columnWidth, rowHeight)
+        .lineWidth(0.5)
+        .strokeColor(BRAND_COLORS.rule)
+        .stroke();
       doc
         .font(header ? "Helvetica-Bold" : "Helvetica")
         .fontSize(10)
@@ -215,7 +225,7 @@ function drawCodeBlock(doc: PdfDoc, node: DocNode): void {
 
   const top = doc.y;
   if (height < bottom - doc.page.margins.top) {
-    doc.rect(left, top, width, height).fill("#f3f4f6");
+    doc.rect(left, top, width, height).fill(BRAND_COLORS.codeBackground);
     doc
       .font("Courier")
       .fontSize(9.5)
@@ -286,7 +296,7 @@ function drawBlock(doc: PdfDoc, node: DocNode): void {
         .moveTo(doc.page.margins.left, y)
         .lineTo(doc.page.width - doc.page.margins.right, y)
         .lineWidth(0.8)
-        .strokeColor("#9ca3af")
+        .strokeColor(BRAND_COLORS.rule)
         .stroke();
       doc.y = y + 10;
       doc.x = doc.page.margins.left;
@@ -343,12 +353,14 @@ async function drawImage(doc: PdfDoc, node: DocNode, input: PdfDocumentInput): P
 
 export function renderDocumentPdf(input: PdfDocumentInput): ReadableStream<Uint8Array> {
   const nodes = nodesOf(input.document);
+  const info: { Title: string; Author?: string } = { Title: input.title };
+  if (input.organizationName !== null) info.Author = input.organizationName;
 
   return renderPdf(
     {
       size: "A4",
       margins: { top: 56, bottom: 56, left: 56, right: 56 },
-      info: { Title: input.title },
+      info,
     },
     async (doc, checkpoint) => {
       drawTitle(doc, input);

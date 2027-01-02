@@ -466,6 +466,7 @@ export type PdfImage = {
 
 export type PdfDocumentInput = {
   title: string;
+  organizationName: string | null;
   archived: boolean;
   document: DocProjection;
   loadImage: (mediaId: string) => Promise<PdfImage | null>;

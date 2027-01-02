@@ -14,6 +14,10 @@ export const BRAND_OG_ALT =
 export const BRAND_COLORS = {
   paper: "#fbfbfa",
   ink: "#1d2329",
+  muted: "#4b5563",
+  rule: "#9ca3af",
+  codeBackground: "#f3f4f6",
+  danger: "#b42318",
   darkPaper: "#14181c",
   darkInk: "#e6e9ec",
   aiFrom: "#e07d1d",

@@ -21,7 +21,7 @@ export const exportCanvas = defineCanvasCapability<
     if (workspace === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS.export_canvas);
 
     const gated = await surfaceExportGate(context, context.actor.memberId, "SVG");
-    if (gated !== null) return gated;
+    if (gated.refusal !== null) return gated.refusal;
 
     return success<CanvasExportOutput>({
       filename: exportFilename(workspace.name, "canvas"),

@@ -211,6 +211,7 @@ describe("the surface export route", () => {
     expect(state.calls.map((call) => call.surface)).toEqual(["document"]);
     expect(state.calls[0]?.input).toMatchObject({
       title: "Launch plan: Q1/Q2",
+      organizationName: "Demo",
       archived: false,
       document: docProjection,
     });

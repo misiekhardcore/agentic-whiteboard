@@ -28,7 +28,7 @@ export const exportDocument = defineDocCapability<
     if (workspace === AGENT_CALL) return refusal("forbidden", AGENT_ANSWERS.export_document);
 
     const gated = await surfaceExportGate(context, context.actor.memberId, "PDF");
-    if (gated !== null) return gated;
+    if (gated.refusal !== null) return gated.refusal;
 
     let snapshot: Snapshot;
     try {
@@ -48,6 +48,7 @@ export const exportDocument = defineDocCapability<
     try {
       const body = context.exporter.document({
         title: workspace.name,
+        organizationName: gated.organizationName,
         archived: workspace.archived,
         document: snapshot.content,
         loadImage: imageLoaderFor(context),

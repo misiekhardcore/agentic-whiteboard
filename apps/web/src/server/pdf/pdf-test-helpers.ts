@@ -1,3 +1,4 @@
+import { isRecord } from "@v2/contracts";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export type InspectedPdf = {
@@ -5,6 +6,7 @@ export type InspectedPdf = {
   pageTexts: string[];
   operatorCounts: number[];
   hasImage: boolean;
+  info: Record<string, string>;
 };
 
 export async function inspectPdf(bytes: Uint8Array): Promise<InspectedPdf> {
@@ -30,6 +32,15 @@ export async function inspectPdf(bytes: Uint8Array): Promise<InspectedPdf> {
     operatorCounts.push(operators.fnArray.length);
   }
 
+  const metadata = await pdf.getMetadata();
+  const rawInfo: unknown = metadata.info;
+  const record = isRecord(rawInfo) ? rawInfo : {};
+  const info: Record<string, string> = {};
+  for (const key of ["Title", "Author", "Creator", "Producer"]) {
+    const value = record[key];
+    if (typeof value === "string") info[key] = value;
+  }
+
   await loadingTask.destroy();
 
   const source = Buffer.from(bytes).toString("latin1");
@@ -39,6 +50,7 @@ export async function inspectPdf(bytes: Uint8Array): Promise<InspectedPdf> {
     pageTexts,
     operatorCounts,
     hasImage: source.includes("/Subtype /Image"),
+    info,
   };
 }
 
