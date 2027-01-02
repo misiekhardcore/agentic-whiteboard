@@ -19,6 +19,18 @@ describe("formState", () => {
     });
   });
 
+  it("keeps a form error and field errors together", () => {
+    expect(
+      failedFormState({ email: "ada" }, "Check the form.", {
+        email: "Enter a valid email address.",
+      }),
+    ).toEqual({
+      error: "Check the form.",
+      fieldErrors: { email: "Enter a valid email address." },
+      values: { email: "ada" },
+    });
+  });
+
   it("classifies a refusal with field errors as field errors only", () => {
     expect(
       refusedFormState(
