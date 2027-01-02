@@ -8,7 +8,7 @@ import { readJwk, signEs256, type Jwk } from "@v2/config/stack";
 import { joinFrame, socketUrl } from "../src/ui/changes/realtime-protocol";
 
 import { deliverWebhook, E2E_PRICE_IDS, subscriptionUpdatedEvent } from "./billing-webhook";
-import { enterDemoWorkspace, queryDb, signUp } from "./support";
+import { enterDemoWorkspace, queryDb, signUp, toast } from "./support";
 
 test.describe("live changes over a real stack", () => {
   test("the token route answers this session's topics, and nothing unsigned-in", async ({
@@ -72,7 +72,7 @@ test.describe("live changes over a real stack", () => {
     const invitee = `realtime-${randomUUID()}@example.com`;
     await page.getByLabel("Email").fill(invitee);
     await page.getByRole("button", { name: "Send invitation" }).click();
-    await expect(page.getByText(`Invitation sent to ${invitee}.`)).toBeVisible();
+    await expect(toast(page, `Invitation sent to ${invitee}.`)).toBeVisible();
 
     await expect(second.locator("#main").getByText(invitee, { exact: true })).toBeVisible({
       timeout: 20_000,
@@ -124,7 +124,7 @@ test.describe("live changes over a real stack", () => {
     const invitee = `invite-${randomUUID()}@example.com`;
     await page.getByLabel("Email").fill(invitee);
     await page.getByRole("button", { name: "Send invitation" }).click();
-    await expect(page.getByText(`Invitation sent to ${invitee}.`)).toBeVisible();
+    await expect(toast(page, `Invitation sent to ${invitee}.`)).toBeVisible();
 
     const invitations = await queryDb<{ id: string }>(
       `select id from invitation where lower(email) = lower($1) order by created_at desc limit 1`,
@@ -217,7 +217,7 @@ test.describe("live changes over a real stack", () => {
     await page.goto("/dashboard/settings");
     await page.getByLabel("Display name").fill("Ada New");
     await page.getByRole("button", { name: "Save profile" }).click();
-    await expect(page.getByText("Profile saved.")).toBeVisible();
+    await expect(toast(page, "Profile saved.")).toBeVisible();
 
     await expect(second.getByLabel("Display name")).toHaveValue("Ada New", { timeout: 20_000 });
     await expect(second.getByRole("button", { name: "Organization menu" })).toContainText(
@@ -241,7 +241,7 @@ test.describe("live changes over a real stack", () => {
     const renamed = `${original} Renamed`;
     await page.getByLabel("Organization name").fill(renamed);
     await page.getByRole("button", { name: "Save organization" }).click();
-    await expect(page.getByText("Organization saved.")).toBeVisible();
+    await expect(toast(page, "Organization saved.")).toBeVisible();
 
     await second.getByRole("button", { name: "Organization menu" }).click();
     await expect(second.getByRole("menuitem").filter({ hasText: renamed })).toBeVisible({

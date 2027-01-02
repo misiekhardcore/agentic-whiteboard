@@ -33,9 +33,7 @@ export const organizationCreate = defineCapability<
 
     const name = input.name.trim();
     if (name.length === 0) {
-      return refusal("invalid-input", "Give the organization a name.", {
-        fieldErrors: { name: "Give the organization a name." },
-      });
+      return refusal("invalid-input", { name: "Give the organization a name." });
     }
 
     if (!facts.emailVerified) {

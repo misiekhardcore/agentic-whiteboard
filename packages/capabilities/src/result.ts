@@ -5,12 +5,33 @@ export function success<Output extends Record<string, unknown>>(payload: Output)
   return { ok: true, ...payload };
 }
 
+type RefusalExtra = Omit<Refusal, "ok" | "code" | "error">;
+type FieldRefusalExtra = Omit<RefusalExtra, "fieldErrors">;
+
+const FALLBACK_FIELD_REFUSAL = "Check the details and try again.";
+
+export function refusal(code: RefusalCode, error: string, extra?: RefusalExtra): Refusal;
 export function refusal(
   code: RefusalCode,
-  error: string,
-  extra: Omit<Refusal, "ok" | "code" | "error"> = {},
+  fieldErrors: Record<string, string>,
+  extra?: FieldRefusalExtra,
+): Refusal;
+export function refusal(
+  code: RefusalCode,
+  errorOrFieldErrors: string | Record<string, string>,
+  extra: RefusalExtra = {},
 ): Refusal {
-  return { ok: false, code, error, ...extra };
+  if (typeof errorOrFieldErrors === "string") {
+    return { ok: false, code, error: errorOrFieldErrors, ...extra };
+  }
+
+  return {
+    ok: false,
+    code,
+    error: Object.values(errorOrFieldErrors)[0] ?? FALLBACK_FIELD_REFUSAL,
+    ...extra,
+    fieldErrors: errorOrFieldErrors,
+  };
 }
 
 export function roomRefusal(error: unknown, surface: "canvas" | "document"): Refusal {

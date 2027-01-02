@@ -50,9 +50,7 @@ export const memberInvite = defineCapability<
 
     const email = input.email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return refusal("invalid-input", "Enter a valid email address.", {
-        fieldErrors: { email: "Enter a valid email address." },
-      });
+      return refusal("invalid-input", { email: "Enter a valid email address." });
     }
 
     try {

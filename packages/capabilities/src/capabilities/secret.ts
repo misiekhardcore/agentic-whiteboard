@@ -144,8 +144,9 @@ export const organizationSecretWrite = defineCapability<
 
     if (keepsStoredKey) {
       if (current === null) {
-        const message = `Enter the provider's API key for the ${label} model.`;
-        return refusal("invalid-input", message, { fieldErrors: { key: message } });
+        return refusal("invalid-input", {
+          key: `Enter the provider's API key for the ${label} model.`,
+        });
       }
 
       keyCiphertext = current.keyCiphertext;

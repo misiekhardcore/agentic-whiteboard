@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { queryDb, setActiveOrganization, signUp, signUpWithEmail } from "./support";
+import {
+  expectFieldError,
+  queryDb,
+  setActiveOrganization,
+  signUp,
+  signUpWithEmail,
+  toast,
+} from "./support";
 
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -42,6 +49,7 @@ test("a person creates one organization, invites someone, changes their role and
   await page.getByRole("button", { name: "Create organization" }).click();
 
   await expect(page.getByRole("heading", { name: "Orbit Studio" })).toBeVisible();
+  await expect(toast(page, "Organization created.")).toBeVisible();
   await expect(page.getByText("your role is owner")).toBeVisible();
   await expect(page.locator("#main").getByText(owner.email, { exact: true })).toBeVisible();
 
@@ -50,7 +58,11 @@ test("a person creates one organization, invites someone, changes their role and
   await page.getByLabel("Role").selectOption("admin");
   await page.getByRole("button", { name: "Send invitation" }).click();
 
-  await expect(page.getByText(`Invitation sent to ${inviteeEmail}.`)).toBeVisible();
+  await expect(toast(page, `Invitation sent to ${inviteeEmail}.`)).toBeVisible();
+
+  await page.getByLabel("Email").fill("invitee@localhost");
+  await page.getByRole("button", { name: "Send invitation" }).click();
+  await expectFieldError(page, "Email", "Enter a valid email address.");
 
   const invitations = await queryDb<{ id: string }>(
     `select id from invitation where lower(email) = lower($1) order by created_at desc limit 1`,
@@ -77,7 +89,7 @@ test("a person creates one organization, invites someone, changes their role and
 
     await page.getByLabel("Member role").selectOption("member");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Role updated.")).toBeVisible();
+    await expect(toast(page, `Changed ${inviteeEmail} to member.`)).toBeVisible();
 
     const roles = await queryDb<{ role: string }>(
       `select m.role
@@ -90,6 +102,7 @@ test("a person creates one organization, invites someone, changes their role and
     expect(roles.map((row) => row.role)).toEqual(["member"]);
 
     await page.getByRole("button", { name: "Remove" }).click();
+    await expect(toast(page, `Removed ${inviteeEmail}.`)).toBeVisible();
     await expect(page.locator("#main").getByText(inviteeEmail, { exact: true })).toHaveCount(0);
 
     const kept = await queryDb<{ role: string; revoked: boolean }>(
@@ -142,7 +155,7 @@ test("the owner renames the organization and sets its logo, and a member is refu
     .getByLabel("Logo")
     .setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: png() });
   await page.getByRole("button", { name: "Save organization" }).click();
-  await expect(page.getByText("Organization saved.")).toBeVisible();
+  await expect(toast(page, "Organization saved.")).toBeVisible();
   await expect(page.getByRole("heading", { name: renamed })).toBeVisible();
   await expect(addressLine).toBeVisible();
 
@@ -188,4 +201,24 @@ test("the owner renames the organization and sets its logo, and a member is refu
   } finally {
     await memberContext.close();
   }
+});
+
+test("the owner saves a chat secret and sees a toast", async ({ page }) => {
+  await signUp(page, "Sam Secret");
+  const name = `Secret Studio ${randomUUID().slice(0, 8)}`;
+
+  await page.goto("/dashboard/organization");
+  await page.getByLabel("Organization name").fill(name);
+  await page.getByRole("button", { name: "Create organization" }).click();
+  await expect(page.getByRole("heading", { name })).toBeVisible();
+
+  const chatForm = page
+    .locator("form")
+    .filter({ has: page.getByRole("heading", { name: "Chat model" }) });
+  await chatForm.getByLabel("Model name").fill("gpt-4.1-mini");
+  await chatForm.getByLabel("API key").fill("sk-e2e-1234");
+  await chatForm.getByRole("button", { name: "Save chat secret" }).click();
+
+  await expect(toast(page, "Chat secret saved.")).toBeVisible();
+  await expect(chatForm.getByText(/••••1234/)).toBeVisible();
 });
