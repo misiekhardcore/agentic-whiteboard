@@ -4,18 +4,15 @@ import { Button } from "@konopskidev/ui/components/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
 import { Spinner } from "@konopskidev/ui/components/spinner";
-import { useActionState } from "react";
 
 import { signInAction } from "../actions";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function SignInForm({ redirectTo }: { redirectTo?: string }) {
-  const [state, formAction, pending] = useActionState(
-    signInAction,
-    initialFormState({ email: "", password: "" }),
-  );
+  const [state, formAction, pending] = useFormAction(signInAction, initialFormState({ email: "" }));
   const emailError = state.fieldErrors.email;
   const passwordError = state.fieldErrors.password;
 

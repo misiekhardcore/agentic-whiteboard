@@ -5,30 +5,23 @@ import { Field, FieldError, FieldGroup, FieldLabel } from "@konopskidev/ui/compo
 import { Input } from "@konopskidev/ui/components/input";
 import { toast } from "@konopskidev/ui/components/sonner";
 import { Spinner } from "@konopskidev/ui/components/spinner";
-import { useActionState, useCallback } from "react";
 
 import { requestPasswordResetAction } from "../actions";
-import type { RequestPasswordResetFormState } from "../formState";
 
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
-
-const INITIAL_STATE: RequestPasswordResetFormState = initialFormState({ email: "" });
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function ForgotPasswordForm() {
-  const submit = useCallback(
-    async (previous: RequestPasswordResetFormState, formData: FormData) => {
-      const next = await requestPasswordResetAction(previous, formData);
-      if (next.error === null) {
-        toast.success("If that address has an account, a reset link is on its way.", {
-          id: `password-reset:${next.values.email ?? ""}`,
-        });
-      }
-      return next;
+  const [state, formAction, pending] = useFormAction(
+    requestPasswordResetAction,
+    initialFormState({ email: "" }),
+    (result) => {
+      toast.success("If that address has an account, a reset link is on its way.", {
+        id: `password-reset:${result.values.email}`,
+      });
     },
-    [],
   );
-  const [state, formAction, pending] = useActionState(submit, INITIAL_STATE);
   const emailError = state.fieldErrors.email;
 
   return (

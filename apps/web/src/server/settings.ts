@@ -16,10 +16,9 @@ import type { SessionActor } from "./identity/types";
 
 type SettingsFailure = { ok: false; error: string; fieldErrors?: Record<string, string> };
 
-export type SettingsResult = { ok: true; notice: string } | SettingsFailure;
+export type SettingsResult = { ok: true } | SettingsFailure;
 
-export type UpdatePreferencesResult =
-  { ok: true; notice: string; preferences: Preferences } | SettingsFailure;
+export type UpdatePreferencesResult = { ok: true; preferences: Preferences } | SettingsFailure;
 
 function refused(refusal: Refusal): SettingsFailure {
   if (refusal.fieldErrors === undefined) return { ok: false, error: refusal.error };
@@ -60,7 +59,7 @@ export async function updateProfile({
 }): Promise<SettingsResult> {
   const result = await invoke(profileUpdate, capabilityContext(session, headers), { name, image });
 
-  return result.ok ? { ok: true, notice: "Profile saved." } : refused(result);
+  return result.ok ? { ok: true } : refused(result);
 }
 
 export async function updatePreferences({
@@ -74,13 +73,7 @@ export async function updatePreferences({
 }): Promise<UpdatePreferencesResult> {
   const result = await invoke(preferencesUpdate, capabilityContext(session, headers), preferences);
 
-  return result.ok
-    ? {
-        ok: true,
-        notice: "Preferences saved.",
-        preferences: result,
-      }
-    : refused(result);
+  return result.ok ? { ok: true, preferences: result } : refused(result);
 }
 
 export async function changePassword({
@@ -99,9 +92,7 @@ export async function changePassword({
     newPassword,
   });
 
-  return result.ok
-    ? { ok: true, notice: "Password changed. Every other session has ended." }
-    : refused(result);
+  return result.ok ? { ok: true } : refused(result);
 }
 
 export async function revokeEverySession(
@@ -109,5 +100,5 @@ export async function revokeEverySession(
   headers: Headers,
 ): Promise<SettingsResult> {
   const result = await invoke(sessionRevokeAll, capabilityContext(session, headers), {});
-  return result.ok ? { ok: true, notice: "Signed out everywhere." } : refused(result);
+  return result.ok ? { ok: true } : refused(result);
 }

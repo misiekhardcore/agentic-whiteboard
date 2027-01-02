@@ -48,9 +48,7 @@ export const profileUpdate = defineCapability<
     if (input.name !== undefined) {
       name = input.name.trim();
       if (name.length === 0) {
-        return refusal("invalid-input", "Give yourself a display name.", {
-          fieldErrors: { name: "Give yourself a display name." },
-        });
+        return refusal("invalid-input", { name: "Give yourself a display name." });
       }
     }
 

@@ -42,7 +42,7 @@ const CREATE_ORGANIZATION_IP: WindowRule = {
 };
 
 export type OrganizationResult =
-  { ok: true; notice: string } | { ok: false; error: string; fieldErrors?: Record<string, string> };
+  { ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> };
 
 function waitSentence(retryAfterSeconds: number): string {
   const wait =
@@ -107,7 +107,7 @@ export async function createOrganization({
   const result = await invoke(organizationCreate, capabilityContext(session, headers), { name });
   if (!result.ok) return refusalResult(result);
 
-  return { ok: true, notice: "Organization created." };
+  return { ok: true };
 }
 
 export async function switchOrganization({
@@ -127,7 +127,7 @@ export async function switchOrganization({
     return { ok: false, error: "That organization could not be opened. Try again." };
   }
 
-  return { ok: true, notice: "Organization switched." };
+  return { ok: true };
 }
 
 export async function inviteMember({
@@ -144,7 +144,7 @@ export async function inviteMember({
   const result = await invoke(memberInvite, capabilityContext(session, headers), { email, role });
   if (!result.ok) return refusalResult(result);
 
-  return { ok: true, notice: `Invitation sent to ${email.trim().toLowerCase()}.` };
+  return { ok: true };
 }
 
 export async function removeMember({
@@ -159,7 +159,7 @@ export async function removeMember({
   const result = await invoke(memberRemove, capabilityContext(session, headers), { memberId });
   if (!result.ok) return refusalResult(result);
 
-  return { ok: true, notice: "Member removed." };
+  return { ok: true };
 }
 
 export async function changeMemberRole({
@@ -179,7 +179,7 @@ export async function changeMemberRole({
   });
   if (!result.ok) return refusalResult(result);
 
-  return { ok: true, notice: "Role updated." };
+  return { ok: true };
 }
 
 export async function updateOrganization({
@@ -199,7 +199,7 @@ export async function updateOrganization({
 
   const result = await invoke(organizationUpdate, capabilityContext(session, headers), changes);
 
-  return result.ok ? { ok: true, notice: "Organization saved." } : refusalResult(result);
+  return result.ok ? { ok: true } : refusalResult(result);
 }
 
 export async function updateSecret({
@@ -227,7 +227,5 @@ export async function updateSecret({
     key,
   });
 
-  return result.ok
-    ? { ok: true, notice: `${useCase === "chat" ? "Chat" : "Title"} secret saved.` }
-    : refusalResult(result);
+  return result.ok ? { ok: true } : refusalResult(result);
 }

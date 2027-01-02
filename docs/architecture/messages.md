@@ -54,6 +54,12 @@ from the capability refusal (`packages/contracts/src/capability.ts`) into
 `aria-describedby`. A form-level error is shown in one `role="alert"` inside the
 form.
 
+Name a field message once: `refusal(code, fieldErrors)` in `@v2/capabilities`
+derives its general `error` from the field messages for callers that have no
+fields, such as the agent. A refusal with `fieldErrors` becomes field errors in
+the form state and leaves `error` empty. A refusal without `fieldErrors` becomes
+the form-level `error`. Do not copy one message into both.
+
 ## Accessibility and lifetime
 
 - Success toast: polite, closes after 4 seconds.

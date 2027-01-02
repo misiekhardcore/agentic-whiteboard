@@ -4,13 +4,13 @@ import { Button } from "@konopskidev/ui/components/button";
 import { toast } from "@konopskidev/ui/components/sonner";
 import { Spinner } from "@konopskidev/ui/components/spinner";
 import { useRouter } from "next/navigation";
-import { useActionState, useCallback } from "react";
 
 import { acceptInvitationAction } from "./actions";
-import { EMPTY_ACCEPT_INVITATION_FORM_STATE, type AcceptInvitationFormState } from "./formState";
 
 import { routes } from "@/src/routes";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function AcceptInvitationForm({
   invitationId,
@@ -20,20 +20,16 @@ export function AcceptInvitationForm({
   organizationName: string;
 }) {
   const router = useRouter();
-  const submit = useCallback(
-    async (previous: AcceptInvitationFormState, formData: FormData) => {
-      const next = await acceptInvitationAction(previous, formData);
-      if (next.error === null) {
-        toast.success(`You joined ${organizationName}.`, {
-          id: `invite-accept:${invitationId}`,
-        });
-        router.push(routes.home);
-      }
-      return next;
+  const [state, formAction, pending] = useFormAction(
+    acceptInvitationAction,
+    initialFormState({ invitationId: "" }),
+    () => {
+      toast.success(`You joined ${organizationName}.`, {
+        id: `invite-accept:${invitationId}`,
+      });
+      router.push(routes.home);
     },
-    [invitationId, organizationName, router],
   );
-  const [state, formAction, pending] = useActionState(submit, EMPTY_ACCEPT_INVITATION_FORM_STATE);
 
   return (
     <form action={formAction} className="stack">

@@ -1,26 +1,31 @@
 "use client";
 
-import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
-import { Field, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@konopskidev/ui/components/field";
 import { Input } from "@konopskidev/ui/components/input";
+import { toast } from "@konopskidev/ui/components/sonner";
 import { Spinner } from "@konopskidev/ui/components/spinner";
-import { useActionState } from "react";
 
 import { createOrganizationAction } from "../actions";
 
+import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
 export function CreateOrganizationForm() {
-  const [state, formAction, pending] = useActionState(
+  const [state, formAction, pending] = useFormAction(
     createOrganizationAction,
     initialFormState({ name: "" }),
+    (result) => {
+      toast.success("Organization created.", { id: `organization-create:${result.values.name}` });
+    },
   );
+  const nameError = state.fieldErrors.name;
 
   return (
     <form action={formAction} className="stack">
       <FieldGroup>
-        <Field>
+        <Field data-invalid={nameError !== undefined}>
           <FieldLabel htmlFor="organization-name">Organization name</FieldLabel>
           <Input
             id="organization-name"
@@ -29,21 +34,14 @@ export function CreateOrganizationForm() {
             placeholder="Product design"
             maxLength={60}
             defaultValue={state.values.name}
+            aria-describedby={nameError === undefined ? undefined : "organization-name-error"}
             required
           />
+          <FieldError id="organization-name-error">{nameError}</FieldError>
         </Field>
       </FieldGroup>
 
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
-      {!!state.notice && (
-        <Alert>
-          <AlertDescription>{state.notice}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
 
       <Button type="submit" disabled={pending} className="self-start">
         {!!pending && <Spinner />}

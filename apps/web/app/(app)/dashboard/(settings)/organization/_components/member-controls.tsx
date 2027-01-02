@@ -1,17 +1,31 @@
 "use client";
 
-import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
-import { useActionState } from "react";
+import { toast } from "@konopskidev/ui/components/sonner";
 
 import { changeMemberRoleAction, removeMemberAction } from "../actions";
 
+import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
 
-export function ChangeRoleForm({ memberId, role }: { memberId: string; role: "admin" | "member" }) {
-  const [state, formAction, pending] = useActionState(
+export function ChangeRoleForm({
+  memberId,
+  email,
+  role,
+}: {
+  memberId: string;
+  email: string;
+  role: "admin" | "member";
+}) {
+  const [state, formAction, pending] = useFormAction(
     changeMemberRoleAction,
     initialFormState({ memberId, role }),
+    (result) => {
+      toast.success(`Changed ${email} to ${result.values.role}.`, {
+        id: `member-role:${memberId}`,
+      });
+    },
   );
 
   return (
@@ -29,24 +43,18 @@ export function ChangeRoleForm({ memberId, role }: { memberId: string; role: "ad
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         {pending ? "Saving…" : "Save"}
       </Button>
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
-      {!!state.notice && (
-        <Alert>
-          <AlertDescription>{state.notice}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
     </form>
   );
 }
 
-export function RemoveMemberForm({ memberId }: { memberId: string }) {
-  const [state, formAction, pending] = useActionState(
+export function RemoveMemberForm({ memberId, email }: { memberId: string; email: string }) {
+  const [state, formAction, pending] = useFormAction(
     removeMemberAction,
     initialFormState({ memberId }),
+    () => {
+      toast.success(`Removed ${email}.`, { id: `member-remove:${memberId}` });
+    },
   );
 
   return (
@@ -55,16 +63,7 @@ export function RemoveMemberForm({ memberId }: { memberId: string }) {
       <Button type="submit" variant="outline" size="sm" disabled={pending}>
         {pending ? "Removing…" : "Remove"}
       </Button>
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
-      {!!state.notice && (
-        <Alert>
-          <AlertDescription>{state.notice}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
     </form>
   );
 }
