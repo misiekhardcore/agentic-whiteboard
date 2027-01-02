@@ -143,6 +143,8 @@ export { docConnection } from "./capabilities/doc-connection";
 export { docRead } from "./capabilities/doc-read";
 export { docReplace } from "./capabilities/doc-replace";
 export { docSave } from "./capabilities/doc-save";
+export { exportCanvas } from "./capabilities/export-canvas";
+export { exportDocument } from "./capabilities/export-document";
 export { helpSearch, HELP_RESULT_LIMIT, HELP_SIMILARITY_FLOOR } from "./capabilities/help-search";
 export type { HelpPassage } from "./capabilities/help-search";
 export { listWorkspaces } from "./capabilities/list-workspaces";
@@ -217,6 +219,9 @@ export type {
   OrganizationGateway,
   PersonGateway,
   PersonProfile,
+  PdfDocumentInput,
+  PdfExporterPort,
+  PdfImage,
   Preferences,
   Theme,
   OrganizationView,

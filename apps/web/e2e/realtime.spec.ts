@@ -199,8 +199,12 @@ test.describe("live changes over a real stack", () => {
 
     await page.getByRole("button", { name: "Workspace actions" }).click();
     await page.getByTestId("workspace-archive").click();
-    await expect(page.getByText("This workspace is archived")).toBeVisible();
-    await expect(second.getByText("This workspace is archived")).toBeVisible({ timeout: 20_000 });
+    await expect(
+      page.getByRole("alert").filter({ hasText: "This workspace is archived" }),
+    ).toBeVisible();
+    await expect(
+      second.getByRole("alert").filter({ hasText: "This workspace is archived" }),
+    ).toBeVisible({ timeout: 20_000 });
   });
 
   test("a profile change in another tab reaches the settings page and header", async ({ page }) => {

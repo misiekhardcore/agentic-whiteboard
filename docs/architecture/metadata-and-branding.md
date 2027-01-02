@@ -9,6 +9,7 @@ brand source, one metadata source, and an explicit indexing policy.
 | -------------------------------------- | -------------------------------------------------------------------------- |
 | Name, tagline, description, home title | `apps/web/src/brand.ts`                                                    |
 | Literal colours for non-CSS surfaces   | `apps/web/src/brand.ts` (`BRAND_COLORS`)                                   |
+| Heading sizes for non-CSS surfaces     | `apps/web/src/brand.ts` (`BRAND_HEADING_SIZES`)                            |
 | Public origin (`NEXT_PUBLIC_SITE_URL`) | `apps/web/src/brand.ts` (`publicSiteUrl`)                                  |
 | Site metadata and viewport             | `apps/web/app/metadata/siteMetadata.ts`, `app/metadata/siteViewport.ts`    |
 | Landing page metadata                  | `apps/web/app/metadata/homeMetadata.ts`                                    |

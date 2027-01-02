@@ -78,6 +78,7 @@ describe("capabilityContext", () => {
       queues: dependencies.queues,
       media: dependencies.media,
       mediaRows: dependencies.mediaRows,
+      exporter: dependencies.exporter,
       activity: absentPorts.activity,
       shares: dependencies.shares,
       help: absentPorts.help,

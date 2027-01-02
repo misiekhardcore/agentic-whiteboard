@@ -19,7 +19,9 @@ function numberOf(text: string, pattern: RegExp): number | null {
 test("typing bumps the revision live and Ctrl+S saves it", async ({ page }) => {
   await enterDemoWorkspace(page);
   await page.goto("/workspaces/ws_demo");
-  await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(
+    page.getByRole("region", { name: "Document" }).locator(".connection-status"),
+  ).toHaveText("Live", { timeout: 30_000 });
 
   const body = editor(page);
   await expect(body).toBeVisible();
@@ -51,14 +53,18 @@ test("typing bumps the revision live and Ctrl+S saves it", async ({ page }) => {
 test("a reload keeps the revision and the blocks it shows", async ({ page }) => {
   await enterDemoWorkspace(page);
   await page.goto("/workspaces/ws_demo");
-  await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(
+    page.getByRole("region", { name: "Document" }).locator(".connection-status"),
+  ).toHaveText("Live", { timeout: 30_000 });
   await expect(editor(page)).toBeVisible();
 
   const before = await revisionBadge(page).innerText();
   const blocks = await editor(page).locator(":scope > *").count();
 
   await page.reload();
-  await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(
+    page.getByRole("region", { name: "Document" }).locator(".connection-status"),
+  ).toHaveText("Live", { timeout: 30_000 });
   await expect(editor(page)).toBeVisible();
 
   await expect(revisionBadge(page)).toHaveText(before);

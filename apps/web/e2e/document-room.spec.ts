@@ -12,7 +12,9 @@ const modifier = process.platform === "darwin" ? "Meta" : "Control";
 
 async function openDocument(page: Page, workspaceId: string) {
   await page.goto(`/workspaces/${workspaceId}`);
-  await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(
+    page.getByRole("region", { name: "Document" }).locator(".connection-status"),
+  ).toHaveText("Live", { timeout: 30_000 });
 
   const editor = page.locator(".ProseMirror");
   await expect(editor).toBeVisible();
@@ -46,7 +48,9 @@ test("two tabs edit the same document and a reload restores it", async ({ contex
   await expect(editor).toContainText("plus a second tab");
 
   await first.reload();
-  await expect(first.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(
+    first.getByRole("region", { name: "Document" }).locator(".connection-status"),
+  ).toHaveText("Live", { timeout: 30_000 });
   await expect(first.locator(".ProseMirror")).toContainText("plus a second tab");
 });
 
@@ -57,7 +61,9 @@ test("an archived workspace is read-only in the editor and toolbar", async ({ pa
   await expect(
     page.getByRole("alert").filter({ hasText: "This workspace is archived" }),
   ).toContainText("This workspace is archived");
-  await expect(page.locator(".doc-status")).toHaveText("Read-only — this workspace is archived");
+  await expect(
+    page.getByRole("region", { name: "Document" }).locator(".connection-status"),
+  ).toHaveText("Read-only — this workspace is archived");
 
   const toolbar = page.getByRole("toolbar", { name: "Formatting" });
   await expect(toolbar).toHaveAttribute("aria-disabled", "true");

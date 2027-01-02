@@ -51,7 +51,9 @@ test("a member can edit and share a workspace, and an outsider cannot find it", 
     );
     await setActiveOrganization(memberPage, organizationId);
     await memberPage.goto(`/workspaces/${workspaceId}`);
-    await expect(memberPage.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+    await expect(
+      memberPage.getByRole("region", { name: "Document" }).locator(".connection-status"),
+    ).toHaveText("Live", { timeout: 30_000 });
 
     const editor = memberPage.locator(".ProseMirror");
     await expect(editor).toBeVisible();

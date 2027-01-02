@@ -7,7 +7,9 @@ const modifier = process.platform === "darwin" ? "Meta" : "Control";
 
 async function openDocument(page: Page): Promise<Locator> {
   await page.goto("/workspaces/ws_demo");
-  await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(
+    page.getByRole("region", { name: "Document" }).locator(".connection-status"),
+  ).toHaveText("Live", { timeout: 30_000 });
   const editor = page.locator(".ProseMirror");
   await expect(editor).toBeVisible();
   return editor;
@@ -114,7 +116,9 @@ test("a document passage comment survives reload, navigates, replies, edits, res
   await expect(marker).toBeVisible();
 
   await page.reload();
-  await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(
+    page.getByRole("region", { name: "Document" }).locator(".connection-status"),
+  ).toHaveText("Live", { timeout: 30_000 });
   await page.getByTestId("comments-tab").click();
   await expect(page.getByTestId("comments-panel-document").getByText("Looks good")).toBeVisible();
   await expect(page.getByTestId("comment-marker").first()).toBeVisible({ timeout: 30_000 });
@@ -143,7 +147,9 @@ test("a document passage comment survives reload, navigates, replies, edits, res
 
   const second = await context.newPage();
   await second.goto("/workspaces/ws_demo");
-  await expect(second.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(
+    second.getByRole("region", { name: "Document" }).locator(".connection-status"),
+  ).toHaveText("Live", { timeout: 30_000 });
   await second.getByTestId("comments-tab").click();
   const secondCard = second
     .getByTestId("comments-panel-document")

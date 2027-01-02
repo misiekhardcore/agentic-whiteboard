@@ -6,6 +6,10 @@ export const PLAN_IDS = ["free", "pro", "team", "enterprise"] as const;
 
 export type PlanId = (typeof PLAN_IDS)[number];
 
+export type PlanCapabilities = {
+  pdfExport: boolean;
+};
+
 export type Plan = {
   id: PlanId;
   name: string;
@@ -18,6 +22,7 @@ export type Plan = {
   shareLinks: boolean;
   perSeat: boolean;
   features: readonly string[];
+  capabilities: PlanCapabilities;
   providerPriceEnv: string | null;
 };
 
@@ -41,6 +46,7 @@ export const PLANS: readonly Plan[] = [
       "1 seat",
       "Community support",
     ],
+    capabilities: { pdfExport: false },
     providerPriceEnv: null,
   },
   {
@@ -60,8 +66,10 @@ export const PLANS: readonly Plan[] = [
       "1 seat",
       "Live collaboration",
       "Share links",
+      "PDF export",
       "Email support",
     ],
+    capabilities: { pdfExport: true },
     providerPriceEnv: "STRIPE_PRICE_PRO",
   },
   {
@@ -82,7 +90,9 @@ export const PLANS: readonly Plan[] = [
       "Live collaboration",
       "Voice input",
       "Share links",
+      "PDF export",
     ],
+    capabilities: { pdfExport: true },
     providerPriceEnv: "STRIPE_PRICE_TEAM",
   },
   {
@@ -104,6 +114,7 @@ export const PLANS: readonly Plan[] = [
       "PDF export",
       "Priority support",
     ],
+    capabilities: { pdfExport: true },
     providerPriceEnv: "STRIPE_PRICE_ENTERPRISE",
   },
 ];

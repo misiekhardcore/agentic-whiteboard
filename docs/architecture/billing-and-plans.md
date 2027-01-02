@@ -72,8 +72,9 @@ grant anything.
 
 ## Deferred
 
-- Plan-gated capabilities beyond credits, seats and workspaces (exports, share
-  links). The entitlement shape allows another field; this slice does not add one.
+- Plan-gated capabilities beyond credits, seats and workspaces (share links).
+  The entitlement shape allows another field; this slice does not add one. PDF
+  export joined the catalog in [pdf-export](pdf-export.md).
 - Repricing an existing subscription in place. A live subscription is changed
   through the provider's portal rather than a second checkout, which is the safe
   subset of the glossary's "plan change".
@@ -111,3 +112,17 @@ catalog rather than deciding what a plan allows.
 | The full list | A plan's limits are credits, seats, workspace count, share links, PDF export and voice input. A new limit joins the catalog before a page or a capability reads it. | One module states every limit, so no surface invents a gate or misses one. |
 | Downgrade | A downgrade keeps every workspace usable and only blocks creating one (or restoring an archived one back into the organization). | The limit decides what may be added, never what already exists; a plan change must not take work away. |
 | The refusal | A gated surface refuses with the plan by name and the route that changes it, as a value from the capability. | The page and the agent show the same answer, and neither re-implements the rule. |
+
+## Revision 2027-01-01: PDF export
+
+The PDF export flag is now enforced. `Plan.capabilities.pdfExport` is `false`
+on Free and `true` on Pro, Team and Enterprise, and the Pro and Team feature
+lists name PDF export beside Enterprise's existing entry.
+
+| Area | Decision | Why |
+| --- | --- | --- |
+| The gate | `export_document` and `export_canvas` resolve the plan through `workspacePlanFor` (`planInEffect`) and refuse a plan whose `capabilities.pdfExport` is false, naming the plan and its `upgradePath`. | A plan limit is checked in the capability and answered as a value, like the workspace limit and credits. |
+| One surface | Each export capability checks only its own surface: the document reads its stored snapshot and the canvas answers with its file facts for the browser renderer. | The document and the canvas have different renderers and authorization stays per surface. |
+
+The document exports as a PDF and the canvas as an SVG, both gated by the same
+paid flag. See [pdf-export](pdf-export.md) for the capabilities, route and UI.

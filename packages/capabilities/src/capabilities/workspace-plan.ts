@@ -7,6 +7,7 @@ export type WorkspacePlan = {
   plan: Plan;
   audience: PlanAudience;
   available: boolean;
+  organizationName: string | null;
 };
 
 export async function workspacePlanFor(
@@ -14,12 +15,12 @@ export async function workspacePlanFor(
   input: { memberId: string },
 ): Promise<WorkspacePlan> {
   if (context.billing === undefined) {
-    return { plan: defaultPlan(), audience: "person", available: false };
+    return { plan: defaultPlan(), audience: "person", available: false, organizationName: null };
   }
 
   const billing = await context.billing.context({ memberId: input.memberId });
   if (billing === null) {
-    return { plan: defaultPlan(), audience: "person", available: false };
+    return { plan: defaultPlan(), audience: "person", available: false, organizationName: null };
   }
 
   const records = await context.billing.records({
@@ -31,5 +32,6 @@ export async function workspacePlanFor(
     plan: planInEffect(records.entitlement),
     audience: billing.owner.ownerType,
     available: true,
+    organizationName: billing.organization.name,
   };
 }

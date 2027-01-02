@@ -2,6 +2,7 @@
 
 import { Button } from "@konopskidev/ui/components/button";
 import Collaboration from "@tiptap/extension-collaboration";
+import { TableKit } from "@tiptap/extension-table";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { MessageCircle } from "lucide-react";
@@ -44,6 +45,7 @@ export function DocSurface({
     {
       extensions: [
         StarterKit.configure({ undoRedo: false }),
+        TableKit,
         BlockIdentity,
         mediaImage,
         CommentHighlight,
@@ -86,7 +88,10 @@ export function DocSurface({
 
   return (
     <div className="flex flex-col">
-      <div className="doc-bar flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+      <div className="doc-bar flex flex-col gap-2 border-b border-border bg-muted/40 px-3 py-2">
+        <div className="doc-bar-status flex flex-wrap items-center justify-end gap-3">
+          {children}
+        </div>
         <div className="flex flex-wrap items-center gap-1">
           <DocToolbar editor={editor} readOnly={readOnly} />
           <Button
@@ -115,7 +120,6 @@ export function DocSurface({
             </Button>
           )}
         </div>
-        <div className="doc-bar-side">{children}</div>
       </div>
       {commentError !== null && (
         <div className="px-3 py-1">

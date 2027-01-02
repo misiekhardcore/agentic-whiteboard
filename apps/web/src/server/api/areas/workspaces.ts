@@ -1,3 +1,4 @@
+import { exportCanvas, exportDocument, invoke } from "@v2/capabilities";
 import type { CanvasAppType } from "@v2/collab/app-type";
 import { IDEMPOTENCY_KEY_PATTERN, isRecord } from "@v2/contracts";
 import { createApp, refusalHttp } from "@v2/http/app";
@@ -7,6 +8,7 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { jsonBody } from "../body";
 
 import { resolveCanvasService } from "@/src/server/canvas-service";
+import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
 import { mintWorkspaceRoomToken } from "@/src/server/room-token";
 import { loadWorkspaceView } from "@/src/server/workspace-view";
@@ -17,6 +19,50 @@ type AckBody = { actionId: string; revision: number };
 
 export function workspacesApp() {
   return createApp()
+    .get("/:workspaceId/export/:surface", async (c) => {
+      const session = await requireActor();
+      if (session === null) {
+        return c.json({ error: "Sign in to export this workspace." }, 401, NO_STORE);
+      }
+
+      const surface = c.req.param("surface");
+      if (surface !== "document" && surface !== "canvas") {
+        return c.json({ error: "That surface cannot be exported." }, 404, NO_STORE);
+      }
+
+      const workspaceId = c.req.param("workspaceId");
+      const context = capabilityContext(session, c.req.raw.headers);
+
+      if (surface === "canvas") {
+        const exported = await invoke(exportCanvas, context, { workspaceId });
+        if (!exported.ok) {
+          const reply = refusalHttp(exported);
+          return c.json(reply.body, reply.status, NO_STORE);
+        }
+
+        return c.json(
+          { filename: exported.filename, title: exported.title, archived: exported.archived },
+          200,
+          NO_STORE,
+        );
+      }
+
+      const result = await invoke(exportDocument, context, { workspaceId });
+      if (!result.ok) {
+        const reply = refusalHttp(result);
+        return c.json(reply.body, reply.status, NO_STORE);
+      }
+
+      return new Response(result.body, {
+        status: 200,
+        headers: {
+          "content-type": result.contentType,
+          "content-disposition": `attachment; filename="${result.filename}"`,
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        },
+      });
+    })
     .get("/:workspaceId/canvas/token", async (c) => {
       const session = await requireActor();
       if (session === null) {

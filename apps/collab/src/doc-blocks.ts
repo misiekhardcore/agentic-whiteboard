@@ -4,6 +4,7 @@ import {
   actorReference,
   DOC_META_FIELD,
   DOC_REVISION_FIELD,
+  isRecord,
   planDocBatch,
   RoomOwnerError,
 } from "@v2/contracts";
@@ -12,6 +13,8 @@ import type {
   ContentOp,
   DocBlock,
   DocBlockWrite,
+  DocMark,
+  DocNode,
   DocPlanStep,
   DocProjection,
 } from "@v2/contracts";
@@ -115,26 +118,112 @@ function blockOf(element: Y.XmlElement): DocBlock {
   };
 }
 
+function topLevelBlocks(fragment: Y.XmlFragment, identifiedOnly: boolean): DocBlock[] {
+  const blocks: DocBlock[] = [];
+  for (const node of fragment.toArray()) {
+    if (!(node instanceof Y.XmlElement)) continue;
+    if (identifiedOnly && blockIdOf(node) === null) continue;
+    blocks.push(blockOf(node));
+  }
+  return blocks;
+}
+
 export function projectBlocks(fragment: Y.XmlFragment): DocBlock[] {
-  return fragment
-    .toArray()
-    .flatMap((node) => (node instanceof Y.XmlElement ? [blockOf(node)] : []));
+  return topLevelBlocks(fragment, false);
 }
 
 export function projectIdentifiedBlocks(fragment: Y.XmlFragment): DocBlock[] {
-  return fragment
-    .toArray()
-    .flatMap((node) =>
-      node instanceof Y.XmlElement && blockIdOf(node) !== null ? [blockOf(node)] : [],
-    );
+  return topLevelBlocks(fragment, true);
+}
+
+type DocAttrs = NonNullable<DocNode["attrs"]>;
+
+function primitiveAttrsOf(value: unknown): DocAttrs {
+  if (!isRecord(value)) return {};
+
+  const attrs: DocAttrs = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (
+      entry === null ||
+      typeof entry === "string" ||
+      typeof entry === "number" ||
+      typeof entry === "boolean"
+    ) {
+      attrs[key] = entry;
+    }
+  }
+  return attrs;
+}
+
+function markNameOf(attribute: string): string {
+  return attribute.replace(/--[A-Za-z0-9+/=]{8}$/, "");
+}
+
+function marksOf(attributes: unknown): DocMark[] {
+  if (!isRecord(attributes)) return [];
+
+  const marks: DocMark[] = [];
+  for (const [attribute, value] of Object.entries(attributes)) {
+    if (attribute === "ychange") continue;
+    marks.push({ type: markNameOf(attribute), attrs: primitiveAttrsOf(value) });
+  }
+  return marks;
+}
+
+function textNodesOf(text: Y.XmlText): DocNode[] {
+  const nodes: DocNode[] = [];
+  const deltas: unknown = text.toDelta();
+  if (!Array.isArray(deltas)) return nodes;
+
+  for (const delta of deltas) {
+    if (!isRecord(delta) || typeof delta.insert !== "string") continue;
+
+    const marks = marksOf(delta.attributes);
+    const node: DocNode = { type: "text", text: delta.insert };
+    if (marks.length > 0) node.marks = marks;
+    nodes.push(node);
+  }
+
+  return nodes;
+}
+
+function elementNodeOf(element: Y.XmlElement): DocNode {
+  const attrs = primitiveAttrsOf(element.getAttributes());
+  const content: DocNode[] = [];
+
+  for (const child of element.toArray()) {
+    if (child instanceof Y.XmlElement) content.push(elementNodeOf(child));
+    else if (child instanceof Y.XmlText) content.push(...textNodesOf(child));
+  }
+
+  const node: DocNode = { type: element.nodeName };
+  if (Object.keys(attrs).length > 0) node.attrs = attrs;
+  if (content.length > 0) node.content = content;
+  return node;
+}
+
+function projectionOf(fragment: Y.XmlFragment, identifiedOnly: boolean): DocProjection {
+  const blocks: DocBlock[] = [];
+  const document: DocNode[] = [];
+
+  for (const node of fragment.toArray()) {
+    if (node instanceof Y.XmlElement) {
+      if (!identifiedOnly || blockIdOf(node) !== null) blocks.push(blockOf(node));
+      document.push(elementNodeOf(node));
+    } else if (node instanceof Y.XmlText) {
+      document.push(...textNodesOf(node));
+    }
+  }
+
+  return { blocks, document };
 }
 
 export function projectDocContent(doc: Y.Doc): DocProjection {
-  return { blocks: projectBlocks(doc.getXmlFragment(DOC_BLOCKS_FIELD)) };
+  return projectionOf(doc.getXmlFragment(DOC_BLOCKS_FIELD), false);
 }
 
 export function projectIdentifiedContent(doc: Y.Doc): DocProjection {
-  return { blocks: projectIdentifiedBlocks(doc.getXmlFragment(DOC_BLOCKS_FIELD)) };
+  return projectionOf(doc.getXmlFragment(DOC_BLOCKS_FIELD), true);
 }
 
 export function ensureBlockIds(doc: Y.Doc): boolean {
@@ -237,7 +326,7 @@ export function applyDocOps(
   ensureBlockIds(doc);
 
   const fragment = doc.getXmlFragment(DOC_BLOCKS_FIELD);
-  const plan = planDocBatch(projectDocContent(doc), input.ops);
+  const plan = planDocBatch({ blocks: projectBlocks(fragment) }, input.ops);
   const writtenBy = actorReference(input.actor);
   let revision = revisionOf(doc);
 

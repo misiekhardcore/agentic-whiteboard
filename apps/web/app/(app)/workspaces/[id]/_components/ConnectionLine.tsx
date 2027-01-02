@@ -1,19 +1,23 @@
 import { Badge } from "@konopskidev/ui/components/badge";
 
-export type DocConnectionStatus = "connecting" | "connected" | "disconnected";
+export type ConnectionStatus = "connecting" | "connected" | "disconnected";
 
-export function DocConnectionLine({
+export function ConnectionLine({
   status,
   readOnly,
   shared = false,
 }: {
-  status: DocConnectionStatus;
+  status: ConnectionStatus;
   readOnly: boolean;
   shared?: boolean;
 }) {
   if (readOnly) {
     return (
-      <Badge variant="outline" role="status" className="doc-status read-only text-muted-foreground">
+      <Badge
+        variant="outline"
+        role="status"
+        className="connection-status read-only text-muted-foreground"
+      >
         <span aria-hidden="true" className="size-1.5 rounded-full bg-muted-foreground" />
         {shared ? "Read-only — shared view" : "Read-only — this workspace is archived"}
       </Badge>
@@ -25,7 +29,7 @@ export function DocConnectionLine({
       <Badge
         variant="outline"
         role="status"
-        className="doc-status live border-success/30 bg-success/10 text-success"
+        className="connection-status live border-success/30 bg-success/10 text-success"
       >
         <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />
         Live
@@ -34,7 +38,11 @@ export function DocConnectionLine({
   }
 
   return (
-    <Badge variant="outline" role="status" className="doc-status pending text-muted-foreground">
+    <Badge
+      variant="outline"
+      role="status"
+      className="connection-status pending text-muted-foreground"
+    >
       <span aria-hidden="true" className="size-1.5 rounded-full bg-muted-foreground" />
       {status === "connecting" ? "Connecting…" : "Reconnecting…"}
     </Badge>
