@@ -113,7 +113,7 @@ export default async function WorkspacePage(props: PageProps<"/workspaces/[id]">
                 <section aria-label="Document">
                   <Card className="doc-shell overflow-hidden p-0">
                     {docService !== null && docServiceUp ? (
-                      <DocEditor />
+                      <DocEditor documentName={view.title} />
                     ) : (
                       <DocNotice
                         title="The document is unavailable"

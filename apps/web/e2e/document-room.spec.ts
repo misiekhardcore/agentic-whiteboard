@@ -6,6 +6,7 @@ import {
   joinDemoOrganization,
   setActiveDemoOrganization,
   signUp,
+  toast,
 } from "./support";
 
 const modifier = process.platform === "darwin" ? "Meta" : "Control";
@@ -92,4 +93,39 @@ test("a failed token request leaves the rest of the workspace usable", async ({ 
   await expect(page.getByTestId("doc-notice")).toContainText("The document is unavailable");
   await expect(page.getByRole("region", { name: "Canvas" })).toBeVisible();
   await expect(page.locator(".tl-container")).toBeVisible({ timeout: 30_000 });
+});
+
+test("a refused save stays in the bar and shows one error toast until dismissed", async ({
+  page,
+}) => {
+  await enterDemoWorkspace(page);
+  await page.route("**/api/doc/**/save", (route) =>
+    route.fulfill({
+      status: 403,
+      contentType: "application/json",
+      body: JSON.stringify({ code: "forbidden", error: "The save was refused." }),
+    }),
+  );
+
+  await page.goto("/workspaces/ws_demo");
+  await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(page.locator(".ProseMirror")).toBeVisible();
+
+  await page.keyboard.press("Control+s");
+
+  const refused = page.getByRole("status").filter({ hasText: "The save was refused." });
+  await expect(refused).toBeVisible();
+
+  await expect(toast(page, "The save of Demo workspace was refused.")).toBeVisible();
+  const errorToast = page
+    .getByRole("region", { name: /Notifications/i })
+    .getByRole("listitem")
+    .filter({ hasText: "The save of Demo workspace was refused." });
+  await expect(errorToast).toHaveCount(1);
+
+  await page.waitForTimeout(4500);
+  await expect(errorToast).toBeVisible();
+
+  await errorToast.getByRole("button", { name: "Close toast" }).click();
+  await expect(errorToast).toHaveCount(0);
 });

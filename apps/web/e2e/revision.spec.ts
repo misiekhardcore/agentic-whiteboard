@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { enterDemoWorkspace } from "./support";
+import { enterDemoWorkspace, toast } from "./support";
 
 function editor(page: Page) {
   return page.locator(".ProseMirror");
@@ -38,6 +38,8 @@ test("typing bumps the revision live and Ctrl+S saves it", async ({ page }) => {
     })
     .toBeGreaterThan(initial);
 
+  await expect(toast(page, /Saved Demo workspace/)).toHaveCount(0);
+
   await page.keyboard.press("Control+s");
   const saved = page.getByRole("status").filter({ hasText: "Saved · rev-" });
   await expect(saved).toBeVisible();
@@ -46,6 +48,7 @@ test("typing bumps the revision live and Ctrl+S saves it", async ({ page }) => {
   if (savedRevision === null) throw new Error("The save reported no revision.");
 
   await expect(revisionBadge(page)).toContainText(`revision ${savedRevision}`);
+  await expect(toast(page, `Saved Demo workspace · rev-${savedRevision}.`)).toBeVisible();
 });
 
 test("a reload keeps the revision and the blocks it shows", async ({ page }) => {
