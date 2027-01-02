@@ -1,9 +1,8 @@
 import { isRecord } from "@v2/contracts";
 
-import { composeCanvasSvg } from "./canvas-svg";
-import type { CanvasSvg, CanvasSvgRender } from "./canvas-svg";
-
 export type ExportSurface = "document" | "canvas";
+
+export type CanvasSvgRender = () => Promise<string | null>;
 
 export type ExportOutcome =
   | { state: "downloaded"; filename: string }
@@ -32,6 +31,24 @@ function messageOf(body: unknown, fallback: string): string {
   return isRecord(body) && typeof body.error === "string" && body.error.length > 0
     ? body.error
     : fallback;
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function nameCanvasSvg(svg: string | null, title: string, archived: boolean): string {
+  const label = archived ? `${title} — Archived — read-only copy` : title;
+  const name = `<title>${escapeXml(label)}</title>`;
+  if (svg === null) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="140">${name}<rect width="480" height="140" fill="none" stroke="#d1d5db"/></svg>`;
+  }
+  return svg.replace(/<svg\b[^>]*>/, (open) => `${open}${name}`);
 }
 
 function saveBlob(blob: Blob, filename: string): void {
@@ -157,7 +174,7 @@ async function downloadCanvas({
   if (signal?.aborted === true) return { state: "cancelled" };
   if (renderSvg === undefined) return { state: "failed", message: UNAVAILABLE };
 
-  let canvas: CanvasSvg | null;
+  let canvas: string | null;
   try {
     canvas = await renderSvg();
   } catch {
@@ -165,11 +182,7 @@ async function downloadCanvas({
   }
   if (signal?.aborted === true) return { state: "cancelled" };
 
-  const svg = composeCanvasSvg({
-    title: descriptor.title,
-    archived: descriptor.archived,
-    canvas,
-  });
+  const svg = nameCanvasSvg(canvas, descriptor.title, descriptor.archived);
   save(new Blob([svg], { type: "image/svg+xml" }), descriptor.filename);
   return { state: "downloaded", filename: descriptor.filename };
 }

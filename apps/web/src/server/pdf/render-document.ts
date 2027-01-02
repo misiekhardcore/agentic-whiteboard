@@ -1,11 +1,145 @@
+import { Readable } from "node:stream";
+
 import type { PdfDocumentInput } from "@v2/capabilities";
 import type { DocBlock, DocNode, DocProjection } from "@v2/contracts";
+import PDFDocument from "pdfkit";
 
-import { blockText, drawInline, INK, inlineRuns, MUTED } from "./document-inline";
-import { renderPdf } from "./pdf-stream";
-import type { PdfDoc } from "./pdf-stream";
+type PdfDoc = PDFKit.PDFDocument;
 
+type PdfCheckpoint = () => Promise<boolean>;
+
+type InlineRun = {
+  text: string;
+  bold: boolean;
+  italic: boolean;
+  code: boolean;
+};
+
+const FIXED_DATE = new Date(0);
+const BUFFER_LIMIT = 64 * 1024;
 const HEADING_SIZES: Record<number, number> = { 1: 20, 2: 16, 3: 14, 4: 12.5, 5: 12, 6: 11 };
+const INK = "#111827";
+const MUTED = "#4b5563";
+
+function renderPdf(
+  options: PDFKit.PDFDocumentOptions,
+  draw: (doc: PdfDoc, checkpoint: PdfCheckpoint) => Promise<void>,
+): ReadableStream<Uint8Array> {
+  const doc = new PDFDocument({
+    ...options,
+    info: {
+      Producer: "WorkspAIce",
+      Creator: "WorkspAIce",
+      CreationDate: FIXED_DATE,
+      ModDate: FIXED_DATE,
+      ...options.info,
+    },
+  });
+
+  const checkpoint: PdfCheckpoint = async () => {
+    while (!doc.destroyed && doc.readableLength > BUFFER_LIMIT) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 5));
+    }
+    return !doc.destroyed;
+  };
+
+  const stream = Readable.toWeb(doc) as ReadableStream<Uint8Array>;
+
+  void (async () => {
+    try {
+      await draw(doc, checkpoint);
+      if (!doc.destroyed) doc.end();
+    } catch (error) {
+      doc.destroy(error instanceof Error ? error : new Error(String(error)));
+    }
+  })();
+
+  return stream;
+}
+
+function isMarked(node: DocNode, mark: string): boolean {
+  return node.marks?.some((entry) => entry.type === mark) ?? false;
+}
+
+function inlineRuns(node: DocNode): InlineRun[] {
+  if (node.type === "text") {
+    return [
+      {
+        text: node.text ?? "",
+        bold: isMarked(node, "bold"),
+        italic: isMarked(node, "italic"),
+        code: isMarked(node, "code"),
+      },
+    ];
+  }
+
+  if (node.type === "hardBreak") return [{ text: "\n", bold: false, italic: false, code: false }];
+
+  if (node.content === undefined) return [];
+
+  return node.content.flatMap(inlineRuns);
+}
+
+function plainText(node: DocNode): string {
+  if (node.type === "text") return node.text ?? "";
+  if (node.type === "hardBreak") return "\n";
+  if (node.content === undefined) return "";
+  return node.content.map(plainText).join("");
+}
+
+function blockText(node: DocNode): string {
+  if (node.type === "text") return node.text ?? "";
+  if (node.content === undefined) return "";
+
+  return node.content
+    .map((child) =>
+      child.type === "paragraph" || child.type === "heading" ? plainText(child) : blockText(child),
+    )
+    .filter((part) => part.length > 0)
+    .join(" ");
+}
+
+function fontFor(run: Pick<InlineRun, "bold" | "italic" | "code">): string {
+  if (run.code) {
+    if (run.bold) return "Courier-Bold";
+    if (run.italic) return "Courier-Oblique";
+    return "Courier";
+  }
+  if (run.bold && run.italic) return "Helvetica-BoldOblique";
+  if (run.bold) return "Helvetica-Bold";
+  if (run.italic) return "Helvetica-Oblique";
+  return "Helvetica";
+}
+
+function drawInline(
+  doc: PdfDoc,
+  runs: readonly InlineRun[],
+  options: { size: number; indent?: number; prefix?: string },
+): void {
+  const visible = runs.filter((run) => run.text.length > 0);
+  if (visible.length === 0) {
+    doc.moveDown(0.4);
+    return;
+  }
+
+  doc.fontSize(options.size).fillColor(INK);
+  const all =
+    options.prefix === undefined
+      ? visible
+      : [{ text: options.prefix, bold: false, italic: false, code: false }, ...visible];
+
+  all.forEach((run, index) => {
+    doc.font(fontFor(run));
+    const last = index === all.length - 1;
+    const first = index === 0;
+    const textOptions: { continued: boolean; lineGap: number; indent?: number } = {
+      continued: !last,
+      lineGap: 2,
+    };
+    if (first && options.indent !== undefined) textOptions.indent = options.indent;
+    doc.text(run.text, textOptions);
+  });
+}
 
 function contentWidth(doc: PdfDoc): number {
   return doc.page.width - doc.page.margins.left - doc.page.margins.right;

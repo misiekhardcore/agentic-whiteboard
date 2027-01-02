@@ -84,8 +84,7 @@ describe("export downloads", () => {
     const outcome = await downloadExport({
       workspaceId: "ws-1",
       surface: "canvas",
-      renderSvg: () =>
-        Promise.resolve({ svg: '<svg id="export_1"></svg>', width: 200, height: 100 }),
+      renderSvg: () => Promise.resolve('<svg id="export_1"></svg>'),
       send,
       save: (blob, filename) => {
         saved.push({ blob, filename });
@@ -100,8 +99,7 @@ describe("export downloads", () => {
     if (blob === undefined) throw new Error("expected an SVG download");
     expect(blob.type).toBe("image/svg+xml");
     const svg = await blob.text();
-    expect(svg).toContain("Launch plan");
-    expect(svg).toContain('<svg id="export_1"></svg>');
+    expect(svg).toContain('<svg id="export_1"><title>Launch plan</title></svg>');
   });
 
   it("names an archived canvas in the rendered SVG", async () => {
@@ -116,7 +114,7 @@ describe("export downloads", () => {
             200,
             JSON.stringify({
               filename: "old-plan-canvas.svg",
-              title: "Old plan",
+              title: "Old <plan> & friends",
               archived: true,
             }),
           ),
@@ -129,7 +127,9 @@ describe("export downloads", () => {
     expect(outcome).toEqual({ state: "downloaded", filename: "old-plan-canvas.svg" });
     const blob = saved[0];
     if (blob === undefined) throw new Error("expected an SVG download");
-    expect(await blob.text()).toContain("Archived — read-only copy");
+    expect(await blob.text()).toContain(
+      "<title>Old &lt;plan&gt; &amp; friends — Archived — read-only copy</title>",
+    );
   });
 
   it("returns the capability's upgrade refusal without saving a file", async () => {

@@ -116,9 +116,7 @@ export function CanvasBoard() {
           renderSvg={async () => {
             if (editor === null) throw new Error("The canvas is not ready yet.");
             const result = await editor.getSvgString([]);
-            return result === undefined
-              ? null
-              : { svg: result.svg, width: result.width, height: result.height };
+            return result === undefined ? null : result.svg;
           }}
         />
       </div>

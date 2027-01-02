@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import type { CanvasSvgRender } from "./canvas-svg";
 import { downloadExport } from "./export-download";
-import type { ExportSurface } from "./export-download";
+import type { CanvasSvgRender, ExportSurface } from "./export-download";
 import { SurfaceExportControl } from "./SurfaceExportControl";
 import type { ExportViewState } from "./SurfaceExportControl";
 
