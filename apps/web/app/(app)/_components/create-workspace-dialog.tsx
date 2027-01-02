@@ -1,6 +1,5 @@
 "use client";
 
-import { Alert, AlertDescription } from "@konopskidev/ui/components/alert";
 import { Button } from "@konopskidev/ui/components/button";
 import type { ButtonProps } from "@konopskidev/ui/components/button";
 import {
@@ -14,13 +13,25 @@ import {
 } from "@konopskidev/ui/components/dialog";
 import { Input } from "@konopskidev/ui/components/input";
 import { Label } from "@konopskidev/ui/components/label";
+import { toast } from "@konopskidev/ui/components/sonner";
 import { Textarea } from "@konopskidev/ui/components/textarea";
 import { WORKSPACE_DESCRIPTION_MAX, WORKSPACE_NAME_MAX } from "@v2/capabilities";
-import { useActionState, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 import { createWorkspaceAction } from "../workspaces/actions";
+import type { CreateWorkspaceFormState } from "../workspaces/actions";
 
-const EMPTY_STATE: { error: string | null } = { error: null };
+import { routes } from "@/src/routes";
+import { ErrorText } from "@/src/ui/errors/ErrorText";
+import { initialFormState } from "@/src/ui/forms/formState";
+import { useFormAction } from "@/src/ui/forms/useFormAction";
+
+const EMPTY_STATE: CreateWorkspaceFormState = initialFormState({
+  name: "",
+  description: "",
+  workspaceId: null,
+});
 
 export function CreateWorkspaceDialog({ children = "New workspace", ...buttonProps }: ButtonProps) {
   const [open, setOpen] = useState(false);
@@ -34,14 +45,25 @@ export function CreateWorkspaceDialog({ children = "New workspace", ...buttonPro
         <DialogHeader>
           <DialogTitle>Create a new workspace</DialogTitle>
         </DialogHeader>
-        {!!open && <CreateWorkspaceForm />}
+        {!!open && <CreateWorkspaceForm onCreated={() => setOpen(false)} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function CreateWorkspaceForm() {
-  const [state, formAction, pending] = useActionState(createWorkspaceAction, EMPTY_STATE);
+function CreateWorkspaceForm({ onCreated }: { onCreated: () => void }) {
+  const router = useRouter();
+  const [state, formAction, pending] = useFormAction(
+    createWorkspaceAction,
+    EMPTY_STATE,
+    (result) => {
+      const { name, workspaceId } = result.values;
+      if (workspaceId === null) return;
+      toast.success(`Created workspace “${name}”.`, { id: `workspace-create:${workspaceId}` });
+      onCreated();
+      router.push(routes.workspace(workspaceId));
+    },
+  );
 
   return (
     <form action={formAction} className="stack">
@@ -52,6 +74,7 @@ function CreateWorkspaceForm() {
           name="name"
           maxLength={WORKSPACE_NAME_MAX}
           placeholder="Activation plan"
+          defaultValue={state.values.name}
           required
           autoFocus
         />
@@ -67,14 +90,11 @@ function CreateWorkspaceForm() {
           rows={3}
           maxLength={WORKSPACE_DESCRIPTION_MAX}
           placeholder="What is this workspace for?"
+          defaultValue={state.values.description}
         />
       </div>
 
-      {state.error !== null && (
-        <Alert variant="destructive">
-          <AlertDescription>{state.error}</AlertDescription>
-        </Alert>
-      )}
+      <ErrorText>{state.error}</ErrorText>
 
       <DialogFooter>
         <DialogClose asChild>

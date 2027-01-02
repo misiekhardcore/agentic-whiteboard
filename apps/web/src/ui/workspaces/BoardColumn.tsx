@@ -12,12 +12,10 @@ export function BoardColumn({
   status,
   label,
   workspaces,
-  onError,
 }: {
   status: WorkspaceStatus;
   label: string;
   workspaces: WorkspaceCardWorkspace[];
-  onError: (message: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
 
@@ -40,7 +38,7 @@ export function BoardColumn({
       >
         <ul className="flex min-h-24 flex-col gap-3">
           {workspaces.map((workspace) => (
-            <SortableWorkspaceCard key={workspace.id} workspace={workspace} onError={onError} />
+            <SortableWorkspaceCard key={workspace.id} workspace={workspace} />
           ))}
           {workspaces.length === 0 && (
             <li className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">

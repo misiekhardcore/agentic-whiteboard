@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { signUp } from "./support";
+import { queryDb, signUp, toast } from "./support";
 
-async function createWorkspace(page: Page, name: string): Promise<void> {
+async function createWorkspace(page: Page, name: string): Promise<string> {
   await page.goto("/workspaces");
   await page.getByRole("button", { name: "New workspace", exact: true }).click();
 
@@ -12,7 +12,11 @@ async function createWorkspace(page: Page, name: string): Promise<void> {
   await dialog.getByRole("button", { name: "Create workspace" }).click();
 
   await page.waitForURL(/\/workspaces\/[^/]+$/);
+  await expect(toast(page, `Created workspace “${name}”.`)).toBeVisible();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  const id = new URL(page.url()).pathname.split("/").at(-1);
+  if (id === undefined || id.length === 0) throw new Error("The workspace URL has no id.");
+  return id;
 }
 
 function boardCard(page: Page, name: string): Locator {
@@ -111,6 +115,34 @@ test("a card dropped on another column stays there after a reload", async ({ pag
   await page.reload();
   await expect(page.getByTestId("workspace-board")).toBeVisible();
   expect(await cardNames(page, "Planning")).toContain("Drop alpha");
+});
+
+test("a refused board move shows one error toast and no refusal card", async ({ page }) => {
+  await signUp(page, "Refusal person");
+  const workspaceId = await createWorkspace(page, "Refused card");
+
+  await page.getByRole("link", { name: "← All workspaces" }).click();
+  await page.waitForURL((url) => url.pathname === "/workspaces");
+  await expect(
+    column(page, "Planning").getByRole("heading", { name: "Refused card" }),
+  ).toBeVisible();
+  await queryDb("update workspace set archived_at = now() where id = $1", [workspaceId]);
+
+  await dragOnto(page, boardCard(page, "Refused card"), column(page, "In progress"));
+
+  const notifications = page.getByRole("region", { name: /Notifications/i });
+  await expect(
+    toast(
+      page,
+      "Could not move “Refused card”: This workspace is archived, so its card cannot move.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("The card did not move.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Dismiss" })).toHaveCount(0);
+  await expect(page.getByTestId("workspace-board")).toHaveAttribute("data-busy", "false");
+
+  await dragOnto(page, boardCard(page, "Refused card"), column(page, "In progress"));
+  await expect(notifications.getByText(/This workspace is archived/)).toHaveCount(1);
 });
 
 test("a person archives a card from the board, restores it from the archive page and deletes it", async ({

@@ -27,12 +27,10 @@ export function WorkspaceCard({
   workspace,
   showStage = true,
   as: Wrapper = "li",
-  onError,
 }: {
   workspace: WorkspaceCardWorkspace;
   showStage?: boolean;
   as?: "li" | "div";
-  onError?: (message: string) => void;
 }) {
   const archived = (workspace.archivedAt ?? null) !== null;
   const timestamp = archived
@@ -55,7 +53,7 @@ export function WorkspaceCard({
           </p>
         </div>
 
-        <WorkspaceCardMenu workspace={workspace} onError={onError} />
+        <WorkspaceCardMenu workspace={workspace} />
       </div>
 
       <p className="text-xs text-muted-foreground">{timestamp}</p>

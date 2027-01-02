@@ -6,13 +6,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { WorkspaceCard } from "./WorkspaceCard";
 import type { WorkspaceCardWorkspace } from "./WorkspaceCard";
 
-export function SortableWorkspaceCard({
-  workspace,
-  onError,
-}: {
-  workspace: WorkspaceCardWorkspace;
-  onError: (message: string) => void;
-}) {
+export function SortableWorkspaceCard({ workspace }: { workspace: WorkspaceCardWorkspace }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: workspace.id,
   });
@@ -25,7 +19,7 @@ export function SortableWorkspaceCard({
       {...attributes}
       {...listeners}
     >
-      <WorkspaceCard workspace={workspace} showStage={false} as="div" onError={onError} />
+      <WorkspaceCard workspace={workspace} showStage={false} as="div" />
     </li>
   );
 }
