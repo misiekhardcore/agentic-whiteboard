@@ -54,8 +54,8 @@ export const passwordChange = defineCapability<
     }
 
     if (outcome === "wrong-password") {
-      return refusal("invalid-input", "That current password is not right.", {
-        fieldErrors: { currentPassword: "That current password is not right." },
+      return refusal("invalid-input", {
+        currentPassword: "That current password is not right.",
       });
     }
 

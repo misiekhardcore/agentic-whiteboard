@@ -50,8 +50,8 @@ export const billingCheckout = defineCapability<
     }
 
     if (!plan.audiences.includes(billing.owner.ownerType)) {
-      return refusal("invalid-input", `${plan.name} is not available for this organization.`, {
-        fieldErrors: { planId: `${plan.name} is not available for this organization.` },
+      return refusal("invalid-input", {
+        planId: `${plan.name} is not available for this organization.`,
       });
     }
 
@@ -71,7 +71,7 @@ export const billingCheckout = defineCapability<
       requested: input.seats,
     });
     if (!seats.ok) {
-      return refusal("forbidden", seats.error, { fieldErrors: { seats: seats.error } });
+      return refusal("forbidden", { seats: seats.error });
     }
 
     try {

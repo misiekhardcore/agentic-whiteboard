@@ -67,8 +67,8 @@ export const preferencesUpdate = defineCapability<
     const readAloudVoice = input.readAloudVoice;
 
     if (timeZone !== undefined && !knownTimeZone(timeZone)) {
-      return refusal("invalid-input", "Choose a time zone the browser knows.", {
-        fieldErrors: { timeZone: "Choose a time zone the browser knows." },
+      return refusal("invalid-input", {
+        timeZone: "Choose a time zone the browser knows.",
       });
     }
 
