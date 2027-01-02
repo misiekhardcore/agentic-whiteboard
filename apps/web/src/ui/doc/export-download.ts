@@ -78,7 +78,7 @@ async function fetchExport(
     });
     return { response };
   } catch {
-    if (signal?.aborted === true) return { outcome: { state: "cancelled" } };
+    if (signal?.aborted) return { outcome: { state: "cancelled" } };
     return { outcome: { state: "failed", message: CONNECTION_REFUSED } };
   }
 }
@@ -123,7 +123,7 @@ async function downloadDocument({
   try {
     blob = await response.blob();
   } catch {
-    if (signal?.aborted === true) return { state: "cancelled" };
+    if (signal?.aborted) return { state: "cancelled" };
     return { state: "failed", message: CONNECTION_REFUSED };
   }
 
@@ -171,7 +171,7 @@ async function downloadCanvas({
 
   const descriptor = descriptorOf(await response.json().catch(() => null));
   if (descriptor === null) return { state: "failed", message: UNAVAILABLE };
-  if (signal?.aborted === true) return { state: "cancelled" };
+  if (signal?.aborted) return { state: "cancelled" };
   if (renderSvg === undefined) return { state: "failed", message: UNAVAILABLE };
 
   let canvas: string | null;
@@ -180,7 +180,7 @@ async function downloadCanvas({
   } catch {
     return { state: "failed", message: UNAVAILABLE };
   }
-  if (signal?.aborted === true) return { state: "cancelled" };
+  if (signal?.aborted) return { state: "cancelled" };
 
   const svg = nameCanvasSvg(canvas, descriptor.title, descriptor.archived);
   save(new Blob([svg], { type: "image/svg+xml" }), descriptor.filename);
