@@ -170,6 +170,7 @@ export function WorkspaceHeader({
 
       <ShareWorkspaceDialog
         workspaceId={workspaceId}
+        workspaceName={title}
         link={shareLink}
         open={shareOpen}
         onOpenChange={setShareOpen}

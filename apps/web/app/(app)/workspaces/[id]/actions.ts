@@ -19,9 +19,18 @@ import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
 import { shareLinkView } from "@/src/server/workspace-share";
 import type { WorkspaceShareLink } from "@/src/server/workspace-share";
+import { failedFormState, initialFormState } from "@/src/ui/forms/formState";
+import type { FormState } from "@/src/ui/forms/formState";
 
-export type ShareActionResult =
-  { ok: true; link: WorkspaceShareLink | null } | { ok: false; error: string };
+export type ShareFormState = FormState<{
+  workspaceId: string;
+  link: WorkspaceShareLink | null;
+}>;
+
+function field(formData: FormData, name: string): string {
+  const value = formData.get(name);
+  return typeof value === "string" ? value.trim() : "";
+}
 
 export async function setArchivedAction(workspaceId: string, archived: boolean): Promise<void> {
   const session = await requireActor();
@@ -57,35 +66,41 @@ export async function deleteWorkspaceAction(workspaceId: string): Promise<void> 
 }
 
 export async function createWorkspaceShareLinkAction(
-  workspaceId: string,
-): Promise<ShareActionResult> {
+  _previous: ShareFormState,
+  formData: FormData,
+): Promise<ShareFormState> {
+  const workspaceId = field(formData, "workspaceId");
+  const values = { workspaceId, link: null };
   const session = await requireActor();
-  if (session === null) return { ok: false, error: "Sign in to share this workspace." };
+  if (session === null) return failedFormState(values, "Sign in to share this workspace.");
 
   const result = await invoke(workspaceShareCreate, capabilityContext(session, await headers()), {
     workspaceId,
   });
 
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) return failedFormState(values, result.error, result.fieldErrors);
 
   revalidatePath(routes.workspace(workspaceId));
-  return { ok: true, link: shareLinkView(result.link) };
+  return initialFormState({ workspaceId, link: shareLinkView(result.link) });
 }
 
 export async function revokeWorkspaceShareLinkAction(
-  workspaceId: string,
-): Promise<ShareActionResult> {
+  _previous: ShareFormState,
+  formData: FormData,
+): Promise<ShareFormState> {
+  const workspaceId = field(formData, "workspaceId");
+  const values = { workspaceId, link: null };
   const session = await requireActor();
-  if (session === null) return { ok: false, error: "Sign in to share this workspace." };
+  if (session === null) return failedFormState(values, "Sign in to share this workspace.");
 
   const result = await invoke(workspaceShareRevoke, capabilityContext(session, await headers()), {
     workspaceId,
   });
 
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) return failedFormState(values, result.error, result.fieldErrors);
 
   revalidatePath(routes.workspace(workspaceId));
-  return { ok: true, link: null };
+  return initialFormState({ workspaceId, link: null });
 }
 
 export async function updateWorkspaceAction(

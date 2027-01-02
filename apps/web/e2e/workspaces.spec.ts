@@ -2,9 +2,11 @@ import { expect, test } from "@playwright/test";
 
 import {
   enterDemoWorkspace,
+  formError,
   joinDemoOrganization,
   setActiveDemoOrganization,
   signUp,
+  toast,
 } from "./support";
 
 test("the index creates a named workspace from a dialog and lands in it", async ({ page }) => {
@@ -20,6 +22,7 @@ test("the index creates a named workspace from a dialog and lands in it", async 
   await page.getByRole("button", { name: "Create workspace" }).click();
   await page.waitForURL(/\/workspaces\/[^/]+$/);
 
+  await expect(toast(page, "Created workspace “Onboarding plan”.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Onboarding plan" })).toBeVisible();
 
   await page.getByRole("link", { name: "← All workspaces" }).click();
@@ -95,6 +98,7 @@ test("the free plan refuses a fourth workspace and a delete frees a slot", async
     await page.getByLabel("Workspace name").fill(name);
     await page.getByRole("button", { name: "Create workspace" }).click();
     await page.waitForURL(/\/workspaces\/[^/]+$/);
+    await expect(toast(page, `Created workspace “${name}”.`)).toBeVisible();
     await expect(page.getByRole("heading", { name })).toBeVisible();
   }
 
@@ -109,12 +113,13 @@ test("the free plan refuses a fourth workspace and a delete frees a slot", async
 
   await page.goto("/workspaces");
   await page.getByRole("button", { name: "New workspace", exact: true }).click();
-  await page.getByLabel("Workspace name").fill("Fourth plan");
-  await page.getByRole("button", { name: "Create workspace" }).click();
-  await expect(
-    page.getByText("This organization has 3 of 3 workspaces on the Free plan.", { exact: false }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  const dialog = page.getByRole("dialog", { name: "Create a new workspace" });
+  await dialog.getByLabel("Workspace name").fill("Fourth plan");
+  await dialog.getByRole("button", { name: "Create workspace" }).click();
+  await expect(formError(dialog)).toContainText(
+    "This organization has 3 of 3 workspaces on the Free plan.",
+  );
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("link", { name: /Fourth plan/ })).toHaveCount(0);
 
   await page.getByRole("link", { name: /Second plan/ }).click();
@@ -134,6 +139,7 @@ test("the free plan refuses a fourth workspace and a delete frees a slot", async
   await page.getByLabel("Workspace name").fill("Fourth plan");
   await page.getByRole("button", { name: "Create workspace" }).click();
   await page.waitForURL(/\/workspaces\/[^/]+$/);
+  await expect(toast(page, "Created workspace “Fourth plan”.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Fourth plan" })).toBeVisible();
 
   await page.goto("/workspaces");

@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { createWorkspaceFromIndex, queryDb, signUp, upgradePersonalToPro } from "./support";
+import { createWorkspaceFromIndex, queryDb, signUp, toast, upgradePersonalToPro } from "./support";
 
 const PNG_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
@@ -105,10 +105,9 @@ test("a Free plan refuses a share link; Pro creates and copies one, and it survi
   let dialog = await openShareDialog(page);
   await expect(dialog).toContainText("Not shared");
   await dialog.getByRole("button", { name: "Create link" }).click();
-  await expect(dialog.getByRole("alert")).toContainText(
-    "Share links are not included in the Free plan",
-  );
-  await expect(dialog.getByRole("alert")).toContainText("/dashboard/billing");
+  await expect(toast(page, /Share links are not included in the Free plan/)).toBeVisible();
+  await expect(toast(page, /\/dashboard\/billing/)).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
   expect(
     await queryDb("select workspace_id from workspace_share_link where workspace_id = $1", [
       workspaceId,
@@ -121,9 +120,23 @@ test("a Free plan refuses a share link; Pro creates and copies one, and it survi
   dialog = await openShareDialog(page);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await dialog.getByRole("button", { name: "Create link" }).click();
+  await expect(toast(page, "Created a share link for “Share plan”.")).toBeVisible();
   await expect(dialog).toContainText(`Shared · created by ${person.name}`);
   await dialog.getByRole("button", { name: "Copy link" }).click();
   await expect(dialog).toContainText("Copied");
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
+      value: () => Promise.reject(new Error("clipboard is blocked")),
+    });
+  });
+  await dialog.getByRole("button", { name: "Copy link" }).click();
+  await expect(
+    toast(
+      page,
+      "The link for “Share plan” could not be copied. Copy it from the address bar instead.",
+    ),
+  ).toBeVisible();
   const token = await shareToken(workspaceId);
 
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
@@ -320,6 +333,7 @@ test("revoking a link closes a page that is already open and answers 404 on its 
   const { person, workspaceId } = await createPaidWorkspace(page, "Revoke room");
   let dialog = await openShareDialog(page);
   await dialog.getByRole("button", { name: "Create link" }).click();
+  await expect(toast(page, "Created a share link for “Revoke room”.")).toBeVisible();
   await expect(dialog).toContainText(`Shared · created by ${person.name}`);
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   const token = await shareToken(workspaceId);
@@ -334,6 +348,7 @@ test("revoking a link closes a page that is already open and answers 404 on its 
     dialog = await openShareDialog(page);
     await expect(dialog).toContainText(`Shared · created by ${person.name}`);
     await dialog.getByRole("button", { name: "Revoke" }).click();
+    await expect(toast(page, "Revoked the share link for “Revoke room”.")).toBeVisible();
     await expect(dialog).toContainText("Not shared");
     await expect(dialog.getByRole("button", { name: "Create link" })).toBeVisible();
     expect(

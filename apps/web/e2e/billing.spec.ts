@@ -4,7 +4,13 @@ import { DEFAULT_PLAN_ID, PLANS, planById } from "@v2/capabilities";
 import { formatCreditsPerMonth, formatPrice } from "../src/ui/billing/formatPlan";
 
 import { deliverWebhook, E2E_PRICE_IDS, subscriptionUpdatedEvent } from "./billing-webhook";
-import { joinDemoOrganization, queryDb, setActiveDemoOrganization, signUp } from "./support";
+import {
+  formError,
+  joinDemoOrganization,
+  queryDb,
+  setActiveDemoOrganization,
+  signUp,
+} from "./support";
 
 const free = planById(DEFAULT_PLAN_ID);
 
@@ -82,6 +88,29 @@ test("a delivery whose signature does not match is refused and writes nothing", 
 
   expect(response.status()).toBe(400);
   expect(await queryDb(`select event_id from billing_event where event_id = $1`, [id])).toEqual([]);
+});
+
+test("a checkout refusal stays inline in the plan form", async ({ page }) => {
+  await signUp(page, "Bella Refusal");
+  await page.goto("/dashboard/billing");
+  await page.waitForFunction(() => {
+    const input = document.querySelector('input[name="planId"]');
+    return (
+      input !== null && Object.getOwnPropertyNames(input).some((key) => key.startsWith("__react"))
+    );
+  });
+  await page.waitForLoadState("networkidle");
+
+  const form = page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Upgrade", exact: true }) })
+    .first();
+  await form.locator('input[name="planId"]').evaluate((input) => {
+    if (input instanceof HTMLInputElement) input.value = "missing-plan";
+  });
+  await form.getByRole("button", { name: "Upgrade", exact: true }).click();
+
+  await expect(formError(form)).toContainText("Choose a plan.");
 });
 
 test("a member reads the plan but is offered no controls", async ({ page }) => {
