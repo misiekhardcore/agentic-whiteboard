@@ -3,11 +3,14 @@ import type { Page } from "@playwright/test";
 
 import {
   PASSWORD,
+  expectFieldError,
+  formError,
   joinDemoOrganization,
   queryDb,
   setActiveDemoOrganization,
   signIn,
   signUp,
+  toast,
 } from "./support";
 
 const PNG_BASE64 =
@@ -40,7 +43,7 @@ test("a person renames themselves and the name reaches the header, the members l
   await expect(page.getByRole("navigation", { name: "Settings sections" })).toBeVisible();
   await page.getByLabel("Display name").fill("Ada New");
   await saveProfile(page);
-  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await expect(toast(page, "Profile saved.")).toBeVisible();
 
   await expect(page.getByRole("button", { name: "Organization menu" })).toContainText("Ada New");
 
@@ -68,7 +71,7 @@ test("a picture uploads, shows in the header, survives a reload and leaves the i
     .getByLabel("Picture")
     .setInputFiles({ name: "portrait.png", mimeType: "image/png", buffer: png() });
   await saveProfile(page);
-  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await expect(toast(page, "Profile saved.")).toBeVisible();
 
   const organizationMenu = page.getByRole("button", { name: "Organization menu" });
   await expect(organizationMenu.locator("img")).toHaveAttribute("src", /^\/api\/media\//);
@@ -87,7 +90,7 @@ test("a picture uploads, shows in the header, survives a reload and leaves the i
 
   await page.getByLabel("Remove the current picture").check();
   await saveProfile(page);
-  await expect(page.getByText("Profile saved.")).toBeVisible();
+  await expect(toast(page, "Profile saved.")).toBeVisible();
   await expect(organizationMenu.locator("img")).toHaveCount(0);
   await expect(page.getByText("No picture yet; your initials stand in.")).toBeVisible();
 
@@ -111,9 +114,12 @@ test("a file that is not an image is refused with the types the app can show, an
   });
   await saveProfile(page);
 
-  await expect(
-    page.getByText("Choose an image the app can show: PNG, JPEG, GIF, WebP or AVIF."),
-  ).toBeVisible();
+  const profileForm = page
+    .locator("form")
+    .filter({ has: page.getByRole("button", { name: "Save profile" }) });
+  await expect(formError(profileForm)).toContainText(
+    "Choose an image the app can show: PNG, JPEG, GIF, WebP or AVIF.",
+  );
 
   const rows = await queryDb<{ image: string | null }>(
     `select image from "user" where email = $1`,
@@ -131,7 +137,7 @@ test("the theme lands on the document, survives a reload and is saved on the per
   await pickOption(page, "Theme", "Dark");
   await page.getByLabel("Time zone").fill("Europe/Warsaw");
   await page.getByRole("button", { name: "Save preferences" }).click();
-  await expect(page.getByText("Preferences saved.")).toBeVisible();
+  await expect(toast(page, "Preferences saved.")).toBeVisible();
 
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   expect(await page.evaluate(() => window.localStorage.getItem("theme"))).toBe("dark");
@@ -155,7 +161,7 @@ test("a saved theme paints on a browser that never chose one", async ({ page, br
 
   await pickOption(page, "Theme", "Dark");
   await page.getByRole("button", { name: "Save preferences" }).click();
-  await expect(page.getByText("Preferences saved.")).toBeVisible();
+  await expect(toast(page, "Preferences saved.")).toBeVisible();
 
   const otherContext = await browser.newContext();
   const otherPage = await otherContext.newPage();
@@ -192,7 +198,7 @@ test("changing the password needs the current one, ends the other session and ke
     await page.getByLabel("New password", { exact: true }).fill(newPassword);
     await page.getByLabel("Confirm the new password").fill(newPassword);
     await page.getByRole("button", { name: "Change password" }).click();
-    await expect(page.getByText("That current password is not right.")).toBeVisible();
+    await expectFieldError(page, "Current password", "That current password is not right.");
 
     const untouched = await queryDb<{ sessions: number }>(
       `select count(*)::int as sessions
@@ -207,7 +213,7 @@ test("changing the password needs the current one, ends the other session and ke
     await page.getByLabel("New password", { exact: true }).fill(newPassword);
     await page.getByLabel("Confirm the new password").fill(newPassword);
     await page.getByRole("button", { name: "Change password" }).click();
-    await expect(page.getByText("Password changed. Every other session has ended.")).toBeVisible();
+    await expect(toast(page, "Password changed. Every other session has ended.")).toBeVisible();
 
     await otherPage.goto("/workspaces");
     await otherPage.waitForURL((url) => url.pathname === "/sign-in");

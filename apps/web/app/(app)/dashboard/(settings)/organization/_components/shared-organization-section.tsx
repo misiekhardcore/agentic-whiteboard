@@ -51,6 +51,7 @@ export function SharedOrganizationSection({
         </CardHeader>
         <CardContent>
           <OrganizationForm
+            organizationId={view.organization.id}
             name={view.organization.name}
             logo={view.organization.logo}
             address={view.organization.slug}
@@ -91,12 +92,15 @@ export function SharedOrganizationSection({
                     {touchable ? (
                       <ChangeRoleForm
                         memberId={member.memberId}
+                        email={member.email}
                         role={member.role === "admin" ? "admin" : "member"}
                       />
                     ) : (
                       <Badge variant="secondary">{member.role}</Badge>
                     )}
-                    {!!touchable && <RemoveMemberForm memberId={member.memberId} />}
+                    {!!touchable && (
+                      <RemoveMemberForm memberId={member.memberId} email={member.email} />
+                    )}
                   </div>
                 </li>
               );

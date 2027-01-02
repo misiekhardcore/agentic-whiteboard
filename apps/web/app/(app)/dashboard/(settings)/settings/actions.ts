@@ -20,6 +20,12 @@ import {
   updatePreferences,
   updateProfile,
 } from "@/src/server/settings";
+import {
+  EMPTY_FORM_VALUES,
+  failedFormState,
+  initialFormState,
+  refusedFormState,
+} from "@/src/ui/forms/formState";
 import { BROWSER_DEFAULT_VOICE } from "@/src/ui/speech/read-aloud";
 
 function field(formData: FormData, name: string): string {
@@ -46,10 +52,10 @@ export async function updateProfileAction(
 
   const result = await updateProfile({ ...profile, session, headers: await headers() });
 
-  if (!result.ok) return { error: result.error };
+  if (!result.ok) return refusedFormState({ name }, result);
 
   refresh();
-  return { error: null, notice: result.notice };
+  return initialFormState({ name });
 }
 
 export async function updatePreferencesAction(
@@ -77,10 +83,10 @@ export async function updatePreferencesAction(
 
   const result = await updatePreferences({ preferences, session, headers: await headers() });
 
-  if (!result.ok) return { error: result.error, values };
+  if (!result.ok) return refusedFormState(values, result);
 
   refresh();
-  return { error: null, notice: result.notice, values: result.preferences };
+  return initialFormState(result.preferences);
 }
 
 export async function changePasswordAction(
@@ -95,10 +101,13 @@ export async function changePasswordAction(
   const confirmPassword = field(formData, "confirmPassword");
 
   if (currentPassword.length === 0 || newPassword.length === 0) {
-    return { error: "Enter your current password and a new one." };
+    return failedFormState(EMPTY_FORM_VALUES, "Enter your current password and a new one.");
   }
   if (newPassword !== confirmPassword) {
-    return { error: "The new password and its confirmation do not match." };
+    return failedFormState(
+      EMPTY_FORM_VALUES,
+      "The new password and its confirmation do not match.",
+    );
   }
 
   const result = await changePassword({
@@ -108,7 +117,11 @@ export async function changePasswordAction(
     headers: await headers(),
   });
 
-  return result.ok ? { error: null, notice: result.notice } : { error: result.error };
+  if (!result.ok) {
+    return refusedFormState(EMPTY_FORM_VALUES, result);
+  }
+
+  return initialFormState(EMPTY_FORM_VALUES);
 }
 
 export async function signOutEverywhereAction(): Promise<void> {
