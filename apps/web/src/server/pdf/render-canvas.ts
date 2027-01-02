@@ -148,7 +148,7 @@ function wrapLine(line: string, maxChars: number): string[] {
 
 function measuredSvgText(html: string, opts: TLMeasureTextOpts): TLMeasuredTextSize {
   const text = measurementText(html);
-  const charWidth = Math.max(1, opts.fontSize * 0.55);
+  const charWidth = Math.max(1, opts.fontSize * 0.65);
   const maxChars =
     opts.maxWidth === null
       ? Number.POSITIVE_INFINITY

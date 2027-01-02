@@ -181,6 +181,34 @@ describe("the canvas SVG renderer", () => {
     expect(svg).toContain("<path");
   }, 30_000);
 
+  it("reserves enough width for auto-sized handwritten text", async () => {
+    const labeled: CanvasContent = {
+      shapes: [
+        shape("label", "text", 0, 0, {
+          color: "black",
+          richText: {
+            type: "doc",
+            content: [
+              { type: "paragraph", content: [{ type: "text", text: "Canvas SVG sample" }] },
+            ],
+          },
+        }),
+      ],
+      bindings: [],
+    };
+
+    const svg = await svgOf(
+      await renderCanvasSvg({ title: "Labeled board", archived: false, canvas: labeled }),
+    );
+    const width =
+      /<foreignObject[^>]*width="([0-9.]+)"[^>]*>[^<]*<div[^>]*>.*?Canvas SVG sample/.exec(
+        svg,
+      )?.[1];
+
+    expect(width).toBeDefined();
+    expect(Number(width)).toBeGreaterThan(250);
+  }, 30_000);
+
   it("produces the same file bytes for unchanged shapes", async () => {
     const input = {
       title: "Product brief",
