@@ -15,6 +15,7 @@ import { DocToolbar } from "./DocToolbar";
 import { apiClient, apiOutcome } from "@/src/api/client";
 import { contentReadOnly } from "@/src/ui/content/access";
 import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
+import { downloadDocument } from "@/src/ui/doc/document-download";
 import { SurfaceExportMenu } from "@/src/ui/doc/SurfaceExportMenu";
 
 export function DocRoom({ initialConnection }: { initialConnection: DocConnection }) {
@@ -134,7 +135,10 @@ export function DocRoom({ initialConnection }: { initialConnection: DocConnectio
         readOnly={connectionReadOnly}
         shared={access.kind === "share"}
       />
-      <SurfaceExportMenu workspaceId={workspaceId} surface="document" />
+      <SurfaceExportMenu
+        surface="document"
+        download={(signal) => downloadDocument({ workspaceId, signal })}
+      />
     </>
   );
 

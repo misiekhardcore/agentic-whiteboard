@@ -2,19 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { downloadExport } from "./export-download";
-import type { CanvasSvgRender, ExportSurface } from "./export-download";
+import type { ExportOutcome, ExportSurface } from "./export-download";
 import { SurfaceExportControl } from "./SurfaceExportControl";
 import type { ExportViewState } from "./SurfaceExportControl";
 
 export function SurfaceExportMenu({
-  workspaceId,
   surface,
-  renderSvg,
+  download,
 }: {
-  workspaceId: string;
   surface: ExportSurface;
-  renderSvg?: CanvasSvgRender;
+  download: (signal: AbortSignal) => Promise<ExportOutcome>;
 }) {
   const [state, setState] = useState<ExportViewState>({ kind: "idle" });
   const active = useRef<AbortController | null>(null);
@@ -32,12 +29,7 @@ export function SurfaceExportMenu({
     active.current = controller;
     setState({ kind: "exporting" });
 
-    const outcome = await downloadExport({
-      workspaceId,
-      surface,
-      signal: controller.signal,
-      renderSvg,
-    });
+    const outcome = await download(controller.signal);
 
     if (active.current !== controller) return;
     active.current = null;

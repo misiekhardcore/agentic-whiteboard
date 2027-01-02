@@ -22,6 +22,7 @@ import { CommentComposer } from "@/src/ui/comments/CommentComposer";
 import { contentReadOnly } from "@/src/ui/content/access";
 import { useContentAccess } from "@/src/ui/content/ContentAccessContext";
 import { canvasTokenRequest } from "@/src/ui/content/endpoints";
+import { downloadCanvas } from "@/src/ui/doc/canvas-download";
 import { SurfaceExportMenu } from "@/src/ui/doc/SurfaceExportMenu";
 import { ErrorText } from "@/src/ui/errors/ErrorText";
 import { IconButton } from "@/src/ui/IconButton";
@@ -111,13 +112,18 @@ export function CanvasBoard() {
           shared={access.kind === "share"}
         />
         <SurfaceExportMenu
-          workspaceId={workspaceId}
           surface="canvas"
-          renderSvg={async () => {
-            if (editor === null) throw new Error("The canvas is not ready yet.");
-            const result = await editor.getSvgString([]);
-            return result === undefined ? null : result.svg;
-          }}
+          download={(signal) =>
+            downloadCanvas({
+              workspaceId,
+              signal,
+              renderSvg: async () => {
+                if (editor === null) throw new Error("The canvas is not ready yet.");
+                const result = await editor.getSvgString([]);
+                return result === undefined ? null : result.svg;
+              },
+            })
+          }
         />
       </div>
       <div ref={setContainer} className="relative isolate h-[70dvh] min-h-[24rem] w-full">

@@ -15,7 +15,6 @@ type InlineRun = {
   code: boolean;
 };
 
-const FIXED_DATE = new Date(0);
 const BUFFER_LIMIT = 64 * 1024;
 const HEADING_SIZES: Record<number, number> = { 1: 20, 2: 16, 3: 14, 4: 12.5, 5: 12, 6: 11 };
 const INK = "#111827";
@@ -30,8 +29,6 @@ function renderPdf(
     info: {
       Producer: "WorkspAIce",
       Creator: "WorkspAIce",
-      CreationDate: FIXED_DATE,
-      ModDate: FIXED_DATE,
       ...options.info,
     },
   });
