@@ -72,6 +72,17 @@ describe("WorkspaceIndex", () => {
     expect(text.indexOf("First card")).toBeLessThan(text.indexOf("Second card"));
   });
 
+  it("renders no refusal card and no Dismiss button; refusals belong to toasts", () => {
+    const markup = renderToStaticMarkup(
+      <ChangesProvider>
+        <WorkspaceIndex workspaces={[card("1", "Alpha plan", "PLANNING")]} />
+      </ChangesProvider>,
+    );
+
+    expect(markup).not.toContain("The card did not move.");
+    expect(markup).not.toContain("Dismiss");
+  });
+
   it("keeps the search box and the count line", () => {
     const markup = renderToStaticMarkup(
       <ChangesProvider>

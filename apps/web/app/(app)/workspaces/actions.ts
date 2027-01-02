@@ -16,30 +16,49 @@ import { redirect } from "next/navigation";
 import { routes, signInPath } from "@/src/routes";
 import { capabilityContext } from "@/src/server/capability-context";
 import { requireActor } from "@/src/server/identity/actor";
+import { failedFormState, initialFormState } from "@/src/ui/forms/formState";
+import type { FormState } from "@/src/ui/forms/formState";
 
 export type CardActionResult = { ok: true } | { ok: false; error: string };
 
+export type CreateWorkspaceFormState = FormState<{
+  name: string;
+  description: string;
+  workspaceId: string | null;
+}>;
+
 export async function createWorkspaceAction(
-  _previous: { error: string | null },
+  _previous: CreateWorkspaceFormState,
   formData: FormData,
-): Promise<{ error: string | null }> {
+): Promise<CreateWorkspaceFormState> {
   const session = await requireActor();
   if (session === null) redirect(signInPath(routes.workspaces));
 
   const rawName = formData.get("name");
   const rawDescription = formData.get("description");
   const name = typeof rawName === "string" ? rawName.trim() : "";
+  const description = typeof rawDescription === "string" ? rawDescription.trim() : "";
+  const values = { name, description, workspaceId: null };
 
-  if (name === "") return { error: "Give the workspace a name." };
+  if (name === "") {
+    return failedFormState(values, "Give the workspace a name.");
+  }
 
   const result = await invoke(createWorkspace, capabilityContext(session, await headers()), {
     name,
-    description: typeof rawDescription === "string" ? rawDescription.trim() : "",
+    description,
   });
 
-  if (!result.ok) return { error: `The workspace could not be created: ${result.error}.` };
+  if (!result.ok) {
+    return failedFormState(
+      values,
+      `The workspace could not be created: ${result.error}.`,
+      result.fieldErrors,
+    );
+  }
 
-  redirect(routes.workspace(result.workspace.id));
+  revalidatePath(routes.workspaces);
+  return initialFormState({ name, description, workspaceId: result.workspace.id });
 }
 
 export async function moveWorkspaceAction(input: {

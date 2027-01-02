@@ -15,6 +15,9 @@ import { useActionState, useCallback, useMemo, useState, useTransition } from "r
 
 import { checkoutAction, portalAction } from "../actions";
 
+import { announceCheckoutComplete } from "@/src/ui/billing/announceCheckoutComplete";
+import { ErrorText } from "@/src/ui/errors/ErrorText";
+
 const EMPTY_FORM_STATE = { error: null, clientSecret: null };
 
 const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
@@ -35,7 +38,6 @@ export function UpgradeForm({
   const [open, setOpen] = useState(false);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [paid, setPaid] = useState(false);
   const [pending, startTransition] = useTransition();
   const [stripe] = useState(stripeInBrowser);
 
@@ -58,9 +60,9 @@ export function UpgradeForm({
   );
 
   const complete = useCallback(() => {
-    setPaid(true);
+    announceCheckoutComplete(planId, planName);
     setOpen(false);
-  }, []);
+  }, [planId, planName]);
 
   const options = useMemo(
     () => (clientSecret === null ? null : { clientSecret, onComplete: complete }),
@@ -76,16 +78,7 @@ export function UpgradeForm({
           {!!pending && <Spinner />}
           {buttonLabel}
         </Button>
-        {!!error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {!!paid && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Payment received. This page updates as soon as the provider confirms it.
-          </p>
-        )}
+        <ErrorText>{error}</ErrorText>
       </form>
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -127,11 +120,7 @@ export function ManageForm({ label = "Manage" }: { label?: string }) {
         {!!pending && <Spinner />}
         {buttonLabel}
       </Button>
-      {!!state.error && (
-        <p role="alert" className="text-sm text-destructive">
-          {state.error}
-        </p>
-      )}
+      <ErrorText>{state.error}</ErrorText>
     </form>
   );
 }

@@ -45,16 +45,6 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
           </p>
         </div>
 
-        {board.error !== null && (
-          <div role="status" className="card flex flex-col items-start gap-2 p-4 text-sm">
-            <p className="font-medium text-foreground">The card did not move.</p>
-            <p className="text-muted-foreground">{board.error}</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => board.setError(null)}>
-              Dismiss
-            </Button>
-          </div>
-        )}
-
         {board.visible.length === 0 ? (
           <div
             role="status"
@@ -81,7 +71,6 @@ export function WorkspaceIndex({ workspaces }: { workspaces: WorkspaceCardWorksp
                   status={status}
                   label={WORKSPACE_STATUS_LABELS[status]}
                   workspaces={board.filtered(status)}
-                  onError={board.setError}
                 />
               ))}
             </div>

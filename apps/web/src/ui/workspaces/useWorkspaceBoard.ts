@@ -9,6 +9,7 @@ import type {
   UniqueIdentifier,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { toast } from "@konopskidev/ui/components/sonner";
 import { CHANGE_KEYS, isWorkspaceStatus } from "@v2/contracts";
 import type { WorkspaceStatus } from "@v2/contracts";
 import { useEffect, useRef, useState } from "react";
@@ -27,7 +28,6 @@ export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[])
   const [columns, setColumns] = useState<WorkspaceColumns>(() => columnsOf(workspaces));
   const [knownWorkspaces, setKnownWorkspaces] = useState(workspaces);
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(0);
   const announce = useChangesDispatch();
   const columnsRef = useRef(columns);
@@ -125,7 +125,14 @@ export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[])
 
       if (!result.ok) {
         updateColumns(snapshot);
-        setError(result.error);
+        const name =
+          Object.values(snapshot)
+            .flat()
+            .find((workspace) => workspace.id === move.workspaceId)?.name ?? "the card";
+        toast.error(`Could not move “${name}”: ${result.error}`, {
+          id: `workspace-move:${move.workspaceId}`,
+          duration: Infinity,
+        });
       } else {
         setConfirmed((map) => new Map(map).set(move.workspaceId, move.status));
         announce([CHANGE_KEYS.workspaces, CHANGE_KEYS.workspace(move.workspaceId)]);
@@ -138,7 +145,6 @@ export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[])
   function handleDragStart(event: DragStartEvent): void {
     snapshotRef.current = columnsRef.current;
     setActiveId(event.active.id);
-    setError(null);
   }
 
   function handleDragOver(event: DragOverEvent): void {
@@ -238,8 +244,6 @@ export function useWorkspaceBoard(workspaces: readonly WorkspaceCardWorkspace[])
     columns,
     query,
     setQuery,
-    error,
-    setError,
     pending,
     sensors,
     announcements,

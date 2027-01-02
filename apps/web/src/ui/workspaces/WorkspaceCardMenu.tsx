@@ -6,6 +6,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@konopskidev/ui/components/dropdown-menu";
+import { toast } from "@konopskidev/ui/components/sonner";
 import { CHANGE_KEYS } from "@v2/contracts";
 import { Archive, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -22,17 +23,18 @@ import { IconButton } from "@/src/ui/IconButton";
 import { runAction } from "@/src/ui/runAction";
 import { useActionRunner } from "@/src/ui/useActionRunner";
 
-export function WorkspaceCardMenu({
-  workspace,
-  onError,
-}: {
-  workspace: WorkspaceCardWorkspace;
-  onError?: (message: string) => void;
-}) {
+export function WorkspaceCardMenu({ workspace }: { workspace: WorkspaceCardWorkspace }) {
   const announce = useChangesDispatch();
-  const { pending, run } = useActionRunner(onError);
+  const { pending, run } = useActionRunner(reportError);
   const [confirming, setConfirming] = useState(false);
   const archived = (workspace.archivedAt ?? null) !== null;
+
+  function reportError(message: string): void {
+    toast.error(`Could not change “${workspace.name}”: ${message}`, {
+      id: `workspace-card:${workspace.id}`,
+      duration: Infinity,
+    });
+  }
 
   function announceWorkspace(): void {
     announce([CHANGE_KEYS.workspaces, CHANGE_KEYS.workspace(workspace.id)]);
@@ -91,7 +93,7 @@ export function WorkspaceCardMenu({
           await runAction(
             () => deleteWorkspaceCardAction(workspace.id),
             announceWorkspace,
-            onError,
+            reportError,
           );
         }}
       />

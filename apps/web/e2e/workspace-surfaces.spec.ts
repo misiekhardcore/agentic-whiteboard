@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
-import { enterDemoWorkspace, signUp } from "./support";
+import { enterDemoWorkspace, signUp, toast } from "./support";
 
 const WIDE = { width: 1280, height: 900 };
 const NARROW = { width: 390, height: 844 };
@@ -199,6 +199,7 @@ async function createWorkspaceFrom(
   await dialog.getByRole("button", { name: "Create workspace" }).click();
 
   await page.waitForURL((url) => url.pathname.startsWith("/workspaces/"));
+  await expect(toast(page, `Created workspace “${name}”.`)).toBeVisible();
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.getByText("Untitled workspace")).toHaveCount(0);
 
