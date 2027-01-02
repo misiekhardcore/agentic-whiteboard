@@ -5,10 +5,10 @@ import { DOC_META_FIELD, DOC_REVISION_FIELD } from "@v2/contracts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as Y from "yjs";
 
+import { ConnectionLine } from "./ConnectionLine";
+import type { ConnectionStatus } from "./ConnectionLine";
 import { requestDocConnection } from "./doc-connection";
 import type { DocConnection } from "./doc-connection";
-import { DocConnectionLine } from "./DocConnectionLine";
-import type { DocConnectionStatus } from "./DocConnectionLine";
 import { DocSurface } from "./DocSurface";
 import { DocToolbar } from "./DocToolbar";
 
@@ -21,7 +21,7 @@ export function DocRoom({ initialConnection }: { initialConnection: DocConnectio
   const access = useContentAccess();
   const workspaceId = access.workspaceId;
   const ydoc = useMemo(() => new Y.Doc(), []);
-  const [status, setStatus] = useState<DocConnectionStatus>("connecting");
+  const [status, setStatus] = useState<ConnectionStatus>("connecting");
   const [connectionReadOnly, setConnectionReadOnly] = useState(
     contentReadOnly(access) || initialConnection.readOnly,
   );
@@ -109,7 +109,7 @@ export function DocRoom({ initialConnection }: { initialConnection: DocConnectio
     };
   }, [connectionReadOnly, save, status]);
 
-  const barSide = (
+  const statusRow = (
     <>
       <p className="doc-revision text-sm text-muted-foreground" data-testid="doc-revision">
         revision <span className="font-mono text-foreground">{revision ?? "—"}</span>
@@ -129,7 +129,7 @@ export function DocRoom({ initialConnection }: { initialConnection: DocConnectio
           The save was refused.
         </p>
       )}
-      <DocConnectionLine
+      <ConnectionLine
         status={status}
         readOnly={connectionReadOnly}
         shared={access.kind === "share"}
@@ -142,8 +142,8 @@ export function DocRoom({ initialConnection }: { initialConnection: DocConnectio
     return (
       <div className="flex flex-col">
         <div className="doc-bar flex flex-col gap-2 border-b border-border bg-muted/40 px-3 py-2">
-          <div className="doc-bar-side flex flex-wrap items-center justify-end gap-3">
-            {barSide}
+          <div className="doc-bar-status flex flex-wrap items-center justify-end gap-3">
+            {statusRow}
           </div>
           <div className="flex flex-wrap items-center gap-1">
             <DocToolbar editor={null} readOnly={connectionReadOnly} />
@@ -156,7 +156,7 @@ export function DocRoom({ initialConnection }: { initialConnection: DocConnectio
 
   return (
     <DocSurface ydoc={ydoc} readOnly={connectionReadOnly}>
-      {barSide}
+      {statusRow}
     </DocSurface>
   );
 }

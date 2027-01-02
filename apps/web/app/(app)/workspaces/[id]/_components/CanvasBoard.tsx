@@ -10,6 +10,8 @@ import { Tldraw, type Editor, type TLAssetStore } from "tldraw";
 import "tldraw/tldraw.css";
 
 import { CanvasToolbar } from "./CanvasToolbar";
+import { ConnectionLine } from "./ConnectionLine";
+import type { ConnectionStatus } from "./ConnectionLine";
 import { useCanvasAgentActions } from "./use-canvas-agent-actions";
 import { useCanvasComments } from "./use-canvas-comments";
 
@@ -34,6 +36,12 @@ const assets: TLAssetStore = {
 };
 
 const assetUrls = getAssetUrls({ baseUrl: "/tldraw" });
+
+function canvasConnectionStatus(store: ReturnType<typeof useSync>): ConnectionStatus {
+  if (store.status === "loading") return "connecting";
+  if (store.status === "synced-remote" && store.connectionStatus === "online") return "connected";
+  return "disconnected";
+}
 
 export function CanvasBoard() {
   const access = useContentAccess();
@@ -61,6 +69,7 @@ export function CanvasBoard() {
   }, [access, workspaceId]);
 
   const store = useSync({ uri: connect, assets });
+  const connectionStatus = canvasConnectionStatus(store);
   useCanvasAgentActions(editor, container, readOnly, agentActions);
   const comments = useCanvasComments({ workspaceId, editor, container });
   const commentsRef = useRef(comments);
@@ -95,11 +104,13 @@ export function CanvasBoard() {
 
   return (
     <div className="flex flex-col">
-      <div className="doc-bar flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2 sm:flex-nowrap">
-        <p className="text-sm font-medium">Canvas</p>
-        <div className="doc-bar-side flex shrink-0 items-center gap-3">
-          <SurfaceExportMenu workspaceId={workspaceId} surface="canvas" />
-        </div>
+      <div className="doc-bar flex items-center justify-end gap-3 border-b border-border bg-muted/40 px-3 py-2">
+        <ConnectionLine
+          status={connectionStatus}
+          readOnly={readOnly}
+          shared={access.kind === "share"}
+        />
+        <SurfaceExportMenu workspaceId={workspaceId} surface="canvas" />
       </div>
       <div ref={setContainer} className="relative isolate h-[70dvh] min-h-[24rem] w-full">
         {!!comments.commentsMode && (

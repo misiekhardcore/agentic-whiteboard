@@ -154,7 +154,9 @@ test("a signed-out visitor reads the shared document and canvas read-only, and o
   test.setTimeout(180_000);
 
   const { person, workspaceId, userId, memberId } = await createPaidWorkspace(page, "Shared room");
-  await expect(page.locator(".doc-status")).toHaveText("Live", { timeout: 30_000 });
+  await expect(
+    page.getByRole("region", { name: "Document" }).locator(".connection-status"),
+  ).toHaveText("Live", { timeout: 30_000 });
   const editor = page.locator(".ProseMirror");
   await expect(editor).toHaveAttribute("contenteditable", "true");
 
@@ -240,7 +242,9 @@ test("a signed-out visitor reads the shared document and canvas read-only, and o
     await expect(sharedEditor).toBeVisible({ timeout: 30_000 });
     await expect(sharedEditor).toHaveAttribute("contenteditable", "false");
     await expect(sharedEditor).toContainText(stamp);
-    await expect(visitor.locator(".doc-status")).toHaveText("Read-only — shared view");
+    await expect(
+      visitor.getByRole("region", { name: "Document" }).locator(".connection-status"),
+    ).toHaveText("Read-only — shared view");
     await expect(visitor.getByTestId("comments-mode-toggle")).toBeDisabled();
     const toolbar = visitor.getByRole("toolbar", { name: "Formatting" });
     await expect(toolbar).toHaveAttribute("aria-disabled", "true");
