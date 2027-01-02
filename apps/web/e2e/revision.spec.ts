@@ -57,6 +57,13 @@ test("typing bumps the revision live and Ctrl+S saves it", async ({ page }) => {
     }),
   );
   expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(4);
+
+  const sideBox = await page.locator(".doc-bar-side").boundingBox();
+  const toolbarBox = await page.getByRole("toolbar", { name: "Formatting" }).boundingBox();
+  if (sideBox === null || toolbarBox === null) {
+    throw new Error("The document bar has no status line or toolbar.");
+  }
+  expect(sideBox.y + sideBox.height).toBeLessThanOrEqual(toolbarBox.y);
 });
 
 test("a reload keeps the revision and the blocks it shows", async ({ page }) => {

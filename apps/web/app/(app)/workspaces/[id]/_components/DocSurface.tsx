@@ -86,7 +86,8 @@ export function DocSurface({
 
   return (
     <div className="flex flex-col">
-      <div className="doc-bar flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
+      <div className="doc-bar flex flex-col gap-2 border-b border-border bg-muted/40 px-3 py-2">
+        <div className="doc-bar-side">{children}</div>
         <div className="flex flex-wrap items-center gap-1">
           <DocToolbar editor={editor} readOnly={readOnly} />
           <Button
@@ -115,7 +116,6 @@ export function DocSurface({
             </Button>
           )}
         </div>
-        <div className="doc-bar-side">{children}</div>
       </div>
       {commentError !== null && (
         <div className="px-3 py-1">

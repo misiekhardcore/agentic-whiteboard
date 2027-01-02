@@ -151,9 +151,9 @@ export function DocRoom({
   if (!synced) {
     return (
       <div className="flex flex-col">
-        <div className="doc-bar flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/40 px-3 py-2">
-          <DocToolbar editor={null} readOnly={connectionReadOnly} />
+        <div className="doc-bar flex flex-col gap-2 border-b border-border bg-muted/40 px-3 py-2">
           <div className="doc-bar-side">{barSide}</div>
+          <DocToolbar editor={null} readOnly={connectionReadOnly} />
         </div>
         <div className="doc-editor flex-1" />
       </div>
