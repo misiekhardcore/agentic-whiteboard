@@ -1,3 +1,5 @@
+import { Readable } from "node:stream";
+
 import PDFDocument from "pdfkit";
 
 export type PdfDoc = PDFKit.PDFDocument;
@@ -5,6 +7,7 @@ export type PdfDoc = PDFKit.PDFDocument;
 export type PdfCheckpoint = () => Promise<boolean>;
 
 const FIXED_DATE = new Date(0);
+const BUFFER_LIMIT = 64 * 1024;
 
 export function renderPdf(
   options: PDFKit.PDFDocumentOptions,
@@ -21,61 +24,21 @@ export function renderPdf(
     },
   });
 
-  let waiter: (() => void) | null = null;
-  let paused = false;
-  let cancelled = false;
-
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      doc.on("data", (chunk: Uint8Array) => {
-        if (cancelled) return;
-        controller.enqueue(new Uint8Array(chunk));
-        if ((controller.desiredSize ?? 1) <= 0) {
-          paused = true;
-          doc.pause();
-        }
-      });
-      doc.on("end", () => {
-        if (!cancelled) controller.close();
-      });
-      doc.on("error", (error: unknown) => {
-        if (!cancelled) controller.error(error);
-      });
-    },
-    pull() {
-      if (!paused) return;
-      paused = false;
-      doc.resume();
-      const wake = waiter;
-      waiter = null;
-      wake?.();
-    },
-    cancel() {
-      cancelled = true;
-      const wake = waiter;
-      waiter = null;
-      wake?.();
-      doc.destroy();
-    },
-  });
-
-  const checkpoint: PdfCheckpoint = () => {
-    if (cancelled) return Promise.resolve(false);
-    if (!paused) return Promise.resolve(true);
-
-    return new Promise<boolean>((resolve) => {
-      waiter = () => resolve(!cancelled);
-    });
+  const checkpoint: PdfCheckpoint = async () => {
+    while (!doc.destroyed && doc.readableLength > BUFFER_LIMIT) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 5));
+    }
+    return !doc.destroyed;
   };
+
+  const stream = Readable.toWeb(doc) as ReadableStream<Uint8Array>;
 
   void (async () => {
     try {
       await draw(doc, checkpoint);
-      if (!cancelled) doc.end();
+      if (!doc.destroyed) doc.end();
     } catch (error) {
-      if (!cancelled) {
-        doc.destroy(error instanceof Error ? error : new Error(String(error)));
-      }
+      doc.destroy(error instanceof Error ? error : new Error(String(error)));
     }
   })();
 

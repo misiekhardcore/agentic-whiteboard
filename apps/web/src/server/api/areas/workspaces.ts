@@ -32,11 +32,22 @@ export function workspacesApp() {
 
       const workspaceId = c.req.param("workspaceId");
       const context = capabilityContext(session, c.req.raw.headers);
-      const result =
-        surface === "document"
-          ? await invoke(exportDocument, context, { workspaceId })
-          : await invoke(exportCanvas, context, { workspaceId });
 
+      if (surface === "canvas") {
+        const exported = await invoke(exportCanvas, context, { workspaceId });
+        if (!exported.ok) {
+          const reply = refusalHttp(exported);
+          return c.json(reply.body, reply.status, NO_STORE);
+        }
+
+        return c.json(
+          { filename: exported.filename, title: exported.title, archived: exported.archived },
+          200,
+          NO_STORE,
+        );
+      }
+
+      const result = await invoke(exportDocument, context, { workspaceId });
       if (!result.ok) {
         const reply = refusalHttp(result);
         return c.json(reply.body, reply.status, NO_STORE);

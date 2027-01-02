@@ -123,7 +123,6 @@ export const absentPorts = {
   },
   exporter: {
     document: absent,
-    canvas: absent,
   },
   help: {
     search: absent,

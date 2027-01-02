@@ -1,5 +1,8 @@
 import { isRecord } from "@v2/contracts";
 
+import { composeCanvasSvg } from "./canvas-svg";
+import type { CanvasSvg, CanvasSvgRender } from "./canvas-svg";
+
 export type ExportSurface = "document" | "canvas";
 
 export type ExportOutcome =
@@ -13,16 +16,6 @@ type ExportSave = (blob: Blob, filename: string) => void;
 
 const UNAVAILABLE = "The file could not be exported right now.";
 const CONNECTION_REFUSED = "The file could not be exported. Check the connection and try again.";
-
-function formatOf(surface: ExportSurface): {
-  accept: string;
-  extension: "pdf" | "svg";
-  label: "PDF" | "SVG";
-} {
-  return surface === "document"
-    ? { accept: "application/pdf", extension: "pdf", label: "PDF" }
-    : { accept: "image/svg+xml", extension: "svg", label: "SVG" };
-}
 
 export function exportUrl(workspaceId: string, surface: ExportSurface): string {
   return `/api/workspaces/${encodeURIComponent(workspaceId)}/export/${surface}`;
@@ -53,46 +46,61 @@ function saveBlob(blob: Blob, filename: string): void {
   URL.revokeObjectURL(url);
 }
 
-export async function downloadExport({
-  workspaceId,
-  surface,
-  signal,
-  send = (input, init) => globalThis.fetch(input, init),
-  save = saveBlob,
-}: {
-  workspaceId: string;
-  surface: ExportSurface;
-  signal?: AbortSignal;
-  send?: ExportSend;
-  save?: ExportSave;
-}): Promise<ExportOutcome> {
-  const format = formatOf(surface);
-  let response: Response;
+async function fetchExport(
+  url: string,
+  accept: string,
+  signal: AbortSignal | undefined,
+  send: ExportSend,
+): Promise<{ response: Response } | { outcome: ExportOutcome }> {
   try {
-    response = await send(exportUrl(workspaceId, surface), {
+    const response = await send(url, {
       method: "GET",
-      headers: { accept: format.accept },
+      headers: { accept },
       cache: "no-store",
       signal,
     });
+    return { response };
   } catch {
-    if (signal?.aborted === true) return { state: "cancelled" };
-    return { state: "failed", message: CONNECTION_REFUSED };
+    if (signal?.aborted === true) return { outcome: { state: "cancelled" } };
+    return { outcome: { state: "failed", message: CONNECTION_REFUSED } };
   }
+}
 
-  if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null);
-    if (response.status === 403) {
-      return {
-        state: "refused",
-        message: messageOf(
-          body,
-          `${format.label} export is not included in this plan. Open Billing to upgrade.`,
-        ),
-      };
-    }
-    return { state: "failed", message: messageOf(body, UNAVAILABLE) };
+async function refusalOutcome(response: Response, label: "PDF" | "SVG"): Promise<ExportOutcome> {
+  const body: unknown = await response.json().catch(() => null);
+  if (response.status === 403) {
+    return {
+      state: "refused",
+      message: messageOf(
+        body,
+        `${label} export is not included in this plan. Open Billing to upgrade.`,
+      ),
+    };
   }
+  return { state: "failed", message: messageOf(body, UNAVAILABLE) };
+}
+
+async function downloadDocument({
+  workspaceId,
+  signal,
+  send,
+  save,
+}: {
+  workspaceId: string;
+  signal?: AbortSignal;
+  send: ExportSend;
+  save: ExportSave;
+}): Promise<ExportOutcome> {
+  const fetched = await fetchExport(
+    exportUrl(workspaceId, "document"),
+    "application/pdf",
+    signal,
+    send,
+  );
+  if ("outcome" in fetched) return fetched.outcome;
+
+  const { response } = fetched;
+  if (!response.ok) return refusalOutcome(response, "PDF");
 
   let blob: Blob;
   try {
@@ -104,7 +112,86 @@ export async function downloadExport({
 
   const filename =
     filenameFromDisposition(response.headers.get("content-disposition")) ??
-    `workspace-${surface}.${format.extension}`;
+    "workspace-document.pdf";
   save(blob, filename);
   return { state: "downloaded", filename };
+}
+
+function descriptorOf(
+  body: unknown,
+): { filename: string; title: string; archived: boolean } | null {
+  if (!isRecord(body)) return null;
+  if (typeof body.filename !== "string" || body.filename.length === 0) return null;
+  if (typeof body.title !== "string") return null;
+  if (typeof body.archived !== "boolean") return null;
+
+  return { filename: body.filename, title: body.title, archived: body.archived };
+}
+
+async function downloadCanvas({
+  workspaceId,
+  signal,
+  renderSvg,
+  send,
+  save,
+}: {
+  workspaceId: string;
+  signal?: AbortSignal;
+  renderSvg?: CanvasSvgRender;
+  send: ExportSend;
+  save: ExportSave;
+}): Promise<ExportOutcome> {
+  const fetched = await fetchExport(
+    exportUrl(workspaceId, "canvas"),
+    "application/json",
+    signal,
+    send,
+  );
+  if ("outcome" in fetched) return fetched.outcome;
+
+  const { response } = fetched;
+  if (!response.ok) return refusalOutcome(response, "SVG");
+
+  const descriptor = descriptorOf(await response.json().catch(() => null));
+  if (descriptor === null) return { state: "failed", message: UNAVAILABLE };
+  if (signal?.aborted === true) return { state: "cancelled" };
+  if (renderSvg === undefined) return { state: "failed", message: UNAVAILABLE };
+
+  let canvas: CanvasSvg | null;
+  try {
+    canvas = await renderSvg();
+  } catch {
+    return { state: "failed", message: UNAVAILABLE };
+  }
+  if (signal?.aborted === true) return { state: "cancelled" };
+
+  const svg = composeCanvasSvg({
+    title: descriptor.title,
+    archived: descriptor.archived,
+    canvas,
+  });
+  save(new Blob([svg], { type: "image/svg+xml" }), descriptor.filename);
+  return { state: "downloaded", filename: descriptor.filename };
+}
+
+export function downloadExport({
+  workspaceId,
+  surface,
+  signal,
+  renderSvg,
+  send = (input, init) => globalThis.fetch(input, init),
+  save = saveBlob,
+}: {
+  workspaceId: string;
+  surface: ExportSurface;
+  signal?: AbortSignal;
+  renderSvg?: CanvasSvgRender;
+  send?: ExportSend;
+  save?: ExportSave;
+}): Promise<ExportOutcome> {
+  if (surface === "canvas") {
+    return downloadCanvas({ workspaceId, signal, renderSvg, send, save });
+  }
+
+  return downloadDocument({ workspaceId, signal, send, save });
 }

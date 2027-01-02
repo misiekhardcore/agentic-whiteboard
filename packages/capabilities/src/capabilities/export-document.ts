@@ -13,11 +13,11 @@ import {
   imageLoaderFor,
   surfaceExportGate,
 } from "./surface-export";
-import type { SurfaceExportOutput } from "./surface-export";
+import type { DocumentExportOutput } from "./surface-export";
 
 export const exportDocument = defineDocCapability<
   { workspaceId: string },
-  SurfaceExportOutput,
+  DocumentExportOutput,
   WorkspaceRecord | typeof AGENT_CALL
 >({
   name: "export_document",
@@ -53,7 +53,7 @@ export const exportDocument = defineDocCapability<
         loadImage: imageLoaderFor(context),
       });
 
-      return success<SurfaceExportOutput>({
+      return success<DocumentExportOutput>({
         filename: exportFilename(workspace.name, "document"),
         contentType: "application/pdf",
         body,

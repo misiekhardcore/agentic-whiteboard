@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import type { CanvasSvgRender } from "./canvas-svg";
 import { downloadExport } from "./export-download";
 import type { ExportSurface } from "./export-download";
 import { SurfaceExportControl } from "./SurfaceExportControl";
@@ -10,9 +11,11 @@ import type { ExportViewState } from "./SurfaceExportControl";
 export function SurfaceExportMenu({
   workspaceId,
   surface,
+  renderSvg,
 }: {
   workspaceId: string;
   surface: ExportSurface;
+  renderSvg?: CanvasSvgRender;
 }) {
   const [state, setState] = useState<ExportViewState>({ kind: "idle" });
   const active = useRef<AbortController | null>(null);
@@ -34,6 +37,7 @@ export function SurfaceExportMenu({
       workspaceId,
       surface,
       signal: controller.signal,
+      renderSvg,
     });
 
     if (active.current !== controller) return;

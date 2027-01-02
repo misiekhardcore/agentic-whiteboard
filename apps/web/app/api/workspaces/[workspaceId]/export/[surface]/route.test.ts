@@ -1,12 +1,10 @@
-import type { CanvasExportInput, PdfDocumentInput, WorkspaceRecord } from "@v2/capabilities";
-import type { CanvasContent, DocProjection } from "@v2/contracts";
+import type { PdfDocumentInput, WorkspaceRecord } from "@v2/capabilities";
+import type { DocProjection } from "@v2/contracts";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SessionActor } from "@/src/server/identity/types";
 
-type ExportCall =
-  | { surface: "document"; input: PdfDocumentInput }
-  | { surface: "canvas"; input: CanvasExportInput };
+type ExportCall = { surface: "document"; input: PdfDocumentInput };
 
 type RouteState = {
   session: SessionActor | null;
@@ -14,7 +12,6 @@ type RouteState = {
   ownerType: "person" | "organization";
   workspace: WorkspaceRecord | null;
   docSnapshot: unknown;
-  canvasSnapshot: unknown;
   failSnapshot: boolean;
   stream: ReadableStream<Uint8Array> | null;
   calls: ExportCall[];
@@ -26,7 +23,6 @@ const state = vi.hoisted<RouteState>(() => ({
   ownerType: "person",
   workspace: null,
   docSnapshot: null,
-  canvasSnapshot: null,
   failSnapshot: false,
   stream: null,
   calls: [],
@@ -43,12 +39,10 @@ vi.mock("@/src/server/dependencies", () => ({
         Promise.resolve(state.workspace?.id === id ? state.workspace : null),
     },
     rooms: {
-      snapshot: (room: { kind: string }) =>
+      snapshot: () =>
         state.failSnapshot
           ? Promise.reject(new Error("down"))
-          : Promise.resolve({
-              content: room.kind === "doc" ? state.docSnapshot : state.canvasSnapshot,
-            }),
+          : Promise.resolve({ content: state.docSnapshot }),
     },
     billing: {
       context: () =>
@@ -84,10 +78,6 @@ vi.mock("@/src/server/dependencies", () => ({
       document: (input: PdfDocumentInput) => {
         state.calls.push({ surface: "document", input });
         return state.stream ?? streamOf([1, 2, 3]);
-      },
-      canvas: (input: CanvasExportInput) => {
-        state.calls.push({ surface: "canvas", input });
-        return Promise.resolve(state.stream ?? streamOf([4, 5, 6]));
       },
     },
     media: {},
@@ -152,26 +142,6 @@ const docProjection: DocProjection = {
   ],
 };
 
-const canvasContent: CanvasContent = {
-  shapes: [
-    {
-      id: "shape:s0",
-      typeName: "shape",
-      type: "geo",
-      x: 10,
-      y: 20,
-      rotation: 0,
-      index: "a1",
-      parentId: "page:page",
-      isLocked: false,
-      opacity: 1,
-      meta: {},
-      props: { w: 100, h: 50, geo: "rectangle", richText: { content: [] } },
-    },
-  ],
-  bindings: [],
-};
-
 function exportUrl(surface = "document", workspaceId = "ws-1"): string {
   return `http://app.test/api/workspaces/${workspaceId}/export/${surface}`;
 }
@@ -189,7 +159,6 @@ beforeEach(() => {
     archived: false,
   };
   state.docSnapshot = docProjection;
-  state.canvasSnapshot = canvasContent;
   state.failSnapshot = false;
   state.stream = null;
   state.calls = [];
@@ -216,6 +185,18 @@ describe("the surface export route", () => {
     expect(state.calls).toEqual([]);
   });
 
+  it("refuses a free canvas export with the SVG upgrade path", async () => {
+    state.planId = "free";
+
+    const response = await GET(new Request(exportUrl("canvas")));
+
+    expect(response.status).toBe(403);
+    const body = (await response.json()) as { error: string };
+    expect(body.error).toContain("SVG export");
+    expect(body.error).toContain("Upgrade to Pro");
+    expect(state.calls).toEqual([]);
+  });
+
   it("streams the document PDF as a download named after the workspace", async () => {
     const response = await GET(new Request(exportUrl()));
 
@@ -235,31 +216,28 @@ describe("the surface export route", () => {
     });
   });
 
-  it("streams the canvas SVG separately from the document", async () => {
+  it("answers the canvas with the file name and presentation facts for the browser", async () => {
     const response = await GET(new Request(exportUrl("canvas")));
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toBe("image/svg+xml");
-    expect(response.headers.get("content-disposition")).toBe(
-      'attachment; filename="launch-plan-q1-q2-canvas.svg"',
-    );
-    expect(new Uint8Array(await response.arrayBuffer())).toEqual(Uint8Array.from([4, 5, 6]));
-    expect(state.calls.map((call) => call.surface)).toEqual(["canvas"]);
-    expect(state.calls[0]?.input).toMatchObject({
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      filename: "launch-plan-q1-q2-canvas.svg",
       title: "Launch plan: Q1/Q2",
       archived: false,
-      canvas: canvasContent,
     });
+    expect(state.calls).toEqual([]);
   });
 
-  it("passes the archived state to the renderer", async () => {
+  it("names the archived state for the canvas export", async () => {
     if (state.workspace === null) throw new Error("expected a workspace");
     state.workspace = { ...state.workspace, archived: true };
 
     const response = await GET(new Request(exportUrl("canvas")));
 
     expect(response.status).toBe(200);
-    expect(state.calls[0]?.input).toMatchObject({ archived: true });
+    expect(await response.json()).toMatchObject({ archived: true });
   });
 
   it("answers an unknown surface as not found without rendering", async () => {
@@ -281,7 +259,7 @@ describe("the surface export route", () => {
   it("answers a room failure as unavailable", async () => {
     state.failSnapshot = true;
 
-    const response = await GET(new Request(exportUrl("canvas")));
+    const response = await GET(new Request(exportUrl()));
 
     expect(response.status).toBe(503);
     expect(state.calls).toEqual([]);

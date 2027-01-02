@@ -110,7 +110,17 @@ export function CanvasBoard() {
           readOnly={readOnly}
           shared={access.kind === "share"}
         />
-        <SurfaceExportMenu workspaceId={workspaceId} surface="canvas" />
+        <SurfaceExportMenu
+          workspaceId={workspaceId}
+          surface="canvas"
+          renderSvg={async () => {
+            if (editor === null) throw new Error("The canvas is not ready yet.");
+            const result = await editor.getSvgString([]);
+            return result === undefined
+              ? null
+              : { svg: result.svg, width: result.width, height: result.height };
+          }}
+        />
       </div>
       <div ref={setContainer} className="relative isolate h-[70dvh] min-h-[24rem] w-full">
         {!!comments.commentsMode && (

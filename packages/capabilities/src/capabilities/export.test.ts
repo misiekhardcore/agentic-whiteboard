@@ -12,11 +12,10 @@ import { describe, expect, it, vi } from "vitest";
 import { absentPorts } from "../absent-ports";
 import type { BillingContext, BillingGateway, BillingRecords } from "../billing/types";
 import type {
-  CanvasExportInput,
   CapabilityContext,
   PdfDocumentInput,
+  PdfExporterPort,
   PlanId,
-  SurfaceExporterPort,
   WorkspaceRecord,
 } from "../index";
 import { exportCanvas, exportDocument, invoke } from "../index";
@@ -137,18 +136,16 @@ function exportStream(): ReadableStream<Uint8Array> {
   });
 }
 
-function exporter(overrides: Partial<SurfaceExporterPort> = {}): {
-  port: SurfaceExporterPort;
+function exporter(): {
+  port: PdfExporterPort;
   documents: PdfDocumentInput[];
 } {
   const documents: PdfDocumentInput[] = [];
-  const port: SurfaceExporterPort = {
+  const port: PdfExporterPort = {
     document: vi.fn((input: PdfDocumentInput) => {
       documents.push(input);
       return exportStream();
     }),
-    canvas: vi.fn(() => Promise.resolve(exportStream())),
-    ...overrides,
   };
 
   return { port, documents };
@@ -160,7 +157,7 @@ function context(
     record?: WorkspaceRecord;
     planId?: "free" | "pro" | "team";
     ownerType?: BillingContext["owner"]["ownerType"];
-    exporter?: SurfaceExporterPort;
+    exporter?: PdfExporterPort;
     rooms?: RoomOwnerPort;
     media?: MediaStoragePort;
     mediaRows?: CapabilityContext["mediaRows"];
@@ -357,19 +354,8 @@ describe("export_document", () => {
 });
 
 describe("export_canvas", () => {
-  it("sends only the canvas snapshot to the SVG renderer", async () => {
-    const documents: unknown[] = [];
-    const canvases: unknown[] = [];
-    const port: SurfaceExporterPort = {
-      document: vi.fn((input: PdfDocumentInput) => {
-        documents.push(input);
-        return exportStream();
-      }),
-      canvas: vi.fn((input: CanvasExportInput) => {
-        canvases.push(input);
-        return Promise.resolve(exportStream());
-      }),
-    };
+  it("answers with the file name and the workspace facts the browser renders with", async () => {
+    const { port, documents } = exporter();
 
     const result = await invoke(
       exportCanvas,
@@ -380,34 +366,20 @@ describe("export_canvas", () => {
     expect(result).toMatchObject({
       ok: true,
       filename: "launch-plan-q1-q2-canvas.svg",
-      contentType: "image/svg+xml",
-    });
-    expect(documents).toEqual([]);
-    expect(canvases).toHaveLength(1);
-    expect(canvases[0]).toMatchObject({
       title: workspace.name,
       archived: false,
-      canvas: canvasContent,
     });
-    expect(canvases[0]).not.toHaveProperty("loadImage");
-    expect(JSON.stringify(canvases[0])).not.toContain("Secret document text");
+    expect(documents).toEqual([]);
   });
 
-  it("refuses when the canvas renderer fails", async () => {
-    const port: SurfaceExporterPort = {
-      document: () => exportStream(),
-      canvas: () => Promise.reject(new Error("render failed")),
-    };
-
+  it("names the archived state for the browser renderer", async () => {
     const result = await invoke(
       exportCanvas,
-      context({ exporter: port, ownerType: "organization", planId: "team" }),
+      context({ record: { ...workspace, archived: true } }),
       { workspaceId: "ws-1" },
     );
 
-    expect(result).toMatchObject({ ok: false, code: "unavailable" });
-    if (result.ok) throw new Error("expected a refusal");
-    expect(result.error).toBe("The canvas could not be exported right now.");
+    expect(result).toMatchObject({ ok: true, archived: true });
   });
 
   it("refuses the free organization plan and names the organization upgrade", async () => {
@@ -425,25 +397,5 @@ describe("export_canvas", () => {
     if (result.ok) throw new Error("expected a refusal");
     expect(result.error).toContain("SVG export");
     expect(result.error).toContain("Upgrade to Team");
-  });
-
-  it("refuses a canvas snapshot with no readable shapes", async () => {
-    const rooms = createInMemoryRoomOwner({
-      rooms: [
-        {
-          room: {
-            kind: "canvas",
-            id: workspace.canvasRoomId ?? workspace.id,
-            organizationId: workspace.organizationId,
-          },
-          content: { shapes: "not-shapes" },
-          revision: "rev-1",
-        },
-      ],
-    });
-
-    const result = await invoke(exportCanvas, context({ rooms }), { workspaceId: "ws-1" });
-
-    expect(result).toMatchObject({ ok: false, code: "unavailable" });
   });
 });

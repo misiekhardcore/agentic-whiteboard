@@ -12,10 +12,16 @@ import { workspacePlanFor } from "./workspace-plan";
 
 export type ExportFormat = "PDF" | "SVG";
 
-export type SurfaceExportOutput = {
+export type DocumentExportOutput = {
   filename: string;
-  contentType: "application/pdf" | "image/svg+xml";
+  contentType: "application/pdf";
   body: ReadableStream<Uint8Array>;
+};
+
+export type CanvasExportOutput = {
+  filename: string;
+  title: string;
+  archived: boolean;
 };
 
 export async function authorizeExportRead(

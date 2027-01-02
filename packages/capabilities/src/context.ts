@@ -4,7 +4,6 @@ import type {
   AuditActorType,
   AuditRecorder,
   ChangeBatch,
-  CanvasContent,
   ChatThreadContext,
   DocProjection,
   MediaStoragePort,
@@ -472,15 +471,8 @@ export type PdfDocumentInput = {
   loadImage: (mediaId: string) => Promise<PdfImage | null>;
 };
 
-export type CanvasExportInput = {
-  title: string;
-  archived: boolean;
-  canvas: CanvasContent;
-};
-
-export type SurfaceExporterPort = {
+export type PdfExporterPort = {
   document(input: PdfDocumentInput): ReadableStream<Uint8Array>;
-  canvas(input: CanvasExportInput): Promise<ReadableStream<Uint8Array>>;
 };
 
 export type CapabilityContext = {
@@ -495,7 +487,7 @@ export type CapabilityContext = {
   media?: MediaStoragePort;
   mediaRows?: MediaRowStore;
   shares?: WorkspaceShareReader;
-  exporter?: SurfaceExporterPort;
+  exporter?: PdfExporterPort;
   help?: HelpSearchPort;
   commentThreads?: CommentThreadStore;
   audit?: AuditRecorderPort;

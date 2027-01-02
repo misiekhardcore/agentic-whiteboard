@@ -122,7 +122,7 @@ lists name PDF export beside Enterprise's existing entry.
 | Area | Decision | Why |
 | --- | --- | --- |
 | The gate | `export_document` and `export_canvas` resolve the plan through `workspacePlanFor` (`planInEffect`) and refuse a plan whose `capabilities.pdfExport` is false, naming the plan and its `upgradePath`. | A plan limit is checked in the capability and answered as a value, like the workspace limit and credits. |
-| One surface | Each export capability checks only its own surface and reads only that surface's snapshot. | The document and the canvas have different renderers and authorization stays per surface. |
+| One surface | Each export capability checks only its own surface: the document reads its stored snapshot and the canvas answers with its file facts for the browser renderer. | The document and the canvas have different renderers and authorization stays per surface. |
 
 The document exports as a PDF and the canvas as an SVG, both gated by the same
 paid flag. See [pdf-export](pdf-export.md) for the renderers, streaming route

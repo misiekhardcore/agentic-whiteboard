@@ -5,8 +5,8 @@ import type {
   CommentThreadStore,
   MediaRowStore,
   OrganizationGateway,
+  PdfExporterPort,
   PersonGateway,
-  SurfaceExporterPort,
   WorkspaceReader,
   WorkspaceShareReader,
 } from "@v2/capabilities";
@@ -44,7 +44,7 @@ export type AppDependencies = {
   commentThreads: CommentThreadStore;
   media: MediaStoragePort;
   mediaRows: MediaRowStore;
-  exporter?: SurfaceExporterPort;
+  exporter?: PdfExporterPort;
   activity?: ActivityStores;
   shares: WorkspaceShareReader;
   audit?: AuditRecorder;
