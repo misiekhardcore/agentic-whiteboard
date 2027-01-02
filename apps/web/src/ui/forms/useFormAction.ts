@@ -1,5 +1,6 @@
 import { useActionState } from "react";
 
+import { isFormSuccess } from "./formState";
 import type { FormState } from "./formState";
 
 export function useFormAction<T extends Record<string, unknown>>(
@@ -9,7 +10,7 @@ export function useFormAction<T extends Record<string, unknown>>(
 ) {
   return useActionState(async (previous: FormState<T>, formData: FormData) => {
     const next = await action(previous, formData);
-    if (next.error === null) onSuccess?.(next);
+    if (isFormSuccess(next)) onSuccess?.(next);
     return next;
   }, initialState);
 }

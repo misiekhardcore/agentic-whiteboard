@@ -44,4 +44,17 @@ describe("useFormAction", () => {
     await expect(react.action?.(initialFormState({ name: "" }), formData)).resolves.toEqual(result);
     expect(onSuccess).not.toHaveBeenCalled();
   });
+
+  it("does not call onSuccess when the action returns only a field error", async () => {
+    const result = failedFormState({ name: "" }, "Give yourself a display name.", {
+      name: "Give yourself a display name.",
+    });
+    const onSuccess = vi.fn();
+    const formData = new FormData();
+
+    useFormAction(() => Promise.resolve(result), initialFormState({ name: "" }), onSuccess);
+
+    await expect(react.action?.(initialFormState({ name: "" }), formData)).resolves.toEqual(result);
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
 });

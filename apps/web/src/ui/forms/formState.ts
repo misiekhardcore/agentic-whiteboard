@@ -15,5 +15,10 @@ export function failedFormState<T extends Record<string, unknown>>(
   error: string,
   fieldErrors: Record<string, string> = {},
 ): FormState<T> {
-  return { error, fieldErrors, values };
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+  return { error: hasFieldErrors ? null : error, fieldErrors, values };
+}
+
+export function isFormSuccess<T>(state: FormState<T>): boolean {
+  return state.error === null && Object.keys(state.fieldErrors).length === 0;
 }

@@ -11,14 +11,22 @@ describe("formState", () => {
     });
   });
 
-  it("carries the error message, the field errors and the values", () => {
+  it("keeps field errors out of the form-level error", () => {
     expect(
       failedFormState({ email: "ada" }, "Enter a valid email address.", {
         email: "Enter a valid email address.",
       }),
     ).toEqual({
-      error: "Enter a valid email address.",
+      error: null,
       fieldErrors: { email: "Enter a valid email address." },
+      values: { email: "ada" },
+    });
+  });
+
+  it("keeps the form-level error when there are no field errors", () => {
+    expect(failedFormState({ email: "ada" }, "Incorrect email or password.")).toEqual({
+      error: "Incorrect email or password.",
+      fieldErrors: {},
       values: { email: "ada" },
     });
   });
