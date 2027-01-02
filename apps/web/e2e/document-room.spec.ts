@@ -95,7 +95,7 @@ test("a failed token request leaves the rest of the workspace usable", async ({ 
   await expect(page.locator(".tl-container")).toBeVisible({ timeout: 30_000 });
 });
 
-test("a refused save stays in the bar and shows one error toast until dismissed", async ({
+test("a refused save shows one error toast until dismissed and no bar message", async ({
   page,
 }) => {
   await enterDemoWorkspace(page);
@@ -113,10 +113,9 @@ test("a refused save stays in the bar and shows one error toast until dismissed"
 
   await page.keyboard.press("Control+s");
 
-  const refused = page.getByRole("status").filter({ hasText: "The save was refused." });
-  await expect(refused).toBeVisible();
-
   await expect(toast(page, "The save of Demo workspace was refused.")).toBeVisible();
+  await expect(page.locator(".doc-bar-side")).not.toContainText("The save was refused.");
+  await expect(page.locator(".doc-bar-side")).not.toContainText("Saved · rev-");
   const errorToast = page
     .getByRole("region", { name: /Notifications/i })
     .getByRole("listitem")

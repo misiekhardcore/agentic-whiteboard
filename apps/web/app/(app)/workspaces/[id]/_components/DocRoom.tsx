@@ -32,7 +32,7 @@ export function DocRoom({
     contentReadOnly(access) || initialConnection.readOnly,
   );
   const [revision, setRevision] = useState<number | null>(null);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "refused">("idle");
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const [savedRevision, setSavedRevision] = useState<number | null>(null);
   const [synced, setSynced] = useState(false);
 
@@ -90,7 +90,7 @@ export function DocRoom({
     );
 
     if (!outcome.ok) {
-      setSaveState("refused");
+      setSaveState("idle");
       toast.error(`The save of ${documentName} was refused.`, {
         id: `doc-save:${workspaceId}`,
         duration: Infinity,
@@ -138,11 +138,6 @@ export function DocRoom({
       {saveState === "saved" && savedRevision !== null && (
         <p className="text-sm text-muted-foreground" role="status">
           Saved · rev-{savedRevision}
-        </p>
-      )}
-      {saveState === "refused" && (
-        <p className="text-sm text-destructive" role="status">
-          The save was refused.
         </p>
       )}
       <DocConnectionLine
