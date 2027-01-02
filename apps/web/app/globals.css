@@ -45,6 +45,10 @@
     @apply mb-0;
   }
 
+  .doc-bar-side {
+    @apply flex flex-wrap items-center gap-2;
+  }
+
   .doc-image {
     @apply my-4 stack-tight;
   }

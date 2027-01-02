@@ -49,6 +49,14 @@ test("typing bumps the revision live and Ctrl+S saves it", async ({ page }) => {
 
   await expect(revisionBadge(page)).toContainText(`revision ${savedRevision}`);
   await expect(toast(page, `Saved Demo workspace · rev-${savedRevision}.`)).toBeVisible();
+
+  const centers = await page.locator(".doc-bar-side > *").evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const box = node.getBoundingClientRect();
+      return box.top + box.height / 2;
+    }),
+  );
+  expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(4);
 });
 
 test("a reload keeps the revision and the blocks it shows", async ({ page }) => {
